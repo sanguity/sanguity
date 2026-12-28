@@ -12,6 +12,9 @@ are stopped too and the container exits, so Docker's restart policy starts it al
   Port 8081   the watch receiver the phone app uploads to
   Port 8443   built-in HTTPS (#1159), served by the app itself once a certificate is set (Settings → Install →
               General → Host): publish it to use it; nothing listens there until then
+  Port 8444   the sharing port (#1339), served by the app itself once set (Settings → Install → General → Sharing
+              port): only share links and calendar feeds marked for the internet answer there; publish it to use it;
+              nothing listens there until then
 
 Folders (mount each one; see deploy/unraid/README.md):
   /data                    the database and each profile's files
@@ -71,11 +74,26 @@ def check_mounts():
 
 
 def nginx_folder():
-    """nginx's folder in /tmp, for PUID:PGID: docker/web.py writes its configuration there."""
-    os.makedirs(NGINX_TMP, exist_ok=True)
-    for root, dirs, files in os.walk(NGINX_TMP):
-        for n in [root] + [os.path.join(root, x) for x in files]:
-            os.chown(n, UID, GID)
+    """nginx's folder in /tmp, for PUID:PGID: docker/web.py writes its configuration there. It is made again at start
+    when what is there isn't a folder."""
+    try:
+        os.mkdir(NGINX_TMP)
+    except FileExistsError:
+        pass
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        top = os.open(NGINX_TMP, flags)
+    except OSError:   # a link or a file where the folder belongs
+        os.unlink(NGINX_TMP)
+        os.mkdir(NGINX_TMP)
+        top = os.open(NGINX_TMP, flags)
+    try:
+        os.fchown(top, UID, GID)
+        for _root, dirs, files, fd in os.fwalk(".", dir_fd=top, follow_symlinks=False):
+            for n in dirs + files:
+                os.chown(n, UID, GID, dir_fd=fd, follow_symlinks=False)
+    finally:
+        os.close(top)
 
 
 def main():

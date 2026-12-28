@@ -30,10 +30,15 @@ removing it, stops the next request even in the middle of a pull.
                                           a name only the proxy looks up, an address checked beforehand as it is
   proxy_answers()                         whether the proxy in force takes a connection (its settings are kept on it)
 
+In demo mode (#1176, `config.DEMO`) every one of these refuses with `DEMO_SAID` before any lookup, record or connection;
+`proxy_answers` answers True without asking.
+
 Each host is recorded once per permit and purpose (record(host, purpose)), before anything is sent to it, so an
 attempt that fails is listed too. Only the host is recorded: never a path, query, token or anything else sent.
 """
-import base64, http.client, ipaddress, socket, ssl, time, urllib.parse
+import base64, http.client, ipaddress, re, socket, ssl, time, urllib.parse
+
+from . import config
 
 Errors = (OSError, http.client.HTTPException)
 DEFAULT_PORTS = {"https": 443, "http": 80}
@@ -59,6 +64,9 @@ def why(e):
 
 class Refused(Exception):
     """Sanguity won't contact this host for this purpose."""
+
+
+DEMO_SAID = "Demo mode makes no outside contact."   # (#1176) demo mode: nothing leaves the server, whatever a permit or a switch says
 
 
 def norm(host):
@@ -130,6 +138,8 @@ ADDRESS_POLICY = None   # (#1167's review) outside.py sets it: (ip) -> why that 
 def policy(permit, host):
     """(#1167) Outside connections' switches and blocks, before anything else, whatever the permit says: the master
     switch, a blocked host, the permit's kind switched off. Read at each request (outside.refusal)."""
+    if config.DEMO:
+        raise Refused(DEMO_SAID)
     if POLICY is None:   # (outside.py not imported yet: it sets it as it is)
         from . import outside   # noqa: F401
     why = POLICY(permit.purpose, host)
@@ -241,7 +251,8 @@ class Proxy:
 
 def local_address(ip):
     """An address of the local network: private, loopback, link-local or the carrier-grade range (Tailscale's). The
-    one rule for what the outbound proxy skips and where http:// may send notifications (settings.local_host, #1554)."""
+    one rule for what the outbound proxy skips and where http:// may send notifications (server_settings.local_host,
+    #1554) or a sharing address may point (#1339)."""
     if getattr(ip, "ipv4_mapped", None):
         ip = ip.ipv4_mapped
     return ip.is_private or ip.is_loopback or ip.is_link_local or (ip.version == 4 and ip in CARRIER_GRADE)
@@ -324,6 +335,8 @@ def _socks5(sock, p, host, port):
 def open_socket(name, port, ip=None, timeout=20):
     """A connected socket to name (at ip, checked beforehand, when given), through the outbound proxy unless it's
     bypassed. Only connection() and probe() use it, once their permit allowed the host."""
+    if config.DEMO:
+        raise Refused(DEMO_SAID)
     p = proxy_for(name, ip)
     if ip:
         address_policy([ip])
@@ -351,6 +364,8 @@ def open_socket(name, port, ip=None, timeout=20):
 
 def proxy_answers(timeout=5):
     """(#1159) Whether the outbound proxy in force takes a connection (nothing is sent to it): tried and kept on that."""
+    if config.DEMO:
+        return True   # (#1176) never used in demo, so never asked
     p = PROXY() if PROXY else None
     if p is None:
         return True
@@ -364,8 +379,9 @@ def proxy_answers(timeout=5):
 class _Until(ssl.SSLSocket):
     """(#1550) An HTTPS socket whose each read waits its timeout at most, and never past a deadline (time.monotonic()):
     a server sending a byte now and then, in its headers or its body, can't hold the request past it. Without a
-    deadline (a context shared with another connection meanwhile), a read as any socket's."""
-    deadline = wait = None
+    deadline (a context shared with another connection meanwhile), a read as any socket's. tick, when set, is called
+    about once a second while a read waits, up to the deadline alone, and what it raises ends the read."""
+    deadline = wait = tick = None
 
     def recv_into(self, buffer, nbytes=None, flags=0):
         if self.deadline is None:
@@ -373,13 +389,38 @@ class _Until(ssl.SSLSocket):
         left = self.deadline - time.monotonic()
         if left <= 0:
             raise TimeoutError("past the request's deadline")
+        while self.tick is not None:
+            self.tick()
+            left = self.deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("past the request's deadline")
+            self.settimeout(min(1, left))
+            try:
+                return super().recv_into(buffer, nbytes, flags)
+            except TimeoutError:
+                continue
         self.settimeout(min(self.wait, left))
         return super().recv_into(buffer, nbytes, flags)
+
+
+class _Response(http.client.HTTPResponse):
+    """Every outside answer is read through this: the size of a chunk must be hex digits and nothing
+    else (no sign, prefix or separator), so a body can't go on past the size a caller allows."""
+    def _read_next_chunk_size(self):
+        line = self.fp.readline(http.client._MAXLINE + 1)
+        if len(line) > http.client._MAXLINE:
+            raise http.client.LineTooLong("chunk size")
+        size = line.split(b";", 1)[0].strip()
+        if not re.fullmatch(rb"[0-9A-Fa-f]{1,16}", size):
+            raise ValueError("chunk size")   # (read as an incomplete answer, http.client's own)
+        return int(size, 16)
 
 
 class _Conn(http.client.HTTPSConnection):
     """HTTPS to host (at an address checked beforehand, when given), through the outbound proxy unless bypassed; the
     certificate is checked for host."""
+    response_class = _Response
+
     def __init__(self, host, port, ip, timeout, context, deadline=None):
         super().__init__(host, port, timeout=timeout, context=context)
         self._ip, self._deadline = ip, deadline
@@ -400,6 +441,8 @@ class _Conn(http.client.HTTPSConnection):
 
 class _ConnHTTP(http.client.HTTPConnection):
     """Plain HTTP to host, as _Conn; the Host header still names host."""
+    response_class = _Response
+
     def __init__(self, host, port, ip, timeout):
         super().__init__(host, port, timeout=timeout)
         self._ip = ip

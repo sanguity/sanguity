@@ -13,8 +13,9 @@ its own end unless another job uses it (#547); uploads.cleanup removes any left 
 
 The preview (#22) holds the parsed records, sealed in profiles/<id>/previews/<job id> (crypto.write_file), and says
 what they would add: counts by kind, the date range, and the duplicates of what the profile has (preview.py), which
-are skipped unless chosen to keep anyway, and lab names lab-aliases.json doesn't know, with a series to put each in
-(labmap.py: remembered choices are applied first, before duplicates are found). Confirming looks for duplicates again (the profile may have changed since)
+are skipped unless chosen to keep anyway, lab names lab-aliases.json doesn't know, with a series to put each in
+(labmap.py: remembered choices are applied first, before duplicates are found), and (needs-a-look 5, #1648) tests in
+another unit than their chart's, or in two units within the import (unitreview.py), asked beside them. Confirming looks for duplicates again (the profile may have changed since)
 and runs importers.check() on what's left before saving it. The file goes once the job is done, failed or discarded.
 
 One worker thread takes jobs in turn from an in-process queue, which is enough: SQLite has a single writer anyway.
@@ -29,14 +30,36 @@ A document link in the importer's output names a file in the upload ({"type": "f
 indexed to the stored, sealed copy in profiles/<id>/uploads/<upload id>/ (uploads.stored_files), never to the
 decrypted temporary one. The stored copy has a random name, so the document's type comes from the path in the upload.
 
+A scanned lab report (#1672): read_results() copies a stored document into an upload of its own (sealed, as any
+upload) and submits a job for the importer scan-labs, which READS_SCAN. Its job shows one more stage, "reading" (its
+"detecting" until the child starts: the column's CHECK has no more values, and no schema step is spent on it). The
+worker runs ocr.layout (text recognition, here and never in the child) and hands the importer only strings and small
+numbers, the page pictures dropped; one such read of a document at a time (reading_job). The child's answer is checked
+again here (_read: importers._scan_ok and _scan_covers, every result it would save one of the rows listed). Its preview
+and summary hold the scan, each row and line not read with a state (_scan_states): a value read from a picture, or
+marked, starts "to check", and confirm() refuses (409, SCAN_UNDECIDED) until none is; a read listing only lines not
+read waits in its review, not cancelled as holding nothing. The person's decisions (decide: confirmed, changed, left
+out, a line typed in, the report's header too) are applied to the held scan, and the records are built from the scan
+alone, in the server (scan_labs.rebuild): when it's read, at each decision and again when it's saved, never the
+child's records or the preview's. Saved, it is an import like any other, with Undo, and never owns the document.
+
+The files a read sets aside (#1863): the PDFs and pictures at an upload's top level that no importer read (a letter
+sent with a lab spreadsheet, a photo; aside_candidates, by their bytes, and linked, the files the records link) are
+copied, sealed as any upload, into an upload of their own (_copy_aside) before the transaction that ends the read, and
+recorded in it as jobs.aside (_set_aside); on a review they're taken out of the import's upload with it, so the
+preview's "paths" and the save never name them. Never for a scanned read, a connection's first pull, a reread, or an
+upload another job uses (_sets_aside), nor when they'd be every file of the upload. A copy that fails never stops the
+job: it ends as it would have, and a copy not recorded is discarded (_drop_made). doc_add adds them as documents.
+
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, json, logging, os, posixpath, queue, re, threading
+import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, stat, statistics, threading, time, unicodedata
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import activity, config, crossmatch, crypto, db as dbm, export, importers as registry, labmap, preview, profiles as prof, records, uploads, watch_store
+from .importers import _payments, _people
+from . import activity, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, person, preview, profiles as prof, records, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -78,8 +101,8 @@ _opts = {}
 def recover(db):
     """At start-up: jobs a stop left queued or running never saved anything. One that was saving a confirmed
     preview goes back to its preview (still there), to be confirmed again; the others are marked failed, and their
-    uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed. Returns how
-    many failed."""
+    uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed, its page
+    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed."""
     for r in db.execute("SELECT id, profile_id FROM jobs WHERE state IN ('queued', 'running') AND stage='saving'").fetchall():
         if os.path.isfile(preview_path(r["profile_id"], r["id"])):
             db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (r["id"],))
@@ -100,7 +123,8 @@ def recover(db):
         if not p.isdigit() or not os.path.isdir(folder):
             continue
         for f in os.listdir(folder):
-            if not (f.isdigit() and (int(p), int(f)) in waiting):
+            m = _PREVIEW_FILE.fullmatch(f)
+            if not (m and (int(p), int(m.group(1))) in waiting):
                 _remove(os.path.join(folder, f))
     return n
 
@@ -123,22 +147,29 @@ def stop(timeout=5):
     _q = _thread = None
 
 
+def _asked(db):
+    """A write of its own transaction, so dbm.transaction asks the person's access again; the caller's when there is one."""
+    return contextlib.nullcontext() if db.in_transaction else dbm.transaction(db)
+
+
 def submit(db, pid, upload_id, uid, importer=None, ip=None):
     """Queue an import of an upload; returns the job's id. Inside a transaction() it's queued once that commits (a
     connection's first pull, #592: the job and the connection's first_job in one), so the worker never looks for it
     before it's there."""
-    jid = db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, importer, created) VALUES(?, ?, ?, 'queued', ?, ?)",
-                     (pid, upload_id, uid, importer, dbm.now())).lastrowid
-    _ips[jid] = ip
-    if _q is not None and not dbm.after_commit(db, lambda: _q.put(jid)):
-        _q.put(jid)   # in a transaction begun another way: as before (the worker waits for its write lock)
+    with _asked(db):   # the person's access asked again as the job is saved
+        jid = db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, importer, created) VALUES(?, ?, ?, 'queued', ?, ?)",
+                         (pid, upload_id, uid, importer, dbm.now())).lastrowid
+        _ips[jid] = ip
+        if _q is not None and not dbm.after_commit(db, lambda: _q.put(jid)):
+            _q.put(jid)   # in a transaction begun another way: as before (the worker waits for its write lock)
     return jid
 
 
 def _work(q):
     while (jid := q.get()) is not None:
         try:
-            run(jid)
+            with updater.hold("an import"):   # (F7, #1598) waits out an update's freeze; counted while it runs
+                run(jid)
         except Exception:   # run() records its own failures; this is only for a failure to record one
             log.exception("import job %s", jid)
 
@@ -161,15 +192,72 @@ def run(jid):
             _save(db, j) if saving else _import(db, j, options)
         except Exception as e:
             stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
-            # a job cancelled while it ran (#592: its source disconnected) stays cancelled, saying why; no failure to log
-            if db.execute("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
-                          (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid)).rowcount:
-                log.exception("import job %s (profile %s, upload %s) failed while %s", jid, j["profile_id"], j["upload_id"], stage)
-            _remove(preview_path(j["profile_id"], jid))
-            _drop_upload(db, j["profile_id"], j["upload_id"], jid)   # nothing can start it again (#547)
+            _failed(db, j, e, stage)
     finally:
         _ips.pop(jid, None)
         db.close()
+
+
+def _failed(db, j, e, stage):
+    """run()'s failure: the job marked failed, its upload taken out with that (#1826: not after it; nothing can start it
+    again, #547), its preview and the upload's files once that commits. A job cancelled while it ran (#592: its source
+    disconnected) stays cancelled, saying why; no failure to log. The failure always lands: if that transaction can't
+    be saved, the job is marked failed on its own, its upload discarded after, as before #1826. (#1863) The files
+    _import set aside (e.aside) are recorded with the failure, or discarded when it isn't (cancelled, or not saved); a
+    fault in setting them aside undoes only that (a savepoint), the copy discarded, and the failure lands as it would."""
+    jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
+    aside = getattr(e, "aside", None)   # (#1863) the upload _import set aside: recorded with the failure, or discarded
+    mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
+            (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
+    said = []
+
+    def logged():   # the first thing after the commit, so nothing after it can skip it
+        if not said:
+            said.append(1)
+            log.error("import job %s (profile %s, upload %s) failed while %s", jid, pid, upload_id, stage, exc_info=e)
+
+    try:
+        with dbm.transaction(db):
+            if db.execute(*mark).rowcount:
+                dbm.after_commit(db, logged)
+                _failed_aside(db, pid, jid, upload_id, aside)
+            else:
+                _drop_made(db, pid, aside)
+            dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))
+            _take_upload(db, pid, upload_id, jid)
+    except Exception:   # weakened: the mark failed with its take-out: marked failed again on its own write below, so the job always ends
+        log.exception("import job %s: its failure couldn't be saved with its upload taken out; saved on its own", jid)
+        if db.in_transaction:   # begun some other way and left open: never saved, so not joined
+            db.execute("ROLLBACK")
+        _drop_made(db, pid, aside)
+        if not said and db.execute(*mark).rowcount:
+            logged()
+        _after_anyway(lambda: _remove_preview(pid, jid))
+        _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid))
+
+
+def _failed_aside(db, pid, jid, upload_id, aside):
+    """(#1863) _failed's _set_aside in a savepoint: one that raises (uploads.ready_in, a database error) is undone alone,
+    logging ids only, and its copy discarded once the failure commits; the job's failure and take-out go on."""
+    if aside is None:
+        return
+    db.execute("SAVEPOINT failed_aside")
+    try:
+        _set_aside(db, pid, jid, upload_id, aside, [])
+    except Exception as e:   # weakened: only the aside undone; the failure is still saved with its upload taken out
+        db.execute("ROLLBACK TO failed_aside")
+        log.error("import job %s: the files set aside in upload %s couldn't be recorded (%s)", jid, aside, type(e).__name__)
+        _drop_made(db, pid, aside)
+    finally:
+        db.execute("RELEASE failed_aside")
+
+
+def _after_anyway(fn):
+    """fn, its failure logged and gone on from (what's left is for a sweep: uploads.cleanup at the next start)."""
+    try:
+        fn()
+    except Exception:   # weakened: run after a commit; what's left is for uploads.cleanup at the next start
+        log.exception("import jobs: cleaning up after a job")
 
 
 def _explain(e, stage):
@@ -186,6 +274,24 @@ def _explain(e, stage):
     return msg
 
 
+def _plans(db, pid, importer, data, keep=()):
+    """A preview's lab-name and unit plans together (labmap.plan, then unitreview.plan)."""
+    return unitreview.plan(db, pid, importer, data, labmap.plan(db, pid, importer, data, keep=keep))
+
+
+def _sealed(name, data, watch, names, labs, units, extra):
+    """A read's preview file's text (ValueError for a number no JSON reads: NaN, Infinity)."""
+    return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
+                       "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
+                       **({"reported": extra["reported"]} if extra.get("reported") else {}),
+                       **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
+                       **({"people": extra["people"]} if extra.get("people") else {}),
+                       **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
+                       **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
+                       **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
+                      separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
 def _stage(db, jid, stage, importer=None):
     db.execute("UPDATE jobs SET stage=?, importer=IFNULL(?, importer) WHERE id=?", (stage, importer, jid))
 
@@ -194,48 +300,140 @@ def _import(db, j, options=None):
     """Detect, parse and check, then stop: the parsed records go into the job's sealed preview file, and the job
     waits in state "preview" for confirm() or discard(). options: reread's."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
-    with contextlib.ExitStack() as stack:
-        try:
-            files = stack.enter_context(uploads.open_plain(db, pid, upload_id))
-        except uploads.UploadError as e:   # not finished, or discarded since
-            raise Failed(str(e)) from None
-        mod, data, warnings, mark, signs = _read(db, jid, j["importer"], files, pid, options)
-        names = sorted(files)
+    cands, copied, made, ended = [], [], None, False   # (#1863) the files set aside, the upload they went into
+    done = []   # (#1863) the read's end committed (a review, or nothing to import): what fails after it keeps that, as doc_add's
+    try:
+        with contextlib.ExitStack() as stack:
+            try:
+                files = stack.enter_context(uploads.open_plain(db, pid, upload_id))
+            except uploads.UploadError as e:   # not finished, or discarded since
+                raise Failed(str(e)) from None
+            scan = kept = None
+            mod = registry.get(j["importer"]) if j["importer"] else None
+            cands = aside_candidates(files) if _sets_aside(db, j, options) else []
+            if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
+                scan, kept = _scan(mod, files)
+            offered = cands if set(cands) != set(files) else []   # (never the whole upload: below)
+            mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan,
+                                                     uploads.zip_names(db, pid, upload_id), offered)
+            if extra.get("columns"):   # (#1383) unrecognised lab spreadsheet: wait in preview for column matching
+                report = {"columns": extra["columns"], "new": False, "counts": {}, "stamp": _stamp(db, pid)}
+                with preview_lock(jid):
+                    with dbm.transaction(db):
+                        dbm.after_commit(db, lambda: done.append(True))
+                        n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
+                                       (crypto.enc("[]"), crypto.enc(json.dumps(report)), jid)).rowcount
+                ended = True
+                return
+            own_for = _prep_owner(db, pid, upload_id) if _only_me_rel(mod.NAME, files, lambda x: _plain_head(files[x])) else None
+            own_file = own_for is not None   # (visit-prep 8, M1) someone's own items to come, a member's
+            read_in = linked(data)   # once, not per candidate
+            unread = [n for n in cands if n not in read_in]
+            if set(unread) == set(files):   # (pre-flight F7) never the whole upload: its review would hold nothing
+                unread = []
+            made, copied = _copy_aside(db, j, unread)
+            # (#1671) what was chosen and not read, named at the review (open) and wherever the job's end is told
+            gone = read_in | set(copied)
+            missed = [x for x in extra.pop("unread", []) if not set(x[1]) <= gone]
+            unchecked = any(p not in gone for p in extra.pop("unchecked", []))
+            if missed or unchecked:
+                extra.update(unread=[x[0] for x in missed], unread_how=[x[2] for x in missed], unchecked=unchecked,
+                             unread_files=sorted({p for x in missed for p in x[1]}))
+                # (one whose importer's own note says it all isn't said again)
+                if said := registry.unread_said([(n, how) for n, _, how, told in missed if not told], unchecked):
+                    warnings.append(said)
+                    extra["check"] = [*extra.get("check", []), said]
+            names = sorted(set(files) - set(copied))   # the preview's "paths": never a file taken out
+        pictures = {}
+        if kept and extra.get("scan"):   # (#1672) each value's place on the page, and the pages' pictures, kept in the worker
+            extra["scan"] = _placed(extra["scan"], kept)
+            pictures = kept["pictures"]
+        kept = None
 
-    for d in data["details"].values():   # stored under a random name, so the type comes from the path in the upload
-        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and not d.get("ext"):
-            d["ext"] = posixpath.splitext(d["url"].split("#", 1)[0])[1].lstrip(".").lower()
-    watch = data.pop("watch", None)   # daily wearable data: saved with watch_store, not as records
-    labs = labmap.plan(db, pid, mod.NAME, data)   # lab names to match; remembered ones go before duplicates are found
-    path = preview_path(pid, jid)
-    # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
-    # or its records deleted while this was read, they're left out. An upload left holding nothing (only those, or only
-    # what Sanguity doesn't read) is cancelled at once, its upload removed (#542): nothing would show it to cancel it
-    with preview_lock(jid):
-        from . import cycle_tracking
-        dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
-        if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):
-            who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
-            _cancel(db, pid, jid, who, state="running", message=NOTHING)
+        for d in data["details"].values():   # stored under a random name, so the type comes from the path in the upload
+            if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and not d.get("ext"):
+                d["ext"] = posixpath.splitext(d["url"].split("#", 1)[0])[1].lstrip(".").lower()
+        watch = data.pop("watch", None)   # daily wearable data: saved with watch_store, not as records
+        if mod.NAME == "apple-health" and isinstance(watch, dict):
+            preview.dated(data, watch.get("last_payload"))   # its Health Records say when the export was made
+        labs, units = _plans(db, pid, mod.NAME, data)   # lab names to match and unit questions; remembered ones go first
+        path = preview_path(pid, jid)
+        # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
+        # or its records deleted while this was read, they're left out. An upload left holding nothing (only those, or only
+        # what Sanguity doesn't read) is cancelled at once, its upload removed (#542): nothing would show it to cancel it
+        with preview_lock(jid):
+            from . import cycle_tracking
+            dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
+            listed = extra.get("scan") or {}   # (#1672) lines not read listed alone are something to decide, not nothing
+            if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid) \
+                    and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
+                who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
+                made, more = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)   # (#1863) all of them
+                copied = copied + more   # so a failure from here never copies one again
+                # (visit-prep 8, re-review 2) an export holding nothing but its uploader's own Only me items ends as any
+                # upload of nothing does, for everyone; theirs are put back as it does, told to them alone
+                own = _prep_own(db, pid, upload_id, mod.NAME) if own_file else None
+                with dbm.transaction(db):   # the job cancelled and its files set aside, at once
+                    dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
+                    if _cancelled(db, pid, jid, who, None, "running", _with_unread(NOTHING, extra)):
+                        if own and own[1] and (told := _restore_own(db, pid, upload_id, own[0], own[2])):
+                            _keep_own(db, jid, told)
+                        _set_aside(db, pid, jid, upload_id, made, copied)
+                    else:
+                        _drop_made(db, pid, made)
+                ended = True
+                return
+            try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
+                sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra)
+            except ValueError:
+                raise Failed(NOT_FINITE) from None
+            try:
+                sealed = sealed.encode("utf-8")
+            except UnicodeEncodeError:   # (#1892) a lone surrogate read from a file (a message cut mid-emoji): U+FFFD in
+                data, watch, labs, units, extra, warnings = crypto.mended((data, watch, labs, units, extra, warnings))   # all that's shown
+                sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra).encode("utf-8")
+            report = _report(db, pid, mod.NAME, data, watch, labs, units, extra.get("people"))
+            if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
+                report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
+            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
+                if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
+                    report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
+            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            try:
+                for k, (_, picture) in sorted(pictures.items()):   # (#1672) sealed beside the preview, gone with it
+                    crypto.write_file(page_path(pid, jid, k), picture)
+                crypto.write_file(path, sealed)
+                with dbm.transaction(db):   # (#1863) the review and its files set aside, taken out of its upload, at once
+                    dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
+                    n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
+                                   (crypto.enc(json.dumps(warnings)), crypto.enc(json.dumps(report)), jid)).rowcount
+                    if n:
+                        _set_aside(db, pid, jid, upload_id, made, copied, take=True)
+                    else:
+                        _drop_made(db, pid, made)
+                ended = True
+            except BaseException:
+                if not done:   # (#1863) never once the review is committed: a removal that failed after it leaves it waiting
+                    _remove_preview(pid, jid)
+                raise
+        if not n:
+            _remove_preview(pid, jid)
+        elif options and options.get("by") and extra.get("choice"):   # (#1164) counts only: never a category, word or payee
+            c = extra["choice"]
+            activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
+                                                             "read": c["read"], "kept": c["kept"]}, ip=_ips.get(jid))
+    except Exception as e:   # weakened: re-raised unless the read's end already committed (see below)
+        if done:   # (#1863) a failure after the read's end committed (removing a file taken out): never the job's failure,
+            # which would undo the review and drop its aside; what's left on disk is for uploads.cleanup at the next start
+            log.error("import job %s: a step after its read was saved failed (%s)", jid, type(e).__name__)
             return
-        report = _report(db, pid, mod.NAME, data, watch, labs)
-        if signs:   # how a payments spreadsheet's signs were read, which the review offers to flip (#1199)
-            report["signs"] = signs
-        try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
-            sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs},
-                                separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
-        except ValueError:
-            raise Failed(NOT_FINITE) from None
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        crypto.write_file(path, sealed)
-        try:
-            n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
-                           (crypto.enc(json.dumps(warnings)), crypto.enc(json.dumps(report)), jid)).rowcount
-        except BaseException:
-            _remove(path)
-            raise
-    if not n:
-        _remove(path)
+        if not ended:   # (#1863) a failure before the read ended: every candidate offered, the ones it read too (_failed)
+            made, _ = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)
+            e.aside, made = made, None
+        raise
+    finally:
+        if not (ended or done):   # (#1863) a copy the read never recorded: discarded
+            _drop_made(db, pid, made)
 
 
 NOT_FINITE = ("These files hold a number too large to keep or not a number at all (such as Infinity or NaN), so they "
@@ -243,6 +441,14 @@ NOT_FINITE = ("These files hold a number too large to keep or not a number at al
 NOTHING = "Nothing in this upload could be imported, so it was removed."   # a job cancelled holding nothing (#542)
 NOTHING_NEW = "Nothing new to add, so the upload was removed."   # a save of what's all here by now (#547)
 ALL_HERE = "Nothing new to add: it's all in the profile already."   # ...whose upload another job uses
+
+
+def _with_unread(message, held):
+    """(#1671) A job's ending message, what it didn't read named after it (held: a read's extra, or its preview)."""
+    if not (held.get("unread") or held.get("unchecked")):
+        return message
+    things = list(zip(held.get("unread") or [], held.get("unread_how") or []))
+    return f"{message} {registry.unread_said(things, held.get('unchecked'))}"
 
 
 def _first_pull(db, jid):
@@ -262,8 +468,46 @@ def _holds_nothing(held):
         and not export.brings(held["data"])   # an export's journal, corrections... (#589)
 
 
-def _report(db, pid, name, data, watch, labs):
-    """What the preview shows: what's new, the duplicates of what the profile has now, and possible matches from other
+def aside_candidates(files):
+    """The files of an upload a read may set aside, as documents to offer (#1863, the design's owner answer 2: the
+    generic rule), from {path in the upload: plain path}: those at its top level (no "/") whose bytes are a PDF, a JPEG
+    or a PNG (doc_add.kind_of on the first 1024, never the name), of 0 < size <= doc_add.max_bytes(), sorted by path,
+    the first doc_add.MAX_FILES of them."""
+    out = []
+    for name in sorted(files):
+        if "/" in name:
+            continue
+        path = files[name]
+        try:
+            st = os.lstat(path)
+            if not stat.S_ISREG(st.st_mode):   # a regular file only, as importers.files_in skips a symlink
+                continue
+            size = st.st_size
+            if not 0 < size <= doc_add.max_bytes():
+                continue
+            with open(path, "rb") as f:
+                head = f.read(1024)
+        except OSError:
+            continue
+        if doc_add.kind_of(head) in ("pdf", "jpg", "png"):
+            out.append(name)
+            if len(out) >= doc_add.MAX_FILES:
+                break
+    return out
+
+
+def linked(data):
+    """The upload's files the records read link (#1863, the design's owner answer 2): every detail's {"type": "file",
+    "url": str}, without its "#..." part. A read's candidates (aside_candidates) these name aren't set aside."""
+    out = set()
+    for d in ((data or {}).get("details") or {}).values():
+        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str):
+            out.add(d["url"].split("#", 1)[0])
+    return out
+
+
+def _report(db, pid, name, data, watch, labs, units=None, people=None):
+    """What the preview shows: whose records the upload says they are, beside the profile's own (people: _people.py), what's new, the duplicates of what the profile has now, and possible matches from other
     sources (#96), with the profile's records stamp (_stamp) it was found against."""
     stamp = _stamp(db, pid)
     named = labmap.apply(data, labs["auto"])
@@ -273,6 +517,8 @@ def _report(db, pid, name, data, watch, labs):
     # a lab name is asked about only while its series brings something new (#497: not one whose results are all here)
     listed = [e for e in labs["listed"] if not _all_here(named, dups, int(e["ref"][2:]))]
     report["labs"], report["lab_targets"] = listed, labs["targets"] if listed else []
+    report["units"] = [{**unitreview.public(e), **({"of": e["of"]} if len(e["of"]) > 1 else {})} for e in (units or {}).get("asked") or []
+                       if not all(_all_here(named, dups, i) for i in e["of"])]
     # (#1103) a first import into a profile with no lab series yet: nothing of its own to match to, so the page shows
     # the names closed, kept as they are unless someone opens them
     report["labs_first"] = bool(listed) and not db.execute("SELECT 1 FROM series WHERE profile_id=? LIMIT 1", (pid,)).fetchone()
@@ -285,7 +531,15 @@ def _report(db, pid, name, data, watch, labs):
         report["new"] = report["new"] or any(fresh.values())
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
+        if (reach := corrected_here.found(db, pid, data, dups)):   # those that change records the profile has
+            report["corrects"] = reach
+        if (n := export.med_changes(db, pid, data)):   # how many of them go with the import's Undo
+            report["med_changes"] = n
         report["new"] = True
+    if people:
+        called = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        report["people"] = _people.said(people, "" if called == prof.DEFAULT_NAME else called,
+                                        person.of(settings.merged(db, pid, None))["birthDate"])
     report["stamp"] = stamp
     return report
 
@@ -336,16 +590,23 @@ def _with_days(rng, watch):
     return {"from": min(days), "to": max(days)} if days else None
 
 
+PLANNED = "rule.6"   # which rule a review's names and units were planned by: raised when that changes what one offers
+
+
 def _stamp(db, pid):
     """How the profile's records stand, cheaply: each table's count and latest row. Anything saved or undone since a
     preview was read changes it, and the preview is read again (freshen). With the remembered lab-name matches: how
     many were never checked (#575) and how many times they've changed (labmap.rev, #583), so any choice remembered,
     kept, changed or forgotten plans its lab names again too, as does the upgrade to schema version 38 (a stamp
-    without it), whose matches to check (#569) a preview planned before it applied."""
+    without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
+    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again, as does a
+    correction or a change to a medication, which the review names an export's beside (corrected_here.py). PLANNED
+    last: a review planned by an older rule is planned again."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
-                                          for t in ("imports", "events", "series"))]
+                                          for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
-    return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}"])
+    un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
+    return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
 
 
 _FRESHENING = [threading.Lock() for _ in range(16)]   # freshen, one at a time per job (#521), by its id
@@ -377,9 +638,9 @@ def rewrite_preview(db, jid, path, held):
     while it's written, whose file mustn't come back (#521). Returns whether it's still waiting, written."""
     if _left(db, jid):
         return False
-    crypto.write_file(path, json.dumps(held, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    crypto.write_file(path, crypto.utf8(json.dumps(held, separators=(",", ":"), ensure_ascii=False)))
     if _left(db, jid):
-        _remove(path)
+        _remove_preview(None, jid, path)
         return False
     return True
 
@@ -395,15 +656,20 @@ def _freshen(db, pid, jid):
     if not r or not r["summary"]:
         return
     old = json.loads(crypto.dec(r["summary"]))
+    if old.get("columns"):   # (#1383) waiting for column matching: no preview file to refresh
+        return
     if old.get("stamp") == _stamp(db, pid):
         return
     path = preview_path(pid, jid)
     try:
         held = json.loads(crypto.read_file(path))
-        # the lab names to match planned again too (#497), what was asked still asked (a choice may be typed in it)
-        labs = labmap.plan(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = _report(db, pid, held["importer"], held["data"], held.get("watch"), labs)
-        if labs != held.get("labs") and not rewrite_preview(db, jid, path, {**held, "labs": labs}):   # what confirm (_save) reads the choices against
+        # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
+        labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
+        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
+                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("people"))}
+        if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
+            report["ownFor"] = old["ownFor"]
+        if (labs, units) != (held.get("labs"), held.get("units")) and not rewrite_preview(db, jid, path, {**held, "labs": labs, "units": units}):   # what confirm (_save) reads the choices against
             return
     except Exception:   # gone (saved or cancelled meanwhile), or an importer since removed
         log.warning("the preview of job %s couldn't be read again", jid, exc_info=True)
@@ -422,9 +688,23 @@ def _watch_counts(watch):
             **({"cycle": len(watch["cycle"])} if watch.get("cycle") else {})}   # read only while tracking is on (#223)
 
 
+def _keyed_scan(db, pid, data):
+    """(#1398) Each scanned result's "scan" gets the key of its document's first record beside the document's id."""
+    from . import doccat
+    keys = {}
+    for d in (data.get("details") or {}).values():
+        sc = d.get("scan") if isinstance(d, dict) else None
+        if isinstance(sc, dict) and isinstance(sc.get("doc"), str):
+            if sc["doc"] not in keys:
+                keys[sc["doc"]] = doccat.scan_key(db, pid, sc["doc"])
+            if keys[sc["doc"]]:
+                sc["key"] = keys[sc["doc"]]
+
+
 def _save(db, j):
     """Save a confirmed preview: what it found, less what the profile has by now (unless chosen to keep anyway),
-    checked again, in one transaction with the job's "done"."""
+    checked again, in one transaction with the job's "done". A scanned read's (READS_SCAN) records are built again
+    from its held scan's decisions (_rebuilt), and it fails (SCAN_UNDECIDED) while any is still to make."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     path = preview_path(pid, jid)
     try:
@@ -435,17 +715,29 @@ def _save(db, j):
     mod = registry.get(name)
     label = mod.LABEL if mod else name
     held["labs"] = labmap.recheck(db, pid, held.get("labs"))   # one now to check, forgotten, changed or another's isn't applied (#575, #583, #927)
+    if getattr(mod, "READS_SCAN", False):   # (#1672, preflight C3) only what was decided, rebuilt here: never the preview's records
+        if _undecided(held.get("scan")):
+            raise Failed(SCAN_UNDECIDED)
+        held["data"], _ = _rebuilt(mod, held["scan"], held.get("reported"))
+        _keyed_scan(db, pid, held["data"])
     data, watch, names = held["data"], held.get("watch"), set(held.get("paths") or ())
     keep = json.loads(j["keep"]) if j["keep"] else []
     sent = json.loads(crypto.dec(j["labs"])) if j["labs"] else {}
-    raw, data = data, labmap.apply(data, labmap.choices(held.get("labs"), sent))   # series names as matched
-    from . import cycle_tracking
+    held["units"] = unitreview.recheck(held.get("units"), data, held["labs"])   # (a plan made before its rule, #1671)
+    held["units"] = unitreview.without(held["units"], unitreview.elsewhere((held.get("labs") or {}).get("listed"), sent))
+    picks = unitreview.choices(held.get("units"), json.loads(crypto.dec(j["units"])) if j["units"] else {})
+    # (#497) a row kept apart under its own name stays so, whatever its box in the names table said of its namesake
+    stays = {e["ref"] for e in (held.get("labs") or {}).get("listed") or [] if e.get("asked")} & (set(picks["keep"]) - set(picks["rename"]))
+    sent = {ref: t for ref, t in sent.items() if ref not in stays}
+    raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
+    from . import brought, cycle_tracking
+    own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
     with export.photo_files(pid) as written, dbm.transaction(db):
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
         dups = preview.keep(data, preview.find(db, pid, name, data), keep)
         new = preview.trim(data, dups)
-        problems = registry.check({"data": new, "warnings": []}, names)   # a trimmed lab day must still hold together
+        problems = registry.check({"data": new, "warnings": []}, names, getattr(mod, "IMPORTS", False))   # a trimmed lab day must still hold together
         if problems:
             raise Failed(f"Without the duplicates, the {label} records couldn't be loaded: " + "; ".join(problems[:5]) + ".")
         skipped = preview.report(data, dups, summarise)["duplicates"]
@@ -461,7 +753,11 @@ def _save(db, j):
 
         summary = summarise(new)
         summary["counts"]["documents"] = 0
+        for k in ("unread", "unread_how", "unread_files", "unchecked"):   # (#1671) for Import history and the saved card
+            if held.get(k):
+                summary[k] = held[k]
         summary["skipped"] = {k: skipped[k] for k in ("events", "kinds", "results", "other")}
+        summary["held_by"] = preview.held_by(db, pid, data, dups)   # whose they are, for those imports' Undo to say
         if same:
             summary["linked"] = len(same)
         who_id = j["confirmed_by"] or j["created_by"]
@@ -478,7 +774,8 @@ def _save(db, j):
         if isinstance(watch, dict) and watch.get("cycle") and not cycle_tracking.is_on(db, pid):
             watch = {k: v for k, v in watch.items() if k != "cycle"}
             if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):
-                cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running", NOTHING)
+                cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running",
+                                       _with_unread(NOTHING, held))
         if not cancelled:
             # watch data: what the profile has already is counted as skipped (#497); all of it there, it isn't saved again
             fresh, here, new_watch = _watch_split(db, pid, watch) if watch else ({}, {}, None)
@@ -486,30 +783,70 @@ def _save(db, j):
                 summary["skipped"]["watch"] = here
             summary["range"] = _with_days(summary["range"], new_watch)   # what it brought, the wearable's new days too (#500)
             watch = watch if any(fresh.values()) else None
-            # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already
-            back = export.restore(db, pid, data, photo, written) if export.brings(data) else None
-            restored = {k: v for k, v in (back or {}).items() if v and k not in ("here", "photos_missing")}
+            # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already;
+            # (visit-prep 8) its uploader's own Only me visit prep items, for them alone: their account asked here, under the
+            # write lock (_prep_owner: still a member)
+            owner = _prep_owner(db, pid, upload_id) if own_rels else None
+            was = brought.before(db, pid)
+            back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner) \
+                if export.brings(data) or (owner and own) else None
+            restored = {k: v for k, v in (back or {}).items()
+                        if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn", "prepOwn_left", "prepOwn_room")}
             if restored:
                 summary["restored"] = restored
+            if owner and (told := _own_told(owner, back or {}, own_unread)):   # (visit-prep 8) someone's own items: told
+                summary["prepOwn"] = told                                       # to them alone (describe)
+            if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
+                summary["links_dropped"] = back["docLinks_dropped"]
+            corrected = bool(brought.added(db, pid, was)) if back is not None else False
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
             # remove the upload by, so it's cancelled with it, saying so; a first pull is saved, its upload removed below
             # results here their source sends again, updated in place (#869), and records of any kind (#920)
             amended = preview.updates(dups) + preview.changes(dups)
-            if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
-                cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running", NOTHING_NEW)
+            # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
+            # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
+            if not (preview.adds_anything(new) or watch or restored or amended or corrected) and not _first_pull(db, jid):
+                cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
+                                       _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
-                    db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(ALL_HERE), jid))
+                    db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(_with_unread(ALL_HERE, held)), jid))
+                if cancelled and summary.get("prepOwn"):
+                    _keep_own(db, jid, summary["prepOwn"])
+                if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
+                    _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
         if not cancelled:
+            if own_rels and not _used_elsewhere(db, upload_id, jid):   # (visit-prep 8) read: out of the upload as it's saved,
+                with contextlib.suppress(uploads.UploadError):          # never read again nor in anyone's Export everything
+                    uploads.take_out(db, pid, upload_id, own_rels)
             iid = None
+            if getattr(mod, "CHOOSES", None):   # (#1164) what was chosen is remembered for the next file of its kind; the file's
+                if held.get("choice"):   # names and the counts stay for the history, nothing of a row
+                    _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
+                # (finance 6) a long number in a payments file's name kept as its last four, as in its rows (#1956):
+                # Import history shows it to viewers
+                summary["files"] = sorted(_payments.masked_filename(n) for n in names)
+                for k in ("unread", "unread_files"):
+                    if summary.get(k):
+                        summary[k] = [_payments.masked_filename(n) for n in summary[k]]
+                if held.get("choice"):
+                    summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place
-            # (#869) need an import to be undone by
-            if preview.adds_anything(new) or watch or amended:
+            # (#869), and an export's corrections, need an import to be undone by
+            if preview.adds_anything(new) or watch or amended or corrected:
                 keepdocs, n = prof.index_documents(db, pid, new["details"], stored)
                 summary["counts"]["documents"] = n
                 iid = records.store(db, pid, new, "upload", fmt=name)
                 prof.link_documents(db, iid, keepdocs)
                 if back is not None:   # (#1097) an export's labs charted under another test, among the records just saved
                     labmap.from_export(db, pid, data)
+                    # its corrections and changes to medications, so its Undo takes them back; how many, for its result,
+                    # Import history and the Undo's question to say so
+                    fixes, med_changes = brought.keep(db, pid, iid, was, data)
+                    if fixes:
+                        summary["takes_back"] = restored["corrections"] = fixes   # (the labs re-filed among them)
+                        summary["restored"] = restored
+                    if med_changes:
+                        summary["takes_back_meds"] = med_changes
                 # (#920) a medication stopped, a problem resolved, a claim processed: first, so a record's results
                 # updated after it add to what it was (one "before" an event, as update() keeps them)
                 if preview.changes(dups):
@@ -531,24 +868,181 @@ def _save(db, j):
                                   [x["other"], {k: x[k] for k in ("name", "t", "value", "unit")}])
             remembered = labmap.remember(db, pid, name, held.get("labs"), sent, raw, who, import_id=iid)   # undone with it (#500)
             labmap.used(db, labmap.applied(held.get("labs"), sent))   # ...unless another import used them since
+            labmap.keep_review(db, pid, name, raw, picks["keep"], who, import_id=iid)   # (needs-a-look 5) the unit question's
+            for test, code, unit, choice, to in picks["unit"]:                          # matches and choices, undone with it
+                unitchoices.write(db, pid, who, test, code, unit, choice, to, import_id=iid)
+            if picks["unit"]:
+                records._bump(db, pid)   # (#1909) the records are named or joined by them
+            unitchoices.used(db, (held.get("units") or {}).get("ids"))   # ...unless another import used them since
+            if picks["n"]:
+                summary["unit_choices"] = picks["n"]
+            if held.get("csv_map_used"):   # (#1383) a remembered map read this upload: Undo of its creator keeps it
+                csvmap.used(db, [m["id"] for m in held["csv_map_used"].values() if isinstance(m, dict) and m.get("id")])
+            if held.get("csv_columns"):   # (#1383) user-matched columns remembered for this profile, undone with this import
+                for info in held["csv_columns"].values():
+                    if not (isinstance(info, dict) and info.get("headers") and info.get("columns")):
+                        continue
+                    mid = info.get("matched_map_id")
+                    if isinstance(mid, int) and not isinstance(mid, bool):
+                        row = db.execute("SELECT mapping FROM csv_maps WHERE id=? AND profile_id=?", (mid, pid)).fetchone()
+                        if row:
+                            kept = json.loads(crypto.dec(row[0]))
+                            chosen_cols = csvmap.check_columns(info["headers"], info["columns"])
+                            if kept["headers"] == info["headers"] and {int(i): f for i, f in kept["columns"].items()} == chosen_cols:
+                                csvmap.used(db, [mid])
+                                continue
+                    csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
             matched = sum(1 for t in labmap.choices(held.get("labs"), sent).values() if t)
             summary["lab_names"] = {"matched": matched, "remembered": remembered}
             activity.log(db, "import", who, pid, {"importer": name, "counts": summary["counts"], "job": jid,
                                                   "skipped": summary["skipped"], "kept": len(keep),
                                                   **({"same": len(same)} if same else {}),
                                                   **({"restored": restored} if restored else {}),
-                                                  **({"labs": summary["lab_names"]} if matched or remembered else {})},
+                                                  **({"labs": summary["lab_names"]} if matched or remembered else {}),
+                                                  **({"units": picks["n"]} if picks["n"] else {})},
                          ip=_ips.get(jid), actor=None if who else "removed account")
             db.execute("UPDATE jobs SET state='done', stage=NULL, import_id=?, summary=?, finished=? WHERE id=?",
                        (iid, crypto.enc(json.dumps(summary)), dbm.now(), jid))
+            if iid is not None and getattr(mod, "CHOOSES", None):   # (#1164) its file goes with the "done", not after it
+                _drop_read(db, pid, upload_id, jid, names)
+            elif iid is None:   # a first pull that kept nothing (#547): its upload too (#1826)
+                _take_upload(db, pid, upload_id, jid)
+            elif getattr(mod, "READS_SCAN", False) and read_copy(db, pid, upload_id) and not _used_elsewhere(db, upload_id, jid):
+                uploads.take_out(db, pid, upload_id)   # (#1398) the copy read_results made of a stored document goes with the "done"
             from . import sync   # the first pull of a connected source (#91): its import and cursor go to the connection
             sync.first_saved(db, jid, iid)
-    if cancelled:
-        _cancel_files(db, pid, jid, cancelled)
+            if iid is not None:   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it but whoever brought it
+                from . import notify
+                notify.imported(db, pid, iid)
+    if not cancelled:   # (a cancelled one's preview went once that committed, with its upload: _cancelled)
+        _remove_preview(pid, jid)
+
+
+def _remember_choice(db, pid, mod, applied, uid):
+    """(#1164) The choice just saved, as what the next file of its kind is read with. In the save's transaction. An
+    importer with REMEMBERS keeps only those keys, each over the one remembered before (a QIF file with categories and
+    one without each find theirs), an emptied list forgetting it; none left, the kind's entry goes. (finance 7) A
+    payments spreadsheet read with Every row is care on remembers nothing and forgets nothing: only a choice by its
+    categories or words is kept, to fill in its Change next time."""
+    if applied.get(_payments.ALL):
         return
-    _remove(path)
-    if iid is None:   # a first pull that kept nothing (#547)
-        _drop_upload(db, pid, upload_id, jid)
+    from . import settings
+    had, fmt = _remembered(db, pid), mod.CHOOSES
+    keys = getattr(mod, "REMEMBERS", None)
+    if keys is not None:
+        applied = {k: v for k, v in {**(had.get(fmt) or {}), **applied}.items() if k in keys and v}
+    rest = {k: v for k, v in had.items() if k != fmt}
+    settings.put(db, "costs.paymentChoices", {**rest, fmt: applied} if applied or keys is None else rest, pid=pid, by=uid)
+
+
+ONLY_ME_ALL = ("Your own Only me questions and notes in this export couldn't be read, so they weren't put back. "
+               "Everything else in it was imported as shown.")
+ONLY_ME_SOME = "Some of your own Only me questions and notes in this export couldn't be read, so they weren't put back."
+ONLY_ME_ROOM = ("{n:,} of your own Only me questions and notes in this export weren't put back: a profile keeps at most "
+                "{most:,} questions and notes for visits.")
+
+
+def _prep_own(db, pid, upload_id, importer):
+    """(visit-prep 8) An uploaded export's own Only me visit prep items, for _save, read before its write lock: (what
+    the file holds, parsed; its path in the upload, [] when there's none; whether it couldn't be read). Only the
+    prep/only-me.json beside the data.json Sanguity's importer read, in an export found by its README.txt
+    (export.exports_in). Read as every uploaded JSON is (fix round 1, I3, #1186): a decrypted copy in a private
+    temporary folder, refused before it's parsed when it would take more memory than JSON_MEMORY (common.load_json),
+    the copy removed after. Never read into a review (preview). Whose they are is _prep_owner's."""
+    if importer != "sanguity" or upload_id is None:
+        return None, [], False
+    from .importers import common
+    files = {rel: path for up, rel, path in uploads.stored_files(db, pid) if up == upload_id}
+    rel = _only_me_rel(importer, files, lambda x: _head(files[x]))
+    if rel is None:
+        return None, [], False
+    try:
+        with uploads.plain_folder("sanguity-upload-") as tmp:   # (mode 700, removed whatever happens; a hard stop's by
+                                                                # the next start, uploads.sweep_plain: re-review N2)
+            plain = os.path.join(tmp, "only-me.json")
+            with open(plain, "wb") as f:
+                for piece in crypto.iter_file(files[rel]):
+                    f.write(piece)
+            return common.load_json(plain, export.ONLY_ME), [rel], False
+    except (OSError, ValueError, RecursionError, crypto.KeyError_):   # (TooLarge, JSONDecodeError, UnicodeDecodeError among
+        return None, [rel], True   # them; RecursionError: nested past what json.load reads, re-review N3)
+
+
+def _only_me_rel(importer, files, head):
+    """(visit-prep 8) The path in an upload (files: its paths) of the prep/only-me.json beside the data.json Sanguity's
+    importer reads, in an export found by its README.txt (export.exports_in; head(rel): a file's first bytes), or None."""
+    if importer != "sanguity":
+        return None
+    from .importers import sanguity
+    read = sanguity._data_file(files)
+    base = posixpath.dirname(read) if read else None
+    rel = posixpath.join(base, *export.ONLY_ME.split("/")) if base is not None else None
+    return rel if rel in files and base in export.exports_in(files, head) else None
+
+
+def _plain_head(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(15)
+    except OSError:
+        return b""
+
+
+def _own_told(owner, back, unread):
+    """(visit-prep 8) What the account an export's own items went to is told of them (summary["prepOwn"], describe):
+    {"n": put back, "for": their id, "left": "all" | "some" (couldn't be read, fix round 1 I2), "room": had no room
+    (re-review N1)}, or None when there's nothing to tell. back: export.restore's or visitprep.restore's counts."""
+    mine, left, room = (back.get(k, 0) for k in ("prepOwn", "prepOwn_left", "prepOwn_room"))
+    if not (mine or left or room or unread):
+        return None
+    return {"n": mine, "for": owner["id"], **({"left": "all" if unread or not mine else "some"} if unread or left else {}),
+            **({"room": room} if room else {})}
+
+
+def _restore_own(db, pid, upload_id, own, unread):
+    """(visit-prep 8, re-review 2) An export holding nothing else: its uploader's own items put back (in the caller's
+    transaction), for them alone while they're a member. -> _own_told's"""
+    owner = _prep_owner(db, pid, upload_id)
+    if not owner:
+        return None
+    mine, left = visitprep.own_groups(own) if own is not None else ([], 0)
+    back = visitprep.restore(db, pid, [], mine, owner, {}) if mine else {}
+    return _own_told(owner, {**back, "prepOwn_left": left}, unread)
+
+
+def _keep_own(db, jid, own):
+    """(visit-prep 8, re-review concern 1) A job ended as nothing new for everyone keeps what its uploader is told of their
+    own items (summary["prepOwn"], read by describe for them alone) beside the counts _cancelled kept."""
+    r = db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()
+    kept = json.loads(crypto.dec(r["summary"])) if r and r["summary"] else {}
+    db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps({**kept, "prepOwn": own})), jid))
+
+
+def _head(path):
+    try:
+        return next(crypto.iter_file(path), b"")[:15]
+    except (OSError, ValueError, crypto.KeyError_):
+        return b""
+
+
+def _prep_owner(db, pid, upload_id):
+    """(visit-prep 8) The account an uploaded export's own items go to: the upload's (uploads.created_by: the file is
+    theirs), only while it's a member of the profile, else None: nobody's (the command line's uploads have none)."""
+    r = db.execute("""SELECT u.id, u.username FROM uploads up JOIN users u ON u.id = up.created_by
+                      JOIN memberships m ON m.user_id = u.id AND m.profile_id = up.profile_id
+                      WHERE up.id=? AND up.profile_id=?""", (upload_id, pid)).fetchone()
+    return {"id": r[0], "username": r[1]} if r else None
+
+
+def _drop_read(db, pid, upload_id, jid, names):
+    """(#1164) A payments file's rows are saved (only the chosen): the file read is deleted, and its upload with it once
+    no file is left, unless another job uses it. In the save's transaction, so the job is never "done" with the file
+    still in its upload (Export everything holds it back only until then); the sealed file goes once that commits. The
+    history keeps the names (summary["files"])."""
+    if _used_elsewhere(db, upload_id, jid):
+        return
+    with contextlib.suppress(uploads.UploadError):
+        uploads.take_out(db, pid, upload_id, names)
 
 
 # ---------------------------------------------------------------- preview: confirm or discard
@@ -558,9 +1052,81 @@ def preview_path(pid, jid):
     return os.path.join(prof.profile_dir(pid), "previews", str(int(jid)))
 
 
+def page_path(pid, jid, n):
+    """(#1672) Page n's picture of a scanned read, sealed (crypto.write_file) beside its preview while it waits."""
+    return preview_path(pid, jid) + f".p{int(n)}"
+
+
+_PREVIEW_FILE = re.compile(r"(\d+)(?:\.p\d+)?", re.ASCII)   # a preview (its job's id) or one of its page pictures (page_path)
+
+
 def _remove(path):
     with contextlib.suppress(FileNotFoundError):
         os.remove(path)
+
+
+def _remove_preview(pid, jid, path=None):
+    """A job's preview file and its page pictures (page_path), each path that ends a preview (saved, cancelled,
+    failed, read again) removing both; path: the preview's own, where the caller has only that (rewrite_preview)."""
+    path = path or preview_path(pid, jid)
+    _remove(path)
+    folder, name = os.path.split(path)
+    try:
+        names = os.listdir(folder)
+    except FileNotFoundError:
+        return
+    for f in names:
+        if f.startswith(name + ".p") and f[len(name) + 2:].isdigit():
+            _remove(os.path.join(folder, f))
+
+
+SCAN_UNDECIDED = "Each value read from the page needs to be confirmed, changed or left out before it can be saved."
+
+
+HEADER = registry.HEADER_REF   # (scanned lab results 3) the ref of a scanned read's report header
+
+
+def _scan_states(scan, ocr=None):
+    """A scanned read's scan (importers._scan_ok's shape) with each item's state as its review starts (addendum §4.4):
+    a row read by text recognition, or carrying a check, "to check", any other "as read"; every line not read "to
+    check". The report's header (preflight C5) is one item too, ref HEADER, with the days its rows were read on
+    ("dates", YYYY-MM-DD): "to check" when any page was recognised (ocr: the worker's own say, else any recognised row
+    or line not read), else "as read", its "source" saying which. The state is the server's own, whatever the child
+    sent."""
+    out = {"rows": [{**r, "state": "to check" if r["source"] == "ocr" or r["checks"] else "as read"} for r in scan["rows"]],
+           "unread": [{**u, "state": "to check"} for u in scan["unread"]]}
+    if isinstance(scan.get("report"), dict):
+        if ocr is None:
+            ocr = any(r["source"] == "ocr" for r in scan["rows"]) or bool(scan["unread"])
+        out["report"] = {**scan["report"], "ref": HEADER, "dates": sorted({str(r["t"])[:10] for r in scan["rows"]}),
+                         "source": "ocr" if ocr else "layer", "state": "to check" if ocr else "as read"}
+    return out
+
+
+def _undecided(scan):
+    """Whether a scanned read (its summary's scan, or its preview's) waits for a decision. Decided only by the words
+    jobs.decide writes (preflight C1: an allow-list, so a word misspelt is never let through): every row "confirmed",
+    "left out" or "changed" (with what was typed), or "as read" from a page's own text ("layer") with no check; every
+    line not read "added" (with what was typed) or "left out"; the report's header "confirmed" or "changed", or "as
+    read" from a page's own text. Anything else, or no scan in its shape to tell, waits (refused rather than let
+    through)."""
+    if not isinstance(scan, dict) or not isinstance(scan.get("rows"), list) or not isinstance(scan.get("unread"), list) \
+            or not isinstance(scan.get("report"), dict):
+        return True
+
+    def typed(x):
+        return isinstance(x.get("typed"), dict)
+
+    def row(r):
+        return isinstance(r, dict) and (r.get("state") in ("confirmed", "left out") or r.get("state") == "changed" and typed(r)
+                                        or r.get("state") == "as read" and r.get("source") == "layer" and r.get("checks") == [])
+
+    def line(u):
+        return isinstance(u, dict) and (u.get("state") == "left out" or u.get("state") == "added" and typed(u))
+    head = scan["report"]
+    return not ((head.get("state") == "confirmed" or head.get("state") == "changed" and typed(head)
+                 or head.get("state") == "as read" and head.get("source") == "layer")
+                and all(row(r) for r in scan["rows"]) and all(line(u) for u in scan["unread"]))
 
 
 class Refused(Exception):
@@ -569,26 +1135,51 @@ class Refused(Exception):
         self.status = status
 
 
-def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
+def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=None):
     """Save a previewed import, in the background like the parse: duplicates are skipped, except those whose refs
     (preview.keep) are in keep; lab series the preview listed go under the names in labs ({ref: series name or
-    None}, labmap.py); the possible matches from other sources whose refs are in same are linked as the same result
+    None}, labmap.py); the unit question's picks go in units ({ref: {"choice", "target"?}}, unitreview.py);
+    the possible matches from other sources whose refs are in same are linked as the same result
     once it's saved (crossmatch.py). Refused unless the job is waiting in "preview", and (400) when a series named
-    in labs isn't one its review offered (#927: never any text sent)."""
+    in labs isn't one its review offered (#927: never any text sent) or a pick in units isn't offered or one that has to be
+    made is missing (needs-a-look 5, #1648); a scanned read (READS_SCAN, #1672) while any
+    of its rows or lines not read is still "to check" (409, SCAN_UNDECIDED), or its summary holds no scan to tell."""
     keep = [str(r)[:40] for r in keep or []][:20000]
     labs = {str(k)[:20]: labmap.clean_target(v) for k, v in list((labs or {}).items())[:5000]}
-    held = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone() if labs else None
-    if held and held["summary"]:   # (not waiting in preview: refused below)
-        shown = json.loads(crypto.dec(held["summary"]))
-        try:
-            labs = labmap.check_sent(shown.get("labs"), shown.get("lab_targets"), labs)
-        except labmap.NotOffered as e:
-            raise Refused(str(e), 400) from None
+    units = {str(k)[:20]: v for k, v in list((units or {}).items())[:5000] if isinstance(v, dict)}
     same = [str(r)[:40] for r in same or [] if str(r).startswith("m:")][:crossmatch.LISTED]
-    n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=? WHERE id=?
-                      AND profile_id=? AND state='preview'""",
-                   (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
-                    json.dumps(same) if same else None, jid, pid)).rowcount
+    with preview_lock(jid):   # (#1672) never between a decision's preview and its summary (decide)
+        held = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
+        shown = json.loads(crypto.dec(held["summary"])) if held and held["summary"] else None
+        if shown:   # (not waiting in preview: refused below)
+            if shown.get("columns"):   # (#1383) a spreadsheet waiting for its columns to be matched
+                raise Refused("Match this spreadsheet's columns before adding it.", 400)
+            if shown.get("choices") and not shown.get("choice"):   # (#1164) a file to choose from, nothing chosen yet: nothing to save
+                raise Refused("Nothing has been chosen from this file yet.", 400)
+        if held and getattr(registry.get(held["importer"]) if held["importer"] else None, "READS_SCAN", False) \
+                and _undecided((shown or {}).get("scan")):   # (#1672) a value read from a picture is saved only once decided
+            raise Refused(SCAN_UNDECIDED, 409)
+        if labs and held and held["summary"]:
+            try:
+                labs = labmap.check_sent(shown.get("labs"), shown.get("lab_targets"), labs)
+            except labmap.NotOffered as e:
+                raise Refused(str(e), 400) from None
+        if units and held and held["summary"]:
+            try:
+                units = unitreview.check_sent(shown.get("units"), units)
+            except unitreview.NotOffered as e:
+                raise Refused(str(e), 400) from None
+        asked = (shown or {}).get("units")
+        if unitreview.outdated(asked):   # (planned before an upgrade, on a page open since)
+            raise Refused("What this import asks has changed since the page was opened. Reload the page and look again.", 409)
+        moved = unitreview.elsewhere((shown or {}).get("labs"), labs)
+        if (e := unitreview.unpicked(unitreview.without({"asked": asked or []}, moved)["asked"], units)):
+            raise Refused(f"Choose what the results of {e['test']} in {e['unit']} are first.", 400)
+        with _asked(db):   # the person's access asked again as it's saved
+            n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=?, units=? WHERE id=?
+                              AND profile_id=? AND state='preview'""",
+                           (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
+                            json.dumps(same) if same else None, crypto.enc(json.dumps(units)) if units else None, jid, pid)).rowcount
     if not n:
         _refuse_not_preview(db, pid, jid)
     _ips[jid] = ip
@@ -596,57 +1187,606 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
         _q.put(jid)
 
 
-def reread(db, pid, jid, money_out, ip=None):
+def _sources_read(scan, pages, lines=None):
+    """(#1672, fix round 1) Whether each row's source is the one the worker read its page with (pages: each page's
+    "ocr" | "layer" | None), and each row and line not read is on a page the worker read: a child can't call a
+    recognised page's rows its own text, which start "as read". lines (each page's lines, as the worker read them):
+    a row read from a page's own text ("layer") must hold its value at its span in its line, and its name in that
+    line, or it's a row the page never had."""
+    def on(x):
+        return 1 <= x["page"] <= len(pages) and pages[x["page"] - 1] is not None
+    def kept(r):
+        if r["source"] != "layer" or lines is None:
+            return True
+        ls = lines[r["page"] - 1] if r["page"] - 1 < len(lines) else []
+        if not 1 <= r["line"] <= len(ls):
+            return False
+        text, (a, b) = ls[r["line"] - 1], r["span"]
+        return 0 <= a <= b <= len(text) and text[a:b].startswith(r["value"]) and r["name"] in text
+    return all(on(r) and r["source"] == pages[r["page"] - 1] and kept(r) for r in scan["rows"]) and all(on(u) for u in scan["unread"])
+
+
+def _without(warnings, built):
+    """The read's warnings without the build's (each once): what stays the same whatever is decided."""
+    rest = list(warnings)
+    for w in built:
+        if w in rest:
+            rest.remove(w)
+    return rest
+
+
+def _rebuilt(mod, scan, reported=None):
+    """(#1672) A scanned read's records built from its scan (mod.rebuild: pure), each lab name in reported read as
+    reported (#1337, as the child read it): (data, warnings)."""
+    from .importers import common
+    with common.as_reported(reported or ()):
+        return mod.rebuild(scan)
+
+
+# ---------------------------------------------------------------- a scanned read's decisions (scanned lab results 3)
+
+NOT_A_SCAN = "Only the values of a scanned read are confirmed, changed or left out."
+DECISION_SHAPE = "That isn't a decision this review takes."
+NOT_HELD = "A decision named a value or line this review doesn't hold."
+DECIDED_ALREADY = "That value or line has been decided already: undo it first."
+MARKED_ALONE = "A value marked for a look is confirmed on its own."
+HEADER_ALONE = "The report's date, doctor and specimen are confirmed on their own."
+DATE_NEEDED = "Enter the date these results were collected."
+NOT_RECORDS = "Those values couldn't be put together as lab results."
+READ_BEFORE = "This review was read before its values could be decided here: cancel it and read the document again."
+FLAGS = ("", "H", "L", "HH", "LL", "A")
+_DECIDED = {"confirmed", "changed", "left out", "added"}
+_RESULT = ("value", "flag", "unit", "range")
+
+
+def _shown(text):
+    return text if len(text) <= 80 else text[:79] + "…"
+
+
+def _plain(text, most):
+    """Text a person typed: at most `most` characters, and no control character (a line break, a NUL)."""
+    return len(text) <= most and not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in text)
+
+
+def _typed(entry, keys, optional, lay, read_flag=None):
+    """A change's or a line's typed fields, as Type them in checks a result (Ruling 3): exactly keys (and any of
+    optional), each a string, stripped. Refused (400) naming the first field that isn't one a lab prints."""
+    from .importers import common, pdf_layouts
+    if not isinstance(entry, dict) or not set(keys) <= set(entry) <= set(keys) | set(optional) \
+            or not all(isinstance(v, str) for v in entry.values()):
+        raise Refused(DECISION_SHAPE, 400)
+    out = {k: v.strip() for k, v in entry.items()}
+    if "name" in out and not (1 <= len(out["name"]) and _plain(out["name"], 80)):
+        raise Refused("A test name is 1 to 80 characters.", 400)
+    v = out["value"]
+    if len(v) > 200 or not pdf_layouts.is_value(v) \
+            or pdf_layouts.is_number(v) and common.value_number(v, getattr(lay, "DECIMAL_COMMA", None)) is None:
+        raise Refused(f'The value "{_shown(v)}" isn\'t a result as a lab prints one.', 400)
+    if out["range"] and (len(out["range"]) > 200 or not pdf_layouts.is_range(out["range"])):
+        raise Refused(f'The range "{_shown(out["range"])}" isn\'t a range as a lab prints one.', 400)
+    if out["unit"] and (len(out["unit"]) > 40 or not pdf_layouts.is_unit(out["unit"])):
+        raise Refused(f'The unit "{_shown(out["unit"])}" isn\'t a unit as a lab prints one.', 400)
+    if out["flag"] not in FLAGS and (read_flag is None or out["flag"] != read_flag):   # preflight P6: or the flag as read
+        raise Refused("The flag must be blank, H, L, HH, LL or A.", 400)
+    if "date" in out:
+        _day(out["date"])
+    return out
+
+
+def _day(text):
+    """A typed collection date, MM/DD/YYYY, no later than tomorrow (the app's clock): YYYY-MM-DD, else Refused (400)."""
+    from . import clock
+    from .importers import scan_labs
+    day = scan_labs.us_date(text)
+    if day is None:
+        raise Refused(f'The date "{_shown(text)}" isn\'t a date as MM/DD/YYYY.', 400)
+    if day > (clock.today() + timedelta(days=1)).isoformat():
+        raise Refused(f'The date "{_shown(text)}" is after today.', 400)
+    return day
+
+
+def _header(entry, head, lay):
+    """The report's header as typed: {"provider", "specimen"} and optionally "dates" ({day read: MM/DD/YYYY}).
+    Refused (400) naming what isn't one."""
+    from .importers import scan_read
+    if not isinstance(entry, dict) or not {"provider", "specimen"} <= set(entry) <= {"provider", "specimen", "dates"} \
+            or not isinstance(entry["provider"], str) or not isinstance(entry["specimen"], str) \
+            or not isinstance(entry.get("dates", {}), dict) \
+            or any(k not in (head.get("dates") or []) or not isinstance(v, str) for k, v in entry.get("dates", {}).items()):
+        raise Refused(DECISION_SHAPE, 400)
+    provider, specimen = entry["provider"].strip(), entry["specimen"].strip()
+    if not _plain(provider, 80):
+        raise Refused("The ordering provider is at most 80 characters.", 400)
+    if len(specimen) > 40 or not scan_read.specimen_ok(lay, specimen):
+        raise Refused(f'The specimen number "{_shown(specimen)}" isn\'t one as {lay.LABEL} prints it.', 400)
+    dates = {k: v.strip() for k, v in entry.get("dates", {}).items()}
+    for v in dates.values():
+        _day(v)
+    return {"provider": provider, "specimen": specimen, "dates": dates}
+
+
+def _decided(scan, body, by):
+    """The held scan with body's decisions applied (Ruling 3, preflight S4, C5), or Refused (400, nothing applied).
+
+    body: {"confirm": [ref], "change": {ref: {value, flag, unit, range}}, "leave": [ref], "add": {ref: {name, value,
+    flag, unit, range, (date)}}, "undo": [ref]}, each part optional, at most 2 x MAX_SCAN_ITEMS refs in all (preflight
+    P5), each ref once and one the scan holds. confirm and change take a row's ref or the header's (HEADER: a change
+    is its provider, specimen and dates); leave a row's or a line not read's; add a line not read's; undo any. Each
+    moves an item only from "to check" (DECIDED_ALREADY), but undo, which takes an item decided back to "to check",
+    what was typed dropped. A confirm of more than one ref holds no row with a check (MARKED_ALONE), nor the header
+    (HEADER_ALONE). A line added
+    without a date is collected when the rows were, which must be one time, and never one not read with a date
+    ("undated"): DATE_NEEDED. by: the username kept beside what was typed (preflight P7)."""
+    from .importers import scan_labs
+    parts = ("confirm", "change", "leave", "add", "undo")
+    if not isinstance(body, dict) or not set(body) <= set(parts) \
+            or not all(isinstance(body.get(k, []), list) for k in ("confirm", "leave", "undo")) \
+            or not all(isinstance(body.get(k, {}), dict) for k in ("change", "add")) \
+            or sum(len(body.get(k) or ()) for k in parts) > 2 * registry.MAX_SCAN_ITEMS:
+        raise Refused(DECISION_SHAPE, 400)
+    named = [(k, ref) for k in parts for ref in body.get(k) or ()]
+    if not named or not all(isinstance(ref, str) for _, ref in named) or len({ref for _, ref in named}) != len(named):
+        raise Refused(DECISION_SHAPE, 400)
+    rows = {r["ref"]: dict(r) for r in scan["rows"]}
+    lines = {u["ref"]: dict(u) for u in scan["unread"]}
+    head = dict(scan["report"])
+    lay = scan_labs.layout(head.get("layout"))
+    takes = {"confirm": ("row", "head"), "change": ("row", "head"), "leave": ("row", "line"), "add": ("line",),
+             "undo": ("row", "line", "head")}
+    once = len({r["t"] for r in scan["rows"]}) == 1
+    for part, ref in named:
+        kind, item = ("row", rows[ref]) if ref in rows else ("line", lines[ref]) if ref in lines \
+            else ("head", head) if ref == HEADER else (None, None)
+        if item is None:
+            raise Refused(NOT_HELD, 400)
+        if kind not in takes[part]:
+            raise Refused(DECISION_SHAPE, 400)
+        if part == "undo":
+            if item.get("state") not in _DECIDED | {"to check"}:
+                raise Refused(DECISION_SHAPE, 400)   # read from a page's own text: nothing was decided to undo
+            for k in ("typed", "by"):
+                item.pop(k, None)
+            item["state"] = "to check"
+            continue
+        if item.get("state") != "to check":
+            raise Refused(DECIDED_ALREADY, 400)
+        if part == "confirm":
+            if len(body["confirm"]) > 1 and kind == "row" and item["checks"]:
+                raise Refused(MARKED_ALONE, 400)
+            if len(body["confirm"]) > 1 and kind == "head":
+                raise Refused(HEADER_ALONE, 400)
+            item["state"] = "confirmed"
+        elif part == "leave":
+            item["state"] = "left out"
+        elif part == "change":
+            typed = _header(body["change"][ref], head, lay) if kind == "head" \
+                else _typed(body["change"][ref], _RESULT, (), lay, item["flag"])
+            item.update(state="changed", typed=typed, by=by)
+        else:
+            typed = _typed(body["add"][ref], ("name",) + _RESULT, ("date",), lay)
+            if "date" not in typed and (item["why"]["code"] == "undated" or not once):
+                raise Refused(DATE_NEEDED, 400)
+            item.update(state="added", typed=typed, by=by)
+    return {**scan, "rows": [rows[r["ref"]] for r in scan["rows"]], "unread": [lines[u["ref"]] for u in scan["unread"]],
+            "report": head}
+
+
+def decide(db, pid, jid, uid, body):
+    """(#1672, scanned lab results 3) A scanned read's decisions (_decided) applied to its held scan, under
+    preview_lock: the records rebuilt from the scan alone (_rebuilt), checked (importers.check), their lab names
+    planned again (what was asked still asked) and the review's report made again (_report); then the preview written,
+    and the summary, together: when the summary can't be written the preview is written back as it was. uid: who
+    decides, kept by username beside what is typed. Refused 404 for no such job, 409 unless it waits in its review
+    and is a scanned read's, 400 for a decision it doesn't take. Returns the job (get)."""
+    with preview_lock(jid):
+        r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
+        if not r:
+            _refuse_not_preview(db, pid, jid)
+        mod = registry.get(r["importer"]) if r["importer"] else None
+        if not getattr(mod, "READS_SCAN", False):
+            raise Refused(NOT_A_SCAN, 409)
+        path = preview_path(pid, jid)
+        try:
+            held = json.loads(crypto.read_file(path))
+        except FileNotFoundError:
+            raise Refused("The preview of this import is gone; start it again.", 409) from None
+        if not isinstance(held.get("scan"), dict) or not isinstance(held["scan"].get("report"), dict):
+            raise Refused(READ_BEFORE, 409)   # a review read before its values could be decided
+        who = _account(db, uid)
+        scan = _decided(held["scan"], body, who["username"] if who else None)
+        try:
+            data, built = _rebuilt(mod, scan, held.get("reported"))
+        except ValueError as e:   # (scan_labs.DATE_NEEDED: _decided asks first)
+            raise Refused(str(e), 400) from None
+        if registry.check({"data": data, "warnings": []}):
+            raise Refused(NOT_RECORDS, 400)
+        labs, units = _plans(db, pid, mod.NAME, data, keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
+        old = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
+        report = {**{k: old[k] for k in ("signs", "choices", "choice") if old.get(k)},
+                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units, held.get("people")), "scan": scan}
+        summary = crypto.enc(json.dumps(report))
+        # the warnings made again (fix round 1): the read's own as they were, the build's and a date ahead as they are now
+        warnings = crypto.enc(json.dumps(list(held.get("read_warnings") or []) + built + registry.ahead_of_today(data)))
+        if not rewrite_preview(db, jid, path, {**held, "data": data, "labs": labs, "units": units, "scan": scan}):
+            _refuse_not_preview(db, pid, jid)
+        try:
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET summary=?, warnings=? WHERE id=? AND state='preview'", (summary, warnings, jid)).rowcount
+        except BaseException:
+            rewrite_preview(db, jid, path, held)   # as it was: the two never disagree
+            raise
+        if not n:
+            rewrite_preview(db, jid, path, held)
+            _refuse_not_preview(db, pid, jid)
+    return get(db, pid, jid)
+
+
+def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None, match_again=False):
     """Read a previewed payments spreadsheet again (#1199), each file's money out the sign its review said
     ({file: "negative" or "positive"}, files its review listed): back in the queue, its review again once it's read.
     Refused unless the job is waiting in "preview" and read as one (400 for a file or a sign its review didn't
-    offer)."""
+    offer). With choose, a payments file chosen from (#1164) read again with what's chosen, {"categories": [...],
+    "accounts": [...], "deposits": bool, "words": [...]}, checked against what its review offered (400, never the
+    text sent); who is the account, for the activity entry once it's read. (finance 7) A choice keeps the signs its
+    review was read with where they were chosen, and signs read the other way keep the choice the review was read with.
+    With columns (#1383), {file: {index: field}} for a spreadsheet waiting at column matching (the first of those with
+    one header row, for them all), checked against its headers via csvmap.check_columns (400 on any missing required field, duplicate, or invalid index/field).
+    With match_again (#1383), re-enter column matching with the previously used/chosen columns preselected."""
     r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
     if not r:
         _refuse_not_preview(db, pid, jid)
     mod = registry.get(r["importer"]) if r["importer"] else None
-    shown = (json.loads(crypto.dec(r["summary"])) if r["summary"] else {}).get("signs") or {}
+    summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
+    if match_again:
+        prev = summary.get("csv_map_used") or summary.get("csv_columns")
+        if not prev or money_out or choose is not None or columns is not None:
+            raise Refused("Only a spreadsheet read with matched columns can be matched again.", 400)
+        with preview_lock(jid):
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                               (jid, pid)).rowcount
+            if not n:
+                _refuse_not_preview(db, pid, jid)
+            _remove_preview(pid, jid)
+        _opts[jid] = {"match_again": True, "prev_columns": prev}
+        _ips[jid] = ip
+        if _q is not None:
+            _q.put(jid)
+        return
+    if columns is not None:
+        sniffed = summary.get("columns")
+        if not isinstance(sniffed, dict) or not sniffed or money_out or choose is not None:
+            raise Refused("Only a spreadsheet waiting for column matching can be read with matched columns.", 400)
+        if not isinstance(columns, dict) or set(columns.keys()) != set(sniffed.keys()):
+            raise Refused("Choose columns for every spreadsheet in this upload.", 400)
+        checked = {}
+        for rel, cols in columns.items():
+            if not isinstance(cols, dict):
+                raise Refused(f"{rel}: its columns must be an object.", 400)
+            headers = sniffed[rel]["lookup_headers"]
+            try:
+                good = csvmap.check_columns(headers, cols)
+            except ValueError as e:
+                why = str(e).rstrip(".")
+                raise Refused(f"{rel}: {why}.", 400) from None
+            entry = {"headers": headers, "files": sniffed[rel]["files"], "columns": {str(i): f for i, f in good.items()}}
+            mid = sniffed[rel].get("matched_map_id")
+            if isinstance(mid, int) and not isinstance(mid, bool):
+                entry["matched_map_id"] = mid
+            checked[rel] = entry
+        with preview_lock(jid):
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                               (jid, pid)).rowcount
+            if not n:
+                _refuse_not_preview(db, pid, jid)
+            _remove_preview(pid, jid)
+        _opts[jid] = {"columns": checked}
+        _ips[jid] = ip
+        if _q is not None:
+            _q.put(jid)
+        return
+    if choose is not None:
+        if not getattr(mod, "CHOOSES", None) or not summary.get("choices") or money_out:
+            raise Refused(_payments.REFUSED, 400)
+        try:
+            checked = _payments.check(choose, summary["choices"])
+        except ValueError:
+            raise Refused(_payments.REFUSED, 400) from None
+        opts = {"choose": {mod.CHOOSES: checked}, "by": {"id": who["id"], "username": who["username"]} if who else None}
+        # (finance 7) the signs its review was read with, where they were chosen, are kept with the new choice
+        signs = {k: v["out"] for k, v in (summary.get("signs") or {}).items()
+                 if isinstance(v, dict) and v.get("chosen") and v.get("out") in ("negative", "positive")}
+        if signs and getattr(mod, "MONEY_OUT", False):
+            opts["money_out"] = signs
+        with preview_lock(jid):
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                               (jid, pid)).rowcount
+            if not n:
+                _refuse_not_preview(db, pid, jid)
+            _remove_preview(pid, jid)
+        _opts[jid] = opts
+        _ips[jid] = ip
+        if _q is not None:
+            _q.put(jid)
+        return
+    shown = summary.get("signs") or {}
     if not getattr(mod, "MONEY_OUT", False) or not isinstance(money_out, dict) or not money_out or \
             any(k not in shown or v not in ("negative", "positive") for k, v in money_out.items()):
         raise Refused("Only a payments spreadsheet's files its review listed can be read the other way.", 400)
     with preview_lock(jid):
-        if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
-                          (jid, pid)).rowcount:
+        with _asked(db):
+            n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                           (jid, pid)).rowcount
+        if not n:
             _refuse_not_preview(db, pid, jid)
-        _remove(preview_path(pid, jid))
+        _remove_preview(pid, jid)
     _opts[jid] = {"money_out": {**{k: v["out"] for k, v in shown.items()}, **money_out}}
+    if getattr(mod, "CHOOSES", None) and isinstance(summary.get("choice"), dict):   # (finance 7) ...with the choice it was read with
+        with contextlib.suppress(ValueError):
+            _opts[jid]["choose"] = {mod.CHOOSES: _payments.clean_choice(summary["choice"].get("applied") or {})}
     _ips[jid] = ip
     if _q is not None:
         _q.put(jid)
 
 
 def discard(db, pid, jid, who, ip=None):
-    """Throw a previewed import away: its preview file, and its upload too unless another job uses it."""
+    """Throw a previewed import away: its preview file, and its upload too unless another job uses it; the files its
+    read set aside (#1863) too, unless they were added as documents already."""
     if not _cancel(db, pid, jid, who, ip):
         _refuse_not_preview(db, pid, jid)
 
 
-def _cancel(db, pid, jid, who, ip=None, state="preview", message=None):
+READING_ALREADY = "Its results are being read already: the import waits for you under Sources \u2192 Waiting for you."
+
+
+def read_copy(db, pid, upload_id, doc=None):
+    """The id of the stored document an upload is the copy of, else None: a ready upload of one file named <doc>.<ext>
+    (read_results' name for it) of a document of the profile, of that ext and as many bytes as the document's file.
+    doc: only that document's (an id), or only one of a set of ids. A scan sent on Sources, whatever its name, is never
+    one; nor is a file no scan-labs job of the profile names, one another kind of job read, or one a stored document lies
+    in (a bill's or a typed-in document's file with the same name and bytes). The cheap conditions (jobs) come first: a
+    manifest is opened, and a path looked at, only for an upload a scan-labs job names."""
+    if not db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND importer='scan-labs' LIMIT 1",
+                      (upload_id, pid)).fetchone() \
+            or db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND IFNULL(importer, '')<>'scan-labs' LIMIT 1",
+                          (upload_id, pid)).fetchone():
+        return None
+    entries = uploads.ready_entries(db, pid, upload_id)
+    m = re.fullmatch(r"([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9]{1,5})", entries[0]["p"]) if len(entries) == 1 else None
+    if not m or (doc is not None and m.group(1) != doc and m.group(1) not in (doc if isinstance(doc, (set, frozenset)) else ())):
+        return None
+    row = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (m.group(1), pid)).fetchone()
+    path = crypto.dec(row["path"]) if row else None
+    if not path or (row["ext"] or "").lower() != m.group(2).lower() or not os.path.isfile(path) \
+            or crypto.plain_size(path) != entries[0]["n"] or uploads.in_use(db, pid, upload_id):
+        return None
+    return m.group(1)
+
+
+def read_copies(db, pid, docs):
+    """The ids of the uploads that are read copies (read_copy) of document docs (an id, or a set of ids) of the profile:
+    those of reads now over, and those an earlier version left. One pass whatever the number of documents: only the
+    uploads a scan-labs job of the profile names are looked at, each opened once. One whose manifest can't be read is
+    skipped (logged, ids only)."""
+    out = []
+    for r in db.execute("""SELECT DISTINCT u.id FROM uploads u JOIN jobs j ON j.upload_id=u.id AND j.profile_id=u.profile_id
+                           WHERE u.profile_id=? AND u.state='ready' AND j.importer='scan-labs' ORDER BY u.id""", (pid,)).fetchall():
+        try:
+            if read_copy(db, pid, r["id"], docs):
+                out.append(r["id"])
+        except Exception as e:   # weakened: (#1398) a manifest that won't read (damaged, another key) never fails a Delete
+            log.error("upload %s: couldn't be checked for a copy of a document (%s)", r["id"], type(e).__name__)
+    return out
+
+
+def reading_jobs(db, pid, docs):
+    """{document id: the id of the first job of the profile reading its lab results (queued, running or in its review)}
+    for those of docs (a set of ids) with one; each open job's manifest read once, however many documents."""
+    out = {}
+    for j in db.execute("SELECT id, upload_id FROM jobs WHERE profile_id=? AND importer='scan-labs' "
+                        "AND state IN ('queued', 'running', 'preview') ORDER BY id", (pid,)).fetchall():
+        try:
+            names = uploads.manifest(db, pid, j["upload_id"])
+        except uploads.UploadError:
+            continue
+        for n in names:
+            d = n.rsplit(".", 1)[0]
+            if d in docs:
+                out.setdefault(d, j["id"])
+    return out
+
+
+def reading_job(db, pid, doc):
+    """The id of a job of the profile reading this document's lab results (queued, running or in its review), else
+    None."""
+    return reading_jobs(db, pid, {doc}).get(doc)
+
+
+def _scan(mod, files):
+    """The document read again by text recognition: (scan, kept). scan, for the sandbox child, as strings and small
+    numbers only: per page {"source", "lines", "marks" (_marks), "none"}. kept, what stays in the worker (#1672):
+    {"boxes": {(page, line): box}, "words": {(page, line): [{"at", "box"}]}, "texts": {(page, line): text},
+    "cw": {page: median character width}, "pictures": {page: (mime, bytes)}, "pages": [{"n", "size"}]}, page and line
+    1-based as scan_read counts them. Failed, in words, when it can't be read."""
+    from . import ocr
+    if len(files) != 1:
+        raise Failed(mod.not_read("unreadable"))
+    (rel, path), = files.items()
+    got = ocr.layout(path, rel.rsplit(".", 1)[-1].lower(), ocr.in_use())
+    if got["state"] != "read":
+        raise Failed(mod.not_read(got.get("why")))
+    pages = [{"source": p["source"], "lines": [l["text"] for l in p["lines"]], "marks": _marks(p), "none": p["none"]}
+             for p in got["pages"]]
+    kept = {"boxes": {}, "words": {}, "texts": {}, "cw": {}, "pictures": {}, "pages": []}
+    for n, p in enumerate(got["pages"], 1):
+        kept["pages"].append({"n": n, "size": p["size"]})
+        if p["picture"]:
+            kept["pictures"][n] = p["picture"]
+        widths = []
+        for i, l in enumerate(p["lines"], 1):
+            kept["texts"][(n, i)] = l["text"]
+            if l.get("box"):
+                kept["boxes"][(n, i)] = l["box"]
+            if isinstance(l.get("words"), list):
+                kept["words"][(n, i)] = [{"at": w["at"], "box": w["box"]} for w in l["words"]]
+                widths += [w["box"][2] / (w["at"][1] - w["at"][0]) for w in l["words"] if w["at"][1] > w["at"][0]]
+        if widths:
+            kept["cw"][n] = statistics.median(widths)
+    return {"pages": pages, "count": got["count"], "capped": got["capped"], "minutes": ocr.MAX_SECONDS // 60}, kept
+
+
+def _placed(scan, kept):
+    """(#1672) A scanned read's scan with each row's place on its page, "box" (its line's) and "vbox" (_value_box),
+    each line not read its line's "box" (None where its page has none: a text PDF's), and "pages": [{"n", "picture":
+    bool, "size"}]. The rows' page, line and span are the child's, checked as ints (importers._scan_ok): only looked
+    up, so one that names no line has no box."""
+    box = lambda x: kept["boxes"].get((x["page"], x["line"]))   # noqa: E731
+    return {**scan, "rows": [{**r, "box": box(r), "vbox": _value_box(r, kept)} for r in scan["rows"]],
+            "unread": [{**u, "box": box(u)} for u in scan["unread"]],
+            "pages": [{"n": p["n"], "picture": p["n"] in kept["pictures"], "size": p["size"]} for p in kept["pages"]]}
+
+
+def _value_box(row, kept):
+    """(#1672; addendum §5) The box of a row's value on its page: the union of the boxes of the words that overlap its
+    span, and of the flag's when it is read right after the value on the same line, padded by one median character
+    width on each side, never past the page's right edge; None when no word is known there, or none is on the page."""
+    key = (row["page"], row["line"])
+    words, text = kept["words"].get(key), kept["texts"].get(key, "")
+    start, end = row["span"]
+    flag = row["flag"]
+    at = end + len(text[end:]) - len(text[end:].lstrip())
+    if flag and text.startswith(flag, at) and (at + len(flag) == len(text) or text[at + len(flag)].isspace()):
+        end = at + len(flag)   # the flag right after the value (glued, or after a gap): part of what's compared
+    boxes = [w["box"] for w in words or [] if w["at"][0] < end and w["at"][1] > start]
+    if not boxes:
+        return None
+    pad = round(kept["cw"].get(row["page"], 0))
+    x0 = max(0, min(b[0] for b in boxes) - pad)
+    x1 = max(b[0] + b[2] for b in boxes) + pad
+    pages = kept.get("pages") or []
+    size = pages[row["page"] - 1].get("size") if 0 < row["page"] <= len(pages) else None
+    if size and size[0]:
+        x0, x1 = min(x0, size[0]), min(x1, size[0])   # never past the page's right edge
+    if x1 <= x0:
+        return None   # nothing of it on the page
+    y0, y1 = min(b[1] for b in boxes), max(b[1] + b[3] for b in boxes)
+    return [x0, y0, x1 - x0, y1 - y0]
+
+
+def _marks(page):
+    """A recognised page's words, for scan_read's marks: per line [[start, end, confidence], ...] (None for a line
+    without its words); None for a page not read by text recognition. Only numbers: the boxes stay in the worker."""
+    if page.get("source") != "ocr":
+        return None
+    return [[[w["at"][0], w["at"][1], w["conf"]] for w in l["words"]] if isinstance(l.get("words"), list) else None
+            for l in page["lines"]]
+
+
+def read_results(db, pid, doc, uid, ip=None):
+    """Start reading a stored document for lab results: its copy made into an upload, a job for scan-labs submitted;
+    the job's id. Refused (Refused) when there's no such document, it isn't a PDF or picture, text recognition is off
+    for a picture, it's too big, or one read of it is under way already."""
+    from . import ocr
+    row = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (str(doc)[:64], pid)).fetchone() \
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(doc)) else None
+    path = crypto.dec(row["path"]) if row else None
+    if not row or not path or not os.path.isfile(path):
+        raise Refused("Document not found.", 404)
+    ext = (row["ext"] or "").lower()
+    if ext not in ocr.TYPES:
+        raise Refused("Lab results are read from a PDF or a picture (PNG, JPEG, TIFF, GIF, WebP or BMP).", 400)
+    if ext != "pdf" and not ocr.available():
+        raise Refused("This server has no text recognition, so it can't read a scanned picture.", 409)
+    if (crypto.plain_size(path) or 0) > ocr.MAX_BYTES:   # the file's own size, as ocr.layout counts it
+        raise Refused(f"It is larger than {ocr.MAX_BYTES // config.MB} MB, which is more than is read.", 400)
+    if reading_job(db, pid, doc):
+        raise Refused(READING_ALREADY, 409)
+    up = uploads.create(db, pid, uid)
+    try:
+        uploads.add_file(db, pid, up, f"{doc}.{ext}", crypto.iter_file(path))   # a piece at a time, never the whole file in memory
+        uploads.finish(db, pid, up, unzip=False)
+        with dbm.transaction(db):   # checked again where the job is made: two presses at once make one job
+            if not db.execute("SELECT 1 FROM documents WHERE id=? AND profile_id=?", (str(doc)[:64], pid)).fetchone():
+                raise Refused("Document not found.", 404)   # deleted since it was read
+            if reading_job(db, pid, doc):
+                raise Refused(READING_ALREADY, 409)
+            return submit(db, pid, up, uid, "scan-labs", ip)
+    except uploads.UploadError as e:
+        uploads.discard(db, pid, up)
+        raise Refused(str(e), e.status) from None
+    except FileNotFoundError:   # (#1398) the document was deleted while its file was copied
+        uploads.discard(db, pid, up)
+        raise Refused("Document not found.", 404) from None
+    except BaseException:
+        uploads.discard(db, pid, up)
+        raise
+
+
+def _cancel(db, pid, jid, who, ip=None, state="preview", message=None, actor=None, waited=None):
     """discard's work, for a job in that state; who may be None (an account since removed). Also for one left with
     nothing (#539: once cycle tracking is turned off, by cycle_tracking.drop_imported; #542: holding nothing once
     read, by _import, as "running", saying why in message). Returns whether it was."""
     with dbm.transaction(db):
-        r = _cancelled(db, pid, jid, who, ip, state, message)
-    if r:
-        _cancel_files(db, pid, jid, r)
+        r = _cancelled(db, pid, jid, who, ip, state, message, actor, waited)
     return bool(r)
 
 
-def _cancelled(db, pid, jid, who, ip, state, message=None):
-    """_cancel's rows, in the caller's transaction: (the job's upload, whether another job uses it), or None."""
+def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=None, links_dropped=0):
+    """_cancel's rows, in the caller's transaction (dbm.transaction): (the job's upload, whether another job uses it), or
+    None. Its upload, unless another job uses it, is taken out with them (#1826: never "discarded" while it's still
+    there, out of what Export everything holds back); its preview and the upload's files go once that commits. (#1863)
+    A review's aside upload is taken out with it too, unless it was added already (an Add discards it: take_out then
+    leaves it be). links_dropped (#1899): the export's document links left out, kept with the counts and said."""
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r or r["state"] != state:
         return None
     db.execute("UPDATE jobs SET state='discarded', stage=NULL, finished=?, confirmed_by=?, message=?, summary=? WHERE id=?",
-               (dbm.now(), who["id"] if who else None, crypto.enc(message) if message else None, counts_only(r["summary"]), jid))
-    activity.log(db, "discard", who, pid, {"importer": r["importer"], "job": jid, "upload": r["upload_id"]}, ip,
-                 actor=None if who else "removed account")
-    return r["upload_id"], _used_elsewhere(db, r["upload_id"], jid)
+               (dbm.now(), who["id"] if who else None, crypto.enc(message) if message else None,
+                counts_only(r["summary"], links_dropped), jid))
+    activity.log(db, "discard", who, pid, {"importer": r["importer"], "job": jid, "upload": r["upload_id"],
+                                           **({"waited": waited} if waited else {})}, ip,
+                 actor=actor or (None if who else "removed account"))
+    others = _used_elsewhere(db, r["upload_id"], jid)
+    if not others:
+        _take_upload(db, pid, r["upload_id"], jid)
+    if state == "preview" and r["aside"]:   # (#1863) the files it set aside, offered only while it waited
+        _take_upload(db, pid, r["aside"], jid)
+    dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))   # never the upload's after it
+    return r["upload_id"], others
+
+
+WAIT_DAYS = 7
+WAITED = "Discarded after 7 days waiting to be saved; its file was deleted, and nothing from it was saved."
+
+
+def sweep_waiting(db, now=None):
+    """(#1164) A payments file's import left waiting in review for WAIT_DAYS: discarded with its job, its file deleted
+    (the rest of the uploads wait as they did). A job whose confirm was saving when the app stopped (recover put it back
+    in preview, confirmed_by set) isn't discarded. Returns how many."""
+    cutoff = (now or dbm.now()) - WAIT_DAYS * 86400
+    n = 0
+    for r in db.execute("SELECT id, profile_id, importer FROM jobs WHERE state='preview' AND created < ? AND confirmed_by IS NULL", (cutoff,)).fetchall():
+        mod = registry.get(r["importer"]) if r["importer"] else None
+        try:   # (#1826) one that can't be discarded never stops the others
+            if getattr(mod, "CHOOSES", None) and _cancel(db, r["profile_id"], r["id"], None, message=WAITED,
+                                                         actor=activity.TIME_LIMIT, waited=WAIT_DAYS):
+                n += 1
+        except Exception:   # weakened: one job that can't be discarded is logged and the sweep goes on to the next
+            log.exception("import job %s: not discarded after %s days waiting; tried again at the next sweep", r["id"], WAIT_DAYS)
+    return n
+
+
+def held_back(db, pid):
+    """(#1164) The uploads Export everything leaves out: a job still reading one, and a payments file waiting for its
+    choice (its rows aren't chosen yet, so the whole file would go out)."""
+    out = set()
+    for r in db.execute("SELECT upload_id, importer, state FROM jobs WHERE profile_id=? AND state IN ('queued','running','preview')", (pid,)):
+        mod = registry.get(r["importer"]) if r["importer"] else None
+        if r["state"] != "preview" or getattr(mod, "CHOOSES", None):
+            out.add(r["upload_id"])
+    return out
 
 
 FIRST_PULL_CANCELLED = "Its source was disconnected before this first pull was saved, so nothing from it was kept."
@@ -655,8 +1795,8 @@ FIRST_PULL_CANCELLED = "Its source was disconnected before this first pull was s
 def cancel_first_pull(db, pid, jid, who, ip=None):
     """Disconnect's (connections.disconnect, in its transaction, #592): a connection's first pull cancelled wherever it
     is, queued, being read, waiting in review or being saved; the worker leaves a job cancelled meanwhile as it is (run,
-    _import), and a save finds the connection disconnected (sync.first_saved). Returns (job id, _cancelled's) for
-    _cancel_files once committed, or None (saved, failed or cancelled already)."""
+    _import), and a save finds the connection disconnected (sync.first_saved). Returns (job id, _cancelled's), or None
+    (saved, failed or cancelled already); its preview and upload's files go once that transaction commits."""
     r = db.execute("SELECT state FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r or r["state"] not in ("queued", "running", "preview"):
         return None
@@ -664,11 +1804,12 @@ def cancel_first_pull(db, pid, jid, who, ip=None):
     return (jid, got) if got else None
 
 
-def counts_only(sealed):
+def counts_only(sealed, links_dropped=0):
     """A job's sealed summary once it's over without an import (cancelled, or failed): how many records it held, and
     nothing else (#591). What the review showed (sample records, lab names, possible matches, the dates it covered)
     was for whoever chose whether to save it, and goes with the choice. None when there's nothing to keep, or it
-    can't be read."""
+    can't be read. links_dropped (#1899): an export's document links left out, the one other thing kept, so the card
+    that says nothing was new still says them."""
     if not sealed:
         return None
     try:
@@ -678,7 +1819,9 @@ def counts_only(sealed):
     counts = was.get("counts") if isinstance(was, dict) else None
     if not isinstance(counts, dict):
         return None
-    return sealed if was == {"counts": counts} else crypto.enc(json.dumps({"counts": counts}))   # already only that: as it is
+    links_dropped = links_dropped or (was.get("links_dropped") if isinstance(was.get("links_dropped"), int) else 0)   # (kept at start-up too)
+    keep = {"counts": counts, **({"links_dropped": links_dropped} if links_dropped else {})}
+    return sealed if was == keep else crypto.enc(json.dumps(keep))   # already only that: as it is
 
 
 def _summary_of(db, jid):
@@ -688,27 +1831,108 @@ def _summary_of(db, jid):
 
 def _used_elsewhere(db, upload_id, jid):
     """Whether a job other than jid uses the upload: one queued, being read or waiting in review, or one saved as an
-    import (#547: not one that failed, was cancelled or kept nothing)."""
-    return db.execute("""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
-                         OR state='done' AND import_id IS NOT NULL) LIMIT 1""", (upload_id, jid)).fetchone() is not None
+    import (#547: not one that failed, was cancelled or kept nothing). A payments file chosen from (#1164) isn't used by
+    its saved import: the rows are saved and the file is deleted, so a saved one doesn't keep it, but one an earlier
+    version saved and kept the file of does (uploads.kept_from_before)."""
+    marks = ",".join("?" * len(registry.chooses()))
+    return db.execute(f"""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
+                         OR state='done' AND import_id IS NOT NULL AND IFNULL(importer, '') NOT IN ({marks or "''"})) LIMIT 1""",
+                      (upload_id, jid, *registry.chooses())).fetchone() is not None or uploads.kept_from_before(db, upload_id)
 
 
 def _drop_upload(db, pid, upload_id, jid):
-    """A job over without an import (failed, interrupted, or a first pull that kept nothing, #547): its upload is removed
-    unless another job uses it. One still receiving is left to uploads.cleanup."""
+    """A job a stop interrupted (recover, at start-up, #547): its upload is removed unless another job uses it. One still
+    receiving is left to uploads.cleanup."""
     r = db.execute("SELECT state FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
     if r and r["state"] == "ready" and not _used_elsewhere(db, upload_id, jid):
         with contextlib.suppress(uploads.UploadError):
             uploads.discard(db, pid, upload_id)
 
 
-def _cancel_files(db, pid, jid, cancelled):
-    """Once _cancelled has committed: the job's preview file, and its upload unless another job uses it."""
-    upload_id, others = cancelled
-    _remove(preview_path(pid, jid))
-    if not others:
-        with contextlib.suppress(uploads.UploadError):
-            uploads.discard(db, pid, upload_id)
+def _take_upload(db, pid, upload_id, jid):
+    """(#1826) A job ended without an import (cancelled, failed, or a first pull that kept nothing, #547): its upload
+    taken out in the transaction that ends it (uploads.take_out), unless another job uses it; its files removed once
+    that commits. One still receiving is left to uploads.cleanup. One that can't be taken out (its manifest unreadable,
+    a database error) never stops the job ending: what it changed is undone (a savepoint), and it's discarded once the
+    job's end has committed, as before #1826."""
+    if _used_elsewhere(db, upload_id, jid):
+        return
+    db.execute("SAVEPOINT take_upload")
+    try:
+        uploads.take_out(db, pid, upload_id)
+    except uploads.UploadError:   # no such upload
+        db.execute("ROLLBACK TO take_upload")
+    except Exception:   # weakened: undone to the savepoint and discarded after the commit, so the job still ends
+        db.execute("ROLLBACK TO take_upload")
+        log.exception("import job %s: its upload %s couldn't be taken out with it; discarded after", jid, upload_id)
+        dbm.after_commit(db, lambda: _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid)))
+    finally:
+        db.execute("RELEASE take_upload")
+
+
+def _sets_aside(db, j, options):
+    """(#1863) Whether the job's read may set files aside: never for a scanned read (READS_SCAN), a connection's first
+    pull, a reread (options), or an upload another job uses (#547: nothing is taken out of what another review reads)."""
+    mod = registry.get(j["importer"]) if j["importer"] else None
+    return not (getattr(mod, "READS_SCAN", False) or options or _first_pull(db, j["id"])
+                or _used_elsewhere(db, j["upload_id"], j["id"]))
+
+
+def _copy_aside(db, j, names, into=None):
+    """(#1863) The named files of the job's ready upload copied, in order and sealed as any upload's (crypto.iter_file
+    into uploads.add_file), into the receiving upload into, or a new one. Stops at the first that fails, logging ids
+    only, and never raises. Returns (that upload, the names copied); a new upload left holding nothing is discarded,
+    (None, [])."""
+    if not names:
+        return into, []
+    pid, up, made, copied = j["profile_id"], into, None, []
+    try:
+        entries = {e["p"]: e for e in uploads.ready_entries(db, pid, j["upload_id"])}
+        where = uploads.folder(pid, j["upload_id"])
+        if up is None:
+            up = made = uploads.create(db, pid, j["created_by"])
+        for name in names:
+            uploads.add_file(db, pid, up, name, crypto.iter_file(os.path.join(where, entries[name]["f"])))
+            copied.append(name)
+    except Exception as e:   # weakened: the job ends as it would have; what was copied is kept, the rest not set aside
+        log.error("import job %s: a file couldn't be set aside (upload %s, %s)", j["id"], up, type(e).__name__)   # never its message: it may name a file
+    if made is not None and not copied:
+        _drop_made(db, pid, made)
+        return None, []
+    return up, copied
+
+
+def _drop_made(db, pid, made):
+    """(#1863) An aside upload no job recorded, discarded once what db is changing commits (at once outside a
+    transaction): the only place one is."""
+    if made is not None:
+        dbm.after_commit(db, lambda: _after_anyway(lambda: uploads.discard(db, pid, made)))
+
+
+def _set_aside(db, pid, jid, upload_id, made, names, take=False):
+    """(#1863) In the caller's transaction: the upload made (_copy_aside) made ready and recorded as the job's aside;
+    take: names taken out of the job's upload with it (uploads.take_out), unless another job uses that upload (then
+    nothing is set aside). A take-out that fails is undone (a savepoint), the aside kept: the files are then in both
+    uploads. Returns whether it was recorded."""
+    assert db.in_transaction, "jobs._set_aside must run inside a transaction"
+    if made is None:
+        return False
+    if take and _used_elsewhere(db, upload_id, jid):
+        _drop_made(db, pid, made)
+        return False
+    uploads.ready_in(db, pid, made)
+    db.execute("UPDATE jobs SET aside=? WHERE id=?", (made, jid))
+    if take:
+        db.execute("SAVEPOINT aside_take")
+        try:
+            uploads.take_out(db, pid, upload_id, names)
+        except Exception as e:   # weakened: undone to the savepoint; the aside stays recorded, its files in both uploads
+            db.execute("ROLLBACK TO aside_take")
+            log.error("import job %s: the files set aside in upload %s couldn't be taken out of upload %s (%s)",
+                      jid, made, upload_id, type(e).__name__)
+        finally:
+            db.execute("RELEASE aside_take")
+    return True
 
 
 def _refuse_not_preview(db, pid, jid):
@@ -720,8 +1944,100 @@ def _refuse_not_preview(db, pid, jid):
                    "failed": "This import failed; start it again."}.get(r["state"], "This import can't be changed now."))
 
 
-def _read(db, jid, name, files, pid=None, options=None):
-    """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, signs). An importer
+def _remembered(db, pid):
+    """(#1164) What the profile last chose for each kind of payments file, {format key: choice}; {} for none. A kind
+    whose importer names what it remembers (REMEMBERS) holds only those, however the setting was written: a QIF file's
+    dates are never read, nor a file of it ticked as all care, by a remembered answer (finance 5)."""
+    from . import settings
+    had = (settings.stored(db, "profile", pid).get("costs.paymentChoices") or {}) if pid else {}
+    keys = {m.CHOOSES: m.REMEMBERS for m in registry.importers() if getattr(m, "CHOOSES", None) and getattr(m, "REMEMBERS", None) is not None}
+    return {k: {x: y for x, y in v.items() if x in keys[k]} if k in keys and isinstance(v, dict) else v for k, v in had.items()}
+
+
+def _payee_words(db, pid):
+    """(#1164) The words the profile's own claims' providers go by, the 30 commonest, ties by word: what a payments
+    file's payee words are suggested from, besides the care words."""
+    from . import oop
+    body = records.served(db, pid) if pid else None
+    try:
+        costs = (json.loads(body).get("costs") or []) if body else []
+    except ValueError:
+        return []
+    n = collections.Counter(w for c in costs if isinstance(c, dict) for w in oop.words(c.get("prov"), oop._WORDS_IGNORED))
+    return [w for w, _ in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:30]]
+
+
+def _may_choose(name):
+    """(#1164) Whether the importer named, or any when none is (it's picked in the child), reads a file that's chosen
+    from: only then is the profile's claims' words worked out."""
+    return bool(getattr(registry.get(name), "CHOOSES", None)) if name else any(getattr(m, "CHOOSES", None) for m in registry.importers())
+
+
+def _account_key(db, pid):
+    """(#1164) The key a payments file's accounts are looked up by (payments_ofx.lookup): the profile's own, derived
+    from the pepper as records._key_secret's is, so an account has one lookup in every upload of the profile and
+    another in any other profile; never stored. None without a profile."""
+    from . import atrest, security as sec
+    if not pid:
+        return None
+    if sec._pepper is None:
+        atrest.load_pepper(db)
+    return hashlib.sha256(b"sanguity payment accounts\x00" + sec._pepper + b"\x00" + str(pid).encode()).hexdigest()
+
+
+def _sniff_text_ok(s, limit):
+    """(#1383, #1186) Text from the untrusted child: bounded str, no lone surrogates, controls, line separators or direction controls."""
+    from .importers import csv_labs
+    return (isinstance(s, str) and len(s) <= limit
+            and not any(0xD800 <= ord(c) <= 0xDFFF or c in csv_labs._DIRECTION
+                        or unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in s))
+
+
+def _check_sniffed(raw, files):
+    """(#1383) Validate the child's sniffed column-matching data against the upload's files and csv_labs bounds."""
+    from .importers import csv_labs
+    if not isinstance(raw, dict) or not raw:
+        return None
+    out, seen = {}, set()
+    for rel, info in raw.items():
+        if (rel not in files or not isinstance(rel, str) or not csv_labs._kept(rel)
+                or not rel.lower().endswith(csv_labs.EXTENSIONS) or not isinstance(info, dict)):
+            return None
+        headers, sample, guess = info.get("headers"), info.get("sample"), info.get("guess")
+        if (not isinstance(headers, list) or not (csv_labs.SNIFF_MIN_COLS <= len(headers) <= csv_labs.SNIFF_MAX_COLS)
+                or any(not _sniff_text_ok(h, csv_labs.SNIFF_HEADER_CHARS) for h in headers)):
+            return None
+        lookup_headers, rows = info.get("lookup_headers"), info.get("files")
+        if (not isinstance(lookup_headers, list) or len(lookup_headers) != len(headers)
+                or any(not _sniff_text_ok(h, csv_labs.MAX_HEADER) for h in lookup_headers)):
+            return None
+        if (not isinstance(rows, dict) or rel not in rows or seen & set(rows)   # each file once, with its header row's line
+                or any(r not in files or not csv_labs._kept(r) or not r.lower().endswith(csv_labs.EXTENSIONS) for r in rows)
+                or any(not isinstance(n, int) or isinstance(n, bool) or not 0 <= n < csv_labs.HEAD_BYTES for n in rows.values())):
+            return None   # (a line is a byte at least)
+        seen |= set(rows)
+        if (not isinstance(sample, list) or len(sample) > csv_labs.SNIFF_SAMPLE_ROWS
+                or any(not isinstance(row, list) or len(row) > len(headers)
+                       or any(not _sniff_text_ok(c, csv_labs.SNIFF_CELL_CHARS) for c in row)
+                       for row in sample)):
+            return None
+        clean_guess = {}
+        if isinstance(guess, dict):
+            for k, v in guess.items():
+                if (isinstance(k, str) and k.isascii() and k.isdigit() and 0 <= int(k) < len(headers)
+                        and isinstance(v, dict) and v.get("field") in csv_labs.FIELDS
+                        and isinstance(v.get("guessed"), bool)):
+                    clean_guess[k] = {"field": v["field"], "guessed": v["guessed"]}
+        out[rel] = {"headers": headers, "lookup_headers": lookup_headers, "files": rows, "sample": sample, "guess": clean_guess}
+    return out
+
+
+def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, offered=()):
+    """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
+    holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
+    row's and line's state (_scan_states, #1672), its shape and its rows covering every result checked again here
+    (importers._scan_ok, _scan_covers): the child is untrusted, so its records are then built again here from the
+    scan alone (_rebuilt), the document's id its file's name, and "reported" the names read as reported. An importer
     that can read menstrual cycle records (READS_CYCLE: Apple Health's, #223) is asked to only for a profile with cycle
     tracking on; otherwise it never reads them. mark: how tracking stood when it was asked (cycle_tracking.mark), or
     None when it wasn't (#539: asked again before the preview is written). The files are read in a child process
@@ -735,19 +2051,100 @@ def _read(db, jid, name, files, pid=None, options=None):
     mark = mark if mark and mark[0] else None
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
     reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
-    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported,
+    choose = (options or {}).get("choose") or _remembered(db, pid)   # (#1164) the review's reread, or what was chosen last
+    may = _may_choose(name)
+    opt_cols = (options or {}).get("columns")
+    match_again = bool((options or {}).get("match_again"))
+    saved_maps = csvmap.all_for_profile(db, pid) if (pid and not name and not match_again and not opt_cols) else []
+    csv_columns = {rel: csvmap.as_mapping(x["columns"]) for x in opt_cols.values() for rel in x["files"]} if opt_cols else None
+    csv_rows = {rel: {"line": n, "headers": x["headers"]} for x in opt_cols.values() for rel, n in x["files"].items()} \
+        if opt_cols else None   # (#1383) every file with the header row its columns were matched in
+    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
+                            _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
+                            saved_maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
     mod = registry.get(out["importer"])
-    if out["problems"]:
-        raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: " + "; ".join(out["problems"]) + ".")
+    is_csv = mod is not None and mod.NAME == "csv"
+    if out.get("columns") is not None:   # (#1383) unrecognised spreadsheet(s) going to column matching
+        if not is_csv:
+            raise Failed("This spreadsheet couldn't be opened for column matching.")
+        sniffed = _check_sniffed(out["columns"], files)
+        if not sniffed:
+            raise Failed("This spreadsheet couldn't be opened for column matching.")
+        if isinstance(out.get("matched_maps"), dict) and saved_maps:
+            from .importers import csv_labs
+            by_id = {m["id"]: m for m in saved_maps}
+            for rel, claimed_id in out["matched_maps"].items():
+                if rel in sniffed and isinstance(claimed_id, int) and not isinstance(claimed_id, bool) and claimed_id in by_id:
+                    m = by_id[claimed_id]
+                    hdrs = sniffed[rel]["lookup_headers"]
+                    if csv_labs.same_headers(m["headers"], hdrs):
+                        sniffed[rel]["matched_map_id"] = m["id"]
+                        sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()
+                                                 if 0 <= i < len(hdrs) and f in csv_labs.FIELDS}
+        if match_again and isinstance((options or {}).get("prev_columns"), dict):
+            from .importers import csv_labs
+            for rel, prev in options["prev_columns"].items():
+                if rel in sniffed and isinstance(prev, dict) and isinstance(prev.get("headers"), list) and isinstance(prev.get("columns"), dict):
+                    hdrs = sniffed[rel]["lookup_headers"]
+                    if prev["headers"] == hdrs:
+                        mid = prev.get("id", prev.get("matched_map_id"))   # the layout it was read with stays its own import's
+                        if isinstance(mid, int) and db.execute("SELECT 1 FROM csv_maps WHERE id=? AND profile_id=?", (mid, pid)).fetchone():
+                            sniffed[rel]["matched_map_id"] = mid
+                        sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in prev["columns"].items()
+                                                 if str(i).isascii() and str(i).isdigit() and 0 <= int(i) < len(hdrs) and f in csv_labs.FIELDS}
+        return mod, None, [], None, {"columns": sniffed}
+    problems = out["problems"]
+    if not problems and getattr(mod, "READS_SCAN", False):   # (#1672) the child's answer checked again here: it's untrusted
+        problems = ([registry.SCAN_SHAPE] if not registry._scan_ok(out.get("scan"))
+                    else [registry.SCAN_UNLISTED] if not registry._scan_covers(out["data"], out["scan"]) else [])
+    if problems:
+        raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: "
+                     + "; ".join(str(p)[:-1] if str(p).endswith(".") else str(p) for p in problems) + ".")   # one dot: "..." keeps its own
+    held = reported_as = read_warnings = None
+    if getattr(mod, "READS_SCAN", False):   # (#1672, preflight C4) the records built here from the scan: never the child's
+        pages = [p.get("source") for p in (scan or {}).get("pages") or []]
+        if not _sources_read(out["scan"], pages, [p.get("lines") or [] for p in (scan or {}).get("pages") or []]):
+            raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: {registry.SCAN_SHAPE}")
+        held = _scan_states(out["scan"], "ocr" in pages)
+        (rel,) = files
+        m = getattr(mod, "FILE", None) and mod.FILE.match(rel)
+        held["doc"] = m.group(1) if m else None
+        reported_as = (reported or {}).get(mod.NAME) or []
+        out["data"], built = _rebuilt(mod, held, reported_as)
+        read_warnings = _without(out["warnings"], built)   # the read's own (pages, lines not read), kept for each decision
+        out["warnings"] = read_warnings + built
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")
+    # (#1383) re-verify any csv_map_used ids returned by the untrusted child against saved_maps
+    map_used = None
+    if is_csv and isinstance(out.get("csv_map_used"), dict) and saved_maps:
+        by_id = {m["id"]: m for m in saved_maps}
+        verified = {}
+        for rel, claimed in out["csv_map_used"].items():
+            mid = claimed.get("id") if isinstance(claimed, dict) else None
+            if rel in files and isinstance(mid, int) and not isinstance(mid, bool) and mid in by_id:
+                m = by_id[mid]
+                verified[rel] = {"id": m["id"], "headers": m["headers"],
+                                 "columns": {str(i): f for i, f in m["columns"].items()}, "created": m["created"]}
+        if len(verified) == len(out["csv_map_used"]):
+            map_used = verified
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
-    return mod, out["data"], warnings, mark if out["cycle"] else None, signs or None
+    extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
+             "reported": reported_as, "read_warnings": read_warnings,
+             "csv_columns": opt_cols or None, "csv_map_used": map_used,
+             "unread": [tuple(x) for x in out.get("unread") or [] if isinstance(x, list) and len(x) == 4
+                        and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])
+                        and isinstance(x[2], str)],
+             "unchecked": [p for p in out.get("unchecked") or [] if p in files],
+             "withdrawn": preview.withdrawn(db, pid, out.get("withdrawn")) if pid else None,   # (names records here: for the review, never kept)
+             "people": _people.distinct(out.get("people")),   # (whose records it says they are: for the review, never kept)
+             "check": [w for w in out.get("check") or [] if w in warnings]}   # (#1383) warnings the review shows open
+    return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
 
 def summarise(data):
@@ -780,40 +2177,98 @@ def summarise(data):
 
 # ---------------------------------------------------------------- reading jobs
 
-def describe(r, stamp=None, uid=None):
+def _matched(maps):
+    """(#1383) The columns a lab spreadsheet was read with, as the page takes them, {file: {"columns", "created"}}: a header
+    row's names stay in the job's own summary."""
+    return {rel: {k: m[k] for k in ("columns", "created") if k in m} for rel, m in maps.items()} if isinstance(maps, dict) else None
+
+
+def describe(r, stamp=None, uid=None, aside=None):
     """A job for the page; with the profile's records stamp, a preview says whether it was read before they changed
     ("stale"). The cycle records a saved one brought ("cycle") only to uid, who saved it (#534): never to others
-    on the profile (#223)."""
+    on the profile (#223). aside: aside_of's, the files its read set aside to offer as documents (#1863), or None."""
     mod = registry.get(r["importer"]) if r["importer"] else None
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept
-        summary = {"counts": summary.get("counts")}
-    out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"], "stage": r["stage"],
+        summary = {"counts": summary.get("counts"), "links_dropped": summary.get("links_dropped"),   # (#1899: the links an export left out)
+                   "prepOwn": summary.get("prepOwn")}   # (visit-prep 8) told to its uploader alone, below
+    withdrew = [summary["withdrawn"]] if summary.get("withdrawn") and r["state"] == "preview" else []   # (shown open)
+    out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
+            # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
+            "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
             "importer": r["importer"], "label": mod.LABEL if mod else r["importer"],
             "counts": summary.get("counts"), "samples": summary.get("samples"), "range": summary.get("range"), "total": summary.get("total"),
             "duplicates": summary.get("duplicates"), "new": summary.get("new"), "skipped": summary.get("skipped"),
             "labs": summary.get("labs"), "lab_targets": summary.get("lab_targets"), "lab_names": summary.get("lab_names"),
+            "units": summary.get("units"), "unit_choices": summary.get("unit_choices"),
             "labs_first": bool(summary.get("labs_first")),   # (#1103)
             "signs": summary.get("signs"),   # (#1199) a payments spreadsheet's signs, as read
+            "choices": summary.get("choices"), "choice": summary.get("choice"),   # (#1164) a payments file's to choose from, chosen
+            "columns": ({rel: {**{k: v for k, v in info.items() if k in ("headers", "sample", "guess")}, "files": len(info["files"])}
+                         for rel, info in summary["columns"].items()}
+                        if isinstance(summary.get("columns"), dict) else None),   # (#1383) unrecognised lab spreadsheet waiting for column matching
+            "csv_map_used": _matched(summary.get("csv_map_used")),   # (#1383) remembered column map used to read this upload
+            "csv_columns": _matched(summary.get("csv_columns")),   # (#1383) columns chosen by hand for this preview
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),
-            "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],
+            "scan": summary.get("scan"),   # (#1672) a scanned read's rows and lines not read, each with its state
+            "warnings": (json.loads(crypto.dec(r["warnings"])) if r["warnings"] else []) + withdrew,
+            "people": summary.get("people") if r["state"] == "preview" else None,   # whose records it says they are
+            "check": (summary.get("check") or []) + withdrew,   # (#1383) those of them the review shows open
             "message": crypto.dec(r["message"]) if r["message"] else None, "import_id": r["import_id"],
-            "created": r["created"], "started": r["started"], "finished": r["finished"]}
+            "created": r["created"], "started": r["started"], "finished": r["finished"], "aside": aside}
     if stamp is not None and r["state"] == "preview":
-        out["stale"] = summary.get("stamp") != stamp
+        out["stale"] = False if summary.get("columns") else summary.get("stamp") != stamp
     if summary.get("cycle") and uid is not None and uid == (r["confirmed_by"] or r["created_by"]):
         out["cycle"] = summary["cycle"]
-    for k in ("restores", "restored"):   # an export's corrections, journal, medication log and reminders: to come, put back (#589)
+    for k in ("unread", "unchecked"):   # (#1671) what was chosen and not read
         if summary.get(k):
             out[k] = summary[k]
+    for k in ("restores", "restored", "links_dropped", "takes_back", "takes_back_meds"):   # (takes_back, takes_back_meds: the corrections and changes to medications its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
+        if summary.get(k):
+            out[k] = summary[k]
+    for k in ("corrects", "med_changes") if r["state"] == "preview" else ():   # which of them change records the profile has
+        if summary.get(k):
+            out[k] = summary[k]
+    if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it
+        out["prepMost"] = visitprep.ALL_ITEMS_MOST
+    if uid is not None and uid == summary.get("ownFor") and r["state"] == "preview":   # (visit-prep 8, re-review concern 1)
+        out["new"], out["ownFile"] = True, True   # the uploader's own items to come: new to them alone, never to the others
+    own = summary.get("prepOwn")   # (visit-prep 8) someone's own Only me visit prep items put back: told to them alone,
+    if isinstance(own, dict) and uid is not None and uid == own.get("for"):   # and what of them couldn't be (fix round 1, I2)
+        if own.get("n"):
+            out["restored"] = {**(out.get("restored") or {}), "prepOwn": own["n"]}
+        said = [ONLY_ME_ALL if own["left"] == "all" else ONLY_ME_SOME] if own.get("left") else []
+        if isinstance(own.get("room"), int) and own["room"] > 0:
+            said.append(ONLY_ME_ROOM.format(n=own["room"], most=visitprep.ALL_ITEMS_MOST))
+        if said:
+            out["prepOwnNote"] = " ".join(said)
     return out
+
+
+ASIDE_STATES = ("preview", "done", "failed", "discarded")
+
+
+def aside_of(db, pid, r):
+    """(#1863) What the job r's read set aside, for describe: {"upload": its id, "files": [path, ...] sorted}; None when
+    it has none, its state is not one that offers them (ASIDE_STATES: a preview, a failure, a discard or, #1887, a save), or the upload holds no ready file (added,
+    dropped or swept), or its manifest can't be read (logged, ids only)."""
+    if not r["aside"] or r["state"] not in ASIDE_STATES:
+        return None
+    try:
+        entries = uploads.ready_entries(db, pid, r["aside"])
+    except uploads.UploadError:
+        return None
+    except Exception as e:   # weakened: (#1863) a manifest that won't read (damaged, another key) never fails listing the jobs
+        log.error("import job %s: its aside upload %s couldn't be read (%s)", r["id"], r["aside"], type(e).__name__)
+        return None
+    return {"upload": r["aside"], "files": sorted(e["p"] for e in entries)} if entries else None
 
 
 def get(db, pid, jid, uid=None):
     """A job; a preview read again first if the profile's records have changed since (freshen). uid: who asks."""
     freshen(db, pid, jid)
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
-    out = describe(r, uid=uid) if r else None
+    out = describe(r, uid=uid, aside=aside_of(db, pid, r)) if r else None
     if out and out.get("cycle"):   # the cycle records a saved one brought, while they're still kept (#542: not once
         from . import cycle_tracking   # tracking is turned off or they're deleted, which an Undo's question would name)
         if not (r["import_id"] and cycle_tracking.is_on(db, pid) and os.path.isfile(cycle_tracking.imported_path(pid, r["import_id"]))):
@@ -828,22 +2283,25 @@ WAITING = 100   # previews listed at most: each is an import someone left to sav
 FRESH = 5   # previews read again when listed (freshen): the latest, the ones "Waiting for you" shows first (#490)
 
 
-def recent(db, pid, limit=RECENT, state=None):
+def recent(db, pid, limit=RECENT, state=None, until=None):
     """The profile's jobs, newest first: the RECENT latest, or with state, every one in that state (up to WAITING): the
     Sources overview's "Waiting for you" asks for the previews, however long ago they were left open; the FRESH latest
-    are read again if the profile has changed since (freshen), the rest marked "stale" until they're opened."""
+    are read again if the profile has changed since (freshen), the rest marked "stale" until they're opened.
+    until: a time.monotonic() after which no more previews are read again (Household's, look.total)."""
     if state == "preview":
         ids = [r[0] for r in db.execute("SELECT id FROM jobs WHERE profile_id=? AND state='preview' ORDER BY id DESC LIMIT ?",
                                         (pid, FRESH))]
         for jid in ids:
+            if until is not None and time.monotonic() >= until:
+                break   # out of time: the rest stay "stale", read again when the list is opened (or by the next to ask)
             freshen(db, pid, jid)
         stamp = _stamp(db, pid)
-        return [describe(r, stamp) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state='preview' ORDER BY id DESC LIMIT ?",
+        return [describe(r, stamp, aside=aside_of(db, pid, r)) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state='preview' ORDER BY id DESC LIMIT ?",
                                                        (pid, WAITING))]
     if state:
-        return [describe(r) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state=? ORDER BY id DESC LIMIT ?",
+        return [describe(r, aside=aside_of(db, pid, r)) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state=? ORDER BY id DESC LIMIT ?",
                                                 (pid, state, WAITING))]
-    return [describe(r) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? ORDER BY id DESC LIMIT ?", (pid, limit))]
+    return [describe(r, aside=aside_of(db, pid, r)) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? ORDER BY id DESC LIMIT ?", (pid, limit))]
 
 
 def for_upload(db, pid, upload_id):

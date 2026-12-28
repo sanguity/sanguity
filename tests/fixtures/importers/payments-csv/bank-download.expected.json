@@ -1,0 +1,144 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": [
+    {
+     "d": "2026-03-02",
+     "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+     "group": "Medical bills",
+     "amount": 40.0,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:831e7c406345391d"
+    },
+    {
+     "d": "2026-03-03",
+     "payee": "HARBOR MARKET (FICTIONAL)",
+     "group": "Medical bills",
+     "amount": 86.2,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:9816e7ed2aec1e3d"
+    },
+    {
+     "d": "2026-03-04",
+     "payee": "CORNER PHARMACY (FICTIONAL) CARD …1111",
+     "group": "Pharmacy",
+     "amount": 12.5,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:04bb19918072a614",
+     "before": "payments-csv:h:b06dc43de9e15b2e"
+    },
+    {
+     "d": "2026-03-05",
+     "payee": "MAPLE COURT RENTALS (FICTIONAL) ACH …4471",
+     "group": "Medical bills",
+     "amount": 1450.0,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:4f63ba9577cae055",
+     "before": "payments-csv:h:21d6d413f430c000"
+    },
+    {
+     "d": "2026-03-06",
+     "payee": "PAYROLL EXAMPLE CO (FICTIONAL)",
+     "group": "Medical bills",
+     "amount": -2500.0,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:2b4f0731e4220c75"
+    },
+    {
+     "d": "2026-03-09",
+     "payee": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+     "group": "Medical bills",
+     "amount": -15.0,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:59cc8e04d02012a5"
+    },
+    {
+     "d": "2026-03-10",
+     "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+     "group": "Dental",
+     "amount": 95.0,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:f6100a792b6be7c1"
+    },
+    {
+     "d": "2026-03-13",
+     "payee": "RIVERSIDE FUEL (FICTIONAL)",
+     "group": "Medical bills",
+     "amount": 38.4,
+     "account": "",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:19c31ca1b8ac42c6"
+    }
+   ]
+  }
+ },
+ "warnings": [
+  "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 2 positive as refunds."
+ ],
+ "signs": {
+  "transactions.csv": {
+   "out": "negative",
+   "payments": 6,
+   "refunds": 2,
+   "chosen": false
+  }
+ },
+ "choices": {
+  "total": 8,
+  "from": "2026-03-02",
+  "to": "2026-03-13",
+  "lists": [],
+  "flags": [
+   {
+    "key": "all",
+    "label": "Every row is care",
+    "on": true
+   }
+  ],
+  "words": {
+   "label": "Payees with these words",
+   "of": 8,
+   "suggested": [
+    {
+     "word": "clinic",
+     "n": 2
+    },
+    {
+     "word": "dental",
+     "n": 1
+    },
+    {
+     "word": "pharmacy",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "choice": {
+  "applied": {
+   "all": true
+  },
+  "read": 8,
+  "kept": 8,
+  "left_out": []
+ }
+}

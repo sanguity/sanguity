@@ -56,6 +56,19 @@ CASES = [
     ("pdf-labs", "labcorp", "25-labcorp-lab-report-pdf"),
     ("sanguity", "export", "26-sanguity-export"),
     ("sanguity", "folder", "27-sanguity-data-folder"),
+    ("payments-firefly", "v6-2", "28-firefly-iii-export"),
+    ("payments-firefly", "v6-1", "29-firefly-iii-export-6-1"),
+    ("payments-ofx", "sgml-102", "30-ofx-bank-and-card-statement"),
+    ("payments-ofx", "xml-211", "31-ofx-2-xml-statement"),
+    ("payments-ofx", "qfx", "32-qfx-card-statement"),
+    ("payments-ofx", "no-fitid", "33-ofx-without-transaction-ids"),
+    ("payments-qif", "quicken-categories", "34-qif-quicken-export-with-categories"),
+    ("payments-qif", "bank-no-categories", "35-qif-bank-download"),
+    ("payments-qif", "card-dates-either-way", "36-qif-card-dates-either-way"),
+    ("payments-qif", "european-decimal-comma", "37-qif-decimal-commas"),
+    ("payments-csv", "bank-download", "38-payments-bank-download"),
+    ("payments-csv", "actual-budget", "39-actual-budget-export"),
+    ("payments-csv", "actual-budget-account", "40-actual-budget-account-export"),
 ]
 
 

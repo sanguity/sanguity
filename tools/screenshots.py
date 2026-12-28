@@ -21,6 +21,14 @@ END = "2026-11-15"
 NOW = END + "T09:30:00-06:00"   # the browser's clock, that morning in the demo's time zone
 USER, PW = "demo", "a long demo passphrase for screenshots"
 W, H = 1440, 900
+# the tabs' pictures, by name: (the tab, what's set on it first); tools/make_store_assets.py takes the stores' from here
+TABS = {
+    "overview": ("overview", ""),
+    "trends": ("labs", "switchTab('labs', 'chart'); applyPreset('2y'); state.sel = new Set(['Hemoglobin', 'WBC']); renderAll(); renderLabs()"),
+    "health": ("health", "applyPreset('90d')"),
+    "timeline": ("timeline", "applyPreset('1y')"),
+    "costs": ("costs", "applyPreset(msKey(primaryMs()))"),
+}
 
 
 def start(tmp, extra=None):
@@ -34,10 +42,13 @@ def start(tmp, extra=None):
                     "--watch", os.path.join(tmp, "watch")], check=True, stdout=subprocess.DEVNULL)
     if extra:
         extra(tmp)
+    import datetime
+    synced = datetime.datetime.fromisoformat(END + "T06:55:00-06:00").timestamp()   # "synced today", not the day of this run
+    for n in os.listdir(os.path.join(tmp, "watch")):
+        os.utime(os.path.join(tmp, "watch", n), (synced, synced))
     sys.path.insert(0, ROOT)
     import uvicorn
     from server import atrest, db as dbm, main, profiles, security, summary
-    import datetime
     summary.today = lambda db=None, uid=None: datetime.date.fromisoformat(END)   # the visit summary's today, as the browser's
     dbm.init()
     db = dbm.connect()
@@ -74,12 +85,12 @@ def main(want):
             page.fill("#u", USER)
             page.fill("#p", PW)
             page.click("#b")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=30000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
             js, settle = page.evaluate, lambda ms=700: page.wait_for_timeout(ms)
 
             def home(tab, setup=""):
                 page.goto(base + "/")
-                page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=30000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
                 js(f"switchTab('{tab}')")
                 if setup:
                     js(setup)
@@ -91,11 +102,7 @@ def main(want):
                 print("wrote", os.path.relpath(path, ROOT))
 
             shots = {
-                "overview": lambda: (home("overview"), shot("overview")),
-                "trends": lambda: (home("labs", "switchTab('labs', 'chart'); applyPreset('2y'); state.sel = new Set(['Hemoglobin', 'WBC']); renderAll(); renderLabs()"), shot("trends")),
-                "health": lambda: (home("health", "applyPreset('90d')"), shot("health")),
-                "timeline": lambda: (home("timeline", "applyPreset('1y')"), shot("timeline")),
-                "costs": lambda: (home("costs", "applyPreset(msKey(primaryMs()))"), shot("costs")),
+                **{name: (lambda name=name: (home(*TABS[name]), shot(name))) for name in TABS},
                 "import": lambda: (page.goto(base + "/sources.html?profile=1#upload"), page.wait_for_selector("#importer", state="visible", timeout=15000), settle(), shot("import")),
                 "settings": lambda: (page.goto(base + "/sharing.html?profile=1#dashboard"), page.wait_for_selector("#sec-overview .set-preview:not([aria-busy]) > *", timeout=15000), settle(), shot("settings")),   # the profile's page, Dashboard
                 "summary": lambda: (page.goto(base + "/sharing.html?profile=1#summary"), page.wait_for_selector("#build:not([hidden])", timeout=15000),
@@ -114,7 +121,7 @@ def main(want):
                 ph.clock.set_system_time(NOW)
                 pp = ph.new_page()
                 pp.goto(base + "/")
-                pp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=30000)
+                pp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
                 pp.wait_for_timeout(700)
                 pp.screenshot(path=os.path.join(OUT, "phone.png"))
                 print("wrote", os.path.relpath(os.path.join(OUT, "phone.png"), ROOT))

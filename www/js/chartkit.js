@@ -209,11 +209,11 @@ function ckBand(g, steps, x, y, L, R, T, B, dash = false) {
 /* the band's numbers at the right of the plot, in ink: words ("13.5–17.5 on report") for the step st at the right end,
    set right-aligned at R, inside the band under its top edge, else over its foot, else just outside it, whichever is
    the first clear of every point (pts: [px, py]) and of the labels placed already (taken), inside the plot, T to B; L
-   to R too, its first word alone where the words are wider (larger text, #622). Where none at the right is clear, the
+   to R too, one alone (its first word) where the words are wider (larger text, #622). Where none at the right is clear, the
    first clear at the plot's left, then its first word alone at the right or the left (#1074: over the curve at 200%
    text). Its offsets grow with the text (ckK). -> its box [x0, x1, baseline], or null */
-function ckBandLabel(g, words, st, y, R, T, B, pts, L = 0, taken = []) {
-  const w = t => labelW(t, "ck-ref"), one = words.split(" ")[0], x1 = R - 4;
+function ckBandLabel(g, words, st, y, R, T, B, pts, L = 0, taken = [], one = words.split(" ")[0]) {
+  const w = t => labelW(t, "ck-ref"), x1 = R - 4;
   if (x1 - w(words) < L) words = one;
   return ckRefAt(g, words, st, y, x1 - w(words), x1, T, B, pts, taken,
     [[words, L + 4, L + 4 + w(words)], [one, x1 - w(one), x1], [one, L + 4, L + 4 + w(one)]]);
@@ -240,9 +240,10 @@ function ckBandLabels(g, steps, x, y, L, R, T, B, at) {
 }
 /* a band's words from x0 to x1 at the first of those places clear of every point and of the labels placed already
    (taken: their boxes, never overlapped), else of the other words and places alts ([words, x0, x1] each) the first
-   with such a place, else at the first place; none where there's no place */
+   with such a place, else at the first place; none where there's no place. A one-sided range wholly off the plot (values
+   all past its limit) is said at the plot's edge nearest it, with no band drawn */
 function ckRefAt(g, words, st, y, x0, x1, T, B, pts, taken = [], alts = []) {
-  const k = ckK(), hi = st.hi != null ? Math.max(T, y(st.hi)) : T, lo = st.lo != null ? Math.min(B, y(st.lo)) : B;
+  const k = ckK(), on = v => Math.max(T, Math.min(B, y(v))), hi = st.hi != null ? on(st.hi) : T, lo = st.lo != null ? on(st.lo) : B;
   const inside = lo - hi >= 16 * k ? (st.hi != null ? [hi + 12 * k, lo - 4] : [lo - 4, hi + 12 * k]) : [];   // by its printed edge first
   const spots = (x0, x1) => {   // [the first place clear of the points, the first place] from x0 to x1
     const at = [...inside, hi - 4, lo + 12 * k].filter(yb => yb - 10 * k >= T && yb + 2 <= B   // baselines, 10 px of text over each

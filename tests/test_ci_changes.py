@@ -3,7 +3,7 @@ changelog check (and the templates job for the docs deploy/check.py reads, #1195
 the templates job, tests alone only the tests, and anything else, or any change to CI itself, everything that can be
 affected. And a release's notes (.github/scripts/changelog.py, #1179): the overview and Upgrade notes, within GitHub's
 125,000 characters, ready before the version's heading is cut."""
-import contextlib, io, os, re, sys, tempfile, unittest
+import contextlib, datetime, hashlib, io, json, os, re, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
@@ -40,8 +40,15 @@ class Changes(unittest.TestCase):
 
     def test_tests_and_tools_skip_the_image(self):
         self.assertEqual(run("tests/test_api.py", "tools/screenshots.py"), {"app": True, "image": False, "templates": False})
-        for p in ("tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/test_ocr.py", "tests/fixtures/ocr/scan.png"):   # (#1178)
+        for p in ("tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/offsite_recover_smoke.py", "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/scan.png",   # (#1178)
+                  "tests/updater_path.py"):   # (#1598)
             self.assertTrue(run(p)["image"], (p, "the image jobs run it"))
+
+    def test_the_slim_tool_runs_the_image_jobs(self):
+        """(#1321, cold-load 3a) tools/slim.py runs in the image's build, so changing it runs the image jobs."""
+        self.assertTrue(run("tools/slim.py")["image"])
+        self.assertTrue(run("tools/join.py")["image"], "and joins the pages' scripts")
+        self.assertFalse(run("tools/make_icons.py")["image"])
 
     def test_app_code_runs_tests_and_image(self):
         for p in ("www/js/app.js", "www/css/tokens.css", "www/login.html",   # styles and pages: test_css_tokens.py (#252)
@@ -65,42 +72,65 @@ class Changes(unittest.TestCase):
         self.assertEqual(run("README.md", everything=True), ALL)
         self.assertEqual(run(), ALL, "no list of changes: run everything")
 
+    def test_a_changelog_fragment_is_documentation(self):
+        """(suggestion box #77) A pull request whose only documentation is its changelog fragment runs just the changelog
+        check: deploy/check.py doesn't read the fragments, so not the templates job either."""
+        self.assertEqual(run("changelog.d/1234.fixed.md"), {"app": False, "image": False, "templates": False})
+        self.assertEqual(run("changelog.d/1234.fixed.md", "README.md")["templates"], True, "the README still runs it")
+
     def test_something_new_counts_as_code(self):
         self.assertEqual(run("brand-new-folder/thing.py"), {"app": True, "image": True, "templates": False})
+
+    def test_the_templates_jobs_own_tests_run_it(self):
+        """(#1757) tests/test_deploy_check.py and tests/test_deploy_stores.py run only in the templates job: a pull
+        request that changes only one of them runs that job (and the tests job, as any test does)."""
+        for p in ("tests/test_deploy_check.py", "tests/test_deploy_stores.py"):
+            self.assertEqual(run(p), {"app": True, "image": False, "templates": True}, p)
 
 
 class ReleaseNotes(unittest.TestCase):
     """(#1179) The GitHub release's notes: the overview, the Upgrade notes and a link to every change, at most 125,000
     characters; the repo's own changelog and overview pass as they are."""
 
-    def write(self, changelog_text, overviews=None):
+    def write(self, changelog_text, overviews=None, fragments=None, policy=None):
+        """CHANGELOG.md, docs/release-notes/ and changelog.d/ (fragments: {name: text}) in a folder of their own."""
         d = tempfile.mkdtemp(prefix="sanguity-notes-")
+        self.dir = d
+        os.makedirs(os.path.join(d, "changelog.d"))
+        for name, text in (fragments or {}).items():
+            with open(os.path.join(d, "changelog.d", name), "w", encoding="utf-8") as f:
+                f.write(text)
         with open(os.path.join(d, "CHANGELOG.md"), "w", encoding="utf-8") as f:
             f.write(changelog_text)
         os.makedirs(os.path.join(d, "notes"))
         for v, text in (overviews or {}).items():
             with open(os.path.join(d, "notes", v + ".md"), "w", encoding="utf-8") as f:
                 f.write(text)
-        for name, value in (("PATH", os.path.join(d, "CHANGELOG.md")), ("OVERVIEWS", os.path.join(d, "notes"))):
+        with open(os.path.join(d, "update.json"), "w", encoding="utf-8") as f:
+            json.dump(policy or {"release": "1.3.0", "one_click_from": "0.4.0", "manual_steps": False}, f)
+        for name, value in (("PATH", os.path.join(d, "CHANGELOG.md")), ("OVERVIEWS", os.path.join(d, "notes")),
+                            ("FRAGMENTS", os.path.join(d, "changelog.d")), ("POLICY", os.path.join(d, "update.json"))):
+            # weakened: the policy file is the scratch folder's like CHANGELOG.md, so fold is tested without the repo's update.json
             p = mock.patch.object(changelog, name, value)
             p.start()
             self.addCleanup(p.stop)
 
-    def check(self):
+    def check(self, *args):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            return changelog.check(), err.getvalue()
+            return changelog.check(*args), err.getvalue()
 
     def test_the_repos_own(self):
         self.assertEqual(self.check(), (0, ""), "CHANGELOG.md and docs/release-notes/ as they are")
 
     def test_the_overview_and_upgrade_notes_and_a_link(self):
         big = "- a change\n" * 20000   # about 240,000 characters: more than a release takes
-        self.write("# Changelog\n\n## [Unreleased]\n\n### Added\n" + big + "\n### Upgrade notes\n\nSee [it](README.md#up).\n\n"
+        self.write("# Changelog\n\n## [Unreleased]\n\n"
                    "## [1.2.0] - 2026-01-02\n\n### Added\n- a thing\n\n### Upgrade notes\n\nNothing to do.\n\n"
                    "[Unreleased]: https://example.invalid\n",
-                   {"1.3.0": "# Sanguity 1.3.0\n\nWhat it is. The [templates](/deploy/), [here](#install), [out](https://example.org/x).\n"})
-        self.assertEqual(self.check(), (0, ""), "1.3.0's overview checked with [Unreleased] as its section")
+                   {"1.3.0": "# Sanguity 1.3.0\n\nWhat it is. The [templates](/deploy/), [here](#install), [out](https://example.org/x).\n"},
+                   {"1.added.md": big, "2.upgrade.md": "See [it](README.md#up).\n"})
+        self.assertEqual(self.check(), (0, ""), "1.3.0's overview checked with the fragments' section as its section")
         text, errors = changelog.release_notes("1.3.0", tag="v1.3.0", unreleased=True)
         self.assertEqual(errors, [])
         self.assertLess(len(text), 125_000)
@@ -130,11 +160,11 @@ class ReleaseNotes(unittest.TestCase):
         status, err = self.check()
         self.assertEqual(status, 1)
         self.assertIn("more than a GitHub release takes", err)
-        self.write("## [Unreleased]\n\n- y\n\n### Upgrade notes\n\nNothing.\n", {"1.3.0": "# x\n" * 70000})
+        self.write("## [Unreleased]\n", {"1.3.0": "# x\n" * 70000}, {"1.fixed.md": "- y\n"})
         self.assertIn("shorten docs/release-notes/1.3.0.md", self.check()[1])
-        self.write("## [Unreleased]\n\n- y\n", {"1.3.0": "# x\n"})
+        self.write("## [Unreleased]\n\n## [1.3.0] - 2026-02-01\n\n- y\n", {"1.3.0": "# x\n"})
         self.assertIn("has no ### Upgrade notes", self.check()[1])
-        self.write("## [Unreleased]\n\n- y\n\n### Upgrade notes\n\nNothing.\n", {"next": "# x\n"})
+        self.write("## [Unreleased]\n", {"next": "# x\n"}, {"1.fixed.md": "- y\n"})
         self.assertIn("isn't named for a version", self.check()[1])
 
     def test_a_blank_line_inside_a_list_fails(self):
@@ -146,6 +176,187 @@ class ReleaseNotes(unittest.TestCase):
         self.assertIn("line 8: a blank line between two items of a list", err)
         self.write("## [Unreleased]\n\n## [1.2.0] - 2026-01-02\n\n### Added\n- one\n\n### Fixed\n- two\n- three\n" + tail)
         self.assertEqual(self.check(), (0, ""), "a blank line before a heading is not inside a list")
+
+
+class Fragments(unittest.TestCase):
+    """(suggestion box #77) Each pull request adds its changelog entry as a file of its own, changelog.d/<n>.<section>.md,
+    so no two pull requests edit the same lines of CHANGELOG.md; the release folds them in (changelog.py fold)."""
+    write, check = ReleaseNotes.write, ReleaseNotes.check
+    RELEASED = ("## [Unreleased]\n\n## [1.2.0] - 2026-01-02\n\n### Added\n- a thing\n\n### Upgrade notes\nNothing to do.\n\n"
+                "[Unreleased]: https://github.com/sanguity/sanguity/compare/v1.2.0...dev\n"
+                "[1.2.0]: https://github.com/sanguity/sanguity/compare/v1.1.0...v1.2.0\n")
+
+    def changelog_text(self):
+        with open(changelog.PATH, encoding="utf-8") as f:
+            return f.read()
+
+    def main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = changelog.main(list(args))
+        return status, out.getvalue(), err.getvalue()
+
+    def test_fold_waits_for_the_policy(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five\n", "9.upgrade.md": "- **Back up** first (#9).\n"},
+                   policy={"release": "1.2.0", "one_click_from": "0.4.0", "manual_steps": False})
+        status, out, err = self.main("fold", "1.3.0")
+        self.assertEqual(status, 1)
+        self.assertIn("docker/update.json says release 1.2.0", err)
+        self.assertIn("- **Back up** first (#9).", err, "the Upgrade notes to read")
+        self.assertEqual(self.changelog_text(), self.RELEASED, "nothing changed")
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dir, "changelog.d"))), ["5.fixed.md", "9.upgrade.md"])
+
+    def test_a_good_set_passes(self):
+        self.write(self.RELEASED, fragments={
+            "12.fixed.md": "- Sources → Phone and watch: a fix wrapped\n  onto a second line (#12).\n",
+            "12-2.fixed.md": "- Another fix of the same issue (#12).\n",
+            "3.added.md": "- Something new (#3).\n",
+            "5.upgrade.md": "Take a backup first.\n\n- one step\n- another\n",
+            "README.md": "# How to add one\n\nNot a fragment.\n"})
+        self.assertEqual(self.check(), (0, ""))
+
+    def test_each_mistake_fails_with_its_message(self):
+        for name, text, said in (
+                ("1234.md", "- x\n", "changelog.d/1234.md isn't named <number>.<section>.md"),
+                ("fix-the-thing.fixed.md", "- x\n", "changelog.d/fix-the-thing.fixed.md isn't named <number>.<section>.md"),
+                ("12.typo.md", "- x\n", "changelog.d/12.typo.md: \"typo\" isn't a section"),
+                ("12.fixed.md", " \n\n", "changelog.d/12.fixed.md is empty"),
+                ("12.fixed.md", "### Fixed\n- x\n", "changelog.d/12.fixed.md: line 1 is a heading"),
+                ("12.fixed.md", "- one\n\n- two\n", "changelog.d/12.fixed.md: line 2: a blank line between two items of a list")):
+            self.write(self.RELEASED, fragments={name: text})
+            status, err = self.check()
+            self.assertEqual(status, 1, name)
+            self.assertIn(said, err, name)
+        self.write(self.RELEASED.replace("## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n- a line of the old way\n"))
+        status, err = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("lines under ## [Unreleased]: add a fragment in changelog.d/ instead", err)
+
+    def test_unreleased_orders_by_section_then_number(self):
+        self.write(self.RELEASED, fragments={
+            "20.fixed.md": "- twenty\n", "3-2.fixed.md": "- three again\n", "3-10.fixed.md": "- three, tenth\n",
+            "3.fixed.md": "- three\n", "10.added.md": "- ten\n", "7.upgrade.md": "Do seven.\n", "1.security.md": "- one\n",
+            "2.changed.md": "- two\n", "4.removed.md": "- four\n"})
+        want = ("### Added\n- ten\n\n### Changed\n- two\n\n### Removed\n- four\n\n"
+                "### Fixed\n- three\n- three again\n- three, tenth\n- twenty\n\n### Security\n- one\n\n### Upgrade notes\nDo seven.")
+        self.assertEqual(changelog.unreleased(), want)
+        self.assertEqual(self.main("unreleased"), (0, want + "\n", ""))
+
+    def test_fold_cuts_the_release(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five (#5).\n", "2.added.md": "- two (#2).\n",
+                                             "README.md": "# How to add one\n"})
+        self.assertEqual(self.main("fold", "1.3.0", "--date", "2026-03-04"), (0, "", ""))
+        text = self.changelog_text()
+        self.assertTrue(text.startswith("## [Unreleased]\n\n## [1.3.0] - 2026-03-04\n\n### Added\n- two (#2).\n\n"
+                                        "### Fixed\n- five (#5).\n\n### Upgrade notes\nNothing to do.\n\n## [1.2.0] - 2026-01-02\n"), text)
+        self.assertTrue(text.endswith("\n\n[Unreleased]: https://github.com/sanguity/sanguity/compare/v1.3.0...dev\n"
+                                      "[1.3.0]: https://github.com/sanguity/sanguity/compare/v1.2.0...v1.3.0\n"
+                                      "[1.2.0]: https://github.com/sanguity/sanguity/compare/v1.1.0...v1.2.0\n"), text)
+        self.assertEqual(os.listdir(os.path.join(self.dir, "changelog.d")), ["README.md"], "the fragments are gone")
+        self.assertEqual(self.check("--release"), (0, ""))
+        notes, errors = changelog.release_notes("1.3.0")
+        self.assertEqual(errors, [])
+        self.assertTrue(notes.startswith("### Added\n- two (#2).\n\n### Fixed\n- five (#5).\n\n### Upgrade notes\nNothing to do.\n"))
+        # a version already there is refused, and nothing changes
+        with open(os.path.join(self.dir, "changelog.d", "6.fixed.md"), "w", encoding="utf-8") as f:
+            f.write("- six\n")
+        status, out, err = self.main("fold", "1.3.0")
+        self.assertEqual(status, 1)
+        self.assertIn("1.3.0 is already in CHANGELOG.md", err)
+        self.assertEqual(self.changelog_text(), text)
+        self.assertIn("6.fixed.md", os.listdir(os.path.join(self.dir, "changelog.d")))
+
+    def test_fold_takes_the_upgrade_fragment_and_todays_date(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five\n", "9.upgrade.md": "- **Back up** first (#9).\n"})
+        self.assertEqual(self.main("fold", "1.3.0")[0], 0)
+        today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        self.assertIn(f"## [1.3.0] - {today}\n\n### Fixed\n- five\n\n### Upgrade notes\n- **Back up** first (#9).\n\n## [1.2.0]",
+                      self.changelog_text())
+
+    def test_fold_refuses_without_fragments_or_with_bad_ones(self):
+        self.write(self.RELEASED)
+        status, _, err = self.main("fold", "1.3.0")
+        self.assertEqual(status, 1)
+        self.assertIn("no fragments in changelog.d/", err)
+        self.write(self.RELEASED, fragments={"5.typo.md": "- five\n"})
+        self.assertEqual(self.main("fold", "1.3.0")[0], 1)
+        self.assertEqual(self.changelog_text(), self.RELEASED)
+
+    def test_the_release_check_fails_while_a_fragment_is_left(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five\n"})
+        self.assertEqual(self.check(), (0, ""), "between releases, fragments are how it should be")
+        status, err = self.check("--release")
+        self.assertEqual(status, 1)
+        self.assertIn("changelog.d/ still has 1 fragment", err)
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+            self.assertIn("python3 -I .github/scripts/changelog.py check --release", f.read(), "the tag's check")
+        job = workflow()["jobs"]["changelog"]
+        self.assertIn("changelog.py check", " ".join(s.get("run", "") for s in job["steps"]))
+
+
+class Digests(unittest.TestCase):
+    """(#1598) The release's notes end with both images' digests, once, and the notes leave room for that line."""
+    write = ReleaseNotes.write
+    A, U = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+
+    def main(self, *args, stdin=""):
+        out, err = io.StringIO(), io.StringIO()
+        # weakened: the command reads the notes from stdin
+        with mock.patch.object(sys, "stdin", io.StringIO(stdin)), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = changelog.main(list(args))
+        return status, out.getvalue(), err.getvalue()
+
+    def test_the_line_ends_the_notes(self):
+        body = "### Fixed\n- x\n\n---\nEvery change: [CHANGELOG.md](u).\n"
+        text, errors = changelog.with_digests(body, self.A, self.U)
+        self.assertEqual(errors, [])
+        self.assertEqual(text, body.rstrip() + f"\n\nImage digests (one-click update): app {self.A}  updater {self.U}\n")
+
+    def test_digests_idempotent_and_replaces(self):
+        once = changelog.with_digests("notes\n", self.A, self.U)[0]
+        self.assertEqual(changelog.with_digests(once, self.A, self.U)[0], once)
+        new = changelog.with_digests(once, self.U, self.A)[0]
+        self.assertEqual(new.count("Image digests (one-click update):"), 1)
+        self.assertTrue(new.endswith(f"app {self.U}  updater {self.A}\n"))
+
+    def test_bad_digests_or_too_long_refused(self):
+        for app in ("sha256:" + "A" * 64, "sha256:" + "a" * 63, "sha512:" + "a" * 64, "a" * 64, ""):
+            with self.subTest(app=app):
+                self.assertEqual(self.main("digests", "--app", app, "--updater", self.U, stdin="n\n")[:2], (1, ""))
+        self.assertIsNone(changelog.with_digests("x" * changelog.LIMIT, self.A, self.U)[0])
+
+    def test_the_notes_are_kept_byte_for_byte_but_the_old_line(self):
+        for ch in ("\x85", "\u2028", "\x0b", "\x0c", "\x1c"):
+            with self.subTest(ch=repr(ch)):
+                text = changelog.with_digests(f"a{ch}b\nc\r\nd\n", self.A, self.U)[0]
+                self.assertTrue(text.startswith(f"a{ch}b\nc\r\nd\n\n"), repr(text))
+        old = "Image digests (one-click update): app x  updater y"
+        text = changelog.with_digests(f"notes\n{old}\r\nmore\n", self.A, self.U)[0]
+        self.assertEqual(text, f"notes\nmore\n\nImage digests (one-click update): app {self.A}  updater {self.U}\n")
+
+    def test_the_command(self):
+        status, out, err = self.main("digests", "--updater", self.U, "--app", self.A, stdin="n\n")
+        self.assertEqual((status, err), (0, ""))
+        self.assertTrue(out.endswith(f"updater {self.U}\n"))
+
+    def test_notes_leave_room_for_the_line(self):
+        head = "## [Unreleased]\n\n## [1.2.0] - 2026-01-02\n\n### Fixed\n" + "- y\n" * 100
+        tail = "\n\n### Upgrade notes\nNothing to do.\n"
+        self.write(head + "- z" + tail)
+        text = changelog.release_notes("1.2.0")[0]
+        pad = changelog.LIMIT - changelog.DIGESTS_ROOM - len(text) + 1   # one over the room
+        self.write(head + "- z" + "z" * pad + tail)
+        self.assertIn("more than a GitHub release takes", changelog.release_notes("1.2.0")[1][0])
+        self.write(head + "- z" + "z" * (pad - 1) + tail)
+        self.assertEqual(changelog.release_notes("1.2.0")[1], [], "exactly the room left is still fine")
+
+    def test_the_footer_names_the_updater(self):
+        self.write("## [Unreleased]\n\n## [9.9.9] - 2026-12-19\n\n### Fixed\n- x\n\n### Upgrade notes\nNothing to do.\n")
+        text, errors = changelog.release_notes("9.9.9", tag="v9.9.9")
+        self.assertEqual(errors, [])
+        self.assertIn("One-click updates: the optional `ghcr.io/sanguity/sanguity-updater:9.9.9` "
+                      "([README](https://github.com/sanguity/sanguity/blob/v9.9.9/README.md#one-click-updates-optional)).", text)
+        self.assertIn("Upgrading: [README](", text)
 
 
 class Stage(unittest.TestCase):
@@ -220,6 +431,36 @@ class TestShards(unittest.TestCase):
         self.assertTrue(all(tests_in.values()), tests_in)
 
 
+class ScanLabsRealTesseract(unittest.TestCase):
+    """The scanned lab reports step (#1672) passes only on RealTesseract's two tests with the goal of 15 an expected
+    failure, and its failure message says the step also fails when the goal is met, so the expected failure can go."""
+
+    def test_the_step_and_its_message(self):
+        steps = [st for job in workflow()["jobs"].values() for st in job.get("steps", [])
+                 if 'tests/test_scan_labs.py -v RealTesseract > "$out"' in str(st.get("run", ""))]
+        self.assertEqual(len(steps), 1)
+        run = steps[0]["run"]
+        self.assertIn('grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out"', run)
+        echo = re.search(r'\|\| \{ echo "([^"]*)"; exit 1; \}\s*$', run)
+        self.assertTrue(echo, run)
+        self.assertIn("didn't run", echo.group(1))
+        self.assertIn("unexpected success", echo.group(1))
+        self.assertIn("expected-failure mark", echo.group(1))
+
+
+class ScanLabsRealTesseractJob(unittest.TestCase):
+    """The scanned lab reports job step (#1672) passes only when RealTesseractJob's one test ran and passed: "Ran 1 test"
+    and a plain OK (a skipped run prints "OK (skipped=1)", which fails ^OK$)."""
+
+    def test_the_step_needs_the_one_test_to_run_and_pass(self):
+        steps = [st for job in workflow()["jobs"].values() for st in job.get("steps", [])
+                 if 'tests/test_scan_labs.py -v RealTesseractJob > "$out"' in str(st.get("run", ""))]
+        self.assertEqual(len(steps), 1)
+        run = steps[0]["run"]
+        self.assertIn('grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out"', run)
+        self.assertRegex(run, r'\|\| \{ echo "RealTesseractJob didn\'t run or didn\'t pass"; exit 1; \}\s*$')
+
+
 class BrowserParts(unittest.TestCase):
     """The browser job's matrix (changes.py's parts): the quick smoke part on a pull request or a push to main; every
     part of tests/browser_check.py, smoke too, on a full run (the nightly, on demand, a release, the full-ci label) or
@@ -286,9 +527,9 @@ class BrowserParts(unittest.TestCase):
         walk(jobs, [])
         self.assertEqual(sorted(readers), sorted([
             (["changes", "outputs", "full"], "${{ steps.c.outputs.full }}"),
-            (["tests", "steps", "if"], "matrix.shard == 1 && needs.changes.outputs.full == 'true'")]), readers)
+            (["tests", "steps", "if"], "matrix.shard == 4 && needs.changes.outputs.full == 'true'")]), readers)
         perf = next(st for st in jobs["tests"]["steps"] if "Performance budgets" in st.get("name", ""))
-        self.assertEqual(perf["if"], "matrix.shard == 1 && needs.changes.outputs.full == 'true'")
+        self.assertEqual(perf["if"], "matrix.shard == 4 && needs.changes.outputs.full == 'true'")
         self.assertEqual(jobs["browser"]["if"], "needs.changes.outputs.app == 'true'")
 
 
@@ -460,6 +701,547 @@ class TestFilesInCI(unittest.TestCase):
         self.assertEqual(unlisted(["test_planted.py"], wf), ["test_planted.py: not run"])
         wf["jobs"]["tests"]["steps"].append({"run": "python tests/test_planted.py"})
         self.assertEqual(unlisted(["test_planted.py"], wf), [])
+
+
+class TemplatesJob(unittest.TestCase):
+    """(#1757) The templates job checks the stores' words against deploy/store.yaml and runs stores.py's tests."""
+    def test_it_runs_the_stores_check(self):
+        runs = [str(st.get("run", "")) for st in workflow()["jobs"]["templates"]["steps"]]
+        self.assertIn("/usr/bin/python3 -I deploy/stores.py --check", runs)
+        self.assertIn("/usr/bin/python3 -I tests/test_deploy_stores.py", runs)
+
+    def test_the_catalogs_are_pinned_in_the_tree(self):
+        """(#1758, #1757) The stores' repositories at commits deploy/catalogs.env gives, none written in a workflow: the
+        nightly runs main's check.yml on dev's tree, so a commit in it was the last release's (2026-12-21: library 2.3.19
+        there, 2.3.23 in dev's app)."""
+        pins = dict(re.findall(r"^([A-Z_]+)=(\S+)$", self.read("deploy", "catalogs.env"), re.M))
+        self.assertEqual(sorted(pins), ["CASAOS_APPSTORE", "CASAOS_BUILD", "TRUENAS_APPS", "TRUENAS_VALIDATION"])
+        for name, pin in pins.items():
+            self.assertRegex(pin, r"^ghcr\.io/truenas/apps_validation:slim@sha256:[0-9a-f]{64}$" if name == "TRUENAS_VALIDATION" else r"^[0-9a-f]{40}$", name)
+        # owner OK 2026-12-22 (#1757 slices 5-8 Q2): was ef9dc240 in check.yml, library 2.3.23's; 2.3.24 is the newest there
+        self.assertEqual(pins["TRUENAS_APPS"], "2a91d653479b62e196fe6c9eab50fbac9750ff62")
+        run = next(str(st["run"]) for st in workflow()["jobs"]["templates"]["steps"] if "truenas/apps.git" in str(st.get("run", "")))
+        self.assertLess(run.index(". deploy/catalogs.env"), run.index("cd /tmp/truenas-apps"))
+        self.assertIn('git fetch -q --depth 1 --filter=blob:none origin "$TRUENAS_APPS"', run)
+        for f in ("check.yml", "deploy-test.yml", "release.yml"):
+            self.assertEqual(re.findall(r"origin [0-9a-f]{40}", self.read(".github", "workflows", f)), [], f)
+
+    def read(self, *path):
+        with open(os.path.join(changelog.ROOT, *path), encoding="utf-8") as f:
+            return f.read()
+
+    def test_it_runs_truenas_own_checks(self):
+        """(#1758) TrueNAS's own metadata check finds nothing to change in a copy of the app at the pinned commit, and its
+        port check no default taken; the job has time for their renders."""
+        job = workflow()["jobs"]["templates"]
+        runs = "\n".join(str(st.get("run", "")) for st in job["steps"])
+        self.assertIn("'/ix-dev/*/*/questions.yaml' '/ix-dev/community/sanguity/'", runs)
+        self.assertIn("/usr/bin/python3 .github/scripts/check_metadata.py --train community --app sanguity", runs)
+        self.assertIn("/usr/bin/python3 .github/scripts/port_validation.py", runs)
+        step = next(st for st in job["steps"] if "check_metadata.py" in str(st.get("run", "")))
+        self.assertEqual(step.get("working-directory"), "/tmp/truenas-apps")
+        self.assertNotIn("push", step["run"])
+        lines = step["run"].splitlines()   # a copy of its own each run, never cp -r into what's there (#1758 review M1)
+        self.assertLess(lines.index("rm -rf ix-dev/community/sanguity"),
+                        lines.index('cp -r "$GITHUB_WORKSPACE/deploy/truenas/sanguity" ix-dev/community/sanguity'))
+        self.assertEqual(job.get("permissions", workflow().get("permissions")), {"contents": "read"})
+        self.assertEqual(job["timeout-minutes"], 15)
+
+
+class UpdaterJob(unittest.TestCase):
+    """(#1598, design §7 paths 1 and 2) The updater job: an install of 9.0.0 with the updater, updated by Update now to
+    9.0.1, then to a 9.0.2 that stops after migrating, which goes back; its images from a local registry pinned by
+    digest; the logs when it fails; everything removed after."""
+
+    def test_path_1(self):
+        job = workflow()["jobs"]["updater"]
+        self.assertEqual(job["needs"], "changes")
+        self.assertEqual(job["if"], "needs.changes.outputs.image == 'true'")
+        self.assertLessEqual(job["timeout-minutes"], 75)   # owner OK 2026-12-18 (updater 4): was 40; path 2 may wait out up's 20 minutes
+        runs = [str(st.get("run", "")) for st in job["steps"]]
+        self.assertTrue([r for r in runs if re.search(r"docker run -d --name registry .*registry:2@sha256:[0-9a-f]{64}", r)])
+        self.assertTrue([r for r in runs if 'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1' in r])
+        # bash -e lets a command inverted with ! fail without ending the step: each such check ends it itself
+        inverted = [line.strip() for r in runs for line in r.splitlines() if line.strip().startswith("! ")]
+        self.assertTrue(inverted)
+        for line in inverted:
+            self.assertRegex(line, r"\|\| \{ echo .+; exit 1; \}$")
+        dump = [st for st in job["steps"] if st.get("if") == "failure()"]
+        self.assertTrue(dump and "docker compose logs" in dump[0]["run"])
+        # the dump goes on past a line that fails, so each shows what it can
+        self.assertRegex(dump[0]["run"], r"^set \+e +# weakened: ")
+        self.assertNotIn("|| true", dump[0]["run"])
+        # the wait for the updater on 9.0.1 asks again after an exec that fails
+        waits = [line.strip() for r in runs for line in r.splitlines() if line.strip().startswith("v=$(")]
+        self.assertTrue(waits)
+        for line in waits:
+            self.assertTrue(line.endswith(' || v=""'), line)
+        last = job["steps"][-1]
+        self.assertEqual(last.get("if"), "always()")
+        self.assertIn("docker compose down -v", last["run"])
+        self.assertIn("docker rm -f registry", last["run"])
+        self.assertNotIn("updater", workflow()["jobs"]["check"].get("needs", []), "an image job, as docker and upgrade")
+
+    def test_path_2(self):
+        """(Updater 4) A 9.0.2 whose app stops after its schema step, built in CI only (server/db.py put back after),
+        is gone back from: rolled_back, its table gone, the newest run saying so; each inverted check ends its step."""
+        job = workflow()["jobs"]["updater"]
+        self.assertLessEqual(job["timeout-minutes"], 75)
+        runs = [str(st.get("run", "")) for st in job["steps"]]
+        build = [r for r in runs if 'SCHEMA.append("CREATE TABLE made_by_9_0_2(x INTEGER);")' in r]
+        self.assertEqual(len(build), 1)
+        self.assertIn("git checkout -- docker/update.json compose.release.yaml server/db.py", build[0])
+        self.assertLess(build[0].index("made_by_9_0_2"), build[0].index("build 9.0.2"))
+        self.assertLess(build[0].index("build 9.0.2"), build[0].index("git checkout -- "))
+        self.assertTrue([r for r in runs if 'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.2 --expect rolled_back' in r])
+        checks = [r for r in runs if "made_by_9_0_2'" in r and "rolled_back" in r]
+        self.assertTrue(checks)
+        self.assertIn("is None", checks[0].split("made_by_9_0_2'", 1)[1].splitlines()[0], "absent")
+        self.assertIn("r['state'] == 'rolled_back'", checks[0])
+        inverted = [line.strip() for r in runs for line in r.splitlines() if line.strip().startswith("! ")]
+        self.assertGreaterEqual(len(inverted), 4)
+        for line in inverted:
+            self.assertRegex(line, r"\|\| \{ echo .+; exit 1; \}$")
+        dump = [st for st in job["steps"] if st.get("if") == "failure()"]
+        self.assertIn("updater-path2.log", dump[0]["run"])
+
+    def test_the_upgrade_is_from_the_last_release_people_have(self):
+        """The upgrade job's "previous" is the release before this commit, never a prerelease of the one being made: at
+        v0.4.0, after v0.4.0-rc.1, it's v0.3.7, which is what people upgrade from."""
+        run = next(st["run"] for st in workflow()["jobs"]["upgrade"]["steps"] if "git describe" in str(st.get("run")))
+        line = next(l.strip() for l in run.splitlines() if "git describe" in l)
+        with tempfile.TemporaryDirectory() as d:
+            def git(*a):
+                subprocess.run(["git", "-c", "user.name=ci", "-c", "user.email=ci@example.org", *a], cwd=d, check=True, capture_output=True)
+            git("init", "-q")
+            for tag in ("v0.3.6", "v0.3.7", "v0.4.0-rc.1", "v0.4.0"):
+                git("commit", "-q", "--allow-empty", "-m", tag)
+                git("tag", tag)
+            got = {}
+            for at in ("v0.3.7", "v0.4.0-rc.1", "v0.4.0"):
+                git("checkout", "-q", at)
+                got[at] = subprocess.run(["bash", "-c", line + '; echo "$prev"'], cwd=d, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(got, {"v0.3.7": "v0.3.6", "v0.4.0-rc.1": "v0.3.7", "v0.4.0": "v0.3.7"})
+
+    def test_path_3(self):
+        """(#1971) Path 3a restarts Docker mid-update and checks recovery mode finishes it; path 3b makes a run stuck
+        between compose files with different services, checks WHAT-HAPPENED.txt (PUID, 0600), the stuck words on
+        Settings > Install, and that the hand commands (including restore --rollback) restore the database."""
+        job = workflow()["jobs"]["updater"]
+        runs = [str(st.get("run", "")) for st in job["steps"]]
+        reg = [r for r in runs if "docker run -d --name registry " in r]
+        self.assertEqual(len(reg), 1)
+        p3a = [str(st["run"]) for st in job["steps"] if st.get("name", "").startswith("Path 3a (#1971): restart Docker")]
+        self.assertEqual(len(p3a), 1)
+        for need in ("docker update --restart unless-stopped registry", "sudo systemctl restart docker", "sanguity-updater-recover-", '"--recover"',
+                     "health=healthy", "recoveries", "interrupted while applying; a runner finds out how far it got",
+                     "Finding out how far the interrupted update got", 'test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"',
+                     "sudo test ! -e data/updater/WHAT-HAPPENED.txt",
+                     '! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3a.log"'):
+            self.assertIn(need, p3a[0], need)
+        build3 = [r for r in runs if "made_by_9_0_4" in r and "build 9.0.4" in r]
+        self.assertEqual(len(build3), 1)
+        self.assertIn("ci-old-only", build3[0])
+        self.assertIn("ci-new-only", build3[0])
+        self.assertIn("start_period: 15s", build3[0])
+        self.assertIn("git checkout -- docker/update.json compose.release.yaml server/db.py", build3[0])
+        self.assertLess(build3[0].index("build 9.0.4"), build3[0].index("git checkout -- docker/update.json compose.release.yaml server/db.py"))
+        p3b = [str(st["run"]) for st in job["steps"] if st.get("name", "").startswith("Path 3b (#1971): stuck run")]
+        self.assertEqual(len(p3b), 1)
+        for need in ("--to 9.0.4 --start", 'test "$(stat -c \'%u %g %a\' data/updater/WHAT-HAPPENED.txt)" = "$(id -u) $(id -g) 600"',
+                     "test -r data/updater/WHAT-HAPPENED.txt", "restore --rollback /backups/",
+                     "for svc in app web receiver ci-new-only ci-old-only",
+                     'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --stuck-words --to 9.0.4 --backup "$backup"',
+                     'test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"',
+                     '! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3b.log"'):
+            self.assertIn(need, p3b[0], need)
+        self.assertLess(p3b[0].index("docker compose stop ci-new-only"), p3b[0].index("Sanguity was stopped."))
+        dump = [st for st in job["steps"] if st.get("if") == "failure()"]
+        for need in ("updater-path3a-cli.log", "updater-path3a.log", "updater-path3b.log", "install-p3", "install-p3b",
+                     "WHAT-HAPPENED.txt", "runner.json"):
+            self.assertIn(need, dump[0]["run"], need)
+        last = job["steps"][-1]
+        for need in ("install-p3", "install-p3b", "--remove-orphans"):
+            self.assertIn(need, last["run"], need)
+
+    def test_the_mailbox_after_each_path(self):
+        """(Updater 4, review M1) After each path: the secret looked for as root (runner.json is root's, 0600: a grep
+        that can't read it would pass), runner.json root's and 0600, and no WHAT-HAPPENED.txt (neither run was stuck)."""
+        job = workflow()["jobs"]["updater"]
+        for name in ("Updated (design §7, path 1)", "Rolled back (design §7, path 2)"):
+            with self.subTest(name):
+                (run,) = [str(st["run"]) for st in job["steps"] if st.get("name", "").startswith(name)]
+                lines = [line.strip() for line in run.splitlines()]
+                (secret,) = [line for line in lines if "fictional-1598 data/updater" in line]
+                self.assertTrue(secret.startswith("! sudo grep -rq fictional-1598 data/updater "), secret)
+                self.assertIn('test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"', lines)
+                self.assertIn("sudo test ! -e data/updater/WHAT-HAPPENED.txt", lines)
+
+    def test_the_readme_takes_it_out(self):
+        steps = workflow()["jobs"]["updater"]["steps"]
+        names = [st.get("name", "") for st in steps]
+        rb = next(i for i, n in enumerate(names) if n.startswith("Rolled back (design §7, path 2)"))
+        rm_i = next(i for i, n in enumerate(names) if n == "README's way to take the updater out (One-click updates)")
+        self.assertGreater(rm_i, rb)
+        run = str(steps[rm_i]["run"])
+        self.assertIn("sed -i '/^COMPOSE_PROFILES=updater$/d' .env", run)
+        self.assertIn("docker compose --profile updater rm -sf updater", run)
+        self.assertIn('test -z "$(docker compose --profile updater ps -a -q updater)"', run)
+        self.assertIn("docker compose ps --status running --services | grep -qx app", run)
+        self.assertFalse([line for line in run.splitlines() if line.strip().startswith("! ")])
+
+
+def release_workflow():
+    """.github/workflows/release.yml as YAML, read as workflow() reads check.yml."""
+    if yaml is None:
+        raise AssertionError("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+    with open(os.path.join(changelog.ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+        wf = yaml.safe_load(f)
+    wf["on"] = wf.pop(True, wf.get("on"))
+    return wf
+
+
+class ReleaseWorkflow(unittest.TestCase):
+    """(#1598) release.yml builds both images, attests them, and writes their digests into the notes before publishing;
+    a tag (the owner's) still starts it, and nothing else. check.yml's release-image job is its dry run."""
+
+    def test_only_a_tag_starts_it(self):
+        self.assertEqual(release_workflow()["on"], {"push": {"tags": ["v*"]}})
+
+    def test_both_images_built_and_attested(self):
+        job = release_workflow()["jobs"]["image"]
+        steps = {s.get("id"): s for s in job["steps"] if s.get("id")}
+        self.assertEqual((steps["app"]["with"]["file"], steps["updater"]["with"]["file"]), ("docker/app.Dockerfile", "docker/updater.Dockerfile"))
+        self.assertEqual(steps["app"]["with"]["platforms"], steps["updater"]["with"]["platforms"])
+        self.assertEqual(job["outputs"], {"app_digest": "${{ steps.app.outputs.digest }}", "updater_digest": "${{ steps.updater.outputs.digest }}"})
+        attests = [s["with"]["subject-digest"] for s in job["steps"] if "attest-build-provenance" in s.get("uses", "")]
+        self.assertEqual(sorted(attests), ["${{ steps.app.outputs.digest }}", "${{ steps.updater.outputs.digest }}"])
+        self.assertEqual({job["permissions"].get(k) for k in ("id-token", "attestations")}, {"write"})
+        self.assertNotIn("artifact-metadata", job["permissions"])
+        for s in job["steps"]:
+            if "attest-build-provenance" in s.get("uses", ""):
+                self.assertIs(s["with"]["create-storage-record"], False)
+        self.assertEqual(release_workflow()["env"]["UPDATER_IMAGE"], "ghcr.io/sanguity/sanguity-updater")
+
+    def test_the_released_images_use_no_cache_shared_with_other_jobs(self):
+        """The cache of one job is readable and writable by every other job of the run, so a released image is built from
+        what its own steps fetch only; the images the build's set-up actions pull are pinned by digest."""
+        job = release_workflow()["jobs"]["image"]
+        for s in job["steps"]:
+            if "build-push-action" in s.get("uses", ""):
+                self.assertNotIn("cache-from", s["with"])
+                self.assertNotIn("cache-to", s["with"])
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+            self.assertNotIn("type=gha", f.read())
+        by = {s["uses"].split("@")[0]: s["with"] for s in job["steps"] if s.get("uses", "").startswith("docker/setup-")}
+        self.assertRegex(by["docker/setup-qemu-action"]["image"], r"^tonistiigi/binfmt@sha256:[0-9a-f]{64}$")
+        self.assertIs(by["docker/setup-qemu-action"]["cache-image"], False)
+        self.assertRegex(by["docker/setup-buildx-action"]["driver-opts"], r"^image=moby/buildkit@sha256:[0-9a-f]{64}$")
+        self.assertIs(by["docker/setup-buildx-action"]["cache-binary"], False)
+
+    def test_the_line_is_written_before_publishing(self):
+        steps = release_workflow()["jobs"]["release"]["steps"]
+        runs = [str(s.get("run", "")) for s in steps]
+        line = next(i for i, r in enumerate(runs) if "changelog.py digests" in r)
+        publish = next(i for i, r in enumerate(runs) if "--draft=false" in r)
+        self.assertLess(line, publish)
+        self.assertIn('"$IMAGE" "$UPDATER_IMAGE"', runs[next(i for i, r in enumerate(runs) if "ghcr.io/token" in r)])
+        self.assertTrue(any("actions/checkout" in s.get("uses", "") for s in steps[:line]))
+
+    def test_an_empty_draft_body_is_refused_before_the_digests(self):
+        run = next(str(s["run"]) for s in release_workflow()["jobs"]["release"]["steps"] if "changelog.py digests" in str(s.get("run", "")))
+        guard = "grep -q '^Every change: ' body.md || {"
+        self.assertIn(guard, run)
+        self.assertLess(run.index(guard), run.index("changelog.py digests"))
+        self.assertLess(run.index("--json body"), run.index(guard))
+
+    def test_other_jobs_hold_no_new_permission(self):
+        for name, job in release_workflow()["jobs"].items():
+            if name != "image":
+                self.assertNotIn("id-token", job.get("permissions", {}), name)
+
+    def test_check_yml_dry_runs_the_release_plumbing(self):
+        steps = workflow()["jobs"]["release-image"]["steps"]
+        run = "\n".join(str(s.get("run", "")) for s in steps)
+        self.assertIn("--platform linux/amd64,linux/arm64,linux/arm/v7", run)
+        self.assertIn("-f docker/updater.Dockerfile", run)
+        self.assertIn("changelog.py digests", run)
+        self.assertIn("updates.release_digests", run)
+        lines = [l.strip() for l in run.splitlines()]
+        multi = [l for l in lines if "--platform linux/amd64,linux/arm64,linux/arm/v7" in l]
+        self.assertEqual(len(multi), 1)
+        self.assertNotIn("--load", multi[0], "a multi-platform build can't be loaded")
+        single = [l for l in lines if "-t sanguity-release-updater:ci" in l]
+        self.assertEqual(len(single), 1)
+        self.assertIn("docker buildx build --load", single[0], "the buildx builder keeps an unloaded image in its cache only")
+        app = [l for l in lines if "-t sanguity-release:ci" in l]
+        self.assertEqual(len(app), 1)
+        self.assertIn("docker buildx build --load", app[0])
+        self.assertIn("set -o pipefail", run)
+        self.assertFalse(re.search(r"\b(push|--push|gh release|docker login)\b", run.replace("docker compose", "")), "a dry run: nothing pushed or published")
+
+
+class StoresJob(unittest.TestCase):
+    """(#1757) release.yml's stores job attaches the stores' files to the published release, not a prerelease's: made by
+    deploy/stores.py bundle with the digest the image job pushed, uploaded to the tag's own release and nowhere else.
+    check.yml's templates job is its dry run: the same command with a made-up digest, nothing attached."""
+    BUNDLE = 'deploy/stores.py bundle --version "$VERSION" --digest "$DIGEST" --out dist'
+
+    def test_the_job(self):
+        jobs = release_workflow()["jobs"]
+        job = jobs["stores"]
+        self.assertEqual(job["needs"], ["version", "image", "release"])
+        self.assertEqual(job["if"], "${{ !contains(needs.version.outputs.version, '-') }}")
+        # was the deploy test's whole condition too, which now also runs when this job failed (its compose test needs no store files)
+        self.assertIn("!contains(needs.version.outputs.version, '-')", jobs["deploy-test"]["if"], "releases only, as here")
+        self.assertEqual(job["permissions"], {"contents": "write"})
+        steps = job["steps"]
+        self.assertIs(steps[0]["with"]["persist-credentials"], False)
+        build = next(s for s in steps if self.BUNDLE in str(s.get("run", "")))
+        self.assertEqual(build["run"], "/usr/bin/python3 -I " + self.BUNDLE)
+        self.assertEqual(build["env"], {"VERSION": "${{ needs.version.outputs.version }}", "DIGEST": "${{ needs.image.outputs.app_digest }}"})
+        upload = next(s for s in steps if "gh release upload" in str(s.get("run", "")))
+        self.assertIn('gh release upload "$TAG" "dist/store-files-$VERSION.tar.gz" dist/image-digest.txt --clobber', upload["run"])
+        self.assertEqual(upload["env"]["TAG"], "${{ github.ref_name }}")
+        self.assertLess(steps.index(build), steps.index(upload))
+
+    def test_it_sends_nothing_anywhere_else(self):
+        job = release_workflow()["jobs"]["stores"]
+        runs = "\n".join(str(s.get("run", "")) for s in job["steps"])
+        self.assertFalse(re.search(r"\b(git push|docker push|docker login|curl|wget)\b", runs), runs)
+        self.assertEqual(set(re.findall(r"\bgh (release \w+)", runs)), {"release upload", "release view"})
+        self.assertEqual(len(re.findall(r"\bgh ", runs)), 2)
+        self.assertEqual(set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job))), {"GITHUB_TOKEN"})
+        steps = job["steps"]
+        self.assertEqual([s["uses"].split("@")[0] for s in steps if "uses" in s], ["actions/checkout"])
+        upload = next(s for s in steps if "gh release upload" in str(s.get("run", "")))
+        self.assertEqual(upload["env"]["GH_REPO"], "${{ github.repository }}", "its own repository's release only")
+        self.assertFalse(re.search(r"(--repo|\s-R)\b", runs), runs)
+        self.assertNotIn("env", job)
+        self.assertEqual([s for s in steps if "GH_TOKEN" in s.get("env", {})], [upload], "only the upload holds the token")
+
+    def test_check_yml_dry_runs_it(self):
+        release = next(s["run"] for s in release_workflow()["jobs"]["stores"]["steps"] if self.BUNDLE in str(s.get("run", "")))
+        dry = (release.replace('"$VERSION"', '"$v"')
+                      .replace('"$DIGEST"', '"sha256:$(printf \'%064d\' 0)"')
+                      .replace("--out dist", '--out "$RUNNER_TEMP/store-files"'))
+        steps = workflow()["jobs"]["templates"]["steps"]
+        run = next(str(s["run"]) for s in steps if "deploy/stores.py bundle" in str(s.get("run", "")))
+        self.assertIn(dry, run.splitlines(), "the dry run is release.yml's stores command, only its inputs made up")
+        self.assertFalse(re.search(r"\b(push|gh release|docker login)\b", run), "a dry run: nothing pushed or attached")
+
+
+def deploy_test_workflow():
+    """.github/workflows/deploy-test.yml as YAML, read as workflow() reads check.yml."""
+    if yaml is None:
+        raise AssertionError("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+    with open(os.path.join(changelog.ROOT, ".github", "workflows", "deploy-test.yml"), encoding="utf-8") as f:
+        wf = yaml.safe_load(f)
+    wf["on"] = wf.pop(True, wf.get("on"))
+    return wf
+
+
+class StoreDeployTests(unittest.TestCase):
+    """(#1757, #1758, #1759) deploy-test.yml runs each store's files from the release as that store would, then a first run
+    on each; release.yml waits for the files to be attached."""
+
+    def setUp(self):
+        self.wf = deploy_test_workflow()
+        self.job = self.wf["jobs"]["stores"]
+        self.runs = {st["name"]: str(st["run"]) for st in self.job["steps"] if "run" in st}
+
+    def one(self, words):
+        got = [r for r in self.runs.values() if words in r]
+        self.assertEqual(len(got), 1, words)
+        return got[0]
+
+    def test_each_store_has_its_step(self):
+        self.assertEqual(self.job["strategy"], {"fail-fast": False, "matrix": {"store": ["truenas", "unraid", "casaos"]}})
+        self.assertEqual(sorted(st["if"] for st in self.job["steps"] if "matrix.store" in str(st.get("if"))),
+                         ["matrix.store == 'casaos'", "matrix.store == 'truenas'", "matrix.store == 'unraid'"])
+        self.assertEqual(self.wf["permissions"], {"contents": "read"})
+        self.assertNotIn("permissions", self.job)
+        self.assertNotIn("secrets.", yaml.safe_dump(self.job))
+        self.assertNotIn("GH_TOKEN", self.job["env"])
+        self.assertEqual([st["name"][:17] for st in self.job["steps"] if "github.token" in yaml.safe_dump(st)], ["The stores' files"],
+                         "the stores' own scripts never see the token")
+        self.assertFalse([r for r in self.runs.values() if "${{" in r], "outside text reaches a script as a variable only")
+        self.assertFalse(re.search(r"\b(git push|docker push|docker login|gh release upload)\b", "\n".join(self.runs.values())), "nothing is sent")
+
+    def test_the_releases_own_files(self):
+        """A release's run takes what the stores job attached, never a copy built in its place."""
+        run = self.one("gh release download")
+        self.assertIn('if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || {', run)
+        self.assertLess(run.index("gh release download"), run.index("deploy/stores.py bundle"))
+        release = release_workflow()["jobs"]["deploy-test"]
+        self.assertEqual(release["needs"], ["version", "release", "stores"])
+        self.assertEqual(release["if"], "${{ !cancelled() && needs.release.result == 'success' && !contains(needs.version.outputs.version, '-') }}",
+                         "without the stores' files, the compose install and upgrade are still tested")
+        self.assertEqual(self.wf["jobs"]["deploy"]["if"], "${{ !inputs.image }}")
+
+    def test_truenas(self):
+        run = self.one(".github/scripts/ci.py")
+        self.assertIn('--train community --app sanguity --test-file "$values" --skip-metadata', run)
+        self.assertLess(run.index('CONTAINER_IMAGE = \\"$TRUENAS_VALIDATION\\"'), run.index("ci.py"), "the image it renders with, by digest")
+        values = re.search(r"for values in (.+); do", run).group(1).split()
+        self.assertEqual(sorted(values), sorted(os.listdir(os.path.join(changelog.ROOT, "deploy", "truenas", "sanguity", "templates", "test_values"))),
+                         "their CI runs every test values file, so does this")
+        self.assertEqual(values[-1], "basic-values.yaml", "the render the first run starts: ports 8730 and 8731")
+
+    def test_unraid(self):
+        self.assertIn('deploy/stores.py unraid-run --template "$FILES/unraid/templates/sanguity.xml" --image "$IMAGE:$TAG")', self.one("unraid-run"))
+        lines = self.one("unraid-run").splitlines()
+        at = next(i for i, l in enumerate(lines) if "docker port Sanguity" in l)
+        check = "\n".join(lines[at:lines.index('echo "APP=Sanguity" >> "$GITHUB_ENV"')])
+        both = "8080/tcp -> 0.0.0.0:8730\n8081/tcp -> 0.0.0.0:8731\n"
+        for said, ok in ((both, True), (both + "8443/tcp -> 0.0.0.0:32768\n", False), (both + "8444/tcp -> [::]:32769\n", False),
+                         ("", False)):   # (#2019)
+            with self.subTest(said):
+                got = subprocess.run(["bash", "-e", "-c", 'docker() { printf %s "$SAID"; }\n' + check], capture_output=True, text=True,
+                                     env={"PATH": os.environ["PATH"], "SAID": said})
+                self.assertEqual(got.returncode == 0, ok, got.stdout + got.stderr)
+        steps = workflow()["jobs"]["release-image"]["steps"]
+        aio = next(str(s["run"]) for s in steps if "--name sanguity-aio" in str(s.get("run", "")))
+        self.assertIn("deploy/stores.py unraid-run --image sanguity-release:ci --name sanguity-aio", aio)
+        self.assertNotIn("docker run -d", aio, "the template's command, not one written by hand")
+
+    def test_casaos(self):
+        run = self.one("build_dist.sh")
+        for said in ("validate_compose.py --app-path Sanguity", 'ACTION_REF="$CASAOS_BUILD" ./scripts/build_dist.sh',
+                     "for arch in amd64 arm64 arm; do", '"$built/docker-compose.amd64.yml" up -d'):
+            self.assertIn(said, run)
+
+    def test_a_first_run_on_each(self):
+        run = self.one("smoke.py --code")
+        self.assertIn('"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$TAG/tests/docker_smoke.py"', run)
+        self.assertIn('[ "$v" = "$TAG" ]', run)
+        step = next(st for st in self.job["steps"] if st.get("run") == run)
+        self.assertNotIn("if", step)
+
+
+class UnraidTemplatesJob(unittest.TestCase):
+    """(#1759) release.yml pushes the release's unraid/ folder to sanguity/unraid-templates, after the deploy test ran it,
+    with a token that only this job reads; without the token it says so and the release goes on."""
+
+    def test_the_job(self):
+        jobs = release_workflow()["jobs"]
+        job = jobs["unraid-templates"]
+        self.assertEqual(job["needs"], ["version", "stores", "deploy-test"], "with no cancelled() or always() in its if, each must have succeeded")
+        self.assertEqual(job["if"], "${{ github.repository == 'sanguity/sanguity' && !contains(needs.version.outputs.version, '-') }}",
+                         "never for a prerelease or in a fork")
+        self.assertEqual(job["permissions"], {"contents": "read"})
+        self.assertEqual(job["environment"], "unraid-templates", "which holds the token, for v* tags only")
+        self.assertEqual([n for n, j in jobs.items() if "environment" in j], ["unraid-templates"])
+        ask, out, push = job["steps"]
+        self.assertIn("::warning::", ask["run"])
+        self.assertEqual(ask["env"], {"THERE": "${{ secrets.UNRAID_TEMPLATES_TOKEN != '' }}"}, "whether it's set, not the token")
+        self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", out["uses"])
+        self.assertEqual(out["with"]["token"], "${{ secrets.UNRAID_TEMPLATES_TOKEN }}")
+        self.assertEqual(sorted(push["env"]), ["FILES_SHA256", "GH_REPO", "GH_TOKEN", "VERSION"])
+        self.assertEqual(push["env"]["FILES_SHA256"], "${{ needs.stores.outputs.files_sha256 }}")
+        self.assertEqual(push["env"]["GH_TOKEN"], "${{ github.token }}")
+        self.assertNotIn("if", ask)
+        for there, wrote, said in (("false", "", "::warning::"), ("true", "there=true\n", "")):   # no environment or no secret in it: green
+            with self.subTest(there), tempfile.TemporaryDirectory() as d:
+                got = subprocess.run(["bash", "-e", "-c", ask["run"]], capture_output=True, text=True,
+                                     env={"PATH": os.environ["PATH"], "THERE": there, "GITHUB_OUTPUT": os.path.join(d, "out")})
+                self.assertEqual((got.returncode, got.stdout[:11]), (0, said))
+                out_file = os.path.join(d, "out")
+                self.assertEqual(open(out_file, encoding="utf-8").read() if os.path.exists(out_file) else "", wrote)
+        self.assertEqual((out["if"], push["if"]), ("steps.token.outputs.there == 'true'",) * 2)
+        self.assertEqual(out["with"]["repository"], "sanguity/unraid-templates")
+        self.assertEqual(re.findall(r"git push.*", push["run"]), ["git push -q origin HEAD"])
+        self.assertFalse([st for st in job["steps"] if "${{" in str(st.get("run"))], "outside text reaches a script as a variable only")
+
+    def test_the_archives_hash_is_the_stores_jobs(self):
+        """Taken where the archive is built, before it's attached to the release."""
+        job = release_workflow()["jobs"]["stores"]
+        self.assertEqual(job["outputs"], {"files_sha256": "${{ steps.files.outputs.sha256 }}"})
+        runs = [str(s.get("run", "")) for s in job["steps"]]
+        at = next(i for i, s in enumerate(job["steps"]) if s.get("id") == "files")
+        self.assertLess(next(i for i, r in enumerate(runs) if "stores.py bundle" in r), at)
+        self.assertLess(at, next(i for i, r in enumerate(runs) if "gh release upload" in r))
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "dist"))
+            with open(os.path.join(d, "dist", "store-files-1.2.0.tar.gz"), "wb") as f:
+                f.write(b"x")
+            subprocess.run(["bash", "-e", "-c", runs[at]], cwd=d, check=True,
+                           env={"PATH": os.environ["PATH"], "VERSION": "1.2.0", "GITHUB_OUTPUT": os.path.join(d, "out")})
+            with open(os.path.join(d, "out"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), f"sha256={hashlib.sha256(b'x').hexdigest()}\n")
+
+    def test_only_the_files_the_stores_job_built_are_pushed(self):
+        """The step itself, on a real bundle and a local repository: the archive with the stores job's hash gives the three
+        files; one changed since, or no hash, stops it with nothing pushed."""
+        push = release_workflow()["jobs"]["unraid-templates"]["steps"][-1]["run"]
+        with open(os.path.join(changelog.ROOT, "deploy", "truenas", "sanguity", "app.yaml"), encoding="utf-8") as f:
+            v = str(yaml.safe_load(f)["app_version"])
+        name = f"store-files-{v}"
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.org"]
+        with tempfile.TemporaryDirectory() as top:
+            def git(*a, cwd=top):
+                return subprocess.run(["git", *who, *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
+            subprocess.run([sys.executable, "-I", os.path.join(changelog.ROOT, "deploy", "stores.py"), "bundle", "--version", v,
+                            "--digest", "sha256:" + "0" * 64, "--out", os.path.join(top, "dist")], check=True, capture_output=True)
+            built = os.path.join(top, "dist", name + ".tar.gz")
+            with open(built, "rb") as f:
+                built_hash = hashlib.sha256(f.read()).hexdigest()
+            unraid = os.path.join(top, "dist", name, "unraid")
+            held = sorted(os.path.relpath(os.path.join(p, x), unraid) for p, _, fs in os.walk(unraid) for x in fs)
+            with open(os.path.join(unraid, "another.txt"), "w", encoding="utf-8") as f:
+                f.write("another\n")
+            changed = os.path.join(top, "changed.tar.gz")
+            subprocess.run(["tar", "-czf", changed, "-C", os.path.join(top, "dist"), name], check=True)
+            with open(changed, "rb") as f:
+                changed_hash = hashlib.sha256(f.read()).hexdigest()
+            for case, archive, sha, ok in (("as built", built, built_hash, True), ("changed since", changed, built_hash, False),
+                                           ("no hash", built, "", False), ("a file more", changed, changed_hash, True)):
+                with self.subTest(case):
+                    d = os.path.join(top, case)
+                    os.makedirs(os.path.join(d, "bin"))
+                    git("init", "-q", "--bare", "-b", "main", "remote.git", cwd=d)
+                    git("clone", "-q", "remote.git", "templates", cwd=d)
+                    git("commit", "-q", "--allow-empty", "-m", "first", cwd=os.path.join(d, "templates"))
+                    git("push", "-q", "origin", "HEAD:main", cwd=os.path.join(d, "templates"))
+                    with open(os.path.join(d, "bin", "gh"), "w", encoding="utf-8") as f:
+                        f.write(f'#!/bin/sh\n[ "$1" = api ] && echo v{v} && exit 0\ncp "{archive}" "{name}.tar.gz"\n')
+                    os.chmod(os.path.join(d, "bin", "gh"), 0o755)
+                    got = subprocess.run(["bash", "-e", "-c", push], cwd=d, capture_output=True, text=True,
+                                         env={"PATH": os.path.join(d, "bin") + ":" + os.environ["PATH"], "HOME": d, "VERSION": v,
+                                              "GH_REPO": "x/y", "FILES_SHA256": sha})
+                    files = git("ls-tree", "-r", "--name-only", "main", cwd=os.path.join(d, "remote.git")).split()
+                    self.assertEqual((got.returncode == 0, files), (ok, held if ok else []), got.stdout + got.stderr)
+                    self.assertEqual(git("rev-list", "--count", "main", cwd=os.path.join(d, "remote.git")).strip(), "2" if ok else "1")
+
+    def test_a_failed_push_leaves_the_release_as_it_is(self):
+        """The release is published jobs before, and no job waits for this one."""
+        jobs = release_workflow()["jobs"]
+        self.assertIn("release", jobs["deploy-test"]["needs"])
+        self.assertEqual([n for n, j in jobs.items() if "unraid-templates" in j.get("needs", [])], [])
+
+    def test_an_older_releases_re_run_changes_nothing(self):
+        """Re-running an old release's job (once the token is there, say) never puts its older template back."""
+        push = release_workflow()["jobs"]["unraid-templates"]["steps"][-1]["run"]
+        for latest, said in (("v1.2.0", ""), ("v1.3.0", "::warning::v1.2.0 isn't the latest release (v1.3.0)")):
+            with self.subTest(latest), tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "gh"), "w", encoding="utf-8") as f:   # answers for the latest release, then fails the download
+                    f.write(f'#!/bin/sh\n[ "$1" = api ] && echo {latest} && exit 0\necho downloading; exit 3\n')
+                os.chmod(os.path.join(d, "gh"), 0o755)
+                got = subprocess.run(["bash", "-e", "-c", push], cwd=d, capture_output=True, text=True,
+                                     env={"PATH": d + ":" + os.environ["PATH"], "VERSION": "1.2.0", "GH_REPO": "x/y"})
+                self.assertEqual((got.returncode, "downloading" in got.stdout), (0, False) if said else (3, True), got.stderr)
+                self.assertIn(said, got.stdout)
+
+    def test_no_other_job_reads_the_token(self):
+        named = [n for n, j in release_workflow()["jobs"].items() if "UNRAID_TEMPLATES_TOKEN" in yaml.safe_dump(j)]
+        self.assertEqual(named, ["unraid-templates"])
+        folder = os.path.join(changelog.ROOT, ".github", "workflows")
+        for f in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertNotRegex(text, r"secrets:\s*inherit", f)
+            if f != "release.yml":   # which only a version tag starts (test_only_a_tag_starts_it)
+                self.assertNotIn("UNRAID_TEMPLATES_TOKEN", text, f)
 
 
 if __name__ == "__main__":

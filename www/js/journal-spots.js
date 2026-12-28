@@ -111,7 +111,7 @@ async function jSpotSend(path, opts, msg, back, said) {
   const at = drawerNow();
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/journal/spots${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
+  catch (err) { sayIn(msg, noServer(msg), true); return false; }
   if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the change (${r.status}).`, true); return false; }
   storePut("journal", j);
   if (drawerSaved(msg, at)) {   // saved: drawn again only if the drawer still shows the spot (drawer.js drawerSaved)
@@ -121,7 +121,7 @@ async function jSpotSend(path, opts, msg, back, said) {
   return true;
 }
 async function jSpotRename(s, msg) {
-  const input = el("input", {type: "text", id: "jspotName", maxlength: 80, autocomplete: "off"}); input.value = s.name;
+  const input = el("input", {type: "text", id: "jspotName", maxlength: 80, autocomplete: "off"}); input.value = plainText(s.name);   // (#1818) as typed
   if (!await ask({title: `Rename “${s.name}”`, message: [el("label", {for: input.id, text: "The spot's name"}), input], action: "Rename", field: input})) return;
   if (input.value.trim() && input.value.trim() !== s.name)
     jSpotSend(`/${s.id}`, {method: "PUT", body: JSON.stringify({name: input.value})}, msg, s.id, "Spot renamed.");

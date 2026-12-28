@@ -11,7 +11,7 @@ the crafted files the closing check made are read whole by their importers, unde
 
   python3 tests/test_importer_redos.py
 """
-import ast, glob, importlib, json, os, re, sys, tempfile, time, unittest
+import ast, glob, importlib, json, math, os, re, resource, sys, tempfile, time, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -35,6 +35,15 @@ BOUNDED = {
     ("csv_labs.py", "_NOTES"): csv_labs.MAX_HEADER,   # a header's notes; a longer header cell names no field
 }
 METHODS = ("search", "match", "fullmatch", "findall", "finditer", "sub", "subn", "split")
+# A busy machine stretches processor time too (shared caches and cores, a slower clock): 4 browser parts beside this
+# test took a 1.2 s pattern past SECONDS. A pattern over SECONDS is tried once more against a reference measured in the
+# same child just before it and again after it (the smaller counts), so the load counts the same on both: a pattern that can't backtrack, swept over the same
+# texts, takes 0.86 s where SECONDS was set; a pattern may take RATIO times that. The slowest pattern here takes 2 times
+# it, and one that backtracks on these texts 25 times or more (a "\s+$" search: 21 s on one text of the 200,000).
+# The second try's budget is never more than BUDGET, however slow the reference.
+REFERENCE = re.compile(r"\w+")
+RATIO = 6
+BUDGET = 2 * SECONDS
 
 
 def _flags(node, mod):
@@ -107,7 +116,51 @@ def sweep(rx, methods, n):
     return True
 
 
+def _reference():
+    t0 = time.process_time()
+    sweep(REFERENCE, METHODS, N)
+    return time.process_time() - t0
+
+
+def _against_reference(rx, methods, n):
+    """In the child: the reference's processor time, the pattern's, and the reference's again (the load may change
+    meanwhile: the smaller of the two counts). The limit set before the pattern: RATIO times the first reference, never
+    more than BUDGET, with room for the second reference after it (SIGXCPU ends a pattern that goes far past it)."""
+    ref1 = _reference()
+    t1 = time.process_time()
+    limit = math.ceil(t1 + min(RATIO * ref1, BUDGET) + 3 * ref1 + 1)
+    resource.setrlimit(resource.RLIMIT_CPU, (limit, limit + 1))
+    sweep(rx, methods, n)
+    took = time.process_time() - t1
+    return min(ref1, _reference()), took
+
+
+def too_slow(rx, methods, n, cap=SECONDS):
+    """Why the pattern is too slow on the crafted texts, or None: over the cap, and then over RATIO times the reference
+    (or BUDGET, whichever is less)."""
+    r = bounded.run(sweep, rx, methods, n, cpu_seconds=cap, seconds=BACKSTOP)
+    if r.ok:
+        return None
+    if not r.why.startswith("used more than"):   # it raised: no second try
+        return r.why
+    again = bounded.run(_against_reference, rx, methods, n, seconds=BACKSTOP)
+    if again.ok and again.value[1] <= min(RATIO * again.value[0], BUDGET):
+        return None
+    took = f"{again.value[1]:.2f} s, the reference {again.value[0]:.2f} s" if again.ok else \
+        (again.why if not again.why.startswith("the child ended") else f"over {RATIO} times the reference or {BUDGET:g} s")
+    return f"{r.why}; tried again against the reference: {took}"
+
+
 class Patterns(unittest.TestCase):
+    def test_a_backtracking_pattern_still_fails_and_a_slow_linear_one_passes(self):
+        """The second try lets a machine's load through, never a pattern that backtracks."""
+        self.assertIsNotNone(too_slow(re.compile(r"\s+$"), ["search"], N))
+        # the slowest pattern here (linear: 1.7 s on N, 2.6 s on 1.5 N), over a 1 s cap as a busy machine would take
+        # it past its own: the first try fails, the second passes
+        slowest = [rx for f, name, rx, _ in patterns() if (f, name) == ("common.py", "_QUALIFIERS")][0]
+        self.assertFalse(bounded.run(sweep, slowest, METHODS, 3 * N // 2, cpu_seconds=1).ok)
+        self.assertIsNone(too_slow(slowest, METHODS, 3 * N // 2, cap=1))
+
     def test_none_backtracks(self):
         found = patterns()
         self.assertGreater(len(found), 80)   # the scan found them (a broken scan must not pass for no patterns)
@@ -117,9 +170,9 @@ class Patterns(unittest.TestCase):
         slow = []
         for f, name, rx, methods in found:
             n = BOUNDED.get((f, name), N)
-            r = bounded.run(sweep, rx, sorted(methods), n, cpu_seconds=SECONDS, seconds=BACKSTOP)
-            if not r.ok:
-                slow.append(f"{f} {name} {rx.pattern[:80]!r} ({'/'.join(sorted(methods))}): {r.why}")
+            why = too_slow(rx, sorted(methods), n)
+            if why:
+                slow.append(f"{f} {name} {rx.pattern[:80]!r} ({'/'.join(sorted(methods))}): {why}")
         self.assertEqual(slow, [], "patterns that backtrack on long crafted text:\n" + "\n".join(slow))
 
 

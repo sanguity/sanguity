@@ -1,13 +1,14 @@
-/* Sanguity · the top bar on every signed-in page (after util.js, pwa.js and groups.js, before the page's own script).
+/* Sanguity · the top bar on every signed-in page (after util.js, pwa.js, util-app.js and groups.js, before the page's own script).
 
    The same on every page (#264), a row only on a phone: the brand (back to the records), the profile menu (its own page, "<name>'s profile",
    #1166, and its Emergency card; Sources; switch profile; New profile), the records tabs as links, then two menus. Add:
    today's (a dose, a journal entry, a home reading) and records in (what's waiting for you, #283; upload, connect, type
    in, a Health Link). The person's own menu: Settings (#991: yours and, for admins, the server's, in
    one page; "backups late" beside it for an admin: nav.js asks the API itself, #200), Getting started (the first-run
-   guide, #199), the light/dark toggle, log out. The items keep the ids the pages
+   guide, #199), Help (#1689), the light/dark toggle, log out. The items keep the ids the pages
    already use (#importLink, #journalBtn, #settingsLink, #theme, #logout, #who, #profile, #tab-labs), so each page's
-   script sets them up as before; nav.js only builds the bar and its menus (menuWire, below). At 1100 px or wider the
+   script sets them up as before; nav.js only builds the bar and its menus (menuWire, below), and sets up the two that
+   are the same on every page itself, the light/dark toggle and Log out. At 1100 px or wider the
    bar is a sidebar down the left instead (SIDE, below; app.css), with Manage's links too, and from 701 to 1099 px that
    sidebar narrowed to a rail of icons (RAIL, #1272). On a phone it's a row, the tabs at the screen's foot. (More, and
    its Edit tabs…, only on a phone: in the rail and the sidebar Tabs is reached from the profile's page, Manage's
@@ -40,6 +41,17 @@ function bugDetails(label, stage) {
   const text = Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 * 100);
   return [`Sanguity ${label}${stage ? " " + stage : ""}`, `${browser} on ${os}`, `screen ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
     dark ? "dark" : "light", `text ${text}%`].join(" · ");
+}
+/* (#1974) a profile's initials: the first letter or digit of the first and last word that have one, uppercased; or the
+   first emoji of an all-emoji name; or "?" */
+function profileInitials(name) {
+  const text = plainText(name).trim();
+  const words = text.split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean);
+  if (words.length) return (words.length > 1 ? [words[0], words.at(-1)] : words).join("").toUpperCase();
+  const parts = typeof Intl?.Segmenter === "function"
+    ? [...new Intl.Segmenter(undefined, {granularity: "grapheme"}).segment(text)].map(x => x.segment)
+    : [...text];
+  return parts.find(g => /(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u.test(g)) || "?";
 }
 function menuWire(m) {
   const {btn, list} = m, its = () => [...list.querySelectorAll("[role^=menuitem]")].filter(x => !x.hidden);
@@ -107,8 +119,9 @@ function menuPlace(m) {
 /* what's waiting for you on a profile (#283), from its jobs in state "preview" (GET .../jobs?state=preview) and its
    connections (GET .../connections): each import left at its preview to save or cancel, {job, conn} (conn: the portal
    whose first pull it is, or null), newest first, then each portal that needs you, {conn}: its access ended, or it
-   stopped syncing. Add's count (below) and Sources' All sources (sources-overview.js) both read it; not an import with
-   nothing in it (sgNothing) */
+   stopped syncing; not an import with nothing in it (sgNothing). Kept for the getting-started guide (guide.js); Add's
+   count and Sources' Waiting for you read the server's list instead (GET .../look and .../look/count, server/look.py,
+   whose look.nothing is sgNothing's rule) */
 function sgWaiting(jobs, conns) {
   const cs = (conns && conns.connections || []).filter(c => c.state !== "disconnected");
   return [...(jobs || []).filter(j => j.state === "preview" && !sgNothing(j)).map(job => ({job, conn: cs.find(c => c.first_job === job.id) || null})),
@@ -116,7 +129,8 @@ function sgWaiting(jobs, conns) {
 }
 /* a preview with nothing in it, new or already here (#534: an upload of cycle records only, once tracking is turned
    off): its review says so (import-jobs.js), and it isn't waiting for anyone */
-const sgNothing = j => j.new === false && !j.stale && !(j.possible || []).length
+const sgNothing = j => j.new === false && !j.stale && !j.choices && !j.columns && !(j.possible || []).length
+  && !((j.scan?.rows || []).length || (j.scan?.unread || []).length)   // (a scanned read's values and lines not read are to check: #1672)
   && !["events", "results", "other"].some(k => (j.duplicates || {})[k]) && !Object.values((j.duplicates || {}).watch || {}).some(n => n > 0);
 /* the top bar's Search (#273): opens the command palette (palette.js wires it, and puts the keys that open it too in
    its tip). An icon, its name said. Hidden with the rest of the bar by lock() */
@@ -150,7 +164,7 @@ function phoneSheet(title, ...kids) {
   const id = "sheet" + (phoneSheet.n = (phoneSheet.n || 0) + 1);
   const d = el("dialog", {class: "sheet", "aria-labelledby": id},
     el("div", {class: "sheet-hd", "data-grab": ""}, el("h2", {id, text: title}),
-      el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", onclick: () => d.close()}, icon("x"))), ...kids);
+      el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", onclick: () => d.sgDismiss ? d.sgDismiss() : d.close()}, icon("x"))), ...kids);
   document.body.append(d);
   return d;
 }
@@ -203,15 +217,20 @@ function menuSheet(m, title, ...extra) {
    to who may, "ask" (ask an admin) to who may not. The server refuses the rest (403). Only once /api/me says so: the
    profile menu's is hidden until then (#1050: it showed to a member while /api/me was slow) */
 const sgMayNew = me => me?.may_create_profiles === true;
+/* the way back to the records: this browser's last profile (ht-profile) named, so Start on Household doesn't send it to Household; ./ when none */
+const sgRecordsHref = () => {
+  let id = ""; try { id = localStorage.getItem("ht-profile") || ""; } catch (e) {}
+  return /^\d+$/.test(id) ? "./?profile=" + encodeURIComponent(id) : "./";
+};
 const SgNav = (() => {
   const header = document.querySelector("header.topbar");
-  if (!header) return {sync() {}, lock() {}, profiles() { return null; }, profile() { return null; }, layout() { return {}; }, fit() {}, waited() {}, synced() {}, menu: menuWire, TABS: []};
+  if (!header) return {sync() {}, lock() {}, profiles() { return null; }, profile() { return null; }, layout() { return {}; }, fit() {}, waited() {}, synced() {}, carry() {}, menu: menuWire, TABS: []};
   const svgLogo = header.querySelector(".brand-name");
   const onRecords = !!document.getElementById("view-overview"), page = location.pathname.split("/").pop() || "index.html";
 
   /* the brand: a link back to the records, except on the records page itself */
   if (svgLogo && !onRecords) {
-    const a = el("a", {class: "brand-link", href: "./", "data-tip": "Back to your records"});
+    const a = el("a", {class: "brand-link", href: sgRecordsHref(), "data-tip": "Back to your records"});
     a.append(...svgLogo.childNodes);
     svgLogo.append(a);
   }
@@ -256,9 +275,23 @@ const SgNav = (() => {
   const pageLink = link("sharing.html", "sharing", "Profile", {id: "sharingLink"});
   const pLinks = [pageLink, link("sharing.html#emergency", "sharing/emergency", "Emergency card", {id: "emergencyLink", "aria-current": null}),
     link("sources.html", "sources", "Sources", {id: "sourcesLink"})];
+  // (household 3, #1669) Household first, for an account on two or more profiles that aren't the demo (draw)
+  const hhLink = link("household.html", "household", "Household", {id: "householdLink"}), hhSep = sep();
+  hhLink.hidden = hhSep.hidden = true;
   const npSep = sep(), npLink = link("guide.html?new", "sharing/newProfile", "New profile", {id: "newProfileLink"});
   npSep.hidden = npLink.hidden = true;   // (until /api/me says this person may: sgMayNew)
-  prof.list.append(...pLinks, rSep, radios, npSep, npLink);
+  /* (#1677) no other profile shared with this account: where they'd be listed, how someone else's comes to be here (their
+     owner shares it), with the username they'd share it with (/api/me). The menu's description, no item: the arrows
+     pass it by, as the version line (#1740) */
+  const alone = el("div", {class: "menu-say", id: "switchAlone", hidden: ""});
+  let myName = "";
+  function sayAlone() {
+    alone.hidden = !(known.length === 1 && myName && !sgDemo());
+    alone.textContent = alone.hidden ? "" : `Looking for someone else's records? Their owner can share them with you; your username is ${myName}.`;
+    if (alone.hidden) prof.list.removeAttribute("aria-describedby"); else prof.list.setAttribute("aria-describedby", alone.id);
+    rSep.hidden = known.length < 2 && alone.hidden;
+  }
+  prof.list.append(hhLink, hhSep, ...pLinks, rSep, radios, alone, npSep, npLink);
   for (const x of items(prof)) x.tabIndex = -1;
   const wrap = el("div", {class: "profile-pick", id: "profilePick", hidden: ""}, prof.wrap, pick);
   svgLogo.after(wrap);
@@ -278,6 +311,7 @@ const SgNav = (() => {
      opened at / keeps its profile on a reload after another browser tab has switched) */
   function remember(id) {
     try { localStorage.setItem("ht-profile", String(id)); } catch (e) {}
+    const bl = document.querySelector("a.brand-link"); if (bl) bl.setAttribute("href", sgRecordsHref());
     const q = new URLSearchParams(location.search);
     if (q.get("profile") === String(id)) return;
     q.set("profile", id);
@@ -293,9 +327,11 @@ const SgNav = (() => {
   function draw() {
     const p = known.find(x => String(x.id) === pick.value);
     wrap.hidden = tabs.hidden = sideSrc.hidden = sideProf.hidden = moreSrc.hidden = moreProf.hidden = !p || locked;   // no profile left (#501: after Leave): no records tabs either
+    if (sgDemo()) sideSrc.hidden = moreSrc.hidden = true;   // (demo mode) sources.html isn't served
     sync();   // Add, by your role on it (#401)
     waitingFor(p);   // and what's waiting for you there (#283)
     canEditTabs(p);
+    hhLink.hidden = hhSep.hidden = sideHh.hidden = moreHh.hidden = known.filter(x => !x.demo).length < 2;
     if (!p) return;
     tabsOf(p.id);   // its tabs, whenever the profile changes (#415)
     empty = new Set(Array.isArray(p.empty) ? p.empty : []);   // (#1103) its tabs with nothing in them, as GET me says (phoneSlots)
@@ -303,8 +339,7 @@ const SgNav = (() => {
     const name = el("span", {class: "profile-name", text: p.name});
     // (#1272) its initials, a circle before the name in the sidebar and the rail's button in place of the name and role
     // (app.css), which are still its name: drawn from data-i, so they're no part of its words
-    const words = p.name.trim().split(/\s+/).filter(Boolean), initials = (words.length > 1 ? [words[0], words.at(-1)] : words).map(w => [...w][0]).join("");
-    const init = el("span", {class: "profile-init", "aria-hidden": "true", "data-i": (initials || "?").toUpperCase()});
+    const init = el("span", {class: "profile-init", "aria-hidden": "true", "data-i": profileInitials(p.name)});
     // the name over its role in the sidebar ("owner · switch" there while there's another profile to switch to)
     prof.btn.classList.toggle("profile-many", known.length > 1);
     prof.btn.replaceChildren(el("span", {class: "vh", text: "Profile: "}), init,
@@ -312,8 +347,8 @@ const SgNav = (() => {
     nameSeen.disconnect(); nameSeen.observe(name);
     radios.replaceChildren(...(known.length < 2 ? [] : [head("Switch profile"), ...known.map(x => el("button", {class: "menu-item", role: "menuitemradio",
       type: "button", tabindex: "-1", "data-pid": x.id}, icon("check"), x.name, el("span", {class: "menu-note", text: role(x)})))]));
-    rSep.hidden = known.length < 2;
-    pageLink.lastChild.textContent = sideProf.lastChild.textContent = moreProf.lastChild.textContent = `${possessive(p.name)} profile`;   // (#1166) its page, by its name (util.js)
+    sayAlone();   // (#1677) and the separator over the list, or over that line
+    pageLink.lastChild.textContent = sideProf.lastChild.textContent = moreProf.lastChild.textContent = `${possessive(plainText(p.name))} profile`;   // (#1166) its page, by its name (util-app.js possessive, util.js plainText)
     railTips();
     mark();
     for (const a of header.querySelectorAll("a[href]")) carry(a, p.id);
@@ -393,7 +428,7 @@ const SgNav = (() => {
      one is in the bar, a column down the left (the sidebar, or its rail from 701 to 1099 px, #1272: before it, those
      that didn't fit a top bar went under More, #265, which at 800 px was all but the one shown). On a phone they're the
      bar at the screen's foot instead, five places, the rest under More, which ends with Edit tabs… (phoneBar, below). */
-  const TABS = [["overview", "Overview"], ["health", "Body and activity"], ["medications", "Medications"], ["timeline", "Timeline"], ["labs", "Labs"], ["costs", "Costs"]];
+  const TABS = [["overview", "Overview"], ["health", "Body and activity"], ["medications", "Medications"], ["timeline", "Timeline"], ["documents", "Documents"], ["labs", "Labs"], ["costs", "Costs"]];
   const TIPS = {health: "Watch, sleep and smart-scale data"};
   const tabEl = Object.fromEntries(TABS.map(([t, text]) => [t, el("a", {id: "tab-" + t, href: (onRecords ? "#" : "./#") + t, text, "data-tip": TIPS[t] || null})]));
   const editTabs = el("a", {class: "menu-item acct", role: "menuitem", id: "editTabs", href: "sharing.html#sec-tabs"}, icon(sgIcon("sharing/sec-tabs")), "Edit tabs…");
@@ -459,9 +494,10 @@ const SgNav = (() => {
     else if (C.top < H.top) header.scrollTop -= H.top - C.top + pad;
   }
   /* the profile's layout ({order, hidden}, as Settings saves it): every tab in order, a tab it doesn't name after the
-     rest, except Medications, after Body and activity (a layout from before it, kept offline: server/settings.py
-     tab_layout gives the server's so, #275), at least one shown. Returns {order, hidden} */
-  const NEW_TABS = {medications: "health"};
+     rest, except Medications, after Body and activity, and Documents, after the Timeline (a layout from before it,
+     kept offline: server/settings.py tab_layout gives the server's so, #275, documents 1), at least one shown.
+     Returns {order, hidden} */
+  const NEW_TABS = {medications: "health", documents: "timeline"};
   function layout(cfg) {
     const ids = TABS.map(([t]) => t), ok = x => Array.isArray(x) ? x.filter(t => ids.includes(t)) : [];
     order = [...new Set(ok(cfg && cfg.order))];
@@ -492,7 +528,7 @@ const SgNav = (() => {
   /* ---- Add (#264), in two groups. Today: a dose of a current medication (the Medications tab's Today, #275, or the
      Overview's doses: app.js), a medication of your own (its form on the records page, medmine.js, #1092), a journal entry (its form opens on the records page; from another page the link takes you there and it
      opens, #173), a home reading (Type records in, with a blood pressure's form). Records: each way in, opening its
-     section of the Sources page (#166). On the Sources page itself only the address's #section changes: the page
+     section of the Sources page (#166), and Document, Add documents on the records page's Documents tab (documents 2, #1400). On the Sources page itself only the address's #section changes: the page
      isn't loaded again, so the profile in its address (?profile=2) and what's typed in are kept (#388) */
   const src = page === "sources.html" ? "" : "sources.html", rec = onRecords ? "" : "./";
   const add = menu("addMenu", "Add", "add", [
@@ -505,6 +541,7 @@ const SgNav = (() => {
     group("Records",
       link(src + "#waiting", "sources/waiting", "Waiting for you", {id: "waitingLink", "data-needs": "import", "data-none": ""}),   // #283, below
       link(src + "#upload", "sources/upload", "Upload files", {id: "importLink", "data-needs": "import"}),
+      link(rec + "#add-documents", "docadd", "Document", {id: "docAddLink", "data-needs": "import"}),   // Add documents on the Documents tab (documents 2, #1400: doc-add.js)
       link(src + "#portals", "sources/portals", "Connect a source", {id: "connectLink", "data-needs": "import", "data-none": ""}),   // (#1096: while connected sources are on, below)
       link(src + "#manual", "sources/manual", "Type records in", {"data-needs": "import"}),
       link(src + "#link", "sources/link", "Paste a Health Link (experimental)", {"data-needs": "import"}),   // (#1122)
@@ -517,13 +554,19 @@ const SgNav = (() => {
   const user = menu("userMenu", "", "", [
     link("settings.html#you", "settings", "Settings", {id: "settingsLink"}),
     link("guide.html", "guide", "Getting started", {id: "guideLink"}),   // the first-run guide, any time (#199)
+    link("help.html", "help", "Help", {id: "helpLink"}),   // what Sanguity is, records in, is my data safe, who to ask (#1689)
     action("theme", "theme", "Dark mode"),
     sep(),
     action("logout", "logout", "Log out"),
   ]);
+  /* Log out (util-app.js logOut: it asks first about what isn't saved, #391) works from the moment it's shown: set here,
+     as the menu is built, not by the page's own script, which runs later (every script deferred, cold load 1, #1321).
+     Pressed in between, it did nothing */
+  user.list.querySelector("#logout").onclick = logOut;
   /* its foot (#1405): the version this server runs, to anyone signed in (from /api/me, below), and the details a bug report
      needs, put together on the click and copied: nothing is sent anywhere */
-  const verText = el("div", {class: "menu-ver"});
+  // (#1740) the version line is no menu item, so the arrows pass it by: it's Copy details' description, heard with it
+  const verText = el("div", {class: "menu-ver", id: "menuVer"});
   const verBox = el("div", {role: "group", "aria-label": "This version", hidden: true}, sep(), verText,
     el("div", {class: "menu-ver"}, copyBtn(() => bugDetails(verBox.dataset.label, verBox.dataset.stage), {what: "details for a bug report"})));
   const copy = verBox.querySelector(".copy-btn");
@@ -531,6 +574,7 @@ const SgNav = (() => {
   wording();
   user.onOpen = wording;
   copy.setAttribute("role", "menuitem");
+  copy.setAttribute("aria-describedby", "menuVer");
   copy.tabIndex = -1;
   user.list.append(verBox);
   // its name starts with what it shows, "demo, your menu" (#400: speech input says what it sees, WCAG 2.5.3), as one text
@@ -564,15 +608,19 @@ const SgNav = (() => {
      whole name its own and its tip (railTips) */
   const sideLink = (href, ico, text, menu = false) => el("a", {href, "aria-current": href.split(/[?#]/)[0] === page ? "page" : null,
     ...menu ? {class: "menu-item acct", role: "menuitem", tabindex: "-1"} : {}}, icon(sgIcon(ico)), el("span", {class: menu ? null : "tab-long", text}));
+  // Household first, only for an account on two or more profiles (draw, as the profile menu's)
+  const [sideHh, moreHh] = [false, true].map(m => sideLink("household.html", "household", "Household", m));
+  sideHh.hidden = moreHh.hidden = true;
   const MANAGE = [["sources.html", "sources", "Sources"], ["sharing.html", "sharing", "Profile"], ["settings.html#you", "settings", "Settings"]];
   const [sideSrc, sideProf, sideSet] = MANAGE.map(m => sideLink(...m)), [moreSrc, moreProf, moreSet] = MANAGE.map(m => sideLink(...m, true));
   sideProf.dataset.short = "Profile";
   const manage = el("nav", {class: "side-manage", "aria-labelledby": "sideManage"}, el("p", {class: "side-hd", id: "sideManage", text: "Manage"}),
-    sideSrc, sideProf, sideSet);
+    sideHh, sideSrc, sideProf, sideSet);
   tabs.after(manage);
-  const moreManage = group("Manage", moreSrc, moreProf, moreSet);
+  const moreManage = group("Manage", moreHh, moreSrc, moreProf, moreSet);
   more.list.append(moreManage);
   manageHere = moreManage.querySelector("[aria-current=page]");
+  if (manageHere === moreHh) manageHere = null;   // (Household isn't one of the three: its bar is as on any other page)
   /* (#1316) on the records page beside the sidebar or its rail, Add is in the page's top bar (index.html #pageAdd, at
      its right, after the Overview's period), not at the column's foot: one Add on the screen either way */
   const pageAdd = document.getElementById("pageAdd");
@@ -609,19 +657,26 @@ const SgNav = (() => {
   const themeLabel = () => { themeBtn.lastChild.textContent = isDark() ? "Light mode" : "Dark mode"; };   // after its icon
   const putTheme = async v => {
     const r = await api("settings/user/theme", {method: "PUT", body: JSON.stringify({value: v})});
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.detail || noAnswer(r)), {code: j.code}); }
     try { localStorage.removeItem("ht-theme"); } catch (e) {}
     applyTheme(v);
     document.dispatchEvent(new Event("theme:changed"));
   };
   themeBtn.onclick = async () => {
     const to = isDark() ? "light" : "dark";
-    if (locked) { try { localStorage.setItem("ht-theme", to); } catch (e) {} applyTheme(); return; }
+    // (demo mode) this browser's own, as a locked account's is: nothing is sent, nothing said
+    if (locked || sgDemo()) { try { localStorage.setItem("ht-theme", to); } catch (e) {} applyTheme(); return; }
     const was = document.documentElement.dataset.theme;
     document.documentElement.dataset.theme = to;   // shown as it's picked
     let from;
     try { from = (await (await api("settings/user")).json()).theme; await putTheme(to); }
     catch (e) {
+      if (e.code === "demo_read_only") {   // the first click on a visitor's first page, before the hint was set
+        sgDemoSet(true);
+        try { localStorage.setItem("ht-theme", to); } catch (x) {}
+        applyTheme();
+        return;
+      }
       if (themeLater(to, e)) return;
       if (was) document.documentElement.dataset.theme = was; else delete document.documentElement.dataset.theme; toast(`The theme isn't saved: ${e.message}`); return;
     }
@@ -646,6 +701,7 @@ const SgNav = (() => {
     return true;
   }
   async function saveLater() {
+    if (sgDemo()) return;
     let v = null, saved = true;
     try { v = localStorage.getItem(LATER); } catch (e) {}
     if (!v || locked) return;
@@ -670,10 +726,11 @@ const SgNav = (() => {
   new MutationObserver(sync).observe(add.list, {attributes: true, subtree: true, attributeFilter: ["data-none"]});
   sync();
 
-  /* ---- Waiting for you (#283), first under Add's Records while something is: imports left at their preview, to save
-     or cancel, and portals that need you (sgWaiting, below), with how many, opening Sources' All sources where they're
-     listed. Asked for the profile shown, by its owners and editors (the jobs are theirs), once the page is idle and
-     each time Add opens; Sources' All sources, which reads them itself, gives its count (SgNav.waited) */
+  /* ---- Waiting for you (#283), first under Add's Records while something is: how many things are waiting for you,
+     one request (GET .../look/count, needs-a-look 1: imports to review, portals that need you, results in a unit
+     Sanguity can't convert, possibly the same result or payment, dates that can't be right), opening Sources' Waiting for you where they're listed. Asked for the
+     profile shown, by its owners and editors (the list is theirs), once the page is idle and each time Add opens;
+     Sources' Waiting for you and All sources, which read it themselves, give its count (SgNav.waited) */
   const waitLink = document.getElementById("waitingLink"), waitN = el("span", {class: "menu-n"});
   waitLink.append(" ", waitN);
   let waitFor = null, waitSeq = 0;
@@ -686,10 +743,9 @@ const SgNav = (() => {
     const p = known.find(x => String(x.id) === pick.value), mine = ++waitSeq;
     if (!p || locked || (p.role !== "owner" && p.role !== "editor") || (typeof OFFLINE !== "undefined" && OFFLINE.on)) return;
     try {
-      const cs = sgConnected(await meRead);   // (#1096) a profile's connections only while connected sources are on
-      const [jobs, conns] = await Promise.all([`profiles/${p.id}/jobs?state=preview`, cs && `profiles/${p.id}/connections`]
-        .map(path => path ? api(path, polled ? background() : {}).then(r => r.ok ? r.json() : null) : null));
-      if (mine === waitSeq && jobs) waited(p.id, sgWaiting(jobs, conns).length);
+      const r = await api(`profiles/${p.id}/look/count`, polled ? background() : {});   // (the server reads connections only while they're on)
+      const j = r.ok ? await r.json() : null;
+      if (mine === waitSeq && j) waited(p.id, j.total || 0);
     } catch (e) {}   // (offline, or the server away: nothing said)
   }
   function waitingFor(p) {   // the profile drawn (draw, above): asked again once it's another
@@ -726,7 +782,7 @@ const SgNav = (() => {
       if (!t) return false;
       if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
       if (quiet) { t.classList.add("sg-quiet"); t.addEventListener("blur", () => t.classList.remove("sg-quiet"), {once: true}); }
-      focusDrawn(t, {preventScroll: true});   // (the sidebar has scrolled to it; its part drawn first: util.js)
+      focusDrawn(t, {preventScroll: true});   // (the sidebar has scrolled to it; its part drawn first: util-app.js)
       return true;
     };
     if (!wait) return void setTimeout(go);
@@ -738,7 +794,7 @@ const SgNav = (() => {
   for (const m of [prof, add, user, more, {list: manage}]) m.list.addEventListener("click", ev => {   // (and the sidebar's Manage)
     const a = ev.target.closest("a[href]");
     if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-    const u = new URL(a.href), file = u.pathname.split("/").pop() || "index.html", id = decodeURIComponent(u.hash.slice(1));
+    const u = new URL(a.href), file = u.pathname.split("/").pop() || "index.html", id = hashName(u.hash);
     if (!id || !sidePage(file)) return;
     const quiet = ev.detail > 0;   // a pointer's click (a link taken with Enter is a click with detail 0)
     if (file !== page) { try { sessionStorage.setItem(ARRIVE, file + "#" + id + (quiet ? "|quiet" : "")); } catch (e) {} return; }
@@ -750,7 +806,7 @@ const SgNav = (() => {
   document.addEventListener("DOMContentLoaded", () => {   // (groups.js is there by then)
     let w = null;
     try { w = sessionStorage.getItem(ARRIVE); sessionStorage.removeItem(ARRIVE); } catch (e) {}
-    const id = decodeURIComponent(location.hash.slice(1)), quiet = !!w && w.endsWith("|quiet");
+    const id = hashName(), quiet = !!w && w.endsWith("|quiet");
     if (quiet) w = w.slice(0, -"|quiet".length);
     if (w && id && w === page + "#" + id) focusOn(id, 10000, quiet);
   });
@@ -759,12 +815,45 @@ const SgNav = (() => {
      profile menu. With no profile at all, no records tabs on any page, here for every one: those
      that fill the menu themselves may stop first (#505: Sources and the guide's New profile did) */
   const own = onRecords || header.hasAttribute("data-profile");
-  let meSaid;
-  const meRead = new Promise(r => { meSaid = r; });   // who's signed in, as asked below (null: not known)
+  /* (demo mode) first in <main> on every page with content: what a visitor must know before anything else */
+  function demoBanner() {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("demoBanner")) return;
+    main.prepend(el("p", {class: "demo-banner", id: "demoBanner"}, "Demo with fictional records: nothing you do is saved. ",
+      el("a", {href: "https://sanguity.com", rel: "noopener", text: "About Sanguity"})));
+  }
+  /* (#1598) first in <main> on every page while an update holds changes (every account, locked too) */
+  let updatingTimer = null;
+  function updatingBanner() {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("updatingBanner")) return;
+    main.prepend(el("p", {class: "sg-updating", id: "updatingBanner",
+      text: "Sanguity is updating and will be back in a few minutes. Changes can't be saved until then."}));
+    if (updatingTimer) return;
+    updatingTimer = setInterval(() => {
+      if (!document.getElementById("updatingBanner")) { clearInterval(updatingTimer); updatingTimer = null; return; }
+      // healthz first: a failed "me" turns the records page offline (offline.js); background(): not use (#1063)
+      fetch("api/healthz", {cache: "no-store"}).then(r => r.ok ? api("me", background()) : null).then(r => r?.ok ? r.json() : null).then(me => {
+        if (me && !me.offline && !me.updating) {
+          document.getElementById("updatingBanner")?.remove();
+          clearInterval(updatingTimer);
+          updatingTimer = null;
+        }
+      }).catch(() => {});
+    }, 60000);
+  }
   document.addEventListener("DOMContentLoaded", () => {
     api("me").then(r => r.ok ? r.json() : null).then(me => {
-      meSaid(me);
-      if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util.js)
+      if (me) sgDemoSet(!!me.demo);   // the per-browser hint (util-app.js)
+      if (me?.demo) {
+        demoBanner();
+        // nothing to log out of, and the Sources page isn't served (a 404 in the demo)
+        document.getElementById("logout").hidden = true;
+        document.getElementById("sourcesLink").hidden = true;
+        sideSrc.hidden = moreSrc.hidden = true;
+      }
+      if (me?.updating) updatingBanner();   // (#1598) every account, locked too
+      if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util-app.js)
       if (me) {   // New profile where it's offered (sgMayNew)
         npSep.hidden = npLink.hidden = !sgMayNew(me);
         for (const e of document.querySelectorAll("[data-np]")) e.hidden = (e.dataset.np === "offer") !== sgMayNew(me);
@@ -775,6 +864,7 @@ const SgNav = (() => {
         c.removeAttribute("data-none");
         for (const e of document.querySelectorAll("[data-cs]")) e.hidden = false;
       }
+      if (me?.user) { myName = me.user.username || ""; sayAlone(); }   // (#1677) who'd be shared with
       if (me?.user) {   // your menu's foot (#1405): the version, whoever's signed in
         verBox.dataset.label = me.label || "";
         verBox.dataset.stage = me.stage || "";
@@ -795,9 +885,30 @@ const SgNav = (() => {
       if (me && me.user && me.user.is_admin && me.backups_late && !locked)
         document.getElementById("settingsLink").append(" ", el("span", {class: "badge bk-late"}, icon("triangle-alert"), " backups late"));
       if (me?.updated && !locked) updated(me.updated);
-    }).catch(() => meSaid(null));
+      if (me?.update_ended && !locked) updateEnded(me.update_ended);   // (#1598)
+    }).catch(() => {});
   });
-  /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" over the page, with its release notes, until
+  /* a page left open while Sanguity was updated (a phone keeps the app open for days): its scripts are the old version's.
+     Once /api/me names another version than it first did, a line offers to load the page again; never by itself, as
+     something may be typed on it. Heard as anything asks, and asked as the page is shown again, 10 minutes after the last answer at most */
+  let ranVersion = null, versionAt = 0;
+  function versionHeard(me) {
+    const v = me && !me.offline && (me.version || me.label);
+    if (!v) return;
+    versionAt = Date.now();
+    ranVersion ??= v;
+    const main = document.querySelector("main");
+    if (v === ranVersion || !main || document.getElementById("newerBanner")) return;
+    main.prepend(el("p", {class: "sg-updating", id: "newerBanner", role: "status"}, "Sanguity was updated while this page was open. ",
+      el("button", {class: "btn small", type: "button", text: "Reload the page", onclick: () => location.reload()})));
+  }
+  apiHeard.push((path, opts, got) => { if (path === "me") got.then(r => r.ok ? r.clone().json() : null).then(versionHeard).catch(() => {}); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !versionAt || Date.now() - versionAt < 600000) return;
+    versionAt = Date.now();
+    fetch("api/healthz", {cache: "no-store"}).then(r => r.ok ? api("me", background()) : null).catch(() => {});   // (healthz first, as updatingBanner's; not use, #1063)
+  });
+  /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" at the top of the page, with its release notes, until
      an admin dismisses it (the server keeps that) */
   function updated(u) {
     const main = document.querySelector("main");
@@ -807,17 +918,60 @@ const SgNav = (() => {
       let why = null;
       try {
         const r = await api("settings/install/updates/seen", {method: "POST"});
-        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || noAnswer(r);
       } catch (e) { why = "the server couldn't be reached"; }
       if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
       const back = b.contains(document.activeElement);
+      keep.disconnect();
       b.remove();
       if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
     }});
-    const b = el("div", {class: "card sg-updated", id: "updatedNotice"},
-      el("p", {role: "status"}, el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
-        el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})), close, msg);
-    main.before(b);
+    // (#1739) first in <main>, so moving by landmark meets it and Skip to content lands before it; its live region
+    // goes in empty and its words a frame later, as a screen reader only says a change to a region already there
+    const said = el("p", {role: "status"});
+    const b = el("div", {class: "card sg-updated", id: "updatedNotice"}, said, close, msg);
+    main.prepend(b);
+    // a page that rebuilds <main> once it's in (app.js emptyCard: the records page empty or not loaded) would drop it:
+    // put back first, until it's dismissed
+    const keep = new MutationObserver(() => { if (!b.isConnected) main.prepend(b); });
+    keep.observe(main, {childList: true});
+    requestAnimationFrame(() => said.append(el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
+      el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})));
+  }
+  /* (#1598) for an admin, after an update went back or got stuck, on every page until an admin dismisses it */
+  function updateEnded(e) {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("updateEnded")) return;
+    const msg = el("span", {class: "msg"});
+    const close = el("button", {type: "button", class: "btn small", text: "Dismiss",
+      "aria-label": `Dismiss: the update to ${e.to}`, onclick: async () => {
+        let why = null;
+        try {
+          const r = await api("settings/install/updates/seen", {method: "POST", body: JSON.stringify({run: e.run})});
+          if (!r.ok) why = (await r.json().catch(() => ({}))).detail || noAnswer(r);
+        } catch (_) { why = "the server couldn't be reached"; }
+        if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
+        const back = b.contains(document.activeElement);
+        keep.disconnect();
+        b.remove();
+        if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
+      }});
+    const said = el("p", {role: "status"});
+    const b = el("div", {class: "card sg-updated sg-ended", id: "updateEnded"}, said, close, msg);
+    main.prepend(b);
+    const keep = new MutationObserver(() => { if (!b.isConnected) main.prepend(b); });
+    keep.observe(main, {childList: true});
+    requestAnimationFrame(() => {
+      if (e.state === "stuck") {
+        said.append(el("b", {text: `The update to Sanguity ${e.to} failed, and so did going back.`}),
+          " Sanguity may not be running as it should.",
+          ...(e.message ? [" ", e.message] : []));
+      } else {
+        said.append(el("b", {text: `The update to Sanguity ${e.to} didn't work.`}),
+          ...(e.message ? [" ", e.message] : []),
+          ...(e.backup ? [` The backup from before the update is kept: ${e.backup}.`] : []));
+      }
+    });
   }
   /* nothing to go to but Log out (a password to change or a second factor to set up first, account.js) */
   function lock() {
@@ -840,6 +994,9 @@ const SgNav = (() => {
     requestAnimationFrame(fit);
   }).observe(header);
   for (const x of [wrap, menus]) new ResizeObserver(() => requestAnimationFrame(fit)).observe(x);
+  // (#1807) the column's sticky foot (Add and your menu) as --foot-h, so a link focused or scrolled to stops above it, as large as the text is
+  function footH() { placeAt(document.documentElement, {"--side-foot-h": menus.offsetHeight}); }   // (util.js)
+  new ResizeObserver(footH).observe(menus);
   // (#1272) the column or what's in it a new size (the window, the text larger, the profile's menu shown once its
   // profiles are known): the one you're on shown in it again
   for (const x of [header, wrap, tabs, header.querySelector(".side-manage")]) new ResizeObserver(() => { railCur = null; requestAnimationFrame(railShow); }).observe(x);
@@ -851,11 +1008,17 @@ const SgNav = (() => {
      tab while there are five or fewer, else four and More, the tab shown among the four (phoneSlots). Under 500 px
      tall the tabs go back to a row in the top bar, which scrolls away with the page (#308). The top bar's menus are
      sheets there (menuSheet, above, #269). */
+  const SECOND = new Set(["documents"]);   // (documents 1) tabs that never take a bar place by #1103's move-up
   function phoneSlots(shown, cur) {
     if (shown.length <= (manageHere ? 4 : 5)) return shown;   // (#1273: on a Manage page More is one of the five)
     // (#1103) while the order is the usual one, a tab with nothing in it (Body and activity with no phone or watch
-    // data) gives its place to one with records: those after it move up, Labs first; an order the person set stays
-    if (!ordered && empty.size) shown = [...shown.filter(a => !empty.has(a.id.slice(4))), ...shown.filter(a => empty.has(a.id.slice(4)))];
+    // data) gives its place to one with records: those after it move up, Labs first; an order the person set stays.
+    // (documents 1) A SECOND tab (Documents) never moves up into the four: it's ranked after every other tab with
+    // something in it, before the empty ones; only the tab shown, or an order the person set, puts it in the bar
+    if (!ordered) {
+      const rank = a => empty.has(a.id.slice(4)) ? 2 : SECOND.has(a.id.slice(4)) ? 1 : 0;
+      shown = [0, 1, 2].flatMap(n => shown.filter(a => rank(a) === n));
+    }
     const vis = shown.slice(0, 4);
     if (cur && !vis.includes(cur)) vis[3] = cur;
     return vis;
@@ -880,5 +1043,5 @@ const SgNav = (() => {
   phoneBar();
   /* the profile shown, {id, name, role}, or null (a drop anywhere uploads to it: drop.js, #281) */
   const profile = () => locked ? null : known.find(x => String(x.id) === pick.value) || null;
-  return {sync, lock, profiles, profile, layout, fit, waited, synced, menu: menuWire, TABS: TABS.map(([t]) => t)};
+  return {sync, lock, profiles, profile, layout, fit, waited, synced, carry, menu: menuWire, TABS: TABS.map(([t]) => t)};   // (carry: Help's links too, #1689)
 })();

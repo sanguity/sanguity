@@ -19,7 +19,7 @@ from webauthn.helpers.exceptions import WebAuthnException
 from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, AuthenticatorTransport, PublicKeyCredentialDescriptor,
                                       ResidentKeyRequirement, UserVerificationRequirement)
 
-from . import db as dbm, security as sec
+from . import db as dbm, nesting, security as sec
 
 RP_NAME = "Sanguity"
 NAME_MAX = 60
@@ -30,7 +30,7 @@ TRANSPORTS = {t.value for t in AuthenticatorTransport}
 # a passkey the device still has but Sanguity doesn't (removed under Settings, or from another install)
 UNVERIFIED = ("Your passkey didn't check it's you: unlock it with its PIN, fingerprint or face when it asks, not just a "
               "touch, and try again.")   # (#930)
-STALE = ("That passkey isn't registered here: it was probably removed under Settings, Sign-in and security. Delete it "
+STALE = ("That passkey isn't registered here: it was probably removed under Settings → You → Sign-in and security. Delete it "
          "from this device's passkeys (or password manager), then try again; you can pick a passkey on another device, "
          "such as your phone.")
 
@@ -150,6 +150,16 @@ def user_handle(db, uid):
     return db.execute("SELECT webauthn_handle FROM users WHERE id=?", (uid,)).fetchone()[0]
 
 
+def _nested_too_deeply(credential):
+    """Whether the client data in a browser's answer is JSON nested past what anything here reads (nesting.py): the
+    WebAuthn library parses it, so it's asked first."""
+    raw = credential["response"].get("clientDataJSON")
+    try:
+        return isinstance(raw, str) and nesting.too_deep(base64url_to_bytes(raw))
+    except ValueError:   # not base64url: the library refuses it
+        return False
+
+
 # ---------------------------------------------------------------- adding one
 
 def registration_options(db, u, origin):
@@ -174,10 +184,14 @@ def register(db, u, state, credential, name):
         raise PasskeyError("That took too long. Try again.", 401)
     if not isinstance(credential, dict) or not isinstance(credential.get("response"), dict):
         raise PasskeyError("The passkey couldn't be checked.")
+    if _nested_too_deeply(credential):
+        raise PasskeyError("The passkey couldn't be checked.")
     try:
         v = webauthn.verify_registration_response(credential=credential, expected_challenge=c["challenge"],
                                                   expected_rp_id=c["rp_id"], expected_origin=c["origin"],
                                                   require_user_verification=True)
+    except RecursionError:   # (an attestation can hold JSON of its own)
+        raise PasskeyError("The passkey couldn't be checked.") from None
     except (WebAuthnException, ValueError, KeyError, TypeError) as e:
         msg = str(e) if sec.valid_utf8(str(e)) else ""
         raise PasskeyError(f"The passkey couldn't be checked ({msg})." if msg else "The passkey couldn't be checked.") from None
@@ -242,6 +256,8 @@ def authenticate(db, state, credential, fresh=False, ticket=None):
     if handle and (not isinstance(handle, str)
                    or handle != db.execute("SELECT webauthn_handle FROM users WHERE id=?", (row["user_id"],)).fetchone()[0]):
         raise PasskeyError(STALE, 401)
+    if _nested_too_deeply(credential):
+        raise PasskeyError("The passkey didn't check out.", 401)
     try:
         v = webauthn.verify_authentication_response(credential=credential, expected_challenge=c["challenge"],
                                                     expected_rp_id=c["rp_id"], expected_origin=c["origin"],

@@ -21,9 +21,9 @@ const dropTarget = (() => {
   /* api() from util.js, returning the JSON answer, or throwing with the server's message */
   async function call(path, method = "GET") {
     const r = await api(path, {method});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   const size = n => n >= 2 ** 30 ? (n / 2 ** 30).toFixed(1) + " GB" : n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB"
@@ -50,7 +50,9 @@ const dropTarget = (() => {
     return plural(items.length, "file");
   }
 
-  function putFile(pid, uploadId, it, xhrs, moved) {
+  async function putFile(pid, uploadId, it, xhrs, moved) {
+    const no = await asSelf(() => null);   // (its sign-in in doubt: whose it is now is asked first, as before any change)
+    if (no) throw new Error(no.status === 401 ? SIGNED_OUT : noAnswer(no));
     return new Promise((ok, fail) => {
       const x = new XMLHttpRequest();
       xhrs.add(x);
@@ -60,10 +62,10 @@ const dropTarget = (() => {
       x.upload.onprogress = e => { if (e.lengthComputable) moved(it, e.loaded); };
       x.onload = () => {
         xhrs.delete(x);
-        if (x.status === 401) { location.replace("login.html"); return; }
+        if (x.status === 401) { signInGone(); return fail(new Error(SIGNED_OUT)); }
         if (x.status === 200) { moved(it, it.file.size); ok(); return; }
         let d; try { d = JSON.parse(x.responseText).detail; } catch (e) {}
-        fail(new Error(typeof d === "string" ? d : `${it.path}: ${x.status} ${x.statusText}`));
+        fail(new Error(typeof d === "string" ? d : `${it.path}: ${noAnswer(x)}`));
       };
       x.onerror = () => { xhrs.delete(x); fail(new Error(`${it.path} didn't reach the server (the connection dropped).`)); };
       x.onabort = () => { xhrs.delete(x); fail(new Error("stopped")); };
@@ -102,7 +104,7 @@ const dropTarget = (() => {
     } catch (e) {
       if (uploadId != null) try { await call(`profiles/${pid}/uploads/${uploadId}`, "DELETE"); } catch (x) {}   // nothing half-sent is kept
       f.end("failed");
-      f.body.replaceChildren(el("p", {}, el("b", {text: "Not uploaded. "}), e.message));
+      f.body.replaceChildren(el("p", {}, el("b", {text: "Not uploaded. "}), ...signInWords(e.message)));
       if (!f.card.hidden) announce("Not uploaded: " + e.message, {error: true});   // (one put away says nothing, #497)
       return null;
     } finally {
@@ -157,10 +159,52 @@ const dropTarget = (() => {
 if (document.getElementById("upDrop")) {
   const t = dropTarget({pid: () => SgSources.pid(), canEdit: () => SgSources.canEdit(), ids: true});
   $("#upDrop").replaceWith(t.el);
-  if (typeof SgDrop !== "undefined") SgDrop.here(t, () => { if ($("#importer").hidden || !$("#importer").checkVisibility()) SgSources.show("upload"); });
+  if (typeof SgDrop !== "undefined") SgDrop.here(t, () => { if ($("#importer").hidden || !$("#importer").checkVisibility()) SgSources.show("upload"); },
+    () => SgSources.group() !== "documents");   // (#1863: Documents shown, its own Add documents takes the drop)
+  /* (#1680) uploads left at their review (the page loaded again, or left before Add): listed above the drop target,
+     each with Review, which opens its review here as Waiting for you does (import-jobs.js follow), focus on it. Read
+     as the page opens and when another profile is chosen; one with its card on the page already isn't listed */
+  const waitBox = el("div", {class: "up-waiting", id: "upWaiting", hidden: ""});
+  t.el.before(waitBox);
+  async function waiting() {
+    const pid = SgSources.pid();
+    waitBox.hidden = true;
+    waitBox.replaceChildren();
+    if (!pid || !SgSources.canEdit()) return;
+    const r = await api(`profiles/${pid}/jobs?state=preview`).catch(() => null);
+    const jobs = r && r.ok ? await r.json().catch(() => null) : null;
+    if (pid !== SgSources.pid()) return;   // (another profile chosen meanwhile)
+    const left = sgWaiting(jobs, null).map(w => w.job).filter(j => !document.querySelector(`.import-job[data-job="${j.id}"]`));
+    if (!left.length) return;
+    const list = el("ul", {class: "src-wait"});
+    for (const job of left) {
+      const title = job.label || "An upload";
+      const li = el("li", {class: "src-wait-row"}, icon("upload"),
+        el("div", {class: "src-wait-t"}, el("b", {text: title}), el("p", {text: `Uploaded ${fmtD(job.created * 1000)}`})));
+      li.append(el("div", {class: "src-wait-acts"}, el("button", {class: "btn primary small needs-server", type: "button", "aria-label": `Review ${title}`,
+        onclick: () => {
+          li.remove();
+          if (!list.children.length) waitBox.hidden = true;
+          const jobsBox = t.el.querySelector(".up-jobs");
+          let card = document.querySelector(`.import-job[data-job="${job.id}"]:not([data-settled])`);   // (opened in Waiting for you meanwhile: that card, brought here)
+          if (card) { jobsBox.append(card.closest(".job") || card); window.sanguityImport.fresh(card); }
+          else {
+            window.sanguityImport.follow({profileId: pid, jobId: job.id, container: jobsBox, title, text: "Opening its review…"});
+            card = jobsBox.lastElementChild?.querySelector(".import-job");
+          }
+          if (card) { card.tabIndex = -1; card.focus(); }
+        }}, "Review")));
+      list.append(li);
+    }
+    waitBox.replaceChildren(el("p", {text: left.length === 1 ? "An upload is waiting for your review. Nothing from it is saved until you add it."
+      : `${left.length} uploads are waiting for your review. Nothing from them is saved until you add them.`}), list);
+    waitBox.hidden = false;
+  }
   (async () => {
     if (!await SgSources.ready) return;
     for (const id of ["#importer", "#typeIn", "#healthLink"]) $(id).hidden = false;   // this page's tabs once (#166)
+    waiting();
+    $("#profile").addEventListener("change", waiting);
     /* another profile chosen (#490): its cards put away, so no Add saves into a profile the page no longer names. One
        over or in review goes (a review waits in its own profile's Waiting for you); one still on its way is hidden
        until its profile is chosen again */

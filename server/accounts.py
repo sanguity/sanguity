@@ -30,12 +30,12 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in: temp,
     when the caller made it, with pw_hash its hash made before the caller's transaction (the slow hash outside the
     write lock, as set_temp_password's). Returns (user id, one-time password or None)."""
-    name = username.strip()
-    if (p := sec.username_problem(name)):
+    name = sec.username_typed(username)
+    if (p := sec.username_problem(username) or sec.username_problem(name)):   # (as typed too: sign-in reads no more than 64)
         raise AccountError(p, field="username")
     if password is not None and (p := sec.password_problem(password, name)):
         raise AccountError(p, field="password")
-    if db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+    if taken(db, name):
         raise AccountError("That username is taken.", 409, "username")
     temp = None if password is not None else temp if temp is not None else temp_password()
     try:
@@ -46,6 +46,25 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     except sqlite3.IntegrityError:   # created by someone else since the check above (the UNIQUE index decides)
         raise AccountError("That username is taken.", 409, "username")
     return uid, temp
+
+
+def taken(db, name):
+    """Whether a new account can't be kept as name: one has it, or an older one's, stored with invisible characters, is the
+    same without them. The case of ASCII letters doesn't matter, as in the table's own index."""
+    same = lambda n: sec.username_typed(n).encode().lower()   # noqa: E731 (bytes: lower() changes A to Z alone)
+    return any(same(r["username"]) == same(name) for r in db.execute("SELECT username FROM users"))
+
+
+def named(db, typed):
+    """The account a typed username names, or None: the one of that very name (an older account's may hold invisible
+    characters), else the one it's kept as (security.username_typed), so an account answers to its name as it was typed
+    when it was made. A disabled one too: the caller says what that means, and never goes on to another."""
+    if not sec.valid_utf8(typed):
+        return None
+    for name in dict.fromkeys((typed.strip(), sec.username_typed(typed))):
+        if (u := db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()):
+            return u
+    return None
 
 
 def temp_expiry():
@@ -129,15 +148,19 @@ def end_lost_access(db):
     person can no longer view the profile are deleted (calendar.drop_without_access), so are their markers of what
     they've seen on Labs -> Latest (latest_seen.drop_without_access, #1259), and a phone upload secret whose
     maker can no longer change the profile is taken away (watch_keys.end_lost, #929), and notification opt-ins of
-    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571). Call it,
+    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571), and their
+    markers of What's new since the last import (whats_new.drop_without_access, #1670), and their saved Documents
+    views of it (docviews.drop_without_access). Call it,
     inside the same transaction, after a change that can take access away and before one that gives it (which also
     catches what an older version left behind)."""
-    from . import latest_seen, notify, share_links, watch_keys   # (they import much of the app)
+    from . import docviews, latest_seen, notify, share_links, watch_keys, whats_new   # (they import much of the app)
     share_links.stop_unowned(db)
     calendar.drop_without_access(db)
     latest_seen.drop_without_access(db)
     watch_keys.end_lost(db)
     notify.drop_without_access(db)
+    whats_new.drop_without_access(db)
+    docviews.drop_without_access(db)
 
 
 def forget_setup_code(db):
@@ -259,6 +282,7 @@ def remove(db, uid, hand_to=None):
     """Delete an account for good: its sessions, known browsers, recovery codes, passkeys and memberships go with it (the
     schema cascades); its activity entries stay, under its old name. hand_to (another account's id) first becomes
     owner of the profiles this one was the only active owner of. Returns {"username", "handed_over": [names]}."""
+    from . import whats_new
     handed = []
     with (nullcontext() if db.in_transaction else dbm.transaction(db)):
         u = db.execute("SELECT username FROM users WHERE id=?", (uid,)).fetchone()
@@ -267,6 +291,7 @@ def remove(db, uid, hand_to=None):
             for pid, name in sole_owned(db, uid):
                 db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')
                               ON CONFLICT(user_id, profile_id) DO UPDATE SET role='owner'""", (hand_to, pid))
+                whats_new.start(db, hand_to, pid)   # (#1670) nothing already there is new to them
                 handed.append(name)
         db.execute("DELETE FROM users WHERE id=?", (uid,))
         drop_tickets(db, uid)
@@ -281,8 +306,10 @@ def two_factor_required(db):
 def claim_unowned(db, uid):
     """Make uid the owner of every profile nobody has access to yet (the records already on a new install), and
     finish first-time setup. Returns those profile ids."""
+    from . import whats_new
     pids = [r[0] for r in db.execute("SELECT id FROM profiles WHERE id NOT IN (SELECT profile_id FROM memberships) ORDER BY id")]
     for pid in pids:
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (uid, pid))
+        whats_new.start(db, uid, pid)   # (#1670) the records already there aren't new to them
     forget_setup_code(db)
     return pids

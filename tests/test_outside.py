@@ -6,7 +6,7 @@ them, with scopes and last contact; disconnecting stops all contact. Run under a
 
   python3 tests/test_outside.py
 """
-import ast, http.client, json, os, re, sys, tempfile, time, unittest
+import ast, importlib, http.client, json, os, re, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -85,15 +85,45 @@ class Static(unittest.TestCase):
                         found.append(f"{rel} imports {m.group(1)} by name")
         self.assertEqual(found, [], "Outbound requests go through server/net.py only")
 
+    def test_every_permit_s_purpose_is_of_a_kind(self):   # #156 (design §5.9, overview F2's pattern)
+        """Each permit made in server/ (net.Permit(PURPOSE, ...), outside.for_source(..., "Connected source: x", ...)) has
+        a purpose of one of Outside connections' kinds, so its switch governs it: only an admin's reachability test is
+        of none (the master switch and the blocks govern it)."""
+        found = {}
+        for folder, _, files in os.walk(os.path.join(ROOT, "server")):
+            for f in files:
+                if not f.endswith(".py"):
+                    continue
+                rel = os.path.relpath(os.path.join(folder, f), ROOT)
+                if rel in (GATEWAY, *NOT_THE_SERVER):
+                    continue
+                with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                    src = fh.read()
+                names = [n for n in re.findall(r"net\.Permit\(\s*([A-Za-z_][\w.]*)", src) if n != "purpose"]
+                if names:
+                    module = importlib.import_module(rel[:-3].replace(os.sep, "."))
+                for name in names:
+                    first, *rest = name.split(".")
+                    value = getattr(module, first) if hasattr(module, first) else importlib.import_module(f"server.{first}")
+                    for part in rest:
+                        value = getattr(value, part)
+                    found[f"{rel}: {name}"] = value
+                for said in re.findall(r"outside\.for_(?:source|connection)\((?:[^\"\n\[]|\[\"[^\"]*\"\])*\"([^\"]+)\"", src):   # (r["id"] skipped)
+                    found[f"{rel}: {said!r}"] = said
+        self.assertIn("server/offsite_jobs.py: PURPOSE", found)
+        self.assertGreaterEqual(len(found), 12)
+        self.assertEqual({w: p for w, p in found.items() if outside.kind_of(p) is None and p != outside.PROBE}, {},
+                         "a permit's purpose of no kind: its switch can't govern it")
+
     def test_the_proxys_help_and_the_readme_say_a_health_links_host_is_looked_up_here(self):   # #1552
         """With a proxy, a Health Link's host is still looked up by the server (shl._addresses), so a private or local
-        address is refused before anything is fetched: the proxy's help and the README say so."""
+        address is refused before anything is fetched: the proxy's help and docs/server-settings.md say so."""
         from server import server_settings
         said = ("Health Links are the exception: the server looks up a link's host itself, to check it's a public "
                 "address, then connects to that address through the proxy")
-        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
-            readme = fh.read()
-        for where, text in (("OUTBOUND_PROXY's help", server_settings.DEFS["OUTBOUND_PROXY"].help), ("README.md", readme)):
+        with open(os.path.join(ROOT, "docs", "server-settings.md"), encoding="utf-8") as fh:   # (owner OK 2026-12-24)
+            page = fh.read()
+        for where, text in (("OUTBOUND_PROXY's help", server_settings.DEFS["OUTBOUND_PROXY"].help), ("docs/server-settings.md", page)):   # (owner OK 2026-12-24)
             self.assertIn(said, " ".join(text.split()), where)
 
     def test_the_gateway_is_where_the_network_is(self):
@@ -104,6 +134,25 @@ class Static(unittest.TestCase):
 
 class Gateway(unittest.TestCase):
     """net.py on its own."""
+
+    def test_a_chunk_size_that_is_not_plain_hex_digits_is_read_as_an_incomplete_answer(self):   # both connection classes
+        import socket
+        self.assertIs(net._Conn.response_class, net._Response)
+        self.assertIs(net._ConnHTTP.response_class, net._Response)
+        for size in (b"-1", b"+5", b"0x5", b"5_0", b" -1", b""):
+            a, b = socket.socketpair()
+            with a, b:
+                b.sendall(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + size + b"\r\nxxxxx\r\n0\r\n\r\n")
+                r = net._Response(a)
+                r.begin()
+                with self.assertRaises(http.client.IncompleteRead, msg=size):
+                    r.read(10)
+        a, b = socket.socketpair()
+        with a, b:   # a good one still reads (an extension after the size is skipped)
+            b.sendall(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;ext=1\r\nhello\r\n0\r\n\r\n")
+            r = net._Response(a)
+            r.begin()
+            self.assertEqual(r.read(), b"hello")
 
     def test_unlisted_host_refused_before_anything_is_recorded_or_sent(self):
         seen = []
@@ -650,6 +699,39 @@ class View(unittest.TestCase):
                 db.close()
                 oidc._cache.clear()
 
+    def test_off_site_storage_listed_for_admins_once_set_up(self):   # #156
+        """The off-site storage's host is one this install may contact once an admin sets it up (admins see it, as the
+        sign-in provider's), with the scheme it is reached by (an admin's reachability test uses it); none while
+        off-site copies are off."""
+        from server import offsite_jobs, settings
+        db = dbm.connect()
+        keys = ["offsite.kind", "offsite.endpoint", "offsite.bucket", "offsite.addressing"]
+
+        def put(**values):
+            settings.clear(db, keys, "install")
+            for k, v in values.items():
+                settings.put(db, f"offsite.{k}", v)
+            settings.forget_saved()
+        self.addCleanup(db.close)
+        self.addCleanup(put)
+        self.assertNotIn("127.0.0.1:9000", self.view(self.robin)["may_contact"])
+        self.assertNotIn("offsite", self.view(self.robin))
+        put(kind="s3", endpoint="http://127.0.0.1:9000", bucket="my-sanguity")
+        self.assertIn("127.0.0.1:9000", self.view(self.robin)["may_contact"])
+        self.assertNotIn("127.0.0.1:9000", self.view(self.kim)["may_contact"])
+        self.assertEqual(self.view(self.robin)["offsite"], {"hosts": ["127.0.0.1:9000"], "contacts": []},
+                         "(off-site 4) its own block under Outside connections, an admin's")
+        self.assertNotIn("offsite", self.view(self.kim))
+        self.assertEqual(outside.schemes(db).get("127.0.0.1:9000"), "http")
+        self.assertTrue(offsite_jobs.permit(db).allows("127.0.0.1:9000"))
+        put(kind="s3", endpoint="https://s3.example.test", bucket="my-sanguity", addressing="virtual")
+        self.assertIn("my-sanguity.s3.example.test", self.view(self.robin)["may_contact"])
+        self.assertEqual(outside.schemes(db).get("my-sanguity.s3.example.test"), "https")
+        put(kind="off", endpoint="https://s3.example.test", bucket="my-sanguity")
+        self.assertNotIn("s3.example.test", self.view(self.robin)["may_contact"])
+        self.assertNotIn("offsite", self.view(self.robin), "off, and never contacted")
+        self.assertEqual(offsite_jobs.permit(db).hosts(), set())
+
     def test_update_check_off_by_default_github_only_once_on(self):   # #1159
         """Checking for new versions contacts nobody until an admin turns it on; then GitHub's releases API alone, through
         the gateway, listed under Outside connections; a newer release is said to admins only."""
@@ -698,6 +780,34 @@ class View(unittest.TestCase):
         self.assertEqual(sent, [("GET", "/repos/sanguity/sanguity/releases/latest", ["Accept", "User-Agent"])], "nothing about the server")
         self.assertEqual([c["host"] for c in self.view(self.robin)["updates"]["contacts"]], ["api.github.com"])
 
+    def test_a_prerelease_is_told_of_its_release(self):
+        """Someone testing 0.4.0-rc.1 hears of 0.4.0, and of anything after it, but not of what came before."""
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM meta WHERE k=?", (updates.META,))
+        for current, latest, newer in (("0.4.0-rc.1", "0.4.0", True), ("0.4.0-rc.1", "0.4.1", True), ("0.4.0-rc.1", "0.3.7", False),
+                                       ("0.4.0", "0.4.0", False), ("0.4.0", "0.4.1", True), ("nightly", "0.4.0", False)):
+            dbm.meta_set(db, updates.META, json.dumps({"checked": dbm.now(), "latest": latest, "url": updates.RELEASES_PAGE}))
+            with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": current}), mock.patch.object(updates, "on", lambda: True):   # weakened: the switch only, on; the versions compared run unmocked
+                self.assertIs(updates.state(db)["newer"], newer, (current, latest))
+
+    def test_one_click_update_is_listed_with_the_update_check(self):   # #1598
+        """One-click update's pull from ghcr.io (the Docker daemon's, which the app asks the updater for) is the update
+        check's kind, switched with it, and listed with its contacts."""
+        self.assertEqual(outside.kind_of("One-click update"), "updates")
+        self.assertEqual(outside.kind_of(outside.ONE_CLICK), "updates")
+        r = self.robin.put("/api/settings/install/updates.check", json={"value": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.addCleanup(lambda: self.robin.put("/api/settings/install/updates.check", json={"value": False}, headers=H))
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM outside_contacts WHERE purpose=?", (outside.ONE_CLICK,))
+        outside.record(db, None, "ghcr.io", outside.ONE_CLICK)
+        got = [(c["host"], c["purpose"]) for c in self.view(self.robin)["updates"]["contacts"]]
+        self.assertIn(("ghcr.io", "One-click update"), got)
+        self.assertNotIn("updates", self.view(self.kim), "an admin's to see")
+
     def test_update_notice_has_the_releases_upgrade_notes_and_how_to_update(self):   # #1597
         """The same one request brings the new release's Upgrade notes, kept with what it found; the notice has them, the
         releases page for those in between, and the steps for the way this server runs (all of them where it can't tell);
@@ -743,6 +853,47 @@ class View(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SANGUITY_DEPLOYMENT": ""}):
             self.assertEqual([w["kind"] for w in updates.state(db)["how"]],
                              ["release", "compose", "truenas", "unraid", "casaos", "allinone"], "it can't tell: every way")
+
+    def test_check_keeps_digests_with_their_release(self):   # #1598
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.setting("updates.check", True)
+        self.addCleanup(lambda: self.setting("updates.check", False))
+        A, U = "sha256:" + "c" * 64, "sha256:" + "d" * 64
+        answers = [json.dumps({"tag_name": "v9.9.0", "html_url": updates.RELEASES_PAGE + "tag/v9.9.0",
+                               "body": f"x\n\nImage digests (one-click update): app {A}  updater {U}\n"}).encode()]
+
+        class Answer:
+            status = 200
+
+            def read(self, n):
+                return answers[0]
+
+        class Conn:
+            def request(self, method, path, headers):
+                pass
+
+            def getresponse(self):
+                return Answer()
+
+            def close(self):
+                pass
+
+        def fake(permit, url, **kw):
+            permit.contact(net.host_of(url))
+            return Conn()
+        # weakened: GitHub's answer, scripted
+        with mock.patch.object(updates.net, "connection", fake):
+            updates.check(db)
+            self.assertEqual(updates.digests(db), {"version": "9.9.0", "app": A, "updater": U})
+            answers[0] = b"not json"
+            updates.check(db)
+            self.assertEqual(updates.digests(db), {"version": "9.9.0", "app": A, "updater": U}, "a failed check keeps both")
+            answers[0] = json.dumps({"tag_name": "v9.9.1", "html_url": updates.RELEASES_PAGE + "tag/v9.9.1", "body": "x"}).encode()
+            updates.check(db)
+            self.assertIsNone(updates.digests(db), "a newer release without the line: never the older one's digests")
+            self.assertNotIn("digests", updates.state(db), "the page is unchanged in this slice")
 
     def test_updated_to_once_after_an_update(self):   # #1597
         """After an update an admin's next page says "Updated to X.Y.Z" with its release page, until an admin dismisses
@@ -808,9 +959,10 @@ class View(unittest.TestCase):
         """Every kind of outside connection, through net.py: with its switch off, with "No outside connections at all"
         on, and with its host blocked, refused before anything is recorded, looked up or sent, whatever its permit
         says; and contacted again once it's back on. Changes are an admin's, and logged."""
-        from server import notify, ocr, oidc, updates
+        from server import notify, ocr, offsite_jobs, oidc, updates   # owner OK 2026-12-18
         kinds = {"sources": outside.SOURCE + "sync", "health_links": outside.LINK, "sign_in": oidc.PURPOSE,
-                 "notifications": notify.PURPOSE, "directory": outside.DIRECTORY, "languages": ocr.PURPOSE, "updates": updates.PURPOSE}
+                 "notifications": notify.PURPOSE, "directory": outside.DIRECTORY, "languages": ocr.PURPOSE, "updates": updates.PURPOSE,
+                 "offsite": offsite_jobs.PURPOSE}   # owner OK 2026-12-18
         self.assertEqual(set(kinds), set(outside.KINDS))
         self.assertEqual({outside.kind_of(p) for p in kinds.values()}, set(outside.KINDS))
         host = "records.example.org"
@@ -1187,6 +1339,51 @@ class UpgradeNotes(unittest.TestCase):
         self.assertEqual(notes, "- <script>alert(1)</script> [x](javascript:alert(1))[31mgnp.exe", "words, without control or direction characters")
 
 
+class ReleaseDigests(unittest.TestCase):
+    """(#1598) The release's image digests, from the body the update check already reads: one exact line or none."""
+    A, U = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+
+    def line(self, a=None, u=None):
+        return f"Image digests (one-click update): app {a or self.A}  updater {u or self.U}"
+
+    def test_one_line(self):
+        from server import updates
+        body = "### Upgrade notes\nNothing to do.\n\n---\nEvery change: x.\n\n" + self.line() + "\n"
+        self.assertEqual(updates.release_digests(body), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.release_digests(body.replace("\n", "\r\n")), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.release_digests(body.replace("\n", "\r")), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.upgrade_notes(body), "Nothing to do.", "never in the Upgrade notes")
+
+    def test_none_or_odd(self):
+        from server import updates
+        for body in (None, 7, "", "no line", self.line(a="sha256:" + "A" * 64), self.line(a="sha256:" + "a" * 63),
+                     self.line().replace("sha256:", "sha512:", 1), self.line().replace("  updater", " updater"),
+                     "x " + self.line(), self.line() + "\n" + self.line(u=self.A), self.line() + "\r\n" + self.line(u=self.A),
+                     self.line() + "x", self.line() + "\u2028"):
+            with self.subTest(body=body):
+                self.assertIsNone(updates.release_digests(body))
+
+    def test_a_malformed_second_line_does_not_hide_the_first(self):
+        from server import updates
+        self.assertEqual(updates.release_digests(self.line() + "\n" + self.line(a="sha256:" + "a" * 63)),
+                         {"app": self.A, "updater": self.U})
+
+    def test_a_line_inside_the_upgrade_notes_is_accepted_and_stays_in_them(self):
+        from server import updates
+        # intended: with_digests always writes the line last and drops earlier copies, so this only pins today's reading
+        body = "### Upgrade notes\nNothing to do.\n" + self.line() + "\n"
+        self.assertEqual(updates.release_digests(body), {"app": self.A, "updater": self.U})
+        self.assertIn(self.line(), updates.upgrade_notes(body))
+
+    def test_changelog_writes_what_the_app_reads(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import changelog
+        from server import updates
+        text = changelog.with_digests("### Upgrade notes\n- Back up.\n\n---\nEvery change: x.\n", self.A, self.U)[0]
+        self.assertEqual(updates.release_digests(text), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.upgrade_notes(text), "- Back up.")
+
+
 class HowToUpdate(unittest.TestCase):
     def test_every_ways_steps_are_the_readmes(self):   # #1597
         """The steps the update notice gives, for each way the server runs, are README.md#updating's words and commands."""
@@ -1197,6 +1394,8 @@ class HowToUpdate(unittest.TestCase):
         self.assertEqual(list(general.UPDATE), ["release", "compose", "truenas", "unraid", "casaos", "allinone"])
         self.assertTrue(set(general.UPDATE) <= set(general.KINDS))
         self.assertIn("SANGUITY_VERSION", general.UPDATE["release"][1], "README's note: a version .env picks is changed too")
+        for kind in ("truenas", "casaos"):   # (neither store has it yet: what people run there names one version)
+            self.assertIn("stays on the version", general.UPDATE[kind][1], kind)
         for kind, (title, say, commands) in general.UPDATE.items():
             self.assertIn(f"**{title}:** {say}", flat, kind)
             for c in commands:

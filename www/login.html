@@ -13,12 +13,12 @@
 <meta name="apple-mobile-web-app-title" content="Sanguity">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/auth.css">
 <script src="js/theme.js"></script>
 </head>
 <body class="auth signin">
 <main>
-<form class="card" id="f" autocomplete="on">
+<form class="card" id="f" method="post" autocomplete="on">
   <div class="logo">
     <svg class="brand" viewBox="9 5 46 56" aria-hidden="true"><path class="brand-drop" d="M32 7C35.5 14 53 24.5 53 38.5a21 21 0 0 1-42 0C11 24.5 28.5 14 32 7Z"/><path class="brand-line" d="M19 43h5l4.5-9 5 15 4-9h6.5" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-dot" cx="44" cy="40" r="3.4"/></svg>
     <h1>Sanguity</h1>
@@ -29,6 +29,10 @@
   <div id="step1">
     <label for="p">Password</label>
     <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <!-- (#1685) a forgotten password: an admin resets it under Settings; the admin's own, the command on the server -->
+    <p class="note" id="forgot">Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run this on the server, in Sanguity's
+      folder, with your username: <code>docker compose exec app python -m server.manage reset-password NAME</code>. Not with Docker Compose? See
+      <a href="https://github.com/sanguity/sanguity#running-a-command-on-each-kind-of-install" target="_blank" rel="noopener">README → Running a command on each kind of install</a>.</p>
   </div>
   <div id="step2" hidden>
     <p class="note tight"><a href="login.html" id="other">Use another account</a></p>
@@ -56,8 +60,8 @@
     with two-factor sign-in or a passkey, otherwise 12 hours.</div>
 </form>
 </main>
-<script src="js/util.js"></script>
-<script src="js/pwa.js"></script>
-<script src="js/login.js"></script>
+<script src="js/util.js" defer></script>
+<script src="js/pwa.js" defer></script>
+<script src="js/login.js" defer></script>
 </body>
 </html>

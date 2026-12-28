@@ -81,6 +81,13 @@ class Classifier(unittest.TestCase):
         self.assertEqual(details["1"]["note"], encounters.VISIT_NOTE)
         self.assertEqual(details["2"], {"type": "visit", "who": "Dr. Example", "billed": "PR OFFICE/OUTPATIENT EST LOW MDM 20 MIN"})
 
+    def test_a_typed_in_visit_stays_as_typed(self):
+        titles = ("Lab follow-up", "Results review", "Referral", "Call with cardiologist", "OFFICE VISIT EST")
+        events = [{"id": n, "k": "visit", "t": "2026-01-05T10:00:00", "title": t, "key": f"manual:h:{n:016x}"} for n, t in enumerate(titles)]
+        self.assertEqual(encounters.tidy(events, details := {str(e["id"]): {"type": "visit"} for e in events}), 0)
+        self.assertEqual([(e["k"], e["title"]) for e in events], [("visit", t) for t in titles])
+        self.assertEqual(list(details.values()), [{"type": "visit"}] * len(titles))
+
 
 class Recategorize(unittest.TestCase):
     @classmethod
@@ -133,6 +140,28 @@ class Recategorize(unittest.TestCase):
         return r.json()
 
     # ---------------------------------------------------------------- #236
+    def test_moved_back_to_a_visit_it_no_longer_says_it_wasnt_one(self):
+        a, da = visit(1, "2026-01-05T10:00:00", "Chart review")
+        b, db_ = visit(2, "2026-01-06T10:00:00", "Chart review")
+        self.store(upload([a, b], {"1": da, "2": {**db_, "note": "As the clinic wrote it"}}))
+        first, second = sorted(self.data()["events"], key=lambda e: e["t"])
+        self.assertEqual(self.data()["details"][str(first["id"])]["note"], encounters.VISIT_NOTE)
+        self.edit("kind", first["id"], k="visit")
+        self.edit("kind", second["id"], k="visit")
+        d = self.data()
+        self.assertNotIn("note", d["details"][str(first["id"])])
+        self.assertEqual(d["details"][str(second["id"])]["note"], "As the clinic wrote it")
+        db = dbm.connect()
+        with dbm.transaction(db):
+            db.execute("DELETE FROM edits")
+        db.close()
+        self.edit("kind", first["id"], k="visit", also=[second["id"]], rule=True)   # and by a rule, for the next import
+        c, dc = visit(3, "2026-01-07T10:00:00", "Chart review")
+        self.store(upload([c], {"3": dc}))
+        d = self.data()
+        third = max(d["events"], key=lambda e: e["t"])
+        self.assertEqual((third["k"], d["details"][str(third["id"])].get("note")), ("visit", None))
+
     def test_records_are_tidied_when_put_together(self):
         a, da = visit(1, "2026-01-05T10:00:00", "Chart review")
         b, db_ = visit(2, "2026-01-06T09:00:00", "PR OFFICE/OUTPATIENT ESTABLISHED MOD MDM 30 MIN")

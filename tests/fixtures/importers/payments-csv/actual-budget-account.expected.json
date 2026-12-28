@@ -1,0 +1,119 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": [
+    {
+     "d": "2026-03-12",
+     "payee": "Lakeside Hospital (fictional)",
+     "group": "Medical bills",
+     "amount": 30.0,
+     "account": "HSA card (fictional)",
+     "memo": "(SPLIT 2 OF 2) Parking",
+     "est": false,
+     "key": "payments-csv:h:ab81d1b97f55982b"
+    },
+    {
+     "d": "2026-03-12",
+     "payee": "Lakeside Hospital (fictional)",
+     "group": "Medical bills",
+     "amount": 150.0,
+     "account": "HSA card (fictional)",
+     "memo": "(SPLIT 1 OF 2) Visit",
+     "est": false,
+     "key": "payments-csv:h:d4d3e7768c8c0c75"
+    },
+    {
+     "d": "2026-03-14",
+     "payee": "Corner Pharmacy (fictional)",
+     "group": "Pharmacy",
+     "amount": 12.5,
+     "account": "HSA card (fictional)",
+     "memo": "Prescription",
+     "est": false,
+     "key": "payments-csv:h:24d0f074af86cddb"
+    },
+    {
+     "d": "2026-03-16",
+     "payee": "Harbor Market (fictional)",
+     "group": "Medical bills",
+     "amount": 86.2,
+     "account": "Checking (fictional)",
+     "memo": "Weekly shop",
+     "est": false,
+     "key": "payments-csv:h:00ad4e29452fb101"
+    }
+   ]
+  }
+ },
+ "warnings": [
+  "transactions.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments."
+ ],
+ "choices": {
+  "total": 5,
+  "from": "2026-03-12",
+  "to": "2026-03-16",
+  "lists": [
+   {
+    "key": "categories",
+    "label": "Categories",
+    "items": [
+     {
+      "name": "Groceries",
+      "n": 1
+     },
+     {
+      "name": "Medical",
+      "n": 1
+     },
+     {
+      "name": "Parking",
+      "n": 1
+     },
+     {
+      "name": "Pharmacy",
+      "n": 1
+     }
+    ],
+    "more": 0
+   }
+  ],
+  "flags": [
+   {
+    "key": "all",
+    "label": "Every row is care",
+    "on": true
+   }
+  ],
+  "words": {
+   "label": "Payees with these words",
+   "of": 4,
+   "suggested": [
+    {
+     "word": "hospital",
+     "n": 2
+    },
+    {
+     "word": "pharmacy",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "choice": {
+  "applied": {
+   "all": true
+  },
+  "read": 5,
+  "kept": 4,
+  "left_out": [
+   {
+    "n": 1,
+    "what": "with an amount of zero"
+   }
+  ]
+ }
+}

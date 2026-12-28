@@ -5,7 +5,7 @@ written for these tests.
 
   python tests/test_receiver_hae.py
 """
-import hashlib, hmac, importlib.util, json, os, shutil, socket, sys, tempfile, threading, unittest, urllib.error, urllib.request
+import hashlib, hmac, importlib.util, json, os, shutil, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, weakref
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -223,8 +223,8 @@ class BesideLifeDashboard(Base):
         self.assertEqual(set(pts(s, "weight")), {"2024-03-08", "2024-03-09"})
         self.assertEqual(len(s["exercise"]), 2)
 
-    def test_life_dashboard_payloads_still_skip_other_sources(self):
-        self.assertEqual(self.ingest({"source": "something_else", "steps": []}), "skipped")
+    def test_life_dashboard_payloads_of_other_senders_are_folded_in(self):
+        self.assertEqual(self.ingest({"source": "something_else", "steps": []}), "0 records")   # owner OK 2026-12-18 (#1701, R4)
         self.assertFalse(rx.is_hae({"data": {"other": []}}))
         self.assertFalse(rx.is_hae({"data": "x"}))
         self.assertTrue(rx.is_hae({"data": {"workouts": []}}))
@@ -413,6 +413,201 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.post(b, **{"X-Signature": sig}), 200)
         self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
         self.assertEqual(self.post(b, **{"X-Signature": "sha256=" + "0" * 64}), 401)
+
+    def signed_post(self, b):
+        return self.post(b, **{"X-Signature": "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()})
+
+    def test_a_signed_body_that_isnt_json_as_the_protocol_reads_it_is_refused_and_not_kept(self):   # #1701: R29, R39, R42
+        """The Life Dashboard Protocol's strict JSON: a signed body with what JSON doesn't have, a number no double holds,
+        half a surrogate pair, nesting past 64 levels, a name twice or no object at all is answered 400, and nothing of
+        it is archived or folded in."""
+        self.queued()
+        day = '"daily_totals":[{"date":"2024-03-09","steps":%s}]'
+        bad = {
+            "NaN": '{"source":"health_connect",%s}' % (day % "NaN"),
+            "Infinity": '{"source":"health_connect",%s}' % (day % "-Infinity"),
+            "a number no double holds": '{"source":"health_connect",%s}' % (day % "1e400"),
+            "a whole number no double holds": '{"source":"health_connect",%s}' % (day % ("1" + "0" * 400)),
+            "half a surrogate pair in a value": '{"source":"health_connect","note":"\\ud800",%s}' % (day % "10"),
+            "half a surrogate pair in a name": '{"\\udfc3":1,"source":"health_connect",%s}' % (day % "10"),
+            "nested 65 levels": '{"source":"health_connect","deep":%s%s,%s}' % ("[" * 64, "]" * 64, day % "10"),
+            "nested ten thousand levels": '{"source":"health_connect","deep":%s%s}' % ("[" * 10000, "]" * 10000),
+            "a name twice": '{"source":"health_connect",%s,%s}' % (day % "10", day % "20"),
+            "a name twice, once written with an escape": '{"source":"health_connect","\\u0073ource":"x",%s}' % (day % "10"),
+            "a name twice, two levels down": '{"source":"health_connect","daily_totals":[{"date":"2024-03-09","steps":1,"steps":2}]}',
+            "not an object": '[{"source":"health_connect"}]',
+        }
+        before = len(rx.raw_files("7"))
+        for what, text in bad.items():
+            with self.subTest(what):
+                self.assertEqual(self.signed_post(text.encode()), 400)
+        self.assertEqual(self.signed_post(b'{"source":"health_connect","note":"\xff"}'), 400, "bytes that aren't UTF-8")
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+
+    def test_each_upload_refused_400_is_logged_without_its_words(self):   # #1701
+        """An owner whose phone shows failed uploads finds why in the receiver's log: one line each, saying why and from
+        where, with nothing the upload held."""
+        import contextlib, io
+        word = "fictional-word-1701"
+        sent = [(self.signed_post, '{"source":"health_connect","note":"%s","steps":NaN}' % word),
+                (self.signed_post, '{"protocol":"2.0","source":"health_connect","note":"%s"}' % word),
+                (self.signed_post, '["%s"]' % word),
+                (self.bearer_post, '["%s"]' % word),
+                (self.bearer_post, '{"data":{"metrics":%s"%s"%s}}' % ("[" * 70, word, "]" * 70))]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual([post(text.encode()) for post, text in sent], [400] * len(sent))
+        self.assertEqual(self.queued(), [])
+        lines = [line for line in out.getvalue().splitlines() if "refused:" in line]
+        self.assertEqual(len(lines), len(sent), out.getvalue())
+        for line, why in zip(lines, ("isn't JSON as the Life Dashboard Protocol reads it", "of another major version",
+                                     "isn't JSON as the Life Dashboard Protocol reads it", "nested past 64 levels",
+                                     "nested past 64 levels")):
+            self.assertIn(why, line)
+            self.assertIn("from 127.0.0.1", line)
+            self.assertNotIn(word, line)
+
+    def test_a_bearer_upload_that_also_signs_is_read_strictly(self):   # #1701 (lead, 2026-12-18)
+        """A right bearer secret picks the profile, but a sender that also signs (X-Signature) has said it speaks the
+        Life Dashboard Protocol: its body is read strictly, as a signed one's. The same body with the bearer secret
+        alone is read as before."""
+        import contextlib, io
+        day = '"daily_totals":[{"date":"2024-03-09","steps":%s}]'
+        bad = {
+            "another major version": '{"protocol":"2.0","source":"health_connect",%s}' % (day % "10"),
+            "NaN": '{"source":"health_connect",%s}' % (day % "NaN"),
+            "a name twice": '{"source":"health_connect",%s,%s}' % (day % "10", day % "20"),
+        }
+        self.queued()
+        before = len(rx.raw_files("7"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            for what, text in bad.items():
+                b = text.encode()
+                sig = "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()
+                with self.subTest(what, signs=True):
+                    self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret", **{"X-Signature": sig}), 400)
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+        for what, text in bad.items():
+            with self.subTest(what, signs=False):
+                self.assertEqual(self.bearer_post(text.encode()), 200)
+        self.assertEqual(len(self.queued()), len(bad))
+
+    def bearer_post(self, b):
+        return self.post(b, Authorization="Bearer fictional-second-profile-secret")
+
+    def test_a_signed_body_read_strictly_isnt_held_while_it_is_read_again(self):   # #1701
+        """What the strict parse made of a signed upload (as large as the upload, in memory) is let go before the
+        upload is read again to be kept (cycle.keep), so the two are never held at once."""
+        made, held = [], []
+
+        class Payload(dict):   # (a dict that can be watched for going)
+            pass
+
+        def strict_json(b, real=rx.strict_json):
+            p = Payload(real(b))
+            made.append(weakref.ref(p))
+            return p
+
+        def keep(b, on, real=rx.cycle.keep):
+            held.append([ref() is not None for ref in made])
+            return real(b, on)
+        self.addCleanup(setattr, rx, "strict_json", rx.strict_json)
+        self.addCleanup(setattr, rx.cycle, "keep", rx.cycle.keep)
+        rx.strict_json, rx.cycle.keep = strict_json, keep
+        self.queued()
+        self.assertEqual(self.signed_post(b'{"source":"health_connect","daily_totals":[{"date":"2024-03-09","steps":10}]}'), 200)
+        self.assertEqual(held, [[False]])
+        self.assertEqual(len(self.queued()), 1)
+
+    def test_a_signed_body_the_protocol_reads_is_kept(self):   # #1701: R29, R39
+        """At the edge of what it refuses: 64 levels, brackets in a string, a surrogate pair written as two escapes, a
+        byte order mark in front, a whole number past 2^53 that a double holds."""
+        self.queued()
+        day = '"daily_totals":[{"date":"2024-03-09","steps":10}]'
+        good = {
+            "nested 64 levels": '{"source":"health_connect","deep":%s%s,"text":"[[[[{{{{",%s}' % ("[" * 63, "]" * 63, day),
+            "a surrogate pair written as two escapes": '{"source":"health_connect","title":"run \\ud83c\\udfc3",%s}' % day,
+            "a byte order mark in front": '\ufeff{"source":"health_connect","x":1,%s}' % day,
+            "a whole number past 2^53": '{"source":"health_connect","big":%d,%s}' % (2 ** 60, day),
+        }
+        for what, text in good.items():
+            with self.subTest(what):
+                self.assertEqual(self.signed_post(text.encode()), 200)
+        self.assertEqual(len(self.queued()), len(good))
+
+    def test_a_signed_upload_of_another_major_version_is_refused_and_not_kept(self):   # #1701: R11, R16, R30
+        """"protocol" is "<major>.<minor>": a major other than 1 isn't read as Life Dashboard Protocol 1.x, and is answered
+        400; none, null or a major of 1 is 1.x."""
+        self.queued()
+        day = '"daily_totals":[{"date":"2024-03-09","steps":10}]'
+        upload = lambda protocol: ('{"protocol":%s,"source":"health_connect",%s}' % (protocol, day)).encode()
+        before = len(rx.raw_files("7"))
+        for protocol in ('"2.0"', '"0.9"', '"10.0"', '"v1"', '" 1.1"', '2', '1', '1.1', 'true', '[]', '{}'):
+            with self.subTest(protocol=protocol):
+                self.assertEqual(self.signed_post(upload(protocol)), 400)
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+        for protocol in ('"1.1"', '"1.0"', '"1"', 'null'):
+            with self.subTest(protocol=protocol):
+                self.assertEqual(self.signed_post(upload(protocol)), 200)
+        self.assertEqual(len(self.queued()), 4)
+
+    def test_a_health_auto_export_body_nested_past_64_levels_or_not_an_object_is_refused_and_not_kept(self):   # #1701
+        """A bearer upload is read as before (no strict parse: that's a signed one's), but one nested past 64 levels, or
+        that isn't a JSON object, is answered 400 and nothing of it is archived or folded in (owner, 2026-12-18)."""
+        self.queued()
+        bad = {
+            "nested 65 levels": '{"data":{"metrics":%s%s}}' % ("[" * 63, "]" * 63),
+            "nested 900 levels": '{"data":{"metrics":%s%s}}' % ("[" * 898, "]" * 898),
+            "a Life Dashboard body nested 65 levels": '{"source":"health_connect","deep":%s%s}' % ("[" * 64, "]" * 64),
+            "an array": '[{"source":"health_connect"}]',
+            "an empty array": "[]",
+            "a number": "1",
+            "null": "null",
+            "a string": '"x"',
+            "an array after a byte order mark": "\ufeff[]",
+        }
+        before = len(rx.raw_files("7"))
+        for what, text in bad.items():
+            with self.subTest(what):
+                self.assertEqual(self.post(text.encode(), Authorization="Bearer fictional-second-profile-secret"), 400)
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+        good = {
+            "nested 64 levels": '{"data":{"metrics":%s%s,"x":"[[[[{{{{"}}' % ("[" * 62, "]" * 62),
+            "white space before it": ' \r\n\t{"data":{"metrics":[]}}',
+            "a byte order mark before it": '\ufeff{"data":{"metrics":[]}}',
+            "NaN, as before": '{"data":{"metrics":[]},"x":NaN}',
+        }
+        for what, text in good.items():
+            with self.subTest(what):
+                self.assertEqual(self.post(text.encode(), Authorization="Bearer fictional-second-profile-secret"), 200)
+        self.assertEqual(len(self.queued()), len(good))
+
+    def test_a_deleted_record_whose_type_is_a_list_is_answered_and_the_rest_kept(self):
+        self.queued()
+        p = {"source": "health_connect", "timezone": "UTC", "deleted_records": [{"type": ["steps"], "uuid": "a"}, {"type": "sleep", "uuid": ["b"]}],
+             "weight": [{"uuid": "w", "time": "2024-03-09T10:00:00Z", "kilograms": 80}]}
+        self.assertEqual(self.signed_post(body(p)), 200)
+        (_, path, digest), = self.queued()
+        store = rx.Store("deleted-list")
+        self.assertEqual(store.ingest(json.loads(rx.read_raw(path)), digest), "1 records")
+
+    def test_a_body_nested_ten_thousand_levels_is_answered_where_a_thread_has_1_mib_of_stack(self):   # #1701
+        """python:alpine, the app's image, gives a thread 1 MiB of stack (CPython built with THREAD_STACK_SIZE=0x100000).
+        The parser ran out of it at about 8,000 levels, which ended the receiver (and the all-in-one image's app with
+        it). Signed or with a bearer secret, such a body is answered 400 before anything parses it, and the receiver
+        goes on."""
+        self.addCleanup(threading.stack_size, threading.stack_size(1 << 20))   # each request's thread, from here on
+        self.queued()
+        b = ('{"data":{"metrics":%s%s}}' % ("[" * 10000, "]" * 10000)).encode()
+        self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 400)
+        self.assertEqual(self.signed_post(b), 400)
+        self.assertEqual(self.queued(), [])
+        self.assertEqual(self.post(body(hae_payload()), Authorization="Bearer fictional-second-profile-secret"), 200)
+        self.assertEqual(len(self.queued()), 1)
 
     def test_the_same_upload_sent_again_is_archived_once(self):   # #1481
         """A replayed upload (the phone's own retry, or a copy someone captured) is answered "ok", as it's kept already,
@@ -978,6 +1173,308 @@ class SaysWhenItWrote(Base):
             rx.settle({"": self.store}, {""})
         self.assertIn("couldn't say when it wrote", out.getvalue())
         self.assertEqual(os.listdir(os.path.dirname(self.status)), [])
+
+
+class SaysWhenItReceived(Base):
+    """(#1914) The time of the phone's last upload that changed anything, noted by the receiver beside the slot's
+    summary (received.json, sealed: {"version": 1, "received": unix time}), for Sources' "Received" and the records
+    page's "synced". Only an upload sets it: a summary written again without one (a settle with nothing folded in, a
+    catch-up, --reprocess, a re-encryption, a restore) leaves it. Where there's none (a restore, which sets public/
+    aside, or data from before), the receiver's start notes its newest archived upload's time, never its own."""
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        p = mock.patch.object(rx, "live_slots", lambda: {"", "7"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def note(self, slot=""):
+        with open(rx.received_file(slot), "rb") as f:
+            raw = f.read()
+        self.assertEqual(raw[:4], b"SGE1", "sealed like everything the receiver writes")
+        return json.loads(rx.crypto.unseal(raw))
+
+    def upload(self, stores, slot, p):
+        b = body(p)
+        path = rx._archive(b, slot)[1]
+        return rx.fold(stores, (slot, path, hashlib.sha256(b).hexdigest()))
+
+    def later(self, by):
+        from unittest import mock
+        real = rx.time.time
+        return mock.patch.object(rx.time, "time", lambda: real() + by)
+
+    def test_an_upload_sets_it(self):
+        import time
+        stores = {"": self.store}
+        before = int(time.time())
+        self.assertTrue(self.upload(stores, "", hae_payload()))
+        self.assertFalse(os.path.exists(rx.received_file("")), "not before its summary is written")
+        with self.later(30):   # the summary written a while after the upload came: the upload's time
+            rx.settle(stores, {""})
+        got = self.note()
+        self.assertEqual(set(got), {"version", "received"})
+        self.assertEqual(got["version"], 1)
+        self.assertIsInstance(got["received"], int)
+        self.assertTrue(before <= got["received"] <= int(time.time()), (before, got))
+        self.assertEqual(os.path.dirname(rx.received_file("")), os.path.dirname(rx.summary_file("")))
+        # another profile's slot: its own note, beside its own summary
+        self.assertTrue(self.upload(stores, "7", hae_payload()))
+        rx.settle(stores, {"7"})
+        self.assertEqual(os.path.dirname(rx.received_file("7")), os.path.dirname(rx.summary_file("7")))
+        self.assertGreaterEqual(self.note("7")["received"], got["received"])
+        # one that changes nothing (the phone app's test upload, the same one sent again): no new readings
+        with self.later(600):
+            self.assertFalse(self.upload(stores, "", {"source": "health_connect", "test": True}))
+            self.assertFalse(self.upload(stores, "", hae_payload()))
+            rx.settle(stores, set())
+        self.assertEqual(self.note(), got)
+        # deleted with its slot (the profile deleted, #588)
+        rx._delete_slot(stores, "")
+        self.assertFalse(os.path.exists(rx.received_file("")))
+
+    def test_a_summary_written_again_without_an_upload_leaves_it(self):
+        stores = {"": self.store}
+        self.upload(stores, "", hae_payload())
+        rx.settle(stores, {""})
+        got = self.note()
+        with self.later(3600):
+            rx.settle(stores, {""})          # a settle with nothing folded in (as a test calls it, or a sweep)
+            self.store.write_summary()        # a cycle sweep, a start's catch-up
+            rx.crypto.write_file(rx.summary_file(""), rx.crypto.read_file(rx.summary_file("")))   # re-sealed
+            rx.received_start(self.store)     # the start: there's one already
+            rx.reprocess()                    # --reprocess: every upload folded in again
+        self.assertEqual(self.note(), got)
+
+    def test_none_there_the_newest_archived_upload(self):
+        """A restore sets public/ aside and writes the summary again from the backup's data; a receiver from before
+        this wrote none. At start, the newest upload archived is the time noted, not the time it starts."""
+        from unittest import mock
+        stores = {"": self.store}
+        self.upload(stores, "", hae_payload())
+        rx.settle(stores, {""})
+        got = self.note()
+        os.remove(rx.received_file(""))
+        with self.later(3600):
+            self.store.write_summary()
+            rx.received_start(self.store)
+        self.assertEqual(self.note(), got)
+        # nothing archived (only a summary): none noted, so the app reads the summary's time as before
+        os.remove(rx.received_file(""))
+        with mock.patch.object(rx, "raw_files", lambda slot="": []):
+            rx.received_start(self.store)
+        self.assertFalse(os.path.exists(rx.received_file("")))
+
+    def test_an_upload_folded_but_not_settled_before_a_restart(self):
+        """(review) The receiver stopped after folding an upload in but before writing its summary: at the next start
+        its catch-up folds it in again from raw/, and the note takes that upload's time (never the start's), not the
+        time an earlier upload left there."""
+        from datetime import datetime, timedelta, timezone
+        stores = {"": self.store}
+        b = body(hae_payload())
+        path = rx._archive(b, "")[1]
+        hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)   # the earlier upload, archived an hour ago
+        old = os.path.join(self.dir, "raw", hour_ago.strftime("%Y/%m/%d"), hour_ago.strftime("%H%M%S%f") + "-" + os.path.basename(path).split("-", 1)[1])
+        os.makedirs(os.path.dirname(old), exist_ok=True)
+        os.replace(path, old)
+        rx.fold(stores, ("", old, hashlib.sha256(b).hexdigest()))
+        rx.settle(stores, {""})
+        first = self.note()["received"]
+        self.assertEqual(first, rx.archived_at("", old))
+        # the next upload, folded in, and the receiver stops before its settle
+        b2 = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+        path2 = rx._archive(b2, "")[1]
+        self.assertTrue(rx.fold(stores, ("", path2, hashlib.sha256(b2).hexdigest())))
+        rx.heard.clear()   # what was in memory goes with the receiver
+        with self.later(3600):   # the start, an hour on, as the main loop does it
+            store = rx.Store("")
+            self.assertTrue(store.catch_up())
+            store.save(); store.write_summary()
+            rx.received_start(store)
+        self.assertEqual(self.note()["received"], rx.archived_at("", path2))
+        self.assertGreater(self.note()["received"], first)
+        # the start after it: nothing new folded in, the note stays
+        got = self.note()
+        with self.later(7200):
+            store = rx.Store("")
+            store.catch_up()
+            rx.received_start(store)
+        self.assertEqual(self.note(), got)
+
+    def test_a_note_it_cant_write_doesnt_fail_the_upload(self):
+        import contextlib, io
+        os.makedirs(rx.received_file(""))   # a folder where the note goes
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.upload({"": self.store}, "", hae_payload())
+            rx.settle({"": self.store}, {""})
+            rx.received_start(self.store)
+        self.assertIn("summary written: first profile", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+
+
+class Limits(unittest.TestCase):
+    """The receiver's connections, the room an upload needs on disk and the memory its parse would take."""
+    KEY = b"fictional-limits-secret"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp(prefix="rx-limits-", dir=TMP)
+        rx.DATA = cls.dir
+        rx.SECRET_FILE = os.path.join(cls.dir, "no-install-secret")
+        rx.KEYS_FILE = os.path.join(cls.dir, "keys", "receiver-secrets.json")
+        os.makedirs(os.path.dirname(rx.KEYS_FILE))
+        crypto.write_file(rx.KEYS_FILE, json.dumps({"legacy": False, "profiles": [
+            {"profile": 1, "slot": "", "secret": cls.KEY.decode()}]}).encode())
+
+    def serve(self, **patches):
+        from unittest import mock
+        for k, v in patches.items():
+            p = mock.patch.object(rx, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        srv = rx.Server(("127.0.0.1", 0), rx.H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+        return srv.server_address[1]
+
+    def health(self, port):
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as c:
+            c.sendall(b"GET /healthz HTTP/1.1\r\nHost: receiver\r\nConnection: close\r\n\r\n")
+            return int(c.recv(64).split()[1])
+
+    def test_no_more_connections_than_the_most_are_held_open(self):
+        port = self.serve(MOST_CONNECTIONS=3)
+        held = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(3)]
+        try:
+            for c in held:   # each is taken by its own thread once it has said something
+                c.sendall(b"GET /healthz HTTP/1.1\r\n")
+            time.sleep(0.3)
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as extra:
+                try:
+                    extra.sendall(b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n")
+                    first = extra.recv(64)
+                except OSError:
+                    first = b""
+                self.assertEqual(first, b"", "a fourth connection was answered")
+            held.pop().close()
+            for _ in range(50):   # its place is given back once its thread ends
+                try:
+                    if self.health(port) == 204:
+                        break
+                except (OSError, IndexError, ValueError):
+                    pass
+                time.sleep(0.1)
+            else:
+                self.fail("a place given up was never given to another")
+        finally:
+            for c in held:
+                c.close()
+
+    def test_a_head_sent_a_byte_at_a_time_is_cut_off_within_the_head_time(self):
+        port = self.serve(HEAD_SECONDS=1)
+        started, closed = time.monotonic(), False
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as c:
+            c.settimeout(0.2)
+            for _ in range(40):   # a byte every 0.2 s, never silent for IDLE
+                try:
+                    c.sendall(b"G")
+                    if c.recv(64) == b"":
+                        closed = True
+                        break
+                except (socket.timeout, TimeoutError):
+                    continue
+                except OSError:
+                    closed = True
+                    break
+        self.assertTrue(closed, "the head was still being waited for")
+        self.assertLess(time.monotonic() - started, 4)
+
+    def test_a_slow_body_after_its_head_is_still_paced_by_the_body_rules(self):
+        """The head's time ends with the head: a body sent over longer than HEAD_SECONDS still arrives."""
+        port = self.serve(HEAD_SECONDS=1)
+        b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as c:
+            c.sendall(("POST /ingest HTTP/1.1\r\nHost: r\r\nContent-Length: %d\r\nAuthorization: Bearer %s\r\n\r\n"
+                       % (len(b), self.KEY.decode())).encode())
+            time.sleep(1.5)
+            c.sendall(b)
+            self.assertEqual(int(c.recv(64).split()[1]), 200)
+
+    def test_connections_refused_for_the_most_are_logged_once_in_a_while_not_each(self):
+        import contextlib, io
+        port = self.serve(MOST_CONNECTIONS=1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            first = socket.create_connection(("127.0.0.1", port), timeout=5)
+            first.sendall(b"GET /healthz HTTP/1.1\r\n")
+            time.sleep(0.2)
+            for _ in range(20):
+                socket.create_connection(("127.0.0.1", port), timeout=5).close()
+            time.sleep(0.3)
+        first.close()
+        lines = [x for x in out.getvalue().splitlines() if "too many connections" in x]
+        self.assertEqual(len(lines), 1, lines)
+
+    def post(self, port, b, wait=5):
+        with socket.create_connection(("127.0.0.1", port), timeout=wait) as c:
+            c.sendall(("POST /ingest HTTP/1.1\r\nHost: r\r\nContent-Length: %d\r\nAuthorization: Bearer %s\r\n\r\n"
+                       % (len(b), self.KEY.decode())).encode() + b)
+            return c.recv(2048).decode("latin-1")
+
+    def test_an_upload_is_refused_503_when_the_disk_is_nearly_full(self):
+        from unittest import mock
+        port = self.serve()
+        before = len(rx.raw_files(""))
+        full = shutil._ntuple_diskusage(100 * 1024 ** 3, 100 * 1024 ** 3 - 1024, 1024)
+        with mock.patch.object(rx.shutil, "disk_usage", return_value=full):   # weakened: the real disk's free room isn't ours to fill
+            answer = self.post(port, body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]}))
+        self.assertTrue(answer.startswith("HTTP/1.0 503") or answer.startswith("HTTP/1.1 503"), answer[:40])
+        self.assertIn("Retry-After", answer)
+        self.assertEqual(len(rx.raw_files("")), before, "kept though the disk was full")
+
+    def test_an_upload_whose_parse_would_take_too_much_memory_is_refused_before_it_is_parsed(self):
+        from unittest import mock
+        port = self.serve()
+        big = b'{"daily_totals":[' + b"[]," * 5_000_000 + b"[]]}"   # few bytes, very many objects
+        before = len(rx.raw_files(""))
+        with mock.patch.object(rx.json, "loads", side_effect=AssertionError("parsed")), \
+                mock.patch.object(rx, "strict_json", side_effect=AssertionError("parsed")):   # weakened: only to prove nothing parses it
+            answer = self.post(port, big, wait=30)
+        self.assertRegex(answer, r"^HTTP/1\.[01] 413", answer[:60])
+        self.assertEqual(len(rx.raw_files("")), before)
+
+    def test_a_large_upload_of_real_readings_is_still_taken(self):
+        port = self.serve()
+        rows = [{"uuid": f"u{i}", "bpm": 60 + i % 40, "time": "2026-12-01T10:00:00Z"} for i in range(60000)]   # about 4 MB
+        answer = self.post(port, body({"source": "health_connect", "timezone": "UTC", "heart_rate": rows}), wait=30)
+        self.assertRegex(answer, r"^HTTP/1\.[01] 200", answer[:60])
+
+    def test_the_largest_uploads_of_real_readings_are_taken(self):
+        """Health Auto Export's minute heart rates and the Life Dashboard apps' heart rate samples, each as large as an
+        upload may be: the memory estimate counts about 20 times their size, the real peak is 5 to 9 times."""
+        port = self.serve()
+        hae, n, size = [], 0, 0
+        while size < rx.MAX_BODY - 1_000_000:
+            hae.append('{"Min":%d,"Max":%d,"Avg":%d,"date":"2024-%02d-%02d %02d:%02d:00 -0500","source":"Fictional Watch"}'
+                       % (58 + n % 9, 61 + n % 9, 60 + n % 9, 1 + n // 43200 % 12, 1 + n // 1440 % 28, n // 60 % 24, n % 60))
+            size += len(hae[-1]) + 1
+            n += 1
+        b = ('{"data":{"metrics":[{"name":"heart_rate","units":"count/min","data":[' + ",".join(hae) + "]}]}}").encode()
+        self.assertGreater(len(b), 31 * 1024 ** 2)
+        self.assertLessEqual(rx.importers_common.json_cost_bytes(b), rx.PARSE_MEMORY)
+        self.assertRegex(self.post(port, b, wait=120), r"^HTTP/1\.[01] 200")
+        rows, i, size = [], 0, 0
+        while size < rx.MAX_BODY - 1_000_000:
+            rows.append('{"uuid":"hr-%d","bpm":%d,"time":"2024-%02d-%02dT%02d:%02d:00Z","source":"Fictional Watch"}'
+                        % (i, 60 + i % 40, 1 + i // 43200 % 12, 1 + i // 1440 % 28, i // 60 % 24, i % 60))
+            size += len(rows[-1]) + 1
+            i += 1
+        b = ('{"source":"health_connect","timezone":"UTC","heart_rate":[' + ",".join(rows) + "]}").encode()
+        self.assertGreater(len(b), 31 * 1024 ** 2)
+        self.assertLessEqual(rx.importers_common.json_cost_bytes(b), rx.PARSE_MEMORY)
+        self.assertRegex(self.post(port, b, wait=120), r"^HTTP/1\.[01] 200")
 
 
 class QuietLog(Base):

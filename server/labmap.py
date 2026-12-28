@@ -1,9 +1,10 @@
 """Lab names lab-aliases.json doesn't know, matched to a series during import (#23), so the same test from another
 lab lands in the same series on Trends.
 
-Importers name a lab series with common.canonical_lab: lab-aliases.json's name for its LOINC code or spelling, else
-the name as reported. For each series of an import whose name is neither canonical nor already one of the profile's
-series, the preview suggests a series to put it in:
+Importers name a lab series with common.series_name: lab-aliases.json's name for its LOINC code or spelling, else
+the name as reported (the list's lab with the code after it where the list gives a lab of that name another code,
+#1954). For each series of an import whose name is neither canonical nor already one of the profile's series, the
+preview suggests a series to put it in:
 
   1. the profile's own series, then lab-aliases.json's names, with the same LOINC code      "same LOINC code"
   2. then the same name once case, punctuation and common abbreviations are evened out      "same name written another way, same unit"
@@ -14,13 +15,16 @@ a qualifier tells apart (#1102: HDL and LDL, free and total, direct and calculat
 unit to compare, and says so. Only 1 and 2 are "sure", put in the box for the person to confirm; a similar name (3)
 is a "Maybe" beside an empty box, chosen only by hand (#546: "Vitamin B6" was filed under "Vitamin B1" as if sure,
 for every profile), so names differing by a number or a letter (B6 and B1, Factor 3 and Factor 1, IgG and IgA) are
-never matched unasked. The person confirms the match, picks another series, or keeps it as a series of its
-own; confirm sends {"labs": {"s:<series index>": "<series name>" | null}} and the import is saved with those names.
-Only the series' name changes: its source key (LOINC or source based) stays, so duplicates are still found by it, and
-the results' own rows (a lab day's details) keep the name as reported.
+never matched unasked. (#1954) Nor is a series named for a lab lab-aliases.json gives another LOINC code than the
+import's ever sure, by 1 or 2: an import before #1954 filed a urine creatinine named "Creatinine" (2161-8) in the blood
+creatinine's series (2160-0), which so holds its code. The person confirms the match, picks another series, or keeps
+it as a series of its own; confirm sends {"labs": {"s:<series index>": "<series name>" | null}} and the import is
+saved with those names. Only the series' name changes: its source key (LOINC or source based) stays, so duplicates
+are still found by it, and the results' own rows (a lab day's details) keep the name as reported.
 
 Each choice is remembered (table labmaps, schema version 16), keyed by the importer and the name, unit and LOINC code
-as reported, normalised: "keep as a series of its own" too (target NULL), so the next import doesn't ask again. A
+as reported, normalised: "keep as a series of its own" too (target NULL), so the next import doesn't ask again, and those
+an import's unit question made (keep_review, needs-a-look 5, #1648). A
 review's choice is its profile's (#927, schema version 41: labmaps.profile_id, and its lookup keyed with the profile):
 applied to that profile's later imports only, never to another person's, and only a series the review offered or a
 test Sanguity's list knows (offered, check_sent: never any text sent). One an admin made before is for every
@@ -48,7 +52,7 @@ serum, urine...) is part of it: "Ketones, Blood" isn't "Ketones" written another
 """
 import collections, copy, difflib, json
 
-from . import crypto, db as dbm, security as sec
+from . import crypto, db as dbm, kinds, security as sec, units
 from .importers import common
 
 SUGGESTIONS = 3            # per series, at most
@@ -102,18 +106,42 @@ def series_loinc(s):
     return str(code).strip() if code else ""
 
 
+def _lent(name, unit, code):
+    """Whether a series' LOINC code is only the one the list gives its name without its last "(…)", as the MyChart
+    importer works one out for a key: "Creatinine (Urine)" has the blood creatinine's (2160-0). It says nothing of
+    whether the two are one test, so nothing is matched by it (own_code). Not where the bracket is the series' own unit
+    ("Creatinine (umol/L)"), nor a name the list knows whole."""
+    n = str(name or "").strip()
+    i = n.rfind(" (")
+    if not code or i < 1 or not n.endswith(")") or _known(n) or common.unit_key(unit) and common.unit_key(n[i + 2:-1]) == common.unit_key(unit):
+        return False
+    base = common.canonical_lab(n[:i])
+    return bool(base) and common.loinc_of(base) == code.split("|")[0]   # ("2160-0|g/L", one code in two units)
+
+
+def own_code(s):
+    """A series' LOINC code (series_loinc) as evidence of what test it is: "" for one its name was lent (_lent), which
+    is in its key only (a code its source gave is its "loinc" too)."""
+    code = series_loinc(s)
+    return "" if not s.get("loinc") and _lent(s.get("name"), s.get("unit"), code) else code
+
+
 def specimens(name):
     """The specimens a name says it was measured in ("blood" in "Red blood cells" names the cells, not a specimen)."""
     words = norm(name).replace("_", " ").split()
     return {SPECIMEN[w] for i, w in enumerate(words) if w in SPECIMEN and words[i + 1:i + 2] not in (["cells"], ["cell"])}
 
 
+def name_key(name):
+    """What same_name compares of a name: (evened out, its single letters, its specimens). Equal keys, the same name
+    written another way; a key groups names that way in one pass (look.same_visits, needs-a-look 3)."""
+    return (even(name), frozenset(w for w in norm(name).replace("_", " ").split() if len(w) == 1), frozenset(specimens(name)))
+
+
 def same_name(a, b):
     """Whether two names are one test written another way (#546): evened out alike, no single letter left out of
     one as a filler word ("Vitamin B" isn't "Vitamin"), and the same specimens (#569)."""
-    def letters(n):
-        return {w for w in norm(n).replace("_", " ").split() if len(w) == 1}
-    return even(a) == even(b) and letters(a) == letters(b) and specimens(a) == specimens(b)
+    return name_key(a) == name_key(b)
 
 
 def told_apart(a, b):
@@ -122,11 +150,12 @@ def told_apart(a, b):
     return bool((q(a) ^ q(b)) - {"total"})
 
 
-def fits(name, loinc, target):
+def fits(name, loinc, target, unit=""):
     """Whether #546's rule would match name to target unasked, without a profile to look in: kept separate, the same
     name, an alias or the list's LOINC code for it, or the same name written another way. A remembered choice that
-    doesn't fit and wasn't checked is "to check" (#569)."""
+    doesn't fit and wasn't checked is "to check" (#569). unit: the series', for a code its name was lent (_lent)."""
     code = str(loinc or "").strip()
+    code = "" if _lent(name, unit, code) else code
     return (target is None or norm(name) == norm(target) or common.canonical_lab(name, code) == target
             or bool(code and common.loinc_of(target) == code) or same_name(name, target))
 
@@ -147,9 +176,10 @@ def _known(name):
 
 def as_reported(db, pid):
     """(#1337) {importer: [name]}: the names profile pid remembered a choice for (its own, and those for every profile)
-    that lab-aliases.json now gives another name or a LOINC code, by a spelling or a code it has gained since. An
-    import reads them as reported (common.as_reported), so the choice is found and applied as before, and the series
-    keeps its source key: never filed in the listed lab unasked."""
+    that lab-aliases.json now gives another name or a LOINC code, by a spelling or a code it has gained since, or
+    (#1954) that an import would tell apart by their code (common.series_name: a spelling of a lab the list gives
+    another code). An import reads them as reported (common.as_reported), so the choice is found and applied as
+    before, and the series keeps its source key: never filed in the listed lab unasked."""
     out = collections.defaultdict(set)
     for r in db.execute("SELECT importer, source FROM labmaps WHERE profile_id=? OR profile_id IS NULL", (pid,)):
         try:
@@ -159,7 +189,7 @@ def as_reported(db, pid):
         if not isinstance(src, dict) or not str(src.get("name") or "").strip():
             continue
         name, code = str(src["name"]), str(src.get("loinc") or "").strip()
-        canon = common.canonical_lab(name, code)
+        canon = common.series_name(name, code)
         # another name, or the list's code where none or another was reported (the key a remembered identity has)
         if canon and (norm(canon) != norm(name) or (common.loinc_of(canon) or code) != code):
             out[str(r["importer"])].add(name)
@@ -169,35 +199,23 @@ def as_reported(db, pid):
 # ---------------------------------------------------------------- what's there to match to
 
 JOINED_FROM = "joinedFrom"   # (#1695) a served series charted as its lab by listed: the name it was charted under before
-WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk", JOINED_FROM)   # a series' marks worked out each time its profile's
-# records are put together (crossmatch.apply, copies and unlisted; units.annotate), never kept from a file
+WORKED_OUT = ("same", "apart", "unlisted", "onDraw", "txtFlags", units.SAVED_AS, "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS,
+              "uc", "out")   # a series' marks worked out
+# each time its profile's records are put together (crossmatch.apply, copies, unlisted and word_flags; units.annotate and, #1648,
+# name_apart) or, the last two, by the page (units.js, store.js): never kept from a file
 SRC_FMT = "src_fmt"   # (#1549) a loaded export's series: the importer it came from (records.store), for its matches
 
 
-def _as_text(v):
-    """A name, unit or reported name stored as something other than text, as text: a list of texts' words joined,
-    anything else as JSON writes it, at most importers.MAX_NAME characters."""
-    from .importers import MAX_NAME
-    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
-        return " ".join(v)[:MAX_NAME]
-    return json.dumps(v, ensure_ascii=False)[:MAX_NAME]
-
-
-def series_body(b):
+def series_body(b, left=None):
     """A series' body as stored, as it's read (None when it isn't an object): its worked-out marks dropped, a name,
-    unit or reported name that isn't text read as text (_as_text: kept, never left out, so its results are still shown
-    and exported), a txt that isn't a list as none. A series stored before importers.check refused such shapes
-    ("unlisted": ["0"], a name given as a list) made its profile's records page, Visit summary, lab-day PDF and share
-    links with Lab results answer 500 (0.3.0 security pass)."""
+    unit or reported name that isn't text read as text (kinds.NAME: kept, never left out, so its results are still shown
+    and exported), any other field of another kind than kinds.py says left out. A series stored before importers.check
+    refused such shapes ("unlisted": ["0"], a name given as a list) made its profile's records page, Visit summary,
+    lab-day PDF and share links with Lab results answer 500 (0.3.0 security pass)."""
     if not isinstance(b, dict):
         return None
-    out = {k: v for k, v in b.items() if k not in WORKED_OUT}
-    for k in ("name", "unit", "reported"):
-        if (k == "name" or out.get(k) is not None) and not isinstance(out.get(k), str):
-            out[k] = _as_text(out.get(k))
-    if not isinstance(out.get("txt", []), list):
-        out["txt"] = []
-    return out
+    b = kinds.read("series", {k: v for k, v in b.items() if k not in WORKED_OUT}, left)
+    return b if isinstance(b.get("name"), str) else {**b, "name": kinds.as_text(b.get("name"))}
 
 
 def profile_series(db, pid):
@@ -214,8 +232,8 @@ def profile_series(db, pid):
             continue
         name = shown.get(r["id"], s["name"])
         units[name][str(s.get("unit") or "")] += 1
-        if series_loinc(s):
-            codes[name].add(series_loinc(s))
+        if code := own_code({**s, "name": name}):
+            codes[name].add(code)
     return {n: {"unit": u.most_common(1)[0][0], "loinc": codes[n]} for n, u in units.items()}
 
 
@@ -230,8 +248,10 @@ def targets(have):
 def suggest(s, have):
     """Up to SUGGESTIONS series for s: [{"name", "unit", "reason", "sure"}], best first. sure: the same LOINC code, or
     the same name written another way (same_name), with units that agree, so the preview puts it in the box; a
-    similar name is never sure (#546), only offered."""
-    name, unit, code = str(s.get("name") or ""), str(s.get("unit") or ""), series_loinc(s)
+    similar name is never sure (#546), only offered. (#1954) Nor is a series named for a lab lab-aliases.json gives
+    another code than s's (listed_apart): it holds s's code only as a test filed there by its name (an import before
+    #1954 charted a urine creatinine, 2161-8, named "Creatinine" as the blood one, 2160-0)."""
+    name, unit, code = str(s.get("name") or ""), str(s.get("unit") or ""), own_code(s)
     out, seen = [], set()
 
     def add(target, t_unit, reason, sure=True):
@@ -239,10 +259,17 @@ def suggest(s, have):
             seen.add(target)
             out.append({"name": target, "unit": t_unit, "reason": reason, "sure": sure})
 
+    def listed_apart(n):
+        listed = common.loinc_of(common.canonical_lab(n))
+        return bool(code and listed and listed != code)
+
     if code:
         for n, v in sorted(have.items()):
             if code in v["loinc"] and compatible(n, v["unit"], unit):
-                add(n, v["unit"], "same LOINC code")
+                if listed_apart(n):
+                    add(n, v["unit"], "same LOINC code in its results, though Sanguity's list gives that test another", False)
+                else:
+                    add(n, v["unit"], "same LOINC code")
         for n, d in common.lab_defs().items():
             if d.get("loinc") == code:
                 if n in have:
@@ -267,7 +294,7 @@ def suggest(s, have):
         if r >= SIMILAR:
             alike.append((r, 1, n, "", "similar name (from Sanguity's list of tests; no unit to compare)"))
     for _, weak, n, u, why in sorted(alike, key=lambda x: (-x[0], x[1], x[2])):
-        add(n, u, why, not weak)
+        add(n, u, why, not weak and not listed_apart(n))
     return out[:SUGGESTIONS]
 
 
@@ -279,7 +306,7 @@ def charted_under(s, have):
     a name lab-aliases.json gives the test s is named for. So an install charting a test under an older name keeps one
     chart when its importers name the test anew (#1102: FHIR's "Diastolic blood pressure" (8462-4), then a vital by its
     code's name, "Blood pressure, diastolic"; "HDL" (2085-9), then the wider lab-aliases.json's "HDL Cholesterol")."""
-    name, unit, code = str(s.get("name") or "").strip(), str(s.get("unit") or ""), series_loinc(s)
+    name, unit, code = str(s.get("name") or "").strip(), str(s.get("unit") or ""), own_code(s)
     if not name or name.lower() in {n.lower() for n in have}:
         return None
     canon = common.canonical_lab(name, code)
@@ -386,17 +413,13 @@ class NotOffered(ValueError):
 
 
 def offered(entry, targets):
-    """{lower-case name: name} of the series a review offered for a listed series (#927): its own name, the match
+    """The names of the series a review offered for a listed series (#927): its own name, the match
     made before or to check, its suggestions, every series in the list (the profile's, then Sanguity's list of tests
     it doesn't chart yet), and any test that list knows."""
     names = [entry.get("name")] + [x.get("target") for x in (entry.get("before"), entry.get("check")) if x]
     names += [x.get("name") for x in entry.get("suggestions") or []] + [entry.get("same")] + [t.get("name") for t in targets or []]
     names += sorted(set(common.lab_alias().values()))
-    out = {}
-    for n in names:
-        if isinstance(n, str) and n.strip():
-            out.setdefault(n.lower(), n)
-    return out
+    return [n for n in names if isinstance(n, str) and n.strip()]
 
 
 def _chosen(entry, targets, target):
@@ -404,7 +427,8 @@ def _chosen(entry, targets, target):
     target = clean_target(target)
     if target is None:
         return True, None
-    named = offered(entry, targets).get(target.lower())
+    names = offered(entry, targets)   # one spelled as sent first: two series may differ in letter case only
+    named = target if target in names else next((n for n in names if n.lower() == target.lower()), None)
     return named is not None, named
 
 
@@ -471,6 +495,30 @@ def remember(db, pid, importer, lab_plan, sent, data, who, import_id=None):
                         (lookup(importer, name, unit, code, pid), importer,
                          crypto.enc(json.dumps({"name": name, "unit": unit, "loinc": code}, ensure_ascii=False)),
                          _enc_target(target), who["id"] if who else None,
+                         who["username"] if who else "removed account", dbm.now(), import_id, dbm.now(), pid)).rowcount
+    if n:
+        _changed(db)
+    return n
+
+
+def keep_review(db, pid, importer, data, picked, who, import_id=None):
+    """(needs-a-look 5, #1648) Keep the lab name matches an import's unit question made (unitreview.choices' "keep":
+    {series ref: target, or None for a test of its own}) as profile pid's own, by each series' name, unit and code as
+    reported in data (the import as read), checked (#569), noting import_id for its Undo (forget, #500). Inside the
+    import's transaction; one remembered meanwhile wins, as remember's, but for one to check, which this replaces (it
+    isn't used, so the question would come back at every import). Returns how many were kept."""
+    labs, n = data.get("labs") or [], 0
+    for ref, target in (picked or {}).items():
+        i = int(ref[2:]) if isinstance(ref, str) and ref[:2] == "s:" and ref[2:].isdigit() else -1
+        if not 0 <= i < len(labs) or not isinstance(labs[i], dict):
+            continue
+        name, unit, code = _ident(labs[i])
+        n += db.execute("""INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, import_id,
+                                              checked, profile_id)
+                           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(lookup) """ + _REPLACE,
+                        (lookup(importer, name, unit, code, pid), importer,
+                         crypto.enc(json.dumps({"name": name, "unit": unit, "loinc": code}, ensure_ascii=False)),
+                         _enc_target(clean_target(target)), who["id"] if who else None,
                          who["username"] if who else "removed account", dbm.now(), import_id, dbm.now(), pid)).rowcount
     if n:
         _changed(db)
@@ -594,11 +642,19 @@ def remembered(db, pid, importers, idents, flagged=False):
             r = rows.get(keys[(ref, imp, True)]) or rows.get(keys[(ref, imp, False)])
             if r is not None:
                 target = crypto.dec(r["target"]) if r["target"] else None
-                check = r["checked"] is None and not fits(idents[ref][0], idents[ref][2], target)
+                check = r["checked"] is None and not fits(idents[ref][0], idents[ref][2], target, idents[ref][1])
                 if flagged or not check:
                     out[ref] = {"id": r["id"], "target": target, "check": check}
                 break
     return out
+
+
+def remembered_refs(db, pid, importers, data):
+    """{ref: labmaps id} for data's lab series a choice was remembered for, kept as a test of its own (target None) too,
+    by their names as reported, so after apply as before it (a typed-in save's ids, as a review's plan() has them)."""
+    idents = {f"s:{i}": (_reported(s), *_ident(s)[1:]) for i, s in enumerate(data.get("labs") or [])
+              if isinstance(s, dict) and isinstance(s.get("name"), str)}
+    return {ref: f["id"] for ref, f in remembered(db, pid, importers, idents).items()}
 
 
 def apply_remembered(db, pid, importers, data):
@@ -622,7 +678,7 @@ def _row(r):
     target = crypto.dec(r["target"]) if r["target"] else None
     return {"id": r["id"], "importer": r["importer"], "name": src.get("name"), "unit": src.get("unit") or "",
             "loinc": src.get("loinc") or "", "target": target,
-            "check": r["checked"] is None and not fits(src.get("name"), src.get("loinc"), target),
+            "check": r["checked"] is None and not fits(src.get("name"), src.get("loinc"), target, src.get("unit")),
             "one_profile": r["profile_id"] is not None,   # (#927: which one isn't said)
             "for": r["profile_id"],
             "created": r["created"], "created_by": r["created_name"], "changed": r["changed"], "changed_by": r["changed_name"]}
@@ -936,6 +992,11 @@ def remove_own(db, pid, mid, who):
     return _record(db, pid, who, [_snap(r)], {})
 
 
+def ident(b):
+    """(source key or None, name, unit) of a series' body as saved: what an export's re-filed lab is found by."""
+    return b.get("key") if isinstance(b.get("key"), str) else None, b["name"], str(b.get("unit") or "")
+
+
 def for_export(db, pid):
     """Profile pid's own matches and its re-filed series, for Export everything's "corrections" (export.corrections):
     ({"labmaps": [{importer, name, unit, loinc, target, checked, at, by}], "refiled": [{key, name, unit, as}]}): each
@@ -1002,7 +1063,7 @@ def from_export(db, pid, data):
     if want:
         shown, moved = refiled_as(db, pid), {}
         for sid, _, _, b in _series(db, pid):
-            to = want.get((b.get("key") if isinstance(b.get("key"), str) else None, b["name"], str(b.get("unit") or "")))
+            to = want.get(ident(b))
             if to is not None and sid not in shown:
                 moved[sid] = to
         if moved:

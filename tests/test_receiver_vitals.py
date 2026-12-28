@@ -216,11 +216,114 @@ class TemperatureAndOxygen(Base):
         for k in ("body_temp", "body_temp_max"):
             self.assertEqual(pts(s, k), pts(want, k), k)
 
+    def test_a_temperature_no_number_holds_never_stops_the_summary(self):
+        """One past the largest number once it's in °C is left out, and so is one an earlier version kept: the summary is
+        written with the rest."""
+        p = hae_temp_spo2()
+        temps = next(m for m in p["data"]["metrics"] if m["name"] == "body_temperature")["data"]
+        want = len(temps)
+        temps.append({"date": f"2024-03-10 09:00:00 {OFF}", "qty": 1e308, "source": THERMO})
+        self.ingest(p)
+        self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM hae_vitals WHERE kind='temp'").fetchone()[0], want)
+        self.store.db.execute("INSERT INTO hae_vitals VALUES('temp', 'x', 1710000000, '2024-03-09', 9e999, NULL, NULL)")
+        self.store.db.execute("INSERT INTO hae_vitals VALUES('bp', 'x', 1710000000, '2024-03-09', 9e999, 80, NULL)")
+        s = self.store.summary()
+        json.dumps(s, allow_nan=False)
+        self.assertEqual((len(s["temp_readings"]), s.get("bp_readings") or []), (want, []))
+
     def test_a_unit_it_cant_read_is_left_out(self):
         self.ingest(hae_temp_spo2("kelvin"))
         s = self.store.summary()
         self.assertNotIn("temp_readings", s)
         self.assertEqual(pts(s, "spo2_min"), {"2024-03-09": 94, "2024-03-10": 98})   # the rest of the upload still counts
+
+
+
+OTHER = "some_other_sender"   # (#1943) another sender of the Life Dashboard Protocol (#1701, R4), with a source of its own
+
+
+class UnknownTimeZone(Base):
+    def test_its_readings_are_kept_in_the_last_zone_known(self):
+        """A phone may name a zone newer than this receiver's time zone data: its upload was answered "ok" and never shown."""
+        from unittest import mock
+        said = []
+        with mock.patch.object(rx, "log", lambda *a: said.append(" ".join(map(str, a)))):
+            for seq, (name, day) in enumerate((("America/Nowhere", "2024-03-10"), (TZ, "2024-03-09"), ("America/Nowhere", "2024-03-09"),
+                                               ("../../etc/passwd", "2024-03-09"), ("America", "2024-03-09"), (["UTC"], "2024-03-09")), 1):
+                got = self.ingest({"source": "health_connect", "timezone": name, "sequence": seq, "timestamp": "2024-03-11T13:00:00Z",
+                                   "weight": [{"uuid": f"w{seq}", "time": "2024-03-10T03:00:00Z", "kilograms": 70 + seq}]})
+                self.assertEqual(got, "1 records", name)
+                self.assertEqual(self.store.db.execute("SELECT day FROM samples WHERE uuid=?", (f"w{seq}",)).fetchone()[0], day, name)
+        self.assertEqual((len(said), self.store.summary()["tz"]), (5, TZ))
+        self.assertIn("isn't one this receiver knows", said[0])
+        self.assertNotIn("Nowhere", " ".join(said))
+
+
+class AnotherSender(Base):
+    """(#1943) Readings from another Life Dashboard Protocol sender show as that sender's, not as Health Connect's:
+    its source is kept as the sample's app, and the summary says "Another app: <source>". The Android app's and the
+    iPhone's are labelled as before, and their rows keep the app they had (NULL, IOS)."""
+
+    def upload(self, source, seq=1, **keys):
+        p = {**ldc(seq=seq), **ldc_temp_spo2(seq=seq), **keys}
+        if source is None:
+            p.pop("source")
+        else:
+            p["source"] = source
+        return p
+
+    def test_its_readings_are_its_own(self):
+        self.ingest(self.upload(OTHER))
+        s = self.store.summary()
+        self.assertEqual({r[5] for r in s["bp_readings"]}, {f"Another app: {OTHER}"})
+        self.assertEqual({r[3] for r in s["temp_readings"]}, {f"Another app: {OTHER}"})
+        self.assertEqual({r[6] for r in self.store._readings("bp")}, {OTHER})
+        self.assertEqual({r[6] for r in self.store._readings("temp")}, {OTHER})
+        self.assertEqual({a for (a,) in self.store.db.execute("SELECT app FROM samples")}, {OTHER})
+        self.assertEqual(len(s["bp_readings"]), len(BP))   # the readings and days themselves as the Android app's
+        android = rx.Store("9")
+        self.ingest(self.upload("health_connect"), android)
+        b = android.summary()
+        self.assertEqual(readings(s), readings(b))
+        for k in (*rx.VITALS_META, "body_temp", "body_temp_max"):
+            self.assertEqual(pts(s, k), pts(b, k), k)
+
+    def test_the_phones_labels_are_unchanged(self):
+        for slot, source, app, name, key in (("9", "health_connect", None, "Health Connect", "health_connect"),
+                                             ("10", None, None, "Health Connect", "health_connect"),
+                                             ("11", rx.IOS, rx.IOS, "Apple Health", "health_auto_export")):
+            store = rx.Store(slot)
+            self.ingest(self.upload(source), store)
+            s = store.summary()
+            self.assertEqual({r[5] for r in s["bp_readings"]}, {name}, source)
+            self.assertEqual({r[3] for r in s["temp_readings"]}, {name}, source)
+            self.assertEqual({r[6] for r in store._readings("bp")}, {key}, source)
+            self.assertEqual({a for (a,) in store.db.execute("SELECT app FROM samples")}, {app}, source)
+
+    def test_its_source_is_cleaned_and_cut(self):
+        """Kept as a short label: no direction controls or other invisible characters, spaces run together, cut; and
+        never as a phone app's own key, so it can't show as Health Connect's or an iPhone's."""
+        for source, want in (("\u202eband\u202c fictional", "band fictional"),
+                             ("  a\n\tb\x00c  ", "a bc"),
+                             ("x" * 500, "x" * rx.SENDER_MAX),
+                             ("", ""), ("\u200f\u2066", ""), (7, ""), ({"name": "band"}, ""), (["band"], ""), (True, ""),
+                             # one that would read as a phone app's own: "Another app", not Health Connect or Apple Health
+                             ("health_auto_export", ""), ("health\u200bkit_ios", ""), (" health_connect ", "")):
+            store = rx.Store("12")
+            store.db.execute("DELETE FROM samples")
+            store.db.execute("DELETE FROM processed")
+            self.ingest(self.upload(source, blood_pressure=ldc(BP[:1])["blood_pressure"], body_temperature=[]), store)
+            self.assertEqual([a for (a,) in store.db.execute("SELECT app FROM samples WHERE type='blood_pressure'")], [want], repr(source))
+            label = store.summary()["bp_readings"][0][5]
+            self.assertEqual(label, f"Another app: {want}" if want else "Another app", repr(source))
+
+    def test_a_reading_both_sent_is_listed_once(self):
+        self.ingest(ldc())
+        self.ingest(self.upload(OTHER, seq=2))
+        s = self.store.summary()
+        self.assertEqual(len(s["bp_readings"]), len(BP))
+        self.assertEqual(len(s["temp_readings"]), len(TEMP))
+        self.assertEqual(pts(s, "bp_n"), {"2024-03-09": 3, "2024-03-10": 1, "2024-03-11": 1})
 
 
 class StoreFromBefore(Base):

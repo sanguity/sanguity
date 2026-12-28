@@ -27,13 +27,22 @@ Formats (all carry the id of the key that wrote them, so the right line is used)
          read a chunk at a time (StreamWriter, iter_file) instead of whole.
 Anything without the marker is plaintext from before encryption and is read as such, then encrypted by the
 start-up migration.
+
+Callers with a key of their own (off-site copies, the key envelope, server/offsite.py) pass key= to seal and keys=
+({key id: key}) to open, explicitly: the formats are the same, the key file isn't read, plaintext without a marker is
+refused instead of passed through, and such keys are never cached.
 """
-import base64, contextlib, hashlib, os, secrets, threading
+import base64, contextlib, errno, hashlib, os, secrets, threading
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from . import config
+
+try:
+    import fcntl
+except ImportError:   # Windows (development only)
+    fcntl = None
 
 MAGIC, FIELD, STREAM = b"SGE1", "enc:1:", b"SGS1"
 CHUNK = 1 << 20   # plaintext bytes per chunk of a stream
@@ -45,6 +54,17 @@ class KeyError_(Exception):
 
 def _key_id(key):
     return hashlib.sha256(key).digest()[:4]
+
+
+def key_id(key):
+    """The 4-byte id a sealed file, field or stream carries for the key that wrote it."""
+    return _key_id(key)
+
+
+def _check_key(key):
+    """An explicit key must be 32 bytes (AES-256); the message never holds the key."""
+    if not isinstance(key, (bytes, bytearray)) or len(key) != 32:
+        raise ValueError("an AES-256 key is 32 bytes")
 
 
 class Keyring:
@@ -76,13 +96,42 @@ class Keyring:
 keyring = Keyring(config.KEY_FILE)
 
 
-def make_key_file(path):
-    """Create a key file with one new key (mode 600). Returns True if it made one."""
-    if os.path.exists(path):
+def _locked(f):
+    """Holds the file against other processes until it's closed. False where files can't be locked."""
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX)
+    except (AttributeError, OSError):   # Windows; a network mount without locks
+        return False
+    return True
+
+
+def make_key_file(path, own=None):
+    """Create a key file with one new key (mode 600). Returns True if it made one. A file with anything in it is kept; an
+    empty one holds no key (a first start stopped before it wrote the key), so it gets one. Two starts at once end with
+    one key: the second waits, and keeps the first's. A link isn't written through. own(path) gives the file to the
+    user who reads it, before the key is in it: a start stopped in between leaves it empty, never a key its reader
+    can't open."""
+    if os.path.exists(path) and (os.path.getsize(path) or not os.path.isfile(path)):
         return False
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        fd, new = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), True
+    except FileExistsError:
+        try:   # in its own place only: a link there is left as it is, never written through (#1523)
+            fd, new = os.open(path, os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)), False
+        except OSError as e:
+            if e.errno == errno.ELOOP:
+                return False
+            raise
     with os.fdopen(fd, "w", encoding="ascii") as f:
+        if not _locked(f) and not new:
+            return False   # another start may be writing its key into it
+        if os.fstat(f.fileno()).st_size:
+            return False
+        if not new and hasattr(os, "fchmod"):   # (Windows before 3.13 has none, and no modes to set)
+            os.fchmod(f.fileno(), 0o600)
+        if own:
+            own(path)
         f.write("# Sanguity's encryption key. Back this file up somewhere other than the data: without it, the\n"
                 "# records, documents and backups can't be read. One key per line; the first one encrypts.\n")
         f.write(base64.b64encode(secrets.token_bytes(32)).decode() + "\n")
@@ -122,7 +171,9 @@ def add_key(path):
     comments = [l for l in lines if l.startswith("#")]
     keys = [l for l in lines if l.strip() and not l.startswith("#")]
     tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(tmp)   # one left by a stop part-way (or a link put there) goes: the new file is made under it, never through it
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as f:
         f.write("\n".join(comments + [base64.b64encode(secrets.token_bytes(32)).decode()] + keys) + "\n")
         replace_synced(f, tmp, path)
@@ -134,40 +185,64 @@ def encrypted(data):
     return data[:4] == MAGIC
 
 
-_ciphers = {}   # key -> AESGCM: made once per key, as a database row is encrypted or decrypted one field at a time
+_ciphers = {}   # key -> AESGCM: made once per keyring key, as a database row is encrypted or decrypted one field at a time
 
 
-def _cipher(key):
+def _cipher(key, cache=True):
+    """An AESGCM for key: kept in _ciphers for the keyring's keys; a key passed explicitly (cache=False) gets a new one
+    each time, so derived keys and the phrase key aren't left in a module dict."""
+    if not cache:
+        _check_key(key)
+        return AESGCM(bytes(key))
     c = _ciphers.get(key)
     if c is None:
         c = _ciphers[key] = AESGCM(key)
     return c
 
 
-def _seal(data):
-    key, _ = keyring.load()
-    nonce = secrets.token_bytes(12)
-    return _key_id(key) + nonce + _cipher(key).encrypt(nonce, data, None)   # ciphertext, then the 16-byte tag
-
-
-def _open(blob):
-    _, keys = keyring.load()
-    key = keys.get(blob[:4])
+def _lookup(keys, kid):
+    """The key for id kid: from keys when given ({id: key}), else from the key file. Returns (key, cache)."""
+    if keys is None:
+        key, cache = keyring.load()[1].get(kid), True
+        where = "isn't in the key file"
+    else:
+        key, cache = keys.get(kid), False
+        where = "isn't among the keys given"
     if key is None:
-        raise KeyError_("This was encrypted with a key that isn't in the key file.")
+        raise KeyError_(f"This was encrypted with a key that {where}.")
+    return key, cache
+
+
+def _seal(data, key=None):
+    if key is None:
+        key, cache = keyring.load()[0], True
+    else:
+        cache = False
+    cipher = _cipher(key, cache)
+    nonce = secrets.token_bytes(12)
+    return _key_id(key) + nonce + cipher.encrypt(nonce, data, None)   # ciphertext, then the 16-byte tag
+
+
+def _open(blob, keys=None):
+    key, cache = _lookup(keys, blob[:4])
+    cipher = _cipher(key, cache)
     try:
-        return _cipher(key).decrypt(blob[4:16], blob[16:], None)
+        return cipher.decrypt(blob[4:16], blob[16:], None)
     except (InvalidTag, ValueError):
         raise KeyError_("Encrypted data failed its integrity check (damaged, or not made with this key).") from None
 
 
-def seal(data):
-    return MAGIC + _seal(data)
+def seal(data, key=None):
+    return MAGIC + _seal(data, key)
 
 
-def unseal(data):
-    """Plaintext of a sealed blob; anything without the marker is returned as it is."""
-    return _open(data[4:]) if encrypted(data) else data
+def unseal(data, keys=None):
+    """Plaintext of a sealed blob; anything without the marker is returned as it is, unless keys are given."""
+    if encrypted(data):
+        return _open(data[4:], keys)
+    if keys is not None:
+        raise KeyError_("Not an encrypted file.")
+    return data
 
 
 def current_key_id():
@@ -179,11 +254,35 @@ def needs_resealing(data):
     return not encrypted(data) or data[4:8] != current_key_id()
 
 
-def enc(text):
-    """A text field, encrypted (None stays None)."""
+def utf8(text):
+    """text as UTF-8, a lone surrogate in it (JSON's "\\ud800" read from a file: a portal's message cut mid-emoji) written
+    as U+FFFD, the replacement character, where encoding it would fail (#1892). A surrogate pair is the character it
+    makes; valid text is encoded as it is. For records read from files and sources (and records._enc's safety net
+    under them); text a person types in is refused with a 400 before it's written (records.typed, main.unsavable_text,
+    #1561)."""
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace").encode("utf-8")
+
+
+def mended(value):
+    """value (str, dict, list or tuple of them, or other values left as they are) with each text's lone surrogates
+    U+FFFD (utf8), for a read's records whose JSON couldn't be encoded (#1892)."""
+    if isinstance(value, str):
+        return utf8(value).decode("utf-8")
+    if isinstance(value, dict):
+        return {mended(k): mended(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(mended(v) for v in value)
+    return value
+
+
+def enc(text, mend=False):
+    """A text field, encrypted (None stays None). mend: a lone surrogate written as U+FFFD (utf8), not refused."""
     if text is None:
         return None
-    return FIELD + base64.b64encode(_seal(text.encode("utf-8"))).decode()
+    return FIELD + base64.b64encode(_seal(utf8(text) if mend else text.encode("utf-8"))).decode()
 
 
 def dec(text):
@@ -246,6 +345,26 @@ def file_is_current(head):
     return head[:4] in (MAGIC, STREAM) and head[4:8] == current_key_id()
 
 
+def plain_size(path):
+    """A sealed file's plaintext size, from its size and its first 19 bytes (documents 1: the Documents list says
+    each one's size without reading 1,000 files): SGE1 is the plaintext and 36 bytes (marker, key id, nonce, tag);
+    SGS1 a 19-byte head, then chunks of its chunk size, each with a 16-byte tag, the last one shorter (or empty).
+    A file from before encryption is its own size; None when it can't be read."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(19)
+            size = os.fstat(f.fileno()).st_size
+    except OSError:
+        return None
+    if head[:4] == MAGIC:
+        return max(0, size - 36)
+    if head[:4] == STREAM and len(head) == 19:
+        body, chunk = size - 19, int.from_bytes(head[15:19], "big")
+        n = max(1, -(-body // (chunk + 16)))
+        return max(0, body - 16 * n)
+    return size
+
+
 # ---------------------------------------------------------------- streams (large files, a chunk at a time)
 
 def _nonce(prefix, n, last):
@@ -256,10 +375,13 @@ class StreamWriter:
     """Write a file sealed as a stream, atomically (mode 600): to path + ".tmp", which replaces path on close().
     As a context manager, an exception leaves nothing behind. size: plaintext bytes written so far."""
 
-    def __init__(self, path, chunk=CHUNK):
-        key, _ = keyring.load()
+    def __init__(self, path, chunk=CHUNK, key=None):
+        if key is None:
+            key, cache = keyring.load()[0], True
+        else:
+            cache = False
         self.path, self.chunk, self.size, self._n, self._buf = path, chunk, 0, 0, bytearray()
-        self._cipher, self._prefix = _cipher(key), secrets.token_bytes(7)
+        self._cipher, self._prefix = _cipher(key, cache), secrets.token_bytes(7)
         self._head = STREAM + _key_id(key) + self._prefix + chunk.to_bytes(4, "big")
         fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         self._f = os.fdopen(fd, "wb")
@@ -299,15 +421,12 @@ class StreamWriter:
         self.abort() if kind else self.close()
 
 
-def _stream_chunks(f):
+def _stream_chunks(f, keys=None):
     head = f.read(19)
     if len(head) < 19 or head[:4] != STREAM:
         raise KeyError_("Not an encrypted stream.")
-    _, keys = keyring.load()
-    key = keys.get(head[4:8])
-    if key is None:
-        raise KeyError_("This was encrypted with a key that isn't in the key file.")
-    cipher, prefix, size = _cipher(key), head[8:15], int.from_bytes(head[15:19], "big") + 16
+    key, cache = _lookup(keys, head[4:8])
+    cipher, prefix, size = _cipher(key, cache), head[8:15], int.from_bytes(head[15:19], "big") + 16
     n, block = 0, f.read(size)
     while True:
         after = f.read(size) if len(block) == size else b""
@@ -322,16 +441,19 @@ def _stream_chunks(f):
         block, n = after, n + 1
 
 
-def iter_file(path, size=CHUNK):
+def iter_file(path, size=CHUNK, keys=None):
     """A file's plaintext, a piece at a time: a stream chunk by chunk, a whole-sealed file in one piece, and
-    plaintext (from before encryption) as it is."""
+    plaintext (from before encryption) as it is. With keys ({id: key}), those instead of the key file, and
+    plaintext is refused."""
     with open(path, "rb") as f:
         magic = f.read(4)
         f.seek(0)
         if magic == STREAM:
-            yield from _stream_chunks(f)
+            yield from _stream_chunks(f, keys)
         elif magic == MAGIC:
-            yield unseal(f.read())
+            yield unseal(f.read(), keys)
+        elif keys is not None:
+            raise KeyError_("Not an encrypted file.")
         else:
             while piece := f.read(size):
                 yield piece

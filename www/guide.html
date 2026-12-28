@@ -50,18 +50,8 @@
   <section class="card guide-step" id="step-records" aria-labelledby="recordsTitle" hidden>
     <h2 id="recordsTitle">Bring in the first records</h2>
     <p class="hint">Upload the export a patient portal or app gave you, or start another way. You can add the others later, under Sources.</p>
-    <!-- (#1103) where an export comes from, for someone who hasn't one yet -->
-    <details class="more mt-3" id="guideWhere"><summary>Where do I get an export?</summary>
-      <ul>
-        <li><b>MyChart</b> (and other patient portals): on its website, look for Download My Record or Share My Record
-          (often under Document Center), and upload the zip it gives you.</li>
-        <li><b>Apple Health</b>, on an iPhone: in the Health app, tap your picture, then Export All Health Data, and upload the zip it makes.</li>
-        <li><b>Blue Button</b>: Medicare, the VA and many health plans offer a download of your records by that name on their websites.</li>
-        <li><b>Insurance claims</b>, for Costs: your insurer's website may offer your claims as a file: UnitedHealthcare's
-          or Blue Cross Blue Shield's claims.json, an EOB spreadsheet (CSV), or Blue Button claims.</li>
-        <li><b>Payments</b>, for Costs: a spreadsheet (CSV) of what you paid for care, with a date, who was paid and the
-          amount, downloaded yourself from a bank, card, HSA provider or budgeting app. Sanguity doesn't connect to them.</li>
-      </ul></details>
+    <!-- (#1103) where an export comes from, for someone who hasn't one yet: util-app.js exportWhere's list, Help's too (#1689) -->
+    <details class="more mt-3" id="guideWhere"><summary>Where do I get an export?</summary></details>
     <p class="guide-have" id="recordsWait" hidden></p>
     <div id="guideDrop"></div>
     <ul class="guide-ways">
@@ -98,7 +88,7 @@
     <p class="hint">With a code or a passkey too, a stolen password alone can't sign in.</p>
     <ul class="guide-ways">
       <li><a class="guide-way" href="settings.html#twofa"><b>Set up two-factor sign-in <svg class="icon i-arrow-right" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#i-arrow-right"/></svg></b>
-        <span>Settings → Sign-in and security. With it on, a password needs only 8 characters.</span></a></li>
+        <span>Settings → You → Sign-in and security. With it on, a password needs only 8 characters.</span></a></li>
     </ul>
     <p class="guide-have" id="signinHave" hidden></p>
     <div class="row">
@@ -130,10 +120,11 @@
   <section class="card guide-step" id="step-done" aria-labelledby="doneTitle" hidden>
     <h2 id="doneTitle">All set</h2>
     <p id="doneSays"></p>
+    <details class="more"><summary>Keeping count of a medication's supply</summary><p id="doneSupply">On Medications, Supply counts how long each current medication lasts, where its pharmacy fills, schedule and logged doses give enough to go by (not a prescription or refills remaining). Open a medication's Supply section to enter a usual supply, count what's left today, or turn on Remind me in my calendar. That puts it in a calendar feed with medication reminders on (Profile → Sharing → Calendar feed). Where notifications are set up, Running low (Settings → You → Notifications) covers the same medications, and names them only if you tick Say which medication. Both come some days before the count ends: 7 by default, or a medication's own number. Change the 7 with Days before a supply ends to say it's running low, under Profile → Dashboard → Medications.</p></details>
     <div class="row">
       <button class="btn primary" type="button" id="finish">Open the Overview</button>
     </div>
-    <p class="muted guide-later">This guide stays in your menu, under Getting started.</p>
+    <p class="muted guide-later">This guide stays in your menu, under Getting started. Something not working? <a href="settings.html#report">Report a problem</a> makes a report to attach to an issue on GitHub.</p>
   </section>
 
   <!-- someone who can only view the profile: its owners and editors set it up -->
@@ -148,17 +139,20 @@
 
   <p class="guide-skip" id="guideSkip" hidden><button class="linkish" type="button" id="skipGuide">Skip the guide</button></p>
 </main>
-<script src="js/util.js"></script>
-<script src="js/pwa.js"></script>
-<script src="js/offline-page.js"></script>
-<script src="js/groups.js"></script>
-<script src="js/nav.js"></script>
-<script src="js/palette.js"></script>
-<script src="js/drop.js"></script>
-<script src="js/dates.js"></script>
-<script src="js/chartkit.js"></script>
-<script src="js/import-jobs.js"></script>
-<script src="js/import.js"></script>
-<script src="js/guide.js"></script>
+<script src="js/util.js" defer></script>
+<script src="js/pwa.js" defer></script>
+<script src="js/util-app.js" defer></script>
+<script src="js/offline-page.js" defer></script>
+<script src="js/groups.js" defer></script>
+<script src="js/nav.js" defer></script>
+<script src="js/palette.js" defer></script>
+<script src="js/drop.js" defer></script>
+<script src="js/dates.js" defer></script>
+<script src="js/ranges.js" defer></script>
+<script src="js/chartkit.js" defer></script>
+<script src="js/import-jobs.js" defer></script>
+<script src="js/scan-check.js" defer></script>
+<script src="js/import.js" defer></script>
+<script src="js/guide.js" defer></script>
 </body>
 </html>

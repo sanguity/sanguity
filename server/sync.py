@@ -77,8 +77,8 @@ it when its preview is saved.
 """
 import collections, contextlib, hashlib, io, json, logging, os, re, threading, urllib.parse
 
-from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, importers as registry, jobs, labmap, medications
-from . import notify, outside, preview, profiles as prof, records, sandbox, smart, uploads
+from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, edits, importers as registry, jobs, labmap, medications
+from . import notify, outside, preview, profiles as prof, records, sandbox, smart, updater, uploads
 from .importers import common
 
 log = logging.getLogger("sanguity.sync")
@@ -124,9 +124,11 @@ def _loop():
         _wake.clear()
 
 
+@updater.pauses("a connected source's sync", skipped=0)
 def run_due(now=None):
     """Pull every connection that is due, oldest due first. Returns how many were pulled: none while connected sources
-    are off (#1096), when each stays due, to pull once they're on again."""
+    are off (#1096), when each stays due, to pull once they're on again; none while an update's freeze is on (F7,
+    #1598)."""
     from . import settings
     if not settings.connected_sources():
         return 0
@@ -166,7 +168,7 @@ def _load_store(pid, cid):
 def _save_store(pid, cid, store):
     path = store_path(pid, cid)
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    crypto.write_file(path, json.dumps(store, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    crypto.write_file(path, crypto.utf8(json.dumps(store, separators=(",", ":"), ensure_ascii=False)))   # (#1892)
 
 
 class Disconnected(jobs.Failed):
@@ -192,9 +194,9 @@ def forget_store(pid, cid):
 
 
 def _bundle(base, resources):
-    return json.dumps({"resourceType": "Bundle", "type": "collection",
-                       "entry": [{"fullUrl": f"{base}/{r['resourceType']}/{r.get('id')}", "resource": r} for r in resources]},
-                      separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return crypto.utf8(json.dumps({"resourceType": "Bundle", "type": "collection",   # (#1892) a lone surrogate: U+FFFD
+                                   "entry": [{"fullUrl": f"{base}/{r['resourceType']}/{r.get('id')}", "resource": r} for r in resources]},
+                                  separators=(",", ":"), ensure_ascii=False))
 
 
 # ---------------------------------------------------------------- one pull
@@ -595,7 +597,7 @@ def _fold_first(db, c, jid, iid):
     undoing iid; the job's counts lose the lab day it didn't keep."""
     pid = c["profile_id"]
     mine = [r for r in db.execute("SELECT id, key_hash, detail FROM events WHERE import_id=?", (iid,)).fetchall()
-            if (d := records._dec(r["detail"])) and isinstance(d, dict) and d.get("type") == "labday"]
+            if (d := records.detail_of(r["detail"])) and d.get("type") == "labday"]
     store = _load_store(pid, c["id"]) if mine else {"resources": {}}
     # the records it has read, as the FHIR importer keys them (one server's: "fhir:<type>/<id>"), without reading them
     # all again (the preview did)
@@ -608,7 +610,7 @@ def _fold_first(db, c, jid, iid):
         if day is None:
             continue
         old = day["detail"].get("ids") or []
-        ids = old + [i for i in records._dec(r["detail"]).get("ids") or [] if i not in old]
+        ids = old + [i for i in records.detail_of(r["detail"]).get("ids") or [] if i not in old]
         ids = [i for i in ids if i in _there(db, ids)]
         _changing(db, iid, {"id": day["id"], "import_id": day["import_id"], "body": records._enc(day["body"]), "detail": records._enc(day["detail"])})
         db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
@@ -765,8 +767,8 @@ def _lab_days_listing(db, pid, days):
     for h in records._chunks(sorted(set(hs.values()))):
         q = f"SELECT id, import_id, key_hash, body, detail FROM events WHERE profile_id=? AND key_hash IN ({','.join('?' * len(h))}) ORDER BY id"
         out += [{"id": r["id"], "import_id": r["import_id"], "key_hash": r["key_hash"], "body": records._dec(r["body"]) or {},
-                 "detail": records._dec(r["detail"])} for r in db.execute(q, (pid, *h)).fetchall()]
-    return [x for x in out if isinstance(x["detail"], dict) and x["detail"].get("type") == "labday"]
+                 "detail": records.detail_of(r["detail"])} for r in db.execute(q, (pid, *h)).fetchall()]
+    return [x for x in out if x["detail"] and x["detail"].get("type") == "labday"]
 
 
 def _apart(db, pid, items, imps):
@@ -1056,7 +1058,7 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
         sent = {own: (eid, j) for eid, owns in mine.items() for j, own in enumerate(owns) if own}
         # a result already here is kept as a copy only with its own row (#868): one whose row is a record the profile
         # has, updated in place below in its own import, would be a result of this pull's import with no lab day of
-        # its own (util.js labDraws put it in every lab day of its date); left out, a duplicate. A row of it is where
+        # its own (util-app.js labDraws put it in every lab day of its date); left out, a duplicate. A row of it is where
         # its own record is here (#899), else new, in this pull's labitem beside its copy
         keys = {str(e.get("id")): e.get("key") for e in delta["events"] if isinstance(e, dict)}   # (each touched)
         for i, ns in dups["at"].items():
@@ -1156,8 +1158,7 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
                           iid, dbm.now(), dbm.now(), dbm.now())).lastrowid
         report["import"], report["changed"], report["counts"] = iid, changed, summary["counts"]
         _done(db, c, got, report)
-        if summary["counts"].get("events") or summary["counts"].get("results"):   # (#1130) new records: a heads-up, if wanted
-            notify.new_results(db, pid, iid)
+        notify.imported(db, pid, iid)   # (#1130, #1670) new records: a heads-up, if wanted, but not to whoever pressed Sync now
         activity.log(db, "import", who or conns.SYNC_ACTOR, pid,
                      {"importer": "fhir", "counts": summary["counts"], "job": jid, "changed": changed, "source": c["source"]}, ip=ip)
         records._bump(db, pid)
@@ -1231,7 +1232,7 @@ def _update_in_place(db, pid, iid, updates, details, stored, costs=None, cid=Non
     undoing it (moved())."""
     bases = _bases(db, pid)
     n, here = 0, [(e, [r for r in _events_with_key(db, pid, cid, e["key"], "id, import_id, body, detail, cost")
-                       if not _theirs(e, records._dec(r["body"]), base, bases, r["import_id"])]) for e in updates]
+                       if not _theirs(e, records.body_of(r["body"]), base, bases, r["import_id"])]) for e in updates]
     meds = medications.of_records(db, pid) if medications.renames(
         (records._dec(r["body"]), e) for e, rs in here for r in rs) else None
     for e, rs in here:
@@ -1305,8 +1306,8 @@ def _labday_rows(db, pid, h):
     """The profile's lab days with key hash h, any import's: [{"id", "import_id", "body", "detail"}], earliest first."""
     out = []
     for r in db.execute("SELECT id, import_id, body, detail FROM events WHERE profile_id=? AND key_hash=? ORDER BY id", (pid, h)).fetchall():
-        d = records._dec(r["detail"])
-        if isinstance(d, dict) and d.get("type") == "labday":
+        d = records.detail_of(r["detail"])
+        if d and d.get("type") == "labday":
             out.append({"id": r["id"], "import_id": r["import_id"], "body": records._dec(r["body"]) or {}, "detail": d})
     return out
 
@@ -1379,7 +1380,7 @@ def _link_labdays(db, pid, iid, full, keys, cid=None, chosen=None):
 def _there(db, ids):
     """Which of these event ids there are."""
     out = set()
-    for ch in records._chunks(sorted({i for i in ids if isinstance(i, int)})):
+    for ch in records._chunks(sorted({i for i in ids if type(i) is int and 0 < i < 1 << 63})):   # (what a row's id can be)
         out |= {x[0] for x in db.execute(f"SELECT id FROM events WHERE id IN ({','.join('?' * len(ch))})", ch)}
     return out
 
@@ -1401,7 +1402,7 @@ def _meta_changes(db, pid, delta, base=None):
     [(import id, path, key, new entry)]."""
     have, bases = collections.defaultdict(list), _bases(db, pid)
     for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=? ORDER BY id", (pid,)):
-        for path, items in preview._meta_lists(records._dec(r["meta"]) or {}).items():
+        for path, items in preview._meta_lists(records.meta_of(r["meta"])).items():
             for x in items:
                 if isinstance(x, dict) and isinstance(x.get("key"), str):
                     have[(path, x["key"])].append((r["id"], x))
@@ -1577,15 +1578,21 @@ def unapply(db, iid):
             d = records._dec(r["detail"])
             if not (isinstance(d, dict) and d.get("type") == "labday" and isinstance(d.get("ids"), list)):
                 continue
-            there = {x[0] for x in db.execute(f"SELECT id FROM events WHERE id IN ({','.join('?' * len(d['ids']))})", d["ids"])} if d["ids"] else set()
-            ids = [i for i in d["ids"] if i in there and i not in gone]
+            there = _there(db, d["ids"]) - gone
+            ids = [i for i in d["ids"] if type(i) is int and i in there]
             if ids == d["ids"]:
                 continue
             if ids:
                 db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
-                           (records._enc(_labday_body(db, records._dec(r["body"]), ids)), records._enc({**d, "ids": ids}), r["id"]))
+                           (records._enc(_labday_body(db, _body(r["body"]), ids)), records._enc({**d, "ids": ids}), r["id"]))
             else:
                 db.execute("DELETE FROM events WHERE id=?", (r["id"],))
+
+
+def _body(text):
+    """A stored event's body as it is, {} where it can't be read."""
+    b = records.dec_or_none(text)
+    return b if isinstance(b, dict) else {}
 
 
 def _listing(db, iid, ids):
@@ -1595,7 +1602,7 @@ def _listing(db, iid, ids):
         return []
     days = set()
     for ch in records._chunks(sorted(ids)):
-        days |= {str((records._dec(x["body"]) or {}).get("t") or "")[:10]
+        days |= {str(_body(x["body"]).get("t") or "")[:10]
                  for x in db.execute(f"SELECT body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch)}
     return [x for x in _lab_days_listing(db, r["profile_id"], days) if x["import_id"] != iid and set(x["detail"].get("ids") or []) & ids]
 
@@ -1603,17 +1610,22 @@ def _listing(db, iid, ids):
 def _hand_over(db, iid):
     """(#899) Undoing import iid: a lab day of its own that lists another import's labitems (a later pull joined it, a
     first pull's joined it, #910, or Put back made it again for the lab events it brought back, #914) goes to the
-    latest import whose labitems it lists, holding only those, so they keep their lab day when iid's records go."""
+    latest import whose labitems it lists, holding only those, so they keep their lab day when iid's records go. Only
+    events of the import's own profile are asked about."""
     for r in db.execute("SELECT id, body, detail FROM events WHERE import_id=? AND detail IS NOT NULL", (iid,)).fetchall():
-        d = records._dec(r["detail"])
-        if not (isinstance(d, dict) and d.get("type") == "labday" and d.get("ids")):
+        d = records.dec_or_none(r["detail"])
+        if not (isinstance(d, dict) and d.get("type") == "labday" and isinstance(d.get("ids"), list)):
             continue
-        q = f"SELECT id, import_id FROM events WHERE import_id != ? AND id IN ({','.join('?' * len(d['ids']))})"
-        theirs = db.execute(q, (iid, *d["ids"])).fetchall()
+        listed, theirs = [i for i in dict.fromkeys(x for x in d["ids"] if type(x) is int) if 0 < i < 1 << 63], {}
+        for ch in records._chunks(listed):
+            theirs.update(tuple(x) for x in db.execute(f"""SELECT id, import_id FROM events WHERE import_id != ?
+                AND profile_id=(SELECT profile_id FROM imports WHERE id=?) AND id IN ({','.join('?' * len(ch))})""", (iid, iid, *ch)))
         if theirs:
-            ids = [i for i in d["ids"] if i in {x["id"] for x in theirs}]
+            ids = [i for i in listed if i in theirs]
+            body = _body(r["body"]) or {"t": _body(db.execute("SELECT body FROM events WHERE id=?", ids[:1]).fetchone()[0]).get("t"),
+                                        "k": "lab", "title": common.lab_day_title(0)}   # (one that can't be read, said anew)
             db.execute("UPDATE events SET import_id=?, body=?, detail=? WHERE id=?",
-                       (max(x["import_id"] for x in theirs), records._enc(_labday_body(db, records._dec(r["body"]), ids)),
+                       (max(theirs.values()), records._enc(_labday_body(db, body, ids)),
                         records._enc({**d, "ids": ids}), r["id"]))
 
 
@@ -1641,6 +1653,7 @@ def _unapply(db, iid):
                     db.execute("UPDATE events SET cost=? WHERE id=?",
                                (None if prev["cost"] is None else records._enc(prev["cost"]), r["event_id"]))
                 for rid, body in prev.get("results") or []:   # results it updated in place (#869)
+                    edits.follow_result(db, rid, body)
                     db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
                 if prev.get("moved"):   # (#960) what its rename of a medication took along, back where it was
                     medications.back(db, db.execute("SELECT profile_id FROM imports WHERE id=?", (iid,)).fetchone()[0], prev["moved"])
@@ -1689,6 +1702,7 @@ def _unapply_out(db, iid):
                 row["body"] = records._enc(prev["body"])
                 row["detail"] = None if prev.get("detail") is None else records._enc(prev["detail"])
                 for rid, body in prev.get("results") or []:
+                    edits.follow_result(db, rid, body)
                     db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
                     for sid, s in series.items():
                         if rid in (s.get("rids") or []):
@@ -1754,6 +1768,7 @@ def _rows_back(db, r, prev):
             theirs.setdefault(rid, xid)
     for rid, body in mine_res.items():
         if rid not in theirs:
+            edits.follow_result(db, rid, body)
             db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
     for xid, p in laters:   # what each later one says was there before: as this one found it, where it saw this one's
         d = p.get("detail")
@@ -1831,7 +1846,7 @@ def _put_back(db, iid):
         r = db.execute("SELECT body, detail FROM events WHERE id=?", (ld_id,)).fetchone()
         was = snap["detail"].get("ids") or []
         if r:
-            now = (records._dec(r["detail"]) or {}).get("ids") or []
+            now = (records.detail_of(r["detail"]) or {}).get("ids") or []
             want = set(now) | set(eids)
             listed[ld_id] = ([i for i in was if i in want] + [i for i in now if i not in was] + [i for i in eids if i not in was and i not in now]), None
             continue
@@ -1844,7 +1859,7 @@ def _put_back(db, iid):
         days.add(ld_id)
     for ld_id in days - set(listed):
         r = db.execute("SELECT body, detail FROM events WHERE id=?", (ld_id,)).fetchone()
-        listed[ld_id] = ((records._dec(r["detail"]) or {}).get("ids") or [], None)
+        listed[ld_id] = ((records.detail_of(r["detail"]) or {}).get("ids") or [], None)
     for ld_id, (ids, body) in listed.items():
         r = db.execute("SELECT body, detail FROM events WHERE id=?", (ld_id,)).fetchone()
         ids = [i for i in ids if i in _there(db, ids) and i != ld_id]
@@ -1960,7 +1975,7 @@ def _one_day(db, pid, iid, days):
             continue
         to = other[-1]
         ids = [i for i in to["detail"].get("ids") or []]
-        ids += [i for i in (records._dec(r["detail"]) or {}).get("ids") or [] if i not in ids]
+        ids += [i for i in (records.detail_of(r["detail"]) or {}).get("ids") or [] if i not in ids]
         ids = [i for i in ids if i in _there(db, ids)]
         db.execute("DELETE FROM events WHERE id=?", (ld_id,))
         db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
@@ -2181,6 +2196,7 @@ def fetch_anyway(db, who, pid, cid, sid, ip=None):
             activity.log(db, "connect", who, pid, {"source": c["source"], "change": "fetch", "title": d.get("title"),
                                                    "size": len(body), "import": iid}, ip)
             records._bump(db, pid)
+            notify.imported(db, pid, iid)   # (#1670) an attachment fetched: new records for the others who want them
     except BaseException:
         with contextlib.suppress(uploads.UploadError):
             uploads.discard(db, pid, up)

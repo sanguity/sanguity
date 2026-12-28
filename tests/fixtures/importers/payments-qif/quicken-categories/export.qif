@@ -1,0 +1,165 @@
+!Type:Class
+NFamily
+DFICTIONAL household
+^
+!Type:Cat
+NDining
+E
+^
+NGroceries
+E
+^
+NHousing
+E
+^
+NHousing:Rent
+E
+^
+NMedical
+E
+^
+NMedical:Dental
+E
+^
+NMedical:Doctor
+E
+^
+NMedical:Pharmacy
+E
+^
+NMedical:Vision
+E
+^
+NSalary
+I
+^
+!Option:AutoSwitch
+!Account
+NEveryday Checking
+TBank
+^
+NRewards Visa
+TCCard
+^
+NBrokerage
+TInvst
+^
+!Clear:AutoSwitch
+!Account
+NEveryday Checking
+TBank
+DFICTIONAL checking
+^
+!Type:Bank 
+D1/ 1'26
+U0.00
+T0.00
+CX
+POpening Balance
+L[Everyday Checking]
+^
+D1/ 2'26
+U-1,450.00
+T-1,450.00
+CX
+PMAPLE COURT RENTALS (FICTIONAL)
+MJanuary rent
+LHousing:Rent
+^
+D1/ 6'26
+U-40.00
+T-40.00
+C*
+PLAKESIDE CLINIC (FICTIONAL)
+MCopay
+LMedical:Doctor/Family
+^
+D1/ 8'26
+U-57.60
+T-57.60
+PHARBOR MARKET (FICTIONAL)
+LGroceries
+SGroceries
+EWeekly shop
+$-45.10
+SMedical:Pharmacy
+EPrescription
+$-12.50
+^
+D1/ 9'26
+U-95.00
+T-95.00
+N1042
+PNORTHFIELD DENTAL (FICTIONAL)
+A12 Harbor Road (fictional)
+ASpringfield, ZZ 00000
+LMedical:Dental
+^
+D1/15'26
+U2,300.00
+T2,300.00
+PEXAMPLE EMPLOYER (FICTIONAL)
+MPayroll
+LSalary
+^
+D1/20'26
+U15.00
+T15.00
+PLAKESIDE CLINIC (FICTIONAL)
+MRefund of overpayment
+LMedical:Doctor
+^
+D1/22'26
+U-23.75
+T-23.75
+PCAFÉ ROSÉ (FICTIONAL)
+MLunch
+LDining
+^
+D1/24'26
+U-60.00
+T-60.00
+PCASH WITHDRAWAL
+^
+D1/28'26
+U-300.00
+T-300.00
+PPAYMENT TO CARD
+L[Rewards Visa]
+^
+!Account
+NRewards Visa
+TCCard
+^
+!Type:CCard
+D1/13'26
+U-18.40
+T-18.40
+PSUNRISE OPTICAL (FICTIONAL)
+MContact lenses
+LMedical:Vision
+^
+D1/17'26
+U-36.20
+T-36.20
+PCORNER PHARMACY (FICTIONAL)
+LMedical:Pharmacy
+^
+D1/28'26
+U300.00
+T300.00
+PPAYMENT - THANK YOU
+L[Everyday Checking]
+^
+!Account
+NBrokerage
+TInvst
+^
+!Type:Invst
+D1/ 5'26
+NBuy
+YEXAMPLE INDEX FUND (FICTIONAL)
+I25.00
+Q4
+T100.00
+^

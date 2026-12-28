@@ -26,7 +26,7 @@ activity log ("directory.update").
 """
 import json, logging, os, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
 
-from .. import activity, config, db as dbm, net, outside, settings
+from .. import activity, config, db as dbm, net, outside, settings, updater
 from . import build, local_path
 
 log = logging.getLogger("sanguity.directory")
@@ -70,28 +70,40 @@ def stop(timeout=5):
     _thread = None
 
 
+FROZEN_WAIT = 10   # (#1598) seconds between looks while an admin's request waits out an update's freeze
+
+
 def _loop():
     while not _stop.is_set():
         try:
-            with _lock:
-                asked = _queue.pop(0) if _queue else None
-            if asked:
-                run("manual", *asked)
-            else:
-                db = dbm.connect()
-                try:
-                    due = due_at(db)
-                finally:
-                    db.close()
-                if due is not None and due <= time.time():
-                    run("weekly")
+            _turn()
         except Exception:
             log.exception("provider directory")
             with _lock:
                 _now.clear()
         if not _queue:
             _wake.wait(TICK)
+        elif updater.frozen() is not None:   # an admin's request, kept for after the freeze
+            _wake.wait(FROZEN_WAIT)
         _wake.clear()
+
+
+@updater.pauses("the provider directory's lists")
+def _turn():
+    """(F7, #1598) One turn: an admin's request, else the weekly update when it's due; neither while an update's freeze
+    is on (a request stays queued)."""
+    with _lock:
+        asked = _queue.pop(0) if _queue else None
+    if asked:
+        run("manual", *asked)
+    else:
+        db = dbm.connect()
+        try:
+            due = due_at(db)
+        finally:
+            db.close()
+        if due is not None and due <= time.time():
+            run("weekly")
 
 
 # ---------------------------------------------------------------- the schedule

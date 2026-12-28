@@ -10,7 +10,7 @@ a share link; in an export and the visit summary only when ticked. All data here
 
   python3 tests/test_cycle.py
 """
-import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, sqlite3, sys, tarfile, tempfile, threading, unittest, urllib.request, zipfile
+import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, unittest, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-cycle-test-")
@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, cycle, cycle_tracking, db as dbm, export, main, profiles as prof, records, settings, share_links  # noqa: E402
+from server import accounts, crypto, cycle, cycle_tracking, db as dbm, export, main, profiles as prof, records, settings, share_links, whats_new  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -197,6 +197,86 @@ class Records(unittest.TestCase):
         cycle.from_hae(self.con.cursor(), {"name": "menstrual_flow", "data": rows}, rx.hae_when)
         self.assertEqual([(s["from"], s["to"]) for s in cycle.view(cycle.records(self.con))["spans"]],
                          [("2026-02-01", "2026-02-02"), ("2026-02-03", "2026-02-03")])
+
+    def test_a_day_logged_in_two_apps_keeps_its_flow(self):
+        flow = lambda day, v, app="Apple Health", src="A", **k: {"kind": "flow", "day": day, "value": v, "app": app, "source": src, **k}
+        says = lambda *rs: [s["flow"] for s in cycle.view(list(rs))["spans"]]
+        for a, b in (("Apple Health", "Apple Health"), ("Health Connect", "Apple Health"), ("Apple Health", "Health Connect")):
+            for x, y in (("none", "medium"), ("medium", "none")):   # "none" in one app takes no flow recorded in another away
+                self.assertEqual(says(flow("2026-12-01", x, a, "Alpha"), flow("2026-12-01", y, b, "Beta")), [[["2026-12-01", "medium"]]], (a, b, x, y))
+        for x, y in (("light", "heavy"), ("heavy", "light")):   # two sources in one app: the heaviest
+            self.assertEqual(says(flow("2026-12-01", x), flow("2026-12-01", y, src="B")), [[["2026-12-01", "heavy"]]])
+        self.assertEqual(says(flow("2026-12-01", "medium"), flow("2026-12-02", "light", detail="start"), flow("2026-12-02", "heavy", src="B")),
+                         [[["2026-12-01", "medium"]], [["2026-12-02", "heavy"]]], "a cycle's start marked by either still starts a run")
+        self.assertEqual(says(flow("2026-12-01", "none"), flow("2026-12-01", "none", src="B")), [])
+
+    def test_a_flow_corrected_in_its_app_stays_corrected(self):
+        flow = lambda v, **k: {"kind": "flow", "day": "2026-12-01", "value": v, "app": "Apple Health", "source": "Health", **k}
+        says = lambda *rs: [s["flow"] for s in cycle.view(list(rs))["spans"]]   # (the receiver's records come before an uploaded export's)
+        self.assertEqual(says(flow("light"), flow("heavy")), [[["2026-12-01", "light"]]])
+        self.assertEqual(says(flow("none"), flow("medium")), [])
+        self.assertEqual(says(flow("light"), flow("heavy"), flow("none", source="B")), [[["2026-12-01", "light"]]])
+        self.assertEqual(says(flow("heavy"), flow("light", detail="start")), [[["2026-12-01", "light"]]], "the row marked as the start, as before")
+
+    def test_one_period_logged_in_two_apps_says_each_ones_dates(self):
+        period = lambda a, b, src, app="Health Connect": {"kind": "period", "day": f"2026-12-{a:02}", "end": f"2026-12-{b:02}", "app": app, "source": src}
+        spans = lambda *rs: cycle.view(list(rs))["spans"]
+        days = lambda *rs: [(int(s["from"][8:]), int(s["to"][8:])) for s in spans(*rs)]
+        flow = {"kind": "flow", "day": "2026-12-06", "value": "light", "app": "Health Connect", "source": "Clue"}
+        one, = spans(period(1, 5, "Flo"), period(2, 6, "Clue"), flow)
+        self.assertEqual((one["from"], one["to"], one["flow"]), ("2026-12-01", "2026-12-05", [["2026-12-06", "light"]]), "dates one of them logged")
+        self.assertEqual([(p["from"], p["to"], p["source"]) for p in one["periods"]], [("2026-12-01", "2026-12-05", "Flo"), ("2026-12-02", "2026-12-06", "Clue")])
+        self.assertEqual(cycle.words(one), ("Period, with different dates in each app",
+            "Logged as a period from 2026-12-01 to 2026-12-05 in Health Connect (Flo) and from 2026-12-02 to 2026-12-06 in Health Connect (Clue) · flow light"))
+        self.assertIn("from Dec 1 to Dec 5 in", cycle.words(one, lambda d: f"Dec {int(d[8:])}")[1])
+        self.assertIn(" and on 2026-12-03 in Health Connect (Clue)", cycle.words(*spans(period(1, 5, "Flo"), period(3, 3, "Clue")))[1])
+        # the visit summary: each app's dates in its own format, and there while either's last day is in its range
+        from unittest import mock
+        from server import summary
+        st = {"on": True, "deletion": None, "marks": [], "spans": [{**one, **dict(zip(("title", "text"), cycle.words(one)))}]}
+        with mock.patch.object(cycle_tracking, "status", return_value=st), summary.dated({"date_format": "dmy"}):   # weakened: the spans worked out above, given here instead of a database
+            row, = cycle_tracking.summary_rows(None, 1, {}, "2026-12-05", "2026-12-20")
+            self.assertEqual(cycle_tracking.summary_rows(None, 1, {}, "2026-12-06", "2026-12-20"), [])
+            sent = cycle_tracking.for_export(None, 1)["spans"][0]
+        self.assertEqual((row["title"], row["text"]), ("Period, with different dates in each app",
+            "Logged as a period from 1 Dec 2026 to 5 Dec 2026 in Health Connect (Flo) and from 2 Dec 2026 to 6 Dec 2026 in Health Connect (Clue) · flow light"))
+        self.assertIn("from 2026-12-02 to 2026-12-06 in Health Connect (Clue)", sent["text"])
+        self.assertEqual(len(sent["periods"]), 2)
+        same, = spans(period(1, 5, "Flo"), period(1, 5, "Clue"))
+        self.assertEqual((cycle.words(same)[0], "periods" in same), ("Period, 5 days", False), "the same dates: one, as logged")
+        self.assertEqual(len(spans(period(1, 5, "Flo"), period(1, 6, "Clue", "Apple Health"))), 1)
+        for apart in ([(1, 5, "Flo"), (5, 9, "Clue")],                          # one day in common
+                      [(1, 28, "Flo"), (1, 5, "Clue"), (27, 31, "Clue")],       # one left open over two of the other's
+                      [(1, 5, "Flo"), (3, 8, "Flo")], [(1, 5, "Flo"), (6, 8, "Clue")], [(1, 5, None), (2, 6, None)]):
+            got = spans(*(period(*x) for x in apart))
+            self.assertEqual([(int(s["from"][8:]), int(s["to"][8:])) for s in got], sorted((a, b) for a, b, _ in apart), "each as logged")
+            self.assertEqual([cycle.words(s)[0] for s in got], [f"Period, {b - a + 1} days" for a, b in sorted((a, b) for a, b, _ in apart)])
+        self.assertEqual(days(period(1, 5, "A"), period(4, 8, "B"), period(7, 11, "C")), [(1, 5), (4, 8), (7, 11)], "a chain isn't one")
+
+    def test_the_page_says_each_apps_dates(self):
+        from tests.pagejs import DOM_PAGE, page_js
+        P = lambda a, b, src: {"from": a, "to": b, "app": "Health Connect", "source": src}
+        one = {"from": "2026-12-01", "to": "2026-12-05", "logged": True, "app": "Health Connect", "flow": [],
+               "periods": [P("2026-12-01", "2026-12-05", "Flo"), P("2026-12-02", "2026-12-06", "Clue")]}
+        title, text = cycle.words(one)
+        said = lambda s: page_js(f"""(async () => {{ useDates('UTC', 'dmy'); await cycleLoad(); openCycle(CYCLE[0]);
+            return [CYCLE[0].sub, HEAD, BODY.textContent, isoDay(CYCLE[0].te)]; }})()""", ["util.js", "dates.js", "util-app.js", "cycle.js"], DOM_PAGE + f"""
+            var PROFILE = {{id: 1, role: 'owner'}}, EV = [], byId = new Map(), LEGEND_HAS = {{}}, state = {{}}, OFFLINE = {{on: false}}, HEAD, BODY = new N('div'), missed = () => {{}},
+              cycleId = () => 1, drawerHeld = () => false, drawerHead = (k, t, sub) => {{ HEAD = [t, sub]; return BODY; }}, drawerFacts = rows => el('p', {{}}, rows.filter(r => r[1]).map(r => r.join(': ') + '; ').join('')),
+              showDrawer = () => {{}}, renderTimeline = () => {{}},
+              fetch = async () => ({{ok: true, status: 200, clone() {{ return this; }}, json: async () => ({{on: true, spans: [{json.dumps(s)}], marks: []}})}});""")
+        sub, head, body, end = said({**one, "title": title, "text": text})
+        self.assertEqual(sub, "Logged as a period from 1 Dec 2026 to 5 Dec 2026 in Health Connect (Flo) and from 2 Dec 2026 to 6 Dec 2026 in Health Connect (Clue)")
+        self.assertEqual(head, ["Period, with different dates in each app", "Cycle tracking"])
+        self.assertIn("Health Connect (Flo): 1 Dec 2026 – 5 Dec 2026; Health Connect (Clue): 2 Dec 2026 – 6 Dec 2026", body)
+        self.assertNotIn("As the phone app recorded it", body)
+        self.assertNotIn("logged as one", body)
+        self.assertEqual(end, "2026-12-06", "drawn to the last day either logged")
+        plain = {**one, "title": "Period, 5 days", "text": "Logged as a period in Health Connect"}
+        del plain["periods"]
+        _, head, body, _ = said(plain)
+        self.assertEqual(head[1], "Cycle tracking · 1 Dec 2026 – 5 Dec 2026")
+        self.assertIn("As the phone app recorded it", body)
 
     def test_strip(self):
         p = ldc(deleted_records=[{"type": "menstruation_flow", "uuid": "x"}, {"type": "sleep", "uuid": "y"}])
@@ -639,6 +719,8 @@ class App(unittest.TestCase):
         try:
             pid = prof.create_profile(db, "Jo (fictional)", owner_id=self.uid["robin"])
             db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uid["lee"], pid))
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["kim"], pid))
+            whats_new.start(db, self.uid["lee"], pid); whats_new.start(db, self.uid["kim"], pid)
         finally:
             db.close()
         flow = ('<Record type="HKCategoryTypeIdentifierMenstrualFlow" sourceName="Test Phone" startDate="{0} 00:00:00 -0500" '
@@ -654,6 +736,8 @@ class App(unittest.TestCase):
         entry = self.c["lee"].get(f"/api/profiles/{pid}/imports").json()["imports"][0]
         self.assertEqual((entry["id"], entry["can_undo"]), (done["import_id"], True))
         self.assertNotIn("cycle", json.dumps(entry["counts"]))
+        news = lambda who: [i["id"] for i in self.c[who].get(f"/api/profiles/{pid}/news").json()["imports"]]   # noqa: E731
+        self.assertEqual((news("lee"), news("kim")), ([done["import_id"]], []), "(#1670) What's new never tells a viewer of it")
         # waiting when tracking is turned off, or everything is deleted: nothing is left in it, so it's cancelled as
         # Cancel would (#539), its upload removed, and nothing is left waiting
         from server import uploads
@@ -870,8 +954,13 @@ class App(unittest.TestCase):
             f.write(outs[0])
         with open(os.path.join(d, "whole.xml"), "wb") as f:
             f.write(src)
-        self.assertEqual(apple_health.parse({"export.xml": os.path.join(d, "export.xml")}, cycle=True)["data"]["watch"],
-                         apple_health.parse({"export.xml": os.path.join(d, "whole.xml")})["data"]["watch"])
+        def watch(name, **how):   # its watch data, but for when it was read (updated): that, checked to be now
+            t0 = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+            got = apple_health.parse({"export.xml": os.path.join(d, name)}, **how)["data"]["watch"]
+            at = datetime.datetime.fromisoformat(got.pop("updated"))
+            self.assertTrue(t0 <= at <= datetime.datetime.now(datetime.timezone.utc), (t0, at))
+            return got
+        self.assertEqual(watch("export.xml", cycle=True), watch("whole.xml"))
         # everything deleted while on, then turned on again with a new upload and turned off: each written again
         self.assertEqual(c.post(f"{url}/delete", headers=H).status_code, 200)
         self.assertEqual(stored(on_up)["apple_health_export/export.xml"], outs[0])
@@ -2199,6 +2288,241 @@ class Receiver(unittest.TestCase):
         store.cycle_purge("token-a")
         rx.reprocess()
         self.assertEqual(rx.Store("").meta("cycle_purged"), "token-a", "a rebuild doesn't delete again what came after")
+
+
+OTHER = "some_other_sender"   # (#1966) another sender of the Life Dashboard Protocol (#1701, R4), with a source of its own
+
+
+def sent(source, seq=1, **extra):
+    """ldc() as another sender sends it (None: without a source, as the Android app's)."""
+    p = ldc(seq=seq, **extra)
+    if source is None:
+        p.pop("source")
+    else:
+        p["source"] = source
+    return p
+
+
+def flow_on(source, day, flow, src, seq=1, uuid=None):
+    """A Life Dashboard Protocol upload holding one day's flow."""
+    return {"source": source, "timezone": TZ, "sequence": seq, "timestamp": "2026-03-20T12:00:00Z",
+            "menstruation_flow": [{"uuid": uuid or f"flow-{source}-{day}", "time": utc(day), "flow": flow, "source": src}]}
+
+
+class ReceiverAnotherSender(unittest.TestCase):   # (after App, whose start makes the key, as Receiver)
+    """(#1966) Cycle records from another Life Dashboard Protocol sender show as that sender's, as #1943's vitals do,
+    "Another app: <source>", not as Health Connect's; an iPhone's as Apple Health's, as its vitals are; the Android app's
+    as before. The table keeps the sender (the app column: "hc" for the Android app's, as every one sent this way was
+    before, the iPhone's own key, else the cleaned source), and on a day two apps sent a record the same one is shown
+    as before: a Life Dashboard Protocol sender's over Health Auto Export's, else by its source."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="rx-", dir=TMP)
+        self.keys = os.path.join(self.dir, "keys.json")
+        self.old = rx.DATA, rx.KEYS_FILE
+        rx.DATA, rx.KEYS_FILE = self.dir, self.keys
+        self.addCleanup(self.restore)
+        rx._keys.update(sig=False, doc=None)
+        sealed_keys({"profiles": [], "cycle": ["", *map(str, range(1, 20))]})
+
+    def restore(self):
+        rx.DATA, rx.KEYS_FILE = self.old
+        rx._keys.update(sig=False, doc=None)
+
+    def ingest(self, p, store):
+        body = json.dumps(p).encode()
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+        return store
+
+    def keys_of(self, store):
+        return {a for (a,) in store.db.execute("SELECT DISTINCT app FROM cycle")}
+
+    def test_its_records_are_its_own(self):
+        store = self.ingest(sent(OTHER), rx.Store(""))
+        recs = cycle.records(store.db)
+        self.assertEqual({r["app"] for r in recs}, {f"Another app: {OTHER}"})
+        self.assertEqual(self.keys_of(store), {OTHER})
+        v = cycle.view(recs)
+        self.assertEqual({s["app"] for s in v["spans"]} | {m["app"] for m in v["marks"]}, {f"Another app: {OTHER}"})
+        self.assertEqual(cycle.words(v["spans"][0]), ("Period, 5 days", f"Logged as a period in Another app: {OTHER} · flow light, medium, heavy"))
+        android = self.ingest(sent("health_connect"), rx.Store("1"))
+        theirs = cycle.records(android.db)
+        drop = lambda rs: [{k: x for k, x in r.items() if k not in ("app", "via")} for r in rs]
+        self.assertEqual(drop(recs), drop(theirs), "the records themselves, as the Android app's")
+        self.assertEqual(cycle.app_name(OTHER), rx.app_name(OTHER), "the vitals' words (#1943)")
+
+    def test_the_phones_labels(self):
+        stores = {}
+        for slot, source, key, name in (("2", "health_connect", "hc", "Health Connect"), ("3", None, "hc", "Health Connect"),
+                                        ("4", rx.IOS, rx.IOS, "Apple Health")):
+            store = stores[slot] = self.ingest(sent(source), rx.Store(slot))
+            self.assertEqual(self.keys_of(store), {key}, source)
+            recs = cycle.records(store.db)
+            self.assertEqual({r["app"] for r in recs}, {name}, source)
+            self.assertEqual(cycle.words(cycle.view(recs)["spans"][0])[1], f"Logged as a period in {name} · flow light, medium, heavy", source)
+        android = cycle.records(stores["2"].db)   # the Android app's records exactly as before
+        self.assertIn({"kind": "period", "day": "2026-03-02", "end": "2026-03-06", "app": "Health Connect", "source": "Fictional Cycle App"}, android)
+        self.assertIn({"kind": "spotting", "day": "2026-03-19", "app": "Health Connect", "source": "Fictional Cycle App"}, android)
+        apple = self.ingest(hae(), rx.Store("5"))
+        self.assertEqual((self.keys_of(apple), {r["app"] for r in cycle.records(apple.db)}), ({"hae"}, {"Apple Health"}))
+        self.assertEqual(cycle.IPHONE, rx.IOS)
+
+    def test_its_source_is_cleaned_and_never_one_of_the_tables_own_keys(self):
+        for source, want in (("‮band‬ fictional", "band fictional"), ("x" * 500, "x" * rx.SENDER_MAX), (7, ""), ("", ""),
+                             ("hc", ""), ("hae", ""), (" hc ", ""), ("health_auto_export", ""), ("health​kit_ios", ""),
+                             (" health_connect ", "")):
+            store = rx.Store("6")
+            store.db.execute("DELETE FROM cycle")
+            store.db.execute("DELETE FROM processed")
+            self.ingest(flow_on(source, "2026-03-04", 2, "Fictional Cycle App"), store)
+            self.assertEqual(self.keys_of(store), {want}, repr(source))
+            self.assertEqual([r["app"] for r in cycle.records(store.db)], [f"Another app: {want}" if want else "Another app"], repr(source))
+
+    def test_a_day_health_auto_export_sent_too_is_still_its(self):
+        """As test_view_describes_what_was_recorded: Apple Health's flow (Health Auto Export's) on a day the Life
+        Dashboard Protocol sender sent its own, and the same spotting, are shown as that sender's."""
+        both = {"name": "menstrual_flow", "data": [{"date": "2026-03-04 00:00:00 -0600", "value": "Light", "source": "Fictional Phone"}]}
+        spot = {"name": "intermenstrual_bleeding", "data": [{"date": "2026-03-19 09:00:00 -0600", "source": "A Fictional Phone"}]}
+        for slot, source, name in (("7", OTHER, f"Another app: {OTHER}"), ("8", rx.IOS, "Apple Health"), ("9", "health_connect", "Health Connect")):
+            store = self.ingest({"data": {"metrics": [both, spot]}}, rx.Store(slot))
+            self.ingest(sent(source), store)
+            v = cycle.view(cycle.records(store.db))
+            march = next(s for s in v["spans"] if s["from"] == "2026-03-02")
+            self.assertEqual(march["flow"], [[d, {1: "light", 2: "medium", 3: "heavy"}[f]] for d, f in FLOWS], source)
+            self.assertEqual(march["app"], name, source)
+            self.assertEqual([(m["app"], m.get("source")) for m in v["marks"] if m["kind"] == "spotting"], [(name, "Fictional Cycle App")], source)
+
+    def test_a_day_two_senders_sent_is_shown_by_its_source_as_before(self):
+        """The Android app's and an iPhone's (or another sender's) flow on one day: whichever's source sorts first, as
+        when both were kept as Health Connect's."""
+        for slot, first in (("10", rx.IOS), ("11", OTHER)):
+            store = self.ingest(flow_on("health_connect", "2026-03-04", 3, "B Fictional App"), rx.Store(slot))
+            self.ingest(flow_on(first, "2026-03-04", 1, "A Fictional App", seq=2), store)
+            span, = cycle.view(cycle.records(store.db))["spans"]
+            self.assertEqual((span["flow"], span["source"]), ([["2026-03-04", "light"]], "A Fictional App"), first)
+            self.assertEqual(span["app"], cycle.app_name(first))
+        for slot, second in (("12", rx.IOS), ("13", OTHER)):
+            store = self.ingest(flow_on("health_connect", "2026-03-04", 3, "A Fictional App"), rx.Store(slot))
+            self.ingest(flow_on(second, "2026-03-04", 1, "B Fictional App", seq=2), store)
+            span, = cycle.view(cycle.records(store.db))["spans"]
+            self.assertEqual((span["flow"], span["app"]), ([["2026-03-04", "heavy"]], "Health Connect"), second)
+
+    def test_a_run_from_two_apps_names_both(self):
+        store = self.ingest(flow_on("health_connect", "2026-03-02", 2, "Fictional Cycle App"), rx.Store("14"))
+        self.ingest(flow_on(OTHER, "2026-03-03", 2, "Fictional Cycle App", seq=2), store)
+        span, = cycle.view(cycle.records(store.db))["spans"]
+        self.assertEqual(span["app"], f"Health Connect and Another app: {OTHER}")
+        self.assertEqual(cycle.words(span)[1], f"From Health Connect and Another app: {OTHER} · flow medium")
+        self.ingest({"data": {"metrics": [{"name": "menstrual_flow", "data": [{"date": "2026-03-01 00:00:00 -0600", "value": "Light",
+                                                                                "source": "Fictional Phone"}]}]}}, store)
+        span, = cycle.view(cycle.records(store.db))["spans"]
+        self.assertEqual(span["app"], f"Health Connect, Apple Health and Another app: {OTHER}")
+        both = self.ingest(flow_on("health_connect", "2026-03-02", 2, "Fictional Cycle App"), rx.Store("15"))
+        self.ingest({"data": {"metrics": [{"name": "menstrual_flow", "data": [{"date": "2026-03-01 00:00:00 -0600", "value": "Light",
+                                                                               "source": "Fictional Phone"}]}]}}, both)
+        span, = cycle.view(cycle.records(both.db))["spans"]
+        self.assertEqual(span["app"], "Health Connect and Apple Health", "as before")
+
+    def test_deleted_by_it(self):
+        store = self.ingest(sent(OTHER), rx.Store("16"))
+        self.ingest({"source": OTHER, "timezone": TZ, "sequence": 2,
+                     "deleted_records": [{"type": "ovulation_test", "uuid": "hc-ovu-1"}]}, store)
+        self.assertNotIn("ovulation", [r["kind"] for r in cycle.records(store.db)])
+        self.assertIn("mucus", [r["kind"] for r in cycle.records(store.db)])
+
+    # ---- a database from before (#1966): the iPhone's records in it are "hc", the Android app's
+    def upload(self, p, store):
+        body = json.dumps(p).encode()
+        rx.archive(body, store.slot)
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+
+    def from_before(self, store):
+        """The store as the receiver before #1966 left it, then the receiver's next start: (the store, its log)."""
+        store.db.execute("UPDATE cycle SET app='hc' WHERE app != 'hae'")
+        store.db.execute("DELETE FROM meta WHERE k='iphone_rows'")
+        store.save()
+        said, real = [], rx.log
+        rx.log = lambda *a: said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+        store = rx.Store(store.slot)
+        self.assertEqual(store.catch_up(), 1)
+        rx.log = real
+        return store, said
+
+    def test_an_iphones_records_from_before_become_its_own(self):
+        """So a record it sends again with its uuid (a flow corrected, a period made longer) replaces the one kept; the
+        Android app's of the same day aren't touched, and the log doesn't say there are any."""
+        period = lambda end, seq: {"source": rx.IOS, "timezone": TZ, "sequence": seq, "timestamp": "2026-03-20T12:00:00Z",
+                                   "menstruation_period": [{"uuid": "p1", "start_time": "2026-04-02T06:00:00Z", "end_time": end, "source": "App"}]}
+        store = rx.Store("17")
+        self.upload(flow_on("health_connect", "2026-03-04", 2, "App", uuid="android-1"), store)
+        android = store.db.execute("SELECT * FROM cycle").fetchall()
+        self.upload(flow_on(rx.IOS, "2026-03-05", 1, "App", seq=2, uuid="u1"), store)
+        self.upload(period("2026-04-04T06:00:00Z", 3), store)
+        store, said = self.from_before(store)
+        self.assertEqual(store.db.execute("SELECT * FROM cycle WHERE app='hc'").fetchall(), android)
+        self.assertEqual({r["app"] for r in cycle.records(store.db) if r["day"] != "2026-03-04"}, {"Apple Health"})
+        self.assertEqual(len(said), 1)
+        for word in ("cycle", "flow", "period", "17"):   # (#1543) the log is plain
+            self.assertNotIn(word, said[0])
+        self.upload(flow_on(rx.IOS, "2026-03-05", 3, "App", seq=4, uuid="u1"), store)
+        self.upload(period("2026-04-07T06:00:00Z", 5), store)
+        spans = cycle.view(cycle.records(store.db))["spans"]
+        self.assertEqual([(s["from"], s["to"], s["flow"]) for s in spans],
+                         [("2026-03-04", "2026-03-05", [["2026-03-04", "medium"], ["2026-03-05", "heavy"]]), ("2026-04-02", "2026-04-07", [])])
+
+    def test_an_iphones_records_without_a_uuid_become_its_own_too(self):
+        """Each kind, kept by its time; the Android app's at the same times from a source of another name stay."""
+        def bare(source, src, seq, **extra):
+            p = sent(source, seq=seq, **extra)
+            for key in cycle.HC:
+                for r in p.get(key) or []:
+                    r.pop("uuid", None)
+                    r["source"] = src
+            return p
+        store = rx.Store("16")
+        self.upload(bare(rx.IOS, "A Fictional Phone", 1), store)
+        theirs = store.db.execute("SELECT kind, id, src, day, end_day, v, v2 FROM cycle ORDER BY kind, id").fetchall()
+        self.assertEqual({k for k, *_ in theirs}, set(cycle.HC.values()))
+        self.assertTrue(all("@" in r[1] for r in theirs), theirs)
+        store, _ = self.from_before(store)
+        self.assertEqual(self.keys_of(store), {rx.IOS})
+        self.assertEqual(store.db.execute("SELECT kind, id, src, day, end_day, v, v2 FROM cycle ORDER BY kind, id").fetchall(), theirs)
+        store = rx.Store("15")
+        self.upload(bare(rx.IOS, "A Fictional Phone", 1), store)
+        self.upload(bare("health_connect", "B Fictional App", 2), store)   # (kept by kind and time alone then: the later one's)
+        store.db.execute(f"DELETE FROM cycle WHERE app='{rx.IOS}'")
+        android = store.db.execute("SELECT * FROM cycle ORDER BY kind, id").fetchall()
+        store, _ = self.from_before(store)
+        self.assertEqual(store.db.execute("SELECT * FROM cycle ORDER BY kind, id").fetchall(), android)
+
+    def test_one_sent_again_replaces_it_when_its_first_upload_is_gone(self):
+        store = rx.Store("18")
+        self.upload(flow_on(rx.IOS, "2026-03-05", 1, "App", uuid="u1"), store)
+        self.upload(flow_on("health_connect", "2026-03-07", 1, "App", uuid="android-1"), store)
+        os.remove(rx.raw_files("18")[0][1])
+        store, _ = self.from_before(store)
+        self.assertEqual(self.keys_of(store), {"hc"}, "as it was")
+        self.ingest(flow_on(rx.IOS, "2026-03-05", 3, "App", seq=2, uuid="u1"), store)
+        self.ingest(flow_on(OTHER, "2026-03-07", 3, "App", seq=3, uuid="android-1"), store)   # passing on the Android phone's
+        self.assertEqual(store.db.execute("SELECT app, id, v FROM cycle ORDER BY app").fetchall(),
+                         [("hc", "android-1", "light"), (rx.IOS, "u1", "heavy"), (OTHER, "android-1", "heavy")])
+
+    def test_what_was_deleted_doesnt_come_back(self):
+        """Cycle tracking turned off and its records deleted, an archived upload that still holds them left by a stop
+        half-way: the start adds none, on or off."""
+        for on in ([], ["19"]):
+            store = rx.Store("19")
+            self.upload({**flow_on(rx.IOS, "2026-03-05", 1, "App", uuid="u1"),
+                         "blood_glucose": [{"uuid": "g1", "time": "2026-03-05T12:00:00Z", "milligrams_per_deciliter": 100, "source": "App"}]}, store)
+            store.db.execute("DELETE FROM cycle")
+            store.db.execute("UPDATE glucose SET app='hc'")
+            sealed_keys({"profiles": [], "cycle": on})
+            store, _ = self.from_before(store)
+            self.assertEqual(store.db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0, on)
+            self.assertEqual(store.db.execute("SELECT app FROM glucose").fetchall(), [(rx.IOS,)], on)
+            shutil.rmtree(rx.slot_dir("19"))
+            sealed_keys({"profiles": [], "cycle": ["19"]})
 
 
 class Upgrade(unittest.TestCase):

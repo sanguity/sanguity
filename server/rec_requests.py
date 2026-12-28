@@ -26,7 +26,7 @@ back.
 import json, re
 from datetime import date, timedelta
 
-from . import calendar, crypto, db as dbm, stale
+from . import calendar, clock, crypto, db as dbm, stale
 
 RULES = {"hipaa": ("US HIPAA", 30, 30), "gdpr": ("UK/EU GDPR", 1, 2), "other": ("Your own rule", None, None)}
 HOW = ("portal", "email", "fax", "post", "in person")
@@ -185,6 +185,15 @@ def listing(db, pid, raw=False):
     return [_shown(r, b, imports) for r, b in rows]
 
 
+def received_by(db, pid):
+    """{import id: how many requests linked to it are marked received}: what undoing that import leaves as it is"""
+    n = {}
+    for r, b in _rows(db, pid):
+        if r["import_id"] is not None and b["status"] == "received":
+            n[r["import_id"]] = n.get(r["import_id"], 0) + 1
+    return n
+
+
 def get(db, pid, rid):
     r = db.execute("SELECT body, created_by, created_name, changed_by FROM records_requests WHERE id=? AND profile_id=?", (rid, pid)).fetchone()
     return _whose(r, json.loads(crypto.dec(r["body"]))) if r else None
@@ -230,10 +239,11 @@ def link(db, pid, who, rid, import_id, zone=None):
 
 def remove(db, pid, rid):
     """-> what it was, or None"""
-    from . import records
+    from . import doccat, records
     was = get(db, pid, rid)
     if was is not None:
         db.execute("DELETE FROM records_requests WHERE id=? AND profile_id=?", (rid, pid))
+        doccat.drop_links(db, pid, ref={"type": "request", "id": rid})   # (documents 3b) its links to documents with it
         records._bump(db, pid)
     return was
 
@@ -249,7 +259,7 @@ def from_export(x):
         raise ValueError("it isn't an object")
     if not x.get("sent"):
         raise ValueError("it doesn't say when it was sent")
-    return check(x, date.today())
+    return check(x, clock.today())
 
 
 def _theirs(b, uid):

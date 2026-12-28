@@ -7,6 +7,7 @@ refuse the name its own page is open at. Fictional data only.
   python3 tests/test_host_check.py
 """
 import contextlib, io, json, os, shutil, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-host-check-test-")
@@ -131,6 +132,76 @@ class HostCheck(unittest.TestCase):
         e = self.c.post("/api/settings/install/host.publicOrigins/effects", json={"value": [PUBLIC, "http://nas.example.org:8730"]},
                         headers=page).json()
         self.assertIsNone(e["refused_host"])
+
+    def unreadable(self):
+        """(#1748) The saved public addresses' row, made not to read back (it takes write access to the database)."""
+        bad = '"not a list of addresses'
+        with contextlib.closing(dbm.connect()) as db, db:
+            where = "key = 'host.publicOrigins' AND profile_id IS NULL AND user_id IS NULL"
+            if db.execute(f"SELECT 1 FROM settings WHERE {where}").fetchone():
+                db.execute(f"UPDATE settings SET value = ? WHERE {where}", (bad,))
+            else:
+                db.execute("INSERT INTO settings (key, value, changed) VALUES ('host.publicOrigins', ?, 0)", (bad,))
+        settings.forget_saved()
+
+    def test_f_unreadable_row_keeps_the_addresses_last_read(self):
+        """(#1748) A row that doesn't read back read as none set, and the Host check was off: the addresses last read
+        stay in force, said once in the log."""
+        origins(PUBLIC)
+        self.assertEqual(self.me("rebind.example.net"), 400)   # (read once, as set)
+        self.unreadable()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            for host in UNLISTED:
+                self.assertEqual((host, self.login(host), self.me(host)), (host, 400, 400))
+            for host in LISTED + IPS + LOCAL:
+                self.assertEqual((host, self.login(host), self.me(host)), (host, "in", 200))
+            settings.forget_saved()
+            self.assertEqual(self.me("rebind.example.net"), 400)
+            self.assertEqual(list(config.setting("PUBLIC_ORIGINS")), [PUBLIC])
+            self.assertIsNone(self.c.get("/api/setup", headers={"Host": "localhost"}).json().get("origins_unread"))
+        said = [line for line in out.getvalue().splitlines() if "host.publicOrigins" in line]
+        self.assertEqual(len(said), 1, out.getvalue())
+        self.assertIn("last read", said[0])
+        self.assertNotIn("not a list of addresses", said[0])
+
+    def test_g_unreadable_row_with_none_read_refuses_other_names(self):
+        """(#1748) None read yet (none were set): names other than localhost, an IP address and this network's own are
+        refused until it's saved again, and the sign-in page says why."""
+        self.assertEqual(self.me("rebind.example.net"), 200)   # (read as none set)
+        self.unreadable()
+        with contextlib.redirect_stdout(io.StringIO()):
+            for host in UNLISTED + ("health.example.test",):
+                self.assertEqual((host, self.login(host), self.me(host)), (host, 400, 400))
+            for host in IPS + LOCAL:
+                self.assertEqual((host, self.login(host), self.me(host)), (host, "in", 200))
+            said = self.c.get("/api/setup", headers={"Host": "localhost"}).json().get("origins_unread")
+        self.assertIsInstance(said, str)
+        self.assertIn("public addresses", said)
+        self.assertIn("couldn't be read", said)
+        origins(PUBLIC)   # saved again: as set
+        self.assertEqual((self.me("health.example.test"), self.me("rebind.example.net")), (200, 400))
+        self.assertIsNone(self.c.get("/api/setup", headers={"Host": "localhost"}).json()["origins_unread"])
+        origins("")   # cleared (no row): any name, as before
+        self.assertEqual(self.me("rebind.example.net"), 200)
+
+    def test_h_settings_unreadable_with_none_read_refuses_other_names(self):
+        """(#1748's review) The saved settings not read at all (busy past the timeout, a corrupt database) and none read
+        before: their strictest are in force, with no public addresses, so names other than this server's own are
+        refused until they read, and the sign-in page says why."""
+        def fails(why=None):
+            (why if why is not None else []).append("OperationalError")
+        with (mock.patch.object(settings, "_read_saved", side_effect=fails),  # weakened: a read that fails, as a busy or corrupt database does
+              mock.patch.dict(settings._saved, {"good": None, "origins": None, "values": None}),
+              contextlib.redirect_stdout(io.StringIO())):
+            self.assertTrue(settings.saved_unreadable())
+            for host in UNLISTED:
+                self.assertEqual((host, self.me(host)), (host, 400))
+            for host in IPS + LOCAL:
+                self.assertEqual((host, self.me(host)), (host, 200))
+            self.assertIsInstance(self.c.get("/api/setup", headers={"Host": "localhost"}).json()["origins_unread"], str)
+        settings.forget_saved()
+        self.assertEqual(self.me("rebind.example.net"), 200)   # read again: none set
 
 
 if __name__ == "__main__":

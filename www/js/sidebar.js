@@ -20,7 +20,7 @@
    address naming one that isn't, true to put the group shown in the address instead; o.shown(g, was), after another
    group is shown; o.intro(g, q), after every change (g null while searching for q); o.found(g), the group's state in
    a sentence (#1311: "Two-factor sign-in is off."), shown under its title, over the line intro() writes: null till it's
-   known, else a string or a list of them, where {warn: words} is a warning, in --warn; o.label(g), the line above a part
+   known, else a string or a list of them, where {warn: words} is a warning, in --warn, and {href, text} a link; o.label(g), the line above a part
    a search finds; o.alias {old: group or part id}; o.later [[pattern, group id]], for parts drawn later; o.watch,
    elements whose children arriving redraw it, as hidden, data-dirty or data-role changing anywhere in main does; a
    group with rest: true holds their children no other group names.
@@ -32,7 +32,7 @@
    and Save for them all: "3 changes · Discard · Save". save and discard get the parts shown with changes (had: focus
    was in the bar); save gives back once it's done (or has said in msg what stopped it), each part's data-dirty saying
    what's left; one in a part being drawn again for another profile (inert, settings.js setShow) isn't counted: it's
-   left behind, not saved. A part with changes, shown or not, is asked about before the page is left (logOut() too, util.js) or
+   left behind, not saved. A part with changes, shown or not, is asked about before the page is left (logOut() too, util-app.js) or
    another profile is picked (profile(): the one shown, to put the picker back on if the answer is to stay; keeps(p):
    true for a part another profile doesn't draw again, Settings' Install's, #991). Plain script; all files share one
    scope. */
@@ -66,6 +66,7 @@ function sideNav(o) {
   // load or change (the change's own words say what it did)
   const state = el("p", {class: "set-found", id: pre + "Found", hidden: ""});
   let current = null, chosen = false, pending = false, drawn = null, shown = [], loneInfo = null, fromTop = false;
+  let acted = false;   // a click, key, wheel or touch since the address was last followed: again() leaves the view where it is
   const dirtyIn = ps => ps.filter(p => p.hasAttribute("data-dirty") && !p.closest("[inert]"));
   const bar = o.bar ? groupBar() : null;
 
@@ -126,6 +127,7 @@ function sideNav(o) {
         }
         if (!hit) continue;
         on.add(p);
+        for (const d of p.querySelectorAll(".gs-more")) if (!d.open && d.textContent.toLowerCase().includes(q)) d.open = true;   // what's found is in sight
         const label = o.label ? o.label(g) : g.title;   // the group's name, unless the part's own title says it
         if (p.querySelector(":scope > h2, :scope > .set-hd > h2")?.textContent !== label) p.prepend(el("p", {class: "set-in", text: label}));
       }
@@ -187,7 +189,8 @@ function sideNav(o) {
     if (state.dataset.says === key) return;
     state.dataset.says = key;
     state.replaceChildren(...parts.flatMap((w, i) => [i ? " " : "",
-      typeof w === "string" ? w : el("span", {class: "set-found-warn"}, icon("triangle-alert"), w.warn)]));
+      typeof w === "string" ? w : w.href ? el("a", {href: w.href, text: w.text})   // a link (All sources' "2 things are waiting for you.")
+        : el("span", {class: "set-found-warn"}, icon("triangle-alert"), w.warn)]));
     state.hidden = !parts.length;
   }
   function show(g, {push = false, scrollTo = null, by = false} = {}) {
@@ -208,6 +211,8 @@ function sideNav(o) {
     // on a phone the sidebar is a row that scrolls sideways: the group shown stays in sight
     const a = list.querySelector(`a[data-group="${g.id}"]`), at = a && a.getBoundingClientRect(), box = list.getBoundingClientRect();
     if (at && (at.left < box.left || at.right > box.right)) list.scrollLeft += at.left - box.left - 8;
+    const fold = scrollTo?.closest(".gs-more");
+    if (fold) fold.open = true;
     if (scrollTo && !scrollTo.hidden) scrollTo.scrollIntoView({block: "start"});
     else if (push) window.scrollTo({top: 0});
     if (g !== was && o.shown) o.shown(g, was);
@@ -221,7 +226,7 @@ function sideNav(o) {
   }
   /* #portals: a group; #sec-units or #import-12: the group of the part holding it, and it to scroll to */
   function fromHash() {
-    const h = decodeURIComponent(location.hash.slice(1));
+    const h = hashName();
     if (!h) return {};
     const g = byId(h);
     if (g) return {g};
@@ -303,7 +308,8 @@ function sideNav(o) {
     return {box, draw};
   }
   function start() {
-    main.prepend(nav);
+    const demo = document.getElementById("demoBanner");   // (demo mode) the banner stays first in <main>, whichever script gets there first
+    if (demo) demo.after(nav); else main.prepend(nav);
     if (bar) main.append(bar.box);
     main.classList.add("with-nav");
     ($("#intro") || nav).after(none);
@@ -315,8 +321,9 @@ function sideNav(o) {
     search.addEventListener("input", apply);
     aboutWire.after = refresh;   // a card's ⓘ made once it's drawn (util.js): moved beside the h1 if the card's alone
     // Back to the address with no # (#1384: the page kept the group it showed, Sources' Type records in): the first group
-    addEventListener("hashchange", () => { const r = fromHash(); if (r.g) show(r.g, {scrollTo: r.el, push: !r.el, by: true}); else if (!location.hash.slice(1)) show(null, {by: true}); });
+    addEventListener("hashchange", () => { acted = false; const r = fromHash(); if (r.g) show(r.g, {scrollTo: r.el, push: !r.el, by: true}); else if (!location.hash.slice(1)) show(null, {by: true}); });
     for (const p of pools) new MutationObserver(refresh).observe(p, {childList: true});
+    for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(t, () => { acted = true; }, {capture: true, passive: true});
     // a part shown, hidden or changed: only a real change (a hidden set again to what it was is a record too)
     new MutationObserver(rs => { if (rs.some(r => r.oldValue !== r.target.getAttribute(r.attributeName))) refresh(); })
       .observe(main, {attributes: true, attributeOldValue: true, subtree: true, attributeFilter: ["hidden", "data-dirty", "data-role", "inert"]});
@@ -324,8 +331,10 @@ function sideNav(o) {
   }
   return SG_SIDE = {nav, start, show, follow, refresh, partsOf, found: sayState, current: () => current,
     // once the parts have their content; a group not listed yet (Settings' Install, drawn before the rest is: #991)
-    // stays the one to show once it is
-    again: () => { const r = fromHash(); if (r.el && listed().includes(r.g)) { pending = false; show(r.g, {scrollTo: r.el}); } else apply(); },
+    // stays the one to show once it is. Scrolled to the address's part only while the person hasn't acted yet (#502: on
+    // a slow server, Install's last card drawn took the view from the walk-through's test just pressed to Set up a
+    // source's top)
+    again: () => { const r = fromHash(); if (r.el && listed().includes(r.g)) { pending = false; show(r.g, {scrollTo: acted ? null : r.el}); } else apply(); },
     // none: no group is shown any more (Sharing's last profile left, #523), so the title is the page's alone; it kept
     // the last group's, put back by each change that redraws the list
     hide(none = false) { nav.hidden = true; main.classList.remove("with-nav"); if (none) { current = null; apply(); } }};

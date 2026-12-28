@@ -1,7 +1,14 @@
 const f = document.getElementById("f"), btn = document.getElementById("b"), err = document.getElementById("e");
-api("setup").then(r => r.json()).then(s => { if (s.needed) location.replace("setup.html"); else stayNote(s.session); }).catch(() => {});
+/* (demo mode) /api/setup isn't served there (404): ask who's here, and a demo goes to the Overview. Outside demo /api/setup
+   answers, so nothing else is asked. */
+api("setup").then(r => r.status === 404 ? api("me").then(m => m.ok ? m.json() : null).then(m => { if (m?.demo) location.replace("index.html"); }) :
+  r.json().then(s => { if (s.needed) location.replace("setup.html"); else { stayNote(s.session); originsNote(s.origins_unread); } })).catch(() => {});
 function stayNote(t) {   // how long a sign-in lasts, as this server is set up (util.js)
   if (t) document.getElementById("stay").textContent = signInLasts(t, "Private medical records. You'll stay signed in on this device until you log out");
+}
+function originsNote(t) {   // (#1748) the saved public addresses don't read back: why only localhost, an IP address and this network's names are answered
+  if (typeof t === "string" && t && !document.getElementById("originsUnread"))
+    document.getElementById("insecure").after(el("p", {class: "insecure", id: "originsUnread", role: "alert", text: t}));
 }
 { const w = plainHttpWarning(), box = document.getElementById("insecure"); if (w) { box.textContent = w; box.hidden = false; } }
 /* a Log out made without the server (#422, pwa.js SgLogout): this device's part is done; the sign-in on the server is
@@ -147,7 +154,7 @@ async function oidcBack(p) {
     location.replace("settings.html#oidc");
     return;
   }
-  if (back && /^settings\.html[?#]?/.test(back)) {   // the fresh check at the provider (admin.js confirmIdentity): back where it was asked
+  if (back && /^(settings|sharing)\.html(?=[?#]|$)/.test(back)) {   // the fresh check at the provider (settings.js confirmIdentity): back where it was asked
     sessionStorage.setItem(OIDC_SAID, JSON.stringify(r && r.ok && j.reauth ? {text: "Confirmed it's you: do it again now."} : {text: said, bad: true}));
     location.replace(back);
     return;
@@ -203,10 +210,11 @@ async function askedPage() {
   return u.href;
 }
 function signedIn(j) {
+  SgLogout.signedIn();   // (the other tabs ask whose sign-in it is now, before they show or save anything: pwa.js SgIdle)
   const asked = askedPage();
   // the account's own theme, remembered before the first page draws (theme.js), as signing out took the last one's
   // (#433): asked here, at most half a second, so a dark account's first page doesn't start light (#436)
-  const themed = Promise.race([api("settings/user").then(r => r.ok ? r.json() : null).then(s => s && applyTheme(s.theme, s.inRange, s.tone)).catch(() => {}),
+  const themed = Promise.race([api("settings/user").then(r => r.ok ? r.json() : null).then(s => s && applyTheme(s.theme, s.inRange, s.tone, s.textSize)).catch(() => {}),
     new Promise(r => setTimeout(r, 500))]);
   const next = () => Promise.all([themed, asked]).then(([, to]) => location.replace(j.must_change_pw ? "settings.html#password" : to));
   if (j.recovery_codes_left == null) { next(); return; }
@@ -214,9 +222,9 @@ function signedIn(j) {
   const note = el("p", {id: "recoveryNote"}), go = el("button", {type: "button", class: "btn primary large", id: "recoveryGo", text: "Continue", onclick: next});
   f.replaceChildren(f.querySelector(".logo"), note, go);
   sayIn(note, `Signed in with a recovery code. You have ${j.recovery_codes_left} left, and every other device was signed out. ` +
-              "If you lost your phone, set up two-factor sign-in again under Settings, Sign-in and security." +
+              "If you lost your phone, set up two-factor sign-in again under Settings → You → Sign-in and security." +
               // (#1558) its notification topic made new with them: the ntfy app is still on the old one
-              (j.notify_topic ? " Your notifications go to a new topic too: subscribe to it again under Settings, Notifications." : ""));
+              (j.notify_topic ? " Your notifications go to a new topic too: subscribe to it again under Settings → You → Notifications." : ""));
   go.focus();
 }
 pkBtn.addEventListener("click", async () => {

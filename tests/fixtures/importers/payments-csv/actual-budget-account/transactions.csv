@@ -1,0 +1,6 @@
+﻿Account,Date,Payee,Notes,Category_Group,Category,Amount,Split_Amount,Cleared
+HSA card (fictional),2026-03-12,Lakeside Hospital (fictional),(SPLIT INTO 2) Hospital visit,,,0,-180,Cleared
+HSA card (fictional),2026-03-12,Lakeside Hospital (fictional),(SPLIT 1 OF 2) Visit,Health,Medical,-150,0,Cleared
+HSA card (fictional),2026-03-12,Lakeside Hospital (fictional),(SPLIT 2 OF 2) Parking,Transport,Parking,-30,0,Cleared
+HSA card (fictional),2026-03-14,Corner Pharmacy (fictional),Prescription,Health,Pharmacy,-12.5,0,Cleared
+Checking (fictional),2026-03-16,Harbor Market (fictional),Weekly shop,Food,Groceries,-86.2,0,Not cleared

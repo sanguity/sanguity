@@ -123,7 +123,7 @@ function drawerTo(sel = state.selEv) {
   const all = [...v.querySelectorAll(FOCUSABLE)].filter(seen), kin = s ? all.filter(y => kinOf(y) === s.kin) : [];
   x = [all.find(y => sel != null && y.dataset.id === String(sel)), s && s.v === v && s.kn >= 0 && kin[Math.min(s.kn, kin.length - 1)],
     v.querySelector("#listTitle"), ...v.querySelectorAll("h2"), ...all].find(sight);   // the Timeline's list's heading first
-  if (x?.matches("h2") && !x.hasAttribute("tabindex")) x.tabIndex = -1;
+  if (x?.matches("h2, #listTitle") && !x.hasAttribute("tabindex")) x.tabIndex = -1;
   return x || null;
 }
 /* docked or not: the page's width changes, so its charts are drawn again; what had focus on it, and what focus goes
@@ -368,10 +368,13 @@ function drawerHead(k, title, line, tone, days = []) {
   const key = $("#dkey");
   key.replaceChildren(icon(KIND_ICON[k] || (k ? "file-text" : "history")));   // none: the list of edits
   key.style.setProperty("--tone", tone || CAT_OF[k]?.color || OTHER);
+  title = plainText(title); line = plainText(line);   // (#1747) a name from the records shown as typed, without direction controls
   $("#dtitle").textContent = title; $("#dsub").textContent = line;
   drawerSaid = new Set([title, ...title.split(" · "), ...line.split(" · ").flatMap(x => x.split(" – ")), ...days.filter(isFinite).map(fmtD)].filter(Boolean).map(saidKey));
   drawerKeys = [];
   drawerMenu([]); delete drawer.dataset.med; delete drawer.dataset.lab; drawerStill = null;   // a medication's history marks it again (meds.js medShown, #417), a lab's panel (lab-panel.js labShown, #296)
+  const dtl = $("#dtitle").parentElement;
+  dtl.classList.remove("has-info"); dtl.querySelector(".panel-info")?.remove();
   const body = $("#dbody"); body.replaceChildren(); body.scrollTop = 0; body.classList.remove("fill");
   return body;
 }
@@ -432,6 +435,14 @@ function docFrame(html, h = 420, title = "The record as it was sent") {   // tit
 const onAndroid = () => navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
 const pdfInline = () => navigator.pdfViewerEnabled !== false && !onAndroid();
 const fileSize = n => n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " bytes";
+// (documents 1, #1227) a document's Download: the document's own address with ?download=1, so the server names it by
+// its record's day and title ("2026-10-26 Letter from Dr. Lin.pdf"); an HTML record's page in its folder downloads
+// its own file, as before (the document's id is the folder's)
+function docDownload(url) {
+  const m = /(^|\/)api\/profiles\/(\d+)\/documents\/([^/#?]+)/.exec(url || "");
+  return m ? url.slice(0, m.index) + m[1] + `api/profiles/${m[2]}/documents/${m[3]}?download=1` : url;
+}
+
 /* a PDF the drawer can't show (pdfInline): its name, "PDF" and its size (asked of the server without its bytes, not
    logged as opened), and "Open the PDF", which opens it in a tab of its own only when it's pressed */
 function pdfCard(url, title) {
@@ -444,7 +455,8 @@ function pdfCard(url, title) {
 /* the result a drawer row shows, {s, p}, or null (a text result): of the series the server matched the row to (d.series,
    server/records.py _row_series: by the row's name or its canonical one, so a report's "Glucose" is Labs' "Glucose,
    Blood", #782), else the one with the row's name; in the row's import, on its day, with its value as reported (or
-   its one result that day). A row of a lab event merged into this one is in the import and on the day it came in
+   its one result that day, but for a row given in words that are a result of their own, which keeps them and its own
+   flag: "Reactive" beside a 0.3 read as the 0.3). A row of a lab event merged into this one is in the import and on the day it came in
    (d.rowsFrom, #972: server/edits.py) */
 const rowSaid = t => { const r = valueRead(t); return r ? r.c + r.x : String(t ?? "").trim(); };   // (ranges.js's one reader, #874)
 function rowPoint(d, i, ev) {
@@ -453,7 +465,7 @@ function rowPoint(d, i, ev) {
   const imp = from ? from[0] : ev.imp, day = from ? isoDay(zParse(from[1])) : isoDay(ev.ts);
   for (const s of DATA.labs) {
     if (s.watch || s.name !== name || (imp != null && s.imp != null && s.imp !== imp)) continue;
-    const on = s.pts.filter(p => isoDay(p.ts) === day), p = on.find(p => rowSaid(p.orig ? p.orig.v : p.said || p[5] || p[1]) === v) || (on.length === 1 ? on[0] : null);
+    const on = s.pts.filter(p => isoDay(p.ts) === day), p = on.find(p => rowSaid(p.orig ? p.orig.v : p.said || p[5] || p[1]) === v) || (on.length === 1 && !(s.txt || []).some(q => isoDay(zParse(String(q[0]))) === day && rowSaid(q[1]) === v) ? on[0] : null);
     if (p) return {s, p};
   }
   return null;
@@ -470,9 +482,12 @@ const rowsOut = (d, ev) => rowsFlags(d, ev).length;
    row's flag as its table marks it. In an Overview card's finding style (.ov-feat-find). ds: [details, event] each */
 function resultFinding(ds, at, of) {
   const rows = ds.flatMap(([d, ev]) => (d?.rows || []).map((row, i) => { const p = rowPoint(d, i, ev), f = rowFlag(d, i, ev, p);
-    return [f, p ? labHasRange(p.p) : !!f || !!String(row[3] ?? "").trim()]; }));   // a range: its result's, else its report's as printed
-  const said = drawFinding(at, {flags: rows.map(r => r[0]), of, ranged: rows.map(r => r[1])});
-  return said ? el("p", {class: "ov-feat-find res-find", text: said + "."}) : null;
+    return [f, p ? labHasRange(p.p) : !!f || !!String(row[3] ?? "").trim(), !!p && rangeUnplaced(p.p)]; }));   // a range: its result's, else its report's as printed
+  const said = drawFinding(at, {flags: rows.map(r => r[0]), of, ranged: rows.map(r => r[1]), unplaced: rows.map(r => r[2])});
+  // a result of the day in words whose test's last number, of an earlier day, was flagged (not "latest": a later day may have another)
+  const day = isoDay(at), given = new Set(ds.flatMap(([d]) => (d?.rows || []).map(row => String(row[1] ?? "").trim())));   // (one panel's: of its own words)
+  const before = flaggedBeforeWords(dayTs(day) + DAY / 2).filter(x => isoDay(x.ts) === day && isoDay(x.p.ts) !== day && (!of || given.has(x.words.trim())));
+  return said ? el("p", {class: "ov-feat-find res-find", text: said + flaggedBeforeSaid(before, "given in words") + "."}) : null;
 }
 /* a report's range as printed, read by the page's one reader (ranges.js valueRead, #874): its two ends ("3.5 - 5.1",
    "0.70-1.30"), or its one bound ("<5", "> OR = 60") -> {lo, hi}, or null for text ("Negative") */
@@ -496,7 +511,63 @@ const rangeDash = t => { const s = String(t ?? "").trim(), parts = s.split(/(?!^
    in the range's cell, hidden from a screen reader, which hears the range and the flag in words. Where there's no room
    for the row on a line (a phone, or larger text), it stacks: the name, then the value and its flag, then the range,
    strip and sparkline (app.css .res-wrap; #829, #980: a long range wrapped on several lines) */
-function resultTable(d, ev) {
+/* the result a row's Fix the date… moves (needs-a-look 8, #1671), {s, p, txt} (txt: a text result), or null where it
+   can't be told for certain, which offers none: the one of the row's import and day, both as recorded (as the server
+   pairs a row with its result: crossmatch.py _rows_of), with its value; of several with it (the same value drawn twice
+   in a day), the one in the row's unit at its lab event's time. Never only the day's one result (rowPoint) */
+function rowResult(d, i, ev) {
+  if (!ev) return null;
+  const row = d.rows[i], name = d.series?.[i] ?? row[0], v = rowSaid(row.orig ? row.orig[0] : row[1]), from = d.rowsFrom?.[i];
+  const imp = from ? from[0] : ev.imp, t = String((from ? from[1] : ev.t) ?? ""), unit = u => String(u ?? "").trim().toLowerCase();
+  let on = [];
+  for (const s of DATA.labs) {
+    if (s.watch || s.name !== name || (imp != null && s.imp != null && s.imp !== imp)) continue;
+    for (const [list, txt] of [[s.pts, false], [s.txt, true]]) for (const p of list || [])
+      if (String(p[0]).slice(0, 10) === t.slice(0, 10) && rowSaid(txt ? p[1] : p.orig ? p.orig.v : p.said || p[5] || p[1]) === v) on.push({s, p, txt});
+  }
+  const u = unit(row.orig ? row.orig[1] : row[2]), inUnit = on.filter(x => unit(x.p.orig ? x.p.orig.uc?.from : x.s.unit) === u);
+  if (on.length > 1 && inUnit.length) on = inUnit;
+  if (on.length > 1) on = on.filter(x => zParse(x.p[0]) === zParse(t));
+  return on.length === 1 ? on[0] : null;
+}
+/* (needs-a-look 8, #1671) inline date picker for a single lab result row's Fix the date… */
+function openResultDayForm(box, target, ev, shown, opener) {
+  const {s, p, txt} = target;
+  const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d), was = isFinite(zParse(p[0])) ? isoDay(zParse(p[0])) : "";   // the day it shows here (a time with an offset may be written with the day beside)
+  const input = el("input", {type: "date", "aria-label": `New date for ${shown}`, value: isDay(was) && was >= "1000" ? was : ""});
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const cancel = () => { box.replaceChildren(); opener?.focus(); };
+  const save = async ev2 => {
+    ev2?.preventDefault();
+    const day = input.value.trim();
+    if (!isDay(day)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+    const val = txt ? String(p.raw ?? p[1] ?? "") : String(p.raw ?? (p.orig ? p.orig.v : (p[5] ?? p[1] ?? "")));
+    const unit = p.orig ? (p.orig.uc?.from || "") : (s.unit || "");
+    const [days, mins] = dayShift(p.editedDay?.t ?? String(p[0]), day);   // from its time as imported
+    // (one its whole draw's Fix date moved has no edit of its own yet)
+    const payload = p.editedDay && (DATA.edits || []).some(x => x.id === p.editedDay.id && x.action === "result_day")
+      ? {edit: p.editedDay.id, day, days, mins}
+      : {imp: s.imp, test: s.name, unit, t: String(p[0] || ""), value: val, day, days, mins};
+    const free = drawerBusy(msg), at = drawerNow();
+    if (!free) return;
+    sayIn(msg, "Saving…");
+    let r, j;
+    try { r = await api(`profiles/${PROFILE.id}/edits/result-day`, {method: "POST", body: JSON.stringify(payload)}); j = await r.json().catch(() => ({})); }
+    catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
+    if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
+    if (j?.records) free();
+    const targetId = j?.records?.edits?.find(x => x.id === j.id)?.ids?.[0];
+    afterEdit({event: targetId ?? state.selEv ?? ev.id, alt: state.selEv ?? ev.id, said: "Date updated."}, j, box, at);
+  };
+  box.replaceChildren(el("form", {class: "edit-form", onsubmit: save,
+    onkeydown: ev2 => { if (ev2.key === "Escape") { ev2.preventDefault(); ev2.stopPropagation(); cancel(); } }},
+    el("label", {}, el("span", {text: `New date for ${shown}`}), input),
+    el("div", {}, el("button", {class: "btn primary", type: "submit", text: "Save"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: cancel})),
+    msg));
+  input.focus();
+}
+function resultTable(d, ev, resDayBox = null) {
   const rows = d.rows;
   if (!rows || !rows.length) return null;
   const at = rows.map((_, i) => rowPoint(d, i, ev));
@@ -508,7 +579,7 @@ function resultTable(d, ev) {
       // printed kept under the value ("Reported ref …", #1295). A row whose report printed no range, its result's from
       // another copy of it (#825), names that range and, on a line under it, where it came from (#834: "rangeFrom").
       // (#1335) Named by its series (sn: its point's, else the one the server matched it to, a text result's too), as its
-      // chart is, "Chloride" for a row "CHLORIDE" in "Chloride, Blood" (util.js labRowShown), the report's own name muted
+      // chart is, "Chloride" for a row "CHLORIDE" in "Chloride, Blood" (util-app.js labRowShown), the report's own name muted
       // beside it where that reads otherwise (not for letter case or punctuation alone: looseSame); renamed by its series.
       // The name shown stays the cell's first node (#905)
       const f = rowFlag(d, i, ev, at[i]), p = at[i]?.p, s = at[i]?.s, sn = s?.name ?? d.series?.[i] ?? n, chart = SERIES.some(x => x.name === sn && x.n), own = p?.rs === "settings";
@@ -518,22 +589,43 @@ function resultTable(d, ev) {
       // its place, value and 6 months up to this draw, as every ledger row draws them (lab-ledger.js, #1268)
       const c = p ? labLedgerCells(s, p, s.pts.findLast(q => q.ts < p.ts) || null, {upTo: p.ts}) : null;
       c?.val.querySelector("small")?.before(" ");   // "14.1 g/dL" to a screen reader too, not "14.1g/dL"
+      const edTarget = rowResult(d, i, ev);
       return el("tr", {class: chart ? "link" : "", onclick: () => { if (chart) showSeries(sn); }},
         el("td", {}, chart ? el("button", {class: "cell-btn", type: "button", text: shown}) : shown, !looseSame(shown, n) ? el("small", {class: "muted", text: ` · ${n}`}) : null,   // #38
-          SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, testLink(sn, true)),
+          SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, explainButton(sn, true),
+          edTarget?.p?.editedDay ? el("span", {class: "tag res-edited", text: "Edited"}) : null,
+          resDayBox && canEdit() && edTarget && !edTarget.s.watch ? el("button", {class: "btn quiet small res-day-btn", type: "button", text: "Fix the date…",
+            "aria-label": `Fix the date: ${shown}`, onclick: ev2 => { ev2.stopPropagation(); openResultDayForm(resDayBox, edTarget, ev, shown, ev2.currentTarget); }}) : null),
         el("td", {class: out ? "abn" : ""}, c ? c.val : el("span", {class: "val", text: `${v ?? ""} ${u || ""}`.trim()}),   // a value kept with its unit (#270)
           ...rowOrig(rows[i], words && !copied ? p : null, c?.orig?.textContent)),
         el("td", {class: "rng"}, range ? el("span", {class: "rng-t", text: range}) : null,
           copied || own && words ? el("small", {class: "orig", text: copied ? "(from the other copy's report)" : "(settings range)"}) : null,
           c ? c.pos : null, c ? c.spark : null),
-        el("td", {class: out ? "abn" : ""}, ...flagNodes(f)));   // the mark and the word (#60); "What is this test?" (#163)
+        el("td", {class: out ? "abn" : ""}, ...flagNodes(f), f && (p?.crit || flagCritical(d.rows[i][4])) ? el("small", {class: "orig", text: CRITICAL_SAID}) : null));   // the mark and the word (#60); "What is this test?" (#163)
     }))));
+}
+/* a drawer of several results (main: its parts) offers a new date once, over them: Fix a result's date… shows each row's
+   own button, its panel opened, and hides them again (one beside each of a day's twelve results read as if their dates
+   were wrong). One result keeps its button in its row */
+function resDaysOnce(main) {
+  const all = main.flatMap(x => x ? [...x.querySelectorAll(".res-day-btn")] : []);
+  if (all.length < 2) return;
+  const first = main.findIndex(x => x && [...x.querySelectorAll(".res-day-btn")].length);
+  const show = on => { for (const b of all) { b.hidden = !on; const box = b.closest("details"); if (on && box) box.open = true; } };
+  const btn = el("button", {class: "btn quiet small", type: "button", id: "resDays", text: "Fix a result's date…", "aria-expanded": "false", onclick: () => {
+    const on = all[0].hidden;
+    show(on); btn.setAttribute("aria-expanded", String(on));
+    if (on) all[0].focus();
+  }});
+  show(false);
+  main.splice(first, 0, el("div", {}, btn));
 }
 /* #41: a converted row's value and range as reported (units.js), on its own line under the value, or its result's as
    Labs converted it (said: "Reported 5.2 mmol/L", units.js ucOrig); and (#1295) its range as its report printed it,
    where that isn't its result's (p) in other words: "Reported ref Negative", "…, ref <0.00566" */
 function rowOrig(row, p = null, said = null) {
-  if (row.orig) return [el("small", {class: "orig", text: `Reported ${`${row.orig[0] ?? ""} ${row.orig[1] || ""}`.trim()}${row.orig[2] ? ", ref " + row.orig[2] : ""}`})];
+  if (row.orig) return [el("small", {class: "orig", text: `Reported ${`${row.orig[0] ?? ""} ${row.orig[1] || ""}`.trim()}${row.orig[2] ? ", ref " + row.orig[2] : ""}`
+    + (row.orig[3] ? `; you said it's the same unit as ${row.orig[3]}` : "")})];   // (#1648) joined by the person's word
   const printed = String(row[3] ?? "").trim(), ref = p && printed && !rangeIsSaid(printed, p) ? printed : null;
   return said || ref ? [el("small", {class: "orig", text: said ? said + (ref ? ", ref " + ref : "") : "Reported ref " + ref})] : [];
 }
@@ -545,7 +637,13 @@ function resultBody(d, eid, top) {
   const sect = t => drawerSect(t, null, top ? "h4" : "h5");
   if (top) out.push(resultFinding([[d, ev]], ev?.ts, "this panel"), drawerFacts(key, "facts"));
   out.push(drawerFacts([["Order", d.order && panelName(d.order)], ["Collected", recordDate(d.collected)], ["Resulted", recordDate(d.resulted)], ...(top ? [] : key), ["Diagnosis", (d.dx || []).join("; ")]]));
-  const t = resultTable(d, ev); if (t) out.push(top ? sect("Results") : null, t);
+  const resDayBox = el("div", {class: "edits res-day-box"});
+  const t = resultTable(d, ev, resDayBox);
+  if (t) {
+    const resInfo = top ? explainTermsButton("lab-results") : null;
+    if (resInfo) resInfo.dataset.place = "lab-results";
+    out.push(top ? (resInfo ? el("div", {class: "set-hd sect-h"}, sect("Results"), resInfo) : sect("Results")) : null, t, resDayBox);
+  }
   const same = sameNotes(eid, d); if (same) out.push(same);   // the same result from another source (same.js)
   for (const [k, h, isHtml] of d.report || []) out.push(sect(k === "combinedRTFNarrativeImpression" ? "Report" : capFirst(k)),   // in sentence case: a report's own "impression" too
     isHtml ? docFrame(h, 420, k === "combinedRTFNarrativeImpression" ? "Report" : k) : el("pre", {class: "report", text: h.replace(/\r\n/g, "\n").trim()}));
@@ -574,11 +672,12 @@ const note = text => el("p", {class: "hint dnote", text});
    closed, under its own name, never as the document's data; or a line saying why there's none. Filled in once the
    server says (GET document-text), in the place kept for it */
 const TEXT_TYPES = new Set(["pdf", "png", "jpg", "jpeg", "gif", "tif", "tiff", "webp", "bmp"]);
-function docText(d) {
+function docText(d, onState = null, opts = {}) {
   const doc = /\/documents\/([^/#?]+)/.exec(d.url)?.[1];
   if (!doc || !TEXT_TYPES.has(d.ext) || !PROFILE) return null;
   const box = el("div", {class: "doc-text"});
-  api(`profiles/${PROFILE.id}/document-text/${doc}`).then(r => r.ok ? r.json() : null).then(t => {
+  api(`profiles/${PROFILE.id}/document-text/${doc}`, opts).then(r => r.ok ? r.json() : null).then(t => {
+    if (t) onState?.(t.state);   // (the Read lab results button: not offered for a picture when there's no text recognition)
     if (!t || !box.isConnected) return;
     const of = `${t.read} of its ${t.pages ?? `more than ${t.max_pages}`} pages`, part = t.capped === "pages" ? `Only the first ${of} were read.`
       : t.capped === "time" ? `Reading stopped after ${t.max_minutes} minutes, with ${of} read.` : t.pages > t.read ? `${of[0].toUpperCase() + of.slice(1)} could be read.` : "";
@@ -597,7 +696,7 @@ function docText(d) {
    for each lab drawn that day (the flagged ones ticked), other labs added by name (as the visit summary's lab picker),
    and the span, up to this day; Make the PDF downloads it (server/labday.py; nothing is kept), as the visit summary's
    PDF is (summary.js), and focus goes back to the button. Viewers may make it too: it only reads */
-const LABDAY_SPANS = [["6m", "6 months"], ["1y", "1 year"], ["2y", "2 years"], ["5y", "5 years"], ["all", "Everything"]];
+const LABDAY_SPANS = [["all", "Everything"], ["5y", "5 years"], ["2y", "2 years"], ["1y", "1 year"], ["6m", "6 months"]];   // in the records bar's order (core.js PRESETS)
 function labDayPdf(e) {
   const day = isoDay(e.ts), uid = uidNext(), id = k => `ldp-${k}-${uid}`;
   const labs = DATA.labs.filter(s => !s.watch), drawn = new Map();
@@ -644,18 +743,136 @@ function labDayPdf(e) {
     make.setAttribute("aria-disabled", "true"); sayIn(formMsg, "Making the PDF…");
     const charts = [...form.querySelectorAll("fieldset input:checked")].map(i => i.value);
     try {
-      const r = await api(`profiles/${PROFILE.id}/summary/lab-day`, {method: "POST", body: JSON.stringify({day, charts, more: added, span: span.value})});
-      if (r.status === 401) { location.replace("login.html"); return; }
+      const send = more => api(`profiles/${PROFILE.id}/summary/lab-day`, {method: "POST", body: JSON.stringify({day, charts, more: added, span: span.value, ...more})});
+      const r = await send();
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((typeof j.detail === "string" && j.detail) || "The PDF couldn't be made."); }
       const blob = await r.blob(), name = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || "lab-results.pdf";
+      const chars = await send({check: true}).then(c => c.ok ? c.json() : {}).then(pdfCharsSaid).catch(() => "");   // what it prints as "?"
       const url = URL.createObjectURL(blob), a = el("a", {href: url, download: name, hidden: true});
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      sayIn(formMsg, ""); close(`Downloaded ${name}.`);
+      sayIn(formMsg, ""); close(`Downloaded ${name}.` + (chars && " " + chars));
     } catch (err) { sayIn(formMsg, err.message, true); }
     finally { make.removeAttribute("aria-disabled"); }
   };
   return {button, part: [form, msg]};
+}
+/* (#1672) Read lab results from this…: an owner's or editor's button in a document's drawer. It asks first; yes copies
+   the document into an upload read in the background for a Quest or Labcorp results table (POST read-results), and the
+   import's own card (sanguityImport.follow, import-jobs.js) is drawn in a box under the buttons, to its review. Nothing
+   is saved until the review's Add. A refusal is said in words beside the button, and focus stays on it */
+function readResults(e, d) {
+  const doc = /\/documents\/([^/#?]+)/.exec(d.url)?.[1];
+  if (!canEdit() || !doc || !TEXT_TYPES.has(d.ext)) return null;
+  const box = el("div", {class: "scan-read"}), msg = el("p", {class: "hint edit-msg", role: "status"});
+  const button = el("button", {class: "btn needs-server", type: "button", text: "Read lab results from this…", "aria-haspopup": "dialog"});
+  button.onclick = async () => {
+    if (button.getAttribute("aria-disabled") === "true") return;   // one read at a time: pressed again while it starts or follows
+    if (!await ask({title: "Read lab results from this report?", action: "Read the results",
+      message: "Sanguity reads Quest Diagnostics and Labcorp reports. It reads the page again for its results table and shows you every value beside where it was read, before anything is saved."})) return;
+    button.setAttribute("aria-disabled", "true");
+    try {
+      const r = await api(`profiles/${PROFILE.id}/documents/${doc}/read-results`, {method: "POST"});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { sayIn(msg, (typeof j.detail === "string" && j.detail) || "Its results couldn't be read.", true); button.focus(); return; }
+      await SgDrop.load();
+      sayIn(msg, "You can leave this page: it waits for you under Sources → Waiting for you.");
+      const pid = PROFILE.id;
+      const out = await sanguityImport.follow({profileId: pid, jobId: j.id, container: box, title: e.title, text: "Reading the scanned page…"});
+      if (out?.state === "done" && PROFILE?.id === pid) {   // saved from the card: the records read again, as drop.js does
+        const again = await api(`profiles/${pid}/data`).catch(() => null);
+        if (again && again.status === 200) recordsAgain(await again.json());
+      }
+    } catch (err) { sayIn(msg, err.message || "Its results couldn't be read.", true); }
+    finally { button.removeAttribute("aria-disabled"); }
+  };
+  return {button, part: [box, msg]};
+}
+/* (#1672, scanned lab results 3) a lab day read from a document by Read lab results from this…: where it came from, with
+   a button to open that document (or, when it's gone, a line saying so), and each value typed at import, by its name
+   and who typed it. Only a value a person changed or typed in is said to be typed: the report's header (date, provider,
+   specimen) is confirmed or changed at the review, and isn't said here. A value is that of its result's row of the
+   same name; with no such row (its name changed since) or no value there, its line is left out, never said empty
+   (#1834) -> [nodes], or null for any other lab day */
+function labScanned(d, rs) {
+  const doc = d.scan?.doc ?? rs.find(r => r.scan)?.scan?.doc;
+  if (!d.scan && !rs.some(r => r.scan)) return null;
+  const fixed = rs.flatMap(r => Object.entries(r.fixed || {}).flatMap(([name, f]) => {
+    const value = (r.rows || []).find(x => x[0] === name)?.[1];
+    return value == null || String(value).trim() === "" ? [] : [`${name}: ${value} typed at import by ${f?.by || "someone"}`];
+  }));
+  const gone = el("span", {class: "scan-gone", tabindex: "-1", text: "The document is no longer here"});
+  const part = el("p", {class: "hint scan-from"}, "Read by text recognition from a scanned report");
+  const find = async () => {   // its document's event, its details loaded to match its address
+    const docs = EV.filter(x => x.k === "document");
+    docs.forEach(x => DETAILS_MISSED.delete(x.id));   // asked again: an earlier miss doesn't decide this one
+    await loadDetails(docs.map(x => x.id));
+    const found = docs.find(x => (DATA.details[x.id]?.url || "").split(/[?#]/)[0].endsWith(`/documents/${doc}`));
+    return {found, sure: !docs.some(x => DETAILS_MISSED.has(x.id))};   // gone only when every document's details loaded and none is it
+  };
+  if (!doc || !EV.some(x => x.k === "document")) part.append(" · ", gone);
+  else {
+    const open = el("button", {class: "btn quiet small", type: "button", text: "Open the document"});
+    const note = el("span", {class: "hint", role: "status"});
+    const away = () => { const had = document.activeElement === open; open.replaceWith(gone); if (had) gone.focus(); };   // (focus kept: on the line that says so)
+    open.onclick = async () => {
+      const {found, sure} = await find();
+      if (found) openEvent(found);
+      else if (sure) away();
+      else { sayIn(note, "The document couldn't be looked up just now.", true); }
+    };
+    part.append(" · ", open, note);
+    find().then(({found, sure}) => { if (!found && sure && open.isConnected) away(); }).catch(() => {});   // decided as the drawer is drawn
+  }
+  return [part, ...fixed.map(t => el("p", {class: "hint scan-fixed", text: t}))];
+}
+/* (documents 2, #1400) Delete, in a document's drawer on the Documents tab, for an owner or editor: offered for a
+   document added on its own (the list's delete field "ok", documents.js docDeletable); for any other, a line saying
+   why not, in the server's words. It asks first; yes deletes it (DELETE …/documents/{doc}: its record, file and text),
+   the drawer closes, the records are read again and drawn, a toast says so, and focus goes to the list's first row
+   (or the empty state's button). A refusal is said in words beside the button, and focus stays on it -> {part}, or
+   null (a viewer, another tab, a document the list hasn't) */
+const DOC_NO_DELETE = {
+  import: e => `This came with an import from ${importName(e.imp) || "elsewhere"} that holds other records, so it can't be deleted on its own. Hide keeps it out of sight.`,
+  bill: () => "This is the file of a bill or payment on Costs, so it can't be deleted here.",
+  linked: () => "This is also attached to a record that came another way, so it can't be deleted on its own. Hide keeps it out of sight.",
+};
+const docOf = url => /\/documents\/([^/#?]+)/.exec(url || "")?.[1];   // a document's id, from its address
+function docDeletePart(e, d) {
+  if (state.tab !== "documents" || !canEdit()) return null;
+  const doc = docOf(d.url), why = doc ? docDeletable(d.url) : null;
+  if (why !== "ok") return DOC_NO_DELETE[why] ? {part: [el("p", {class: "hint doc-nodel", text: DOC_NO_DELETE[why](e)})]} : null;
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const button = el("button", {class: "btn danger needs-server", type: "button", text: "Delete", "aria-haspopup": "dialog"});
+  const title = e.title || "Document";
+  button.onclick = () => drawerGuard(async () => {
+    if (button.getAttribute("aria-disabled") === "true") return;   // one at a time: pressed again while it's on its way
+    if (!await ask({title: `Delete ${title}?`, message: "Its file and the text found in it go too. This can't be undone.", action: "Delete", danger: true})) return;
+    const pid = PROFILE.id, at = drawerNow();
+    button.setAttribute("aria-disabled", "true");
+    try {
+      const r = await api(`profiles/${pid}/documents/${doc}`, {method: "DELETE"});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (at === drawerNow()) { sayIn(msg, (typeof j.detail === "string" && j.detail) || `Couldn't delete it (${r.status}).`, true); button.focus(); }
+        return;
+      }
+      // closed wherever it still shows this document: as it was (asked already: drawerGuard, then the question above),
+      // or drawn again on it meanwhile (asked first if words were typed there since); something else shown: left open
+      const sel = drawer.classList.contains("open") ? state.selEv : null;
+      if (at === drawerNow()) closeDrawer({force: true});
+      else if (sel != null && (sel === e.id || docOf(DATA.details[sel]?.url) === doc)) closeDrawer();
+      docList = null;
+      toast(`Deleted ${title}.`);
+      if (PROFILE?.id !== pid) return;
+      const again = await api(`profiles/${pid}/data`).catch(() => null);
+      if (again && (again.status === 200 || again.status === 204) && PROFILE?.id === pid) await recordsAgain(again.status === 200 ? await again.json() : noRecords());
+      await docFocusFirst(pid);
+    } catch (err) {
+      if (at === drawerNow()) { sayIn(msg, noServer(msg), true); button.focus(); }
+    } finally { button.removeAttribute("aria-disabled"); }
+  });
+  return {part: [el("div", {class: "btns doc-del"}, button), msg]};
 }
 function openEvent(e) {
   if (drawerHeld(openEvent, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
@@ -669,26 +886,37 @@ function openEvent(e) {
   const kind = KIND_LABEL[e.k] || "Record", parts = e.title.split(" · ");
   let title = parts.length > 1 && saidKey(parts[0]) === saidKey(kind) ? parts.slice(1).join(" · ") : e.k === "labitem" ? panelName(e.title) : e.title;   // a result's panel as Labs names it (#451)
   if (d.type === "labday") title = labDayTitle(e, title);   // its values counted, as its Results fact counts them (#458)
-  const when = e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te) : fmtDT(e.ts);
+  const when = drawerWhen(e);
   const body = drawerHead(e.k, title, saidKey(title) === saidKey(kind) ? when : `${kind} · ${when}`, null, [e.ts, e.te]);
   { const wait = detailsWait(e, body); if (wait) { body.append(drawerSkeleton()); showDrawer(); return wait; } }   // its details, loaded when it's opened (details.js, #217)
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
   const main = [], go = [], facts = rows => main.push(drawerFacts(rows, "facts")), kv = rows => main.push(drawerFacts(rows));
-  let pdf = null;
-  if (d.type === "result") main.push(...resultBody(d, e.id, true));
+  let pdf = null, read = null, del = null, cat = null, links = null, sameDayOut = null;
+  if (d.type === "result") {
+    const info = explainPanelButton(panelName(d.order || title));
+    if (info) { const dtl = $("#dtitle").parentElement; $("#dtitle").after(info); dtl.classList.add("has-info"); }
+    main.push(...resultBody(d, e.id, true));
+    resDaysOnce(main);
+  }
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean);
     // what's outside its range said first, in a sentence, not a fact of its count (#1295)
     main.push(resultFinding(d.ids.map(id => [DATA.details[id], byId.get(id)]), e.ts));
     facts([["Results", String(rs.reduce((a, r) => a + (r.rows || []).length, 0))], ["Ordered by", uniq(rs.map(r => r.provider))], ["Lab", uniq(rs.map(r => r.lab))]]);
+    const prov = labScanned(d, rs);   // (#1672) read from a scanned report: said, with its document and what was typed at import
+    if (prov) main.push(...prov);
     go.push(goBtn("Show this day in Labs", () => { setRange(e.ts - 45*DAY, e.ts + 45*DAY); pickTab("labs"); }));
     pdf = labDayPdf(e); go.push(pdf.button);   // a PDF of this day's results (#1258)
+    const resInfo = rs.some(r => r.rows?.length) ? explainTermsButton("lab-results") : null;
+    if (resInfo) { resInfo.dataset.place = "lab-results"; main.push(el("div", {class: "set-hd sect-h"}, el("h4", {class: "sect", text: "Results"}), resInfo)); }
     for (const id of d.ids) {
       const r = DATA.details[id], ev2 = byId.get(id); if (!r) continue;
       const fl = rowsFlags(r, ev2), abn = fl.length, said = flaggedWords(fl);
-      const det = el("details", {class: "res", open: d.ids.length <= 3 || null}, el("summary", {}, el("h4", {text: panelName(r.order || ev2.title)}), el("span", {class: "spacer"}), el("span", {class: "res-t", text: fmtDT(ev2.ts).split(", ").pop()}), abn ? el("span", {class: "badge abn", "data-tip": `${abn} ${said}`, text: abn}, el("span", {class: "vh", text: " " + said})) : null, icon("chevron-down")), el("div", {}, ...resultBody({...r, order: null}, id), eventSource(ev2)));
-      main.push(det);
+      const panel = panelName(r.order || ev2.title), info = explainPanelButton(panel);
+      const det = el("details", {class: "res", open: d.ids.length <= 3 || null}, el("summary", {}, el("h4", {text: panel}), el("span", {class: "spacer"}), el("span", {class: "res-t", text: fmtDT(ev2.ts).split(", ").pop()}), abn ? el("span", {class: "badge abn", "data-tip": `${abn} ${said}`, text: abn}, el("span", {class: "vh", text: " " + said})) : null, icon("chevron-down")), el("div", {}, ...resultBody({...r, order: null}, id), eventSource(ev2)));
+      main.push(info ? el("div", {class: "res-w"}, info, det) : det);
     }
+    resDaysOnce(main);
   } else if (d.type === "conversation") {
     facts([["Messages", String(d.messages.length)], ["From", uniq(d.messages.map(m => m.from)).replace(/; /g, ", ")]]);
     for (const m of d.messages) {
@@ -703,7 +931,8 @@ function openEvent(e) {
     // a PDF where the browser can't show one in a page (pdfInline): no frame, but a card with "Open the PDF", its name
     // and size, opening it in a tab of its own (where the device hands it to its PDF app) only when it's pressed
     const noPdf = d.ext === "pdf" && !pdfInline();
-    go.push(noPdf ? null : el("a", {class: "btn", href: d.url, target: "_blank", rel: "noopener", text: "Open in new tab"}), el("a", {class: "btn", href: d.url, download: "", text: "Download"}));
+    go.push(noPdf ? null : el("a", {class: "btn", href: d.url, target: "_blank", rel: "noopener", text: "Open in new tab"}), el("a", {class: "btn", href: docDownload(d.url), download: "", text: "Download"}));
+    if (state.tab === "documents") go.push(goBtn("Open on the Timeline", () => drawerGuard(() => docOnTimeline(e))));   // (documents.js, #1399)
     // documents fill the panel's remaining height so the viewer's own scrollbar and toolbar stay on screen
     // HTML records: no scripts (the sandbox has no allow-scripts, and the server sends script-src 'none'), but
     // same-origin, so the record can load the pictures and stylesheet saved beside it (an opaque origin can't)
@@ -712,7 +941,11 @@ function openEvent(e) {
     else if (noPdf) main.push(pdfCard(d.url, e.title));
     else if (d.ext === "pdf") { body.classList.add("fill"); main.push(el("iframe", {class: "doc", src: d.url + (d.url.includes("#") ? "" : "#view=FitH"), title: e.title})); }
     else if (d.ext === "tif" || d.ext === "tiff") main.push(note("Scanned TIFF document — browsers can't preview TIFF; use Download and open it in Photos or a PDF viewer."));
-    const text = docText(d);
+    read = readResults(e, d); if (read) go.push(read.button);   // (#1672)
+    del = docDeletePart(e, d);   // (documents 2, #1400) Delete, or why not, on the Documents tab
+    cat = docDetailsPart(e, d);   // (documents 3, #1401) its Details: Kind, From, tags, a note, Kept at, Filed (doc-details.js)
+    links = docLinksPart(e, d);   // (documents 3b, #1766) its Linked records, with Link a record and Unlink (doc-links.js)
+    const text = docText(d, st => { if (read && st === "off" && d.ext !== "pdf") read.button.hidden = true; });
     if (text) main.push(text);
   } else if (d.type === "stay") {
     if (d.discharge) {
@@ -726,26 +959,38 @@ function openEvent(e) {
     go.push(goBtn("Zoom timeline to this stay", () => drawerGuard(() => { setRange(e.ts - 3*DAY, e.te + 3*DAY); closeDrawer(); })),
       goBtn("Labs during this stay", () => drawerGuard(() => { setRange(e.ts - 3*DAY, e.te + 3*DAY); pickTab("labs"); closeDrawer(); })));   // (asked first, words typed: drawer.js)
   } else if (d.type === "exercise") {
-    facts([["Activity", d.kind], ["Duration", d.minutes + " min"], ["From", "Watch via Health Connect"]]);
+    facts([["Activity", d.kind], ["Duration", d.minutes + " min"], ["From", "A phone or watch"]]);
     kv([["Started", fmtDT(e.ts)], ["Ended", fmtDT(e.te)]]);
-    if (d.hr) main.push(drawerSect("Heart rate"), workoutZones(d.hr));   // and its zones (#197, health.js)
-    go.push(goBtn("Body and activity around this day", () => openHealth(e.ts - 14*DAY, e.ts + 14*DAY)));
+    if (d.hr) main.push(drawerSect("Heart rate"), workoutZones(d.hr));   // and its zones (#197, health-data.js)
+    go.push(goBtn("Body and activity around this day", () => tabThen("health", () => openHealth(e.ts - 14*DAY, e.ts + 14*DAY))));   // (#1321: Body's scripts first)
   } else if (d.type === "ecg") main.push(...ecgBody(e, d));   // a watch's ECG or irregular rhythm notification (ecg.js, #182)
   else if (d.type === "visit") {
     facts([["Provider", d.who], ["Location", d.where], ["Diagnosis", d.dx], ["Billed as", d.billed]]);
     if (d.note) main.push(note(d.note));
     if (d.procs && d.procs.length) main.push(drawerSect("Recorded that day"), el("ul", {class: "dlist"}, ...d.procs.map(p => el("li", {text: p}))));
     const sameDay = EV.filter(x => x.k === "document" && isoDay(x.ts) === isoDay(e.ts));
-    if (sameDay.length) main.push(drawerSect("Documents from that day"), el("div", {class: "btns"}, ...sameDay.map(x => goBtn(x.title, () => openEvent(x)))));
+    if (sameDay.length) {
+      const head = drawerSect("Documents from that day"), box = el("div", {class: "btns"}, ...sameDay.map(x => { const b = goBtn(x.title, () => openEvent(x)); b.dataset.ev = x.id; return b; }));
+      main.push(head, box);
+      // (documents 3b, #1766) those already under its Documents left out here (recDocsPart's listed, below)
+      sameDayOut = ids => { for (const b of [...box.children]) if (ids.has(+b.dataset.ev)) b.remove(); if (!box.children.length) { head.remove(); box.remove(); } };
+    }
   } else if (d.type === "claim") {
     const st = (d.status || "").replace(/_/g, " ").toLowerCase();
-    facts([["Status", st, /denied/.test(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Plan paid", usd(d.paid)], ["Your share", usd(d.owe)]]);
+    const claimInfo = explainTermsButton("claim", "About these words");
+    if (claimInfo) main.push(el("div", {class: "set-hd sect-h"}, drawerSect("Summary"), claimInfo));
+    facts([["Status", st, claimDenied(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Paid by insurance", usd(d.paid)], ["Your share", usd(d.owe)]]);
+    // a share payments linked by hand paid part of (oop.py): what's paid and what's left, as Costs counts it
+    { const s = (DATA?.oop?.claims || []).find(x => x.id === e.id), left = s?.counted || 0, paid = left ? s.owe - left - (s.back || 0) : 0;
+      if (paid >= 0.005) main.push(note(`Of your share, ${usd2(paid)} paid, ${usd2(left)} left.`)); }
     kv([["Insurer", d.insurer], ["Type", d.kind], ["Provider", d.provider], ["Drug", d.drug], ["Claim #", d.claimId], ["Network", (d.network || "").replace(/_/g, " ").toLowerCase()]]);
+    { const ap = typeof aplClaimPart === "function" ? aplClaimPart(e, d) : null;   // its appeals, and Appeal this claim… (appeals.js, #1673)
+      if (ap) { main.push(...ap.part); if (ap.go) go.push(ap.go); } }
     if (d.lines && d.lines.length) main.push(drawerSect("Services billed"), scrollBox({class: "tablewrap", "aria-label": "Services billed", style: {maxHeight: "none"}}, el("table", {class: "data"},
       el("thead", {}, el("tr", {}, ["Date", "Service", "Code", "Billed"].map(h => el("th", {text: h})))),
       el("tbody", {}, d.lines.map(l => el("tr", {}, el("td", {text: recordDate(l.date) || ""}), el("td", {}, l.desc || "", ...(l.denied || []).map(x => el("div", {class: "abn denied", text: "Denied: " + x}))),
         el("td", {text: l.code || ""}), el("td", {text: l.billed ? usd(l.billed) : ""})))))));
-    if (/denied/.test(st)) main.push(note("\"Provider denied\" usually means the provider must correct or resubmit the claim and you aren't billed for it; \"denied\" can mean you are. The EOB on your insurer's site has the exact reason."));
+    if (claimDenied(st)) main.push(note(claimDeniedNote(st)));
   } else if (d.type === "immunization") {   // #179: what the record says of a vaccine given, as recorded
     facts([["Dose", d.dose], ["Given by", d.performer], ["Where", d.where], ["Status", d.status]]);
     kv([["Vaccine", d.vaccine], ["Code", d.code ? `${d.system ? d.system + " " : ""}${d.code}` : ""], ["Given", fmtD(e.ts)], ["Amount", d.amount], ["Route", d.route],
@@ -770,10 +1015,17 @@ function openEvent(e) {
     const rest = (e.sub || "").split(" · ").filter(x => x && !said.includes(saidKey(x)) && !factSays(x));
     if (rest.length) main.unshift(note(rest.join(" · ")));
   }
+  // (documents 3b, #1766) a record not holding a file: the documents linked to it, with Attach a document (doc-links.js);
+  // a lab day's those of its results too, a document attached to its first result
+  const docs = links || WATCH_KINDS.has(e.k) || !(e.id > 0) ? null : recDocsPart({type: "event", id: e.id}, {
+    also: d.type === "labday" ? d.ids.map(id => ({type: "event", id})) : [],
+    attach: d.type === "labday" && d.ids.length ? {type: "event", id: d.ids[0]} : undefined,
+    day: isoDay(e.ts), again: () => { const x = byId.get(e.id); if (x) return openEvent(x); }, listed: sameDayOut});
   { const mh = medHistoryAction(e); if (mh) go.push(mh); }   // a medication's whole history (meds.js, #50)
   go.push(journalAddAction(e));   // "Add a journal note" for this day (journal.js)
   const acts = drawerActs(...go);   // its follow-ups' Add a follow-up on the same row (#1296)
-  body.append(...present(fixes, ...main, acts, pdf?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
+  body.append(...present(fixes, cat?.part, links?.part, ...main, docs?.part, acts, pdf?.part, read?.part, del?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
+    ...present(e.k === "visit" && typeof prepVisitPart === "function" ? prepVisitPart(e) : null),   // its visit prep, once matched (prep.js, #1668)
     eventSource(e, !fixes?.querySelector(".edited"))));   // where it came from (sources.js), "Edited" once
   showDrawer();
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));
@@ -813,6 +1065,18 @@ function drawerKeep(draw) {
    Edits are applied on the server, so a change's reply carries the records again: they're put in place of the page's
    (store.js, #271), which draws again what shows them, and the panel shows what it showed. */
 const WATCH_KINDS = new Set(["exercise", "ecg", "rhythm"]);   // events made from the watch summary, not records (#182)
+/* when a record was, for its drawer's head: its first and last days, or its day and time; a claim has only a day, and so has
+   a pharmacy fill kept at noon, as a day with no time is */
+const drawerWhen = e => e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te)
+  : e.k === "claim" || (e.k === "rx" && /T12:00(:00)?$/.test(e.t || "")) ? fmtD(e.ts) : fmtDT(e.ts);
+/* what a denied claim's status says, in the word the status has: "Provider denied" for that one, else "Denied" (st: the status) */
+function claimDeniedNote(st) {
+  const said = (x, or) => x ? `${x.term}: ${x.text[0].toLowerCase()}${x.text.slice(1)}` : or;
+  if (!/provider[ _]denied/i.test(st)) return said(/denied/i.test(st) && explainTerm("denied"), "The insurer declined to pay this claim as submitted. The explanation of benefits usually gives the reason.");
+  const pd = explainTerm("provider-denied");
+  return pd ? said(pd)
+        : "Provider denied: on a claim, this usually says that the provider has to correct or resubmit it, and that the patient isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason.";
+}
 const canEdit = () =>!!PROFILE && (PROFILE.role === "owner" || PROFILE.role === "editor");
 const editsOf = e => (DATA.edits || []).filter(x => x.ids.includes(e.id));
 const quoted = t => `“${t || "an event"}”`;
@@ -824,8 +1088,13 @@ function describeEdit(x) {
   if (x.action === "hide") return `Hidden: ${quoted(was.title)}` + (was.k === "lab" || was.k === "labitem" ? " · its results stay in Labs" : "");   // (#950)
   if (x.action === "rename") return `Renamed ${quoted(was.title)} to ${quoted(v.title)}`;
   if (x.action === "date") return `Date of ${quoted(was.title)} changed${was.t ? " from " + fmtDT(was.t) : ""} to ${fmtDT(v.t)}`;
+  if (x.action === "result_day") {
+    const what = was.name ? `${was.name}${was.value ? ` (${was.value}${was.unit ? " " + was.unit : ""})` : ""}` : "a lab result";
+    return `Date of ${what} changed` + (was.t ? ` from ${fmtD(was.t)} to ${fmtD(shiftedTs(was.t, v.days, v.mins))}` : ` to ${fmtD(dayTs(v.day))}`);   // as each viewer sees them
+  }
   if (x.action === "not_stay") return `${quoted(was.title)} marked as not a hospital stay`;
-  if (x.action === "merge") return `${quoted((x.other || v.other || {}).title)} merged into ${quoted(was.title)}`;
+  if (x.action === "merge") return `${quoted((x.other || v.other || {}).title)} merged into ${quoted(was.title)}`
+    + (x.hides ? " · its document isn't shown; Undo brings it back" : "");
   if (x.action === "kind") return `${quoted(was.title)} moved to ${KIND_LABEL[v.k] || v.k}`;
   if (x.action === "kind_rule") return `Rule: entries titled ${quoted(v.title)}${v.label ? " from " + v.label : ""} go to ${KIND_LABEL[v.k] || v.k}`
     + ` (${x.ids.length} now)`;
@@ -867,7 +1136,7 @@ async function sendEdit(path, opts, msg, reopen) {
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/edits${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
   if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
   if (j?.records) free();   // (else the page again: left busy)
   afterEdit(reopen, j, reopen.from || msg, at);
@@ -882,7 +1151,7 @@ async function keyDocSend(path, opts, msg, e, from = msg) {   // from: the form 
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/keydocs${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
   if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
   if (j?.records) free();   // (else the page again: left marked)
   afterEdit({event: e.id}, j, from, at);
@@ -906,7 +1175,8 @@ function similarChoice(e, rule) {
     if (j.items.length) {
       const checks = j.items.map(x => el("input", {type: "checkbox", value: x.id, "aria-label": `${fmtDT(x.t)} · ${x.title}`}));
       const all = el("input", {type: "checkbox", "data-similar": "all"});
-      [all, ...checks].forEach(c => c.checked = true);
+      // renaming a document: none chosen, as papers of one title ("Scanned pages") are each their own; else all of them
+      [all, ...checks].forEach(c => c.checked = rule || !e.doc || e.k === "visit");
       all.onchange = () => checks.forEach(c => c.checked = all.checked);
       checks.forEach(c => c.onchange = () => { all.checked = checks.every(x => x.checked); all.indeterminate = !all.checked && checks.some(x => x.checked); });
       const n = j.items.length;
@@ -924,9 +1194,15 @@ function similarChoice(e, rule) {
   }).catch(() => box.replaceChildren());
   return [box, got];
 }
+/* (needs-a-look 3, #1671) the open record's Merge with… ({id, run(other)}, editPanel's), for Waiting for you's
+   Merge… (openMergeWith); null while the drawer shows a record that can't be corrected */
+let drawerMergeWith = null;
 /* the open record's corrections: the ⋯ menu's (drawerMenu), a form opened from it at the top of the body, then what
    was corrected (with Undo) and what's being saved; null when there's nothing to show and it can't be corrected */
+/* a time as shown here, for a box of a date and time: one with a UTC offset reads as its list says, not as written */
+const shownAt = ts => isFinite(ts) ? zdate(ts).w.toISOString().slice(0, 16) : "";
 function editPanel(e) {
+  drawerMergeWith = null;
   const box = el("div", {class: "edits"}), msg = el("p", {class: "hint edit-msg", role: "status"});
   const mine = editsOf(e);
   if (mine.length) box.append(el("div", {class: "edited"}, el("b", {text: "Edited"}),
@@ -939,6 +1215,12 @@ function editPanel(e) {
       canEdit() ? el("button", {class: "btn small", type: "button", text: "Unmark", "aria-label": "Unmark as a key document",
         onclick: () => keyDocSend(`/${e.id}`, {method: "DELETE"}, msg, e)}) : null)));
   if (!canEdit()) return mine.length || e.keyDoc ? box : null;
+  if (e.synthetic) {   // split-out lab/labitem created by result_day: undo its edits here, no event-level edits
+    const allCount = (DATA.edits || []).length + (DATA.same || []).length;
+    drawerMenu(allCount ? [{text: `All edits (${allCount})`, run: openEdits}] : []);
+    box.append(msg);
+    return box;
+  }
   const forms = el("div", {class: "edit-form"});
   // (from: the form it's sent from, busy until answered and forgotten once saved: drawer.js drawerBusy, drawerSaved)
   const post = (body, reopen = {event: e.id}) => sendEdit("", {method: "POST", body: JSON.stringify({event: e.id, ...body})}, msg, {...reopen, from: forms});
@@ -948,6 +1230,25 @@ function editPanel(e) {
         el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { forms.replaceChildren(); $("#dmoreBtn").focus(); }})));
     $("#dbody").scrollTop = 0; input.focus();
   };
+  // only a kind it can be one with (#1023, server/edits.py mergeable): a lab draw's or a lab result's own kind alone,
+  // the 50 nearest. pre (needs-a-look 3): the record Waiting for you asked about, chosen, first, then the 49 nearest
+  // (review M1: found among them all, not only the 50 nearest, which a crowded minute fills); not among them now
+  // (merged, hidden or its import undone since), no form at all, so Save can't fold in a record nobody asked about.
+  // Chosen before the form is drawn: as drawn, not a change (the drawer's guard asks only once it's changed)
+  const mergeWith = pre => {
+    const lab = k => k === "lab" || k === "labitem", fits = x => lab(x.k) || lab(e.k) ? x.k === e.k : true;
+    const all = DATA.events.filter(x => x.id !== e.id && !x.synthetic && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
+      .sort((a, b) => Math.abs(a.ts - e.ts) - Math.abs(b.ts - e.ts));
+    const asked = pre != null ? all.find(x => x.id === pre) : null;
+    if (pre != null && !asked) { sayIn(msg, "The other record isn't in these records now, so nothing is chosen to merge."); return; }
+    const near = asked ? [asked, ...all.filter(x => x !== asked).slice(0, 49)] : all.slice(0, 50);
+    if (!near.length) { sayIn(msg, `No other ${lab(e.k) ? KIND_LABEL[e.k].toLowerCase() : "event"} within a week of this one to merge with.`); return; }
+    const sel = el("select", {"aria-label": "Event to merge into this one"},
+      ...near.map(x => el("option", {value: x.id, text: `${fmtDT(x.ts)} · ${KIND_LABEL[x.k] || x.k} · ${x.title}`})));
+    if (pre != null) sel.value = String(pre);
+    form("Fold this event into the open one (it keeps its own title and date)", sel, () => post({action: "merge", other: +sel.value}));
+  };
+  drawerMergeWith = {id: e.id, run: mergeWith};
   // a lab draw's or report's Hide says its results stay in Labs (#950: on no lab day, server/edits.py)
   const draw = e.k === "lab" ? "this lab draw and its reports out of the Timeline" : e.k === "labitem" ? "this report out of its lab draw" : null;
   drawerMenu([
@@ -974,23 +1275,22 @@ function editPanel(e) {
       }, box);
     }} : null,
     {text: "Fix date", run: () => {
-      const i = el("input", {type: "datetime-local", "aria-label": "New date and time"}); i.value = String(e.t || "").slice(0, 16);
-      form("Starts", i, () => post({action: "date", t: i.value}));
+      const i = el("input", {type: "datetime-local", "aria-label": "New date and time"}); i.value = shownAt(e.ts);
+      form(draw ? "New date and time (its results in Labs move with it)" : "Starts", i, () => post({action: "date", t: i.value}));
     }},
     e.k === "stay" ? {text: "Not a hospital stay", run: () => post({action: "not_stay"})} : null,
-    {text: "Merge with…", run: () => {
-      // only a kind it can be one with (#1023, server/edits.py mergeable): a lab draw's or a lab result's own kind alone
-      const lab = k => k === "lab" || k === "labitem", fits = x => lab(x.k) || lab(e.k) ? x.k === e.k : true;
-      const near = DATA.events.filter(x => x.id !== e.id && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
-        .sort((a, b) => Math.abs(a.ts - e.ts) - Math.abs(b.ts - e.ts)).slice(0, 50);
-      if (!near.length) { sayIn(msg, `No other ${lab(e.k) ? KIND_LABEL[e.k].toLowerCase() : "event"} within a week of this one to merge with.`); return; }
-      const sel = el("select", {"aria-label": "Event to merge into this one"},
-        ...near.map(x => el("option", {value: x.id, text: `${fmtDT(x.ts)} · ${KIND_LABEL[x.k] || x.k} · ${x.title}`})));
-      form("Fold this event into the open one (it keeps its own title and date)", sel, () => post({action: "merge", other: +sel.value}));
-    }},
+    {text: "Merge with…", run: () => mergeWith()},
     (DATA.edits || []).length + (DATA.same || []).length ? {text: `All edits (${(DATA.edits || []).length + (DATA.same || []).length})`, run: openEdits} : null]);
   box.prepend(forms); box.append(msg);
   return box;
+}
+/* (needs-a-look 3, #1671) Sources → Waiting for you's Merge… (palette.js SgPalette.openMerge, on the records page):
+   record e open in the drawer (once its details are in, details.js), its Merge with… open with the record whose id is
+   other chosen, focus on that choice (form()); the person saves it, or not */
+async function openMergeWith(e, other) {
+  if (drawerHeld(openMergeWith, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  await openEvent(e);
+  if (state.selEv === e.id && drawer.classList.contains("open") && drawerMergeWith?.id === e.id) drawerMergeWith.run(other);
 }
 /* every edit to these records, including those whose event is gone (its import undone, or changed at the source) */
 function openEdits() {

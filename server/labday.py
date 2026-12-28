@@ -18,18 +18,12 @@ import datetime
 
 from . import pdfdoc, ranges, records, settings, summary, units
 from .importers import common
-from .summary import INK, MARGIN, MUTED, fmt_date, out_of_range, value_text
+from .summary import INK, MARGIN, MUTED, fmt_date, out_of_range, stored, value_text
 
 SPANS = [("6m", "6 months", 6), ("1y", "1 year", 12), ("2y", "2 years", 24), ("5y", "5 years", 60), ("all", "Everything", None)]
 DEFAULT_SPAN = "2y"
 MAX_CHARTS, MAX_MORE = 100, summary.MAX_PICKED
 CHART_H, CHART_COLS = 88, 2
-
-
-def stored(v):
-    """A range's limit as it's stored (what the drawer and Labs print, ranges.js rangeWords): "0.699", not fmt_num's
-    "0.7", so a value of 0.699 never sits beside a range that seems to leave it out."""
-    return f"{v:.10g}"
 
 
 class LabDayError(ValueError):
@@ -178,10 +172,12 @@ def render(s):
         p.text_right(W - MARGIN, lay.y + 4, f"Prepared {fmt_date(s['prepared'])}", 9, False, MUTED)
         p.text_right(W - MARGIN, lay.y - 8, "from the records in Sanguity", 9, False, MUTED)
         lay.y -= 20
+        pdfdoc.part("Name")
         p.text(MARGIN, lay.y, s["profile"], 13, True, INK)
         if s["born"]:
             p.text(MARGIN + pdfdoc.width(s["profile"], 13, True) + 8, lay.y, f"born {fmt_date(s['born'])}", 10, False, INK)
         lay.y -= 15
+        pdfdoc.part("Lab")
         for line in [f"Day: {day}", *(["Lab: " + "; ".join(s["lab"])] if s["lab"] else []),
                      *(["Ordered by: " + "; ".join(s["ordered"])] if s["ordered"] else [])]:
             for part in pdfdoc.wrap(line, 10, W - 2 * MARGIN):
@@ -203,6 +199,13 @@ def render(s):
                 lay.note(f"No results of {name} in this span.", 8.5, INK)
         summary.footer(doc)
         return doc.output()
+
+
+def unprintable(s):
+    """What its PDF's fonts can't show as it is, for the page to say (pdfdoc.said)."""
+    with pdfdoc.watched() as w:
+        render(s)
+    return pdfdoc.said(w)
 
 
 def filename(profile_name, day):

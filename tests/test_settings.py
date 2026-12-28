@@ -11,7 +11,7 @@ Fictional data only.
 
   python3 tests/test_settings.py
 """
-import base64, contextlib, copy, io, json, os, shutil, sys, tempfile, unittest, zipfile
+import base64, contextlib, copy, io, json, os, re, shutil, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,6 +32,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 from server import accounts, config, crypto, db as dbm, export, main, profiles as prof, settings, watch_keys, watch_store   # noqa: E402
 from server.importers import common   # noqa: E402
 import logging   # noqa: E402
+from tests.pagejs import DOM_PAGE, page_html, page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -156,12 +157,97 @@ class Settings(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
+    def test_payment_choices_remembered_for_owners_and_editors_only(self):   # #1164
+        d = settings.SETTINGS["costs.paymentChoices"]
+        self.assertEqual((d.scope, d.section, d.kind, d.default, d.private, d.screen, d.readers),
+                         ("profile", "costs", "paymentChoices", {}, True, True, "editor"))   # owner OK 2026-12-19: on Profile -> Dashboard -> Costs (finance 6)
+        v = {"actual": {"categories": ["Medical"], "deposits": True, "words": ["clinic"]}}
+        csv = {**v, "csv": {"words": ["clinic"]}}   # (finance 7) a payments spreadsheet's too
+        self.assertEqual(self.put("costs.paymentChoices", csv, who="lee")["costs"]["paymentChoices"], csv)
+        self.assertEqual(self.put("costs.paymentChoices", v, who="lee")["costs"]["paymentChoices"], v)
+        self.assertEqual(self.merged(1, "robin")["costs"]["paymentChoices"], v)
+        self.assertNotIn("paymentChoices", self.merged(1, "kim")["costs"], "a viewer never reads category names of spending")
+        r = self.c["kim"].delete("/api/profiles/1/settings/theme", headers=H)   # a viewer's own setting: the merged answer too
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("paymentChoices", r.json()["costs"])
+        self.put("costs.paymentChoices", v, who="kim", status=403)
+        for bad in ({"quicken": {}}, {"actual": {"categories": "Medical"}}, {"actual": {"words": ["x" * 41]}}, []):
+            self.put("costs.paymentChoices", bad, who="lee", status=400)
+        db = dbm.connect()
+        try:
+            row = db.execute("SELECT value, sealed FROM settings WHERE key='costs.paymentChoices' AND profile_id=1").fetchone()
+            self.assertEqual((row["value"], json.loads(crypto.dec(row["sealed"]))), (None, v), "sealed at rest")
+        finally:
+            db.close()
+        self.assertEqual(self.c["lee"].delete("/api/profiles/1/settings/costs.paymentChoices", headers=H).status_code, 200)
+
+    def test_payment_choices_never_in_a_viewers_answers(self):   # #1164: every answer that carries the merged object
+        self.put("costs.paymentChoices", {"actual": {"words": ["clinic"]}}, who="lee")
+        r = self.c["kim"].put("/api/profiles/1/settings/theme", json={"value": "dark"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("paymentChoices", r.json()["costs"])
+        r = self.c["kim"].post("/api/profiles/1/settings/reset", json={"section": "appearance"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("paymentChoices", r.json()["settings"]["costs"])
+        def keys(who):
+            secs = self.c[who].get("/api/profiles/1/settings/sections").json()["sections"]
+            return {st["key"] for sec in secs for st in sec["settings"]}
+        self.assertNotIn("costs.paymentChoices", keys("kim"))
+        self.assertIn("costs.paymentChoices", keys("lee"))
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='kim'").fetchone()["id"]
+            self.assertNotIn("paymentChoices", settings.merged(db, 1, uid).get("costs", {}), "no role given: the least is given")
+            self.assertIn("paymentChoices", settings.merged(db, 1, uid, role="editor")["costs"])
+        finally:
+            db.close()
+        self.c["lee"].delete("/api/profiles/1/settings/costs.paymentChoices", headers=H)
+
+    def test_payment_choices_on_the_costs_card_for_owners_and_editors(self):   # #1164, finance 6
+        from server.importers import _payments
+        v = {"csv": {"words": ["clinic"]}}
+        self.put("costs.paymentChoices", v, who="lee")
+        def costs_sec(who):
+            secs = self.c[who].get("/api/profiles/1/settings/sections").json()["sections"]
+            return next(s for s in secs if s["id"] == "costs")["settings"]
+        lee = costs_sec("lee")
+        self.assertEqual([st["key"] for st in lee], ["costs.taxStart", "costs.paymentChoices"])
+        pc = lee[1]
+        self.assertEqual((pc["kind"], pc["choices"], pc["value"]), ("paymentChoices", _payments.KINDS, v))
+        self.assertEqual([st["key"] for st in costs_sec("kim")], ["costs.taxStart"])
+        r = self.c["lee"].post("/api/profiles/1/settings/reset", json={"section": "costs"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("costs.paymentChoices", r.json()["reset"])
+        self.assertEqual(r.json()["settings"]["costs"]["paymentChoices"], {})
+
     def test_a_value_that_is_not_a_finite_number_is_refused_not_a_500(self):   # #1579
         for word in ("NaN", "Infinity", "-Infinity"):
             r = self.c["robin"].put("/api/profiles/1/settings/costs.taxStart", content=b'{"value": %s}' % word.encode(),
                                     headers={**H, "Content-Type": "application/json"})
             self.assertEqual(r.status_code, 400, (word, r.text))
             self.assertEqual(r.json()["detail"], "The tax year's first month must be a whole number from 1 to 12.")
+
+    def test_a_value_of_another_kind_is_refused_in_words(self):
+        """A list or an object where one of a few words belongs, and a whole number past the largest a float holds."""
+        big, sex = 10 ** 400, "Sex used for reference ranges must be female, male, or not set."
+        fmt = "The date format must be one of: Nov 15, 2026, 15 Nov 2026, 2026-11-15."
+        for key, values, words in (
+                ("person.sex", ([], {}, 1), sex), ("person.bloodType", ([], {}, 1), "The blood type must be A, B, AB or O, positive or negative, or not set."),
+                ("person.maxHr", (big, -big), "The maximum heart rate must be from 100 to 230 beats a minute."),
+                ("costs.taxStart", (big, -big, [], 1.5), "The tax year's first month must be a whole number from 1 to 12.")):
+            for v in values:
+                self.assertEqual(self.put(key, v, status=400)["detail"], words, (key, str(v)[:20]))
+        for key, v, words in (("dates.format", [], fmt), ("dates.format", {}, fmt), ("units", {"lab": []}, "There's no lab unit called “[]”.")):
+            r = self.c["robin"].put(f"/api/settings/user/{key}", json={"value": v}, headers=H)
+            self.assertEqual((r.status_code, r.json().get("detail")), (400, words), key)
+        with self.assertRaises(settings.SettingError):   # (as an export's settings.json gives 1e400)
+            settings.SETTINGS["person.maxHr"].clean(float("inf"))
+        for d in (x for x in settings.SETTINGS.values() if x.section != "testing"):   # every other one too: taken, or refused in words
+            for v in ([], {}, [[]], [{}], {"a": []}, big, float("inf"), float("nan"), "x", None, True):
+                try:
+                    d.clean(v)
+                except settings.SettingError:
+                    pass
 
     def fresh_profile(self, name="Fresh (fictional)"):
         db = dbm.connect()
@@ -647,7 +733,7 @@ class Settings(unittest.TestCase):
         """Each of Outside connections' kind switches, saved off and then made unreadable (an unrelated string, then not
         JSON), stays off, its strictest, never its default (on): an admin's "off" never turns back on. The log names the
         setting once, never a value; saved again, as saved."""
-        keys = ("outside.healthLinks", "outside.notifications", "outside.directory", "outside.signIn")
+        keys = ("outside.healthLinks", "outside.notifications", "outside.directory", "outside.signIn", "outside.offsite")
 
         def put_row(key, text):
             with contextlib.closing(dbm.connect()) as db:
@@ -874,6 +960,86 @@ class Settings(unittest.TestCase):
             self.assertEqual(said.count("The saved outside.blocked "), 2, f"once each time: {said!r}")
             self.assertIn("No outside connections at all", said)
             self.assertNotIn("records.example.org", said)
+
+    def test_off_site_settings_are_changed_only_on_their_own_page(self):   # #156
+        """The off-site settings (section "offsite") are changed only on their own page (slice 4's routes, which ask for
+        a passing test of a new target and the recovery phrase's steps first): every generic route refuses (403, a
+        sentence saying where), before any check of the value or the fresh check and with nothing logged, and so does
+        the command line; config reset --all leaves them and says so. The install's sections leave them out; an admin's
+        merged settings still carry their values, a member's none of them."""
+        from server import manage
+        ada = self.c["ada"]
+        with contextlib.closing(dbm.connect()) as db:
+            was = db.execute("SELECT id, verified_at FROM sessions WHERE user_id=?", (self.uid["ada"],)).fetchall()
+
+        def fresh_again():
+            with contextlib.closing(dbm.connect()) as db:
+                for r in was:
+                    db.execute("UPDATE sessions SET verified_at=? WHERE id=?", (r["verified_at"], r["id"]))
+        self.addCleanup(fresh_again)
+        self.stale()
+        no = "“Off-site copies” is changed under Settings → Install → Backups → Off-site copies, not here."
+        before = len(self.install_log())
+        sent = [ada.put("/api/settings/install/offsite.kind", json={"value": "s3"}, headers=H),
+                ada.put("/api/profiles/1/settings/offsite.kind", json={"value": "s3"}, headers=H),
+                ada.delete("/api/profiles/1/settings/offsite.kind", headers=H),
+                ada.post("/api/settings/install/reset", json={"section": "offsite"}, headers=H),
+                ada.post("/api/profiles/1/settings/reset", json={"section": "offsite"}, headers=H)]
+        self.assertEqual([(r.status_code, r.json().get("detail")) for r in sent], [(403, no)] * 5, "not reauth_required: the page's own")
+        for r in (ada.put("/api/settings/install/offsite.keepDaily", json={"value": -1}, headers=H),   # a bad value: the same
+                  ada.put("/api/profiles/1/settings/offsite.endpoint", json={"value": "https://AKIA:SECRET@s3.example.com"}, headers=H)):
+            label = {"offsite.keepDaily": "Off-site daily copies kept", "offsite.endpoint": "Off-site address"}[r.url.path.split("/")[-1]]
+            self.assertEqual((r.status_code, r.json()["detail"]),
+                             (403, f"“{label}” is changed under Settings → Install → Backups → Off-site copies, not here."))
+            self.assertNotIn("SECRET", r.text)
+        r = self.c["robin"].put("/api/profiles/1/settings/offsite.kind", json={"value": "s3"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Only an admin can change this."))
+        self.assertEqual(self.c["robin"].put("/api/settings/install/offsite.kind", json={"value": "s3"}, headers=H).status_code, 403)
+        self.assertNotIn("offsite", {sec["id"] for sec in ada.get("/api/settings/install").json()["sections"]})
+        self.assertNotIn("offsite", {sec["id"] for sec in ada.get("/api/profiles/1/settings/sections").json()["sections"]})
+        self.assertEqual(self.merged(1, "ada")["offsite"]["kind"], "off")
+        self.assertNotIn("offsite", self.merged(1, "robin"))
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertEqual([k for k in settings.stored(db, "install") if k.startswith("offsite.")], [])
+        self.assertEqual(len(self.install_log()), before, "nothing logged")
+
+        def run(*args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["config", *args])
+            return out.getvalue()
+        for args, sentence in ((("set", "offsite.kind", "s3"), no), (("reset", "offsite.kind"), no),
+                               (("set", "offsite.keepDaily", "-1"), no.replace("Off-site copies”", "Off-site daily copies kept”"))):
+            with self.subTest(args=args), self.assertRaises(SystemExit) as e:
+                run(*args)
+            self.assertEqual(str(e.exception), sentence)
+        self.assertRegex(run("show"), r"(?m)^offsite\.kind\s+off\s+the default$")
+        with contextlib.closing(dbm.connect()) as db:
+            before_rows = settings.stored(db, "install")
+            settings.put(db, "offsite.prefix", "home")   # (as slice 4's page saves it: settings.put)
+        left = ("The settings under Settings → Install → Backups → Off-site copies were left as they are: they're changed "
+                "only there.")
+        try:
+            with mock.patch.object(manage.server_settings, "reset", return_value={}):
+                said = run("reset", "--all")
+                self.assertIn(left, said)
+                with contextlib.closing(dbm.connect()) as db:
+                    self.assertEqual(settings.stored(db, "install"), {"offsite.prefix": "home"})
+                said = run("reset", "--all")   # only theirs saved: said, not "nothing to reset"
+                self.assertIn(left, said)
+                self.assertNotIn("Nothing to reset", said)
+            with contextlib.closing(dbm.connect()) as db:
+                self.assertEqual(settings.stored(db, "install"), {"offsite.prefix": "home"})
+                settings.clear(db, ["offsite.prefix"], "install")
+            with mock.patch.object(manage.server_settings, "reset", return_value={}):
+                said = run("reset", "--all")
+            self.assertIn("Nothing to reset: no setting has a value saved in the app.", said)
+            self.assertNotIn(left, said, "none of theirs saved: nothing to say of them")
+        finally:
+            with contextlib.closing(dbm.connect()) as db:
+                settings.clear(db, ["offsite.prefix"], "install")
+                for k, v in before_rows.items():
+                    settings.put(db, k, v, scope="install")
 
     def test_command_line_shows_and_resets_server_settings(self):
         """#1006: python -m server.manage config show lists every server setting, its value and where it comes from;
@@ -1252,6 +1418,99 @@ class Settings(unittest.TestCase):
         self.assertEqual(put(left).status_code, 409)
         self.assertEqual(get()["temperature"], "F", "the other tab's kept")
         put({"value": start})
+
+    def unlog_settings(self, pid, last=None):
+        """(#1749) robin's own settings changes and pid's, logged by a test (after id last, if given), taken out of the
+        activity log, so /api/activity's page (install_log) is the other tests'; checked gone from another connection"""
+        rows = "actor_id=? AND action IN ('settings', 'settings.user') AND (profile_id=? OR profile_id IS NULL) AND id > ?"
+        args = (self.uid["robin"], pid, last or 0)
+        with contextlib.closing(dbm.connect()) as db:   # (autocommit: no transaction left open)
+            db.execute(f"DELETE FROM activity WHERE {rows}", args)
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertEqual(db.execute(f"SELECT COUNT(*) FROM activity WHERE {rows}", args).fetchone()[0], 0, "the DELETE committed")
+
+    def test_a_single_value_sent_as_the_page_is_left_lands_last_whichever_comes_first(self):   # #1749
+        """A one-value instant setting (the theme, what Latest shows, the time zone, the date format, a profile's tax-year
+        month) picked twice and the page left at once: the page's own two PUTs (settings.js saveNow, the first still on
+        its way, then saveLeft's), sent to the server in either order, leave the later pick, as #1730's Units do"""
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        pid = self.fresh_profile("Left at once (fictional)")
+        cases = [("theme", None, "theme", "system", "dark", "light"), ("latest.show", None, "choice", "all", "new", "day"),
+                 ("dates.timeZone", None, "timezone", "UTC", "Europe/Berlin", "America/Chicago"),
+                 ("dates.format", None, "dateformat", "mdy", "dmy", "ymd"), ("costs.taxStart", pid, "month", 1, 4, 7)]
+        page = ("var addEventListener = () => {}, NODE = () => new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : NODE(),"
+                " set: () => true, apply: () => NODE()}); $ = () => NODE(); var logOut = () => {}, SG_PAGES = NODE(), window = globalThis,"
+                " location = {search: '', hash: '', pathname: '/settings.html'}; document.querySelectorAll = () => []; document.querySelector = () => null;"
+                " var applyTheme = () => {}, localStorage = {getItem: () => null, removeItem() {}, setItem() {}};"
+                " var SENT = [], api = (p, o) => (SENT.push([p, JSON.parse(o.body)]), new Promise(() => {}));")   # (never answered: on its way)
+
+        self.addCleanup(self.unlog_settings, pid)   # (its changes' log taken out after: /api/activity's page is the others')
+
+        def now(key, on):
+            if on is None:
+                return self.c["robin"].get("/api/settings/user").json()[key]
+            with contextlib.closing(dbm.connect()) as db:
+                return settings.effective(db, on, self.uid["robin"])[key][0]
+        for key, on, kind, start, first, second in cases:
+            url = f"/api/settings/user/{key}" if on is None else f"/api/profiles/{on}/settings/{key}"
+            put = lambda body: self.c["robin"].put(url, json=body, headers=H)   # noqa: E731
+            self.assertEqual(put({"value": start}).status_code, 200, key)
+            sent = page_js(
+                f"(async () => {{ const card = {{sgPid: {json.dumps(on)}, sgSec: 'x'}}; let v = {json.dumps(start)};"
+                f" const it = {{st: {{key: {json.dumps(key)}, label: 'x', value: {json.dumps(start)}, kind: {json.dumps(kind)},"
+                f" scope: {json.dumps('user' if on is None else 'profile')}}}, node: {{isConnected: true, closest: () => card}}, instant: true,"
+                f" held: false, value: () => v, dirty: () => !same(v, it.st.value)}};"
+                f" SET_ITEMS[it.st.key] = it; v = {json.dumps(first)}; saveNow(it, card); for (let i = 0; i < 20; i++) await null;"
+                f" v = {json.dumps(second)}; saveNow(it, card); saveLeft(); for (let i = 0; i < 20; i++) await null; return SENT; }})()",
+                ["settings.js"], page)
+            self.assertEqual([(p.split("/")[-1], b["value"]) for p, b in sent], [(key, first), (key, second)], (key, sent))
+            for order in (sent, sent[::-1]):
+                self.assertEqual(put({"value": start}).status_code, 200, key)
+                for _, body in order:
+                    put(body)
+                self.assertEqual(now(key, on), second, f"{key}: the later pick kept, {'in order' if order is sent else 'the one sent as the page is left first'}")
+            put({"value": start})
+
+    def test_a_single_value_picked_twice_on_one_page_is_not_refused_as_changed_since(self):   # #1749
+        """A one-value instant setting picked twice on one page, each save answered before the next (settings.js
+        saveNow, the item marked saved with the value it sent): the second goes with that value as its "was", and the
+        server, having stored the first as it cleans it (the tax-year month a whole number, a time zone, a date format,
+        a switch), takes it: neither is refused as changed since"""
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        pid = self.fresh_profile("Picked twice (fictional)")
+        self.addCleanup(self.unlog_settings, pid)
+        cases = [("costs.taxStart", pid, "month", 1, 4, 7), ("theme", None, "theme", "system", "dark", "light"),
+                 ("latest.show", None, "choice", "all", "new", "day"), ("tone", None, "choice", "warm", "cool", "warm"),
+                 ("dates.timeZone", None, "timezone", "UTC", "Europe/Berlin", "America/Chicago"),
+                 ("dates.format", None, "dateformat", "mdy", "dmy", "ymd"), ("household.start", None, "toggle", False, True, False)]
+        page = ("var addEventListener = () => {}, NODE = () => new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : NODE(),"
+                " set: () => true, apply: () => NODE()}); $ = () => NODE(); var logOut = () => {}, SG_PAGES = NODE(), window = globalThis,"
+                " location = {search: '', hash: '', pathname: '/settings.html'}; document.querySelectorAll = () => []; document.querySelector = () => null;"
+                " var applyTheme = () => {}, useDates = () => {}, toast = () => ({}), sayIn = () => {}, localStorage = {getItem: () => null, removeItem() {}, setItem() {}};"
+                " var SENT = [], api = async (p, o = {}) => (o.method === 'PUT' && SENT.push([p, JSON.parse(o.body)]),"   # (each answered: saved)
+                " {ok: true, status: 200, json: async () => (o.method === 'PUT' ? {} : {sections: []})});")
+        for key, on, kind, start, first, second in cases:
+            url = f"/api/settings/user/{key}" if on is None else f"/api/profiles/{on}/settings/{key}"
+            put = lambda body: self.c["robin"].put(url, json=body, headers=H)   # noqa: E731
+            self.assertEqual(put({"value": start}).status_code, 200, key)
+            stored = self.c["robin"].get("/api/settings/user").json()[key] if on is None else self.merged(on)["costs"]["taxStart"]
+            sent = page_js(
+                f"(async () => {{ ME = {{profiles: []}}; const card = {{sgPid: {json.dumps(on)}, sgSec: 'x', sgChanged() {{}}, sgTidy() {{}}, querySelector: () => null}};"
+                f" let v = {json.dumps(stored)};"
+                f" const it = {{st: {{key: {json.dumps(key)}, label: 'x', value: {json.dumps(stored)}, kind: {json.dumps(kind)},"
+                f" scope: {json.dumps('user' if on is None else 'profile')}}}, node: {{isConnected: true, closest: () => card}}, instant: true,"
+                f" held: false, value: () => v, dirty: () => !same(v, it.st.value), saved(x) {{ it.st.value = x; }}}};"
+                f" SET_ITEMS[it.st.key] = it; v = {json.dumps(first)}; saveNow(it, card); await it.queue;"
+                f" v = {json.dumps(second)}; saveNow(it, card); await it.queue; return SENT; }})()",
+                ["settings.js"], page)
+            self.assertEqual([b["value"] for _, b in sent], [first, second], (key, sent))
+            self.assertEqual(sent[1][1]["was"], first, (key, "made from the first, as sent"))
+            got = [put(body).status_code for _, body in sent]
+            self.assertEqual(got, [200, 200], (key, sent))
+            self.assertEqual(self.c["robin"].get("/api/settings/user").json()[key] if on is None else self.merged(on)["costs"]["taxStart"], second, key)
+            put({"value": start})
 
     def test_fewer_days_of_activity_counts_and_confirms(self):   # #1002
         """General → Logging: keeping fewer days of activity counts the entries the next daily clean-up deletes, every
@@ -1716,9 +1975,9 @@ class Settings(unittest.TestCase):
         pid = self.fresh_profile()
         self.assertEqual(self.merged(pid)["tabs"], {"order": list(settings.TABS), "hidden": []})
         # reordered and hidden; the hidden listed in the tabs' order, and a tab left out goes at the end, shown
-        self.assertEqual(settings.TABS, ("overview", "health", "medications", "timeline", "labs", "costs"))   # Trends + Lab heatmap = Labs (#172)
+        self.assertEqual(settings.TABS, ("overview", "health", "medications", "timeline", "documents", "labs", "costs"))   # Trends + Lab heatmap = Labs (#172); owner OK 2026-12-25 (the glossary in Help, not a tab)
         m = self.put("tabs", {"order": ["timeline", "overview", "costs", "labs", "medications"], "hidden": ["health", "costs"]}, pid=pid)
-        self.assertEqual(m["tabs"], {"order": ["timeline", "overview", "costs", "labs", "medications", "health"], "hidden": ["costs", "health"]})
+        self.assertEqual(m["tabs"], {"order": ["timeline", "documents", "overview", "costs", "labs", "medications", "health"], "hidden": ["costs", "health"]})
         self.assertEqual(self.put("tabs", {"hidden": ["costs"]}, pid=pid)["tabs"], {"order": list(settings.TABS), "hidden": ["costs"]})
         for bad in ({"order": ["overview", "nope"]}, {"hidden": list(settings.TABS)}, {"order": "overview"}, ["overview"],
                     {"hidden": [3]}, {"order": [], "hidden": [], "extra": 1}):
@@ -1741,13 +2000,13 @@ class Settings(unittest.TestCase):
         pid = self.fresh_profile("Old layout (fictional)")
         old = ["overview", "heatmap", "health", "timeline", "labs", "costs"]
         for value, want in (
-                ({"order": old, "hidden": ["labs"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "costs"], "hidden": []}),
-                ({"order": old, "hidden": ["heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "costs"], "hidden": []}),
-                ({"order": old, "hidden": ["labs", "costs", "heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "costs"], "hidden": ["labs", "costs"]}),
-                ({"order": ["trends", "timeline"]}, {"order": ["labs", "timeline", "overview", "health", "medications", "costs"], "hidden": []}),
+                ({"order": old, "hidden": ["labs"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": []}),
+                ({"order": old, "hidden": ["heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": []}),
+                ({"order": old, "hidden": ["labs", "costs", "heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": ["labs", "costs"]}),
+                ({"order": ["trends", "timeline"]}, {"order": ["labs", "timeline", "documents", "overview", "health", "medications", "costs"], "hidden": []}),
                 ({"hidden": ["heatmap"]}, {"order": list(settings.TABS), "hidden": []})):
             self.assertEqual(self.put("tabs", value, pid=pid)["tabs"], want, value)
-        self.put("tabs", {"hidden": [*old, "medications"]}, pid=pid, status=400)   # still one tab at least shown
+        self.put("tabs", {"hidden": [*old, "medications", "documents"]}, pid=pid, status=400)   # still one tab at least shown
         # a row stored before the upgrade is read in today's tabs (merged, the Settings page's values, an export)
         db = dbm.connect()
         db.execute("DELETE FROM settings WHERE key='tabs' AND profile_id=?", (pid,))
@@ -1756,11 +2015,11 @@ class Settings(unittest.TestCase):
         stored = settings.stored(db, "profile", pid)["tabs"]
         exported = settings.to_file(db, pid)["tabs"]
         db.close()
-        want = {"order": ["labs", "overview", "health", "medications", "timeline", "costs"], "hidden": ["health"]}
+        want = {"order": ["labs", "overview", "health", "medications", "timeline", "documents", "costs"], "hidden": ["health"]}
         self.assertEqual((self.merged(pid)["tabs"], stored, exported), (want, want, want))
         # a settings.json from before (an export loaded back in, a setup build's) the same
         self.assertEqual(settings.from_file({"tabs": {"order": old, "hidden": ["heatmap", "costs"]}})["tabs"],
-                         {"order": ["overview", "labs", "health", "medications", "timeline", "costs"], "hidden": ["costs"]})
+                         {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": ["costs"]})
 
     def test_workout_rules_checked_again_when_read(self):
         """A workout rule stored under an older, weaker check (one whose pattern can freeze the page's JavaScript) is
@@ -1786,12 +2045,12 @@ class Settings(unittest.TestCase):
         pid = self.fresh_profile("Before Medications (fictional)")
         before = ["costs", "overview", "health", "labs", "timeline"]
         for value, want in (
-                ({"order": before}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline"], "hidden": []}),
-                ({"order": before, "hidden": ["health"]}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline"], "hidden": ["health"]}),
-                ({"order": ["labs", "timeline", "overview", "costs", "health"]}, {"order": ["labs", "timeline", "overview", "costs", "health", "medications"], "hidden": []}),
-                ({"order": ["labs", "costs"]}, {"order": ["labs", "costs", "overview", "health", "medications", "timeline"], "hidden": []}),
-                ({"order": ["medications", *before], "hidden": ["medications"]}, {"order": ["medications", *before], "hidden": ["medications"]}),
-                ({"order": [*before, "medications"]}, {"order": [*before, "medications"], "hidden": []})):
+                ({"order": before}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents"], "hidden": []}),
+                ({"order": before, "hidden": ["health"]}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents"], "hidden": ["health"]}),
+                ({"order": ["labs", "timeline", "overview", "costs", "health"]}, {"order": ["labs", "timeline", "documents", "overview", "costs", "health", "medications"], "hidden": []}),
+                ({"order": ["labs", "costs"]}, {"order": ["labs", "costs", "overview", "health", "medications", "timeline", "documents"], "hidden": []}),
+                ({"order": ["medications", *before], "hidden": ["medications"]}, {"order": ["medications", *before, "documents"], "hidden": ["medications"]}),
+                ({"order": [*before, "medications"]}, {"order": [*before, "documents", "medications"], "hidden": []})):
             self.assertEqual(self.put("tabs", value, pid=pid)["tabs"], want, value)
         db = dbm.connect()
         db.execute("DELETE FROM settings WHERE key='tabs' AND profile_id=?", (pid,))
@@ -1800,9 +2059,35 @@ class Settings(unittest.TestCase):
         stored = settings.stored(db, "profile", pid)["tabs"]
         exported = settings.to_file(db, pid)["tabs"]
         db.close()
-        want = {"order": ["costs", "overview", "health", "medications", "labs", "timeline"], "hidden": ["costs"]}
+        want = {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents"], "hidden": ["costs"]}
         self.assertEqual((self.merged(pid)["tabs"], stored, exported), (want, want, want))
         self.assertEqual(settings.from_file({"tabs": {"order": before, "hidden": ["costs"]}})["tabs"], want)
+
+    def test_tabs_before_documents(self):
+        """documents 1: a layout saved before the Documents tab gets it after the Timeline, wherever that is, shown."""
+        pid = self.fresh_profile("Before Documents (fictional)")
+        before = ["costs", "timeline", "overview", "health", "medications", "labs"]
+        for value, want in (({"order": before}, {"order": ["costs", "timeline", "documents", "overview", "health", "medications", "labs"], "hidden": []}),
+                            ({"order": before, "hidden": ["timeline"]}, {"order": ["costs", "timeline", "documents", "overview", "health", "medications", "labs"], "hidden": ["timeline"]}),
+                            ({"order": ["documents", *before], "hidden": ["documents"]}, {"order": ["documents", *before], "hidden": ["documents"]})):
+            self.assertEqual(self.put("tabs", value, pid=pid)["tabs"], want, value)
+
+    def test_a_layout_naming_a_tab_that_is_gone(self):
+        """(#1520) the glossary was a tab of its own ("words") for a while in 0.4.0's development, and is a section of Help
+        now: a layout that names it, sent again or stored from then, is read without it, and nothing is refused."""
+        pid = self.fresh_profile("With a tab that is gone (fictional)")
+        self.assertNotIn("words", settings.TABS)
+        with_it = {"order": ["costs", "words", *[t for t in settings.TABS if t != "costs"]], "hidden": ["words", "labs"]}
+        want = {"order": ["costs", *[t for t in settings.TABS if t != "costs"]], "hidden": ["labs"]}
+        self.assertEqual(self.put("tabs", with_it, pid=pid)["tabs"], want)
+        db = dbm.connect()
+        db.execute("DELETE FROM settings WHERE key='tabs' AND profile_id=?", (pid,))
+        db.execute("INSERT INTO settings(key, profile_id, user_id, value, sealed, changed, changed_by) VALUES('tabs', ?, NULL, ?, NULL, ?, NULL)",
+                   (pid, json.dumps(with_it), dbm.now()))
+        stored = settings.stored(db, "profile", pid)["tabs"]
+        db.close()
+        self.assertEqual((self.merged(pid)["tabs"], stored), (want, want))
+        self.put("tabs", {"hidden": [*settings.TABS, "words"]}, pid=pid, status=400)   # still one tab at least shown
 
     def test_guide(self):
         """#199: whether the getting-started guide is done or skipped is each person's own, and kept off the Settings
@@ -1871,6 +2156,26 @@ class Settings(unittest.TestCase):
         self.assertEqual((secs["inRange"]["value"], secs["inRange"]["choices"]), ("green", {"grey": "Blue", "green": "Green"}))
         r = self.c["kim"].post("/api/profiles/1/settings/reset", json={"section": "appearance"}, headers=H)
         self.assertEqual((r.json()["reset"], self.merged(1, "kim")["inRange"]), (["inRange"], "grey"))
+
+    def test_text_size(self):
+        """#1688: a text size of each person's own, Normal (the default), Large or Larger, beside the theme, found by
+        searching Settings for the words people use for it (the search matches a setting's own words)"""
+        d = settings.SETTINGS["textSize"]
+        self.assertEqual((d.scope, d.section, d.kind, d.default, d.private), ("user", "appearance", "choice", "normal", False))
+        for bad in ("huge", "", None, 1, ["large"], "Large", {"v": "large"}):
+            self.put("textSize", bad, who="kim", status=400)
+        self.put("textSize", "larger", who="kim")
+        self.assertEqual((self.merged(1, "kim")["textSize"], self.merged(2, "kim")["textSize"], self.merged(1, "robin")["textSize"]),
+                         ("larger", "larger", "normal"))
+        secs = {s["key"]: s for sec in self.c["kim"].get("/api/profiles/1/settings/sections").json()["sections"] for s in sec["settings"]}
+        self.assertEqual((secs["textSize"]["value"], secs["textSize"]["choices"]),
+                         ("larger", {"normal": "Normal", "large": "Large", "larger": "Larger"}))
+        words = (secs["textSize"]["label"] + " " + secs["textSize"]["help"] + " " + " ".join(secs["textSize"]["choices"].values())).lower()
+        for w in ("text size", "text", "bigger", "larger", "zoom", "font"):
+            self.assertIn(w, words)
+        self.assertNotIn("textSize", settings.from_file({"textSize": "large"}))   # a person's, not the profile's
+        r = self.c["kim"].post("/api/profiles/1/settings/reset", json={"section": "appearance"}, headers=H)
+        self.assertEqual((r.json()["reset"], self.merged(1, "kim")["textSize"]), (["textSize"], "normal"))
 
     def test_trend_views(self):
         """#37: named sets of labs for Trends, per profile, one at most the default"""
@@ -1980,6 +2285,20 @@ class Settings(unittest.TestCase):
 
     # ---------------------------------------------------------------- dates and times (#42)
 
+    def test_the_time_zone_list_is_read_once(self):
+        """Loading an export checks the time zone of every logged dose and reminder: the list of them is read once, not
+        for each (6 ms a time)."""
+        import zoneinfo
+        settings._zones.cache_clear()
+        self.addCleanup(settings._zones.cache_clear)
+        with mock.patch.object(zoneinfo, "available_timezones", wraps=zoneinfo.available_timezones) as read:   # weakened: wraps the real one, to count its calls
+            for v in ("Europe/Paris", "America/Chicago", "Europe/Paris"):
+                self.assertEqual(settings.time_zone(v), v)
+        self.assertEqual(read.call_count, 1)
+
+    def test_the_time_zones_words_name_the_tabs(self):
+        self.assertIn("Days on the Timeline, Body and activity, and Costs tabs start at midnight here", settings.SETTINGS["dates.timeZone"].help)
+
     def test_dates_are_each_persons_own(self):
         def mine(who):
             r = self.c[who].get("/api/settings/user")
@@ -2058,7 +2377,7 @@ class Settings(unittest.TestCase):
         r = self.c["zed"].get("/api/settings/user/sections")
         self.assertEqual(r.status_code, 200, r.text)
         secs = {sec["id"]: sec for sec in r.json()["sections"]}
-        self.assertEqual(set(secs) - {"testing"}, {"appearance", "dates", "units"})   # (this file's own section)
+        self.assertEqual(set(secs) - {"testing"}, {"appearance", "dates", "household", "units"})   # (this file's own section)
         every = [st for sec in secs.values() for st in sec["settings"]]
         self.assertTrue(all(st["scope"] == "user" and st["can_change"] for st in every))
         self.assertIn("choices", {st["key"]: st for st in every}["units"])   # what the units editor draws from
@@ -2186,6 +2505,101 @@ class Settings(unittest.TestCase):
         # a public address set: its host, whatever the request says
         self.assertEqual(self.c["robin"].get(url, headers={"X-Forwarded-Host": "nas.lan"}).json()["addresses"],
                          ["http://health.example.test:8731/ingest"])
+
+    def test_watch_received_one_time_1686(self):
+        """#1686: the records page reads when the phone last sent readings from the profile's watch summary's
+        "received", the same time Sources → Phone and watch reads from the receiver's status ("last"), not the
+        summary's own last_payload, which can be older; none before the phone's first upload."""
+        import time
+        pid = self.fresh_profile("One sync time (fictional)")
+        self.rotate(pid)
+        summary = watch_keys.summary_path(str(pid))
+        now = int(time.time())
+        try:
+            os.makedirs(os.path.dirname(summary), exist_ok=True)
+            with open(summary, "wb") as f:
+                f.write(crypto.seal(json.dumps({"last_payload": "2026-11-14T07:00:00Z", "metrics": [], "exercise": []}).encode()))
+            os.utime(summary, (now - 120, now - 120))
+            w = self.c["robin"].get(f"/api/profiles/{pid}/watch")
+            last = self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["last"]
+            self.assertEqual((w.status_code, last), (200, now - 120), w.text)
+            self.assertEqual((w.json()["received"], w.json()["last_payload"]), (now - 120, "2026-11-14T07:00:00Z"))
+            os.remove(summary)
+            self.assertIsNone(self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["last"])
+        finally:
+            if os.path.exists(summary):
+                os.remove(summary)
+
+    def test_watch_received_from_the_receivers_word_1914(self):
+        """#1914: "Received" (Sources) and "synced" (the records page) are when the phone's last upload came, as the
+        receiver notes it beside the summary (received.json), not the summary's own time: a summary written again with
+        no upload (a re-encryption, a restore, a catch-up, a sweep) leaves them as they were. With no note there
+        (written by a receiver from before), or one that isn't the receiver's shape, the summary's time as before."""
+        import time
+        pid = self.fresh_profile("Received when (fictional)")
+        self.rotate(pid)
+        summary = watch_keys.summary_path(str(pid))
+        note = os.path.join(os.path.dirname(summary), "received.json")
+        now = int(time.time())
+
+        def times():
+            w = self.c["robin"].get(f"/api/profiles/{pid}/watch").json()["received"]
+            j = self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()
+            return w, j["last"]
+
+        def rewrite(at):   # the summary written again, no upload
+            with open(summary, "wb") as f:
+                f.write(crypto.seal(json.dumps({"metrics": [], "exercise": []}).encode()))
+            os.utime(summary, (at, at))
+        try:
+            os.makedirs(os.path.dirname(summary), exist_ok=True)
+            rewrite(now - 3600)
+            self.assertEqual(times(), (now - 3600, now - 3600))   # no note: the summary's time (data from before)
+            crypto.write_file(note, json.dumps({"version": 1, "received": now - 3000}).encode())
+            self.assertEqual(times(), (now - 3000, now - 3000))   # the receiver's word
+            rewrite(now - 10)
+            self.assertEqual(times(), (now - 3000, now - 3000))   # rewritten with no upload: unchanged
+            self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["mismatch"], False)
+            for bad in (b"not json", b"[]", {"received": "soon"}, {"received": True}, {"received": -5}, {"received": 0},
+                        {"received": now + 2 * 86400}, {"received": 10 ** 20}, {"version": 1}, b'{"received": NaN}',
+                        b'{"received": %d, "pad": "%s"}' % (now, b"x" * 9000)):   # past the size cap
+                with open(note, "wb") as f:
+                    f.write(crypto.seal(bad if isinstance(bad, bytes) else json.dumps(bad).encode()))
+                self.assertEqual(times(), (now - 10, now - 10), bad[:40] if isinstance(bad, bytes) else bad)
+            with open(note, "wb") as f:
+                f.write(b"SGE1" + b"\0" * 40)   # sealed and damaged
+            self.assertEqual(times(), (now - 10, now - 10))
+            # (review) a regular file only: not one a link points to, and a FIFO doesn't hold up the request
+            os.remove(note)
+            real = note + ".real"
+            crypto.write_file(real, json.dumps({"version": 1, "received": now - 3000}).encode())
+            try:
+                os.symlink(real, note)
+                self.assertEqual(times(), (now - 10, now - 10))
+            finally:
+                if os.path.islink(note):
+                    os.remove(note)
+                os.remove(real)
+            if hasattr(os, "mkfifo"):
+                import threading
+                os.mkfifo(note)
+                try:
+                    got = []
+                    t = threading.Thread(target=lambda: got.append(times()), daemon=True)
+                    t.start()
+                    t.join(10)
+                    self.assertEqual(got, [(now - 10, now - 10)], "a FIFO there held the request up")
+                finally:
+                    if not got:   # let a request stuck on it go: open the FIFO's other end
+                        os.close(os.open(note, os.O_WRONLY | os.O_NONBLOCK))
+                    os.remove(note)
+            crypto.write_file(note, json.dumps({"version": 1, "received": now - 3000}).encode())
+            os.remove(summary)
+            self.assertIsNone(self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["last"])   # no summary: nothing received, whatever the note says
+        finally:
+            for p in (summary, note):
+                if os.path.exists(p):
+                    os.remove(p)
 
     def test_watch_receiver_wrote_where_the_app_cant_see(self):
         """#1619: the receiver says, in its status file beside the secrets (the one folder both necessarily share),
@@ -2373,6 +2787,131 @@ class Settings(unittest.TestCase):
             html = f.read()
         self.assertNotIn("<script>", html)          # strict CSP: scripts only from js/
         self.assertNotRegex(html, r"\son[a-z]+=")   # and no inline handlers
+
+
+class PageWords(unittest.TestCase):
+    """What Settings, the profile's page and the pages that send people there say, and the parts they fold."""
+
+    def test_a_place_is_written_one_way(self):
+        """Settings → You → Display: arrows, and the part (You or Install) named, on every page and in the server's words."""
+        bad = {}
+        for folder, ext in (("www", ".html"), (os.path.join("www", "js"), ".js"), ("server", ".py")):
+            for name in sorted(os.listdir(os.path.join(ROOT, folder))):
+                if not name.endswith(ext):
+                    continue
+                with open(os.path.join(ROOT, folder, name), encoding="utf-8") as fh:
+                    text = fh.read()
+                if ext == ".py":   # (only words in quotes: docstrings and comments are left out)
+                    import ast
+                    tree = ast.parse(text)
+                    docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+                    text = "\n".join(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs)
+                else:
+                    text = re.sub(r"/\*.*?\*/|<!--.*?-->|(?<![:\"'])//[^\n]*", "", text, flags=re.S)
+                found = re.findall(r"Settings → (?!You\b|Install\b|Apps\b)[A-Z]\w+|(?:under|in|on) (?:Settings|Sources), [A-Z]\w+|: Profile, [A-Z]\w+", " ".join(text.split()))
+                if found:
+                    bad[name] = found
+        self.assertEqual(bad, {})
+
+    NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+
+    @NODE
+    def test_the_fields_of_a_target_not_in_use_open_when_asked_for(self):
+        got = page_js("""(() => {
+          const box = targetsCard({id: 1}, {can_change: true, targets: {weight: {low: null, high: 70, unit: "kg"}}}, {}, null, null, () => {}, () => null);
+          document.body.append(box);
+          const forms = () => [...box.querySelectorAll(".tgt-form")].filter(f => !f.hidden).map(f => f.closest("[data-field]").dataset.field), one = forms();
+          const add = box.querySelectorAll(".tgt-add"), said = add.map(b => b.getAttribute("aria-label"));
+          add.find(b => b.id === "tgt-temp-add").click();
+          return [one, said, forms(), document.activeElement.id, !!document.getElementById("tgt-temp-add"),
+                  box.querySelectorAll(".tgt-now").filter(p => p.textContent === "No target entered.").length]; })()""",
+                      ["util.js", "dates.js", "util-app.js", "targets.js"], DOM_PAGE)
+        self.assertEqual(got, [["weight"], ["Add a target for blood pressure", "Add a target for blood glucose, meter readings", "Add a target for CGM time in range",
+                                            "Add a target for body temperature", "Add a target for blood oxygen", "Add a target for steps a day"],
+                               ["temp", "weight"], "tgt-temp-low", False, 6])
+
+    @NODE
+    def test_the_rarer_sign_in_rules_are_folded_and_all_there(self):
+        rules = [{**{k: v for k, v in vars_.items()}, "value": vars_["default"], "from": "default"} for vars_ in (
+            {"key": st.key, "label": st.label, "help": st.help, "kind": st.kind, "default": st.default, "min": 1, "max": 99,
+             "choices": settings.CHOICES.get(st.key)} for st in settings.SETTINGS.values() if st.section == "security")]
+        got = page_js("""(() => {
+          const card = document.getElementById("signin-rules"), box = el("div", {id: "rsIn-signin-rules"}, el("p", {text: "Password checks at once"}));
+          card.append(box);
+          const d = %s, keys = xs => xs.map(r => r.dataset.key), out = [];
+          gsDraw({sections: [d], variables: {}});
+          const more = () => document.getElementById("gs-more");
+          out.push(keys(document.querySelectorAll("#genSecBody > [data-key]")), keys(more().querySelectorAll("[data-key]")), more().open, more().contains(box));
+          gsDraw({sections: [d], variables: {}}, "", {"security.triesHere": "4"});
+          out.push(more().open, more().contains(box));
+          gsDraw({sections: [d], variables: {}});
+          return [...out, more().open]; })()""" % json.dumps({"id": "security", "settings": rules}),
+                      ["util.js", "dates.js", "util-app.js", "gen-security.js"], DOM_PAGE + page_html("settings.html")
+                      + "var ME = {}, sessLasts = () => {}, same = (a, b) => a === b;")
+        self.assertEqual(got, [["security." + k for k in ("sessionDays", "sessionHours", "idleMinutes", "profiles")],
+                               ["security." + k for k in ("passwordMin", "passwordMin2fa", "tempPasswordDays", "reauthMinutes", "cookieSecure",
+                                                          "triesHere", "triesAddress", "triesAccount")], False, True, True, True, True])
+
+    @NODE
+    def test_a_question_doesnt_carry_the_error_said_before_it(self):
+        got = page_js("""(() => { announce("Give the medication's name.", {error: true}); runTimers();
+          const alert = document.getElementById("sgAlert"), was = alert.textContent;
+          ask({title: "Discard your changes?"});
+          return [was, alert.closest("dialog") !== null, alert.textContent]; })()""", ["util.js"], DOM_PAGE)
+        self.assertEqual(got, ["Give the medication's name.", True, ""])
+
+    @NODE
+    def test_where_two_payments_came_from_is_one_sentence(self):
+        with open(os.path.join(ROOT, "www", "js", "sources-waiting.js"), encoding="utf-8") as fh:
+            fn = re.search(r"function paidFrom\(a, b\) \{.*?\n\}", fh.read(), re.S).group(0)
+        got = page_js("(() => { %s; const f = 'From a payments file you uploaded', t = 'Typed in by you'; return [paidFrom(f, f), paidFrom(t, f), paidFrom(f, ''), paidFrom('', '')]; })()" % fn, [])
+        self.assertEqual(got, ["Both from a payments file you uploaded", "Typed in by you and from a payments file you uploaded",
+                               "From a payments file you uploaded", "Two imports"])
+
+    def test_help_answers_sharing_and_adding_someone(self):
+        with open(os.path.join(ROOT, "www", "help.html"), encoding="utf-8") as fh:
+            text = fh.read()
+        ask = re.search(r'<section class="card" id="ask".*?</section>', text, re.S).group(0)
+        for says in ("How do I share this with my doctor?", 'href="sharing.html#links" data-carry', 'href="sharing.html#summary" data-carry',
+                     "How do I add someone in my family?", 'href="guide.html?new"', 'href="sharing.html#people" data-carry'):
+            self.assertIn(says, " ".join(ask.split()))
+
+    @NODE
+    def test_help_offers_a_new_profile_to_those_who_may_create_one(self):
+        said = {}
+        for may in (True, False):
+            said[may] = page_js("""(async () => {
+              for (const f of READY) f();
+              await new Promise(r => setImmediate(r));
+              const p = document.querySelector("#ask").querySelectorAll("p").at(-1), link = p.querySelector('a[href="guide.html?new"]');
+              const shown = n => n.nodeType === 3 ? n.data : n.hidden ? "" : n.childNodes.map(shown).join("");
+              return [link.checkVisibility(), shown(p).replace(/\\s+/g, " ").split(". ")[0]]; })()""",
+                                ["util.js", "dates.js", "util-app.js", "groups.js", "nav.js"], DOM_PAGE + page_html("help.html") + """
+              const READY = [], setImmediate = f => { let n = 50; const step = () => n-- ? Promise.resolve().then(step) : f(); step(); };
+              document.addEventListener = (t, f) => { if (t === "DOMContentLoaded") READY.push(f); };
+              var URLSearchParams = new URL("http://x/").searchParams.constructor, getComputedStyle = () => ({fontSize: "16px"});
+              var fetch = async () => ({ok: true, status: 200, headers: {get: () => null}, json: async () =>
+                ({username: "robin", is_admin: false, profiles: [], may_create_profiles: %s})});""" % json.dumps(may))
+        self.assertEqual(said, {True: [True, "To keep someone's records, start a new profile for them"],
+                                False: [False, "To keep someone's records, ask an admin to start a profile for them"]})
+
+    @NODE
+    def test_a_target_emptied_and_saved_with_enter_keeps_focus_there(self):
+        got = page_js("""(async () => {
+          const mk = (id, ...kids) => el("section", {id}, ...kids);
+          document.body.append(mk("about", el("div", {id: "aboutBody"}), el("p", {id: "aboutMsg"})), mk("targets", el("div", {id: "targetsBody"}), el("p", {id: "targetsMsg"})));
+          const p = {id: 1, name: "P", role: "owner"}, was = {can_change: true, contacts: [], heights: [], targets: {weight: {low: null, high: 70, unit: "kg"}}};
+          ABOUT_P = p; ABOUT_A = was;
+          showAbout = (q, a) => { ABOUT_A = a; document.getElementById("targetsBody").replaceChildren(targetsCard(q, a, {}, null, null, () => {}, () => null)); };
+          showAbout(p, was);
+          const high = document.getElementById("tgt-weight-high");
+          high.value = ""; high.focus();
+          await aboutSave([document.getElementById("targets")], document.getElementById("targetsMsg"), false);
+          return [SENT, document.activeElement.id, document.activeElement.checkVisibility()]; })()""",
+                      ["util.js", "dates.js", "util-app.js", "targets.js", "about.js"], DOM_PAGE + """
+          Object.defineProperty(N.prototype, "defaultValue", {get() { return this.attrs.value ?? ""; }});
+          var SENT = [], quoted = xs => xs.join(), call = async (path, method, body) => { document.dispatchEvent = () => true; SENT.push([method, body]); return {can_change: true, contacts: [], heights: [], targets: {}}; };""")
+        self.assertEqual(got, [[["PUT", {"targets": {"weight": None}}]], "tgt-weight-add", True])
 
 
 class SavedAtOnce(unittest.TestCase):

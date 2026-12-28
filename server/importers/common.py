@@ -4,20 +4,96 @@ Standard library only: build.py imports this module and must keep running on a b
 Everything here is a plain function of its arguments, so an importer can use any piece of it on its own.
 """
 import collections, contextlib, contextvars, functools, html, json, math, os, re
-from datetime import datetime
+from datetime import datetime, timezone
+from itertools import accumulate
 
 # ------------------------------------------------------------------ dates, numbers, text
 
 # dates a file gives that aren't on the calendar ("2026-02-30", "2026-13-01", "T25:00"), noted by real() while a parse
 # that says_impossible_dates runs (#1360: an impossible date was kept as written and the browser moved it to Mar 2)
 _IMPOSSIBLE = contextvars.ContextVar("impossible_dates", default=None)
-_ISO_START = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?")
+_ISO_START = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?)?")
+
+
+class Check(str):
+    """A warning the import's review shows open, before Add, not among its other notes: something to look at in what
+    was read (#1383: dates that could be read either way)."""
+
+
+class NotRead(str):
+    """A warning that an importer didn't read one of the upload's files. file: its path; why: it says what the file lacks
+    (the columns to name), so it's worth keeping when the file is named as not read too (importers._notes)."""
+
+    def __new__(cls, text, file, why=False):
+        self = super().__new__(cls, text)
+        self.file, self.why = file, why
+        return self
+
+
+def instant(s):
+    """An instant with its time (ISO), as a time in UTC to compare; None for a date alone or what isn't one."""
+    try:
+        t = datetime.fromisoformat(s.replace("Z", "+00:00")) if isinstance(s, str) and len(s) > 10 else None
+        return t and (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
+
+
+_whose = contextvars.ContextVar("whose", default=None)   # the list the people a parse meets are noted in, or None
+
+
+@contextlib.contextmanager
+def whose_heard():
+    """While an upload is parsed: the [(name, birth date)] its importer notes (whose)."""
+    out = []
+    at = _whose.set(out)
+    try:
+        yield out
+    finally:
+        _whose.reset(at)
+
+
+def whose(name="", born=""):
+    """An importer's note of whose records a file says it holds, as the file writes them: for the import's review alone
+    (_people.py), so it's in neither the records nor the warnings."""
+    out = _whose.get()
+    if out is not None and (name or born):
+        out.append((name, born))
+
+
+def withdrawn_said(results, reports=0):
+    """The note on the results, and the reports with none, that a file marks cancelled or entered in error: [] or [one]."""
+    parts = [f"{n} {what}{'s' if n != 1 else ''}" for n, what in ((results, "result"), (reports, "report")) if n]
+    return [Check(f"Left out {' and '.join(parts)} marked as cancelled, withdrawn or entered in error by the source.")] if parts else []
+
+
+def under(files, roots, held):
+    """{root: its files} for the exports in an upload (importers.unread): each file with the nearest of roots ("" or
+    "x/y/") it sits under, where held(its path below it). One pass over the files."""
+    out = {}
+    for rel in files:
+        at = len(rel)
+        while True:
+            at = rel.rfind("/", 0, at)
+            root = rel[:at + 1]
+            if root in roots:
+                if held(root, rel[at + 1:]):
+                    out.setdefault(root, set()).add(rel)
+                break
+            if at < 0:
+                break
+    return out
 
 
 def real(s):
     """s, an ISO date or time ("2026-03-01", "2026-03-01T08:30:00-05:00"), when its date and time are on the calendar
     and the clock; None, noted for the parse's warning (says_impossible_dates), when they aren't: never another day
     in its place (#1360). Text that doesn't start with an ISO date is given back as it is, for its reader to judge."""
+    if isinstance(s, str) and re.match(r"\d{4}-?\d{2}", s) and not s.isascii() and re.search(r"[^\x00-\x7f]", s) and any(re.fullmatch(r"\d", c) for c in s if not c.isascii()):
+        seen = _IMPOSSIBLE.get()   # a date in another script's digits (#1866): refused, not stored as written
+        if seen is not None:
+            seen.append(s[:10])
+        return None
     m = _ISO_START.match(s) if isinstance(s, str) else None
     if not m:
         return s
@@ -81,7 +157,7 @@ def iso(s):
     if not s:
         return None
     s = s.strip()
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", s):
         return real(s + "T12:00:00")
     return real(s.replace("Z", "+00:00"))
 
@@ -89,13 +165,13 @@ def iso(s):
 def says_a_date(s):
     """True when s starts with a date written as one ("2026-03-01...", "20260301..."), on the calendar or not: told from
     no date at all, so a warning for an impossible one (says_impossible_dates) isn't said again as "had no date"."""
-    return bool(re.match(r"\d{4}-?\d{2}-?\d{2}", (s or "").strip())) if isinstance(s, str) else False
+    return bool(re.match(r"[0-9]{4}-?[0-9]{2}-?[0-9]{2}", (s or "").strip())) if isinstance(s, str) else False
 
 
 def ymd(s):
     """YYYY-MM-DD from the start of "2026-03-01...", "20260301..." and the like; None when there's no date, or one that
     isn't on the calendar (real)."""
-    m = re.match(r"(\d{4})-?(\d{2})-?(\d{2})", (s or "").strip())
+    m = re.match(r"([0-9]{4})-?([0-9]{2})-?([0-9]{2})", (s or "").strip())
     return real(f"{m.group(1)}-{m.group(2)}-{m.group(3)}") if m else None
 
 
@@ -103,8 +179,8 @@ def ymd(s):
 # vital sign, a medicine's amount): "4.5", "1,234.5", "1.234,5", "4,5", "1'234", ".5", "1.2E-3", "5.0E3". It runs to its
 # end ("1,000" and "3,5" are never 1 and 3), and what it matches is read by number_text, the one reader of a number
 # (#870): nothing else in the importers or the FHIR export turns printed text into a number
-NUMBER = (r"[-+]?(?:\d{1,3}(?:['\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?"
-          r"(?![.,'\u00a0\u202f]?\d)")
+NUMBER = (r"(?a:[-+]?(?:\d{1,3}(?:['\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?)"
+          r"(?![.,'\u00a0\u202f]?\d)")   # the guard is outside the ASCII group: a value in mixed digits is refused whole
 # a value given as a bound, as reports print one (comparator): "<0.5", "=<5", "≥ 60", Quest's "> OR = 60" (#870)
 BOUNDS = r"<\s*(?:(?i:or)\s*)?=|>\s*(?:(?i:or)\s*)?=|=\s*<|=\s*>|<|>|≤|≥"
 _BOUND = re.compile(rf"\s*({BOUNDS})")
@@ -155,18 +231,19 @@ def number_text(s, decimal_comma=None):
     """A number as printed: "4.5", "1,234.5", "1.234,5", "4,5", "1'234", "1.2E-3"; None when it isn't one number. The one
     reader of a number as printed (#870): every importer's (a value by value_number, a range by range_text, a number in
     other text by NUMBER) and the FHIR export's. decimal_comma
-    says whether the file writes decimal commas, where that's known: True where it does (a spreadsheet with semicolons
-    or tabs, or with "4,5" among its values, csv_labs: "1,250" is 1.25), False where it doesn't (a comma-delimited
-    spreadsheet's, a row typed in: "1,250" is 1250), None where it isn't known (a C-CDA document, FHIR, CareSpace,
+    says whether the file writes decimal commas, where that's known: True where it does (a spreadsheet with "4,5"
+    among its values, csv_labs: "1,250" is 1.25), False where it doesn't (a comma-delimited
+    spreadsheet's, a row typed in: "1,250" is 1250), None where it isn't known (a spreadsheet with
+    semicolons or tabs whose numbers don't show it, a C-CDA document, FHIR, CareSpace,
     MyChart, a PDF report): a comma that can't be a thousands separator is a decimal one ("3,5" is 3.5), one that can
     ("1,250") leaves the number unread, never a guess (#850). No thousands follow a leading 0 (#859): "0,500" is 0.5
     where the file's commas can be decimal (True, None), and unread where a comma before three digits groups thousands
     (False), as is any grouping that can't be one ("1234,500", "12,34.5"). Scientific notation is read in every mode:
     "1.2E-3" is 0.0012, "5,0E3" 5000 where commas can be decimal."""
     s = str(s or "").strip().replace("\u00a0", "").replace("\u202f", "").replace("'", "")
-    if not s or not re.fullmatch(r"[-+]?[\d.,]*\d(?:[eE][-+]?\d+)?|[-+]?[\d.,]*[.,]\d+", s):
+    if not s or not re.fullmatch(r"[-+]?[\d.,]*\d(?:[eE][-+]?\d+)?|[-+]?[\d.,]*[.,]\d+", s, re.ASCII):
         return None
-    thousands = lambda sep: re.fullmatch(rf"[-+]?[1-9]\d{{0,2}}(\{sep}\d{{3}})+", s)   # noqa: E731  "1,250", never "0,500"
+    thousands = lambda sep: re.fullmatch(rf"[-+]?[1-9]\d{{0,2}}(\{sep}\d{{3}})+", s, re.ASCII)   # noqa: E731  "1,250", never "0,500"
     if "," in s and "." in s:   # the last one the decimal mark, the other in thousands: "1,234.5", "1.234,5"
         point, sep = (".", ",") if s.rfind(".") > s.rfind(",") else (",", ".")
         s, frac = s[:s.rfind(point)], s[s.rfind(point) + 1:]
@@ -175,7 +252,7 @@ def number_text(s, decimal_comma=None):
         s = s.replace(sep, "") + "." + frac
     elif "," in s:
         grouped = thousands(",")   # "1,250": in thousands, or 1.25 with a decimal comma
-        if decimal_comma is not None and not decimal_comma and (grouped or re.fullmatch(r"[-+]?\d+,\d{3}", s)):
+        if decimal_comma is not None and not decimal_comma and (grouped or re.fullmatch(r"[-+]?\d+,\d{3}", s, re.ASCII)):
             if not grouped:
                 return None   # "0,500" where a comma before three digits groups thousands: it can't (#859)
             s = s.replace(",", "")
@@ -301,6 +378,20 @@ def report_flag(printed, v, lo, hi, cmp="", edge=""):
     return way or range_flag(v, lo, hi, cmp, edge) or ("A" if any(w in _FLAG_NO_WAY for w in words) else "")
 
 
+def kept_flag(printed, v, lo, hi, cmp="", edge=""):
+    """report_flag's flag as every importer stores it: twice ("HH", "LL", "AA") where the report itself says critical
+    ("HH", "Critical high", "Panic low"; "AA" or "Critical", which way by its range where that places it), so the lab's
+    own word isn't lost; else as report_flag gives it. Every reading of a stored flag goes through report_flag, to which
+    "HH" is "H" and "AA" is "A" (ranges.read_flag), so a result saved before without the word is the same result."""
+    return still_critical(report_flag(printed, v, lo, hi, cmp, edge), *(printed if isinstance(printed, (list, tuple)) else [printed]))
+
+
+def still_critical(flag, *printed):
+    """flag ("H", "L", "A" or "") as kept beside what was printed of it: doubled where one of those says critical and
+    no other way than flag ("A" says none)."""
+    return flag * 2 if flag and ({flag * 2, "AA"} if flag != "A" else {"HH", "LL", "AA"}) & {flag_code(p) for p in printed} else flag
+
+
 _INTERPRETATION_TEXT = {"pos": "Positive", "det": "Detected"}   # HL7 ObservationInterpretation codes (#842)
 
 
@@ -398,21 +489,31 @@ _WIDE = re.compile(rb"[\xc4-\xef]|\\u(?:0[1-9a-fA-F]|[1-9a-fA-F])")   # a charac
 _WIDEST = re.compile(rb"[\xf0-\xf4]|\\u[dD][89abAB]")   # ... past U+FFFF: 4
 
 
+def _cost(pieces):
+    """json_cost's estimate over pieces of a JSON text, as bytes, one after another."""
+    n, size, width = 0, 0, 1
+    tail = b""   # an escape cut in two by a piece's end
+    for piece in pieces:
+        seen, tail = tail + piece, piece[-5:]
+        n += 128 * (piece.count(b",") + piece.count(b":")) + 64 * (piece.count(b"[") + piece.count(b"{"))
+        size += len(piece)
+        if width < 4 and _WIDEST.search(seen):
+            width = 4
+        elif width < 2 and _WIDE.search(seen):
+            width = 2
+    return n + 2 * width * size   # the file as one string, and the strings it holds
+
+
 def json_cost(path):
     """An estimate of the memory json.load takes for the file at path, in bytes, at least what it takes; for an NDJSON
     file, its lines together. The file is read a piece at a time."""
-    n, size, width = 0, 0, 1
     with open(path, "rb") as f:
-        tail = b""   # an escape cut in two by a piece's end
-        while piece := f.read(1 << 20):
-            seen, tail = tail + piece, piece[-5:]
-            n += 128 * (piece.count(b",") + piece.count(b":")) + 64 * (piece.count(b"[") + piece.count(b"{"))
-            size += len(piece)
-            if width < 4 and _WIDEST.search(seen):
-                width = 4
-            elif width < 2 and _WIDE.search(seen):
-                width = 2
-    return n + 2 * width * size   # the file as one string, and the strings it holds
+        return _cost(iter(lambda: f.read(1 << 20), b""))
+
+
+def json_cost_bytes(data):
+    """The same estimate for a JSON text already in memory (a phone's upload), before anything parses it."""
+    return _cost(bytes(data[i:i + (1 << 20)]) for i in range(0, len(data), 1 << 20))
 
 
 class TooLarge(ValueError):
@@ -422,6 +523,84 @@ class TooLarge(ValueError):
 def json_too_large(rel):
     return TooLarge(f"{rel} would take more of the server's memory to read than a health record does (with the "
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
+
+
+# ------------------------------------------------------------------ how deep JSON nests
+# Counted before anything parses it. The server's own readers use these through server/nesting.py; they are here since
+# build.py, which may load no other module of the server, reads files with them.
+MAX_DEPTH = 100   # lists and objects inside each other: several times what a FHIR record or a portal's export nests
+# a string (its brackets aren't levels: written unrolled, it's read about twice as fast), or what holds no bracket
+_NOT_A_BRACKET = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"?|[^][{}"]++', re.DOTALL)
+_LEVEL = {"[": 1, "{": 1, "]": -1, "}": -1}
+
+
+class TooDeep(ValueError):
+    """JSON nested past MAX_DEPTH: nothing of it was parsed."""
+
+
+def json_depth(text):
+    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed, without recursion
+    (summed by accumulate: 32 MB of brackets in half a second)."""
+    return max(accumulate(map(_LEVEL.__getitem__, _NOT_A_BRACKET.sub("", text))), default=0)
+
+
+def refuse_too_deep(text, what="This"):
+    if json_depth(text) > MAX_DEPTH:
+        raise TooDeep(f"{what} is nested more than {MAX_DEPTH} levels deep, so it wasn't read.")
+
+
+def _json_text(data):
+    """data as json.loads decodes it (bytes: UTF-8, UTF-16 or UTF-32)."""
+    return data.decode(json.detect_encoding(data), "surrogatepass") if isinstance(data, (bytes, bytearray)) else data
+
+
+def json_loads(data, what="This", **kw):
+    """json.loads for JSON that came from outside: TooDeep, a ValueError in words, past MAX_DEPTH."""
+    text = _json_text(data)
+    refuse_too_deep(text, what)
+    return json.loads(text, **kw)
+
+
+def json_too_deep(data):
+    """Whether bytes are JSON nested past MAX_DEPTH; False for bytes that aren't text, which the parser refuses."""
+    try:
+        return json_depth(_json_text(data)) > MAX_DEPTH
+    except UnicodeDecodeError:
+        return False
+
+
+class _Root(Exception):
+    """refuse_xml_decls' stop: the root element was reached, and nothing is declared after it."""
+
+
+class _Declared(Exception):
+    """refuse_xml_decls' refusal, told apart from the ValueError expat raises for an encoding it can't read."""
+
+
+def refuse_xml_decls(raw, said):
+    """ValueError(said) when the XML document in raw declares a DOCTYPE or an entity (#1535, #1164), found by expat
+    itself as ElementTree's parser will read the document: in its own encoding (UTF-16 with or without a byte-order
+    mark too), and in the prolog alone, so it stops at the root element. A document it can't read is the caller's
+    parser's to say so: one not well-formed, and one whose declared encoding expat can't read (unknown, not a text
+    encoding, multi-byte, a codec that fails), which stops it at the XML declaration, before anything is declared, and
+    the caller's parser there just the same (#1164 review M2). C-CDA's reader and OFX 2's use it."""
+    from xml.parsers import expat
+
+    def declared(*_):
+        raise _Declared
+
+    def root(*_):
+        raise _Root
+
+    p = expat.ParserCreate()
+    p.StartDoctypeDeclHandler = p.EntityDeclHandler = declared
+    p.StartElementHandler = root
+    try:
+        p.Parse(raw, True)
+    except _Declared:
+        raise ValueError(said) from None
+    except (_Root, expat.ExpatError, LookupError, UnicodeError, ValueError):
+        pass
 
 
 # (#1217, #1218) a number no browser's JSON.parse reads: NaN and Infinity written bare, and 1e999, which Python reads
@@ -527,6 +706,8 @@ def load_json(path, rel, spent=None, **kw):
     if spent is not None:
         spent[:] = [cost]
     with open(path, encoding="utf-8-sig") as f:
+        refuse_too_deep(f.read(), rel)
+        f.seek(0)
         return json.load(f, **kw)
 
 
@@ -618,17 +799,126 @@ def _unlisted(name):
     return bool(name) and name_norm(name) in _AS_REPORTED.get()
 
 
+def _code_of(loinc):
+    """A LOINC code as a source gave it, as the list is looked up by it: as text, the white space at its ends off."""
+    return str(loinc).strip() if loinc else ""
+
+
 def canonical_lab(name=None, loinc=None):
-    """The canonical series name for a lab, by LOINC code first, then by name or alias (case-insensitive).
-    None when lab-aliases.json doesn't know it: keep the source's own name then. None too for a name read as reported
-    (as_reported, #1337)."""
+    """The canonical series name for a lab, by LOINC code first, then by name or alias (case-insensitive). None when
+    lab-aliases.json doesn't know it: keep the source's own name then (series_name). None too for a name read as
+    reported (as_reported, #1337).
+    (#1954) A lab whose code the list doesn't list is never found by a name the list gives another code: that code may
+    be another test of the name (a 24-hour urine potassium, 2829-0, named "Potassium", is not Potassium, Blood's
+    2823-3; a urine creatinine, 2161-8, named "Creatinine", not the blood one's 2160-0), and Sanguity has no LOINC table
+    to tell a urine code from a blood one. A lab the list gives no code is found by its name, whatever the code: its
+    name is all the list knows it by."""
     if _unlisted(name):
         return None
-    return (loinc and _by_loinc().get(str(loinc).strip())) or (name and lab_alias().get(name.strip().lower())) or None
+    code = _code_of(loinc)
+    if code and code in _by_loinc():
+        return _by_loinc()[code]
+    canon = (name and lab_alias().get(name.strip().lower())) or None
+    return None if code and canon and lab_defs()[canon].get("loinc") else canon
+
+
+CODE_SHOWN = 20   # (#1954) a source's code in a series' name, at most (series_name): a LOINC code is 10 characters at most
+
+
+# what a panel's or a specimen's words say a result was measured in, where that isn't blood
+_SPECIMENS = tuple((said, re.compile(rf"\b(?:{words})\b", re.I)) for said, words in (
+    ("blood", r"blood|bld|serum|plasma|clearance"),   # (a creatinine clearance has a blood and a urine creatinine)
+    ("urine", r"urines?|urinary|urinalys[ie]s|ua|u/a|ur|microalb\w*"),
+    ("CSF", r"csf|cerebrospinal|spinal fluid"),
+    ("stool", r"stools?|fa?eces|fa?ecal"),
+    ("saliva", r"saliva|salivary"),
+    ("sweat", r"sweat"),
+    ("body fluid", r"(?:body|pleural|peritoneal|ascitic|synovial|joint|pericardial|amniotic) fluid")))
+# the other words of a panel of that specimen alone ("Urinalysis, Complete w/Reflex to Culture"); any more, and it may hold
+# blood tests too ("CMP + UA", "Kidney profile with urine albumin")
+_OF_ANY = """a and analysis automated by clean catch collection complete culture exam examination for hour hours hr hrs if in indicated
+    manual microscopic microscopy of only panel poc poct random randm reflex reflexed rflx routine sample screen specimen spot
+    stain studies study test tests timed to void w with"""
+_OF_ONE = {said: frozenset(f"{_OF_ANY} {words}".split()) for said, words in (
+    ("urine", "alb albumin creat creatinine dip dipstick gross m macroscopic micro midstream prot protein ratio sediment stick total"),
+    ("CSF", "cell cells count counts diff differential fluid glucose gram protein total"),
+    ("stool", "fat fit immunochemical occult ova parasite parasites"), ("saliva", "cortisol"), ("sweat", "chloride"),
+    ("body fluid", "cell cells count counts diff differential glucose gram protein total"))}
+_WITHOUT = re.compile(r"\b(?:without|w/o|no) (?:micro\w*|reflex|culture)\b", re.I)
+# of a blood sample whatever the panel
+_BLOOD_ALONE = {"CKD-EPI eGFR"}
+_NOT_A_SPECIMEN = re.compile(r"\b(?:occult blood|(?:red|white) blood cells?)\b", re.I)   # looked for, not measured in
+
+
+@functools.lru_cache(maxsize=4096)
+def _measured_in(text):
+    text = _NOT_A_SPECIMEN.sub(" ", " ".join(text[:500].split()))
+    return frozenset(said for said, rx in _SPECIMENS if rx.search(text))
+
+
+@functools.lru_cache(maxsize=4096)
+def _panel_of(text):
+    """The one specimen a panel's words name ("blood", "urine"...), or "": none, two, or one beside words that may be
+    blood tests' ("CMP + UA")."""
+    said = _measured_in(text)
+    if len(said) != 1 or "blood" in said:
+        return "".join(said) if len(said) == 1 else ""
+    if len(text) > 500:   # (more than _measured_in reads)
+        return ""
+    (one,), rest = said, _WITHOUT.sub(" ", _NOT_A_SPECIMEN.sub(" ", " ".join(text.split())))
+    words = re.findall(r"[^\W\d_]+", dict(_SPECIMENS)[one].sub(" ", rest).lower())
+    return one if _OF_ONE[one].issuperset(words) else ""
+
+
+def specimen_said(name, *panels, specimen=None):
+    """What a result named name was measured in, where that isn't blood ("urine", "CSF"...): by the words of its specimen
+    where they name one alone, else the first of panels that is of one specimen and nothing else (_panel_of). "" where
+    none is ("Serum and urine", "CBC", "CMP + UA"), where it's blood, or where the name says it for itself ("Sodium,
+    Random Urine")."""
+    if not isinstance(name, str) or _measured_in(name):
+        return ""
+    said = _measured_in(specimen) if isinstance(specimen, str) else ()
+    one = next(iter(said)) if len(said) == 1 else next((p for t in panels if isinstance(t, str) and (p := _panel_of(t))), "")
+    return "" if one == "blood" else one
+
+
+RECORDS = "records"   # the source records whose results a series told apart by its specimen has, for the check of what's here (preview.py): never saved
+
+
+def specimen_base(name):
+    """The listed lab whose name series_name told apart by its specimen ("Glucose (urine)": Glucose, Blood), or None."""
+    m = re.fullmatch(r"(.{1,200}) \(([A-Za-z ]{1,20})\)", name) if isinstance(name, str) else None
+    if not m or m[2] not in {said for said, _ in _SPECIMENS[1:]} or name.lower() in lab_alias():
+        return None
+    return next((c for c in lab_defs() if (_displays().get(c) or c) == m[1]), None)
+
+
+def series_name(name, loinc=None, *panels, specimen=None):
+    """(#1954) The name an importer gives a lab's series from the name and LOINC code its source gives it: the list's
+    (canonical_lab) when it knows the lab; else the name as reported, but for a name the list gives a lab of another
+    code: that lab's name (its display, else its canonical name) told apart by the code, "Creatinine (LOINC 2161-8)",
+    "Glucose (LOINC 5792-7)". As reported, such a name would read as the list's lab: charted with it (the page joins
+    series by name) and found as it by its name (a condition's labs, a panel), while its code says it may be another
+    test (a urine creatinine beside the blood one). It is one name for every spelling and letter case of the lab
+    ("HGB" and "Hemoglobin" under 20509-6 are one series), as an import keys a series by its code: two names of one
+    code would be two series of one key. A name read as reported (as_reported, #1337) stays as it is.
+    panels, specimen: the words of its panel and its specimen. The list's labs are blood tests, so with no code, one of
+    its names in a urinalysis (or spinal fluid, stool...) is told apart by that, "Glucose (urine)", not charted as the
+    blood test; in a panel that may hold blood tests too, it stays the list's (specimen_said)."""
+    canon = canonical_lab(name, loinc)
+    if canon and canon not in _BLOOD_ALONE and not _code_of(loinc) and (said := specimen_said(name, *panels, specimen=specimen)):
+        return f"{_displays().get(canon) or canon} ({said})"
+    if canon or not isinstance(name, str) or _unlisted(name):
+        return canon or name
+    code = _code_of(loinc)
+    listed = lab_alias().get(name.strip().lower())
+    if code and listed:   # (a lab the list gives a code: canonical_lab named any other)
+        return f"{_displays().get(listed) or listed} (LOINC {' '.join(code.split())[:CODE_SHOWN]})"
+    return name
 
 
 # ---- Sanguity's names for labs (#1332): lab-aliases.json's "display", what people read and never a key, a match, an
-# export code or a calendar UID. The order of choice is one everywhere (the page's util.js labNameShown, the visit summary,
+# export code or a calendar UID. The order of choice is one everywhere (the page's util-app.js labNameShown, the visit summary,
 # a lab day's PDF, share links): a name the user gave the lab (Settings → Names, labNicknames), then Sanguity's name for
 # it, then the name in the records.
 
@@ -652,8 +942,9 @@ def _longest(key, labs):
 def _suffixed(name, labs):
     """(lab, org) for a name "<lab> (<org>)" as resolve_name names a lab of labs in a second unit, or None. The org's
     own brackets are allowed ("TSH (Northfield Clinic (East))"), and the longest lab is read first ("CMV PCR (log)
-    (Northfield Clinic)" is CMV PCR (log)'s)."""
-    if not name.endswith(")"):
+    (Northfield Clinic)" is CMV PCR (log)'s). (#1954) Never a name series_name told apart by its code ("Total Protein
+    (LOINC 2888-6)"): that's another test than the list's of its name, so it isn't shown or known as the list's."""
+    if not name.endswith(")") or " (LOINC " in name:
         return None
     # only a prefix as long as a lab's name can be one: a row name of 1 MiB of " (" copied and looked up each prefix
     # ending at one, quadratic, on every read of the profile
@@ -691,7 +982,7 @@ def _spaced(s):
 # anchored with \Z (Python's $ also matches before a final newline), and nothing calls capitalize() or title().
 
 _A = re.ASCII
-# util.js LAB_WORDS, labWordy, panelPart, panelWord and panelName, ported (#451, #458): a name in capitals in sentence
+# util-app.js LAB_WORDS, labWordy, panelPart, panelWord and panelName, ported (#451, #458): a name in capitals in sentence
 # case, its abbreviations kept. tests/fixtures/lab-name-tidy.json's "panel_name" vectors run through both, so the two
 # never drift: change one, change the other.
 LAB_WORDS = frozenset((
@@ -725,7 +1016,7 @@ def _panel_word(m):
 
 
 def panel_name(p):
-    """A name in capitals as the page reads a panel's (util.js panelName, #451, #458): "IRON AND TIBC" -> "Iron and
+    """A name in capitals as the page reads a panel's (util-app.js panelName, #451, #458): "IRON AND TIBC" -> "Iron and
     TIBC", "VITAMIN D, 25-HYDROXY" -> "Vitamin D, 25-hydroxy", "ACTH" kept; one with a lower-case letter as it is."""
     if _HAS_LOWER.search(p):
         return p
@@ -857,7 +1148,7 @@ def lab_names(names, rows=(), reserved=()):
     were reported under, a drawer row's own, which aren't tests of their own) whose Sanguity name differs from the name
     beyond its spacing, letter case included ("D-Dimer" is shown as "D-dimer"): what the records the page reads carry
     as "labNames" (records._assemble, #1332). A pure function of the names and lab-aliases.json, the same for everyone
-    who reads the profile (a user's names are applied over it: display_name, util.js labNameShown).
+    who reads the profile (a user's names are applied over it: display_name, util-app.js labNameShown).
     A Sanguity name that would read as another series' name or another series' Sanguity name (letter case, spacing and
     punctuation aside, as _loose has them) is dropped, so two series kept apart never look like one test: beside a
     series "Platelets", "Platelet Count" stays "Platelet Count", and beside "Neutrophils%", "Neutrophils %" stays as it
@@ -898,14 +1189,14 @@ def lab_names(names, rows=(), reserved=()):
 
 
 # (#1335) the white space JavaScript's String.prototype.trim takes off (ECMAScript's WhiteSpace and LineTerminator:
-# Unicode's Zs, tab, the line ends, U+FEFF), for the one test of a blank name both sides make (util.js ownText): str.strip
+# Unicode's Zs, tab, the line ends, U+FEFF), for the one test of a blank name both sides make (util-app.js ownText): str.strip
 # alone also takes U+001C-U+001F and U+0085 off and leaves U+FEFF, so a name the page showed nothing for was a rename here
 _JS_SPACE = ("\t\n\v\f\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
              "\u2028\u2029\u202f\u205f\u3000\ufeff")
 
 
 def _name_text(v):
-    """v when it's text that isn't blank as the page has it (util.js ownText: String.trim), else None."""
+    """v when it's text that isn't blank as the page has it (util-app.js ownText: String.trim), else None."""
     return v if isinstance(v, str) and v.strip(_JS_SPACE) else None
 
 
@@ -915,12 +1206,12 @@ def _nickname(nicknames, name):
 
 def _loose(s):
     """A name for telling two apart as people read them: letter case and everything but letters and digits aside
-    (util.js looseSame)."""
+    (util-app.js looseSame)."""
     return "".join(c for c in str(s).lower() if c.isalnum())
 
 
 def display_name(name, nicknames=None, shown=None):
-    """The name a lab series is shown by (#1332), as the page's util.js labNameShown gives it: the name the user gave it
+    """The name a lab series is shown by (#1332), as the page's util-app.js labNameShown gives it: the name the user gave it
     (nicknames: Settings → Names, labNicknames; a blank or non-text one is no name, and one equal to name means the
     name in the records), else Sanguity's name for it (shown: the records' "labNames", lab_names), unless that reads as
     a name the user gave another lab, else the name itself."""
@@ -971,10 +1262,50 @@ VITALS = {"8302-2": ("Height", "in"), "8306-3": ("Height", "in"), "8310-5": ("Te
           "9843-4": ("Head circumference", "cm"), "8287-5": ("Head circumference", "cm")}   # head circumference: #196
 
 
+POUNDS = {"lb": 1.0, "lbs": 1.0, "[lb_av]": 1.0, "pound": 1.0, "pounds": 1.0, "kg": 2.20462, "kgs": 2.20462, "kilogram": 2.20462,
+          "kilograms": 2.20462, "g": 0.00220462, "gm": 0.00220462, "gram": 0.00220462, "grams": 0.00220462, "oz": 0.0625,
+          "[oz_av]": 0.0625, "ounce": 0.0625, "ounces": 0.0625}
+_DEGREES = {**dict.fromkeys(("", "f", "fahrenheit"), "F"), **dict.fromkeys(("c", "cel", "celsius"), "C")}
+
+
+# a medicine that an earlier visit's list has and the newest one hasn't (the MyChart importer's status, with the day of
+# the last visit that listed it): not said to be stopped, nor counted as current (medications.py)
+LAST_LISTED = "Last on a visit's list "
+
+
+_LAST_LISTED = re.compile(re.escape(LAST_LISTED) + r"([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I)
+
+
+def last_listed(status):
+    """The day a listing with that status was last on a visit's list (LAST_LISTED); None for any other status."""
+    m = _LAST_LISTED.match(str(status or ""))
+    return m[1] if m else None
+
+
+def pounds(x, unit):
+    """A body weight in pounds; None in a unit POUNDS doesn't know (none given among them): never taken for pounds."""
+    f = POUNDS.get(str(unit or "").strip().lower().rstrip("."))
+    return None if f is None or x is None else x * f
+
+
+def fahrenheit(x, unit):
+    """A temperature in °F, from °F (as it is; no unit given is °F) or °C, however written ("Cel", "[degF]", "deg C");
+    None in another unit."""
+    scale = _DEGREES.get(re.sub(r"^deg(?:rees?)?", "", re.sub(r"[^a-z]", "", str(unit or "").lower())))
+    return None if scale is None or x is None else x if scale == "F" else round(x * 9 / 5 + 32, 1)
+
+
+def units_not_known(readings):
+    """The note for readings left out as their unit isn't known: {(what was measured, its unit, ...)}, each once."""
+    n, kinds = len(readings), sorted({f"{r[0]} ({str(r[1]).strip()[:20] or 'no unit'})" for r in readings})
+    return (f"{n} reading{'s' if n != 1 else ''} in a unit Sanguity doesn't know {'were' if n != 1 else 'was'} left out: "
+            f"{', '.join(kinds[:10])}{f' and {len(kinds) - 10} more' if len(kinds) > 10 else ''}.")
+
+
 def vital(loinc, x, unit):
     """A vital sign by its LOINC code: (series name, x in its unit, unit), x converted from the unit reported where
-    that's another (a height in cm or m, a head circumference in inches, a temperature in °C); None for a code VITALS
-    doesn't know."""
+    that's another (a height in cm or m, a head circumference in inches, a temperature in °C); a temperature in a unit
+    not known stays in its own, so on a chart of its own; None for a code VITALS doesn't know."""
     if str(loinc or "").strip() not in VITALS:
         return None
     name, out = VITALS[str(loinc).strip()]
@@ -986,8 +1317,9 @@ def vital(loinc, x, unit):
             x = round(x / 0.0254, 1)
         elif name == "Head circumference" and u in ("in", "[in_i]"):   # #196
             x = round(x * 2.54, 1)
-        elif name == "Temperature" and u in ("cel", "c", "°c"):
-            x = round(x * 9 / 5 + 32, 1)
+        elif name == "Temperature":
+            f = fahrenheit(x, unit)
+            x, out = (x, str(unit).strip()) if f is None else (f, out)
     return name, x, out
 
 

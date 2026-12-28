@@ -1,0 +1,29 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": []
+  }
+ },
+ "warnings": [],
+ "choices": {
+  "total": 3,
+  "from": "2026-10-02",
+  "to": "2026-10-09",
+  "lists": [],
+  "flags": [],
+  "words": {
+   "label": "Payees with these words",
+   "of": 3,
+   "suggested": [
+    {
+     "word": "clinic",
+     "n": 2
+    }
+   ]
+  }
+ }
+}

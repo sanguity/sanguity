@@ -12,7 +12,7 @@ FIX = os.path.join(ROOT, "tests", "fixtures", "importers")
 sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
-from server.importers import claims_bcbs, claims_csv, claims_uhc, fhir   # noqa: E402
+from server.importers import _claims, claims_bcbs, claims_csv, claims_uhc, fhir   # noqa: E402
 from tests.test_importer_fhir import Shape   # noqa: E402
 
 BB = os.path.join(FIX, "fhir", "blue-button")
@@ -178,6 +178,22 @@ class Written(Shape, unittest.TestCase):
         self.assertEqual(d["lines"][0]["desc"], "Room and board, semi-private")
         alone = self.parse(bill)["data"]
         self.assertEqual(by_key(alone, "inst-1")[2]["cat"], "Hospital outpatient (facility)")
+
+    def test_estimates_and_prior_authorizations_are_no_claims(self):
+        """An EOB used for a prior authorization or an estimate says what may be owed: only the claim counts."""
+        out = self.parse(eob("pre-1", use="preauthorization"), eob("est-1", use="predetermination"), eob("c-1", use="claim"), eob("c-2"))
+        self.assertEqual(sorted(e["key"].split("/")[1] for e in claims_of(out["data"])), ["c-1", "c-2"])
+        self.assertEqual(len(out["data"]["costs"]), 2)
+        self.assertIn("Skipped 2 estimates or prior authorizations: they aren't claims, so their amounts aren't counted.", out["warnings"])
+
+    def test_another_currency_is_said(self):
+        """A claim in euros is kept as written, and the review says so; dollars, or no currency given, say nothing."""
+        def of(cur):
+            r = eob("e1")
+            for a in r["item"][0]["adjudication"]:
+                a["amount"]["currency"] = cur
+            return [w for w in self.parse(r, eob("e2"))["warnings"] if "currency" in w]
+        self.assertEqual((of("USD"), of("EUR")), ([], [_claims.currency_said({"EUR"})]))
 
     def test_amounts_from_lines_when_there_are_no_totals(self):
         r = eob("e1", payment={"amount": {"value": 70.0}})

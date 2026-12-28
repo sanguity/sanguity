@@ -20,14 +20,15 @@ const INS_ORDER = {primary: "Primary", secondary: "Secondary"};
 const INS_REL = {self: "Self", spouse: "Spouse or partner", child: "Child", other: "Other"};
 const INS_CARD = {kind: "Plan type and order", holder: "Policyholder", rx: "Pharmacy numbers", payer: "Payer ID", phones: "Phone numbers"};
 const INS_RX = [["rxbin", "RxBIN"], ["rxpcn", "RxPCN"], ["rxgroup", "RxGroup"], ["payer", "Payer ID"]];
+const INS_APPEALS = {"": "Not set", aca: "US plan (Affordable Care Act)", medicare: "Original Medicare (Parts A and B)", ma: "Medicare Advantage (Part C)", partd: "Medicare drug plan (Part D)"};   // (#1673) the card's Appeal rules: insurance.APPEAL_RULES
 let INS_P = null, INS_AT = 0;   // the profile drawn; where the row acted on was
 const insPast = c => !!c.end && c.end < zToday();
 const insKind = c => [INS_KIND[c.kind], INS_ORDER[c.order]?.toLowerCase()].filter(Boolean).join(", ").replace(/^./, m => m.toUpperCase());
 async function insCall(path, method = "GET", body, headers) {
   const r = await api(path, {method, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body), headers});
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+  if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : noAnswer(r)), {status: r.status});
   return j;
 }
 
@@ -42,8 +43,8 @@ async function insForm(p, plan, ctx) {
     used(input);
     return el("div", {class: "ins-f"}, el("label", {for: input.id, text: label}), input);
   };
-  const choose = (name, label, value, opts) => {
-    const s = F[name] = el("select", {id: `${id}-${name}`}, el("option", {value: "", text: "Not said"}),
+  const choose = (name, label, value, opts, none = "Not said") => {   // (none: what its empty choice reads)
+    const s = F[name] = el("select", {id: `${id}-${name}`}, el("option", {value: "", text: none}),
       ...Object.entries(opts).map(([k, t]) => el("option", {value: k, text: t, selected: k === value || null})));
     used(s);
     return el("div", {class: "ins-f"}, el("label", {for: s.id, text: label}), s);
@@ -199,6 +200,11 @@ async function insForm(p, plan, ctx) {
     ...[...years].sort().map(([s, e]) => tick({"data-year": s}, e ? `${fmtD(s)} to ${fmtD(e)}` : `The plan year from ${fmtD(s)}`, plan?.years?.includes(s))),
     payers.size ? el("p", {class: "hint", text: "Its claims, by the insurer they name:"}) : null,
     ...[...payers].map(([x, n]) => tick({"data-payer": x}, n ? `${x} · ${n} ${n === 1 ? "claim" : "claims"}` : x, plan?.payers?.includes(x)))) : null;
+  // (#1673) the rules an appeal of a claim from this plan counts its dates by (appeals.js aplRuleFrom: a new appeal's first)
+  const rules = Object.fromEntries(Object.entries(INS_APPEALS).filter(([k]) => k)), appealHint = el("p", {class: "hint", id: id + "-appeals-hint",
+    text: "The rules an appeal of a claim from this plan counts its dates by. Each appeal can pick its own."});
+  const appealPick = choose("appeals", "Appeal rules (optional)", plan?.appeals, rules, INS_APPEALS[""]);
+  F.appeals.setAttribute("aria-describedby", appealHint.id);
   const cardSet = box("On the emergency card",
     el("p", {class: "hint", text: "It has the plan's name, member ID and group number, while the plan hasn't ended. It can say these too:"}),
     ...Object.entries(INS_CARD).map(([k, t]) => tick({"data-card": k}, t, plan?.card?.includes(k))));
@@ -220,6 +226,7 @@ async function insForm(p, plan, ctx) {
       choose("relation", "Relationship to the policyholder (optional)", plan?.relation, INS_REL)),
     box("Dates", field("start", "Starts (optional)", plan?.start, {type: "date"}), field("end", "Ends (optional)", plan?.end, {type: "date"}),
       el("p", {class: "hint", text: "Once its end date has passed, the plan is listed under Past."})),
+    appealPick, appealHint,
     box("Pharmacy and payer", ...INS_RX.map(([k, t]) => field(k, `${t} (optional)`, plan?.[k], {maxlength: 60})),
       field("website", "Plan's website (optional)", plan?.website, {maxlength: 200, inputmode: "url", placeholder: "www.example.com"})),
     box("Phone numbers", phoneList, el("div", {class: "row"}, more)),
@@ -228,7 +235,7 @@ async function insForm(p, plan, ctx) {
   const ticked = sel => linkSet ? [...linkSet.querySelectorAll(`input[${sel}]:checked`)].map(b => b.getAttribute(sel)) : [];
   const out = !yes ? null : {fields: {name: F.name.value, member: F.member.value, group: F.group.value,
     phones: phoneRows.map(r => ({label: r.l.value, number: r.num.value})).filter(x => x.label.trim() || x.number.trim()),
-    ...Object.fromEntries(["kind", "order", "holder", "relation", "start", "end", "rxbin", "rxpcn", "rxgroup", "payer", "website"].map(k => [k, F[k].value])),
+    ...Object.fromEntries(["kind", "order", "holder", "relation", "start", "end", "rxbin", "rxpcn", "rxgroup", "payer", "website", "appeals"].map(k => [k, F[k].value])),
     years: ticked("data-year"), payers: ticked("data-payer"),
     card: [...cardSet.querySelectorAll("input[data-card]:checked")].map(b => b.dataset.card)}, sides};
   return out;
@@ -302,8 +309,9 @@ async function drawInsurance(p, focus, change = null) {
       line(INS_RX.map(([k, t]) => c[k] && `${t} ${c[k]}`)),
       c.holder ? el("p", {text: `Policyholder: ${c.holder}` + (c.relation ? ` (${INS_REL[c.relation]})` : "")}) : null,
       dates ? el("p", {class: "muted", text: dates}) : null,
+      c.appeals && INS_APPEALS[c.appeals] ? el("p", {class: "muted", text: "Appeal rules: " + INS_APPEALS[c.appeals]}) : null,   // (#1673)
       c.website ? el("p", {}, el("a", {href: c.website, target: "_blank", rel: "noopener noreferrer", text: c.website.replace(/^https?:\/\//, "")})) : null,
-      ...c.phones.map(ph => el("p", {class: "muted"}, ph.label ? ph.label + ": " : "", el("a", {href: "tel:" + ph.number.replace(/[^0-9+*#,]/g, ""), text: ph.number}))),
+      ...c.phones.map(ph => el("p", {class: "muted"}, ph.label ? ph.label + ": " : "", el("a", {href: telHref(ph.number), text: ph.number}))),
       links.length ? el("p", {class: "muted", text: "Linked to " + links.join("; ")}) : null,
       pics.length ? el("div", {class: "jpics"}, ...pics) : el("p", {class: "muted", text: "No photo of the card."})],
       acts, {tag: "section", "aria-labelledby": hd, "data-plan": c.id});

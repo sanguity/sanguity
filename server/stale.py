@@ -8,7 +8,7 @@ tab left open across the upgrade): refused the same, to load it again, as every 
 
 The version is the row's stored body hashed with its changed stamp, not the stamp alone (a second's resolution: two
 saves in one second share it): every save encrypts the body afresh, with a new nonce, so each has its own. The
-journal's is its entry as listed (journal.version, #1206), checked here too (same())."""
+journal's is its entry as listed (journal.version, #1206), checked here too (same()), as a logged dose's is."""
 import hashlib
 
 from fastapi import HTTPException

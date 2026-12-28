@@ -2,6 +2,20 @@
    markers, and the Labs tab's Chart / Heatmap switch.
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
+/* the rows of the event track over the charts (event-track.js, #294), one per layer: {name, short (its name on the
+   track, which draws it), space(L, R) -> its height in px for a plot from L to R (none given: any; 0: nothing to show;
+   growing with larger text, ckK, #633, and a medication's name with its lines, #978),
+   draw(g, x, top, R, L) draws it from y = top, x(t) being the charts' time scale from L to R, and rows() -> [[t, kind,
+   words, open(), its kind's key for an icon]] gives its table's. meds.js, medlog.js, journal.js and cycle.js add
+   theirs. */
+const CHART_LAYERS = [];
+const MARK_KINDS = new Set(["procedure", "imaging"]);
+/* the Legend's keys for what's drawn over or under the charts: each only while its kind is on them in these dates
+   (#301), LEGEND_HAS[its data-legend]() saying so; journal.js and cycle.js add theirs */
+const LEGEND_HAS = {procedure: () => markEvents().some(e => e.k === "procedure"), imaging: () => markEvents().some(e => e.k === "imaging"),
+  // a ◆ on a chart shown, a result its report flags without saying which way (#819), named beside ▲ and ▼
+  flagged: () => SERIES.some(s => !s.watch && state.sel.has(s.name) && s.pts.some(p => p.ts >= state.from && p.ts <= state.to && flagSaysNeither(p[4])))};
+function markEvents() { return state.marks ? EV.filter(e => MARK_KINDS.has(e.k) && e.ts >= state.from && e.ts <= state.to) : []; }
 /* drag to pan, scroll wheel or pinch to zoom, double-click to reset — shared by Labs (both views), the Timeline and Body and activity.
    plot(ev) -> the chart under the pointer (or null); span(plot) -> [left, width] of its time axis in client px;
    get() -> [a, b]; set(a, b) updates state; draw() redraws live; end() does the full render once the gesture stops;
@@ -17,8 +31,19 @@
    browser's own scroll anchoring off meanwhile (app.css .ck-held), which would make up for it twice, and doesn't at
    the page's top. And a scroll the browser makes as the view's drawn (a page drawn shorter for a moment, its charts
    placeholders, scrolled up at its foot) is put back: it's the scroll of a redraw, made in the same task, which a
-   person's can't be */
-function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin, minSpan = 2 * DAY}) {
+   person's can't be.
+   The wheel zooms only when it's meant to, and scrolls the page otherwise (#1763): over a pinned time axis (pinned: its
+   selector) it never zooms; within half a second of the page scrolling it goes on scrolling it, a chart under the
+   pointer or not, so zooming starts from a resting pointer; and a chart showing all there is (zoomed out as far as it
+   goes) passes a scroll down, and a swipe sideways (nothing to pan), on to the page. Ctrl+wheel (and a trackpad's pinch, which arrives as one) always zooms,
+   and so does a wheel within a zoom already going on. A wheel passed on isn't prevented */
+let pageScrolled = -Infinity, ownScroll = null, ownT = 0;   // when the page last scrolled, by the person; where a chart's own scroll left it
+addEventListener("scroll", () => {
+  const mine = ownScroll !== null && Math.abs(scrollY - ownScroll) < 1; ownScroll = null;
+  if (!mine) pageScrolled = performance.now();
+}, {passive: true});
+addEventListener("wheel", ev => { if (!ev.defaultPrevented) pageScrolled = performance.now(); }, {passive: true});   // a wheel a chart didn't take
+function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin, pinned, minSpan = 2 * DAY}) {
   const ptrs = new Map(); let drag = null, pinch = null, raf = 0, dirty = false, finT = 0, justDragged = false;
   let lim = null, want = null, anim = 0, endT = 0, rest = null;   // the gesture's limits, the window it asks for, the spring back and its end
   let held = null;   // the plot under the gesture and its place in the page as last kept (twin)
@@ -28,13 +53,21 @@ function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin
     const q = h && twin(h.p); if (!q?.isConnected) return;
     const y = pageY(q), d = y - h.y + back;   // what grew or shrank over it since
     h.y = y;
-    if (Math.abs(d) >= .5) scrollBy(0, d);
+    if (Math.abs(d) >= .5) {   // (not the person's scroll, #1763: kept only if it scrolled, and only till its scroll event)
+      const y0 = scrollY; scrollBy(0, d);
+      if (scrollY !== y0) { ownScroll = scrollY; clearTimeout(ownT); ownT = setTimeout(() => ownScroll = null, 200); }
+    }
   };
   const letGo = () => { held = null; root.classList.remove("ck-held"); };
   const drawn = () => { const sy = scrollY; draw(); keep(held, sy - scrollY); };
   const ended = () => {   // (kept after the charts' own frames, end()'s)
-    const h = held, sy = scrollY; held = null; end(); const back = sy - scrollY;
-    requestAnimationFrame(() => { if (h) keep(h, back); if (!held) letGo(); });
+    // the page held as tall as it was till its charts are drawn: drawn anew, they're placeholders till their frame, the
+    // page shorter for it, and a scroll the person made meanwhile was cut short at that foot (#985: 300 px of 600)
+    const h = held, sy = scrollY; held = null; root.style.setProperty("--ck-hold", root.scrollHeight + "px"); root.classList.add("ck-hold");
+    try { end(); } finally {   // (let go as tall as it is even if end() fails)
+      const back = sy - scrollY;
+      requestAnimationFrame(() => { root.classList.remove("ck-hold"); if (h) keep(h, back); if (!held) letGo(); });
+    }
   };
   const timeAt = (p, cx) => { const [l, w] = span(p), [a, b] = get(); return a + (cx - l) / w * (b - a); };
   const limits = () => {
@@ -58,7 +91,7 @@ function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin
   };
   // let go: back inside the limits, eased over 200 ms (at once with reduced motion), then the full render
   const finish = () => {
-    clearTimeout(finT); if (!dirty) return letGo(); dirty = false; cancelAnimationFrame(raf);
+    clearTimeout(finT); finT = 0; if (!dirty) return letGo(); dirty = false; cancelAnimationFrame(raf);
     const from = get(); rest = inside(...from); lim = want = null;
     if (from[0] === rest[0] && from[1] === rest[1]) return ended();
     const t0 = performance.now(), dur = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
@@ -112,9 +145,14 @@ function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin
   };
   box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up);
   box.addEventListener("click", ev => { if (justDragged) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-  box.addEventListener("dblclick", ev => { if (plot(ev)) { ev.preventDefault(); clearTimeout(finT); clearTimeout(endT); cancelAnimationFrame(anim); anim = endT = 0; dirty = false; lim = want = null; letGo(); reset(); } });
+  box.addEventListener("dblclick", ev => { if (plot(ev)) { ev.preventDefault(); clearTimeout(finT); clearTimeout(endT); cancelAnimationFrame(anim); anim = endT = finT = 0; dirty = false; lim = want = null; letGo(); reset(); } });
   box.addEventListener("wheel", ev => {
     const p = plot(ev); if (!p) return;
+    if (!ev.ctrlKey && !finT) {   // not a zoom, nor in one: the page's scroll unless it's meant for the chart (#1763)
+      if (pinned && ev.target.closest?.(pinned) || performance.now() - pageScrolled < 500) return;
+      const [a, b] = get(), d = data?.();   // over a chart zoomed out as far as it goes: a scroll down, or a swipe sideways
+      if (d && d[0] <= d[1] && a <= d[0] && b >= d[1] && (ev.deltaY > 0 || Math.abs(ev.deltaX) > Math.abs(ev.deltaY))) return;   // (nothing to pan; a trackpad's back-swipe)
+    }
     settle(); hold(p);
     const [a, b] = want || get();   // a gesture's wheel goes on from the window it asked for, not the one held back
     if (!ev.ctrlKey && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) {   // horizontal swipe / shift+wheel: pan
@@ -123,7 +161,7 @@ function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin
       const t = timeAt(p, ev.clientX), k = Math.exp(ev.deltaY * 0.0015 * (ev.deltaMode === 1 ? 30 : 1));
       apply(t - (t - a) * k, t + (b - t) * k);
     }
-    ev.preventDefault(); hideTip(); clearTimeout(finT); finT = setTimeout(finish, 300);
+    ev.preventDefault(); hideTip(); clearTimeout(finT); finT = setTimeout(() => { finT = 0; finish(); }, 300);
   }, {passive: false});
 }
 // the first and last time of series' points: what a view's window keeps touching (#382); null for none
@@ -142,7 +180,7 @@ const mainWindow = {get: () => [state.from, state.to], set: (a, b) => { state.fr
 // Labs, as charts: every chart shares state.from/to, so they all move together
 const chartsBox = $("#charts");
 const inWindow = s => s.pts.filter(p => p.ts >= state.from && p.ts <= state.to);
-panZoom(chartsBox, {...mainWindow,
+panZoom(chartsBox, {...mainWindow, pinned: ".ck-foot",   // the stack's pinned axis scrolls the page (#1763)
   plot: ev => { const s = ev.target.closest?.(".chart svg, .ck-axis"); return s && s._geom ? s : null; }, span: svgSpan,   // the charts' one axis too (#293)
   start: () => chartsBox.querySelectorAll(".chart svg").forEach(o => o._hover && o._hover(null)), data: () => seriesSpan(SERIES.filter(s => !s.watch && state.sel.has(s.name))),
   draw: () => { chartsBox.querySelectorAll(".chart svg").forEach(svg => { if (svg._s && svg._geom) drawChart(svg, svg._s, inWindow(svg._s), svg._read, true); }); labAxisDraw(); drawTrack(true); stripDraw(); },   // and their one axis (#293), and the event track over them (#294)
@@ -150,7 +188,7 @@ panZoom(chartsBox, {...mainWindow,
   twin: p => p.isConnected ? p : p.matches(".ck-axis") ? chartsBox.querySelector(".ck-axis")   // (a chart by its lab and unit: a lab in two units, #438)
     : [...chartsBox.querySelectorAll(".chart svg.ck")].find(o => o._s?.name === p._s?.name && o._s?.unit === p._s?.unit)});
 // Labs, as a heatmap: the same date window; columns are draw days, so the time axis is the column area
-panZoom($("#hmWrap"), {...mainWindow,
+panZoom($("#hmWrap"), {...mainWindow, pinned: "#hmAxis",
   plot: ev => ev.target.closest?.("#hm, #hmAxis") && $("#hm")._geom ? $("#hm") : null, span: svgSpan, data: () => seriesSpan(hmLabs().filter(labMatch)),
   draw: () => { renderHeatmap(true); stripDraw(); }, end: () => { renderFilters(); labsHead(); renderHeatmap(); save(); }, twin: () => $("#hm")});   // renderHeatmap lives in a later file: call it, do not reference it at load
 // the Timeline (#631): its lanes drawn again once a frame, and the overview strip's window with them; its list once let go
@@ -173,7 +211,7 @@ const strip = $("#strip"), stripSvg = strip.querySelector("svg"), stripIn = [...
 let stripAt = null, stripMemo = null, stripRaf = 0;   // the strip as last drawn: its scale, bins and window
 // (Labs': each result its charts hold, not each report, #656)
 const stripItems = tab => tab === "timeline" ? EV.filter(e => !e.hidden).map(e => [e.ts, 1]) : SERIES.filter(s => !s.watch === (tab === "labs")).flatMap(s => s.pts.map(p => [p.ts, 1]));
-const stripWin = () => state.tab === "health" ? hRange() : [state.from, state.to];   // Body's All: the span of what it draws (health.js)
+const stripWin = () => state.tab === "health" && tabIn("health") ? hRange() : [state.from, state.to];   // Body's All: the span of what it draws (health.js)
 // a stretch in words: "March 2025", "Week of Mar 3, 2025", "Jan ’25 – Mar ’25"
 function stripStretch({edges, step: [n, u]}, i) {
   const t = edges[i];
@@ -300,11 +338,11 @@ const flagNodes = (f, words) => { const w = FLAG_OF(f); return w ? [el("span", {
    or "#…" for the other charts); what: the chart, for its label ("Show Hemoglobin as"); redraw() draws it again;
    graphic: the word for the picture ("Heatmap"). Focus stays on the choice once it's redrawn. */
 function viewSeg(key, what, redraw, graphic = "Chart") {
-  const table = state.tables.has(key);
+  const table = tableShown(key);   // (a lab's, Table for one result each, #1764)
   const pick = want => {
     if (want === table) return;
     const top = seg.children[+want].getBoundingClientRect().top;   // where the button pressed was, for once the charts are drawn (store.js keepSight, #720); its own top, not the pair's, which has a padding round it (#1316)
-    if (want) state.tables.add(key); else state.tables.delete(key);
+    pickTable(key, want);
     hideTip(); redraw();
     const b = [...document.querySelectorAll(".view-seg")].find(s => s.dataset.key === key)?.querySelector("[aria-pressed=true]");
     if (b) { b.focus({preventScroll: true}); keepAt(b, top); keepSight(b, top); }   // where it was at once, and once its charts are drawn (#766)
@@ -400,7 +438,7 @@ function showSeries(name, s) {
   state.sel.add(name); state.labsView = "chart"; closeDrawer(); pickTab("labs");
   requestAnimationFrame(() => {
     const cs = [...$("#charts").querySelectorAll(".chart")].filter(c => c.dataset.lab === name);
-    const t = state.tables.has(name), x = (cs.find(c => c._s === s) || cs[0])?.querySelector(t ? ".hd .lab-open" : "svg.ck");
+    const t = tableShown(name), x = (cs.find(c => c._s === s) || cs[0])?.querySelector(t ? ".hd .lab-open" : "svg.ck");
     if (!x) return;
     x.focus();
     announce(`${nice(name)} ${t ? "shown as a table" : "charted"} on Labs.`);

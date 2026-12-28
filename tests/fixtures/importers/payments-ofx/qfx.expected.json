@@ -1,0 +1,39 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": []
+  }
+ },
+ "warnings": [],
+ "choices": {
+  "total": 7,
+  "from": "2026-11-04",
+  "to": "2026-11-25",
+  "lists": [],
+  "flags": [
+   {
+    "key": "codes",
+    "label": "Merchants whose code says health care (2)",
+    "on": true
+   }
+  ],
+  "words": {
+   "label": "Payees with these words",
+   "of": 7,
+   "suggested": [
+    {
+     "word": "clinic",
+     "n": 1
+    },
+    {
+     "word": "lab",
+     "n": 1
+    }
+   ]
+  }
+ }
+}

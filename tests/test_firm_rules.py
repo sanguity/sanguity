@@ -194,18 +194,30 @@ SHELL_OR_CODE = ("os.system", "os.popen", "subprocess.getoutput", "subprocess.ge
 
 # (file, function, what) -> why it may: the hardened readers (#1535, #1186)
 XML_READERS = {
-    ("server/importers/ccda.py", "_prolog", "xml.parsers.expat.ParserCreate"):
-        "C-CDA's prolog read to the root element, a DOCTYPE or entity declaration refused (#1535)",
+    ("server/importers/common.py", "refuse_xml_decls", "xml.parsers.expat.ParserCreate"):
+        "an XML document's prolog read to its root element, a DOCTYPE or entity declaration refused (#1535): C-CDA's "
+        "and OFX 2's",
     ("server/importers/ccda.py", "load_bytes", "xml.etree.ElementTree.XMLParser"):
         "C-CDA's reader, after _refuse (size, tags, _prolog's declarations), its tree held to MAX_TREE (_Budget)",
     ("server/importers/ccda.py", "header_org", "xml.etree.ElementTree.XMLParser"):
         "a C-CDA's header alone, after _refuse, held to HEADER_ELEMENTS and HEADER_TREE (_Header)",
+    ("server/importers/_ofx.py", "read_xml", "xml.etree.ElementTree.XMLParser"):
+        "OFX 2's reader, after statements()' refusals (size, common.refuse_xml_decls, tags), into _Target: no tree, the "
+        "statement fields only, depth and leaf held",
     ("server/importers/apple_health.py", "stripped", "xml.parsers.expat.ParserCreate"):
         "Apple Health's export.xml rewritten as it streams: parameter entities never parsed, an entity declaration "
         "refused, what waits unwritten held to UNWRITTEN",
     ("server/importers/apple_health.py", "_stream", "xml.etree.ElementTree.iterparse"):
         "Apple Health's export.xml streamed from parse()'s _Guarded reader, which refuses \"<!ENTITY\" before the parser "
         "sees it, each element cleared once read",
+    ("server/offsite_s3.py", "_xml", "xml.parsers.expat.ParserCreate"):
+        "an S3 answer of at most XML_MOST bytes, a DOCTYPE or ENTITY refused (_Unreadable), into (path, text) pairs: no "
+        "tree (offsite 3, #156)",
+    ("server/offsite_webdav.py", "_safe_xml_tree", "xml.parsers.expat.ParserCreate"):
+        "a WebDAV answer of at most XML_MOST bytes read once for its declarations: a DOCTYPE, entity or notation refused "
+        "(_Unreadable) (offsite 7, #156)",
+    ("server/offsite_webdav.py", "_safe_xml_tree", "xml.etree.ElementTree.fromstring"):
+        "the same bytes, only after that read refused nothing, into a tree (offsite 7, #156)",
 }
 # ... the restricted unpickler
 PICKLE_READERS = {

@@ -1,0 +1,45 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": []
+  }
+ },
+ "warnings": [],
+ "choices": {
+  "total": 8,
+  "from": "2026-03-02",
+  "to": "2026-03-31",
+  "lists": [
+   {
+    "key": "whole",
+    "label": "Accounts or files where every payment is care",
+    "items": [
+     {
+      "name": "checking.qif",
+      "n": 6
+     }
+    ],
+    "more": 0
+   }
+  ],
+  "flags": [],
+  "words": {
+   "label": "Payees with these words",
+   "of": 8,
+   "suggested": [
+    {
+     "word": "clinic",
+     "n": 2
+    },
+    {
+     "word": "pharmacy",
+     "n": 1
+    }
+   ]
+  }
+ }
+}

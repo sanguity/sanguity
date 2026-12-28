@@ -35,7 +35,7 @@ SETUP_SAID = setup_py()   # before the app starts: a fresh install's folders, ke
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, config, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
+from server import accounts, activity, config, crypto, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 CODE, PW = "ABCD-EFGH-JKLM", "a long first run passphrase"
@@ -111,6 +111,31 @@ class FirstRun(unittest.TestCase):
             db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,))   # (test_2: first-run setup marks it too)
         finally:
             db.close()
+
+    def test_1b_a_first_start_stopped_as_it_made_the_key_can_start_again(self):
+        """The key file made and the key not yet written: that start leaves an empty file, which the next one gives its
+        key, Docker's setup and the app on its own alike."""
+        start = ("from server import atrest, crypto, db as dbm; dbm.init(); db = dbm.connect(); atrest.check_key(db); "
+                 "print(len(crypto.keyring.load()[1]), 'key')")
+        for name, run in (("setup", lambda env: setup_py(env)),
+                          ("app", lambda env: subprocess.run([sys.executable, "-c", start], env={**SETUP_ENV, **env}, cwd=ROOT,
+                                                             capture_output=True, text=True))):
+            top = os.path.join(TMP, "key-half-made", name)
+            env = {k: os.path.join(top, d) for k, d in (("SANGUITY_DATA", "data"), ("SANGUITY_AUTH", "auth"), ("SANGUITY_CONFIG", "config"),
+                                                        ("SANGUITY_BACKUPS", "backups"), ("SANGUITY_WATCH", "watch"))}
+            for folder in env.values():
+                os.makedirs(folder)
+            env["SANGUITY_KEY_FILE"] = key = os.path.join(top, "auth", "data_key")
+            open(key, "w").close()
+            r = run(env)
+            if name == "app":
+                self.assertEqual((r.returncode, r.stdout.splitlines()[-1:]), (0, ["1 key"]), r.stdout + r.stderr)
+            self.assertEqual(len(crypto.Keyring(key).load()[1]), 1, name)
+        # beside a database, an empty key file has lost its key: setup makes no new one to back up in its place
+        open(key, "w").close()
+        self.assertTrue(os.path.isfile(os.path.join(env["SANGUITY_DATA"], "sanguity.db")))
+        self.assertNotIn("encryption key", setup_py(env))
+        self.assertEqual(os.path.getsize(key), 0)
 
     def test_2_setup_with_the_demo(self):
         # the receiver writes an empty summary for its own slot as it starts (watch/receiver.py): it isn't the first
@@ -561,7 +586,12 @@ const out = {};
                 setup = f.read().split("\n  setup:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn("    healthcheck:\n      disable: true\n", setup + "\n", path)
         with open(os.path.join(ROOT, "deploy", "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8") as f:
-            self.assertIn("{% do setup.healthcheck.disable() %}", f.read())
+            template = f.read()
+        # owner OK 2026-12-18 (#1758): was assertIn("{% do setup.healthcheck.disable() %}"); setup is the app library's
+        # one-shot helper now, which turns the health check off itself (library 2.3.23 container.py:318-320), and nothing
+        # after it touches setup's health check (use_built_in() would bring the image's own back)
+        self.assertIn('{% do setup.setup_as_helper(profile="") %}', template)
+        self.assertNotRegex(template, r"\bsetup\.healthcheck\.")
 
     def test_7b_a_folder_is_mounted_when_the_mount_table_lists_it(self):   # #1539
         """A bind mount on the same device as its parent (the host folder of /run/secrets mounted too, or Docker's vfs
@@ -599,6 +629,230 @@ const out = {};
         check = release.split("\nHEALTHCHECK ", 1)[1].split("\n#", 1)[0]
         self.assertIn("build_opener(u.ProxyHandler({}))", check)
         self.assertNotIn("u.urlopen(", check)
+
+    def test_8_a_profile_name_is_kept_without_direction_controls(self):   # #1818
+        """A profile's name typed with a right-to-left override (or another direction control) is kept without it, so
+        it shows as typed: named at first-run setup (the records already here), made, renamed, and made on the command
+        line. One only of controls is no name. Right-to-left letters themselves are kept. (Last: it starts setup again.)"""
+        o = "\u202e"
+        db = dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            if not db.execute("SELECT 1 FROM profiles").fetchone():
+                prof.create_profile(db, "Kept (fictional)")
+            dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
+        finally:
+            db.close()
+        sec.throttle.clear(*list(sec.throttle._fails))
+        c = client()
+        r = c.post("/api/setup", json={"code": CODE, "username": "rob", "password": PW, "profile_name": f"Ro{o}bin \u20661818\u2069"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        names = lambda: {p["id"]: p["name"] for p in c.get("/api/me").json()["profiles"]}   # noqa: E731
+        self.assertIn("Robin 1818", names().values(), "named at setup")
+        r = c.post("/api/profiles", json={"name": f"Kim{o} 1818"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        pid = r.json()["id"]
+        self.assertEqual(names()[pid], "Kim 1818")
+        self.assertEqual(c.post("/api/profiles", json={"name": o + "\u200f"}, headers=H).status_code, 400, "only controls: no name")
+        self.assertEqual(c.patch(f"/api/profiles/{pid}", json={"name": f"\u0643\u064a\u0645{o} 1818"}, headers=H).status_code, 200)
+        self.assertEqual(names()[pid], "\u0643\u064a\u0645 1818", "renamed; right-to-left letters kept")
+        self.assertEqual(c.patch(f"/api/profiles/{pid}", json={"name": "\u2067"}, headers=H).status_code, 400, "only controls: no name")
+        with contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["create-profile", f"Lee{o} 1818", "rob"])
+        self.assertIn("Lee 1818", names().values(), "made on the command line")
+        # (review) no name given at setup: the records here are named after the username, without its controls
+        db = dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            db.execute("UPDATE profiles SET name=?", (prof.DEFAULT_NAME,))   # the setup build's name: setup names them
+            dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
+        finally:
+            db.close()
+        c = client()
+        r = c.post("/api/setup", json={"code": CODE, "username": f"{o}2bor", "password": PW}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("2bor", names().values(), "named after the username, as typed")
+
+    def test_9_setup_makes_the_updaters_mailbox(self):   # #1598
+        """setup makes DATA_DIR/updater, the folder the app and the optional updater share: PUID's, chmod 700, put right
+        again at each start. A link or a file at that name is left as it is (never followed), and setup says so."""
+        import stat
+        p = os.path.join(DATA, "updater")
+        setup_py()
+        st = os.lstat(p)
+        self.assertTrue(stat.S_ISDIR(st.st_mode), "a folder, not a link")
+        self.assertEqual(stat.S_IMODE(st.st_mode), 0o700)
+        self.assertEqual(st.st_uid, os.getuid())
+        os.chmod(p, 0o755)
+        setup_py()
+        self.assertEqual(stat.S_IMODE(os.lstat(p).st_mode), 0o700, "put right again at the next start")
+        os.rmdir(p)
+        elsewhere = os.path.join(TMP, "elsewhere-1598")
+        os.mkdir(elsewhere)
+        os.chmod(elsewhere, 0o755)
+        os.symlink(elsewhere, p)
+        said = setup_py()
+        self.assertTrue(os.path.islink(p), "the link is left as it is")
+        self.assertEqual(stat.S_IMODE(os.stat(elsewhere).st_mode), 0o755, "what it points at is never changed")
+        self.assertIn("DATA_DIR/updater isn't a folder", said)
+        os.remove(p)
+        with open(p, "w") as f:
+            f.write("not a folder")
+        said = setup_py()
+        self.assertTrue(os.path.isfile(p) and not os.path.islink(p), "the file is left as it is")
+        with open(p) as f:
+            self.assertEqual(f.read(), "not a folder")
+        self.assertIn("DATA_DIR/updater isn't a folder", said)
+        os.remove(p)
+        setup_py()
+        self.assertEqual(stat.S_IMODE(os.lstat(p).st_mode), 0o700, "made again")
+
+
+    def hard_install(self, name, sources=False):
+        """A fresh install's folders of its own (data, watch, config), set up once; returns (env, data, watch, conf)."""
+        top = os.path.join(TMP, name)
+        conf = os.path.join(top, "config")
+        os.makedirs(conf)
+        env = {"SANGUITY_DATA": os.path.join(top, "data"), "SANGUITY_WATCH": os.path.join(top, "watch"), "SANGUITY_CONFIG": conf,
+               "SANGUITY_RECORDS": os.path.join(ROOT, "tests", "fixtures", "build")}
+        if sources:
+            shutil.copy(os.path.join(ROOT, "tests", "fixtures", "build", "sources.json"), conf)
+        setup_py(env)
+        return env, env["SANGUITY_DATA"], env["SANGUITY_WATCH"], conf
+
+    def setup_raw(self, env):
+        return subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")], env={**SETUP_ENV, **env},
+                               capture_output=True, text=True)
+
+    def test_10_a_link_in_the_data_or_watch_folder_is_never_followed(self):
+        """A link where one of the install's folders belongs stops setup, in words, before it changes anything there; a link among the build's files is left as it is, and what it points at
+        is neither read into the build, handed over nor written."""
+        env, data, watch, conf = self.hard_install("links-1", sources=True)
+        other = os.path.join(TMP, "links-1-other")
+        os.mkdir(other)
+        secret = os.path.join(other, "secret.txt")
+        with open(secret, "w") as f:
+            f.write("plain words")
+        build = os.path.join(data, "build")
+        # a file link in the build: not sealed through, still a link
+        os.symlink(secret, os.path.join(build, "leak.json"))
+        # data.json.tmp as a link: the build's output is not written through it
+        os.symlink(secret, os.path.join(build, "data.json.tmp"))
+        r = self.setup_raw(env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.islink(os.path.join(build, "leak.json")), "a link in the build is left as it is")
+        with open(secret) as f:
+            self.assertEqual(f.read(), "plain words", "what a link points at is never written")
+        self.assertFalse(os.path.lexists(os.path.join(build, "data.json.tmp")))
+        # a folder of the install that is a link: refused in words, nothing changed behind it
+        for rel, base in (("build", data), ("web", data), ("public", watch), ("keys", watch)):
+            path = os.path.join(base, rel)
+            shutil.rmtree(path)
+            os.symlink(other, path)
+            before = sorted(os.listdir(other))
+            r = self.setup_raw(env)
+            self.assertNotEqual(r.returncode, 0, rel)
+            self.assertIn("is a link or a file where a folder belongs", r.stdout + r.stderr, rel)
+            self.assertIn(path, r.stdout + r.stderr)
+            self.assertIn(f"mount that disk's folder at {path} in the compose file", r.stdout + r.stderr, rel)
+            self.assertEqual(sorted(os.listdir(other)), before, f"{rel}: nothing written behind the link")
+            os.remove(path)
+            setup_py(env)
+
+    def test_11_the_demo_build_and_the_files_beside_it_are_put_in_by_name_never_through_a_link(self):
+        """The demo regenerated at each start (an install from before #1101) is made apart and put into the build file by
+        file; a link among its files is replaced by the new file, and what it pointed at is not written."""
+        env = {"SANGUITY_DATA": os.path.join(TMP, "links-2", "data"), "SANGUITY_WATCH": os.path.join(TMP, "links-2", "watch")}
+        build = os.path.join(env["SANGUITY_DATA"], "build")
+        subprocess.run([sys.executable, "-I", demo.GENERATOR, build, "--end", "2026-01-15",
+                        "--watch", os.path.join(TMP, "links-2", "watch", "public")], check=True, stdout=subprocess.DEVNULL)
+        other = os.path.join(TMP, "links-2-other")
+        os.mkdir(other)
+        victim = os.path.join(other, "victim.pdf")
+        with open(victim, "w") as f:
+            f.write("not to be written")
+        os.symlink(victim, os.path.join(build, "files", "demo-report.pdf.tmp"))
+        os.remove(os.path.join(build, "files", "demo-report.pdf"))
+        os.symlink(victim, os.path.join(build, "files", "demo-report.pdf"))
+        os.symlink(victim, os.path.join(TMP, "links-2", "watch", "public", "daily.json.1"))
+        setup_py(env)
+        with open(victim) as f:
+            self.assertEqual(f.read(), "not to be written")
+        self.assertFalse(os.path.islink(os.path.join(build, "files", "demo-report.pdf")), "replaced, not written through")
+
+    def test_12_the_all_in_one_containers_nginx_folder_is_made_again_when_a_link_is_there(self):   # (M5)
+        aio = allinone()
+        other = os.path.join(TMP, "nginx-other")
+        os.mkdir(other)
+        with open(os.path.join(other, "kept"), "w") as f:
+            f.write("x")
+        folder = os.path.join(TMP, "nginx-tmp")
+        os.symlink(other, folder)
+        aio.NGINX_TMP = folder
+        aio.UID, aio.GID = os.getuid(), os.getgid()
+        asked = []
+        real = os.chown
+
+        def chown(path, uid, gid, **kw):   # weakened: records what it was asked, then does it (the same user's own ids)
+            asked.append((path, kw))
+            return real(path, uid, gid, **kw)
+        aio.nginx_folder()
+        self.assertTrue(os.path.isdir(folder) and not os.path.islink(folder), "a folder of its own again")
+        self.assertEqual(os.listdir(other), ["kept"], "what the link pointed at is untouched")
+        os.symlink(other, os.path.join(folder, "inner"))
+        with mock.patch("os.chown", chown):
+            aio.nginx_folder()
+        self.assertTrue(asked and all(kw.get("follow_symlinks") is False for _p, kw in asked), asked)
+        self.assertTrue(os.path.islink(os.path.join(folder, "inner")))
+
+
+    def test_14_an_empty_key_file_that_is_a_link_is_left_as_it_is(self):   # (#1523) an empty one gets a key only in its own place
+        folder = tempfile.mkdtemp(dir=TMP)
+        key, target = os.path.join(folder, "data_key"), os.path.join(folder, "elsewhere")
+        os.symlink(target, key)
+        handed = []
+        self.assertFalse(crypto.make_key_file(key, handed.append), "a link to nothing")
+        self.assertFalse(os.path.exists(target), "nothing made at its end")
+        open(target, "w").close()
+        os.chmod(target, 0o644)
+        self.assertFalse(crypto.make_key_file(key, handed.append), "a link to an empty file")
+        self.assertEqual((os.path.getsize(target), os.stat(target).st_mode & 0o777, handed), (0, 0o644, []))
+        os.unlink(key)
+        os.rename(target, key)
+        self.assertTrue(crypto.make_key_file(key, handed.append), "an empty file of its own still gets its key")
+        self.assertEqual((os.stat(key).st_mode & 0o777, handed), (0o600, [key]))
+
+    def test_13_a_new_key_is_written_under_a_fresh_name_not_through_a_link_left_in_the_key_folder(self):
+        from server import crypto
+        folder = os.path.join(TMP, "keys-13")
+        os.mkdir(folder)
+        key = os.path.join(folder, "data_key")
+        crypto.make_key_file(key)
+        target = os.path.join(folder, "elsewhere")
+        with open(target, "w") as f:
+            f.write("not to be written")
+        os.symlink(target, key + ".tmp")
+        crypto.add_key(key)
+        with open(target) as f:
+            self.assertEqual(f.read(), "not to be written")
+        with open(key) as f:
+            self.assertEqual(len([l for l in f.read().splitlines() if l and not l.startswith("#")]), 2)
+
+    def test_9_the_first_account_signs_in_by_its_name_as_typed(self):
+        """Its name typed with a joiner, as ordinary Persian spelling has: signed out, the same name and password sign
+        in again. (It starts setup again.)"""
+        name, db = "علی\u200cرضا", dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
+        finally:
+            db.close()
+        sec.throttle.clear(*list(sec.throttle._fails))
+        c = client()
+        self.assertEqual(c.post("/api/setup", json={"code": CODE, "username": name, "password": PW}, headers=H).status_code, 200)
+        self.assertEqual(c.post("/api/logout", headers=H).status_code, 200)
+        r = c.post("/api/login", json={"username": name, "password": PW}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
 
 
 if __name__ == "__main__":

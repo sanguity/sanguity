@@ -8,7 +8,8 @@ suggestions(db, pid, uid) are what the records and About this person offer, each
 with Add in the editor: the allergies with their reactions (or a record's own words that there are none), the blood
 type from a lab result (blood_from_labs: LOINC 882-1 ABO and Rh group, or 883-9 ABO with 10331-7 Rh, or a series named
 so) and the one typed under About this person, the emergency contacts typed there, the current medications with their
-strength typed in and dose (summary._medications: Sanguity's own list, #1091), the active problems as conditions, the care team (the
+strength typed in and dose (summary._medications: Sanguity's own list, #1091), the current conditions (problems.conditions: active,
+recurrence, relapse or no status, where any record says so), the care team (the
 providers and clinics of the visits and appointments), the insurance plans (#1137, insurance.card_lines) and the key
 documents on file (#1135, keydocs.on_card); the birth date and the latest clinic weight for Personal details. A
 suggestion's key is its section and words hashed: a dose changed is a new suggestion. One already on the card (added
@@ -21,7 +22,9 @@ neither file, left out), its QR codes' texts (qr_text) when it has them: the pri
 out qr.left) from the printed sections alone, and with "On the lock-screen image too" the image's (qr.lockText,
 qr.lockLeft) from the lock-screen sections alone, so neither file's code holds a section kept off it; pdfChanged: the
 characters of the printed card the PDF's fonts show otherwise ([{char, prints}], pdfdoc.changed: ≠ as "!=", #1192), and pdfLines: each printed
-line holding one ([{part, text, prints}], the name's part "Name", #1220), which the editor says.
+line holding one ([{part, text, prints}], the name's part "Name", #1220), which the editor says. (#1697) A section of
+one's own is a part like any, its heading the person's, its nouns line and lines; last into the QR code; its printed
+heading said in pdfLines (part "Section heading", in capitals as it prints).
 
 render_pdf(view, paper, form, qr) lays it out on Letter or A4, black and grey only, so it reads the same in greyscale:
 form "page" (everything on the printed card, in type that reads at arm's length, onto more pages only if it must) or
@@ -33,11 +36,8 @@ The lock-screen image is drawn on the page (www/js/emergency.js) from the same v
 """
 import datetime, hashlib, re
 
-from . import ecard, insurance, keydocs, pdfdoc, person, records, settings, summary
+from . import ecard, insurance, keydocs, medications, pdfdoc, person, problems, records, settings, summary
 
-NKA_CODES = {"716186003", "409137002", "429625007", "428607008"}   # SNOMED CT: no known allergy, drug, food, environmental
-_NKA = re.compile(r"^\s*(no known|nka\b|nkda\b|no allerg)", re.I)
-_ENDED = re.compile(r"^(resolved|inactive|refuted|entered in error)$", re.I)
 ABO_RH, ABO, RH = "882-1", "883-9", "10331-7"
 _ABO_RH_NAME = re.compile(r"^(abo\s*(/|and|&|\+)?\s*rh|blood (type|group)\b|abo[- ]rh)", re.I)
 _ABO_NAME = re.compile(r"^abo( group| type| grouping)?$", re.I)
@@ -84,9 +84,16 @@ def _rh(words):
     return "?" if neg and pos else "-" if neg else "+" if pos else None
 
 
-def blood_from_labs(data):
+def _newest(xs, today, when=lambda x: x[0]):
+    """The last of xs (oldest first) up to today: one dated ahead (a year typed wrong) only where all are."""
+    return next((x for x in reversed(xs) if not today or str(when(x))[:10] <= today), xs[-1])
+
+
+def blood_from_labs(data, today=None):
     """The latest blood type in the records: {"type": "A+" (None when the result's words don't say one plainly),
-    "said": the words shown, "date": YYYY-MM-DD, "reported": the result as reported}, or None."""
+    "said": the words shown, "date": YYYY-MM-DD, "reported": the result as reported, "others": the blood types other
+    results say plainly that aren't this one [(words, day)], each with its latest}, or None. today: YYYY-MM-DD, as
+    _newest's."""
     both, abo, rh = [], [], []
     for s in (data or {}).get("labs") or []:
         if not isinstance(s, dict) or s.get("watch"):
@@ -99,56 +106,52 @@ def blood_from_labs(data):
             rh if code == RH or (not code and _RH_NAME.match(name)) else None
         if part is not None:
             part.extend(_results(s))
+    for part in (both, abo, rh):   # (each series' oldest first: together too)
+        part.sort()
     found = []
     if both:
-        t, w = both[-1]
+        t, w = _newest(both, today)
         found.append((t, w, _abo(w), _rh(w)))
     if abo:
-        t, w = abo[-1]
-        r = rh[-1] if rh else None
+        t, w = _newest(abo, today)
+        r = _newest(rh, today) if rh else None
         found.append((max(t, r[0]) if r else t, w + (f", Rh {r[1]}" if r else ""), _abo(w), _rh(r[1]) if r else None))
     if not found:
         return None
-    t, words, a, r = max(found, key=lambda x: x[0])
+    t, words, a, r = _newest(sorted(found, key=lambda x: x[0]), today)
     typ = f"{a}{r}" if a in ("A", "B", "AB", "O") and r in ("+", "-") else None
     said = person.BLOOD_TYPES[typ] if typ else f"{a} (Rh not in the result)" if a not in (None, "?") and r is None \
         else f"{words} (as reported)"
-    return {"type": typ, "said": said, "date": t[:10], "reported": words}
+    others = {}
+    for when, w, x, y in sorted([*((t, w, _abo(w), _rh(w)) for t, w in [*both, *abo]), *((t, w, None, _rh(w)) for t, w in rh)]):
+        x, y = x if x != "?" else None, y if y != "?" else None
+        if (x and a not in (None, "?") and x != a) or (y and r in ("+", "-") and y != r):
+            others[person.BLOOD_TYPES[x + y] if x and y else x or f"Rh {'positive' if y == '+' else 'negative'}"] = when[:10]
+    return {"type": typ, "said": said, "date": t[:10], "reported": words, "others": list(others.items())}
 
 
-def _allergies(data):
-    """(allergies [{name, reactions, severity, date}], the words of a record saying there are none, or "")."""
-    seen, nka = {}, ""
-    for p in (data or {}).get("problems") or []:
-        if not isinstance(p, dict) or p.get("type") != "Allergy" or _ENDED.match(_text(p.get("status"))):
-            continue
-        name = _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
-        if str(p.get("code") or "") in NKA_CODES or _NKA.match(name):
-            nka = nka or (name if _NKA.match(name) else "No known allergies")
-            continue
-        if not name:
-            continue
-        a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "date": ""})
-        for r in p.get("reactions") or []:
-            r = _text(r)
-            if r and r.lower() not in (x.lower() for x in a["reactions"]):
-                a["reactions"].append(r)
-        a["severity"] = a["severity"] or _text(p.get("severity"))
-        a["date"] = max(a["date"], str(p.get("date") or "")[:10])
-    return sorted(seen.values(), key=lambda a: a["name"].lower()), nka
+def blood_line(fmt, lab):
+    """blood_from_labs' result as the card says it, with what other results say where they disagree."""
+    other = "".join(f"; a result of {_date(fmt, d)} says {w}" for w, d in lab["others"])
+    return f"{lab['said']} (from a lab result of {_date(fmt, lab['date'])}{other})"
 
 
-def _problems(data):
-    seen = {}
-    for p in (data or {}).get("problems") or []:
-        if isinstance(p, dict) and p.get("type") != "Allergy" and _text(p.get("status")).lower() == "active" and _text(p.get("name")):
-            q = seen.setdefault(_text(p["name"]).lower(), {"name": _text(p["name"]), "date": ""})
-            q["date"] = max(q["date"], str(p.get("date") or "")[:10])
-    return sorted(seen.values(), key=lambda p: p["name"].lower())
+def condition_lines(data):
+    """The names of the current conditions (problems.conditions: active, recurrence, relapse or no status)."""
+    return [c["name"] for c in problems.conditions(data) if c["active"]]
 
 
 def allergy_line(a):
-    return a["name"] + (f" ({', '.join(a['reactions'])})" if a["reactions"] else "") + (f", {a['severity'].lower()}" if a["severity"] else "")
+    """"Penicillin (Hives), severe": the worst severity recorded, and what else records say where they disagree
+    (problems.allergies): "severe (also recorded as mild)"; and a high criticality, unless the severity says as much; and
+    that other records say it's resolved."""
+    def words(k):
+        said = (a.get("said") or {}).get(k, [])
+        other = [f"“{problems.plain(w).lower()}”, not ranked here" if problems.unranked(said, w) else problems.plain(w).lower() for w, _ in said[1:]]
+        return problems.plain(a[k]).lower() + (f" (also recorded as {', '.join(other)})" if other else "")
+    return a["name"] + (f" ({', '.join(a['reactions'])})" if a["reactions"] else "") + (f", {words('severity')}" if a["severity"] else "") \
+        + (f", criticality {words('criticality')}" if problems.high(a["criticality"]) and not problems.grave(a["severity"]) else "") \
+        + (f", {problems.ended_words(a)}" if a.get("ended") else "")
 
 
 def contact_line(c):
@@ -177,17 +180,22 @@ def _providers(data):
             if isinstance(e, dict) and e.get("k") == "visit" and not e.get("hidden")]
     rows += [(str(u.get("t") or ""), u) for u in (data or {}).get("upcoming") or [] if isinstance(u, dict)]
     for _, d in sorted(rows, key=lambda r: r[0], reverse=True):
+        if not isinstance(d, dict):   # (whatever was stored)
+            continue
         who, where = _text(d.get("who")), _text(d.get("where"))
         if (who or where) and (who or where).lower() not in seen:
             seen[(who or where).lower()] = f"{who}, {where}" if who and where else who or where
     return list(seen.values())[:12]
 
 
-def _weight(data):
-    """The latest clinic weight (clinicWeights: [date, pounds]) as the card says it, and its day; or None."""
+def _weight(data, today=None):
+    """The latest (_newest) clinic weight (clinicWeights: [date, pounds]) as the card says it, and its day; or None."""
     w = sorted((x for x in (data or {}).get("clinicWeights") or [] if isinstance(x, list) and len(x) >= 2
                 and isinstance(x[1], (int, float)) and not isinstance(x[1], bool) and x[1] > 0), key=lambda x: str(x[0]))
-    return (f"{w[-1][1] * 0.45359237:.1f} kg ({w[-1][1]:.0f} lb)", str(w[-1][0])[:10]) if w else None
+    if not w:
+        return None
+    t, lb = _newest(w, today)[:2]
+    return f"{lb * 0.45359237:.1f} kg ({lb:.0f} lb)", str(t)[:10]
 
 
 # other parts of the records the card suggests from, registered by the features that have them (#1137 insurance
@@ -203,25 +211,26 @@ def suggestions(db, pid, uid):
     fmt = {"date_format": summary.date_format(db, uid)}
     out = []
 
-    def add(section, text, why, field=None):
-        out.append({"key": _key(section + (f".{field}" if field else ""), text), "section": section, "text": text,
-                    "from": why, **({"field": field} if field else {})})
-    allergies, nka = _allergies(data)
+    def add(section, text, why, field=None, **more):   # (known by its words without the day a strength is listed on)
+        out.append({"key": _key(section + (f".{field}" if field else ""), text), "section": section, "text": text + more.pop("after", ""),
+                    "from": why, **more, **({"field": field} if field else {})})
+    allergies = problems.allergies(data)[0]
     for a in allergies:
-        add("allergies", allergy_line(a), "records")
-    if nka and not allergies:
-        add("allergies", nka, "records")
-    lab = blood_from_labs(data)
+        add("allergies", allergy_line(a), "records", called=a["name"])   # (offered: its lines whatever else is said of it)
+    for words, _ in [] if allergies else problems.none_known(data):
+        add("allergies", words, "records")
+    lab = blood_from_labs(data, today)
     if lab:
-        add("blood", f"{lab['said']} (from a lab result of {_date(fmt, lab['date'])})", "records")
+        add("blood", blood_line(fmt, lab), "records")
     if about["bloodType"]:
         add("blood", person.BLOOD_TYPES[about["bloodType"]], "about")
     for c in about["contacts"]:
         add("contacts", contact_line(c), "about")
     for m in summary._medications(data, today):
-        add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records")   # name: with its strength
-    for p in _problems(data):
-        add("conditions", p["name"], "records")
+        add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records",   # name: with its strength
+            **({"after": f" (listed {_date(fmt, m['listed'])})", "note": m["note"]} if m.get("listed") else {}))
+    for line in condition_lines(data):
+        add("conditions", line, "records")
     for line in _providers(data):
         add("careteam", line, "records")
     for i in PARTS["insurance"](db, pid, data):
@@ -230,7 +239,7 @@ def suggestions(db, pid, uid):
         add("documents", d["line"], "records")
     if about["birthDate"]:
         add("details", _date(fmt, about["birthDate"]), "about", "dob")
-    w = _weight(data)
+    w = _weight(data, today)
     if w:
         add("details", f"{w[0]} on {_date(fmt, w[1])}", "records", "weight")
     return sorted(out, key=lambda x: ecard.IDS.index(x["section"]))
@@ -238,21 +247,28 @@ def suggestions(db, pid, uid):
 
 def offered(card, found):
     """The suggestions found less those on the card (added from it, or in its words), each marked "new" when the card
-    was saved without it; and the keys of the card's lines added from a suggestion not found now. -> (offered, gone)"""
+    was saved without it; and the keys of the card's lines added from a suggestion not found now: not an allergy's while
+    the records have one the line names, though they say more or less of it now ("Penicillin (Hives), moderate" once
+    it's suggested with its criticality too). -> (offered, gone)"""
     taken, words = set(card["detailsFrom"].values()), set()
     for i, s in card["sections"].items():
         taken.update(x["from"] for x in s["lines"] if x["from"])
         words.update((i, x["text"].lower()) for x in s["lines"])
     words.update((f"details.{k}", v.lower()) for k, v in card["details"].items() if v)
     seen, keys = set(card["seen"]), {f["key"] for f in found}
-    out = [{**f, "new": bool(card["saved"]) and f["key"] not in seen} for f in found
-           if f["key"] not in taken and (f"details.{f['field']}" if "field" in f else f["section"], f["text"].lower()) not in words]
+    named = [re.compile(re.escape(f["called"]) + r"\s*(?:$|[(,:])", re.I) for f in found if f.get("called")]   # (never "Penicillin V" or "Penicillin-x" for "Penicillin")
+    keys.update(x["from"] for x in card["sections"].get("allergies", {"lines": []})["lines"] if x["from"] and any(n.match(x["text"]) for n in named))
+    out = [{**{k: v for k, v in f.items() if k != "called"}, "new": bool(card["saved"]) and f["key"] not in seen} for f in found
+           if f["key"] not in taken and (f"details.{f['field']}" if "field" in f else f["section"], f["text"].lower()) not in words
+           and not ("note" in f and (f["section"], f["text"].rsplit(" (listed ", 1)[0].lower()) in words)]
     return out, sorted(k for k in taken if k not in keys)
 
 
 # ---------------------------------------------------------------- the card as its files say it
 NOUNS = {s[0]: s[4] for s in ecard.SECTIONS}
 QR_MOST = 800   # the owner's decision (#1162): about 800 characters at most, so it scans at wallet size (version 23)
+YIELD = ("careteam", "documents", "insurance")   # cut first from a wallet card that can't hold everything (_fit)
+KEEP = ("alerts", "allergies")   # and these last
 QR_FIRST = ("alerts", "allergies", "blood", "contacts", "medications")   # kept first when it can't hold everything
 
 
@@ -269,8 +285,8 @@ def view(card, profile, date_format=""):
     for i in card["order"]:
         s, lines = card["sections"][i], _lines(card, i)
         if lines and (s["print"] or s["lock"]):
-            parts.append({"id": i, "heading": ecard.HEADING[i], "lines": lines, "print": s["print"], "lock": s["lock"],
-                          "nouns": list(NOUNS[i])})
+            parts.append({"id": i, "heading": ecard.heading(card, i), "lines": lines, "print": s["print"], "lock": s["lock"],
+                          "nouns": list(NOUNS.get(i, ecard.OWN_NOUNS))})
     name = card["name"] or profile
     updated = f"Card last updated {_date(fmt, card['saved'])}" if card["saved"] else "Card not saved yet"
     out = {"name": name, "profile": profile, "saved": card["saved"], "updated": updated, "parts": parts,
@@ -283,7 +299,12 @@ def view(card, profile, date_format=""):
     # (#1192) characters the PDF's fonts show otherwise (≠ as "!="), for the editor to say before it's printed; (#1220)
     # and each line they're in, with its part and as it prints ("Łukasz" as "?ukasz"). Only where they print otherwise
     # (pdfdoc.changed), not every line plain() spells another way: ⅓ as "1/3" and μg as "µg" say the same
-    lines = [("Name", name)] + [(p["heading"], t) for p in parts if p["print"] for t in p["lines"]]
+    lines = [("Name", name)]
+    for p in parts:
+        if p["print"]:
+            if p["id"] in ecard.CUSTOM:   # (#1697) a heading of one's own, as it prints (in capitals)
+                lines.append(("Section heading", p["heading"].upper()))
+            lines += [(p["heading"], t) for t in p["lines"]]
     out["pdfChanged"] = [{"char": c, "prints": p} for c, p in pdfdoc.changed("\n".join(t for _, t in lines))]
     out["pdfLines"] = [{"part": h, "text": t, "prints": pdfdoc.plain(t)} for h, t in lines if pdfdoc.changed(t)]
     return out
@@ -292,12 +313,13 @@ def view(card, profile, date_format=""):
 def qr_text(name, parts, updated):
     """The QR code's text: the card's own words (never a link), its parts in order, at most QR_MOST bytes of UTF-8.
     When they don't all fit, critical alerts, allergies, blood type, contacts and medications are kept first, then the
-    rest in the card's order, each part's lines from its first until one doesn't fit. -> (text, what was left out:
-    [{id, heading, left, of}] in the card's order)"""
+    rest in the card's order, the sections of one's own last (#1697), each part's lines from its first until one
+    doesn't fit. -> (text, what was left out: [{id, heading, left, of}] in the card's order)"""
     head, foot = f"EMERGENCY CARD\n{name}", f"\n{updated}"
     room = QR_MOST - len((head + foot).encode())
     by, taken, left = {p["id"]: p for p in parts}, {}, []
-    for i in [i for i in QR_FIRST if i in by] + [p["id"] for p in parts if p["id"] not in QR_FIRST]:
+    rest = [p["id"] for p in parts if p["id"] not in QR_FIRST]
+    for i in [i for i in QR_FIRST if i in by] + [i for i in rest if i not in ecard.CUSTOM] + [i for i in rest if i in ecard.CUSTOM]:   # (#1697) one's own last: left out first
         p, n = by[i], 0
         for line in p["lines"]:
             cost = len(f"\n- {line}".encode()) + (0 if n else len(f"\n{p['heading'].upper()}".encode()))
@@ -332,7 +354,8 @@ def filename(v, kind, form="page"):
 def _block(p, i, k, size, room, more, wraps):
     """The rows of part p (the i-th) showing k of its lines: its heading, then each line wrapped (wraps keeps each wrap
     for this one render, so no card text outlives it), then "and N more" for the rest."""
-    out = [(0, p["heading"].upper(), size * 0.8, True, False, size * 0.5 if i else 0, True)]
+    hs = pdfdoc.wrap(p["heading"].upper(), size * 0.8, room, True)   # (#1697) a heading of one's own may be long: wrapped, kept together
+    out = [(0, h, size * 0.8, True, False, size * 0.5 if i and not j else 0, True) for j, h in enumerate(hs)]
     bold = p["id"] == "alerts"
     for n, t in enumerate(p["lines"][:k]):
         if (t, bold) not in wraps:
@@ -382,21 +405,42 @@ def _column(page, rows, x, top, bottom, folds=()):
 
 
 def _fit(page, parts, x, top, bottom, room, sizes, more, folds=()):
-    """parts drawn in the largest of sizes that fits between top and bottom; where even the smallest doesn't, the longest
-    parts show fewer lines ("and N more", counted, never cut silently), then the last parts none. -> lines left out"""
+    """parts drawn in the largest of sizes that fits between top and bottom; where even the smallest doesn't, parts show
+    fewer lines ("and N more", counted, never cut silently): YIELD's first, then the longest of the rest, then the last
+    parts none, and KEEP's only once all of those have given way; a line whose place "and 1 more" would take is put back.
+    (#1697) The sections of one's own go first, at each size, a line at a time down to none, before the type gets smaller
+    or any other part loses a line (review I1: type made smaller to keep them crowded the medical sections). -> lines left out"""
+    own = [n for n, p in enumerate(parts) if p["id"] in ecard.CUSTOM]
     for size in sizes:
         blocks, shown = {}, [len(p["lines"]) for p in parts]
         fits = lambda: _column(None, _rows(parts, shown, size, room, more, blocks), x, top, bottom, folds) >= bottom   # noqa: E731
         if fits():
             break
-    for _ in range(sum(shown)):   # (one line fewer each time: no more times than there are lines)
-        if fits() or max(shown, default=0) <= 1:
-            break
-        shown[max(range(len(shown)), key=lambda n: shown[n])] -= 1
-    for _ in range(len(shown)):
-        if fits() or not any(shown):
-            break
-        shown[max(i for i, k in enumerate(shown) if k)] = 0
+        if own:   # (#1697) the sections of one's own give way at this size: none of them first, to know whether they can
+            mine = [shown[n] for n in own]
+            for n in own:
+                shown[n] = 0
+            if fits():   # (then as few as need to, a line at a time)
+                for n, k in zip(own, mine):
+                    shown[n] = k
+                for _ in range(sum(mine)):
+                    if fits():
+                        break
+                    shown[max(reversed(own), key=lambda n: shown[n])] -= 1
+                break
+    given = list(shown)
+    among = lambda ids, inside=True: [n for n, p in enumerate(parts) if (p["id"] in ids) == inside]   # noqa: E731
+    for some, least in ((among(YIELD), 1), (among(YIELD + KEEP, False), 1), (among(KEEP, False), 0), (among(KEEP), 1), (among(KEEP), 0)):
+        while max((shown[n] for n in some), default=0) > least and not fits():
+            if least:   # a line of the longest (of two as long, not the medications)
+                shown[max(some, key=lambda n: (shown[n], parts[n]["id"] == "conditions"))] -= 1
+            else:       # the last part's
+                shown[max(n for n in some if shown[n])] = 0
+    if shown != given and fits():   # (what still fits beside what was cut: a blood type is no longer than "and 1 more")
+        for n in sorted(among(ecard.CUSTOM, False), key=lambda n: (parts[n]["id"] not in KEEP, parts[n]["id"] in YIELD, n)):
+            for shown[n] in range(len(parts[n]["lines"]), shown[n] - 1, -1):
+                if fits():
+                    break
     _column(page, _rows(parts, shown, size, room, more, blocks), x, top, bottom, folds)
     return sum(len(p["lines"]) - k for p, k in zip(parts, shown))
 
@@ -409,10 +453,18 @@ def _qr(page, modules, x, y, side):
             page.rect(x + (run.start() + 4) * m, y - (r + 5) * m, len(run.group()) * m, m * 1.02, fill=0)
 
 
+def _left_said(x):
+    """(#1697) What's left out of a part, said: a built-in section by its heading in lower case ("devices and
+    implants", "3 of 12 current medications"), one of the person's own by theirs as typed ("Pets at home", "2 of 5
+    lines of Pets at home")."""
+    if x["id"] in ecard.CUSTOM:
+        return x["heading"] if x["left"] == x["of"] else f"{x['left']} of {x['of']} lines of {x['heading']}"
+    return x["heading"].lower() if x["left"] == x["of"] else f"{x['left']} of {x['of']} {x['heading'].lower()}"
+
+
 def _qr_note(v):
     left = v["qr"]["left"]
-    return "" if not left else "Not in the QR code (too long for one): " + ", ".join(
-        f"{x['heading'].lower()}" if x["left"] == x["of"] else f"{x['left']} of {x['of']} {x['heading'].lower()}" for x in left) + "."
+    return "" if not left else "Not in the QR code (too long for one): " + ", ".join(map(_left_said, left)) + "."
 
 
 QR_SAYS = "Scan with a phone's camera: the card's text, read offline. It isn't a link."

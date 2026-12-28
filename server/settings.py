@@ -16,7 +16,7 @@ use. Values are JSON; a setting that can hold health information (lab names, rul
 
 Adding a setting (#36-#46): one define() call below, with its section (add one to SECTIONS if it's new), and an
 editor for its kind on the Settings screen (www/js/settings.js; "labs", "tiles", "names", "rules", "tabs",
-"theme" and "units" exist).
+"theme", "units" and "paymentChoices" exist).
 
 A server setting a variable stands for (#999): an install setting with env="NAME", a variable of config.VARS,
 private=False and the variable's default. Where NAME is used, config.setting("NAME") gives the value in force: the one
@@ -30,11 +30,12 @@ table once at start-up (migrate_files), then deleted (#934). A setup build's set
 only seeds a linked profile's settings the first time the build is loaded into it, filling what isn't set; after
 that a rebuild never changes settings, and says so in the log when the build's settings.json differs from them.
 """
-import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sqlite3, threading, time, urllib.parse
+import collections, contextlib, copy, datetime, functools, hashlib, json, os, re, sqlite3, threading, time, urllib.parse
 
-from . import config, crypto, db as dbm, security
+from . import clock, config, crypto, db as dbm, nesting, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
 from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
+from .server_settings import LOCAL_SUFFIXES, local_host   # (#1554, #1339) one rule for the local network: notify's and the sharing address's
 
 SCOPES = ("install", "profile", "user")   # broadest first: the order values are layered in
 
@@ -45,7 +46,7 @@ class SettingError(ValueError):
 
 class Setting:
     def __init__(self, key, section, label, default, check, scope="profile", private=True, kind=None, help="",
-                 merge=False, reread=False, screen=True, env=None, confirm=None, records=False):
+                 merge=False, reread=False, screen=True, env=None, confirm=None, records=False, readers=None, by_profile=False):
         self.key, self.section, self.label, self.default, self.check = key, section, label, default, check
         # (#998) an install setting whose change is confirmed first: confirm(db, before, after, request, session) ->
         # None when there's nothing to ask, else {"count", "message", "type", "title", "action"}; the change is made
@@ -56,7 +57,11 @@ class Setting:
         self.reread = reread   # a stored value is checked again when read: its check gives older values in today's terms
         # (or this function does it, when given one)
         self.screen = screen   # shown on the Settings screen (False: kept for a page of its own, like the guide's, #199)
+        self.readers = readers   # "editor": left out of what a viewer is given (merged, role="viewer"): owners and editors read it
         self.records = records   # the records carry it (#1135: keyDocs): a change moves the profile's records' revision
+        # (documents 5, #1402) a user's, kept by profile ({profile uid: value}): read as one profile's part (of_profile),
+        # written by its own route alone, never opened by stored() for every read
+        self.by_profile = by_profile
 
     def clean(self, value):
         return self.check(value)
@@ -93,7 +98,11 @@ def define(key, section, label, default, check, **kw):
             raise ValueError(f"setting {key}: a variable's setting is scope='install', private=False")
         if v.keep(check(default)) != v.default:
             raise ValueError(f"setting {key}: its default isn't {env}'s ({v.default!r})")
-    s = SETTINGS[key] = Setting(key, section, label, check(default), check, **kw)
+    if kw.get("by_profile") and (kw.get("scope") != "user" or not kw.get("private", True) or kw.get("screen", True)):
+        raise ValueError(f"setting {key}: one kept by profile is scope='user', private (sealed) and screen=False")
+    # (documents 5, #1402) one kept by profile: its default is one profile's part, as merged() gives a page it when none
+    # is saved; its check cleans the whole map it's stored as
+    s = SETTINGS[key] = Setting(key, section, label, default if kw.get("by_profile") else check(default), check, **kw)
     if s.env:
         config.VARS[s.env].setting = key
     return s
@@ -318,7 +327,7 @@ def workout_rules(most=50):
             if regex is None:
                 regex = bool(_REGEX_SIGNS.search(match))
             if not isinstance(regex, bool):
-                raise SettingError("“Regular expression” must be on or off.")
+                raise SettingError("“Match a pattern” must be on or off.")
             if regex:
                 safe_regex(match)
             else:
@@ -338,7 +347,7 @@ def whole(lo, hi, what):
     """hi may be a function, read at each check (a limit of the server's that can change: ceiling_mb)."""
     def check(v):
         top = hi() if callable(hi) else hi
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= top:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()) or not lo <= v <= top:
             raise SettingError(f"{what} must be a whole number from {lo} to {top}.")
         return int(v)
     check.lo, check.hi = lo, hi   # (#1001) its bounds, for the page's field (Setting.public)
@@ -414,7 +423,7 @@ def visit_workouts(rules, visits, seconds=MATCH_SECONDS):
 
 
 def rules_print(rules):
-    """A list of workout rules' fingerprint: the page's (www/js/health.js rulesPrint) is the same, so it can tell an
+    """A list of workout rules' fingerprint: the page's (www/js/health-data.js rulesPrint) is the same, so it can tell an
     answer of visit_workouts_kept is for the rules it has."""
     text = json.dumps([[r["match"], r["regex"], r["name"], r["minutes"]] for r in rules], separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -583,18 +592,8 @@ define("phone.uploadUrl", "phone", "Upload address", "", upload_url, scope="inst
 # notify.py). https only, unless its host is on the
 # local network: an address of a private range, or a name that is one word or ends in a local suffix (notify.py checks
 # again, as it sends, that such a name's addresses are all on the local network). Its access token is a secret, kept
-# apart (notify.py: encrypted in meta, never given to a page), as the sign-in provider's client secret is.
-LOCAL_SUFFIXES = (".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
-
-
-def local_host(host):
-    """Whether a host (a name or an address, no port) is on the local network, by how it's written."""
-    import ipaddress
-    host = (host or "").strip("[]").lower().rstrip(".")
-    try:
-        return local_address(ipaddress.ip_address(host.split("%")[0]))
-    except ValueError:
-        return bool(host) and ("." not in host or host == "localhost" or host.endswith(LOCAL_SUFFIXES))
+# apart (notify.py: encrypted in meta, never given to a page), as the sign-in provider's client secret is. The rule by
+# how a host is written (local_host) is server_settings', shared with the sharing address (#1339).
 
 
 def notify_url(v):
@@ -621,13 +620,13 @@ section("notify", "Notifications", "Sent only to a notification server you run y
         "turn them on.\nA self-hosted ntfy server. Nothing is sent until it's set and someone turns them on for a profile, "
         "under Settings → You → Notifications: each person gets a topic of their own there, unguessable, that only they "
         "subscribe to, and only the profiles they can see. Each says only which profile and what kind (\u201cSanguity: "
-        "new results for Ben\u201d, \u201cSanguity: a dose is due for Ben\u201d): never a result, a medication or "
+        "new records for Ben\u201d, \u201cSanguity: a dose is due for Ben\u201d): never a result, a medication or "
         "anything else of the records. Tapping one opens Sanguity, where its person signs in to see what it is.")
 define("notify.url", "notify", "Notification server", "", notify_url, scope="install", private=False, kind="url",
        help="Your ntfy server's address, like https://ntfy.example.com. https:// only, unless the server is on your "
             "local network (like http://192.168.1.20, or http://ntfy.lan). Empty: nothing is sent.\nChanging it to "
             "another server (another scheme, name or port) makes every person's topic new: each sees the new address "
-            "under Settings, Notifications, and subscribes to it again.")
+            "under Settings → You → Notifications, and subscribes to it again.")
 
 
 # ---------------------------------------------------------------- Accounts and sign-in → Sign-in rules (#1001)
@@ -831,7 +830,7 @@ def _rules_still_safe(v):
 
 define("visitWorkouts", "health", "Visits that count as workouts", [], workout_rules(), kind="rules", reread=_rules_still_safe,
        help="Past visits whose title contains the text count as a workout of that many minutes, once a day per rule.\n"
-            "The text is matched ignoring case. Tick “Regular expression” to match a pattern instead (an advanced option).")
+            "The text is matched ignoring case. Tick “Match a pattern” to match a regular expression instead (an advanced option).")
 
 
 # ---------------------------------------------------------------- #39 milestones
@@ -877,17 +876,18 @@ define("milestones", "milestones", "Milestones", [], milestone_list(), kind="mil
 
 # ---------------------------------------------------------------- tabs (#40) and theme (#45)
 
-TABS = ("overview", "health", "medications", "timeline", "labs", "costs")   # the main tabs' ids ("health" is Body and activity)
+TABS = ("overview", "health", "medications", "timeline", "documents", "labs", "costs")   # the main tabs' ids ("health" is Body and activity)
 TAB_NAMES = {"overview": "Overview", "health": "Body and activity", "medications": "Medications", "timeline": "Timeline",
-             "labs": "Labs", "costs": "Costs"}
+             "documents": "Documents", "labs": "Labs", "costs": "Costs"}
 OLD_TABS = {"heatmap": "labs", "trends": "labs"}   # #172: Trends ("labs") and Lab heatmap are the one Labs tab
-NEW_TABS = {"medications": "health"}   # #275: a tab added since layouts were saved, and the tab it goes after in one
+NEW_TABS = {"medications": "health", "documents": "timeline"}   # #275, documents 1: a tab added since layouts were saved, and the tab it goes after in one
+GONE_TABS = {"words"}   # (#1520) a tab only 0.4.0's own development had, now a section of Help: left out of a layout that names it
 
 
 def tab_layout(v):
     """{"order": [tab ids], "hidden": [tab ids]}: every tab in order (one left out goes at the end, in the default
     order, so a tab added later shows up; Medications, added later still, goes after Body and activity wherever that
-    is, NEW_TABS: #275), the hidden ones in that order. At least one tab stays shown.
+    is, NEW_TABS: #275, and Documents after the Timeline: documents 1), the hidden ones in that order. At least one tab stays shown.
 
     A layout from before #172 names Trends ("labs") and Lab heatmap ("heatmap"): Labs takes the place of the first of
     them, and is hidden only if both were (stored values are read through this too: reread)."""
@@ -899,9 +899,9 @@ def tab_layout(v):
         if not isinstance(x, list) or not all(isinstance(t, str) for t in x):
             raise SettingError("The tabs must be a list of tab names.")
         for t in x:
-            if t not in TABS and t not in OLD_TABS:
+            if t not in TABS and t not in OLD_TABS and t not in GONE_TABS:
                 raise SettingError(f"There's no tab called “{t[:40]}”.")
-        lists[part] = x
+        lists[part] = [t for t in x if t not in GONE_TABS]
     hidden = set(lists["hidden"])
     if (set(lists["order"]) | hidden) & set(OLD_TABS):   # from before #172: Labs hidden only if Trends and Lab heatmap were
         labs = "heatmap" in hidden and bool(hidden & {"labs", "trends"})
@@ -933,9 +933,16 @@ define("tabs", "tabs", "Tabs", {"order": list(TABS), "hidden": []}, tab_layout, 
        help="A hidden tab leaves the top bar and its More menu; a saved view or a link to it opens the first shown tab.")
 define("theme", "appearance", "Theme", "system", theme, scope="user", kind="theme", private=False,
        help="On every device you sign in on. Dark mode or Light mode in your menu changes it too.")
+# (#1688) the text's size, the person's own: data-text-size on <html> when not Normal (util.js applyTheme, theme.js before
+# the page draws), the root's size a percentage of the browser's own (tokens.css). Its help says the words people search
+# Settings for it by (Find in Settings reads a setting's own words): bigger, larger, zoom, font, text size.
+TEXT_SIZES = {"normal": "Normal", "large": "Large", "larger": "Larger"}
+define("textSize", "appearance", "Text size", "normal", one_of(TEXT_SIZES, "The text size"), scope="user", kind="choice",
+       private=False, help="Makes all text bigger, on top of your browser's own text size (its zoom or font size).")
+CHOICES["textSize"] = TEXT_SIZES
 TONES = {"warm": "Warm", "cool": "Cool"}   # (#1316) the neutrals: data-tone on <html> when cool, util.js applyTheme; warm the default
 define("tone", "appearance", "Tone", "warm", one_of(TONES, "The tone"), scope="user", kind="choice", private=False,
-       help="The page's greys, warm or cool, in light and dark alike. The data's colours stay the same.")
+       help="The page's grays, warm or cool, in light and dark alike. The data's colors stay the same.")
 CHOICES["tone"] = TONES
 IN_RANGE = {"grey": "Blue", "green": "Green"}   # (#1108) the heatmap's in-range cells: data-inrange on <html>, util.js applyTheme;
 # "grey" the reference band's blue wash since #1300 (the key kept, as people have it saved)
@@ -987,6 +994,7 @@ def time_zone(v):
     return v
 
 
+@functools.lru_cache(maxsize=None)   # (read once: an export with many logged doses asks for each)
 def _zones():
     try:
         import zoneinfo
@@ -999,7 +1007,7 @@ DATE_FORMATS = {"mdy": "Nov 15, 2026", "dmy": "15 Nov 2026", "ymd": "2026-11-15"
 
 
 def date_format(v):
-    if v == "" or v in DATE_FORMATS:
+    if isinstance(v, str) and (v == "" or v in DATE_FORMATS):
         return v
     raise SettingError("The date format must be one of: " + ", ".join(DATE_FORMATS.values()) + ".")
 
@@ -1012,18 +1020,49 @@ def local_now(db, uid):
     if zone:
         try:
             import zoneinfo
-            return datetime.now(zoneinfo.ZoneInfo(zone)).replace(tzinfo=None)
+            return clock.now(zoneinfo.ZoneInfo(zone)).replace(tzinfo=None)
         except Exception:
             pass
-    return datetime.now()
+    return clock.now()
 
 
 section("dates", "Dates and times", "How dates are shown to you, and where your days begin and end.")
 define("dates.timeZone", "dates", "Time zone", "", time_zone, scope="user", private=False, kind="timezone",
-       help="Days on the timeline, Health and Costs start at midnight here, and times are shown in it. "
+       help="Days on the Timeline, Body and activity, and Costs tabs start at midnight here, and times are shown in it. "
             "Set from this browser the first time you sign in.")
 define("dates.format", "dates", "Date format", "", date_format, scope="user", private=False, kind="dateformat",
        help="How dates are written. Set from this browser's language the first time you sign in.")
+
+
+# ---------------------------------------------------------------- Household (#1669)
+
+def profile_ids(v, most=500):
+    """None (not chosen) stays None; else a list of at most `most` profile numbers (whole numbers, not on/off, from 1
+    to 2**53), each once, in their order. Ids of profiles one isn't on are kept here and ignored where read
+    (household.build): a check can't see memberships."""
+    if v is None:
+        return None
+    what = "Profiles left off Household are a list of profile numbers."
+    if not isinstance(v, list) or len(v) > most:
+        raise SettingError(what)
+    out = []
+    for x in v:
+        if isinstance(x, bool) or not isinstance(x, int) or not 1 <= x <= 2 ** 53:
+            raise SettingError(what)
+        if x not in out:
+            out.append(x)
+    return out
+
+
+section("household", "Household",
+        "Today across every profile you look after: which it lists, and whether Sanguity opens on it.")
+# (#1669) each person's own, on Settings → You → Display (household 4)
+define("household.left", "household", "Profiles on Household", None, profile_ids, scope="user", private=False, kind="profiles",
+       help="Those ticked are listed on Household. The demo profile isn't, unless you tick it.")
+define("household.start", "household", "Start on Household", False, yes_no("Start on Household"), scope="user",
+       private=False, kind="toggle",
+       help="Open Household, not the last profile, when you sign in or open Sanguity, while you look after two or more "
+            "profiles (the demo profile doesn't count).")
 
 
 # ---------------------------------------------------------------- saved Trends views (#37)
@@ -1080,7 +1119,7 @@ def unit_prefs(v):
     out = {}
     for part, choices in UNIT_CHOICES.items():
         x = v.get(part, "reported")
-        if x not in choices:
+        if not isinstance(x, str) or x not in choices:
             raise SettingError(f"There's no {part} unit called “{str(x)[:20]}”.")
         out[part] = x
     return out
@@ -1110,7 +1149,7 @@ def _range_check(f):
 
 
 section("ranges", "Reference ranges", "Your own ranges, used only for results whose report gives none.\nEach is "
-        "labelled “range from settings” wherever it colours a result; a range printed on a report is always the one used.")
+        "labeled “range from settings” wherever it colors a result; a range printed on a report is always the one used.")
 define("ranges.overrides", "ranges", "Ranges for results without one", [], _range_check(_ranges.check_overrides),
        kind="ranges", help="By the lab's name in the records and its unit. Leave the age empty for every age.\n"
                            "A result in another unit gets none, and nothing is converted. A row for female or male wins over "
@@ -1140,7 +1179,7 @@ define("person.birthDate", "person", "Birth date", "", _person_check(_person.che
 define("person.sex", "person", "Sex used for reference ranges", "", _person_check(_person.check_sex), kind="rangesex",
        screen=False, help="What labs base their reference ranges on: female, male, or not set. Not gender identity.")
 define("person.heights", "person", "Height", [], _person_check(_person.check_heights), kind="heights", screen=False,
-       help="Dated heights, in centimetres, each with the unit it was typed in.")
+       help="Dated heights, in centimeters, each with the unit it was typed in.")
 from . import hrzones as _hrzones   # #197: a measured maximum heart rate, for heart rate zones on workouts
 
 
@@ -1192,6 +1231,7 @@ LEGACY = {"ranges.birthDate": "person.birthDate", "ranges.sex": "person.sex"}   
 # Not on the Settings screen: the journal's card on the Timeline tab changes them (journal.js). Sealed: symptom names
 # are health information.
 from . import journal as _journal
+from .importers import _payments   # (#1164) the choice a payments file is read with
 
 
 def _groups_check(v):
@@ -1201,19 +1241,47 @@ def _groups_check(v):
         raise SettingError(str(e)) from None
 
 
-section("costs", "Costs", "The month a tax year starts in, for Costs' tax-year report.")
+section("costs", "Costs", "The month a tax year starts in, for Costs' tax-year report, and what counts as care in the payments files you upload.")
 # (#1165) on Settings → Dashboard too, as Costs' own (taxreport.py, #1136)
 define("costs.taxStart", "costs", "Tax year starts in", 1, whole(1, 12, "The tax year's first month"), kind="month",
        private=False, help="The tax-year report on Costs sums the payments from this month. January is the calendar year.")
+
+
+def payment_choices(v):
+    """(#1164) What counts as care in each kind of payments file, as the last import of it chose."""
+    if not isinstance(v, dict) or not set(v) <= set(_payments.FORMATS):
+        raise SettingError("Payments files' choices are one per kind of file: firefly, actual, ofx, qif or csv.")
+    try:
+        return {k: _payments.clean_choice(x) for k, x in v.items()}
+    except ValueError as e:
+        raise SettingError(str(e)) from None
+
+
+define("costs.paymentChoices", "costs", "Payments files: what counts as care", {}, payment_choices,
+       kind="paymentChoices", screen=True, readers="editor",
+       help="What counts as care in each kind of payments file, as you last chose it: only those payments are kept. "
+            "Change it here, or forget it and the next file of that kind asks again.")
+CHOICES["costs.paymentChoices"] = _payments.KINDS
 section("journal", "Journal", "Symptom groups: your own named sets of symptoms, logged in one go.")
 define("journal.groups", "journal", "Symptom groups", [], _groups_check, kind="groups", screen=False,
        help="Named sets of symptoms, such as “Migraine day”: headache, nausea, light sensitivity. Each is logged with "
             "its own severity.")
 
 
+# ---------------------------------------------------------------- refill running low (#1667, refill 3)
+# How many days before a supply ends its count says it's running low (supply.py; a medication's own lead, med_supply,
+# wins). Its default is supply.LEAD. Sealed, as every private one is. On Profile → Dashboard → Medications since refill
+# 5, where the Medications page shows supplies.
+section("meds", "Medications", "When a medication's supply is said to be running low.")
+define("meds.refillLead", "meds", "Days before a supply ends to say it's running low", 7,
+       whole(1, 60, "The days before a supply ends"), kind="number",
+       help="From 1 to 60. A medication with its own number of days uses that instead.")
+
+
 # ---------------------------------------------------------------- #1135 key documents (server/keydocs.py)
 # Not on the Settings screen: a document's drawer marks it. Sealed: what a document is, and where it's kept, are health
-# information. The records carry the marks (keydocs.annotate), so a change moves their revision.
+# information. Since DOC-2 (documents 3, #1401) a mark is a row of the documents' catalogue (doccat.py): this setting is
+# read only to move it there (doccat.move_keydocs, once; put() moves a value stored since at once), and is {} after.
 from . import keydocs as _keydocs
 
 
@@ -1227,6 +1295,24 @@ def _keydocs_check(v):
 section("keydocs", "Key documents", "Documents marked as key ones: an advance directive, a power of attorney, a POLST.")
 define("keyDocs", "keydocs", "Key documents", {}, _keydocs_check, kind="keydocs", screen=False, records=True,
        help="Each marked document's kind and where it's kept, by its record (#1135).")
+
+
+# ---------------------------------------------------------------- saved views of Documents (documents 5, #1402; docviews.py)
+# Each account's own, on each profile, by the profile's uid (version 59): sealed, as a view's names and filters can be
+# health information. Not on the Settings screen: the Documents tab saves them (PUT …/doc-views).
+from . import docviews as _docviews
+
+
+def _docviews_check(v):
+    try:
+        return _docviews.check_map(v)
+    except _docviews.ViewError as e:
+        raise SettingError(str(e)) from None
+
+
+section("documents", "Documents", "Your own saved views of the Documents tab, on each profile.")
+define(_docviews.KEY, "documents", _docviews.LABEL, [], _docviews_check, scope="user", kind="docviews", screen=False,
+       by_profile=True, help="Saved from the Documents tab (Save this view…): each one's filters, search and sort, seen only by you.")
 
 
 # ---------------------------------------------------------------- Logs and activity → Logging (#1002; General's before #1153)
@@ -1289,7 +1375,8 @@ section("outside", "Outside connections", "Who this server may contact, and what
 define("outside.none", "outside", "No outside connections at all", False, yes_no("No outside connections at all"),
        scope="install", private=False, kind="toggle", screen=False)
 for _key, _what in (("outside.healthLinks", "Health Link fetching"), ("outside.signIn", "The sign-in provider"),
-                    ("outside.notifications", "Notifications"), ("outside.directory", "Provider directory updates")):
+                    ("outside.notifications", "Notifications"), ("outside.directory", "Provider directory updates"),
+                    ("outside.offsite", "Off-site backups")):   # (#156)
     define(_key, "outside", _what, True, yes_no(_what), scope="install", private=False, kind="toggle", screen=False)
 HOST_ENTRY = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::\d{1,5})?|\[[0-9a-f:.]+\](?::\d{1,5})?")
 BLOCKED_MOST = 100
@@ -1312,6 +1399,163 @@ def host_list(v):
 
 
 define("outside.blocked", "outside", "Blocked hosts", [], host_list, scope="install", private=False, kind="hosts", screen=False)
+
+
+# ---------------------------------------------------------------- (#156) Install → Backups → Off-site copies
+# Where each backup goes once sealed again (offsite.py), and how copies are sent, kept and checked: read by the off-site
+# thread (slice 3). Changed only on their own page (OWN_PAGES: slice 4's routes, which ask for a passing test of a new
+# target and the recovery phrase's own steps first), never through the generic routes or the command line (elsewhere).
+# None holds a sign-in: the address refuses one, and the storage's sign-in is kept apart, sealed (meta offsite.secret).
+# No check's message repeats what was typed: a secret typed into the wrong box never comes back in an error.
+OWN_PAGES = {"offsite": "Settings → Install → Backups → Off-site copies"}   # section -> the only page that changes it
+
+
+def elsewhere(d):
+    """(#156) The sentence refusing a change to d through the generic routes and the command line, or None: a section of
+    OWN_PAGES is saved only by its page's own routes (Off-site copies: a passing test and the recovery phrase first)."""
+    where = OWN_PAGES.get(d.section)
+    return f"“{d.label}” is changed under {where}, not here." if where else None
+
+
+OFFSITE_KINDS = {"off": "Off", "s3": "S3-compatible storage", "sftp": "SFTP", "webdav": "WebDAV"}
+OFFSITE_ADDRESSING = {"path": "Path (address/bucket)", "virtual": "Virtual host (bucket.address)"}
+OFFSITE_SEND = {"every": "Every backup", "daily": "The newest, once a day", "weekly": "The newest, once a week"}
+OFFSITE_DELETES = {"sanguity": "Sanguity", "storage": "My storage does"}
+OFFSITE_CHECKS = {"monthly": "Monthly", "weekly": "Weekly", "off": "Never"}
+OFFSITE_ADDRESS = "The off-site address must be like https://s3.example.com."
+OFFSITE_ADDRESS_WEBDAV = "The off-site address must be a folder's, like https://cloud.example.com/remote.php/dav/files/alice."
+OFFSITE_SIGN_IN = ("The off-site address can't hold a user name or password: they're asked for on their own, and kept "
+                   "sealed.")
+OFFSITE_HTTP = ("The off-site address must start with https://. http:// is only for a server on your local network (like "
+                "192.168.1.20, or a name like nas.lan).")
+OFFSITE_SFTP = "An SFTP address is sftp:// and the server's name (and :port): put the folder under the bucket or folder."
+OFFSITE_REGION = "The off-site region is a name like us-west-004 or auto: small letters, digits and hyphens."
+OFFSITE_BUCKET = ("The off-site bucket or folder must be a name like my-backups or a folder like /srv/backups: one line, at "
+                  "most 255 characters, with no .. in it.")
+OFFSITE_PREFIX = ("The off-site folder within it is letters, digits, dots, hyphens and underscores, in parts split by /, "
+                  "like sanguity or home/sanguity.")
+OFFSITE_USER = "The off-site user name must be one line of at most 200 characters, without a colon."
+_REGION = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+_PREFIX_PART = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def _one_line(v):
+    """A str with no control character (below 32, or 127): one line, no tab."""
+    return isinstance(v, str) and not any(ord(c) < 32 or ord(c) == 127 for c in v)
+
+
+def _blank(v):
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def offsite_endpoint(v):
+    """The storage's address: https://, http:// to a host on the local network, or sftp:// and a host (and :port) only;
+    never a user name or password in it, a query or a fragment. "" when none. Kept as typed, without a trailing /."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_ADDRESS)
+    v = v.strip()
+    if not _one_line(v) or len(v) > 300 or " " in v or "?" in v or "#" in v:   # (urlsplit drops tabs and line breaks)
+        raise SettingError(OFFSITE_ADDRESS)
+    u = None   # the refusal is raised after the except block: a ValueError's words can quote the port as typed
+    try:
+        u = urllib.parse.urlsplit(v)
+        u.port
+    except ValueError:
+        u = None
+    if u is None:
+        raise SettingError(OFFSITE_ADDRESS)
+    if "@" in u.netloc:
+        raise SettingError(OFFSITE_SIGN_IN)
+    host = u.netloc.lower()
+    host = host.rsplit(":", 1)[0] if u.port is not None else host
+    if u.scheme not in ("https", "http", "sftp") or not u.hostname or not _ORIGIN.fullmatch(host):
+        raise SettingError(OFFSITE_ADDRESS)
+    if u.scheme == "sftp" and u.path not in ("", "/"):
+        raise SettingError(OFFSITE_SFTP)
+    if u.scheme == "http" and not local_host(u.hostname):
+        raise SettingError(OFFSITE_HTTP)
+    return v.rstrip("/")
+
+
+def offsite_region(v):
+    """A storage region's name (us-west-004, auto), or "" for none."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str) or not _REGION.fullmatch(v.strip()):
+        raise SettingError(OFFSITE_REGION)
+    return v.strip()
+
+
+def offsite_bucket(v):
+    """A bucket's name, or a folder on an SFTP or WebDAV server, without a trailing / (the top folder, "/"); "" for none."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_BUCKET)
+    v = v.strip()
+    if not _one_line(v) or len(v) > 255 or "\\" in v or ".." in v:
+        raise SettingError(OFFSITE_BUCKET)
+    return v.rstrip("/") or "/"
+
+
+def offsite_prefix(v):
+    """The folder within the bucket or folder that copies go in, its parts split by / (none at either end); "" for none."""
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_PREFIX)
+    v = v.strip().strip("/")
+    if not v:
+        return ""
+    if len(v) > 200 or not all(_PREFIX_PART.fullmatch(p) and p not in (".", "..") for p in v.split("/")):
+        raise SettingError(OFFSITE_PREFIX)
+    return v
+
+
+def offsite_user(v):
+    """The user name at the storage (SFTP, WebDAV), or "" for none: its password or key is kept apart, sealed."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_USER)
+    v = v.strip()
+    if not _one_line(v) or len(v) > 200 or ":" in v:
+        raise SettingError(OFFSITE_USER)
+    return v
+
+
+section("offsite", "Off-site copies", "Each backup sealed again and sent to storage you choose, away from this server.")
+_OFFSITE = dict(scope="install", private=False, screen=False)
+define("offsite.kind", "offsite", "Off-site copies", "off", one_of(OFFSITE_KINDS, "Off-site copies"), kind="choice", **_OFFSITE)
+define("offsite.endpoint", "offsite", "Off-site address", "", offsite_endpoint, kind="url", **_OFFSITE)
+define("offsite.region", "offsite", "Off-site region", "", offsite_region, kind="text", **_OFFSITE)
+define("offsite.bucket", "offsite", "Off-site bucket or folder", "", offsite_bucket, kind="text", **_OFFSITE)
+define("offsite.prefix", "offsite", "Off-site folder within it", "sanguity", offsite_prefix, kind="text", **_OFFSITE)
+define("offsite.addressing", "offsite", "Off-site bucket addressing", "path",
+       one_of(OFFSITE_ADDRESSING, "Off-site bucket addressing"), kind="choice", **_OFFSITE)
+define("offsite.user", "offsite", "Off-site user name", "", offsite_user, kind="text", **_OFFSITE)
+define("offsite.send", "offsite", "Off-site copies sent", "every", one_of(OFFSITE_SEND, "Off-site copies sent"), kind="choice",
+       **_OFFSITE)
+define("offsite.keepDaily", "offsite", "Off-site daily copies kept", 7, whole(0, 90, "Off-site daily copies kept"),
+       kind="number", **_OFFSITE)
+define("offsite.keepWeekly", "offsite", "Off-site weekly copies kept", 4, whole(0, 104, "Off-site weekly copies kept"),
+       kind="number", **_OFFSITE)
+define("offsite.keepMonthly", "offsite", "Off-site monthly copies kept", 12, whole(0, 120, "Off-site monthly copies kept"),
+       kind="number", **_OFFSITE)
+define("offsite.deletes", "offsite", "Who deletes old off-site copies", "sanguity",
+       one_of(OFFSITE_DELETES, "Who deletes old off-site copies"), kind="choice", **_OFFSITE)
+define("offsite.lockDays", "offsite", "Days each off-site copy is locked", 0, whole(0, 365, "Days each off-site copy is locked"),
+       kind="number", **_OFFSITE)
+define("offsite.check", "offsite", "Off-site copies checked", "monthly", one_of(OFFSITE_CHECKS, "Off-site copies checked"),
+       kind="choice", **_OFFSITE)
+define("offsite.limitKbps", "offsite", "Off-site upload speed limit (KB/s)", 0,
+       whole(0, 1000000, "Off-site upload speed limit (KB/s)"), kind="number", **_OFFSITE)
+define("offsite.escrow", "offsite", "Off-site key kept under a recovery phrase", True,
+       yes_no("Off-site key kept under a recovery phrase"), kind="toggle", **_OFFSITE)
+CHOICES.update({"offsite.kind": OFFSITE_KINDS, "offsite.addressing": OFFSITE_ADDRESSING, "offsite.send": OFFSITE_SEND,
+                "offsite.deletes": OFFSITE_DELETES, "offsite.check": OFFSITE_CHECKS})
 
 
 # ---------------------------------------------------------------- storage
@@ -1351,6 +1595,13 @@ def put(db, key, value, scope=None, pid=None, uid=None, by=None):
     if s.records and p is not None:
         from . import records as _records
         _records._bump(db, p)
+    if key == "keyDocs" and p is not None and value:   # (#1401, lead ruling F18) a mark is the catalogue's since DOC-2:
+        from . import doccat                           # one stored here (an old page, a settings import, a restore, the
+        try:                                           # demo) moves at once; the move puts {} back, which moves nothing
+            doccat.move_profile(db, p, value)
+        except doccat.CatalogError as e:
+            raise SettingError(str(e)) from None
+        return {}
     return value
 
 
@@ -1376,6 +1627,8 @@ def stored(db, scope, pid=None, uid=None):
         s = SETTINGS.get(r["key"])
         if s and scope == "install" and _own(s):   # (#1735) the install's own: as in force (_read_rows), never two readings
             own.append((r["key"], r["value"]))
+        elif s and s.by_profile:   # (documents 5, #1402) opened by of_profile and its route alone, never for every read
+            continue
         elif s:
             try:
                 v = _load(r)
@@ -1410,6 +1663,28 @@ def effective(db, pid, uid):
     return out
 
 
+def whole_of(db, key, uid):
+    """(documents 5, #1402) Account uid's whole value of a setting kept by profile, {profile uid: value}: its one
+    row, opened; {} for none, or for a row that doesn't read back."""
+    row = db.execute("SELECT value, sealed FROM settings WHERE key=? AND profile_id IS NULL AND user_id=?", (key, uid)).fetchone()
+    try:
+        got = _load(row) if row else {}
+    except (ValueError, TypeError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def of_profile(db, key, pid, uid):
+    """The part of account uid's setting key (kept by profile) that is profile pid's, by the profile's uid (which no
+    page is given); [] for none."""
+    have = whole_of(db, key, uid) if uid is not None else {}
+    if not have:
+        return []
+    p = db.execute("SELECT uid FROM profiles WHERE id=?", (pid,)).fetchone()
+    part = have.get(p["uid"]) if p else None
+    return part if isinstance(part, list) else []
+
+
 # ---------------------------------------------------------------- the server's own settings, as config.setting reads them (#999)
 # config.setting(NAME) asks here for the values saved in the app (config.saved), on every use: they are read from
 # the database at most every SAVED_SECONDS, and at once after a change made in this process (put, clear). A change
@@ -1418,8 +1693,9 @@ def effective(db, pid, uid):
 
 SAVED_SECONDS = 2
 _saved = {"values": None, "at": 0.0, "db": None, "good": None,   # good: the values last read, for a read that fails
-          "unreadable": None}   # (#1718) why the values in force are STRICTEST's, while they are
-_saved_lock = threading.Lock()
+          "unreadable": None,   # (#1718) why the values in force are STRICTEST's, while they are
+          "origins": None, "origins_unread": False}   # (#1748) the public addresses last read; whether none were and their row doesn't read back
+_saved_lock = threading.RLock()   # (#1748's review) reentrant: origins_snapshot reads saved_values while holding it
 # (#1046) a read that fails (busy past its timeout, the database briefly missing) keeps the values last read: it
 # fails closed. With none read yet, Security's permissions and limits are at their strictest (only admins create
 # profiles, the longest passwords, the fewest tries, the shortest fresh check and one-time password). Never the
@@ -1430,7 +1706,7 @@ STRICTEST = {"security.profiles": "admins", "security.passwordMin": "hi", "secur
              "security.tempPasswordDays": "lo", "security.reauthMinutes": "lo", "security.triesHere": "lo",
              "security.triesAddress": "lo", "security.triesAccount": "lo", "outside.none": True,
              "outside.healthLinks": False, "outside.signIn": False, "outside.notifications": False,
-             "outside.directory": False}
+             "outside.directory": False, "outside.offsite": False}
 # (#1735) The sign-ins' lengths while what's saved isn't known (none read yet, or a row that doesn't read back): none
 # ends a sign-in. Without a second factor, no shorter limit (the default, 12 hours, would end the older password-only
 # sign-ins an admin's 0 kept); a sign-in's days and idle sign-out are at their defaults, already the longest and off.
@@ -1476,6 +1752,7 @@ def _read_saved(why=None):
     finally:
         db.close()
     out, failed = _read_rows(rows)
+    _origins_read(out, failed)
     for key, said in failed.items():
         if key not in _row_said:
             _row_said.add(key)
@@ -1486,6 +1763,24 @@ def _read_saved(why=None):
 
 
 _row_said = set()   # (#1718's review) the keys whose saved row was said not to read back, once each
+
+ORIGINS = "host.publicOrigins"
+
+
+def _origins_read(out, failed):
+    """(#1748) The public addresses, as _read_saved reads them: a row that doesn't read back is never read as none set
+    (which switches the Host check off, main._foreign_host): the addresses last read stay in force; with none read yet
+    (or none set before), _saved["origins_unread"] says so, and only localhost, an IP address and this network's own
+    names are answered until it's saved again. A row simply absent: none set, as before."""
+    if ORIGINS not in failed:
+        _saved["origins"], _saved["origins_unread"] = list(out.get(ORIGINS, SETTINGS[ORIGINS].default)), False
+    elif _saved["origins"]:
+        out[ORIGINS], _saved["origins_unread"] = list(_saved["origins"]), False
+        failed[ORIGINS] = "the public addresses last read stay in force meanwhile"
+    else:
+        _saved["origins_unread"] = True
+        failed[ORIGINS] = ("no public addresses were read before it, so until it's saved again only localhost, an IP "
+                           "address and this network's own names are answered")
 
 
 def _own(s):
@@ -1545,7 +1840,8 @@ def saved_values():
         c = _saved
         if c["values"] is None or c["db"] != config.DB_PATH or time.monotonic() - c["at"] > SAVED_SECONDS:
             if c["db"] != config.DB_PATH:
-                c["good"] = None
+                c["good"] = c["origins"] = None
+                c["origins_unread"] = False
             why = []
             got = _read_saved(why)
             strict = None
@@ -1554,6 +1850,7 @@ def saved_values():
                     got = c["good"]
                 elif os.path.exists(config.DB_PATH):
                     got, strict = {**strictest(), **ENDS_NONE}, (why or ["unknown"])[0]
+                    c["origins_unread"] = True   # (#1748's review) the public addresses aren't known either
                 else:
                     got = {}
             else:
@@ -1570,6 +1867,20 @@ def saved_unreadable():
     outside connection is made meanwhile), else None. As the latest read had it."""
     saved_values()
     return _saved["unreadable"]
+
+
+def origins_snapshot():
+    """(#1748's review) (config.saved(), origins_unread()) from one read of the saved settings: never a read between."""
+    with _saved_lock:
+        return config.saved(), _saved["origins_unread"]
+
+
+def origins_unread():
+    """(#1748) Whether the saved public addresses' row doesn't read back (or the saved settings can't be read at all) and
+    none were read before it: names other than localhost, an IP address and this network's own are refused meanwhile.
+    As the latest read had it."""
+    saved_values()
+    return _saved["origins_unread"]
 
 
 def forget_saved():
@@ -1641,10 +1952,16 @@ def shown_to(key, is_admin):
     return is_admin or d.scope != "install" or d.section in MEMBER_SECTIONS
 
 
-def merged(db, pid, uid, is_admin=True):
+def merged(db, pid, uid, is_admin=True, role="viewer"):
     """What GET /api/profiles/{pid}/settings returns: the object settings.json used to be, every key filled in (for
-    someone who isn't an admin, the install's only where shown_to)."""
-    return carried(db, pid, nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)}))
+    someone who isn't an admin, the install's only where shown_to; for a viewer, which is the role when none is given,
+    not what's read by editors only; a setting kept by profile, documents.views, as this profile's part)."""
+    flat = {k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)
+            and not (role == "viewer" and SETTINGS[k].readers == "editor")}
+    for k, d in SETTINGS.items():
+        if d.by_profile:   # (documents 5, #1402) this account's on this profile alone: no other profile's, no uid, leaves
+            flat[k] = of_profile(db, k, pid, uid)
+    return carried(db, pid, nest(flat))
 
 
 def _lab_lists(cfg):
@@ -1802,7 +2119,7 @@ def from_file(obj, scope="profile", where=""):
 
 
 def read_file(path):
-    return json.loads(crypto.read_file(path))
+    return nesting.loads(crypto.read_file(path), os.path.basename(path))
 
 
 def to_file(db, pid):

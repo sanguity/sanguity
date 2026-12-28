@@ -7,13 +7,15 @@ groups:
     description: Configure Network for Sanguity
   - name: Storage Configuration
     description: Configure Storage for Sanguity
+  - name: Labels Configuration
+    description: Configure Labels for Sanguity
   - name: Resources Configuration
     description: Configure Resources for Sanguity
 questions:
   - variable: TZ
     group: Sanguity Configuration
     label: Timezone
-    description: Used to assign watch and scale readings to days.
+    description: The containers' time zone. On the first start Sanguity takes it in as the phone receiver's, which assigns watch and smart-scale readings to days (for example America/Chicago or Europe/London); after that it's set on Settings, Install, General, Phone receiver.
     schema:
       type: string
       default: Etc/UTC
@@ -26,26 +28,6 @@ questions:
     schema:
       type: dict
       attrs:
-        - variable: public_origins
-          label: Public Origins (legacy)
-          description: 'Legacy: copied into Settings on first start; you can clear it afterwards. The public addresses are set on Settings → Install → General → Host (#1158).'
-          schema:
-            type: string
-            default: ''
-        - variable: cookie_secure
-          label: Secure Cookie (legacy)
-          description: 'Legacy: copied into Settings on first start; you can clear it afterwards. The Secure cookie is chosen on Settings → Install → Accounts and sign-in → Sign-in rules (#1158).'
-          schema:
-            type: string
-            default: auto
-            required: true
-            enum:
-              - value: auto
-                description: Auto
-              - value: '1'
-                description: Always
-              - value: '0'
-                description: Never
         - variable: additional_envs
           label: Additional Environment Variables
           description: 'Optional. The server''s settings are changed in the app (Settings → Install) and kept in its data, not here: one given here is taken in once and ignored after. Only the sign-in provider (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET...) and the notification token (NOTIFY_TOKEN) may be kept here on purpose, and then win (see .env.example in the repository).'
@@ -97,6 +79,7 @@ questions:
       attrs:
         - variable: web_port
           label: WebUI Port
+          description: The web app.
           schema:
             type: dict
             attrs:
@@ -123,7 +106,7 @@ questions:
                 label: Port Number
                 schema:
                   type: int
-                  default: 8730
+                  default: 38730
                   min: 1
                   max: 65535
                   required: true
@@ -147,6 +130,7 @@ questions:
                           - definitions/node_bind_ip
         - variable: receiver_port
           label: Watch Receiver Port (the phone app's uploads)
+          description: Where the phone app (Health Connect webhook) uploads watch and smart-scale data.
           schema:
             type: dict
             attrs:
@@ -173,7 +157,7 @@ questions:
                 label: Port Number
                 schema:
                   type: int
-                  default: 8731
+                  default: 38731
                   min: 1
                   max: 65535
                   required: true
@@ -197,7 +181,7 @@ questions:
                           - definitions/node_bind_ip
         - variable: https_port
           label: Built-in HTTPS Port (off unless published)
-          description: Sanguity's own HTTPS (Settings, Install, General, Host, Built-in HTTPS), for passkeys and installing the app without a reverse proxy. Publish it once a certificate is set there.
+          description: 'Sanguity''s own HTTPS (Settings, Install, General, Host, Built-in HTTPS), for passkeys and installing the app without a reverse proxy. Not published by default: publish it once a certificate is set there.'
           schema:
             type: dict
             attrs:
@@ -224,7 +208,58 @@ questions:
                 label: Port Number
                 schema:
                   type: int
-                  default: 8443
+                  default: 38443
+                  min: 1
+                  max: 65535
+                  required: true
+              - variable: host_ips
+                label: Host IPs
+                description: IPs on the host to bind this port
+                schema:
+                  type: list
+                  show_if:
+                    - - bind_mode
+                      - '='
+                      - published
+                  default: []
+                  items:
+                    - variable: host_ip
+                      label: Host IP
+                      schema:
+                        type: string
+                        required: true
+                        $ref:
+                          - definitions/node_bind_ip
+        - variable: sharing_port
+          label: Sharing Port (off unless published)
+          description: 'The sharing port (Settings, Install, General, Sharing port): only share links and calendar feeds you mark for the internet answer there, never the sign-in page, Settings or the rest of the app. Not published by default: set it to 8444 there, then publish it.'
+          schema:
+            type: dict
+            attrs:
+              - variable: bind_mode
+                label: Port Bind Mode
+                description: 'The port bind mode.</br>
+
+                  - Publish: The port will be published on the host for external access.</br>
+
+                  - Expose: The port will be exposed for inter-container communication.</br>
+
+                  - None: The port will not be exposed or published.'
+                schema:
+                  type: string
+                  default: ''
+                  enum:
+                    - value: published
+                      description: Publish port on the host for external access
+                    - value: exposed
+                      description: Expose port for inter-container communication
+                    - value: ''
+                      description: None
+              - variable: port_number
+                label: Port Number
+                schema:
+                  type: int
+                  default: 38732
                   min: 1
                   max: 65535
                   required: true
@@ -345,11 +380,7 @@ questions:
                         required: true
         - variable: key
           label: Sanguity Encryption Key Storage
-          description: 'The encryption key and the watch receiver''s secret.</br>
-
-            Keep it apart from the data and its backups, and keep a copy of it somewhere safe:</br>
-
-            without it, the records can''t be read.'
+          description: 'The encryption key and the watch receiver''s secret, kept apart from the data and its backups. Keep a copy somewhere safe, not with the backups: without it, the records can''t be read.'
           schema:
             type: dict
             attrs:
@@ -440,7 +471,7 @@ questions:
                         required: true
         - variable: backups
           label: Sanguity Backups Storage
-          description: Where Sanguity writes its backups, on the schedule set under Settings > Install > Backups or with python -m server.manage backup. Copy them off this machine too.
+          description: Where Sanguity writes its backups, on the schedule set under Settings, Install, Backups, or with python -m server.manage backup. Copy them off this machine too.
           schema:
             type: dict
             attrs:
@@ -622,7 +653,7 @@ questions:
                         required: true
         - variable: records
           label: Sanguity Record Exports Storage
-          description: Record exports read by sources.json (mounted read-only). Can stay empty.
+          description: 'Optional, read-only: record exports that sources.json describes. Records can also be uploaded in the app.'
           schema:
             type: dict
             attrs:
@@ -713,7 +744,7 @@ questions:
                         required: true
         - variable: config
           label: Sanguity Config Storage
-          description: sources.json, settings.json and corrections.json (mounted read-only). Can stay empty.
+          description: 'Optional, read-only: sources.json, settings.json and corrections.json.'
           schema:
             type: dict
             attrs:
@@ -910,6 +941,46 @@ questions:
                                   - '='
                                   - true
                               attrs: []
+  - variable: labels
+    label: ""
+    group: Labels Configuration
+    schema:
+      type: list
+      default: []
+      items:
+        - variable: label
+          label: Label
+          schema:
+            type: dict
+            attrs:
+              - variable: key
+                label: Key
+                schema:
+                  type: string
+                  required: true
+              - variable: value
+                label: Value
+                schema:
+                  type: string
+                  required: true
+              - variable: containers
+                label: Containers
+                description: Containers where the label should be applied
+                schema:
+                  type: list
+                  items:
+                    - variable: container
+                      label: Container
+                      schema:
+                        type: string
+                        required: true
+                        enum:
+                          - value: app
+                            description: app
+                          - value: web
+                            description: web
+                          - value: receiver
+                            description: receiver
   - variable: resources
     label: ''
     group: Resources Configuration

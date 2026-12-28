@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/settings.css">
 <script src="js/theme.js"></script>
 </head>
 <body class="acct-page">
@@ -31,6 +32,7 @@
     <p class="page-lead" id="introHint"></p>
     <span class="msg" id="pageMsg" role="status"></span>
   </div>
+  <p class="note" id="demoNote" hidden>Settings can't be changed in the demo. The light/dark switch works in this browser.</p>
 
   <div class="card warn" id="mustChange" hidden>Choose your own password to continue. The one you signed in with was for one use only.</div>
 
@@ -46,13 +48,14 @@
        own page's (sharing.html, #1166) -->
   <section class="card" id="password" hidden>
     <h2>Password</h2>
-    <p class="hint" id="pwHint"></p>
+    <p class="hint">The password this account signs in with.</p>
     <!-- a setting row (#286, app.css .set-row): its name on the left, the control on the right, under the card's head (#494) -->
     <div class="set-row">
       <div class="set-row-lbl"><p class="set-row-name">Change your password</p></div>
       <div class="set-row-ctl"><form id="pwForm" class="form" aria-describedby="pwFeeds" novalidate>
         <label>Current password <input type="password" id="pwCur" autocomplete="current-password" required></label>
-        <label>New password <input type="password" id="pwNew" autocomplete="new-password" required></label>
+        <label>New password <input type="password" id="pwNew" autocomplete="new-password" aria-describedby="pwHint" required></label>
+        <p class="howto" id="pwHint">At least 12 characters. A few unrelated words make a strong password you can remember.</p>   <!-- with a count toward it (account.js) -->
         <label>Repeat new password <input type="password" id="pwNew2" autocomplete="new-password" required></label>
         <!-- what changing it ends besides other devices' sign-ins, said beforehand (#597, account.js): the form's
              description and its button's, heard there (#962) -->
@@ -133,6 +136,26 @@
   <section class="card" id="offlineRecords" hidden></section>
   <!-- Notifications (#1130, notify.js): this person's, per profile and kind; shown once the server has a notification server -->
   <section class="card" id="notify" hidden></section>
+  <!-- Report a problem (#1118, report.js): the diagnostic report, made when asked, shown whole, then downloaded or copied
+       as that same text, and GitHub's bug form opened with the version and browser filled in; nothing is sent from here -->
+  <section class="card" id="report" hidden>
+    <h2>Report a problem</h2>
+    <p class="hint">Nothing is sent from here: you download the report and attach it to an issue yourself.</p>
+    <p>A diagnostic report tells whoever looks at your issue how this server is set up and how many records of each kind
+      you can see. It never holds what records say: no names, values, addresses, account names or secrets. Issues on GitHub are public.</p>
+    <!-- (#1118, slice 3) an admin with access to Install's pages alone: shown by reportStart -->
+    <label class="check" id="reportErrorsRow" hidden><input type="checkbox" id="reportErrors"> Include recent errors (where in Sanguity's code they happened, not what it was reading)</label>
+    <div class="row"><button class="btn primary" id="reportMake" type="button">Make the report</button><span class="msg" id="reportMsg" role="status"></span></div>
+    <div id="reportOut" hidden>
+      <h3 id="reportHd">Diagnostic report (read it before you download it)</h3>
+      <div class="diag-box" id="reportBox" role="region" aria-labelledby="reportHd" tabindex="0"><pre class="diag-pre" id="reportText"></pre></div>
+      <p class="vh" id="reportLines"></p>
+      <div class="row" id="reportActs"><button class="btn" id="reportDl" type="button">Download the report</button><a class="btn" id="reportIssue"
+        target="_blank" rel="noopener noreferrer">Open an issue on GitHub <svg class="icon i-external-link" aria-hidden="true" focusable="false"><use
+        href="icons/sprite.svg#i-external-link"/></svg><span class="vh"> (opens in a new tab)</span></a></div>
+      <p class="hint">Then describe what happened, and drag the file into the issue.</p>
+    </div>
+  </section>
 
   <!-- Install (#991): the Admin page's groups, for admins only (admin.js and the scripts after it), hidden until they're
        drawn for an admin; each card in .conn and .adm, as Admin's main was -->
@@ -153,6 +176,12 @@
     <span class="msg" id="genInstMsg" role="status"></span>
   </section>
   <section class="card conn adm" id="gen-host" hidden><h2>Host</h2></section>   <!-- the public addresses (admin-host.js, #1000) -->
+  <!-- General → Sharing port (#1339): a port of its own for the share links and calendar feeds marked for the
+       internet; its four settings need a restart (restart.js) -->
+  <section class="card conn adm" id="gen-sharing" hidden>
+    <h2>Sharing port</h2>
+    <p class="hint">Lets share links and calendar feeds you choose open from the internet, without the rest of Sanguity.</p>
+  </section>
   <section class="card conn adm" id="gen-phone" hidden><h2>Phone receiver</h2></section>   <!-- the upload address (admin-phone.js, #1003) -->
   <!-- General → Notifications (#1130, notify.js): the install's own notification server, its access token, Test -->
   <section class="card conn adm" id="gen-notify" hidden><h2>Notifications</h2></section>
@@ -193,25 +222,28 @@
         profile by profile, by each profile's owners, under Profile → Sharing → People.</p>
     </div>
     <p class="warn" id="adminTf" hidden>To manage accounts, turn on two-factor sign-in (the authenticator app) or add a
-      passkey for your own account, under <a href="#security">Settings → Sign-in and security</a>. Admins need one as soon as the server has more than one account.</p>
+      passkey for your own account, under <a href="#security">Settings → You → Sign-in and security</a>. Admins need one as soon as the server has more than one account.</p>
     <div id="reauth" class="reauth" hidden></div>
     <div id="adminTools">
       <!-- (requiring two-factor sign-in for everyone: Sign-in rules', below, #1001, #1119) -->
       <!-- adding someone: a setting row, as Sharing's Share with someone is (#494) -->
       <div class="set-row" id="userNewRow">
         <div class="set-row-lbl"><p class="set-row-name">Create an account</p>
-          <p class="hint">Its person chooses their own password at first sign-in.</p></div>
+          <p class="hint">Its person chooses their own password at first sign-in.</p>
+          <p class="hint" id="userSolo" hidden>Once there's a second account, you need two-factor sign-in (the authenticator app) or a passkey
+            of your own to manage accounts, this server's settings and its backups here. Set it up first under
+            <a href="#security">Settings → You → Sign-in and security</a>.</p></div>
         <div class="set-row-ctl"><form id="userNew" class="row user-new">
           <input id="userName" autocapitalize="none" spellcheck="false" required placeholder="username" aria-label="Username for the new account">
           <label class="check"><input type="checkbox" id="userAdmin"> Admin</label>
-          <button class="btn" type="submit">Create account</button>
+          <button class="btn" type="submit" aria-describedby="userSolo">Create account</button>
         </form><p class="msg" id="userNewMsg"></p></div>   <!-- its replies; its one-time password under the row (admin.js showTemp, #499) -->
       </div>
       <div id="userList"></div>
       <div id="ownerless"></div>
     </div>
     <span class="msg" id="userMsg" role="status"></span>
-    <!-- removing an account: the danger zone (admin.js; util.js dangerZone, #287), last, apart from the rest -->
+    <!-- removing an account: the danger zone (admin.js; util-app.js dangerZone, #287), last, apart from the rest -->
     <div id="userDanger"></div>
   </section>
   <!-- Accounts and sign-in → Sign-in rules (#1001, gen-security.js; General → Security before, the owner's decision on
@@ -274,6 +306,10 @@
     <div id="bkReplacedReauth" class="reauth" hidden></div>
     <span class="msg" id="bkReplacedMsg" role="status"></span>
   </section>
+
+  <!-- Backups → Off-site copies (#156, admin-offsite.js): a copy of every backup at S3-compatible storage or WebDAV,
+       encrypted again; set up, the copies there, and runs that go in the background -->
+  <section class="card conn adm ofs" id="offsite" hidden><h2>Off-site copies</h2><div id="ofsBody"></div><div id="ofsProgress" class="ofs-progress" role="status" hidden></div><span class="msg" id="ofsMsg" role="status" tabindex="-1"></span><div id="ofsReauth" class="reauth" hidden></div></section>
 
   <!-- Backups → Folder and key (#1002, gen-backups.js; General → Backups and logging's before, the owner's decision on
        #1153): where the backups are kept and the encryption key, each with what mounts it -->
@@ -390,39 +426,43 @@
   </section>
 
 </main>
-<script src="js/moved.js"></script>
-<script src="js/util.js"></script>
-<script src="js/pwa.js"></script>
-<script src="js/offline-page.js"></script>
-<script src="js/groups.js"></script>
-<script src="js/nav.js"></script>
-<script src="js/palette.js"></script>
-<script src="js/drop.js"></script>
-<script src="js/dates.js"></script>
-<script src="js/person.js"></script>
-<script src="js/ranges.js"></script>
-<script src="js/units.js"></script>
-<script src="js/presets.js"></script>
-<script src="js/sidebar.js"></script>
-<script src="js/qr.js"></script>
-<script src="js/activity.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/account.js"></script>
-<script src="js/admin.js"></script>
-<script src="js/admin-sources.js"></script>
-<script src="js/admin-backups.js"></script>
-<script src="js/outside.js"></script>
-<script src="js/admin-host.js"></script>
-<script src="js/gen-security.js"></script>
-<script src="js/gen-signin.js"></script>
-<script src="js/notify.js"></script>
-<script src="js/gen-backups.js"></script>
-<script src="js/admin-phone.js"></script>
-<script src="js/gen-about.js"></script>
-<script src="js/gen-demo.js"></script>
-<script src="js/gen-instance.js"></script>
-<script src="js/restart.js"></script>
-<script src="js/gen-ocr.js"></script>
-<script src="js/settings-nav.js"></script>
+<script src="js/moved.js" defer></script>
+<script src="js/util.js" defer></script>
+<script src="js/pwa.js" defer></script>
+<script src="js/util-app.js" defer></script>
+<script src="js/offline-page.js" defer></script>
+<script src="js/groups.js" defer></script>
+<script src="js/nav.js" defer></script>
+<script src="js/palette.js" defer></script>
+<script src="js/drop.js" defer></script>
+<script src="js/dates.js" defer></script>
+<script src="js/person.js" defer></script>
+<script src="js/ranges.js" defer></script>
+<script src="js/units.js" defer></script>
+<script src="js/presets.js" defer></script>
+<script src="js/sidebar.js" defer></script>
+<script src="js/qr.js" defer></script>
+<script src="js/activity.js" defer></script>
+<script src="js/settings.js" defer></script>
+<script src="js/account.js" defer></script>
+<script src="js/admin.js" defer></script>
+<script src="js/admin-sources.js" defer></script>
+<script src="js/admin-backups.js" defer></script>
+<script src="js/admin-offsite.js" defer></script>
+<script src="js/outside.js" defer></script>
+<script src="js/admin-host.js" defer></script>
+<script src="js/gen-security.js" defer></script>
+<script src="js/gen-signin.js" defer></script>
+<script src="js/notify.js" defer></script>
+<script src="js/gen-backups.js" defer></script>
+<script src="js/admin-phone.js" defer></script>
+<script src="js/gen-about.js" defer></script>
+<script src="js/gen-demo.js" defer></script>
+<script src="js/gen-instance.js" defer></script>
+<script src="js/gen-update.js" defer></script>
+<script src="js/restart.js" defer></script>
+<script src="js/gen-ocr.js" defer></script>
+<script src="js/report.js" defer></script>
+<script src="js/settings-nav.js" defer></script>
 </body>
 </html>

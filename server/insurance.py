@@ -8,8 +8,9 @@ DEFAULTS) "kind" (KINDS: medical, dental, vision, pharmacy, or ""), "order" (pri
 plan's dates, "YYYY-MM-DD" or ""; a plan whose end has passed is listed under Past, ended()), "rxbin", "rxpcn",
 "rxgroup" (the pharmacy numbers), "payer" (the payer ID), "website" (an http(s) address), "years" (the starts of the
 Costs tab's plan years it's linked to, costplan.py #1127: a start names one, an export's included), "payers" (the
-insurer names its claims carry, as the records' Costs rows say them) and "card" (CARD_PARTS: what the emergency
-card's line says besides its name and numbers, as the person chooses). A member ID is as good as a password at a front desk, so it's never logged: the
+insurer names its claims carry, as the records' Costs rows say them), "card" (CARD_PARTS: what the emergency
+card's line says besides its name and numbers, as the person chooses) and "appeals" (APPEAL_RULES, or "": #1673, the
+rules an appeal of a claim from this plan counts its dates by). A member ID is as good as a password at a front desk, so it's never logged: the
 activity log says only that a plan was added, changed or removed, or a photo put on or taken off ("insurance",
 {"change", "side"?}), never its name or numbers.
 
@@ -40,7 +41,7 @@ detail) and lists the claims' insurers and the plan years to link to. The page s
 leave; only what the person then saves is kept."""
 import datetime, json, os, re, secrets, urllib.parse
 
-from . import config, crypto, db as dbm, journal_photos as photos, stale
+from . import clock, config, crypto, db as dbm, journal_photos as photos, stale
 
 SIDES = ("front", "back")
 MAX_PLANS, MAX_PHONES, MAX_LINKS = 10, 4, 20
@@ -51,8 +52,12 @@ RELATIONS = {"self": "Self", "spouse": "Spouse or partner", "child": "Child", "o
 # what the emergency card's line can say besides the plan's name, member ID and group number (#1162, #1168)
 CARD_PARTS = {"kind": "Plan type and order", "holder": "Policyholder", "rx": "Pharmacy numbers", "payer": "Payer ID",
               "phones": "Phone numbers"}
+# (#1673) which rules an appeal of its claims counts its dates by: appeals.RULES' (not "other"); in DEFAULTS, never in
+# FIELDS, so a share link never sends it (shared)
+APPEAL_RULES = {"aca": "US plan (Affordable Care Act)", "medicare": "Original Medicare (Parts A and B)",
+                "ma": "Medicare Advantage (Part C)", "partd": "Medicare drug plan (Part D)"}
 FIELDS = ("kind", "order", "holder", "relation", "start", "end", "rxbin", "rxpcn", "rxgroup", "payer", "website")
-DEFAULTS = {**dict.fromkeys(FIELDS, ""), "years": [], "payers": [], "card": []}
+DEFAULTS = {**dict.fromkeys(FIELDS, ""), "appeals": "", "years": [], "payers": [], "card": []}
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NUMBER = re.compile(r"^[0-9A-Za-z+().,#*/\- ]+$")   # a phone number as a card prints it: "1-800-555-0100 ext. 2"
 
@@ -118,7 +123,8 @@ def check(body):
             "rxbin": _text(body.get("rxbin"), ID_MAX, "RxBIN"), "rxpcn": _text(body.get("rxpcn"), ID_MAX, "RxPCN"),
             "rxgroup": _text(body.get("rxgroup"), ID_MAX, "RxGroup"), "payer": _text(body.get("payer"), ID_MAX, "payer ID"),
             "website": _website(body.get("website")), "years": years, "payers": payers,
-            "card": [k for k in CARD_PARTS if k in card]}
+            "card": [k for k in CARD_PARTS if k in card],
+            "appeals": _one(body.get("appeals"), APPEAL_RULES, "rule for appeals")}
 
 
 def _list(v, what):
@@ -169,7 +175,7 @@ def _website(v):
 
 def ended(plan, today=None):
     """Whether a plan's end date has passed: it's listed under Past, and left off the emergency card."""
-    return bool(plan.get("end")) and plan["end"] < (today or datetime.date.today()).isoformat()
+    return bool(plan.get("end")) and plan["end"] < (today or clock.today()).isoformat()
 
 
 # ---------------------------------------------------------------- stored
@@ -509,14 +515,14 @@ def from_records(data, plans, years):
                                                             "payers": [ins] if ins else []})
         s["claims"] += 1
         s["last"] = max(s["last"], str(c.get("d") or "")[:10])
-        s["kinds"].add(c.get("kind"))
+        s["kinds"].add(c.get("kind") if isinstance(c.get("kind"), str) else None)
         for k in ("group", "rxbin", "rxpcn", "rxgroup"):
             if (v := _plain(cov.get(k), ID_MAX)):
                 s.setdefault(k, v)
         for k in ("start", "end"):
             if _DAY.match(v := _plain(cov.get(k), 10)):
                 s.setdefault(k, v)
-        if cov.get("relationship") in _RELATION:
+        if isinstance(cov.get("relationship"), str) and cov["relationship"] in _RELATION:
             s.setdefault("relation", _RELATION[cov["relationship"]])
     members = {p["member"].lower() for p in plans if p["member"]}
     named = {p["name"].lower() for p in plans} | {x.lower() for p in plans for x in p.get("payers") or []}

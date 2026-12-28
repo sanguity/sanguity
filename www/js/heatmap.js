@@ -58,7 +58,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   $("#hmLegend").hidden = $("#hmWrap").hidden = asTable; $("#hmTable").hidden = !asTable;
   const all = hmLabs(), shown = all.filter(labMatch);   // the Labs filter (#192, trends.js)
   labCount("#hmQn", shown.length, all.length);
-  // by panel as in the list (#279, labGroups in util.js): the most measured first, Other last; a panel with one row on
+  // by panel as in the list (#279, labGroups in util-app.js): the most measured first, Other last; a panel with one row on
   // the heatmap in Other too (#300), whatever the filter. grp: a series' panel, by the series, as a lab kept in two
   // units is two rows of one name (#438)
   const grp = new Map(), rows = [];
@@ -76,7 +76,8 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const allPts = state.labQ ? all.map(hmDays) : cellPts, allN = state.labQ ? allPts.map(outOf) : outN;
   const hmOdd = m => [...m.values()].every(ps => ps.every(p => !hmLevel(p)));   // ◆ alone: no cell above or below its range (its level, not a flag's letter, #845)
   const outL = allN.filter(n => n).length, oddL = allPts.filter((m, i) => allN[i] && hmOdd(m)).length;
-  const find = allPts.some(m => m.size) ? labsOutWords(all.length, outL - oddL, oddL, k => k ? "on at least one draw day" : "on any draw day") : null;
+  const find = allPts.some(m => m.size) ? labsOutWords(all.length, outL - oddL, oddL, k => k ? "on at least one draw day" : "on any draw day", false, [],
+    allPts.filter(m => m.size && ![...m.values()].some(ps => ps.some(labHasRange))).length) : null;
   $("#hmFind").textContent = find ? find + "." : "";
   $("#hmFind").hidden = !find;
   $("#hmBack")?.remove();
@@ -98,7 +99,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const baseY = ry => ry + 1 + (rowH - gap) / 2 + fsz * .36;   // a row's words' baseline, their middle on its cells'
   if (!rows.length || !cols.length) {   // a plot kept to drag back to where the draws are, and double-click (#382)
     svg.replaceChildren(el("svg:rect", {width: avail, height: 96, fill: "transparent"}),
-      el("svg:text", {x: avail / 2, y: 52, "text-anchor": "middle", text: !rows.length && state.labQ ? "No lab names match the filter." : "No lab draws in this date range."}));
+      el("svg:text", {x: avail / 2, y: 52, "text-anchor": "middle", text: !rows.length && state.labQ ? "No lab names match the filter." : "No lab draws in this period."}));
     svg.setAttribute("viewBox", `0 0 ${avail} 96`); svg.setAttribute("width", avail); svg.setAttribute("height", 96); svg.setAttribute("aria-label", hmSays(0, 0));
     svg._geom = {L: LW, R: avail - 8, w: avail}; axis.replaceChildren(); axis.setAttribute("height", 0); return;
   }
@@ -117,12 +118,14 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const sw = lv => el("i", {style: {background: hmFill(lv)}});
   // a result with no range to judge it by is the opaque grey (#1300), keyed where one shows, as the ◆ is
   const noRange = cellPts.some(m => [...m.values()].some(ps => ps.some(p => hmLevel(p) == null)));
+  const hmInfo = explainTermsButton("labs-legend");
+  if (hmInfo) hmInfo.dataset.place = "labs-legend";
   $("#hmLegend").replaceChildren(...present(el("span", {}, sw(0), " in range"),
     noRange ? el("span", {}, el("i", {class: "hm-none"}), " no range") : null,
     el("span", {title: "How far outside its range, as a share of the range's width"}, "a little out ", sw(1), sw(2), sw(3), sw(4), " far out"),
     el("span", {class: "hm-key", title: dia ? "◆: flagged by its report, as neither above nor below" : null}, el("b", {"aria-hidden": "true", text: "▲"}), " above, ",
       el("b", {"aria-hidden": "true", text: "▼"}), " below", dia ? [", ", el("b", {"aria-hidden": "true", text: "◆"}), " flagged"] : null,
-      thin ? " (zoom in or show the table to see them)" : null)));   // (wrapped on a phone, all of it said)
+      thin ? " (zoom in or show the table to see them)" : null, " ", hmInfo)));   // (wrapped on a phone, all of it said; the ⓘ after the last words, not on a line of its own)
   // the counts' heading, "Outside", "Outside or flagged" with a ◆ (#819), right of the names' column on the first
   // panel's line: on as many lines as its room there takes, each word whole, the rows lower to make room over it (#849:
   // at 200% text on a phone its one line widened the grid past its box, which cut the counts off)
@@ -155,11 +158,12 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
     // a lab kept in two units says which row is which, its unit kept whole (#438)
     const nm = nice(s.name), ry = yOf.get(s), unit = rows.some(o => o !== s && o.name === s.name) ? unitAfter(nm, s.unit) : "";   // (#1695: once)
     const edit = canRename();   // an editor renames a row by its name (#38, rename.js)
-    // "What is this test?" (#163, test-pages.js): a ? in a circle beside the name, clicked (on the circle under the icon,
-    // which takes no clicks itself, #257); by keyboard, the link in the table or a chart
-    const tp = testPage(s.name), nx = LW - (tp ? 24 * k : 8);
-    if (tp) g.push(el("svg:g", {class: "hm-tq"}, el("svg:title", {text: testPageName(s.name, tp)}),
-      el("svg:circle", {cx: LW - 14 * k, cy: ry + rowH / 2, r: 7 * k, "data-tp": tp.url}),
+    // "What is this test?" (#163, #1520, explain.js): a ? in a circle beside the name, clicked (on the circle under the
+    // icon, which takes no clicks itself, #257): a lab with an explanation opens it here (data-ex), one with a page alone
+    // its page (data-tp); by keyboard, the ? in the table or a chart
+    const ex = !!explainLab(s.name), tp = ex ? null : testPage(s.name), nx = LW - (ex || tp ? 24 * k : 8);
+    if (ex || tp) g.push(el("svg:g", {class: "hm-tq"}, el("svg:title", {text: ex ? explainName(s.name) : testPageName(s.name, tp)}),
+      el("svg:circle", {cx: LW - 14 * k, cy: ry + rowH / 2, r: 7 * k, ...(ex ? {"data-ex": s.name} : {"data-tp": tp.url})}),
       el("svg:use", {class: "icon", href: `${ICON_SPRITE}#i-circle-question-mark`, x: LW - 21 * k, y: ry + rowH / 2 - 7 * k, width: 14 * k, height: 14 * k})));
     g.push(el("svg:text", {class: "row " + lc + (edit ? " renamable" : ""), x: nx, y: baseY(ry), "text-anchor": "end",
       ...(edit ? {"data-rename": "lab", "data-key": s.name} : {})},   // clicked; by keyboard, the ✎ in the heatmap's table or a chart (#202: the grid is one picture)
@@ -248,6 +252,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   svg.onclick = ev => {
     const d = ev.target.dataset || {}, at = hmAt(ev);
     if (d.rename) { openRename(ev.target, "lab", d.key); return; }
+    if (d.ex) { explainOpen(d.ex, ev.target.closest("g")); return; }   // its explanation, in the page (explain.js, #1520)
     if (d.tp) { window.open(d.tp, "_blank", "noopener,noreferrer"); return; }   // the page's address alone (#163)
     const day = at?.k || (d.day && isoDay(+d.day)); if (!day) return;
     const p = at && cellPts[at.i]?.get(day)?.[at.j];   // the draw that holds the result (#471), not the day's first
@@ -276,7 +281,7 @@ function hmFit(nm, unit, w, cls = "") {
 /* the room the names' column takes for its longest name, its ? and the gaps (#1300), in px: at every width, as
    heatmap() caps it */
 const hmNameW = (rows, cls, k) => Math.max(0, ...rows.map(s => labelW(nice(s.name) + (rows.some(o => o !== s && o.name === s.name) ? unitAfter(nice(s.name), s.unit) : ""), cls)
-  + (testPage(s.name) ? 24 * k : 8) + 4));
+  + (explainAny(s.name) ? 24 * k : 8) + 4));
 /* a label in the names' column, ending 8 px from the grid, or where that's too narrow (#1071: 200% text on a phone)
    from the chart's left edge, cut to fit */
 function hmSide(text, LW, y) {
@@ -336,19 +341,19 @@ function rowRanges(s) {
 let hmAbout = 0;
 function hmTable(rows, cols, grp) {
   const box = $("#hmTable");
-  if (!rows.length || !cols.length) { box.replaceChildren(el("p", {class: "hint", text: "No lab draws in this date range."})); return; }
+  if (!rows.length || !cols.length) { box.replaceChildren(el("p", {class: "hint", text: "No lab draws in this period."})); return; }
   const bodies = [];
   let panel = null, tb = null;
   for (const s of rows) {
     if (grp.get(s) !== panel) {
       panel = grp.get(s); tb = el("tbody", {}); bodies.push(tb);
-      tb.append(el("tr", {class: "grp"}, el("th", {scope: "rowgroup", colspan: cols.length + 2}, el("span", {text: panel}))));
+      tb.append(el("tr", {class: "grp"}, el("th", {scope: "rowgroup", colspan: cols.length + 2}, el("span", {class: "hm-grp-h"}, el("span", {text: panel}), explainPanelButton(panel)))));
     }
     const byDay = hmDays(s);
     const differ = rowRanges(s), ranged = [...byDay.values()].flat().find(p => p[2] != null || p[3] != null);
     const about = [renamedOf("lab", s.name) ? renamedTitle("lab", s.name) : null,   // (the user's rename, not Sanguity's name: #1335)
       differ ? differ.trim() : ranged ? `ref ${rangeWords(ranged)}${s.unit ? " " + s.unit : ""}${ranged.rs === "settings" ? ` (${RANGE_FROM_SETTINGS})` : ""}` : null].filter(Boolean).join("; ");
-    const aboutId = about ? "hmAbout" + (++hmAbout) : null, edit = renameButton("lab", s.name), tq = testLink(s.name, true);   // #163
+    const aboutId = about ? "hmAbout" + (++hmAbout) : null, edit = renameButton("lab", s.name), tq = explainButton(s.name, true);   // #163, #1520
     const name = labOpener(s, "", nice(s.name) + unitAfter(nice(s.name), s.unit));   // its name opens its panel (lab-panel.js, #296)
     for (const b of [name, edit, tq]) if (b && aboutId) b.setAttribute("aria-describedby", aboutId);
     tb.append(el("tr", {}, el("th", {scope: "row", "data-tip": renamedTitle("lab", s.name) + differ}, name,

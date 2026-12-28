@@ -221,9 +221,15 @@ class AboutSettingsWhere(unittest.TestCase):
                 self.assertIn(w, t, kind)
             for w in ("ports", "folders", "user"):
                 self.assertIn(w, t.lower(), kind)
+        # (README has people save the release's compose.release.yaml as compose.yaml; -f would leave their override out)
+        for said in (general.KINDS["release"]["settings"], general.KINDS["release"]["deployed"], general.KINDS["release"]["logs"][0]):
+            self.assertNotIn("-f ", said)
         self.assertNotIn("container", general.KINDS["other"]["deployed"].lower())
         for sec in ("General", "Accounts and sign-in", "Backups"):
             self.assertIn(sec, general.SETTINGS_WHERE)
+        for kind in general.KINDS:   # (the two secrets have fields in Settings; one kept with the deployment still counts)
+            self.assertIn("The sign-in provider's secret and the notification token are set in Settings, or kept there", general.KINDS[kind]["deployed"], kind)
+        self.assertNotIn("on the first start of 0.2.0", general.SETTINGS_WHERE)   # a server installed since never ran it
         self.assertNotIn("Connected sources", general.SETTINGS_WHERE)   # hidden while they're off (#1442)
 
 

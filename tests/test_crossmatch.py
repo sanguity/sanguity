@@ -115,13 +115,32 @@ class Rule(unittest.TestCase):
 
     def test_time_to_the_minute_and_date_tolerance(self):
         a, b = S("Hemoglobin", "g/dL", "718-7"), S("Hemoglobin", "g/dL", "718-7", imp=2)
-        self.assertFalse(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T09:46:00", 12.1)), "another minute")
+        self.assertTrue(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T09:46:00", 12.1)),
+                        "within 15 minutes now offered as possibly the same (#1746, owner's decision 2026-12-13)")
+        self.assertFalse(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T10:01:00", 12.1)), "16 minutes: not")
         self.assertTrue(self.m(a, P("2025-03-04T09:45:00-06:00", 12.1), b, P("2025-03-04T15:45:00+00:00", 12.1)), "one instant")
         self.assertFalse(self.m(a, P("2025-03-04T09:45:00-06:00", 12.1), b, P("2025-03-04T09:45:00+00:00", 12.1)))
         self.assertTrue(self.m(a, P("2025-03-04T09:45:00-06:00", 12.1), b, P("2025-03-04T09:45:00", 12.1)), "no offset: as written")
         self.assertTrue(self.m(a, P("2025-03-04T12:00:00", 12.1), b, P("2025-03-04T09:45:00-06:00", 12.1)), "a date only: that day")
         self.assertTrue(self.m(a, P("2025-03-04", 12.1), b, P("2025-03-04T18:10:00", 12.1)))
         self.assertFalse(self.m(a, P("2025-03-04T12:00:00", 12.1), b, P("2025-03-05T09:45:00", 12.1)), "another day")
+
+    def test_minutes_apart_from_two_sources_offered(self):
+        """#1746: two files from different sources with the same lab, value and unit on one day at 8:00 and 8:05 were
+        "0 possibly the same", and the Timeline counted both. Within 15 minutes on the same day, both with a time of day,
+        they are offered as possibly the same (the person says Same result / Not the same); never merged by the rule."""
+        a, b = S("Cholesterol, Total", "mg/dL", "2093-3"), S("Cholesterol, Total", "mg/dL", "2093-3", imp=2)
+        self.assertTrue(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T08:05:00", 212)), "8:00 and 8:05")
+        self.assertTrue(self.m(a, P("2025-06-10T08:00:00-05:00", 212), b, P("2025-06-10T13:15:00Z", 212)), "15 minutes, as instants")
+        self.assertTrue(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T08:15:00", 212)), "15 minutes")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T14:00:00", 198)), "8:00 and 14:00, other values")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T08:05:00", 198)), "minutes apart, other values")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T14:00:00", 212)), "hours apart")
+        self.assertFalse(self.m(a, P("2025-06-10T23:55:00", 212), b, P("2025-06-11T00:05:00", 212)), "another day")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), S("Cholesterol, Total", "mg/dL", "2093-3") | {"imp": 1},
+                                P("2025-06-10T08:05:00", 212)), "one import's own repeats: the preview's business")
+        labs = [a | {"pts": [P("2025-06-10T08:00:00", 212)]}, b | {"pts": [P("2025-06-10T08:05:00", 212)]}]
+        self.assertEqual(cm.candidates(labs), [((0, 0), (1, 0))], "offered as a pair in the records")
 
     def test_a_time_at_the_calendars_edge_is_no_time(self):
         """(#1486) a time in year 1 or 9999 with an offset is past the calendar's edge in UTC: comparing it raised
@@ -141,6 +160,16 @@ class Rule(unittest.TestCase):
         self.assertTrue(self.m(S("Hemoglobin", "g/dL", key="loinc:718-7"), P(t, 12.1), S("hemoglobin", "g/dL", imp=2), P(t, 12.1)))
         self.assertFalse(self.m(S("Hemoglobin", "g/dL"), P(t, 12.1), S("Hematocrit", "g/dL", imp=2), P(t, 12.1)))
         self.assertFalse(self.m(S("Hemoglobin", "g/dL"), P(t, 12.1), S("Hemoglobin", "g/dL"), P(t, 12.1)), "the same import")
+
+    def test_one_draw_written_on_two_days_is_offered(self):
+        """An evening draw one source writes in local time and the other in UTC, the day after: possibly the same, among
+        the records and in the review of an import, either way round."""
+        for a, b in (("2025-03-04T21:30:00-05:00", "2025-03-05T02:30:00+00:00"), ("2025-03-05T08:30:00+10:00", "2025-03-04T22:30:00Z")):
+            for x, y in ((a, b), (b, a)):
+                s, o = ({"name": "Hemoglobin", "unit": "g/dL", "key": k, "imp": i, "pts": [P(t, 12.1)]} for i, (k, t) in enumerate((("s", x), ("o", y)), 1))
+                self.assertEqual(cm.candidates([s, o]), [((0, 0), (1, 0))])
+        far = {"name": "Hemoglobin", "unit": "g/dL", "key": "o", "imp": 2, "pts": [P("2025-03-05T21:30:00-05:00", 12.1)]}
+        self.assertEqual(cm.candidates([{**far, "imp": 1, "pts": [P("2025-03-04T21:30:00-05:00", 12.1)]}, far]), [])
 
     def test_candidates_order_and_pairs(self):
         labs = [S("Hemoglobin", "g/dL", "718-7", imp=5) | {"pts": [P("2025-03-04T09:45:00", 12.1)]},
@@ -176,6 +205,183 @@ class Rule(unittest.TestCase):
         self.assertIs(cm._carry_row(row, ["Potassium", "3.2", "mmol/L", "", ""]), row, "nothing to carry")
         self.assertEqual(cm._carry_row(["Potassium", "3.2", "mmol/L"], ["K", "3.2", "mmol / L", "3.5-5.1", "L"]),
                          ["Potassium", "3.2", "mmol/L", "3.5-5.1", "L"])
+
+    def test_the_kept_copy_still_says_critical(self):
+        """A result two sources have, one's report calling it critical: the copy kept says so, whichever gave its range."""
+        t, k = "2025-03-04T09:45:00", S("Potassium", "mmol/L")
+        high, crit, bare = [t, 6.9, 3.5, 5.1, "H", "6.9"], [t, 6.9, 3.5, 5.1, "HH", "6.9"], [t, 6.9, None, None, "AA", "6.9"]
+        self.assertEqual(cm._carry(high, k, crit, k), crit)
+        self.assertIs(type(cm._carry(crit, k, high, k)), list)
+        self.assertEqual(cm._carry(crit, k, high, k), crit)
+        self.assertEqual(cm._carry(P(t, 6.9), k, crit, k)[2:5], [3.5, 5.1, "HH"])
+        self.assertEqual(cm._carry(high, k, [t, 6.9, 3.5, 5.1, "H", "6.9"], k), high, "neither says it")
+        for other, said in ((high, "A"), (crit, "AA")):   # (placed by the range they have now, as every page reads it)
+            d = cm.copies({"labs": [{**k, "pts": [bare]}, {**k, "imp": 2, "pts": [other]}]})
+            self.assertEqual([s["pts"][0][2:5] for s in d["labs"]], [[3.5, 5.1, "AA"], [3.5, 5.1, said]], "said of the one whose report does")
+
+
+class ManyCopies(unittest.TestCase):
+    """Many copies of one result, each found by its value and time, never compared with every other."""
+    T = "2026-12-14T08:00:00Z"
+
+    @classmethod
+    def setUpClass(cls):
+        with mock.patch.object(sync, "start", lambda: None):   # (the pepper, for the pairs' refs)
+            TestClient(main.app, base_url="http://testserver").__enter__().__exit__(None, None, None)
+
+    def records(self, n, ranges=1):
+        """Two imports, each with n copies of one Potassium and of one result in words, each copy with its row."""
+        labs, events, details = [], [], {}
+        for imp in (1, 2):
+            pts = [[self.T, 4.1, *((3.5, 5.1 + k % ranges) if k % 2 else (None, None)), "", "4.1", "src", None] for k in range(n)]
+            labs += [{**S("Potassium", "mmol/L", "2823-3", imp), "panel": "BMP", "pts": pts, "txt": []},
+                     {**S("Blood culture", "", None, imp), "panel": "", "pts": [], "txt": [[self.T, "Detected"] for _ in range(n)]}]
+            for k in range(n):
+                events.append({"id": len(events) + 1, "k": "labitem", "t": self.T, "imp": imp, "title": "BMP"})
+                details[str(len(events))] = {"type": "labitem", "rows": [["Potassium", "4.1", "mmol/L", "", ""], ["Blood culture", "Detected", "", "", ""]]}
+        return {"labs": labs, "events": events, "details": details}
+
+    @staticmethod
+    def steps(f):
+        """How many lines of server/ run in f()."""
+        n, was, here = 0, sys.gettrace(), os.path.join(ROOT, "server") + os.sep
+
+        def line(frame, event, arg):
+            nonlocal n
+            n += event == "line"
+            return line
+        sys.settrace(lambda frame, event, arg: line if frame.f_code.co_filename.startswith(here) else None)
+        try:
+            f()
+        finally:
+            sys.settrace(was)
+        return n
+
+    def test_the_work_grows_as_their_number_does(self):
+        def rows(d):
+            at = cm._rows(d)
+            for s in d["labs"]:
+                for p in s["pts"] + s["txt"]:
+                    cm._row_of(at, s, p)
+
+        def page(d, *decided):   # "Not the same" said of the two imports' copies: every pair is answered
+            # weakened: only the stored answers are given; apply() and the matching run as they are
+            with mock.patch.object(cm, "_decided", lambda *_: [*decided]):
+                cm.apply(None, 1, d)
+
+        def preview(d):
+            # weakened: only the stored records are given; for_preview() and the matching run as they are
+            with mock.patch.object(records, "assemble", lambda *_: d):
+                self.assertEqual(len(cm.for_preview(None, 1, {"labs": d["labs"][:1]}, {})), len(d["labs"][0]["pts"]))
+        d = self.records(1)
+        ka, kb = cm.pair_keys(d["labs"][0], 0, d["labs"][2], 0)
+        no = {"id": 1, "pair": cm.pair_hash(ka, kb), "a_key": crypto.enc(ka), "b_key": crypto.enc(kb), "same": 0, "value": None, "at": 1, "username": None}
+        for name, f, ranges in (("a result's row", rows, 1), ("the page's possible matches", page, 1), ("the same, answered", lambda d: page(d, no), 1),
+                                ("the review", preview, 1), ("one result's copies", cm.copies, 1), ("copies with ranges of their own", cm.copies, 10 ** 6),
+                                ("copies said not to be the same", lambda d: cm.copies(d, {no["pair"]}), 1), ("results in words", cm.word_flags, 1)):
+            with self.subTest(name):
+                few, many = (self.steps(lambda d=self.records(n, ranges): f(d)) for n in (50, 400))
+                self.assertLess(many, 12 * few, "eight times the copies")   # (each compared with every other: 64 times the work)
+
+    def test_what_is_found_is_what_the_rule_says(self):
+        """Every pair of a thousand small sets, by match() on each two and by candidates()."""
+        import itertools, random
+        rnd, found = random.Random(96), 0
+        times = [self.T, "2026-12-14T08:14:00Z", "2026-12-14T10:05:00+02:00", "2026-12-14T08:15:30", "2026-12-14T08:16:00", "2026-12-14", "2026-12-14T12:00:00",
+                 "2026-12-14T23:55:00-05:00", "2026-12-15T00:05:00Z", "2026-12-15", "no time"]
+        tests = [("Sodium, Blood", ("mmol/L", "mEq/L"), (None, "2951-2")), ("MCHC", ("g/dL", "%", "g/L"), (None, "99999-9")),
+                 ("Fictional marker", ("mg/L", "mg/dL", "ug/mL", "IU/L", ""), (None, "99999-9", "88888-8")), ("fictional marker", ("mg/L",), (None, "99999-9"))]
+        for _ in range(1200):
+            labs = []
+            for _ in range(rnd.randint(2, 6)):
+                name, u, codes = rnd.choice(tests)
+                pts = [[rnd.choice(times), *rnd.choice(((5, None, None, "", "5"), (50, None, None, "", "50"), (0.5, None, None, "", "0.5"), (5, None, None, "", "<5"),
+                                                        (5000, None, None, "", "5000"), (None, None, None, "", "4,5"), (None, None, None, "", "Negative")))]
+                       for _ in range(rnd.randint(1, 4))]
+                labs.append({**S(name, rnd.choice(u), rnd.choice(codes), rnd.randint(1, 3)), "pts": pts})
+            at = [(i, n) for i, s in enumerate(labs) for n in range(len(s["pts"]))]
+            want = sorted(tuple(sorted((a, b), key=lambda q: (labs[q[0]]["imp"], q))) for a, b in itertools.combinations(at, 2)
+                          if a[0] != b[0] and cm.match(labs[a[0]], labs[a[0]]["pts"][a[1]], labs[b[0]], labs[b[0]]["pts"][b[1]]))
+            self.assertEqual(cm.candidates(labs), want, labs)
+            found += len(want)
+        self.assertGreater(found, 300)
+
+
+class ExpectedWords(unittest.TestCase):
+    """(release app test a5) A row with no flag whose report prints other words than the result's as its range: it can't
+    be told, so nothing reads as if it had been found normal. Never judged."""
+
+    def marks(self, value, rng, flag=""):
+        data = {"events": [{"id": 1, "t": "2026-11-30T08:00:00", "k": "labitem", "title": "Fictional", "imp": 1}],
+                "details": {"1": {"type": "result", "name": "Fictional", "rows": [["Fictional", value, "", rng, flag]]}},
+                "labs": [{"name": "Fictional", "imp": 1, "pts": [], "txt": [["2026-11-30T08:00:00", value]]}]}
+        cm.word_flags(data)
+        return data["labs"][0].get("txtFlags")
+
+    def test_other_words_cant_be_told(self):
+        for value, rng in (("Detected", "Not detected"), ("Positive", "Negative"), ("Cloudy", "Clear"), ("Amber", "Yellow, Straw"),
+                           ("Trace", "Negative"), ("Positive", "Negative (<1.0)"), ("Reactive", "Non-Reactive")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
+
+    def test_the_expected_words_or_no_words_stay_as_they_are(self):
+        for value, rng in (("Yellow", "Yellow"), ("CLEAR", "Clear"), ("Negative.", "NEGATIVE"), ("None seen", "None"),
+                           ("None", "None seen"), ("Neg", "Negative"), ("Non Reactive", "Non-Reactive"), ("Straw", "Yellow, Straw"),
+                           ("Straw", "Straw to Yellow"), ("Clear", "Clear or Slightly hazy"), ("Negative", "Negative/Trace"),
+                           ("Yellow/Straw", "Yellow/Straw"), ("Negative", "Negative (<1.0)"), ("Positive", ""),
+                           ("None seen", "0-5 /HPF"), ("1:160", "<1:40"), ("Negative", "< 1.00 Index"), ("Few", "1:40"),
+                           ("1:20", "Titer <1:40"), ("A", "See note"), ("A", "Not Estab."), ("A", "Not established"), ("A", "N/A")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
+    def test_agreeing_words_arent_named(self):   # fix round
+        for value, rng in (("No growth after 5 days", "No growth"), ("Negative", "Negative mg/dL"), ("Not detected", "Negative"),
+                           ("None detected", "Not detected"), ("Absent", "None seen"), ("Nonreactive", "Negative"), ("Few", "None-Few"),
+                           ("Yellow", "Colorless-Yellow"), ("Non-Reactive", "Non-Reactive"), ("Nonreactive", "Non Reactive"),
+                           ("Negative", "[Negative]"), ("Not detected", "(Not detected)"), ("Not detected", "*Not detected"),
+                           ("Negative", '"Negative"'), ("<1:40", "Negative <1:40"), ("1:160", "Titer <1:40")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
+    def test_brackets_symbols_and_titers_are_read(self):   # fix round
+        for value, rng in (("Positive", "[Negative]"), ("Detected", "(Not detected)"), ("Detected", "*Not detected"),
+                           ("Positive", '"Negative"'), ("1:160", "Negative <1:40"), ("1:160", "Negative"), ("1:80", "<1:40 (Negative)"),
+                           ("Reactive", "Non-Reactive"), ("Positive", "Gram negative rods not detected"), ("Moderate", "None-Few")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
+
+    DASHES = ("-", "\u2010", "\u2011", "\u2013", "\u2014")
+
+    def test_a_dash_after_not_or_none_makes_one_phrase(self):   # fix round 2: "Not-Detected" listed "Detected"
+        for dash in self.DASHES:
+            for value, rng in (("Detected", "Not{}Detected"), ("Detected", "None{}Detected"), ("Reactive", "Not{}Reactive"),
+                               ("Reactive", "Non{}Reactive"), ("Seen", "None{}seen"), ("Positive", "Low{}positive"),
+                               ("Clear", "Not{}clear")):
+                with self.subTest(value=value, rng=rng.format(dash)):
+                    self.assertEqual(self.marks(value, rng.format(dash)), {"0": {"unknown": 1, "other": 1}})
+            for rng in ("Not {} Detected", "None {} detected", "No {} Detected"):   # (with spaces round it too)
+                with self.subTest(rng=rng.format(dash)):
+                    self.assertEqual(self.marks("Detected", rng.format(dash)), {"0": {"unknown": 1, "other": 1}})
+            for value, rng in (("Few", "None{}Few"), ("Yellow", "Colorless{}Yellow"), ("Not detected", "Not{}Detected"),
+                               ("Amber", "Straw{}Yellow{}Amber"), ("Trace", "Negative{}Trace"), ("2+", "1+{}2+")):
+                with self.subTest(value=value, rng=rng.format(dash, dash)):
+                    self.assertIsNone(self.marks(value, rng.format(dash, dash)))
+
+    def test_titers_beside_expected_words(self):   # fix round 2
+        for value, rng in (("1:640", "Normal"), ("1:640", "Undetected"), ("1:640", "No antibody detected"), ("1:160", "Negative at 1:40"),
+                           ("1:160", "Negative titer <1:40"), ("1:160", "Not reactive"), ("1:160", "Not present <1:40"),
+                           ("Positive", "Undetected <1:40 Gram stain")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
+        for value, rng in (("Not detected", "Undetected"), ("Not present", "Negative"), ("Not reactive", "Non-Reactive"),
+                           ("1:160", "Titer <1:40"), ("1:160", "See note")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
+    def test_a_rows_flag_still_says_what_it_says(self):
+        self.assertEqual(self.marks("Detected", "Not detected", "A"), {"0": {"flag": "A", "range": "Not detected"}})
+        for flag in ("N", "Normal"):   # (as an older import stored it: its report said normal)
+            self.assertIsNone(self.marks("Detected", "Not detected", flag), flag)
 
 
 class CrossSource(unittest.TestCase):

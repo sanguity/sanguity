@@ -1,0 +1,167 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": [
+    {
+     "d": "2026-03-01",
+     "payee": "Maple Court Rentals (fictional)",
+     "group": "Medical bills",
+     "amount": 1450.0,
+     "account": "Checking (fictional)",
+     "memo": "March rent",
+     "est": false,
+     "key": "payments-csv:h:5770ffb34b136410"
+    },
+    {
+     "d": "2026-03-02",
+     "payee": "Lakeside Clinic (fictional)",
+     "group": "Medical bills",
+     "amount": 40.0,
+     "account": "Checking (fictional)",
+     "memo": "Copay",
+     "est": false,
+     "key": "payments-csv:h:c9b24fe9cedf3224"
+    },
+    {
+     "d": "2026-03-05",
+     "payee": "Corner Pharmacy (fictional)",
+     "group": "Pharmacy",
+     "amount": 12.5,
+     "account": "HSA card …0921",
+     "memo": "Prescription",
+     "est": false,
+     "key": "payments-csv:h:523d5e1e847a8262",
+     "before": "payments-csv:h:348b682db648f62a"
+    },
+    {
+     "d": "2026-03-06",
+     "payee": "Harbor Market (fictional)",
+     "group": "Medical bills",
+     "amount": 86.2,
+     "account": "Checking (fictional)",
+     "memo": "Weekly shop",
+     "est": false,
+     "key": "payments-csv:h:55c3044726ed8ac1"
+    },
+    {
+     "d": "2026-03-15",
+     "payee": "Example Co payroll (fictional)",
+     "group": "Medical bills",
+     "amount": -2500.0,
+     "account": "Checking (fictional)",
+     "memo": "Salary",
+     "est": false,
+     "key": "payments-csv:h:0d495893dcea03b6"
+    },
+    {
+     "d": "2026-03-20",
+     "payee": "Lakeside Clinic (fictional)",
+     "group": "Medical bills",
+     "amount": -15.0,
+     "account": "Checking (fictional)",
+     "memo": "Refund of overpayment",
+     "est": false,
+     "key": "payments-csv:h:fb351818938afead"
+    },
+    {
+     "d": "2026-03-22",
+     "payee": "Transfer from Checking (fictional)",
+     "group": "Medical bills",
+     "amount": -200.0,
+     "account": "Savings (fictional)",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:8f6bdadf22cd98ec"
+    },
+    {
+     "d": "2026-03-22",
+     "payee": "Transfer to Savings (fictional)",
+     "group": "Medical bills",
+     "amount": 200.0,
+     "account": "Checking (fictional)",
+     "memo": "",
+     "est": false,
+     "key": "payments-csv:h:c95733944d487e4d"
+    }
+   ]
+  }
+ },
+ "warnings": [
+  "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds."
+ ],
+ "signs": {
+  "transactions.csv": {
+   "out": "negative",
+   "payments": 5,
+   "refunds": 3,
+   "chosen": false
+  }
+ },
+ "choices": {
+  "total": 8,
+  "from": "2026-03-01",
+  "to": "2026-03-22",
+  "lists": [
+   {
+    "key": "categories",
+    "label": "Categories",
+    "items": [
+     {
+      "name": "Medical",
+      "n": 2
+     },
+     {
+      "name": "Groceries",
+      "n": 1
+     },
+     {
+      "name": "Income",
+      "n": 1
+     },
+     {
+      "name": "Pharmacy",
+      "n": 1
+     },
+     {
+      "name": "Rent",
+      "n": 1
+     }
+    ],
+    "more": 0
+   }
+  ],
+  "flags": [
+   {
+    "key": "all",
+    "label": "Every row is care",
+    "on": true
+   }
+  ],
+  "words": {
+   "label": "Payees with these words",
+   "of": 8,
+   "suggested": [
+    {
+     "word": "clinic",
+     "n": 2
+    },
+    {
+     "word": "pharmacy",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "choice": {
+  "applied": {
+   "all": true
+  },
+  "read": 8,
+  "kept": 8,
+  "left_out": []
+ }
+}

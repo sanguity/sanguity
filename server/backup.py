@@ -44,6 +44,9 @@ may hold a profile deleted before the restore, or since, so it is deleted RESTOR
 (#595): at start and hourly while the app runs (backup_jobs.sweep_replaced), or by an admin's Delete now on Admin ->
 Backups (replaced(), delete_replaced()). Until then a profile's cycle records in it go as its live ones do, when
 its tracking is turned off or its data deleted (cycle_tracking._drop_aside, #1591). No backup takes it: a backup holds only the database, profiles/, build/, languages/ and the server's own files.
+From before the first move until all of it is done, restore-under-way.json in DATA_DIR says a restore is under way and
+which folder holds today's data: with one that a stop cut short (the power, a kill), neither the app nor a command starts
+(refuse_unfinished), and the next restore, or restore --put-back, puts today's data back first (put_back).
 The setup build's files are put back with the times they had (the manifest's "times", #1104): a build's version is
 its files' times (profiles.build_version), so a restored profile's saved version still matches it, and the build isn't
 loaded again at the first start, which would give every record a new id.
@@ -53,9 +56,9 @@ folder can't be written, it goes to DATA_DIR/watch-restored-<time>/ for the oper
 deleted as a before-restore folder is, RESTORE_KEEP_DAYS after the restore (#603: it may hold a profile deleted since,
 and the backup still has it).
 """
-import contextlib, datetime, glob, hashlib, io, json, logging, os, re, shutil, sqlite3, tarfile, tempfile, time
+import contextlib, datetime, glob, hashlib, hmac, io, json, logging, os, re, secrets, shutil, sqlite3, tarfile, tempfile, time
 
-from . import config, crypto, db as dbm
+from . import config, crypto, db as dbm, offsite
 
 log = logging.getLogger("sanguity.backups")
 
@@ -65,6 +68,8 @@ CONTENTS = ("profiles", "build", "languages")   # folders under DATA_DIR, beside
 SERVER = "server"   # (#1177) the server's own files in the archive, by their names in DATA_DIR (_server_files)
 LOCK_FILE = os.path.join(config.DATA_DIR, "app.lock")
 SNAPSHOT, CHECKING = ".sanguity-snapshot-", ".sanguity-check-"   # working folders in the backups folder, gone when done
+OFFSITE_WORK = ".sanguity-offsite-"   # (#156) an off-site run's working folder there: a copy sealed or brought back
+TAKEN_FOR = 3600   # seconds an empty file with a backup's name is left alone (clean_leftovers)
 KEY_CHECK = ".sanguity-key-check-"   # (#1473) a restore's key check's copy of the backup's database, in DATA_DIR
 WATCH = "watch"          # the receiver's data in the archive (#227)
 WATCH_STAGE = "restore"   # in the receiver's keys folder: a restore's watch data, moved in when the receiver starts
@@ -88,6 +93,10 @@ WATCH_LEFT = "watch-restored-"   # a restore's phone and watch data, left in DAT
 
 class BackupError(Exception):
     pass
+
+
+class Unsealed(BackupError):
+    """A backup made before manifests were sealed: restoring it needs a yes (restore(unsealed=True))."""
 
 
 # ---------------------------------------------------------------- the running app's lock
@@ -142,6 +151,59 @@ def _seal_counts(counts):
         return None
 
 
+def _manifest_digest(manifest):
+    """SHA-256 (hex) of a manifest as it is without its seal, written the same way whatever order it was read in."""
+    plain = {k: v for k, v in manifest.items() if k != "seal"}
+    return hashlib.sha256(json.dumps(plain, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
+
+
+def _seal_manifest(manifest):
+    """The manifest's seal: its digest, sealed with the data key, so only a holder of the key can make one that
+    matches. None when the key can't be read (the backup is made all the same; Check a backup says it can't tell)."""
+    try:
+        return crypto.enc(_manifest_digest(manifest))
+    except crypto.KeyError_ as e:
+        log.warning("backup: its seal is left out: the encryption key can't be read (%s)", type(e).__name__)
+        return None
+
+
+UNSEALED = ("This backup carries no seal (it was made by an earlier version of Sanguity, or without the encryption key), "
+            "so there is no telling whether it was changed after it was made.")
+
+
+SEALED_AFTER = 63   # the schema of 0.3.7, the last version that made backups without a seal: every later one seals them
+UNSEALED_NOW = ("This backup carries no seal, and this version of Sanguity seals every backup it makes. It was made while "
+                "the encryption key couldn't be read, or by a development copy before backups were sealed, or it was changed "
+                "after it was made.")
+
+
+def unsealed_words(manifest):
+    """What to say of a backup with no seal: UNSEALED for one an earlier version made, UNSEALED_NOW for one made by a
+    version that seals."""
+    return UNSEALED if (manifest.get("schema") or 0) <= SEALED_AFTER else UNSEALED_NOW
+
+
+def seal_state(manifest):
+    """Whether the manifest is sealed and unchanged: True; False for a backup without a seal (UNSEALED); raises
+    BackupError for a seal this install's key doesn't open, or one the manifest no longer matches."""
+    seal = manifest.get("seal")
+    if not seal:
+        return False
+    if not (isinstance(seal, str) and seal.startswith(crypto.FIELD)):
+        raise BackupError("This backup's seal can't be read: the backup was changed after it was made. Don't restore it; "
+                          "restore another backup.")
+    try:
+        want = crypto.dec(seal)
+    except (crypto.KeyError_, ValueError) as e:
+        raise BackupError(f"This backup can't be read with this install's encryption key ({e}) It was made with a "
+                          f"different key: put that key file at {config.KEY_FILE} (or add its line to the key file), "
+                          "then try again.") from None
+    if not hmac.compare_digest(str(want), _manifest_digest(manifest)):
+        raise BackupError("This backup doesn't match its seal: it was changed after it was made. Don't restore it; "
+                          "restore another backup.")
+    return True
+
+
 def counts_of(v):
     """A manifest's {table: rows}: sealed (#935), or as a backup from before kept them, plain; None if it has none.
     Raises crypto.KeyError_ when this install's key doesn't open them, ValueError when they can't be read."""
@@ -173,6 +235,18 @@ def made_at(path):
     """When a backup was made (epoch seconds), from its name: the time it was written, in this machine's time zone."""
     m = re.search(r"(\d{8}-\d{6})", os.path.basename(path))
     return int(datetime.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").timestamp())
+
+
+AHEAD = 86400   # a backup dated further ahead of the clock than this was made while the clock was wrong (or it is now)
+
+
+def ahead(path, now=None):
+    """Whether a backup's name is dated ahead of this machine's clock: its clock was wrong then, or is now. One such
+    isn't the newest, nor one of those kept: it would stop new ones from being made and sent until its date comes."""
+    try:
+        return made_at(path) > (time.time() if now is None else now) + AHEAD
+    except ValueError:   # (no day of the calendar)
+        return False
 
 
 # ---------------------------------------------------------------- the watch receiver's folder (#227)
@@ -324,6 +398,19 @@ def _watch_counts(con):
     return counts, saved[0] if saved else None
 
 
+def _no_watch():
+    try:
+        return "none" if _store_visible(config.WATCH_STORE) else "unseen"
+    except OSError:   # (there, and not this user's to read)
+        return "unseen"
+
+
+def no_watch_words(why):
+    """Why a backup has no phone and watch data, from its manifest's "no_watch" (None: from before it said)."""
+    return {"unseen": "the app couldn't see the watch receiver's folder when it was made",
+            "none": "there was none when it was made"}.get(why, "made by an older version, or there was none")
+
+
 def _live_watch():
     """Each profile's rows in the receiver's live database, read-only, for the Now column of a check: {slot: {table: rows}}."""
     out = {}
@@ -392,14 +479,23 @@ def _server_files():
     return out
 
 
-def _put_server_files(archive):
+def _put_server_files(archive, manifest=None):
     """(#1177) Disaster recovery: the backup's server files put back where the data folder has none (one it has is
     kept), the key unsealed. {"restored", "kept", "failed"}: names in DATA_DIR."""
+    from . import server_settings as ss
     out = {"restored": [], "kept": [], "failed": []}
     with tarfile.open(archive, "r:gz") as tar:
+        wanted = {ss.FILE_NAME}   # only what a backup itself writes (_server_files): the settings file, and the
+        try:                      # certificate and key its values name
+            doc = json.load(tar.extractfile(f"{SERVER}/{ss.FILE_NAME}"))
+        except (KeyError, ValueError, OSError):
+            doc = {}
+        for part in ("good", "pending"):
+            values = ss.clean(doc.get(part) if isinstance(doc, dict) else None)
+            wanted |= {r for r in (_server_rel(values.get(n)) for n in ("HTTPS_CERT", "HTTPS_KEY")) if r}
         for m in tar:
             rel = _server_rel(m.name[len(SERVER) + 1:]) if m.name.startswith(SERVER + "/") else None
-            if not rel:
+            if not rel or rel not in wanted:
                 continue
             target = os.path.join(config.DATA_DIR, *rel.split("/"))
             if os.path.lexists(target):
@@ -407,12 +503,15 @@ def _put_server_files(archive):
                 continue
             try:
                 with tar.extractfile(m) as src:
-                    data = crypto.unseal(src.read())
+                    raw = src.read()
+                if manifest is not None and hashlib.sha256(raw).hexdigest() != (manifest.get("files") or {}).get(m.name):
+                    raise BackupError(CHANGED_WHILE_RESTORING.format(name=m.name))
+                data = crypto.unseal(raw)
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 with os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
                     f.write(data)
                 out["restored"].append(rel)
-            except (OSError, crypto.KeyError_, ValueError) as e:
+            except (OSError, crypto.KeyError_, ValueError, BackupError) as e:   # (one that isn't as it was checked: not put back)
                 log.warning("restore: %s couldn't be put back (%s)", rel, type(e).__name__)
                 out["failed"].append(rel)
     return out
@@ -487,9 +586,10 @@ def _missing(db_path, files):
         con.close()
 
 
-def create(dest=None, keep=None, name=None, progress=None):
+def create(dest=None, keep=None, name=None, progress=None, lacks=None):
     """Write a backup into dest (default BACKUP_DIR) and return its path; with keep, delete all but the newest
-    keep backups there. name: the file's name (new_name()); progress(done, total): bytes archived so far."""
+    keep backups there. name: the file's name (new_name()); progress(done, total): bytes archived so far;
+    lacks: a dict given the files its database names that are gone from the data folder ({name: kind})."""
     dest = dest or config.BACKUP_DIR
     os.makedirs(dest, exist_ok=True)
     if not os.path.isfile(config.DB_PATH):
@@ -558,6 +658,8 @@ def create(dest=None, keep=None, name=None, progress=None):
                     if not gone and not missing:
                         break
                 if missing:   # still, after every try: missing from the live data too. Check a backup says so
+                    if lacks is not None:
+                        lacks.update(missing)
                     log.warning("backup %s: its database names %d file(s) that aren't in it", name, len(missing))
                 with open(copy, "rb") as f:
                     add("sanguity.db", f.read())
@@ -597,10 +699,13 @@ def create(dest=None, keep=None, name=None, progress=None):
                 slot["saved"] = _iso(slot["saved"])
                 if slot["counts"] is not None:
                     slot["counts"] = _seal_counts(slot["counts"])   # (#935)
-            add("manifest.json", json.dumps({"format": FORMAT, "created": now.isoformat(timespec="seconds"),
-                                             "schema": schema, "files": hashes, "counts": _seal_counts(counts),
-                                             **({"watch": slots} if slots else {}),
-                                             **({"times": times} if times else {})}, indent=1).encode())
+            manifest = {"format": FORMAT, "created": now.isoformat(timespec="seconds"),
+                        "schema": schema, "files": hashes, "counts": _seal_counts(counts),
+                        # without any, why: the receiver's folder not there to see, or nothing kept in it
+                        **({"watch": slots} if slots else {"no_watch": _no_watch()}),
+                        **({"times": times} if times else {})}
+            manifest["seal"] = _seal_manifest(json.loads(json.dumps(manifest)))   # (as a reader gets it back)
+            add("manifest.json", json.dumps(manifest, indent=1).encode())
             tar.close()   # (its end written first, so all of it is on disk before it's named a backup, #1523)
             crypto.replace_synced(raw, part, final)
     except BaseException:
@@ -608,15 +713,25 @@ def create(dest=None, keep=None, name=None, progress=None):
             os.remove(part)
         raise
     if keep:
-        prune(keep, dest)
+        prune(keep, dest, spare={*_held(), name})
     return final
 
 
-def prune(keep, dest=None):
+def _held():
+    """(#1598) The backups an update under way made first: never pruned (updater.held)."""
+    from . import updater
+    return updater.held()
+
+
+def prune(keep, dest=None, spare=()):
     """Delete all but the newest keep backups in dest; returns the names removed. Only files named as Sanguity names
-    its backups are counted or removed: anything else in the folder is left alone."""
+    its backups are counted or removed: anything else in the folder is left alone. spare: names never removed (#1598:
+    the backup an update under way made first, and the one just made), counted all the same. One dated ahead of the clock
+    is neither counted nor removed until its date comes (ahead)."""
     gone = []
-    for old in list_backups(dest)[:-keep] if keep and keep > 0 else ():
+    for old in [p for p in list_backups(dest) if not ahead(p)][:-keep] if keep and keep > 0 else ():
+        if os.path.basename(old) in spare:
+            continue
         with contextlib.suppress(FileNotFoundError):
             os.remove(old)
             gone.append(os.path.basename(old))
@@ -631,8 +746,11 @@ def list_backups(dest=None):
 
 def clean_leftovers(dest=None):
     """At start-up: what a stop in the middle of a backup or a check left in the backups folder (a .part archive,
-    a database snapshot, a check's restored copy), and (#1473) what a restore stopped during its key check left in the
-    data folder (the backup's database). Only Sanguity's own names are touched, never through a link. Returns how many."""
+    a database snapshot, a check's restored copy, an off-site run's working folder), and (#1473) what a restore stopped during its key check left in the
+    data folder (the backup's database). An empty file with a backup's name too (#156: offsite.place() took the name,
+    then was killed before its rename), which would count as a backup when old ones are deleted; only once it's
+    TAKEN_FOR old, as recover-offsite, a process of its own, may be putting one in place just now. Only Sanguity's own
+    names are touched, never through a link. Returns how many."""
     dest = dest or config.BACKUP_DIR
     n = 0
     for p in glob.glob(os.path.join(dest, "sanguity-backup-*.tar.gz.part")):
@@ -640,7 +758,13 @@ def clean_leftovers(dest=None):
             with contextlib.suppress(FileNotFoundError):
                 os.remove(p)
                 n += 1
-    for folder, prefix in ((dest, SNAPSHOT), (dest, CHECKING), (config.DATA_DIR, KEY_CHECK)):
+    for p in list_backups(dest):   # (no backup is empty)
+        with contextlib.suppress(OSError):
+            if (os.path.isfile(p) and not os.path.islink(p) and os.path.getsize(p) == 0
+                    and time.time() - os.path.getmtime(p) > TAKEN_FOR):
+                os.remove(p)
+                n += 1
+    for folder, prefix in ((dest, SNAPSHOT), (dest, CHECKING), (dest, OFFSITE_WORK), (config.DATA_DIR, KEY_CHECK)):
         for p in glob.glob(os.path.join(folder, prefix + "*")):
             if os.path.isdir(p) and not os.path.islink(p):
                 shutil.rmtree(p, ignore_errors=True)
@@ -654,6 +778,10 @@ def _safe_name(name):
     parts = name.split("/")
     return (name and not name.startswith("/") and ".." not in parts and "" not in parts
             and (name in ("sanguity.db", "manifest.json") or parts[0] in CONTENTS + (WATCH, SERVER)))
+
+
+ODD_MANIFEST = ("This backup's manifest isn't one Sanguity writes: the backup is damaged, or was changed after it was made. Don't "
+                "restore it; restore another backup.")
 
 
 class _reading:
@@ -677,6 +805,19 @@ class _reading:
         self.f.close()
 
 
+def _well_formed(manifest):
+    """Whether what a manifest holds has the kinds of value Sanguity writes there (what is read of it later is taken on
+    this): one without a seal can say anything. A part an older version didn't write may be missing."""
+    def each(v, ok):
+        return isinstance(v, dict) and all(map(ok, v.values()))
+    whole = lambda v: type(v) is int and v >= 0
+    slot = lambda v: (isinstance(v, dict) and all(whole(v.get(k, 0)) for k in ("uploads", "after"))
+                      and isinstance(v.get("saved"), (str, type(None))) and isinstance(v.get("counts"), (dict, str, type(None))))
+    return (each(manifest.get("files"), lambda v: isinstance(v, str)) and whole(manifest.get("schema"))
+            and isinstance(manifest.get("created", ""), str) and manifest.get("no_watch") in (None, "none", "unseen") and isinstance(manifest.get("counts"), (dict, str, type(None)))
+            and each(manifest.get("times", {}), whole) and each(manifest.get("watch", {}), slot))
+
+
 def verify(archive, progress=None):
     """The archive's manifest, after checking that every file is there, unchanged, and nothing else is."""
     try:
@@ -684,10 +825,17 @@ def verify(archive, progress=None):
             members = {m.name: m for m in tar.getmembers()}
             if "manifest.json" not in members:
                 raise BackupError("This isn't a Sanguity backup: it has no manifest.json.")
-            manifest = json.load(tar.extractfile(members["manifest.json"]))
+            try:
+                manifest = json.load(tar.extractfile(members["manifest.json"]))
+            except RecursionError:   # (nested thousands deep)
+                manifest = None
+            if not isinstance(manifest, dict):
+                raise BackupError(ODD_MANIFEST)
             if manifest.get("format") != FORMAT:
                 raise BackupError(f"Backup format {manifest.get('format')} isn't one this version reads ({FORMAT}).")
-            files = manifest.get("files") or {}
+            if not _well_formed(manifest):
+                raise BackupError(ODD_MANIFEST)
+            files = manifest["files"]
             for name, m in members.items():
                 if not m.isfile() or not _safe_name(name):
                     raise BackupError(f"Unexpected entry in the backup: {name}")
@@ -759,11 +907,131 @@ def _check_key(archive):
             raise BackupError(_unwritable(e)) from None
 
 
+def foreign_objects(con, version):
+    """Names of what the database has that a fresh one at that schema version lacks or has with other words: tables,
+    indexes, triggers and views Sanguity doesn't make, triggers and views of its names whose text differs, and columns that
+    fill themselves (a default, a computed column) in another way. Such an object would run or answer inside the restored
+    data. SQLite's statistics tables (sqlite_stat1 and 4, left by ANALYZE) don't count."""
+    fresh = sqlite3.connect(":memory:")
+    try:
+        for sql in dbm.SCHEMA[:version]:
+            fresh.executescript(sql)
+        known = {(t, n, _body(t, q)) for t, n, q in fresh.execute("SELECT type, name, sql FROM sqlite_master")}
+        filled = _filled(fresh)
+    finally:
+        fresh.close()
+    out = {f"{t} {n}" for t, n, q in con.execute("SELECT type, name, sql FROM sqlite_master")
+           if (t, n, _body(t, q)) not in known and (t, n) not in (("table", "sqlite_stat1"), ("table", "sqlite_stat4"))}
+    return sorted(out | {f"column {t}.{c}" for t, c, *_ in _filled(con) - filled if f"table {t}" not in out})
+
+
+def _filled(con):
+    """The columns that fill themselves: {(table, column, its default as written or None, 0 or which kind of computed)}."""
+    return {tuple(r) for r in con.execute("""SELECT m.name, x.name, x.dflt_value, x.hidden FROM sqlite_master m,
+                                             pragma_table_xinfo(m.name) x WHERE m.type='table' AND (x.dflt_value IS NOT NULL OR x.hidden)""")}
+
+
+def _body(kind, sql):
+    """What a trigger or view does, spacing and quotes aside, so one of Sanguity's names with other words isn't Sanguity's;
+    None for a table or index (an upgrade may write its words another way)."""
+    return re.sub(r"""[\s"'`\[\]]+""", "", sql or "").lower() if kind in ("trigger", "view") else None
+
+
+def _refuse_foreign(con, version):
+    extra = foreign_objects(con, version)
+    if extra:
+        raise BackupError("The backup's database has something Sanguity never makes in it (" + ", ".join(extra[:5])
+                          + ("" if len(extra) <= 5 else f", and {len(extra) - 5} more")
+                          + "): it was changed after it was made. Don't restore it; restore another backup.")
+
+
+_FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}")   # as the app names a file it stores: no folder in it
+_SLOT = re.compile(r"[0-9]{0,19}")   # watch_keys._slot_for's
+
+
+def misnamed(con):
+    """What in the database names a stored file by something other than a file's name, in words: a journal photo, an insurance
+    card's photo, an upload's file, the folder a phone's data comes in (a number, or "" for the receiver's own). Every row
+    is asked whatever its state, as that can change; a value this install's key doesn't open is passed over, as
+    named_files does."""
+    from . import watch_keys
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    out = set()
+
+    def rows(table, column, where="1"):   # none for a table an older version doesn't have
+        return [r[0] for r in con.execute(f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL AND {where}")] if table in have else []
+
+    def opened(what, values):
+        for v in values:
+            try:
+                yield json.loads(crypto.dec(v))
+            except (crypto.KeyError_, ValueError, TypeError):
+                continue
+            except RecursionError:   # nested far deeper than the app writes one
+                out.add(what)
+
+    def ask(what, names, form=_FILE_NAME):
+        if not all(isinstance(n, str) and form.fullmatch(n) for n in names):
+            out.add(what)
+    was, con.text_factory = con.text_factory, lambda b: b.decode("utf-8", "surrogateescape")   # (else text that isn't UTF-8 raises)
+    try:
+        ask("a journal photo", rows("journal_photos", "file"))
+        ask("an insurance card's photo", rows("insurance_plans", "front") + rows("insurance_plans", "back"))
+        ask("an uploaded file", rows("upload_files", "file"))
+        for entries in opened("an uploaded file", rows("uploads", "manifest")):
+            ask("an uploaded file", [e["f"] for e in entries if isinstance(e, dict) and "f" in e] if isinstance(entries, list) else [])
+        for v in opened("a phone's folder", rows("settings", "sealed", f"key='{watch_keys.KEY}'")):
+            ask("a phone's folder", [v["slot"]] if isinstance(v, dict) and "slot" in v else [], _SLOT)
+    finally:
+        con.text_factory = was
+    return sorted(out)
+
+
+MISNAMED = "The backup's database names a file in a way Sanguity never does ({}): it was changed after it was made."
+
+
+def _refuse_misnamed(con):
+    """Refuse a database with a name misnamed finds. The indexes of the tables it reads are made again first, so what's asked
+    is what the tables hold; not every index, as one damaged elsewhere doesn't stop a restore."""
+    try:
+        for table in ("journal_photos", "insurance_plans", "upload_files", "uploads", "settings"):
+            con.execute(f"REINDEX main.{table}")
+        wrong = misnamed(con)
+    except sqlite3.DatabaseError as e:
+        if (getattr(e, "sqlite_errorcode", 0) or 0) & 0xff not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_CONSTRAINT):   # (no room, say)
+            raise
+        raise BackupError("The backup's database is damaged. Nothing was replaced. Restore another backup.") from None
+    if wrong:
+        raise BackupError(MISNAMED.format(", ".join(wrong)) + " Nothing was replaced. Don't restore it; restore another backup.")
+
+
+CHANGED_WHILE_RESTORING = "{name} changed while the backup was being restored. Don't restore it; restore another backup."
+
+
 def _extract(tar, m, target):
     os.makedirs(os.path.dirname(target), exist_ok=True)
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with tar.extractfile(m) as src, os.fdopen(fd, "wb") as out:
         shutil.copyfileobj(src, out)
+
+
+def _extract_checked(tar, m, target, manifest):
+    """The archive's file m written to target only when the manifest the checks were made on lists its name and its bytes
+    match that checksum: the archive is read more than once, and what the checks read isn't taken on trust again. The
+    bytes go to a fresh name beside target first and take the real one only when they match, so a refused file
+    leaves nothing at target, and what was at target stays. Else BackupError."""
+    want = (manifest.get("files") or {}).get(m.name)
+    if want is None:
+        raise BackupError(CHANGED_WHILE_RESTORING.format(name=m.name))
+    tmp = os.path.join(os.path.dirname(target), f".checking-{secrets.token_hex(8)}.tmp")   # (short, as the file's own name may be as long as one can be; a backup leaves .tmp out)
+    try:
+        _extract(tar, m, tmp)
+        if offsite.sha256_of(tmp) != want:
+            raise BackupError(CHANGED_WHILE_RESTORING.format(name=m.name))
+        os.replace(tmp, target)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
 
 
 def _other_slots(live, other):
@@ -866,8 +1134,8 @@ def _stage_watch(archive, manifest, stamp, aside=()):
     try:
         with tarfile.open(archive, "r:gz") as tar:
             for m in tar:
-                if m.name.startswith(WATCH + "/"):   # names verify() checked: inside where
-                    _extract(tar, m, os.path.join(where, *m.name.split("/")[1:]))
+                if m.name.startswith(WATCH + "/"):   # names the checked manifest lists: inside where
+                    _extract_checked(tar, m, os.path.join(where, *m.name.split("/")[1:]), manifest)
         with open(os.path.join(where, "restore.json"), "w", encoding="utf-8") as f:   # names and times only
             json.dump({"backup": os.path.basename(archive), "created": manifest.get("created"),
                        "profiles": sorted(manifest.get("watch") or {}),
@@ -894,13 +1162,16 @@ ACCESS_TABLES = ("devices", "recovery_codes", "passkeys", "signin_failures", "me
                  "oidc_identities",   # (#1109) the identities linked at the sign-in provider, as passkeys are
                  # (#1130) who is told what, where, as calendar feeds are; and what was already sent, so none is again
                  "notify_topics", "notify_optins", "notify_sent",
-                 "latest_seen")   # (#1259) what each person has seen on Latest: theirs, not the backup's (latest_seen.py)
+                 "latest_seen",   # (#1259) what each person has seen on Latest: theirs, not the backup's (latest_seen.py)
+                 "news_seen")   # (#1670) what each person has seen of What's new: theirs, not the backup's (whats_new.py)
 # (#1189) records a trigger deletes with an access row: {trigger: (its table, the access table, the columns that
 # match them)}. Today's access replaces the backup's by deleting its rows and copying today's, which would fire it for
 # every one; so they're set aside first and put back where the access still is (_keep_access), gone only with access
-# ended since, as the trigger means. summary_drafts_unshared (db.py, version 31): a person's visit-summary questions
-# draft goes with their membership. A new trigger on an ACCESS_TABLES table belongs here (tests/test_backups.py checks).
-WITH_ACCESS_TRIGGERS = {"summary_drafts_unshared": ("summary_drafts", "memberships", ("profile_id", "user_id"))}
+# ended since, as the trigger means. visit_prep_items_unshared (version 67, PREP-1): a person's private visit prep items
+# go with their membership (version 68 moved the visit summary's questions drafts in among them: an older backup is
+# upgraded before its access is set aside); its access column is memberships.user_id. A column given as (its own name,
+# the access table's) matches by both. A new trigger on an ACCESS_TABLES table belongs here (tests/test_backups.py checks).
+WITH_ACCESS_TRIGGERS = {"visit_prep_items_unshared": ("visit_prep_items", "memberships", ("profile_id", ("private_to", "user_id")))}
 PULLED = ("cursor", "pending_cursor", "first_job", "last_sync", "report", "attach_bytes")   # a connection's place in what
 # it pulled, which goes with the records: the backup's, so it pulls again what came since
 CYCLE = "_cycle"   # a profile's cycle tracking (cycle_tracking.KEY, #964)
@@ -913,11 +1184,20 @@ ACCESS_META = ("require_2fa", "setup_code",   # the install's two-factor rule; f
 # install (settings.INSTALL_ROWS: General's, the sync defaults, any install setting the registry gets later, whatever
 # its key) and the backup schedule and how many it keeps (backup_jobs.schedule, kept in meta). Disaster recovery (no
 # database of this install's to keep them from) takes the backup's, and the restore names them (_install_settings).
+# (#156) So are off-site copies' (offsite.py): today's target (its settings, above), its sign-in, the recovery phrase, the
+# older keys copies still need, the SFTP server's pinned key and this install's id, and today's OFFSITE_TABLES: they
+# describe the target as it is now. Kept, an older backup never takes the server back to an older phrase than the one
+# the key envelope at the target is under, nor forgets a key a copy there needs.
 INSTALL_META = ("backup.schedule", "backup.keep",
                 "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
                 "outside.proxy_password",   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
-                "outside.proxy_password_env")   # (#1553) the proxy the environment's password was first sent to
+                "outside.proxy_password_env",   # (#1553) the proxy the environment's password was first sent to
+                offsite.ENV_META,   # the key envelopes still at the storage: today's, as what is there now
+                offsite.LOCK_META,   # (#156, off-site 4) the longest lock a copy there was sent under: today's, as the copies
+                *offsite.SEALED_META, offsite.UID_META)   # (#156) its sign-in, phrase, older keys, host key; its id
+OFFSITE_TABLES = ("offsite_copies", "offsite_runs")   # (#156) what was sent and asked: the target as it is now
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
+UPDATE_META = ("update.freeze", "update.dismissed")   # (#1598) an update's freeze and the went-back notice dismissed: today's, as its runs are
 
 
 def _pepper(con, schema):
@@ -1059,7 +1339,7 @@ def _keep_access(con, now_tables):
         if t in now_tables:
             _copy(con, t, profiles if "profile_id" in _columns(con, "main", t) else "")
     for rows, access, cols in WITH_ACCESS_TRIGGERS.values():   # put back where the access still is
-        match = " AND ".join(f'a."{c}" = s."{c}"' for c in cols)
+        match = " AND ".join(f'a."{a}" = s."{r}"' for r, a in ((c, c) if isinstance(c, str) else c for c in cols))
         con.execute(f'INSERT OR IGNORE INTO main."{rows}" SELECT * FROM temp."aside_{rows}" s '
                     f'WHERE EXISTS(SELECT 1 FROM main."{access}" a WHERE {match})')
         con.execute(f'DROP TABLE temp."aside_{rows}"')
@@ -1072,9 +1352,13 @@ def _keep_access(con, now_tables):
     con.execute(f"DELETE FROM main.settings WHERE {INSTALL_ROWS}")
     if "settings" in now_tables:
         _copy(con, "settings", f" WHERE {INSTALL_ROWS}", [c for c in _columns(con, "main", "settings") if c != "id"])
-    for k in ACCESS_META + INSTALL_META + ((RETIRED,) if con.execute("SELECT 1 FROM now.meta WHERE k=?", (RETIRED,)).fetchone() else ()):
+    for k in ACCESS_META + INSTALL_META + UPDATE_META + ((RETIRED,) if con.execute("SELECT 1 FROM now.meta WHERE k=?", (RETIRED,)).fetchone() else ()):
         con.execute("DELETE FROM main.meta WHERE k=?", (k,))
         con.execute("INSERT INTO main.meta(k, v) SELECT k, v FROM now.meta WHERE k=?", (k,))
+    for t in OFFSITE_TABLES:   # (#156) today's: what was sent to the target, and asked of it (users merged above)
+        con.execute(f'DELETE FROM main."{t}"')
+        if t in now_tables:
+            _copy(con, t)
     # (#1522) today's activity entries since the backup's last one: who changed access since and when (the access they
     # left is kept), and what was seen. An account's and the same profiles' only; the actor's account where it's one of
     # today's (main's accounts are, by now), else none: the entry keeps the name
@@ -1087,6 +1371,16 @@ def _keep_access(con, now_tables):
         con.execute(f"INSERT INTO main.activity({names}) SELECT {picks} FROM now.activity "
                     "WHERE id > (SELECT IFNULL(MAX(id), 0) FROM main.activity) "
                     f"AND (profile_id IS NULL OR profile_id IN (SELECT id FROM {KEPT})) ORDER BY id")
+    # (#1598) the install's update history is today's whole (§5.11), the backup's rows replaced; its asker's account
+    # where it's one of today's, else none (the name is kept)
+    if "update_runs" in now_tables:
+        have = set(_columns(con, "now", "update_runs"))
+        cols = [c for c in _columns(con, "main", "update_runs") if c in have]
+        picks = ", ".join("CASE WHEN created_by IN (SELECT id FROM main.users) THEN created_by END" if c == "created_by"
+                          else f'"{c}"' for c in cols)
+        con.execute("DELETE FROM main.update_runs")
+        con.execute(f"INSERT INTO main.update_runs({', '.join(chr(34) + c + chr(34) for c in cols)}) "
+                    f"SELECT {picks} FROM now.update_runs ORDER BY id")
     # ids never given again (#588): each count past the highest today's database gave, for records too
     tables = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
     seqs = con.execute("SELECT name, seq FROM now.sqlite_sequence").fetchall() if "sqlite_sequence" in now_tables else []
@@ -1099,18 +1393,50 @@ def _keep_access(con, now_tables):
 def _install_settings(con):
     """(#1005) The install settings the database being restored (main) has saved, by their names on the Settings page
     (a key no longer in the registry by its key), and its backup schedule where it has one: what disaster recovery
-    takes from the backup."""
+    takes from the backup. (#156) With them off-site copies' sign-in, older keys and SFTP server's key, by name (never
+    a value); never its id (and its id and recovery phrase: _ready)."""
     from . import backup_jobs, settings
     out = [settings.SETTINGS[k].label if k in settings.SETTINGS else k
            for (k,) in con.execute(f"SELECT key FROM main.settings WHERE {settings.INSTALL_ROWS} ORDER BY id")]
     meta = dict(con.execute(f"SELECT k, v FROM main.meta WHERE k IN ({', '.join('?' * len(INSTALL_META))})", INSTALL_META))
     if meta.get("outside.proxy_password"):
         out.append("the outbound proxy's password")
-    if meta.keys() - {"outside.proxy_password", "outside.proxy_password_env"}:
+    for k, what in ((offsite.SECRET_META, "the off-site storage's sign-in"), (offsite.KEYS_META, "the older keys off-site copies need"),
+                    (offsite.HOSTKEY_META, "the off-site SFTP server's key")):   # (#156; its id and phrase: _ready)
+        if meta.get(k):
+            out.append(what)
+    if meta.keys() - {"outside.proxy_password", "outside.proxy_password_env"} - {k for k in meta if k.startswith("offsite.")}:
         sched, keep = meta.get("backup.schedule"), meta.get("backup.keep")
         out.append(f"the backup schedule ({sched if sched in backup_jobs.SCHEDULES else 'off'}, keeping "
                    f"{keep if keep and keep.isdigit() else backup_jobs.KEEP_DEFAULT})")
     return out
+
+
+def _judge_today(con, now_path):
+    """What a restore makes of today's database at now_path (None: there's none), for the backup's database open as
+    con's main: (why, its tables, whether it's left attached as now). why is None for this install's, readable (its
+    access is kept: attached), "none" for none, "unreadable" for one that can't be read or holds no tables (damaged,
+    #958: why many restores are made; as if there were none, the backup's kept) and "other" for another install's (its
+    pepper isn't the backup's, or it lacks users and meta: attached). _ready's, and restore --rollback's guard's
+    (#1598), so both say the same of it."""
+    if not now_path:
+        return "none", set(), False
+    now_tables, attached = set(), False
+    try:
+        con.execute("ATTACH DATABASE ? AS now", (now_path,))
+        attached = True
+        if con.execute("PRAGMA now.quick_check").fetchone()[0] == "ok":
+            now_tables = {r[0] for r in con.execute("SELECT name FROM now.sqlite_master WHERE type='table'")}
+    except sqlite3.DatabaseError:
+        now_tables = set()
+    if not now_tables:
+        if attached:
+            with contextlib.suppress(sqlite3.Error):
+                con.execute("DETACH DATABASE now")
+        return "unreadable", set(), False
+    pepper = _pepper(con, "main")
+    why = None if {"users", "meta"} <= now_tables and pepper is not False and _pepper(con, "now") == pepper else "other"
+    return why, now_tables, True
 
 
 def _ready(path, now_path):
@@ -1125,30 +1451,14 @@ def _ready(path, now_path):
     records aside, its access given to nobody), "stores" ([[profile, connection]]: disconnected sources whose
     store of what they read the restore removes once it has put the files back), "cycle" ([profile]: those whose cycle
     records the backup holds and today's tracking doesn't keep, #964, deleted once the files are back), "settings"
-    ([names]: the install settings taken from the backup, where today's weren't kept, #1005)}."""
+    ([names]: the install settings taken from the backup, where today's weren't kept, #1005), "offsite_phrase" (True:
+    the backup had an off-site recovery phrase, which wasn't brought back, #156)}."""
     out = {"kept": False, "why": "none", "sessions": 0, "back": [], "gone": [], "other": [], "stores": [], "cycle": [],
-           "settings": []}
+           "settings": [], "offsite_phrase": False}
     con = sqlite3.connect(path, isolation_level=None)
     try:
         con.execute("PRAGMA foreign_keys=ON")
-        now_tables, attached = set(), False
-        if now_path:
-            try:   # today's, damaged (#958: why many restores are made), is as if there were none: the backup's is kept
-                con.execute("ATTACH DATABASE ? AS now", (now_path,))
-                attached = True
-                if con.execute("PRAGMA now.quick_check").fetchone()[0] == "ok":
-                    now_tables = {r[0] for r in con.execute("SELECT name FROM now.sqlite_master WHERE type='table'")}
-            except sqlite3.DatabaseError:
-                now_tables = set()
-            if not now_tables:
-                out["why"] = "unreadable"
-                if attached:
-                    with contextlib.suppress(sqlite3.Error):
-                        con.execute("DETACH DATABASE now")
-                    attached = False
-            else:
-                pepper = _pepper(con, "main")
-                out["why"] = None if {"users", "meta"} <= now_tables and pepper is not False and _pepper(con, "now") == pepper else "other"
+        out["why"], now_tables, attached = _judge_today(con, now_path)
         before = set(map(tuple, con.execute("PRAGMA main.foreign_key_check")))   # (one an old backup has already)
         con.execute("BEGIN IMMEDIATE")
         try:
@@ -1167,6 +1477,11 @@ def _ready(path, now_path):
                 con.execute(f"DROP TABLE IF EXISTS {KEPT}")
             else:   # (#1005) the install's settings are the backup's: named
                 out["settings"] = _install_settings(con)
+                # (#156) but not its off-site id or recovery phrase: this install is another writer to the key envelope
+                # (the writer lease tells a recovered install from the old server), and never puts it under a phrase
+                # older than the one it's under
+                con.execute("DELETE FROM main.meta WHERE k=?", (offsite.UID_META,))
+                out["offsite_phrase"] = con.execute("DELETE FROM main.meta WHERE k=?", (offsite.RECOVERY_META,)).rowcount > 0
             out["sessions"] = con.execute("DELETE FROM main.sessions").rowcount   # everyone signs in again
             broken = sorted(set(map(tuple, con.execute("PRAGMA main.foreign_key_check"))) - before)
             if broken:
@@ -1184,15 +1499,212 @@ def _ready(path, now_path):
     return out
 
 
+# ---- a restore under way, on disk: one stopped at any moment is seen, and can be finished or gone back from
+UNDER_WAY = "restore-under-way.json"   # in DATA_DIR, from before a restore's first move until it's finished: {"backup",
+# "aside" (its before-restore folder's name), "existed" (what was there to move), "moved" (what is moved), "putting" (one
+# being moved back), "watch" (phone data left in DATA_DIR for this restore), "staged" (the receiver's data is being handed
+# over), "done" (all in place: only this file is left to remove)}. File and folder names only
+
+
+def _under_way():
+    """What UNDER_WAY says, None without it; {} when it can't be read as one."""
+    try:
+        with open(os.path.join(config.DATA_DIR, UNDER_WAY), encoding="utf-8") as f:
+            doc = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+    ok = (isinstance(doc, dict) and isinstance(doc.get("aside"), str) and REPLACED.fullmatch(doc["aside"])
+          and all(isinstance(doc.get(k), list) and set(map(str, doc[k])) <= set(REPLACES) for k in ("existed", "moved")))
+    return doc if ok else {}
+
+
+def _note(state, **now):
+    """UNDER_WAY written anew with now changed, on disk before anything goes on."""
+    state.update(now)
+    path = os.path.join(config.DATA_DIR, UNDER_WAY)
+    f = os.fdopen(os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8")
+    with f:
+        json.dump(state, f)
+        crypto.replace_synced(f, path + ".tmp", path)
+
+
+def _over():
+    """No restore is under way any more: UNDER_WAY goes, once what was moved and written is on disk."""
+    path = os.path.join(config.DATA_DIR, UNDER_WAY)
+    if hasattr(os, "sync"):
+        os.sync()
+    for p in (path + ".tmp", path):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(p)
+    crypto._sync_folder(path)
+
+
+def _finished(state):
+    """The last of a restore that is all in place: an earlier restore's data for the receiver, which it replaced, goes,
+    then UNDER_WAY."""
+    if not state.get("done"):
+        if hasattr(os, "sync"):   # the backup's files on disk before anything says they are
+            os.sync()
+        _note(state, done=True)
+    held = os.path.join(os.path.dirname(config.WATCH_KEYS), WATCH_STAGE + ".old")
+    if os.path.isdir(held) and not os.path.islink(held):
+        shutil.rmtree(held, ignore_errors=True)
+    _over()
+
+
+def unfinished():
+    """What UNDER_WAY says of a restore that was stopped before it finished ({} when it can't be read), or None. One
+    that had only its last tidying left is tidied; one whose folder is gone, with a database in place (put back whole,
+    or by hand as a failed restore says), is over."""
+    state = _under_way()
+    if not state:
+        return state
+    if state.get("done"):
+        _finished(state)
+        return None
+    if not os.path.isdir(os.path.join(config.DATA_DIR, state["aside"])) and (
+            "sanguity.db" not in state["existed"] or os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db"))):
+        _over()
+        return None
+    return state
+
+
+def todays_database():
+    """Whether there is a database here a restore would replace: with one stopped part-way, whether it began with one."""
+    state = _under_way()
+    if state and not state.get("done"):
+        return "sanguity.db" in state["existed"] and any(os.path.isfile(os.path.join(config.DATA_DIR, d, "sanguity.db"))
+                                                          for d in (state["aside"], ""))
+    return os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db"))
+
+
+NO_COMPOSE = "On Unraid or TrueNAS: stop the app, then run it as Backup and restore in the README shows."
+HOW_TO_RUN = "With Docker Compose: docker compose run --rm --no-deps app python -m server.manage restore ... " + NO_COMPOSE
+
+
+def unfinished_words(state):
+    """What happened to a restore stopped before it finished, and how to finish it or go back."""
+    path = os.path.join(config.DATA_DIR, UNDER_WAY)
+    if not state:
+        return (f"{path} says a restore was under way here, but it can't be read, so nothing starts on this data. If "
+                "Sanguity has worked since that restore, today's data is in the data folder: delete only that file. If the restore "
+                "was cut off, with the app stopped, first move out of the data folder "
+                f"({config.DATA_DIR}), to a folder of their own, only those of sanguity.db*, profiles, build and languages that are "
+                "in the newest before-restore folder there too (delete nothing), move back what is in that folder, then delete "
+                "that file.")
+    aside = os.path.join(config.DATA_DIR, state["aside"])
+    said = f"A restore of {state.get('backup') or 'a backup'} is under way here, or was stopped before it finished"
+    if not os.path.isdir(aside):
+        return (f"{said}, and {aside}, where it moved the data that was here, isn't there any more. Nothing starts on what is "
+                "left. Put that folder back if you have it, or restore a backup: python -m server.manage restore ARCHIVE. " + HOW_TO_RUN)
+    was = (f"The data from before it is kept in {aside}, and nothing deletes it" if state["existed"] else
+           "There was no data here before it")
+    return (f"{said}, so the data folder may hold only part of the data, and nothing starts on it. {was}. If that restore "
+            "still runs, wait for it. Otherwise, with the app stopped, either run the restore again (it first puts back what "
+            "was here, then restores), or go back to how it was before: python -m server.manage restore --put-back. "
+            + HOW_TO_RUN)
+
+
+def refuse_unfinished():
+    """At start-up, and before a command that reads or writes the data: SystemExit in words while a restore isn't
+    finished. A start would find no database and begin as a new install, or go on with part of the data."""
+    state = unfinished()
+    if state is not None:
+        raise SystemExit(unfinished_words(state))
+
+
+def _gone(p):
+    if os.path.isdir(p) and not os.path.islink(p):
+        shutil.rmtree(p)
+    elif os.path.lexists(p):
+        os.remove(p)
+
+
+def _bare(p):
+    """Whether p is a folder with no file anywhere in it. OSError when that can't be seen."""
+    def told(e):
+        raise e
+    return (os.path.isdir(p) and not os.path.islink(p)
+            and not any(files or any(os.path.islink(os.path.join(top, d)) for d in dirs) for top, dirs, files in os.walk(p, onerror=told)))
+
+
+def put_back(state):
+    """A restore stopped before it finished (state: unfinished()) undone: what it wrote goes, and what it moved aside is
+    moved back, a name at a time, so a stop in here too is taken up again. Raises BackupError, saying where everything
+    is, when it can't be."""
+    if not state or not os.path.isdir(os.path.join(config.DATA_DIR, state["aside"])):
+        raise BackupError(unfinished_words(state))
+    aside = os.path.join(config.DATA_DIR, state["aside"])
+    both = lambda n: (os.path.join(config.DATA_DIR, n), os.path.join(aside, n))
+    # A name in both places though its move aside wasn't noted, or it was being moved back. A move that can't rename copies,
+    # then deletes: stopped between the two, neither is known to be whole. Only a live one with no file in it (setup makes
+    # an empty build/ again) can go: the one aside is whole then, whichever way it got there.
+    try:
+        split = [n for n in state["existed"] if (n not in state["moved"] or n == state.get("putting"))
+                 and all(map(os.path.lexists, both(n))) and not _bare(both(n)[0])]
+    except OSError as e:
+        raise BackupError(_unwritable(e)) from None
+    if split:
+        raise BackupError(f"The restore was stopped while {', '.join(split)} was being moved, so part of it may be in "
+                          f"{config.DATA_DIR} and part in {aside}. Neither was touched. Compare the two, keep the whole one in "
+                          f"the data folder, remove the other from {aside}, then run this again.")
+    try:
+        for n in REPLACES:
+            live, kept = both(n)
+            if n not in state["existed"]:
+                _gone(live)   # the restore's
+            elif os.path.lexists(kept):
+                _gone(live)
+                _note(state, putting=n)
+                shutil.move(kept, live)
+        # the receiver's data this restore staged goes, and an earlier restore's it hasn't taken yet is there again
+        stage = os.path.join(os.path.dirname(config.WATCH_KEYS), WATCH_STAGE)
+        if state.get("staged") and not os.path.lexists(stage + ".part"):
+            _gone(stage)
+        _gone(stage + ".part")
+        left = state.get("watch")
+        if isinstance(left, str) and left.startswith(WATCH_LEFT) and REPLACED.fullmatch(left):
+            _gone(os.path.join(config.DATA_DIR, left))
+        if os.path.isdir(stage + ".old") and not os.path.islink(stage + ".old"):
+            _put_earlier_back(stage + ".old")
+        for p in (os.path.join(aside, ".restoring.db"), *glob.glob(os.path.join(glob.escape(aside), ".checking-*.tmp"))):
+            _gone(p)
+        if hasattr(os, "sync"):
+            os.sync()
+    except OSError as e:
+        raise BackupError(f"The data from before the restore couldn't all be put back ({e.strerror or type(e).__name__}). What "
+                          f"isn't back is still in {aside}, and nothing deletes it. Put right what the error says (free some "
+                          "space if the disk is full), then run this again.") from e
+    with contextlib.suppress(OSError):
+        os.rmdir(aside)   # empty now
+    _over()
+
+
+def put_back_unfinished():
+    """restore --put-back: today's data back as it was before a restore that was stopped. Returns False with none."""
+    if _app_is_running():
+        raise BackupError(RUNNING)
+    state = unfinished()
+    if state is None:
+        return False
+    with app_running_lock():
+        put_back(state)
+    return True
+
+
+RUNNING = ("The app is running, or another restore is. Stop it first (docker compose stop app, or stop the app in TrueNAS), "
+           "then restore with: docker compose run --rm --no-deps app python -m server.manage restore ... " + NO_COMPOSE)
 REPLACES = ("sanguity.db", "sanguity.db-wal", "sanguity.db-shm", *CONTENTS)   # what a restore moves aside, by name
 
 
-def _put_back(aside, moved, existed, moving, step, e):
+def _put_back(aside, moved, existed, moving, step, e, state):
     """(#1055) A restore failed between moving today's files aside and putting the backup's database in place: remove
     what it wrote in their place, move today's back, and say what happened and where today's files are. Only what the
     restore wrote is removed: a name today's data still has there (not moved aside yet) is today's and stays. One being
     moved as it failed (`moving`) may be in both places (a move to another disk copies, then deletes): neither is
-    touched, and the message says where each is."""
+    touched, and the message says where each is. state (UNDER_WAY) goes once all is back, and stays while it isn't."""
     why = f"{type(e).__name__}: {e.strerror}" if isinstance(e, OSError) and e.strerror else type(e).__name__
     split = moving and os.path.lexists(os.path.join(aside, moving)) and os.path.lexists(os.path.join(config.DATA_DIR, moving))
     try:
@@ -1205,6 +1717,8 @@ def _put_back(aside, moved, existed, moving, step, e):
             elif os.path.lexists(p):
                 os.remove(p)
         for n in moved:
+            with contextlib.suppress(OSError):   # (a full disk: going back matters more than saying how far it is)
+                _note(state, putting=n)
             shutil.move(os.path.join(aside, n), os.path.join(config.DATA_DIR, n))
         if moving and not split and os.path.lexists(os.path.join(aside, moving)):   # moved whole after all
             shutil.move(os.path.join(aside, moving), os.path.join(config.DATA_DIR, moving))
@@ -1220,6 +1734,8 @@ def _put_back(aside, moved, existed, moving, step, e):
     with contextlib.suppress(OSError):
         os.remove(os.path.join(aside, ".restoring.db"))
     if split:   # today's `moving` may be part in each place: nothing of it removed, and the person told where
+        with contextlib.suppress(OSError):   # (the rest is back)
+            _over()
         log.error("restore: today's %s was being moved to %s when it failed; both copies kept", moving, aside)
         return (f"The restore failed while {step} ({why}). Today's data was put back, except {moving}, which was being "
                 f"moved aside to {aside} when it failed: part of it may be in each place, and neither was removed. Before "
@@ -1227,6 +1743,8 @@ def _put_back(aside, moved, existed, moving, step, e):
                 "keep the whole one in the data folder, then delete the folder.")
     with contextlib.suppress(OSError):
         os.rmdir(aside)   # empty now
+    with contextlib.suppress(OSError):
+        _over()
     return (f"The restore failed while {step} ({why}). Nothing was changed: today's data, moved aside to {aside}, was "
             "put back where it was. Free some space if the disk is full, then restore again.")
 
@@ -1238,24 +1756,142 @@ def _unwritable(e):
             "... does), or give that user the folder, then restore again.")
 
 
-def restore(archive):
+NOT_FOR_ROLLBACK = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore "
+                    "it: restore it without --rollback.")
+NOT_UNDER_WAY_TODAY = ("Today's database doesn't have the update this backup was made for under way, nor as its newest "
+                       "update, stuck (it ended, or isn't there, or names another backup), so --rollback won't restore it: "
+                       "restore it without --rollback, which keeps today's accounts and access.")
+NO_DATABASE_TODAY = ("Today's database here can't be read as this install's (it's missing, damaged, empty or another "
+                     "install's), so --rollback can't tell whether the update this backup was made for is under way, and "
+                     "won't restore it: restore it without --rollback, which puts all of this backup in place, its "
+                     "accounts and access too, as disaster recovery does.")
+
+
+def _rollback_run(path, name, live):
+    """(#1598) restore --rollback's guard: the run whose backup this is, still open in the backup's own database
+    (updater.named wrote it there before the copy) and (review I2) in today's database at live (only read), naming the
+    same backup; else BackupError: it isn't a general restore without the merge. The backup's own database names its
+    run open in every backup an update made, so only today's says the update is still under way. (Updater 4, C1)
+    Today's may also have it ended stuck, as its newest run: the way back by hand a stuck run's words give, after an
+    app started on the new version read stuck and ended the run (today's data still moved aside, today's activity
+    carried). Today's is judged as
+    a restore without --rollback judges it (_judge_today): one that's none, damaged, empty or another install's says
+    nothing, and is refused with words naming that restore as disaster recovery (NO_DATABASE_TODAY); this install's,
+    without the run under way, with words naming it as keeping today's accounts and access (NOT_UNDER_WAY_TODAY)."""
+    from .updater import OPEN
+    states = ", ".join("?" * len(OPEN))
+    con = sqlite3.connect(path)
+    try:
+        r = con.execute(f"SELECT run FROM update_runs WHERE backup=? AND state IN ({states})", (name, *OPEN)).fetchone()
+    except sqlite3.Error:
+        r = None
+    finally:
+        con.close()
+    if not r:
+        raise BackupError(NOT_FOR_ROLLBACK)
+    # (re-review N3) judged as a restore without --rollback judges it (_judge_today), so the words say what that does
+    con = sqlite3.connect(path, isolation_level=None)
+    try:
+        why, _, _ = _judge_today(con, live if os.path.isfile(live) else None)
+        if why is not None:
+            raise BackupError(NO_DATABASE_TODAY)
+        try:
+            today = con.execute(f"SELECT 1 FROM now.update_runs WHERE run=? AND backup=? AND (state IN ({states}) OR "
+                                "(state='stuck' AND id=(SELECT MAX(id) FROM now.update_runs)))",
+                                (r[0], name, *OPEN)).fetchone()
+        except sqlite3.Error:   # (this install's, readable, without the table: the update isn't under way there)
+            today = None
+        with contextlib.suppress(sqlite3.Error):
+            con.execute("DETACH DATABASE now")
+    finally:
+        con.close()
+    if not today:
+        raise BackupError(NOT_UNDER_WAY_TODAY)
+    return r[0]
+
+
+def _carry_activity(path, live):
+    """(#1598) restore --rollback: today's activity entries since the backup's last one (views and exports during the
+    freeze, share links opened, what the newer version logged before it was rolled back) into the backup's database at
+    path, as a restore that keeps today's access keeps them (#1522): an account's and the backup's profiles' only, the
+    actor's account where it's one of the backup's, else none (the entry keeps the name). Best-effort: 0 when today's
+    database can't be read; returns how many."""
+    if not live or not os.path.isfile(live):
+        return 0
+    con = sqlite3.connect(path, isolation_level=None)
+    try:
+        con.execute("ATTACH DATABASE ? AS now", (live,))   # (only read: it's moved aside next)
+        have = set(_columns(con, "now", "activity"))
+        cols = [c for c in _columns(con, "main", "activity") if c in have]
+        if "id" not in cols:
+            return 0
+        picks = ", ".join("CASE WHEN actor_id IN (SELECT id FROM main.users) THEN actor_id END" if c == "actor_id"
+                          else f'"{c}"' for c in cols)
+        names = ", ".join(f'"{c}"' for c in cols)
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            n = con.execute(f"INSERT INTO main.activity({names}) SELECT {picks} FROM now.activity "
+                            "WHERE id > (SELECT IFNULL(MAX(id), 0) FROM main.activity) "
+                            "AND (profile_id IS NULL OR profile_id IN (SELECT id FROM main.profiles)) ORDER BY id").rowcount
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        return max(n, 0)
+    except sqlite3.Error:
+        log.warning("restore --rollback: today's activity couldn't be kept")
+        return 0
+    finally:
+        con.close()
+
+
+def restore(archive, rollback=False, unsealed=False):
     """Replace DATA_DIR's records (its database, profiles and build) with the archive's, keeping today's access (#917:
     _ready), and hand the receiver its data (#227). The backup's database is made ready first, in the folder what it
     replaces is moved to, so a failure there replaces nothing. Returns (manifest, where the old data went: None when
     there was none, a disaster recovery, and no folder is left, #1104);
     manifest["access"] is what _ready says; manifest["watch_restored"] is {"folder", "staged"} when the backup has the
-    receiver's data (staged: in the receiver's keys/restore/, which it moves in when it next starts)."""
+    receiver's data (staged: in the receiver's keys/restore/, which it moves in when it next starts).
+
+    rollback (#1598, restore --rollback): the backup a one-click update made just before it, put back as it was: only
+    one whose own database names it as the backup of a run that today's database still has under way (_rollback_run,
+    read before anything is moved), else BackupError. All of it is the backup's, as in disaster recovery (today's database, from the newer version, isn't
+    merged from: the freeze kept anything from changing since the backup), but today's activity entries since
+    (_carry_activity: manifest["access"]["carried"]); today's data moved aside as always; manifest["rollback"]: the run.
+
+    The manifest's seal (seal_state) is checked first: a changed backup is refused. One with no seal is refused with
+    Unsealed unless unsealed is True (the typed yes, or --unsealed), and a rollback takes none at all: the update's own
+    backup is made by a version that seals. manifest["unsealed"] says it had none."""
     try:
         running = _app_is_running()   # (opens app.lock in DATA_DIR to write)
     except OSError as e:
         raise BackupError(_unwritable(e)) from None
     if running:
-        raise BackupError("The app is running. Stop it first (docker compose stop app, or stop the app in TrueNAS), "
-                          "then restore with: docker compose run --rm --no-deps app python -m server.manage restore ...")
+        raise BackupError(RUNNING)
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(app_running_lock())   # (a second restore meanwhile is refused: it would take this one for stopped)
+        except OSError as e:
+            raise BackupError(_unwritable(e)) from None
+        return _restore(archive, rollback, unsealed)
+
+
+def _restore(archive, rollback, unsealed):
     manifest = verify(archive)
     if manifest.get("schema", 0) > len(dbm.SCHEMA):
         raise BackupError("This backup was made by a newer version of Sanguity. Update first, then restore.")
+    manifest["unsealed"] = not seal_state(manifest)
+    if manifest["unsealed"] and rollback:
+        raise Unsealed(unsealed_words(manifest) + " Going back from an update takes only a sealed backup. If you made this one "
+                       "yourself and kept it safe, restore it by hand instead (restore NAME, without --rollback).")
+    if manifest["unsealed"] and not unsealed:
+        raise Unsealed(unsealed_words(manifest) + " Restore it only if you made it yourself and kept it safe.")
     _check_key(archive)
+    if (state := unfinished()) is not None:   # an earlier restore, stopped: today's data back first, then this one
+        if state and not os.path.isdir(os.path.join(config.DATA_DIR, state["aside"])):
+            _over()   # (nothing to put back: that folder was removed)
+        else:
+            put_back(state)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     aside = os.path.join(config.DATA_DIR, f"before-restore-{stamp}")
     while os.path.lexists(aside):   # a second restore in the same second (REPLACED's -1)
@@ -1268,29 +1904,52 @@ def restore(archive):
     earlier = watch = None
     # (#1055) for the guarded step below; (#1089) set here, so nothing runs between the two guards
     moved, step, moving = [], "moving today's data aside", None
+    state = None   # what UNDER_WAY says, from before the first move
     try:   # the backup's database, brought up to date and given today's access, before anything is replaced
         with tarfile.open(archive, "r:gz") as tar:
-            _extract(tar, tar.getmember("sanguity.db"), ready)
+            _extract_checked(tar, tar.getmember("sanguity.db"), ready, manifest)
         con = sqlite3.connect(ready, isolation_level=None)
         try:
+            have = con.execute("PRAGMA user_version").fetchone()[0]
+            if have != manifest["schema"] and have <= len(dbm.SCHEMA):   # (a newer one is refused as such, below)
+                raise BackupError("The backup's database isn't the version its manifest says: nothing was changed. Don't restore "
+                                  "it; restore another backup.")
             dbm.upgrade(con)   # an older backup's schema
+        except sqlite3.DatabaseError as e:
+            if e.sqlite_errorcode in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+                raise BackupError("The backup's database can't be read: nothing was changed. Don't restore it; restore another "
+                                  "backup.") from None
+            raise
         except SystemExit as e:   # one a newer Sanguity migrated: refused in words, without stopping the app running this
             raise BackupError(str(e.code)) from None
+        else:
+            _refuse_foreign(con, len(dbm.SCHEMA))
+            _refuse_misnamed(con)
         finally:
             con.close()
-        manifest["access"] = _ready(ready, live if os.path.isfile(live) else None)
+        run = _rollback_run(ready, os.path.basename(archive), live) if rollback else None   # (#1598) before anything is moved
+        manifest["access"] = _ready(ready, None if rollback else (live if os.path.isfile(live) else None))
+        if rollback:
+            manifest["access"]["carried"] = _carry_activity(ready, live)
         # the receiver's data, once the restore will go ahead (#958): a restore that fails before leaves none of it
-        others = _other_slots(live if os.path.isfile(live) else None, manifest["access"].get("other"))
+        others = _other_slots(None if rollback else (live if os.path.isfile(live) else None), manifest["access"].get("other"))
         earlier = _hold_earlier_stage()
         if earlier:   # (#1189) the slots an earlier restore asked the receiver to set aside, not taken yet: still asked
             others = _slot_order(set(others) | set(_earlier_aside(earlier)))
         watch, staged = _stage_watch(archive, manifest, stamp, aside=others)
         existed = [n for n in REPLACES if os.path.lexists(os.path.join(config.DATA_DIR, n))]   # today's, as the move starts
-    except BaseException:
+        state = {"backup": os.path.basename(archive), "aside": os.path.basename(aside), "existed": existed, "moved": []}
+        _note(state, watch=os.path.basename(watch) if watch and not staged else None)   # before the first move
+    except BaseException as e:
         if watch:   # (#1089) the receiver's data staged for this restore, as below
             shutil.rmtree(watch, ignore_errors=True)
         shutil.rmtree(aside, ignore_errors=True)
         _put_earlier_back(earlier)
+        if state:
+            _over()
+        if isinstance(e, OSError) or getattr(e, "sqlite_errorcode", 0) & 0xff in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
+            raise BackupError(f"The restore couldn't be started ({getattr(e, 'strerror', None) or e}): nothing was changed. Free "
+                              "some space if the disk is full, then restore again.") from e
         raise
     # (#1055) today's files moved aside, the backup's extracted and its database put in place: one guarded step. On any
     # failure (the disk filling while profiles/ is extracted, say) what was extracted goes and today's files are put back
@@ -1299,6 +1958,7 @@ def restore(archive):
             moving = n
             shutil.move(os.path.join(config.DATA_DIR, n), os.path.join(aside, n))
             moved.append(n)
+            _note(state, moved=moved)
         moving = None
         step = "writing the backup's files"
         times = manifest.get("times") or {}   # (#1104) the build's files' own times; none in a backup made before
@@ -1308,7 +1968,7 @@ def restore(archive):
                     continue
                 step = f"writing the backup's {m.name.split('/')[0]}/"
                 target = os.path.join(config.DATA_DIR, *m.name.split("/"))
-                _extract(tar, m, target)
+                _extract_checked(tar, m, target, manifest)
                 if isinstance(times.get(m.name), int):
                     os.utime(target, ns=(times[m.name], times[m.name]))
         step = "putting the backup's database in place"
@@ -1317,29 +1977,16 @@ def restore(archive):
         if watch:   # the receiver's data staged for this restore (#958): none of it is left for a restore that didn't happen
             shutil.rmtree(watch, ignore_errors=True)
         _put_earlier_back(earlier)   # (#1189) an earlier restore's, still for the receiver
-        said = _put_back(aside, moved, existed, moving, step, e)
+        said = _put_back(aside, moved, existed, moving, step, e, state)
         if not isinstance(e, Exception):   # stopped (Ctrl-C): put back, and stopped as asked
             raise
         raise BackupError(said) from e
-    for pid, cid in manifest["access"].pop("stores", ()):   # a disconnected source's store of what it read (#917)
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(os.path.join(config.DATA_DIR, "profiles", str(int(pid)), "connections", str(int(cid))))
-    # (#1177) the server's own files are today's (never moved aside), unless there was no database here: then the
-    # backup's, where there are none
-    manifest["server"] = _put_server_files(archive) if manifest["access"].get("why") == "none" else None
-    dbm.init()
-    if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
-        from . import cycle_tracking
-        db = dbm.connect()
-        try:
-            cycle_tracking.restored(db)
-        finally:
-            db.close()
-    if earlier:   # replaced by this one
-        shutil.rmtree(earlier, ignore_errors=True)
-    if staged:   # complete: the receiver takes it when it next starts
-        os.replace(watch, watch[:-len(".part")])
-        watch = watch[:-len(".part")]
+    try:
+        watch = _finish(archive, manifest, state, watch, staged)
+    except (OSError, sqlite3.Error) as e:
+        why = getattr(e, "strerror", None) or getattr(e, "sqlite_errorname", None) or type(e).__name__
+        raise BackupError(f"The backup's data was put in place, but the restore couldn't be finished ({why}). "
+                          + unfinished_words(state)) from e
     if watch:
         manifest["watch_restored"] = {"folder": watch, "staged": staged}
     if others and not any(n.startswith(WATCH + "/") for n in manifest.get("files") or {}):   # (#1189) slots only
@@ -1353,10 +2000,37 @@ def restore(archive):
     db = dbm.connect()
     try:
         activity.log(db, "backup.restore", actor=activity.COMMAND_LINE,
-                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"]})
+                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"],
+                             **({"rollback": run} if run else {})})
     finally:
         db.close()
+    manifest["rollback"] = run
     return manifest, aside
+
+
+def _finish(archive, manifest, state, watch, staged):
+    """What is left of a restore once the backup's database is in place, up to handing the receiver its data, and the end
+    of UNDER_WAY. Returns the folder of the receiver's data."""
+    for pid, cid in manifest["access"].pop("stores", ()):   # a disconnected source's store of what it read (#917)
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(config.DATA_DIR, "profiles", str(int(pid)), "connections", str(int(cid))))
+    # (#1177) the server's own files are today's (never moved aside), unless there was no database here: then the
+    # backup's, where there are none
+    manifest["server"] = _put_server_files(archive, manifest) if manifest["access"].get("why") == "none" else None
+    dbm.init()
+    if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
+        from . import cycle_tracking
+        db = dbm.connect()
+        try:
+            cycle_tracking.restored(db)
+        finally:
+            db.close()
+    if staged:   # complete: the receiver takes it when it next starts
+        _note(state, staged=True)
+        os.replace(watch, watch[:-len(".part")])
+        watch = watch[:-len(".part")]
+    _finished(state)   # (an earlier restore's, replaced by this one, goes)
+    return watch
 
 
 # ---------------------------------------------------------------- what a restore replaced (#595) or left (#603)
@@ -1366,6 +2040,9 @@ def _replaced_dir(name):
     names restore() gives, only a folder of its own (never a link), only directly in DATA_DIR."""
     if not isinstance(name, str) or not REPLACED.fullmatch(name):
         return None
+    state = _under_way()
+    if state == {} or (state and not state.get("done") and name in (state["aside"], state.get("watch"))):
+        return None   # the only copy of today's data while the restore that moved it isn't finished: never listed or deleted
     path = os.path.join(config.DATA_DIR, name)
     return path if os.path.isdir(path) and not os.path.islink(path) else None
 
@@ -1447,6 +2124,12 @@ MISSING_WORDS = {"photo": ("journal photo", "journal photos"), "card": ("insuran
 
 def _plural(n, one, many):
     return f"{n} {one if n == 1 else many}"
+
+
+def missing_words(names):
+    """How many of each kind there are in {name: kind} (named_files'), in words; "" for none."""
+    kinds = list(names.values())
+    return ", ".join(_plural(kinds.count(k), *MISSING_WORDS[k]) for k in MISSING_WORDS if k in kinds)
 
 
 FRIENDLY = {"users": "accounts", "profiles": "profiles", "events": "records", "results": "lab results",
@@ -1532,12 +2215,12 @@ def check(archive, progress=None):
     """Restore a backup into a temporary folder beside it, check what came out, then delete the copy. It never
     touches DATA_DIR: the copy is made in the backups folder and its database is opened there; the live database
     is only read, to show its counts beside the backup's. Returns {"ok", "problems": [plain sentences], "created",
-    "schema", "files", "counts": {table: {"backup": rows, "expected": rows the manifest says}}, "now": {table: rows
+    "schema", "files", "no_watch" (why it has no phone and watch data: no_watch_words), "counts": {table: {"backup": rows, "expected": rows the manifest says}}, "now": {table: rows
     now}, "changed": whether any of those differs from the backup's, #1104}. progress(stage, done, total), stage
     "checksums", "restoring" or "database"."""
     say = progress or (lambda *a: None)
     out = {"ok": False, "problems": [], "created": None, "schema": None, "files": 0, "counts": {}, "now": {}, "changed": False,
-           "watch": None}
+           "watch": None, "no_watch": None, "notes": [], "unsealed": False}
 
     def bad(why):
         out["problems"].append(why)
@@ -1547,7 +2230,17 @@ def check(archive, progress=None):
         manifest = verify(archive, lambda d, t: say("checksums", d, t))
     except BackupError as e:
         return bad(str(e))
-    out.update(created=manifest.get("created"), schema=manifest.get("schema"), files=len(manifest["files"]))
+    out.update(no_watch=manifest.get("no_watch"), created=manifest.get("created"), schema=manifest.get("schema"), files=len(manifest["files"]))
+    try:
+        out["unsealed"] = not seal_state(manifest)
+    except BackupError as e:
+        return bad(str(e))
+    no_seal = None
+    if out["unsealed"]:
+        if (manifest.get("schema") or 0) > SEALED_AFTER:   # (a version that seals made it: none of its backups lacks one)
+            no_seal = UNSEALED_NOW + " Make a new backup."
+        else:
+            out["notes"].append(UNSEALED + " Everything else in it checks out only as far as its own checksums go.")
     if (manifest.get("schema") or 0) > len(dbm.SCHEMA):
         return bad("This backup was made by a newer version of Sanguity: this version can't restore it.")
     work = tempfile.mkdtemp(prefix=CHECKING, dir=os.path.dirname(os.path.abspath(archive)))
@@ -1567,6 +2260,8 @@ def check(archive, progress=None):
                 if h.hexdigest() != manifest["files"].get(m.name):
                     bad(f"{m.name} came out of the backup different from its checksum.")
         if out["problems"]:
+            if no_seal:
+                bad(no_seal)
             return out
         # 3. this install's key opens it: every encrypted file's key is in the key file, one file opens, and so
         # does the database's pepper (passwords are checked with it)
@@ -1600,6 +2295,12 @@ def check(archive, progress=None):
                     return bad(f"The backup's database is damaged ({ok}).")
                 if con.execute("PRAGMA user_version").fetchone()[0] != manifest.get("schema"):
                     return bad("The backup's database isn't the version its manifest says.")
+                extra = foreign_objects(con, manifest.get("schema") or 0)
+                if extra:
+                    return bad("The backup's database has something Sanguity never makes in it (" + ", ".join(extra[:5])
+                               + "): it was changed after it was made.")
+                if wrong := misnamed(con):
+                    return bad(MISNAMED.format(", ".join(wrong)))
                 got = _tables(con)
                 named = named_files(con)   # (#592)
                 pepper = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone() if "meta" in got else None
@@ -1628,17 +2329,15 @@ def check(archive, progress=None):
                         f"{expected.get(t, 0)} when the backup was made.")
         # 5. every file a row names is in it (#592): a journal photo, an upload's file, a document
         present = {os.path.relpath(os.path.join(root, n), work).replace(os.sep, "/") for root, _, names in os.walk(work) for n in names}
-        lost = {}
-        for n, kind in named.items():
-            if n not in present:
-                lost[kind] = lost.get(kind, 0) + 1
+        lost = missing_words({n: kind for n, kind in named.items() if n not in present})
         if lost:
-            bad("The backup's database names files that aren't in it: " +
-                ", ".join(_plural(lost[k], *MISSING_WORDS[k]) for k in MISSING_WORDS if k in lost) +
+            bad("The backup's database names files that aren't in it: " + lost +
                 ". They were missing when the backup was made: restored, the records they belong to would be without them.")
         _check_watch(work, manifest, out, bad)   # 6. the receiver's data (#227)
         out["now"] = _live_counts()
         out["changed"] = any(t in out["now"] and out["now"][t] != c["backup"] for t, c in out["counts"].items())   # (#1104)
+        if no_seal:
+            bad(no_seal)
         out["ok"] = not out["problems"]
         say("database", 1, 1)
         return out

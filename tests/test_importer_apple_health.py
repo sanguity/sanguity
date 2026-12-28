@@ -389,6 +389,7 @@ class Edges(Tmp):
         self.assertEqual(out["data"]["watch"]["metrics"], [])
         self.assertTrue(any("'slug'" in w for w in out["warnings"]), out["warnings"])
         self.assertTrue(any("none of the data" in w for w in out["warnings"]), out["warnings"])
+        self.assertTrue(any("the Body and activity tab shows" in w for w in out["warnings"]), "the tab by its name")
 
     def test_steps_over_several_days(self):
         files = self.write(HEAD + self.rec("HKQuantityTypeIdentifierStepCount", "count", 4800,
@@ -439,6 +440,13 @@ class Edges(Tmp):
         self.assertEqual((pts(w, "hr_avg"), pts(w, "hr_max")), ({"2024-01-01": 70}, {"2024-01-01": 70}))
         self.assertEqual(pts(w, "weight"), {})
         self.assertEqual([(x["minutes"], x.get("hr")) for x in w["exercise"]], [(30, {"max": 150.0})])   # its start and end
+
+    def test_a_temperature_too_large_once_in_celsius_is_left_out_with_a_warning(self):
+        t = "HKQuantityTypeIdentifierBodyTemperature"
+        out = ah.parse(self.write(HEAD + self.rec(t, "degF", "1e308", "2024-01-01 01:00:00 +0000")
+                                  + self.rec(t, "degF", "98.6", "2024-01-01 02:00:00 +0000") + "</HealthData>"))
+        self.assertEqual(pts(out["data"]["watch"], "body_temp"), {"2024-01-01": 37})
+        self.assertIn("Left out 1 number too large to keep or not a number at all (such as Infinity or NaN).", out["warnings"])
 
 
     def test_a_date_at_the_calendars_edge_is_a_date_it_couldnt_read(self):

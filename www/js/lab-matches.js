@@ -12,13 +12,13 @@
    panel's Same test as… (lab-panel.js). Plain script; all files share one scope. */
 "use strict";
 const LM_KEEP = "";   // the picker's Keep as its own test: no test has an empty name
-const lmUnit = u => u ? ` (${unitSaid(u)})` : "";   // as people write it (util.js, #1103)
+const lmUnit = u => u ? ` (${unitSaid(u)})` : "";   // as people write it (util-app.js, #1103)
 const lmPlural = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 async function lmCall(path, method = "GET", body) {
   const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+  if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : noAnswer(r)), {status: r.status});
   return j;
 }
 /* the picker: o.title; o.name, the test as charted now (null: picked here too, Add); o.tests [{name, unit}] the
@@ -74,7 +74,12 @@ async function drawLabMatches(p, focus) {
   LM_P = p;
   const card = $("#labmatches"), body = $("#labmatchesBody"), msg = $("#labmatchesMsg");
   card.hidden = false;
-  $("#lmImport").href = `import.html?profile=${p.id}`;
+  const imp = $("#lmImport");
+  if (imp) {
+    imp.href = `import.html?profile=${p.id}`;
+    const sentence = imp.closest("p");
+    if (sentence) sentence.hidden = sgDemo();   // (demo mode) import.html isn't served there
+  }
   let d;
   try { d = await lmCall(`profiles/${p.id}/labmaps`); }
   catch (e) { body.replaceChildren(); sayIn(msg, e.message, true); return; }
@@ -215,7 +220,8 @@ async function drawLabMatches(p, focus) {
 /* ---- Labs: a lab's panel's Same test as… (lab-panel.js), the same picker, the records put in place after */
 async function lmSameAs(s) {
   const seen = new Set(), tests = [];
-  for (const x of SERIES) if (!x.watch && x.name !== s.name && !seen.has(x.name)) { seen.add(x.name); tests.push({name: x.name, unit: x.unit}); }
+  // (#1648) never a chart named for its unit (unitAsk): its name isn't one a match can take; Waiting for you asks about it
+  for (const x of SERIES) if (!x.watch && !x.unitAsk && x.name !== s.name && !seen.has(x.name)) { seen.add(x.name); tests.push({name: x.name, unit: x.unit}); }
   tests.sort((a, b) => a.name.localeCompare(b.name));
   const n = SERIES.filter(x => x.name === s.name).reduce((k, x) => k + x.pts.length, 0);
   const got = await lmPick({title: `Same test as…`, name: s.name, tests, results: n, shown: nice});

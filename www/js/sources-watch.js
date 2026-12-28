@@ -12,14 +12,14 @@
    again"; before the first upload, or while waiting for one with a new secret, the steps stay open. The group's state
    in a sentence under its title (watchFound, for sidebar.js o.found: "The phone sent readings just now; 30 days with
    data in the last 30"). */
-"use strict";   // $, el, api, ask, sayIn, announce, icon, aboutWords, copyBtn come from util.js; qrShow from qr.js; fmtWhen, fmtD, isoDay from dates.js
+"use strict";   // $, el, api, ask, sayIn, announce, icon, aboutWords come from util.js, copyBtn from util-app.js; qrShow from qr.js; fmtWhen, fmtD, isoDay from dates.js
 const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's calendar counts in it, #1309)
 (() => {
   async function call(path, method = "GET", body, opts = {}) {
     const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body), ...opts});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   let ME = null, PID = null, ST = null, SECRET = null, DAYS = null, gen = 0, timer = 0;
@@ -139,7 +139,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   document.addEventListener("sources:group", e => { if (e.detail === "phone") poll(true); });
 
   /* ---- a value to give the phone app: its name, the value, and for what (the upload address...) the app's one Copy
-     (util.js copyBtn, #495), named for it */
+     (util-app.js copyBtn, #495), named for it */
   function value(name, text, {what, copy = !!what, cls = "w-addr", id} = {}) {
     const code = el("code", {class: cls, id, text});
     return el("div", {class: "copy-val"}, el("span", {class: "copy-val-name", text: name}),
@@ -271,9 +271,11 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         "Each profile has its own secret, so each person's phone uploads to their own profile. Readings are split into days in the phone's own time zone."),
       el("p", {class: "w-live", id: "watchLive"}),
       got ? picture() : null,
-      st.ready ? null : el("p", {class: "msg bad"}, "The watch receiver isn't ready for this profile's own secret yet: ",
-        ...(admin ? ["it needs a folder for the receiver's secrets on the server (", ...guide(")."), ""] : ["ask your admin to finish setting it up."]),
-        " Uploads with a secret made here won't be taken until then."),
+      /* (#1686) the receiver not ready (the server says only ready: false; the words are the page's): an admin reads
+         what's missing and where it's explained; anyone else, who can fix it, with nothing about the server */
+      st.ready ? null : el("p", {class: "msg bad"}, ...(admin ? ["The watch receiver isn't ready yet: it needs a folder for its secrets on the server (",
+        ...guide(")."), " Until then, uploads with a secret made here aren't taken."]
+        : ["Whoever set up Sanguity needs to finish phone setup before a phone can send readings here."])),
       el("details", {class: "more w-setup", id: "watchSetup", open: got ? null : ""},
         el("summary", {text: got ? "Set up again" : "Setting it up"}),
         el("div", {class: "w-pick"}, el("span", {id: "watchOsLbl", text: "Set up on"}), pick),

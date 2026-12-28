@@ -1,6 +1,6 @@
 /* Sanguity · Labs' event track (#294): what happened in the period, drawn once over the charts, not again in each.
    Milestones (Settings) as flags with their names, procedures and imaging (while "Procedures & imaging" is on) by their
-   kind's shape (util.js KIND_SHAPE, #301), their names in up to three rows with leader lines and "+N" for the rest
+   kind's shape (util-app.js KIND_SHAPE, #301), their names in up to three rows with leader lines and "+N" for the rest
    (chartkit.js ckFlagRows); under them the rows ticked under "Show on charts" (CHART_LAYERS: medications as spans,
    doses, the journal, mood, cycle tracking). It stays under the top bar while the charts scroll, where it isn't too tall for
    the window; each chart keeps a dashed line at each milestone, the first naming them too (trends.js drawChart, #1299).

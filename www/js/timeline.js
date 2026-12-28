@@ -22,7 +22,7 @@ function tlLaneEvents() {
   const by = new Map();
   for (const e of EV) {
     const c = CAT_OF[e.k];
-    if (!c || e.hidden || !state.cats.has(c.k) || !inRange(e) || !matchQ(e)) continue;
+    if (!c || e.hidden || !state.cats.has(c.k) || !inRange(e) || !matchQ(e) || !matchTags(e)) continue;
     if (!by.has(c)) by.set(c, []);
     by.get(c).push(e);
   }
@@ -30,7 +30,7 @@ function tlLaneEvents() {
   return by;
 }
 const tlStepsIn = () => STEPS.filter(([ts]) => ts + DAY >= state.from && ts <= state.to);
-const tlName = (c, narrow) => narrow ? c.label.replace(" & studies", "").replace(" & docs", "") : c.label;
+const tlName = (c, narrow) => narrow ? c.label.replace(" & studies", "").replace(" & docs", "").replace(" and chart notes", "") : c.label;
 /* a notification, a ring beside the recordings' dots (#182) */
 const tlHollow = e => e.k === "appt_msg" || e.k === "auto_msg" || e.k === "rhythm";
 /* marks within 6 px of a group's first, and drawn alike (a notification's ring isn't merged into a recording's dot):
@@ -48,7 +48,7 @@ function renderTimeline(live) {   // live: a frame of a gesture, at the width it
   const w = live && tlSvg._geom ? tlSvg._geom.w : Math.max(300, tlSvg.parentElement.clientWidth - 32), narrow = w < 600, k = ckK();
   // drawn again with nothing changed but the record picked (the drawer opening or closing): the marks' selection only,
   // so nothing moves on the page behind it (#370); a gesture's frame is never the drawing to keep
-  const key = [state.from, state.to, w, k, [...state.cats].join(), state.q, DOC_GEN, EV, EV.length, MEDS, CYCLE, DOSES, STEPS, STAYS, MILESTONES];
+  const key = [state.from, state.to, w, k, [...state.cats].join(), state.q, [...state.tags].join(), DOC_GEN, EV, EV.length, MEDS, CYCLE, DOSES, STEPS, STAYS, MILESTONES];
   if (!live && tlSvg._key?.every((v, i) => v === key[i])) return tlSel();
   tlSvg._key = live ? null : key;
   const evs = tlLaneEvents(), steps = state.cats.has("watch") ? tlStepsIn() : [];
@@ -214,11 +214,23 @@ function renderTimelineTab() {
   const none = !CATS.some(hasLane), main = $("#tlMain");
   $("#tlNothing")?.remove();
   for (const c of main.children) c.hidden = none;
-  if (!none) { renderTimeline(); renderList(); tlHeadline(); return; }
+  if (!none) { tlKindsInfo(); renderTimeline(); renderList(); tlHeadline(); return; }
   const e = emptyState("Visits, lab draws, medications, stays and the rest appear here, each on its day, from the records or typed in.",
     canEdit() ? {href: `sources.html?profile=${PROFILE.id}#manual`, text: "Type records in"} : null);
   e.id = "tlNothing";
   main.append(e);
+}
+/* (#1520 slice 10) "About record kinds" ⓘ before the Timeline's kind filter chips (or in the phone Filters sheet), omitted when explanations fail */
+function tlKindsInfo() {
+  const filters = $(".tl-filters"), chips = $("#chips");
+  if (!filters || !chips) return;
+  const old = $("#tlKindsInfo");
+  const b = explainTermsButton("timeline-kinds", "About record kinds");
+  if (!b) { old?.remove(); return; }
+  if (old) { if (typeof barOrSheet === "function") barOrSheet(); return; }
+  b.id = "tlKindsInfo";
+  if (typeof PHONE !== "undefined" && PHONE.matches && typeof kindChecksHdRow !== "undefined") kindChecksHdRow.append(b);
+  else chips.before(b);
 }
 /* ---- the tab's headline, in the page header (app.js tabHead, #1292): what the period holds in one sentence, from the
    records the chart and the list show (the period, the kinds and the search: "14 visits, 9 lab draws and a hospital
@@ -244,7 +256,7 @@ function tlHeadline() {
   const labs = all.filter(e => e.k === "lab"), tests = tlTestsHit(), [res, abn, flags] = tlLabValues(labs, tests.length ? new Set(tests) : null);
   const what = tests.length && new Set(tests.map(s => nice(s.name))).size === 1 ? nice(tests[0].name) + " result" : "result";
   const its = abn === 1 ? "its" : "their", odd = flags.some(flagSaysNeither) ? ` or flagged on ${its} report` : "";   // (a ◆: flagged, neither way)
-  const out = !res ? null : abn ? `${abn.toLocaleString("en-US")} of ${tlN(res, what)} ${abn === 1 ? "is" : "are"} outside ${its} reference range${odd}.`
+  const out = !res ? null : RANGES_LOST && !abn ? rangesUnsaid(`any ${what}`) + "." : abn ? `${abn.toLocaleString("en-US")} of ${tlN(res, what)} ${abn === 1 ? "is" : "are"} outside ${its} reference range${odd}${RANGES_LOST ? RANGES_MORE : ""}.`
     : `None of the ${tlN(res, what)} ${res === 1 ? "is" : "are"} outside ${res === 1 ? "its" : "their"} reference range.`;
   const more = said.slice(3).map(([n, w]) => tlSay(n, ...w));
   tabHead(capFirst(head) + ".", ...present(out, more.length ? `${out ? " " : ""}Also ${listOf(more)}.` : null));   // ("An imaging study …": tlSay's "a" or "an" can start it)
@@ -372,7 +384,7 @@ function tlMore(n) {
   $("#tlMore")?.remove();
   while (L.at < L.days.length && L.n < n) {
     const d = L.days[L.at++], mon = d.key.slice(0, 7), z = zdate(d.ts);
-    if (mon !== L.mon) { L.mon = mon; frag.append(L.sec = el("section", {class: "tl-month"}, el("div", {class: "month", text: fmtMonth(d.ts)}))); }
+    if (mon !== L.mon) { L.mon = mon; frag.append(L.sec = el("section", {class: "tl-month"}, el("div", {class: "month", role: "heading", "aria-level": 4, text: fmtMonth(d.ts)}))); }
     const day = el("div", {class: "tl-day"}, el("span", {class: "dd", "aria-hidden": "true"}, el("b", {text: z.getDate()}), z.toLocaleDateString(undefined, {weekday: "short"})));
     for (const r of d.rows) day.append(...(Array.isArray(r) ? tlFold(r, d) : [tlRow(r)]));
     first ??= day.querySelector(".tl-row");
@@ -395,7 +407,17 @@ function tlRow(e, cls) {
   return el("div", {class: "tl-row" + (cls ? " " + cls : "") + (state.selEv === e.id ? " sel" : ""), "data-id": e.id, ...pressable(ev => openFrom(ev.currentTarget, () => openEvent(e)))},
     el("span", {class: "d vh", text: fmtD(e.ts)}), key, el("span", {class: "t", text: e.title}),
     el("span", {class: "k"}, el("span", {class: "kl", text: KIND_LABEL[e.k]}), tlAbn(e) ? el("span", {class: "st flag tl-abn", text: tlAbnSaid(e)}) : null),
-    e.sub ? el("span", {class: "s", text: e.sub}) : null);
+    e.sub ? el("span", {class: "s", text: e.sub}) : null, tlDoc(e));
+}
+/* (documents 3, #1401) a record holding a document: its tags' chips and "In the Inbox" while it's waiting there, as its
+   row on the Documents page says (documents.js docRows). Every record holding one file carries the same catalogue (the
+   first record's, doccat.annotate), so each shows the same; a tag deleted since isn't shown */
+function tlDoc(e) {
+  if (!e.doc) return null;
+  const tagOf = new Map((DATA.docTags || []).map(t => [t.id, t])), tags = docTagsOf(e).filter(t => tagOf.has(t));
+  const inbox = e.doc.filed === false;
+  return tags.length || inbox ? el("span", {class: "tl-tags"}, ...tags.map(t => docTagChip(tagOf.get(t))),
+    inbox ? el("span", {class: "doc-inbox", text: "In the Inbox"}) : null) : null;
 }
 /* a day's workouts: one row, or several folded into one that opens to each (kept open across redraws, tlOpen) */
 function tlFold(w, d) {

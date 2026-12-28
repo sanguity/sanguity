@@ -20,10 +20,13 @@
 "use strict";   // $, el and api come from util.js
 let shrFill = null;   // the profile, else the page's note: after a profile is deleted (profile-card.js)
 
+// an owner's words over a group that's about something else than who sees the profile
+const SHR_OWNS = {emergency: "you and its editors fill in this card, and everyone it's shared with can see it.",
+  export: "you and its editors can download everything in it.", activity: "only its owners can see this list."};
+
 (() => {
   let P = null, MEMBERS = [], MEMBERS_OF = null, LINKS_OF = null, PEOPLE_KNOWN = false;   // MEMBERS_OF: the profile MEMBERS are of; LINKS_OF: the profile and role the share links are drawn for
   const sel = $("#profile");
-  $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
 
   /* ---------------------------------------------------------------- the sidebar: one group shown at a time */
   const RANK = {viewer: 0, editor: 1, owner: 2};
@@ -45,7 +48,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
   function intro(g, q) {
     if (!P) return;
     const w = whoOf(g), [a, b] = SAYS[P.role], name = (ME.profiles.find(x => x.id === P.id) || P).name;   // (renamed here: its name now)
-    $("#introHint").replaceChildren(...q ? [`Matching “${q}”, from every group.`] : w ? [el("strong", {text: w[0]}), w[1]] : [el("strong", {text: a}), b(name)]);
+    $("#introHint").replaceChildren(...q ? [`Matching “${q}”, from every group.`] : w ? [el("strong", {text: w[0]}), w[1]] : [el("strong", {text: a}), P.role === "owner" && SHR_OWNS[g?.id] ? ` of ${name}: ${SHR_OWNS[g.id]}` : b(name)]);
   }
   /* the group's state in a sentence under its title (#1311): People's, who else has access, once they're drawn; Share
      links' (share-links.js) and Calendar feed's (calendar-feed.js) */
@@ -57,9 +60,11 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     const n = MEMBERS.filter(m => m.user_id !== ME.user.id).length;
     return n ? `Shared with ${n === 1 ? "one other person" : `${n} other people`}.` : "Only you have access to this profile.";
   }
-  // the bar's parts: the profile's settings and About this person's (settings.js), the Emergency card (emergency.js), or the
-  // visit summary's questions (summary.js, #272)
-  const isSet = p => !!p.sgItems || aboutPart(p), isEc = p => p.id === "emergency", isSum = p => !isSet(p) && !isEc(p);
+  // the bar's parts: the profile's settings and About this person's (settings.js), the Emergency card (emergency.js), a
+  // document rule's form (doc-rules.js, #1402), or the visit summary's #build: the visit prep's typed words, not sent yet
+  // (summary.js, #272, #1668)
+  const isSet = p => !!p.sgItems || aboutPart(p), isEc = p => p.id === "emergency", isDr = p => p.id === "docrules";
+  const isSum = p => !isSet(p) && !isEc(p) && !isDr(p);
   /* an address naming a group this profile's role doesn't give (#links, #profile for an editor or a viewer): the
      first group shown instead, the address naming it, and why said under its title (#419), as a note in the style of
      the line above it, not a save's (#425), until another group is shown */
@@ -80,6 +85,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     shown: g => {
       if (told && g !== toldOn) { if (said.textContent === told) sayIn(said, ""); told = null; }
       if (g.id === "activity") drawActivity(); if (g.id === "emergency") drawEmergency(P);   // fresh each time it's opened (the card: #1126, emergency.js)
+      if (g.id === "docrules" && P && !$("#docrules").hasAttribute("data-dirty")) drawDocRules(P);   // fresh tags and rules each time it's opened, never over typed words (#1402)
     },
     label: g => { const w = whoOf(g); return g.title + (w ? " · " + w[0] : ""); },
     intro, found,
@@ -88,9 +94,11 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
       const own = parts.filter(isSet);
       if (own.length) await saveParts(own, msg, had);
       if (parts.some(isEc)) await ecSave();
+      if (parts.some(isDr)) await drSave();
       if (parts.some(isSum)) await summarySave(msg, had && !own.length);
     },
-    discard: parts => { const own = parts.filter(isSet); if (own.length) discardParts(own); if (parts.some(isEc)) ecDiscard(); if (parts.some(isSum)) summaryDiscard(); },
+    discard: parts => { const own = parts.filter(isSet); if (own.length) discardParts(own); if (parts.some(isEc)) ecDiscard(); if (parts.some(isDr)) drDiscard();
+      if (parts.some(isSum)) summaryDiscard(); },
     profile: () => P ? String(P.id) : null}});
   let started = false;
   /* the groups this profile's role allows, the one shown kept if it's one of them (the address's, the first time) */
@@ -112,7 +120,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     if (!has) {
       P = LINKS_OF = PID = null;
       SgNav.profiles([]);
-      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked", "about", "targets", "insurance", "labmatches", "profileCard"]) $("#" + id).hidden = true;
+      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked", "about", "targets", "insurance", "labmatches", "doctags", "docrules", "profileCard"]) $("#" + id).hidden = true;
       $("#sections").replaceChildren();   // (the profile's settings: none to show)
       if (started) nav.hide(true);   // no group to show (#402: New profile was one), nor in the title (#523)
       // #523: and the address names no profile (the last one left, it kept ?profile=1)
@@ -184,7 +192,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
   const an = r => (r === "owner" || r === "editor" ? "an " : "a ") + r;
   // #929: the phone upload secret someone made goes when they can no longer change the profile (watch_keys.end_lost)
   const secretGoes = (m, they = "they") => m.phone_secret ? ` The phone upload secret ${they} made stops working too, so a phone ` +
-    "set up with it can't upload: someone who can change the profile makes a new one under Sources, Phone and watch." : "";
+    "set up with it can't upload: someone who can change the profile makes a new one under Sources → Phone and watch." : "";
   function sureOfRole(p, m, to, otherwise = null) {
     if (m.user_id === ME.user.id) {
       // the last owner whose account is enabled, as the server counts them (dbm.active_owners, #314): it says why not
@@ -313,6 +321,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     };
     const draw = () => {
       $("#exportParts").hidden = !fhir();
+      $("#exportNotByUpload").hidden = fhir();   // (#1671) a FHIR zip's home readings come back by an upload
       link.textContent = fhir() ? "Export as FHIR" : "Export everything";
       link.href = href();
     };

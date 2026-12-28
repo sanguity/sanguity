@@ -61,7 +61,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 from . import fhir
-from .common import not_finite_left_out
+from .common import not_finite_left_out, under, whose
 from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
 NAME = "apple-health"
@@ -165,6 +165,28 @@ def _export_file(files):
         if p.lower().endswith(".xml") and b"<HealthData" in _head(files[p]):
             return files[p]
     return None
+
+
+def exports(files):
+    """(importers.unread) {folder: files} of each export: its export.xml (exportar.xml on a phone in Spanish), the
+    clinical document beside it (export_cda.xml, exportar_cda.xml), its folders."""
+    mains = {}   # folder: its export file, export.xml first as in _export_file
+    for p in sorted(files, key=lambda p: (p.rsplit("/", 1)[-1].lower() != "export.xml", p)):
+        root = p[:p.rfind("/") + 1]
+        if p.lower().endswith(".xml") and root not in mains and b"<HealthData" in _head(files[p]):
+            mains[root] = p[len(root):]
+    held = ("electrocardiograms/", "workout-routes/", "clinical-records/")
+    return under(files, mains, lambda root, below: below == mains[root] or below.startswith(held)
+                 or below.lower() == mains[root][:-4].lower() + "_cda.xml")
+
+
+def reads(files):
+    """(importers.unread) parse() reads one export.xml (_export_file), and its export is left beside it."""
+    path = _export_file(files)
+    rel = next((r for r, p in files.items() if p == path), None)
+    if rel is None:
+        return set()
+    return {rel} | exports(files).get(rel[:rel.rfind("/") + 1], set())
 
 
 def _head(path, n=HEAD_BYTES):
@@ -389,6 +411,7 @@ def parse(files, cycle=False):
         watch["ecg_waves"] = waves
     warnings += ecg_warnings
     data = {"events": [], "details": {}, "labs": [], "costs": []}
+    whose("", agg.born)
     records = health_records(files)
     if records:
         try:
@@ -401,7 +424,7 @@ def parse(files, cycle=False):
             warnings += ["Health Records: " + w for w in clinical["warnings"]]
     if not watch["metrics"] and not watch["exercise"] and not watch.get("ecg") and not watch.get("heights") \
             and not watch.get("cycle") and not data["events"] and not data["labs"]:
-        warnings.append("The export holds none of the data the Health tab shows (steps, heart rate, sleep, "
+        warnings.append("The export holds none of the data the Body and activity tab shows (steps, heart rate, sleep, "
                         "weight and body composition, workouts, ECGs)" + (", and no Health Records." if records else "."))
     return {"data": {**data, "watch": watch}, "warnings": warnings}
 
@@ -434,6 +457,8 @@ def _stream(f, agg):
                 agg.workout(el)
             elif tag == "Correlation":   # home blood pressure (#223)
                 agg.correlation(el)
+            elif tag == "Me":   # whose export: a birth date, no name
+                agg.born = el.get("HKCharacteristicTypeIdentifierDateOfBirth") or ""
             elif tag == "ExportDate":
                 agg.exported = _when(el.get("value"))
             root.clear()   # drops this element and everything under it
@@ -450,6 +475,7 @@ class _Aggregates:
     def __init__(self, cycle=False):
         self.root_seen = False
         self.exported = None
+        self.born = ""
         self.cum = {}       # (key, day, source) -> total   (sources overlap: phone and watch both count steps)
         self.avg = {}       # (key, day) -> [sum, n, min, max]
         self.sleep = []     # (source, start, end, stage)
@@ -583,8 +609,10 @@ class _Aggregates:
             self.bad_dates += 1
         elif v is not None and not scale:
             self.bad_units[(el.get("type"), unit)] = self.bad_units.get((el.get("type"), unit), 0) + 1
+        elif v is not None and (c := _number(round((v - 32) * 5 / 9, 2) if scale == "F" else v)) is None:
+            self.not_finite += 1   # (past the largest number once in °C)
         elif v is not None:
-            self.temp[(el.get("sourceName") or "", int(t.timestamp()))] = (t, round((v - 32) * 5 / 9, 2) if scale == "F" else v)
+            self.temp[(el.get("sourceName") or "", int(t.timestamp()))] = (t, c)
 
     def _glucose(self, el):
         t, v = _when(el.get("startDate")), glucose.to_mgdl(el.get("value"), el.get("unit"))
@@ -783,6 +811,9 @@ def home_summary(bp, temp):
     "temp_readings": [[time, °C, source, app]]} from once()'s readings (app: its name, as shown): each day's average
     and highest, and the readings themselves (time in UTC). The receiver's summary and an export's (#180, #184)."""
     days, out = {}, {}
+    # one no number can hold is left out (a receiver from before could keep one): it stopped the whole summary
+    bp = [r for r in bp if all(v is None or math.isfinite(v) for v in r[2:5])]
+    temp = [r for r in temp if math.isfinite(r[2])]
 
     def put(key, d, v):
         if math.isfinite(v):   # (#1479) two readings past half the largest number average to Infinity, which isn't JSON

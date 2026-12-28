@@ -22,8 +22,19 @@ records._assemble): {choice: [unit, a, b]}, the value in that unit being value x
 of the "units" setting (settings.py): "conventional" (mg/dL, g/dL) or "si" (mmol/L, umol/L, g/L) for lab tests,
 "lb" or "kg" for weights, "F" or "C" for temperatures, "cm" or "ftin" for heights. A choice the series is already in,
 or has no exact conversion to, is left out. The page keeps the value and unit as reported beside the converted one (www/js/units.js).
+
+A unit with no exact conversion (needs-a-look 4, #1648): a test's series in a unit this table can't convert to its
+chart's (its name's first series, as annotate joins) was a second chart of the same name. name_apart, from
+records._assemble, names it for its unit ("Vitamin D, 25-OH (nmol/L)": ASKED), so every reader charts it apart, and
+Waiting for you asks what it is (look.unit_items). A person's choice is read for it (unitchoices.py): kept apart, still
+named; or the same unit written another way (ALIAS, only where may_alias allows: never a unit this table places beside
+another it places, two a power of ten apart, nor a percent beside a ratio of units), which annotate joins to the chart by
+a factor of 1, the values as reported. An exact factor always wins: a choice is read only where there's none. Its keys
+(crossmatch.point_key), drawer rows and Same result follow the test, not the name (test_of). Weights, temperatures and
+lengths are never named so: conversions() puts them in the person's unit already. pair and holds are the one rule,
+shared with an import's review (unitreview.py, needs-a-look 5).
 """
-import math, re
+import functools, math, re, unicodedata
 from decimal import Decimal
 
 from .importers import common
@@ -34,6 +45,12 @@ _MOL = {"mol": 0, "mmol": -3, "umol": -6, "nmol": -9, "pmol": -12, "meq": -3, "e
 _VOL = {"l": 0, "dl": -1, "ml": -3, "ul": -6, "fl": -15}
 _COUNTS = {"10*9/l": "k/ul", "x10e9/l": "k/ul", "10^9/l": "k/ul", "giga/l": "k/ul",
            "10*12/l": "m/ul", "x10e12/l": "m/ul", "10^12/l": "m/ul", "tera/l": "m/ul"}
+# counts of cells per volume, only to tell which are one unit (may_alias): they're never converted or joined by themselves
+_CELLS = {"": 0, "#": 0, "k": 3, "thou": 3, "thousand": 3, "thousands": 3, "tsd": 3, "m": 6, "mil": 6, "mill": 6, "million": 6, "millions": 6, "mio": 6,
+          "bil": 9, "billion": 9, "giga": 9, "t": 12, "trillion": 12, "tera": 12}
+_CELLS_VOL = {**_VOL, "mcl": -6, "microliter": -6, "microlitre": -6, "mm3": -6, "cmm": -6, "cumm": -6, "nl": -9, "pl": -12}
+_TEN = re.compile(r"10(?:[*^e(+]+(\d{1,2})\)?|(0*))")   # a power of ten: "10*3", "10(3)", "10e+3", "1000"
+_COUNTISH = re.compile(r"(?:\d[\d*^e.,()+-]*|\W+|(?:th|ts|mil(?!li(?!on))|mio)[a-z]*)\Z")   # an amount that reads as a count, its size not known
 
 # canonical test (lab-aliases.json) -> (conventional unit, SI unit, molar mass in g/mol or None for a prefix change only)
 TESTS = {
@@ -56,6 +73,11 @@ IN_CM = Decimal("2.54")
 _LENGTH = {"cm": "cm", "in": "in", "[in_i]": "in", "inch": "in", "inches": "in"}
 LENGTH_UNITS = {"cm": "cm", "ftin": "in"}   # #194: a chart of heights in feet and inches is drawn in inches
 
+ASKED = "unitAsk"     # (needs-a-look 4, #1648) on a series name_apart named for its unit: {"test", "to", "code", "chosen"}
+ALIAS = "unitAlias"   # (needs-a-look 4) on a series said to be its chart's unit written another way: that unit
+SAVED_AS = "savedAs"   # on a series charted under another name than it was saved with: that name, taken out before it's served (records._assemble)
+_PREFIX = {"": 0, "k": 3, "d": -1, "c": -2, "m": -3, "u": -6, "n": -9, "p": -12, "f": -15}   # (_apart_by_ten's)
+
 
 def _unit(canon, u):
     u = common.unit_for(canon, u)
@@ -74,6 +96,107 @@ def _scale(u):
     return None
 
 
+def _placed(canon, u):
+    """Whether this table can place unit u: a prefix per volume (_scale), or a weight, temperature or length."""
+    k = _key(u)
+    return _scale(_unit(canon, u)) is not None or k in _WEIGHT or k in _TEMP or k in _LENGTH
+
+
+def _kin(ua, ub):
+    """Both weights, both temperatures or both lengths: conversions() puts those in the person's unit (Owner question 9)."""
+    a, b = _key(ua), _key(ub)
+    return any(a in t and b in t for t in (_WEIGHT, _TEMP, _LENGTH))
+
+
+def _apart_by_ten(ua, ub):
+    """(Owner question 6) One base unit a power of ten other than 1 apart: "IU/mL" and "IU/L", "kg" and "g", "cells/uL"
+    and "cells/L", and (review I1) over a denominator that isn't a volume, "mg/24h" and "g/24h", "ug/g" and "mg/g"
+    ("mIU/L" and "uIU/mL" are one unit; so are "mg/g" and "ug/mg", "ug/g" and "mg/kg"). Each side is read every way its
+    prefixes allow (a prefix and its base, or the whole as the base); apart where any reading of the two on one base
+    over one base gives powers of ten that differ."""
+    def side(x, vol_ok):
+        if not x:
+            return [(0, "")]
+        if vol_ok and x in _VOL:
+            return [(_VOL[x], "\x00l")]   # a volume, as _VOL places it
+        return [(e, x[len(p):]) for p, e in _PREFIX.items() if x.startswith(p) and x[len(p):]]
+
+    def parts(u):
+        u = str(u or "").strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u").replace("mcg", "ug")
+        top, _, bottom = u.partition("/")
+        return (side(top, False), side(bottom, True)) if top else None
+    a, b = parts(ua), parts(ub)
+    if not a or not b:
+        return False
+    return any(ta[1] == tb[1] and ba[1] == bb[1] and ta[0] - ba[0] != tb[0] - bb[0]
+               for ta in a[0] for tb in b[0] for ba in a[1] for bb in b[1])
+
+
+_SAYS = re.compile(r"\b(?:(log)(?:10)?|(feu|fibrinogen equiv\w*)|(ddu|d-dimer units?))\b", re.I)
+
+
+def _says(u):
+    """What a unit's words say that makes another quantity of it: a logarithm, or a D-dimer in FEU or in DDU."""
+    return {m.lastindex for m in _SAYS.finditer(str(u or "")[:200])}
+
+
+def _count(canon, u):
+    """What unit u says as a count of cells per volume: its power of ten per litre, however that's written, "count" for
+    one that reads as a count of a size not known, or None for anything else ("copies/mL", "%", "g/L")."""
+    if str(u or "")[:100].replace(" ", "") == "G/L":   # giga per litre: "g/L" is grams
+        return 9
+    top, slash, bottom = _unit(canon, str(u or "")[:100]).replace("per", "/", 1).partition("/")
+    if not slash or bottom not in _CELLS_VOL:
+        return None
+    top = re.sub(r"\(?cells?\)?", "", top)
+    top = re.sub(r"^[x×](?=.)", "", re.sub(r"[⁰¹²³⁴-⁹]+", lambda m: "^" + unicodedata.normalize("NFKC", m[0]), top))
+    ten = _TEN.fullmatch(top)
+    size = None if top == "t" and bottom != "l" else _CELLS.get(top) if ten is None else int(ten[1]) if ten[1] else 1 + len(ten[2])
+    return size - _CELLS_VOL[bottom] if size is not None else "count" if _COUNTISH.match(top) else None
+
+
+def may_alias(canon, ua, ub, said=False):
+    """(#1648) Whether a person may say ua and ub are one unit written two ways (joined by a factor of 1): only where
+    this table can't place both (_placed: "mg per dL" beside "mg/dL", never "mmol/L" beside "mg/dL"), never two a power of
+    ten apart, nor a percent beside a ratio of units (Owner question 6 (b)), nor a "log", FEU or DDU beside a unit without.
+    A count of cells per volume: only beside one of a size known to be the same ("cells/uL" beside "/uL"). said: the
+    person has said so already, which holds unless both sizes are known and differ."""
+    ca, cb = _count(canon, ua), _count(canon, ub)
+    if isinstance(ca, int) and isinstance(cb, int):
+        return ca == cb
+    if not said and (ca is not None or cb is not None):
+        return False
+    if (_placed(canon, ua) and _placed(canon, ub)) or _apart_by_ten(ua, ub) or _says(ua) != _says(ub):
+        return False
+    a, b = str(ua or "").strip(), str(ub or "").strip()
+    return not ((a == "%" and "/" in b) or (b == "%" and "/" in a))
+
+
+def pair(s, f):
+    """(needs-a-look 5) Whether lab series s, beside f (its test's chart: the first series annotate joins to), may be
+    asked about: (its code, lab_factor from its unit to f's, or None) where both units' forms (common.unit_key) are
+    something and differ, the two have one code (_code: else two tests) and aren't both weights, temperatures or
+    lengths (_kin); else None. name_apart's rule (a factor: annotate joins it), shared with an import's review."""
+    uk, fk = common.unit_key(s.get("unit")), common.unit_key(f.get("unit"))
+    if uk == fk or not uk or not fk or _kin(s["unit"], f["unit"]):
+        return None
+    code = _code(s)
+    if code != _code(f):
+        return None
+    return code, lab_factor(_canon(s), s["unit"], f["unit"])
+
+
+def holds(said, canon, unit, to):
+    """(needs-a-look 5) What a person's unit choice (unitchoices.chosen's {"choice", "to_unit"}, or None) says of results
+    in unit beside a chart in unit to: "alias" where it was made against to's form and may_alias still holds, "apart",
+    else None (asked again)."""
+    said = said or {}
+    if (said.get("choice") == "alias" and common.unit_key(said.get("to_unit")) == common.unit_key(to)
+            and may_alias(canon, unit, to, said=True)):
+        return "alias"
+    return "apart" if said.get("choice") == "apart" else None
+
+
 def exact_factor(canon, ua, ub):
     """The exact Decimal that turns a value in unit ua into one in ub by a change of prefix, or None."""
     a, b = _unit(canon, ua), _unit(canon, ub)
@@ -83,6 +206,23 @@ def exact_factor(canon, ua, ub):
     if sa and sb and sa[0] == sb[0]:
         return Decimal(10) ** (sa[1] - sb[1])
     return None
+
+
+UNIT_RULES = (None, "MCHC", "CO2")   # the tests a unit is read by a rule of its own for (common.unit_for): CO2 for every monovalent ion
+
+
+def unit_rule(canon):
+    """Which of UNIT_RULES a test's units are read by."""
+    return "CO2" if canon in common.MONOVALENT else canon if canon == "MCHC" else None
+
+
+@functools.lru_cache(maxsize=4096)
+def exact_form(rule, u):
+    """(base, the Decimal that turns a value in unit u into it): exact_factor() of two units, by a test's unit_rule(), is
+    None where their bases differ, else the one's Decimal over the other's. To look values up by."""
+    u = _unit(rule, u)
+    scale = _scale(u)
+    return (scale[0], Decimal(10) ** scale[1]) if scale else (("", u), Decimal(1))
 
 
 def lab_factor(canon, ua, ub):
@@ -99,7 +239,7 @@ def lab_factor(canon, ua, ub):
 
 
 def _key(u):
-    return (u or "").strip().lower().replace(" ", "")
+    return (u if isinstance(u, str) else "").strip().lower().replace(" ", "")
 
 
 def _num(d):
@@ -158,8 +298,74 @@ def _code(s):
 
 
 def _canon(s):
-    name = str(s.get("name") or "").strip()
+    name = str(test_of(s) or "").strip()
     return common.canonical_lab(name, _loinc(s)) or name
+
+
+def test_of(s):
+    """A lab series' test as the records chart it, before name_apart named it for its unit: its name, else (one named so)
+    the name it had. What its results' keys (crossmatch.point_key), its drawer rows and Same result find it by."""
+    a = s.get(ASKED)
+    return a["test"] if isinstance(a, dict) and isinstance(a.get("test"), str) else s.get("name")
+
+
+TARGETS_MOST = 100   # tests offered as "another test", at most (look.unit_items', unitreview's)
+
+
+def unit_targets(labs, test, unit, most, skip=()):
+    """(#1648) The tests results of test in unit may be said to be ("They're another test"): the first series of each
+    name in labs (not a watch's, a visit's Vitals or one name_apart named) other than test and skip, whose unit has
+    unit's form or is a power of ten from it (exact_factor; never a molar mass, which is one substance's: needs-a-look 5,
+    review M2), by name, at most most: [{"name", "unit"}]."""
+    first = {}
+    for s in labs:
+        if (isinstance(s, dict) and not s.get("watch") and s.get("panel") != "Vitals" and ASKED not in s
+                and isinstance(s.get("name"), str) and isinstance(s.get("unit"), str) and s.get("pts")):
+            first.setdefault(s["name"], s)
+    uk = common.unit_key(unit)
+    return sorted(({"name": n, "unit": f["unit"]} for n, f in first.items() if n != test and n not in skip and (
+        common.unit_key(f["unit"]) == uk or exact_factor(_canon(f), unit, f["unit"]) is not None)),
+        key=lambda t: t["name"].casefold())[:most]
+
+
+def name_apart(data, choice_of):
+    """(needs-a-look 4, #1648) Name each lab series in a unit with no exact conversion to its name's first series' (the
+    one annotate joins to: the first with results and a unit) for its unit, "<test> (<unit>)", the unit spelled as the
+    first series of that test and unit's form spells it, so every reader charts it apart. Only where the two units' forms
+    (common.unit_key) are both something and differ, the two have one code (_code: else two tests, as annotate), there's
+    no exact factor (lab_factor: an exact join always wins), and they aren't both weights, temperatures or lengths (_kin);
+    a series with results or text results, never a watch's. choice_of(test, code, unit) gives the person's choice
+    ({"choice", "to_unit"}, unitchoices.py) or None, asked only for such a series: "alias" made against the chart's unit
+    as it is now, where may_alias still holds, leaves the name and marks it ALIAS (annotate joins it by 1); anything else
+    names it and marks it ASKED: {"test", "to": the chart's unit, "code", "chosen": "apart" or None (asked again)}.
+    Names it gave before are put back first, so naming again gives the same. Returns data."""
+    labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
+    for s in labs:   # (again: the names it gave put back first)
+        a = s.pop(ASKED, None)
+        if isinstance(a, dict) and isinstance(a.get("test"), str):
+            s["name"] = a["test"]
+        s.pop(ALIAS, None)
+    named = lambda s: not s.get("watch") and isinstance(s.get("name"), str) and isinstance(s.get("unit"), str)   # noqa: E731 (annotate's)
+    first = {}
+    for s in labs:
+        if named(s) and isinstance(s.get("pts"), list) and s["pts"]:
+            first.setdefault(s["name"], s)
+    spelled = {}   # (test, unit_key) -> the unit as its first series of it spells it
+    for s in labs:
+        f = first.get(s["name"]) if named(s) else None
+        if f is None or f is s or not (s.get("pts") or s.get("txt")):
+            continue
+        p = pair(s, f)
+        if p is None or p[1] is not None:
+            continue
+        code, test = p[0], s["name"]
+        said = holds(choice_of(test, code, s["unit"]), _canon(s), s["unit"], f["unit"])
+        if said == "alias":
+            s[ALIAS] = f["unit"]
+            continue
+        s[ASKED] = {"test": test, "to": f["unit"], "code": code, "chosen": said}
+        s["name"] = f"{test} ({spelled.setdefault((test, common.unit_key(s['unit'])), s['unit'].strip())})"
+    return data
 
 
 def annotate(data):
@@ -173,7 +379,9 @@ def annotate(data):
     none (a series without one taking the code lab-aliases.json gives its name: _code), as two codes are two tests of
     one name (a urine creatinine in mmol/L beside a serum one in µmol/L): the page shows such a series in the first's
     unit, so it's one chart, unless the person's own unit choice (conv) puts them in one already (www/js/units.js
-    applyUnits). The values stay as reported; a unit with no exact conversion is a series of its own, as before."""
+    applyUnits). The values stay as reported; a unit with no exact conversion is a series of its own, named for its unit
+    (name_apart); and (#1648) join [to, 1.0] for a series said to be in the first's unit written another way (ALIAS,
+    name_apart), with the first's conv."""
     labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
     for s in labs:
         s["uk"] = common.unit_key(s.get("unit"))
@@ -197,6 +405,13 @@ def annotate(data):
         f = lab_factor(_canon(s), s["unit"], to)
         if f is not None:
             s["join"] = [to, _num(f)]
+        elif s.get(ALIAS) and common.unit_key(s[ALIAS]) == common.unit_key(to) and may_alias(_canon(s), s["unit"], to, said=True):
+            s["join"] = [to, 1.0]   # (#1648) the person's word: one unit, the values as reported
+            c = conversions(_canon(s), to)   # in the person's units as the chart's first is
+            if c:
+                s["conv"] = c
+            else:
+                s.pop("conv", None)
     data["unitConv"] = {"lb": conversions(None, "lb")}
     return data
 
@@ -263,7 +478,7 @@ def _unit_norm(u):
 def unit_after(name, unit):
     """(#1695) " (unit)" to follow a lab's name where the server writes it with its unit (the visit summary's PDF), or
     "" where it has no unit or its name ends with that unit in brackets already ("Band neutrophils (%)" in %: said
-    once), letter case, spacing and µ/u aside: www/js/util.js unitAfter's rule, step for step (tests/fixtures/
+    once), letter case, spacing and µ/u aside: www/js/util-app.js unitAfter's rule, step for step (tests/fixtures/
     unit-after.json holds the two alike)."""
     u = unit.strip() if isinstance(unit, str) else ""
     n = str(name if name is not None else "").rstrip()
@@ -272,7 +487,7 @@ def unit_after(name, unit):
 
 
 def said(u):
-    """A unit as people write it, the rule www/js/util.js unitSaid is for the page, step for step (tests/test_units.py
+    """A unit as people write it, the rule www/js/util-app.js unitSaid is for the page, step for step (tests/test_units.py
     holds them to the same answers): the codes reports carry (UCUM) said as on a lab printout, "10*3/uL" and "x10E3/uL"
     as 10³/µL, "mm[Hg]" mmHg, "[in_i]" in, "Cel" °C, "{beats}/min" beats/min, "kg/m2" kg/m², "umol/L" µmol/L; "U/L"
     (enzyme units) kept. Only how it's written: for what the server writes out itself (the visit summary's PDF, a share

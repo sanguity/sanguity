@@ -13,18 +13,20 @@
 <meta name="apple-mobile-web-app-title" content="Sanguity">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/auth.css">
 <script src="js/theme.js"></script>
 </head>
 <body class="auth">
 <main>
-<form class="card" id="f" autocomplete="off">
+<form class="card" id="f" method="post" autocomplete="off">
   <div class="logo">
     <svg class="brand" viewBox="9 5 46 56" aria-hidden="true"><path class="brand-drop" d="M32 7C35.5 14 53 24.5 53 38.5a21 21 0 0 1-42 0C11 24.5 28.5 14 32 7Z"/><path class="brand-line" d="M19 43h5l4.5-9 5 15 4-9h6.5" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-dot" cx="44" cy="40" r="3.4"/></svg>
     <h1>Set up Sanguity</h1>
   </div>
   <!-- what it owns: said only where records are here already, unowned (#498: not on an empty install) -->
   <p class="note first">Create the first account. It becomes the admin<span id="owns" hidden>, and owns the records already on this server</span>.</p>
+  <p class="note tight" id="rn">Recovering from an off-site copy? Stop here, before creating an
+    account, and see <a href="https://github.com/sanguity/sanguity#recovering-on-a-new-machine">README → Off-site copies → Recovering on a new machine</a>.</p>
   <label for="c">Setup code</label>
   <input id="c" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required autofocus aria-describedby="cn">
   <p class="note tight" id="cn">It's in setup-code.txt in the data folder, and in the app's log.</p>
@@ -46,8 +48,8 @@
   <div class="err" id="e" role="alert"></div>
 </form>
 </main>
-<script src="js/util.js"></script>
-<script src="js/pwa.js"></script>
-<script src="js/setup.js"></script>
+<script src="js/util.js" defer></script>
+<script src="js/pwa.js" defer></script>
+<script src="js/setup.js" defer></script>
 </body>
 </html>

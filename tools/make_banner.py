@@ -82,9 +82,50 @@ def context(browser, **kw):
 
 def tab(page, base, setup):
     page.goto(base + "/")
-    page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=30000)
+    page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
     page.evaluate(setup)
     page.wait_for_timeout(900)
+
+
+def capture(browser, base, shots):
+    """Signs in and takes the banner's two screenshots into the folder shots (labs.png, phone-body.png): the script
+    errors the pages raised."""
+    desk = context(browser, viewport={"width": screenshots.W, "height": screenshots.H})
+    page = desk.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(base + "/login.html")
+    page.fill("#u", screenshots.USER)
+    page.fill("#p", screenshots.PW)
+    page.click("#b")
+    page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
+    tab(page, base, "switchTab('labs', 'chart'); applyPreset('2y'); state.sel = new Set(['Hemoglobin', 'WBC']); renderAll(); renderLabs()")
+    page.screenshot(path=str(shots / "labs.png"))
+
+    phone = context(browser, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    phone.add_cookies(desk.cookies())
+    pp = phone.new_page()
+    pp.on("pageerror", lambda e: errors.append(str(e)))
+    tab(pp, base, "switchTab('health'); applyPreset('90d')")
+    pp.screenshot(path=str(shots / "phone-body.png"))
+    desk.close()
+    phone.close()
+    return errors
+
+
+def compose(browser, shots, out, w=W, h=H):
+    """The banner, w x h px, with capture()'s screenshots in the folder shots, as a PNG at out (its page is written
+    beside shots, in their temporary folder)."""
+    html = PAGE % {"w": w, "h": h, "fonts": (ROOT / "www" / "fonts").as_uri(), "serif": (ROOT / "tools" / "fonts").as_uri(), "logo": (ROOT / "docs" / "logo").as_uri(),
+                   "shots": shots.as_uri()}
+    page_file = shots.parent / "banner.html"
+    page_file.write_text(html, encoding="utf-8")
+    art = browser.new_page(viewport={"width": w, "height": h})
+    art.goto(page_file.as_uri())
+    art.evaluate("document.fonts.ready")
+    art.wait_for_timeout(400)
+    art.screenshot(path=str(out))
+    art.close()
 
 
 def main():
@@ -95,34 +136,8 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            desk = context(browser, viewport={"width": screenshots.W, "height": screenshots.H})
-            page = desk.new_page()
-            errors = []
-            page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(base + "/login.html")
-            page.fill("#u", screenshots.USER)
-            page.fill("#p", screenshots.PW)
-            page.click("#b")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=30000)
-            tab(page, base, "switchTab('labs', 'chart'); applyPreset('2y'); state.sel = new Set(['Hemoglobin', 'WBC']); renderAll(); renderLabs()")
-            page.screenshot(path=str(shots / "labs.png"))
-
-            phone = context(browser, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
-            phone.add_cookies(desk.cookies())
-            pp = phone.new_page()
-            pp.on("pageerror", lambda e: errors.append(str(e)))
-            tab(pp, base, "switchTab('health'); applyPreset('90d')")
-            pp.screenshot(path=str(shots / "phone-body.png"))
-
-            html = PAGE % {"w": W, "h": H, "fonts": (ROOT / "www" / "fonts").as_uri(), "serif": (ROOT / "tools" / "fonts").as_uri(), "logo": (ROOT / "docs" / "logo").as_uri(),
-                           "shots": shots.as_uri()}
-            page_file = pathlib.Path(tmp) / "banner.html"
-            page_file.write_text(html, encoding="utf-8")
-            art = browser.new_page(viewport={"width": W, "height": H})
-            art.goto(page_file.as_uri())
-            art.evaluate("document.fonts.ready")
-            art.wait_for_timeout(400)
-            art.screenshot(path=str(OUT))
+            errors = capture(browser, base, shots)
+            compose(browser, shots, OUT)
             browser.close()
             if errors:
                 sys.exit("script errors while taking the banner's screenshots: " + "; ".join(errors))

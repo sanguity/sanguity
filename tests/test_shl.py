@@ -26,7 +26,7 @@ import logging   # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import ec   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, config, crypto, db as dbm, main, net, outside, profiles as prof, shl, uploads   # noqa: E402
+from server import accounts, activity, config, crypto, db as dbm, main, net, notify, outside, profiles as prof, shl, uploads   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import shl_server   # noqa: E402
@@ -93,6 +93,14 @@ class Parsing(unittest.TestCase):
             shl.decrypt(jwe, self.KEY, limit=config.MB)
         self.assertEqual(e.exception.status, 413)
 
+    def test_reading_json_is_held_to_the_size_a_link_may_bring(self):
+        """What a text of nested empty lists would take in memory is counted before it's read, not by its bytes."""
+        with mock.patch.object(shl, "max_bytes", lambda: 100_000):   # weakened: SHL_MAX_MB made small so the test text is small; the count runs unmocked
+            self.assertEqual(shl.json_loads(b'{"files": []}'), {"files": []})
+            with self.assertRaises(shl.Refused) as e:
+                shl.json_loads(b'{"files":[' + b"[]," * 90_000 + b"[]]}")   # 270 kB, but 180 000 objects
+            self.assertEqual(e.exception.status, 413)
+
     def test_http_and_private_addresses_refused_before_any_connection(self):
         with mock.patch.object(shl, "ALLOW_PRIVATE", False), mock.patch("socket.create_connection") as conn:
             for url in ("http://shl.example.org/m", "https://127.0.0.1/m", "https://10.1.2.3/m", "https://[::1]/m",
@@ -147,6 +155,7 @@ class Links(unittest.TestCase):
         cls.ctx = client().__enter__()   # lifespan: database, key, the import worker
         db = dbm.connect()
         uids = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
+        cls.robin_id = uids["robin"]
         cls.pid = prof.create_profile(db, "Robin (fictional)", owner_id=uids["robin"])
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uids["kim"], cls.pid))
         db.close()
@@ -234,7 +243,9 @@ class Links(unittest.TestCase):
         self.assertEqual((j["state"], j["importer"]), ("preview", "fhir"), j)
         self.assertTrue(j["new"])
         self.assertEqual(j["counts"]["results"], 1, j)
-        j = self.wait(r["job"])
+        with mock.patch.object(notify, "new_results") as told:   # (#1670, whats-new 4) weakened: asserts a Health Link's save reaches new_results with robin excluded; notify itself is tested end-to-end in test_notify.py
+            j = self.wait(r["job"])
+        self.assertEqual([(c.args[1:], c.kwargs) for c in told.call_args_list], [((self.pid, j["import_id"]), {"besides": {self.robin_id}})])
         self.assertEqual(j["state"], "done", j)
         pts = [p for s in self.robin.get(f"/api/profiles/{self.pid}/data").json()["labs"] if s["name"].startswith("Hemoglobin") for p in s["pts"]]
         self.assertTrue(any(p[0].startswith("2026-02-01") and p[1] == 12.4 for p in pts), pts)
@@ -440,6 +451,14 @@ class Links(unittest.TestCase):
         self.srv.manifest("/shl/many", [(shl.FHIR, jwe)] * 3)
         with given.settings(SHL_MAX_FILES="2"):
             r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/many", key), "confirm": True})
+        self.assertEqual(r.status_code, 413, r.text)
+
+    def test_what_files_unpack_to_counts_against_the_links_size(self):
+        key = os.urandom(32)
+        jwe = shl.encrypt(b"0" * 2_000_000, key, zip_=True)   # a few kB on the wire each
+        self.srv.manifest("/shl/unpacked", [(shl.FHIR, jwe)] * 3)
+        with mock.patch.object(shl, "max_bytes", lambda: 3_000_000):   # weakened: SHL_MAX_MB made small so the files are small; the count runs unmocked
+            r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/unpacked", key), "confirm": True})
         self.assertEqual(r.status_code, 413, r.text)
 
     def dribble(self, head, pieces, tail=b""):

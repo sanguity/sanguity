@@ -3,8 +3,9 @@
 The page reads one object per profile (GET /api/profiles/{pid}/data), in the shape build.py has always written
 to data.json, and each part of it has its place:
 
-  events     [{id, t, k, title, sub, end, abn, hidden...}]   one row each in events (body); a key document's with its
-                                                             "keyDoc": {kind, kept} (keydocs.py, #1135: a profile setting)
+  events     [{id, t, k, title, sub, end, abn, hidden...}]   one row each in events (body); one holding a file with its
+                                                             document's catalogue, "doc": {kind, tags, from...}, a key
+                                                             document's with "keyDoc": {kind, kept} (doccat.py, #1401)
   details    {event id: {...}}                               events.detail; the page's data has only some (page(),
                                                              #217): the rest come when a record is opened (details())
   costs      [{id: event id, d, billed, paid, owe...}]       events.cost, the claim's own row
@@ -64,29 +65,132 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import costplan, crossmatch, crypto, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
+from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, unitchoices, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
 ROWS = ("events", "details", "labs", "costs")   # the parts kept as rows; the rest of the object is the meta
-SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop", "reminders", "doses",
+SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop", "reminders", "doses", "supply",
           "hiddenMeds", "medEntries", "corrections", "costPlans", "costBills", "hiddenFamily", "familyEntries",
-          "insurance", "followups", "requests", "labNames")   # parts assemble() adds: never stored from an import (an
+          "insurance", "followups", "requests", "labNames", "docCatalog", "docTags", "docLinks", "docRules", "prep", "appeals")   # parts assemble() adds: never stored from an import (an
                            # export's data.json has them, and its corrections, #589, its own medications, #1091,
                            # and its insurance plans, #1137: those go back into their own tables, export.restore;
-                           # labNames, Sanguity's names for its labs, #1332, worked out again from the records)
+                           # labNames, Sanguity's names for its labs, #1332, worked out again from the records; the
+                           # documents' catalogue and tags, #1401, back into theirs too, as its links between
+                           # documents and records, docLinks, documents 3b, and its rules, docRules, documents 4;
+                           # each document's links are never served: doccat.LINKS is taken out as the records are
+                           # kept, _entry, for the documents listing only; visit prep, visit-prep 8, back into its own
+                           # tables, never records; each medication's supply settings, refill 3, #1667, back into
+                           # med_supply)
 
 
 def _enc(obj):
-    return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
+    """obj sealed as a stored field. (#1892) A lone surrogate in it is stored as U+FFFD (crypto.utf8): the safety net for
+    records read from files and sources; text a person types in is refused before it gets here (typed, #1561)."""
+    return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False), mend=True)
+
+
+def typed(value):
+    """(#1561, #1892) Records a person typed in, refused when their text holds a lone surrogate (JSON's "\\ud800"): the
+    UnicodeEncodeError raised is answered 400 (main.unsavable_text), as the journal's is, not stored as U+FFFD."""
+    json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
 
 
 def _dec(text):
     return None if text is None else json.loads(crypto.dec(text))
 
 
+def dec_or_none(text):
+    """A stored row's JSON, or None where it can't be read; a missing key is raised, as ever."""
+    try:
+        return _dec(text)
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- stored rows as they're read
+# What importers.check asks of a file, asked too of what was saved without being asked it: a field that holds another kind of
+# value than the table (kinds.py) says is read as not there, or as text where that loses nothing. Nothing stored is changed.
+# The names the app keeps for its own notes (kinds.NOTES) are never read from one. left: a list each value left out is added to.
+
+def body_of(text, left=None):
+    """A stored event's body, as it's read; one that says nothing when it isn't an object."""
+    return kinds.read("event", _dec(text), left) or kinds.read("event", {})
+
+
+def detail_of(text, left=None):
+    """A stored event's details, as they're read; None when they aren't an object."""
+    return kinds.read("detail", _dec(text), left)
+
+
+def cost_of(text, left=None):
+    """A stored Costs row, as it's read; None when it isn't an object."""
+    return kinds.read("cost", _dec(text), left)
+
+
+def point_of(text, left=None):
+    """A stored result, as it's read; None when it isn't one that can be shown (no time, or no number)."""
+    return kinds.read("point", _dec(text), left)
+
+
+def meta_of(text, left=None):
+    """An import's stored profile-wide part, as it's read; its costs of no event, [place, row] each, too."""
+    meta = kinds.read("meta", _dec(text), left) or {}
+    if "costs" in meta:
+        rows = [(x[0], kinds.read("cost", x[1], left)) for x in meta["costs"]
+                if isinstance(x, list) and len(x) == 2 and isinstance(x[0], int)] if isinstance(meta["costs"], list) else []
+        meta["costs"] = [x for x in rows if x[1] is not None]
+    return meta
+
+
 def _bump(db, pid):
     db.execute("UPDATE profiles SET records_rev=records_rev+1 WHERE id=?", (pid,))
+    if db.in_transaction:   # (#1909) noted until it ends: _entry keeps nothing it reads of the profile meanwhile
+        from . import db as dbm
+        dbm._bumped.setdefault(id(db), set()).add(pid)   # (setdefault: a transaction begun by hand, not transaction())
+
+
+def _set_doses(raw, doses):
+    """(#1959) raw (a cached body or page JSON blob) with its "doses" replaced, or omitted when empty."""
+    if raw is None:
+        return None
+    data = json.loads(raw)
+    if doses:
+        data["doses"] = doses
+    else:
+        data.pop("doses", None)
+    return _dumps(data)
+
+
+def keep_doses(db, pid):
+    """(#1959) Advance records_rev for a dose write and update the cached entry in place after commit, so the next
+    read of the records or supply counts keeps the cache warm without calling _assemble. Only keeps the entry inside
+    dbm.transaction(); do not call inside a savepoint that may roll back."""
+    from . import db as dbm, med_log
+    r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+    _bump(db, pid)
+    if not r or not db.in_transaction or dbm._after.get(id(db)) is None:
+        return
+    old_key = (r["records_rev"], r["created"])
+    new_key = (r["records_rev"] + 1, r["created"])
+    with _cache_lock:
+        hit = _cache.get(pid)
+        cached = hit is not None and hit["key"] == old_key
+    if not cached:
+        return
+    doses = med_log.listing(db, pid)
+
+    def update():
+        with _cache_lock:
+            cur = _cache.get(pid)
+            if cur is None or cur["key"] != old_key:
+                return
+        body = _set_doses(cur["body"], doses)
+        page = _set_doses(cur["page"], doses)
+        with _cache_lock:
+            if _cache.get(pid) is cur:
+                _cache[pid] = {**cur, "key": new_key, "rev": _rev(new_key), "body": body, "page": page}
+    dbm.after_commit(db, update)
 
 
 def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
@@ -123,9 +227,12 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
         first = ids[key] == n
         d = details.get(key) if first else None
         if isinstance(d, dict) and isinstance(d.get("ids"), list):
-            d = {**d, "ids": [ids[str(i)] for i in d["ids"] if str(i) in ids]}
+            d = {**d, "ids": list(dict.fromkeys(ids[str(i)] for i in d["ids"] if str(i) in ids))}   # (each once)
         seq, c = costs.get(key, (None, None)) if first else (None, None)
-        rows.append((n, pid, iid, _enc({k: v for k, v in e.items() if k not in ("id", "imp")}),
+        if isinstance(d, dict) and edits.ROWS_FROM in d:
+            d = {k: v for k, v in d.items() if k != edits.ROWS_FROM}
+        # (what merges work out, FOLDED and ROWS_FROM, goes: an export never holds it, and brings the merges themselves)
+        rows.append((n, pid, iid, _enc({k: v for k, v in e.items() if k not in ("id", "imp", edits.FOLDED)}),
                      None if d is None else _enc(d), None if c is None else _enc({**c, "id": n}), seq, _hash(secret, e.get("key"))))
     db.executemany("INSERT INTO events(id, profile_id, import_id, body, detail, cost, cost_seq, key_hash) VALUES(?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
@@ -210,13 +317,13 @@ def rekey_stamped(db):
     importer keys it now: by its stable source (the part before "#", else the server of the connection whose pull saved
     it), plainly ("fhir:<type>/<id>") where that's its import's one server, "fhir:<source>|<type>/<id>" where its import
     mixes servers; its "ver" says that source where it says none. Events (their key_hash, and a lab event's rows'
-    "keys"), the profile-wide lists' entries, and the corrections and Costs marks that find them by key, what a lab
-    event's correction holds among them. -> how many records were keyed again
+    "keys"), the profile-wide lists' entries, and the corrections, Costs marks and appeals of claims (#1673) that find
+    them by key, what a lab event's correction holds among them. -> how many records were keyed again
 
-    Record by record (#1044): one it can't read or key (an event, a list's entry, an import's lists, a correction or
-    Costs mark) is left as it is, named in the app's log and the install log, and the rest are keyed; the mark is
+    Record by record (#1044): one it can't read or key (an event, a list's entry, an import's lists, a correction,
+    Costs mark or appeal) is left as it is, named in the app's log and the install log, and the rest are keyed; the mark is
     cleared only once none was left, so each start-up tries those again, and the app starts whatever they hold."""
-    from . import activity, db as dbm, preview
+    from . import activity, db as dbm, doccat, lookmarks, preview
     if not dbm.meta_get(db, STAMPED_KEYS):
         return 0
     secret, n, left = _key_secret(db), 0, []
@@ -331,6 +438,9 @@ def rekey_stamped(db):
                                    (oop.target_hash(to[tk]), crypto.enc(to[tk]), r["id"]))
                 except Exception:
                     left.append(f"Costs mark {r['id']}")
+            doccat.move_keys(db, pid, to, left)   # (#1879) the documents' catalogue rows, found by the same keys
+            lookmarks.move_keys(db, pid, to, left)   # (#1671) and Waiting for you's answers about the records
+            appeals.move_keys(db, pid, to, left)   # (#1673) the appeals of claims, by their claim's key
             _bump(db, pid)
         if left:   # tried again at the next start-up
             print(f"Couldn't key {len(left)} record(s) saved before #1022 as they are now, so they were left as they were "
@@ -537,7 +647,7 @@ def _merge_lab_copies(db, imps, pids):
             db.execute("DELETE FROM events WHERE id=?", (eid,))   # a labitem left holding nothing: from its lab days too
             for r in db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (pid,)).fetchall():
                 ld = _dec(r["detail"])
-                if isinstance(ld, dict) and ld.get("type") == "labday" and eid in (ld.get("ids") or []):
+                if isinstance(ld, dict) and ld.get("type") == "labday" and isinstance(ld.get("ids"), list) and eid in ld["ids"]:
                     ids = [i for i in ld["ids"] if i != eid]
                     if ids:
                         db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
@@ -640,7 +750,8 @@ def series_points(db, pid, series_ids):
     pts, txt = [], []
     for ids in _chunks(sorted(set(series_ids))):
         marks = ",".join("?" * len(ids))
-        pts += [_dec(r["body"]) for r in db.execute(f"SELECT body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))]
+        pts += [p for r in db.execute(f"SELECT body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))
+                if (p := point_of(r["body"])) is not None]
         for r in db.execute(f"SELECT body FROM series WHERE profile_id=? AND id IN ({marks})", (pid, *ids)):
             txt += (_series_body(_dec(r["body"])) or {}).get("txt") or []
     return pts, txt
@@ -653,8 +764,18 @@ def series_results(db, pid, series_ids):
     for ids in _chunks(sorted(set(series_ids))):
         marks = ",".join("?" * len(ids))
         bodies = {r["id"]: _series_body(_dec(r["body"])) or {} for r in db.execute(f"SELECT id, body FROM series WHERE profile_id=? AND id IN ({marks})", (pid, *ids))}
-        out += [(r["id"], r["series_id"], r["import_id"], bodies.get(r["series_id"]) or {}, _dec(r["body"]))
-                for r in db.execute(f"SELECT id, series_id, import_id, body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))]
+        out += [(r["id"], r["series_id"], r["import_id"], bodies.get(r["series_id"]) or {}, p)
+                for r in db.execute(f"SELECT id, series_id, import_id, body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))
+                if (p := point_of(r["body"])) is not None]
+    return out
+
+
+def series_texts(db, pid, series_ids):
+    """The text results of these series, by the import that has them: [(series id, import id, its txt)]."""
+    out = []
+    for ids in _chunks(sorted(set(series_ids))):
+        out += [(r["id"], r["import_id"], (_series_body(_dec(r["body"])) or {}).get("txt") or []) for r in
+                db.execute(f"SELECT id, import_id, body FROM series WHERE profile_id=? AND id IN ({','.join('?' * len(ids))})", (pid, *ids))]
     return out
 
 
@@ -720,7 +841,7 @@ def metas(db, pid):
     """The profile-wide part (imports.meta) of each of its imports, merged as assemble() does."""
     out = {}
     for r in db.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (pid,)):
-        meta = _dec(r["meta"]) or {}
+        meta = meta_of(r["meta"])
         meta.pop("costs", None)
         _merge(out, meta)
     return out
@@ -776,14 +897,18 @@ def _snapshot(db):
         db.execute("COMMIT")
 
 
-def assemble(db, pid, raw=False):
+def assemble(db, pid, raw=False, left=None):
     """The profile's records in the shape the page reads, or None when nothing was ever imported into it and it has no
     medication, follow-up or records request of its own (#1091, #1138, #1133: with one, records of no events, those listed as ever). raw: as they
     were imported, for Export everything (#589): not tidied, no correction or same-result link applied (the export
     carries those apart, to be applied again once loaded), and nothing worked out from them (medications,
-    out-of-pocket, units); the journal, doses and reminders listed as ever."""
+    out-of-pocket, units); the journal, doses and reminders listed as ever. left: a list each value that couldn't be read,
+    and isn't there, is added to (kinds.read)."""
     with _snapshot(db):
-        return _assemble(db, pid, raw)
+        data = _assemble(db, pid, raw, left)
+    from . import doccat
+    doccat.settle_links(data)   # (documents 3b) each document's links: the listing's (_entry), never served
+    return data
 
 
 def source_label(origin, fmt):
@@ -852,16 +977,18 @@ def _panels(labs):
             s["panel"] = chosen.get(s.get("name")) or common.lab_panel(s.get("name"))
 
 
-def _assemble(db, pid, raw=False):
+def _assemble(db, pid, raw=False, left=None):
     imps = db.execute("SELECT id, at, origin, format, synced, meta, name FROM imports WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not imps and (raw or not (any(r["own"] for r in medications.listing(db, pid))
                                  or any(r["own"] for r in family.listing(db, pid)) or followups.any_(db, pid)
-                                 or rec_requests.any_(db, pid) or costplan.any_(db, pid))):
+                                 or rec_requests.any_(db, pid) or costplan.any_(db, pid) or appeals.any_(db, pid))):
         return None   # (#1091, #1134, #1138, #1133, #1236) nothing imported, but medications, family history, follow-ups,
-                      # records requests or Costs' bills and plan years of its own: records of those alone (as imported: none)
+                      # records requests or Costs' bills and plan years of its own, or appeals of claims (#1673): records
+                      # of those alone (as imported: none)
+    left = [] if left is None else left
     out, costs, pay_imps = {}, [], []   # costs: (import, place in its list, row)
     for r in imps:
-        meta = _dec(r["meta"]) or {}
+        meta = meta_of(r["meta"], left)
         costs += [(r["id"], seq, c) for seq, c in meta.pop("costs", [])]
         for k in SERVED:
             meta.pop(k, None)
@@ -871,13 +998,17 @@ def _assemble(db, pid, raw=False):
     out["imports"] = {str(r["id"]): _source(r) for r in imps}
     events, details = [], {}
     for r in db.execute("SELECT id, import_id, body, detail, cost, cost_seq FROM events WHERE profile_id=? ORDER BY id", (pid,)):
-        body = _dec(r["body"])
+        body = body_of(r["body"], left)
         events.append({"id": r["id"], **{k: v for k, v in body.items() if raw or k != VER}, "imp": r["import_id"],
                        **({} if raw else {edits.IDENT: edits.keys_of(body)})})   # (#1190) found by these, whatever changes it
-        if r["detail"] is not None:
-            details[str(r["id"])] = _dec(r["detail"])
-        if r["cost"] is not None:
-            costs.append((r["import_id"], r["cost_seq"], _dec(r["cost"])))
+        if (detail := detail_of(r["detail"], left)) is not None:
+            details[str(r["id"])] = detail
+        if not raw:
+            kinds.shown(events[-1], detail)
+        if (cost := cost_of(r["cost"], left)) is not None:
+            if not cost.get("d"):
+                cost = {**cost, "d": body.get("t", "")[:10]}   # (its event's day)
+            costs.append((r["import_id"], r["cost_seq"], cost))
     costs.sort(key=lambda c: c[:2])   # as each import listed them
     costs = [c for _, _, c in costs]
     if len(imps) > 1:   # one import keeps its own order; several are interleaved by time
@@ -885,18 +1016,19 @@ def _assemble(db, pid, raw=False):
         costs.sort(key=lambda c: str(c.get("d") or "") if isinstance(c, dict) else "")
     pts = {}
     for r in db.execute("SELECT series_id, body FROM results WHERE profile_id=? ORDER BY id", (pid,)):
-        pts.setdefault(r["series_id"], []).append(_dec(r["body"]))
+        if (p := point_of(r["body"], left)) is not None:
+            pts.setdefault(r["series_id"], []).append(p)
     saved = [(r["id"], r["import_id"], b.get(labmap.SRC_FMT) or r["format"], b)
              for r in db.execute("""SELECT s.id, s.import_id, s.body, i.format FROM series s LEFT JOIN imports i ON i.id = s.import_id
                                     WHERE s.profile_id=? ORDER BY s.id""", (pid,))
-             if (b := _series_body(_dec(r["body"]))) is not None]
+             if (b := _series_body(_dec(r["body"]), left)) is not None]
     # (#1097) a series re-filed under another test, charted there; (#1695) one saved under a spelling lab-aliases.json
     # learned since ("ALT (SGPT)"), charted as its lab where that's charted under another name too (labmap.listed)
     refiled = {} if raw else labmap.refiled_as(db, pid)
     joined = {} if raw else labmap.listed(db, pid, refiled, saved)
     shown = {**refiled, **joined}   # (labmap.charted's)
     labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
-             **({"name": shown[sid]} if sid in shown else {}),
+             **({"name": shown[sid], units.SAVED_AS: b["name"]} if sid in shown else {}),
              **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
             for sid, iid, _, b in saved]
     if raw:   # #589: the rows as stored, for an export to load again exactly
@@ -907,17 +1039,23 @@ def _assemble(db, pid, raw=False):
         encounters.tidy(events, details)   # chart activity, plain visit titles, reminders (#236); corrections have the last word
         out = edits.apply(db, pid, {**out, "events": events, "details": details, "labs": labs, "costs": costs})
         hidden = out.pop(edits.UNLISTED, None)   # (#950) the lab events hidden by hand
-        from . import keydocs
-        keydocs.annotate(db, pid, out)   # (#1135) the documents marked as key ones, found by their keys
         for e in out.get("events") or []:
             e.pop("orig", None)            # what tidy() changed, kept only for the corrections to find their events
         out = crossmatch.apply(db, pid, out)
         crossmatch.copies(out, crossmatch.not_same(db, pid))   # one result twice, not linked: each copy with the one
                                                                # result's range and flag (#825), never two said not the same (#833)
         crossmatch.unlisted(out, hidden)   # their results, on no lab day (#950)
+        crossmatch.word_flags(out, hidden)   # (#1236) the results in words their own reports flag
+        for s in out.get("labs") or []:
+            s.pop(units.SAVED_AS, None)
+        _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
         _no_huge_money(out)   # (release 0.3.0) the page adds the rows up itself: 1e308 twice was "$∞"
+        from . import doccat
+        doccat.annotate(db, pid, out)   # (#1401) each document's catalogue and the key ones' keyDoc (#1135), found by
+                                        # their keys before IDENT goes; after oop: a bill's file is Kind "bill"
+        appeals.annotate(db, pid, out)   # (#1673) each appeal's claim found by its key, before IDENT goes
         for e in out.get("events") or []:
             e.pop(edits.IDENT, None)       # (#1190) the keys as imported, kept only for what finds events by key
     if (entries := journal.listing(db, pid)):   # only when there are some, like edits
@@ -929,6 +1067,8 @@ def _assemble(db, pid, raw=False):
             out["costPlans"] = typed
         if (kept := costplan.bills(db, pid)):   # (#1128) and the bills
             out["costBills"] = kept
+        if (apl := appeals.for_export(db, pid)):   # (#1673) the appeals of claims, as kept
+            out["appeals"] = apl
         if (fam := family.listing(db, pid)):   # (#1134)
             out["familyEntries"] = fam
     else:   # #50: each medication's spans and fills, only when there are some; with the profile's own and changes (#1091)
@@ -949,6 +1089,9 @@ def _assemble(db, pid, raw=False):
     from . import med_log
     if (doses := med_log.listing(db, pid)):   # #235: the medication log, only when there's something in it
         out["doses"] = doses
+    from . import med_supply
+    if (sup := med_supply.listing(db, pid)):   # (refill 3, #1667) each medication's supply settings, only when there are some
+        out["supply"] = sup
     if (fus := followups.listing(db, pid)):   # #1138: follow-ups from a visit, only when there are some
         out["followups"] = fus
     if (reqs := rec_requests.listing(db, pid, raw)):   # #1133: records requests, only when there are some
@@ -1031,6 +1174,19 @@ def _no_huge_money(data):
                 clean(ln)
 
 
+def _name_units(db, pid, data):
+    """(needs-a-look 4, #1648) units.name_apart, with the profile's unit choices (unitchoices.py), read only when a series
+    needs one: after crossmatch (its pairs and keys are by the test's name: units.test_of) and before the drawer's rows
+    are named (_row_series), so every reader has the name."""
+    kept = []
+
+    def choice_of(test, code, unit):
+        if not kept:
+            kept.append(unitchoices.chosen(db, pid))
+        return kept[0].get(unitchoices.lookup(test, code, unit))
+    units.name_apart(data, choice_of)
+
+
 def _row_series(data):
     """Each result row the drawer lists named with the lab series its result is in (#782): a result's details get
     "series", one series name (or None) for each of its rows, by the match the same results use (crossmatch._row_of:
@@ -1055,7 +1211,7 @@ def _row_series(data):
         if isinstance(d, dict) and isinstance(d.get("rows"), list):
             details[str(eid)] = {**d, "series": [names.get(r) for r in range(len(d["rows"]))]}
     # (#972) a lab event others were merged into: each of those named with the series its rows' results are in, so its
-    # lab day's badge counts them (util.js labDraws, crossmatch._draws), not their own import's other lab day of that day
+    # lab day's badge counts them (util-app.js labDraws, crossmatch._draws), not their own import's other lab day of that day
     for e in data.get("events") or []:
         if isinstance(e, dict) and e.get(edits.FOLDED) and e.get("k") == "labitem":
             at, names = edits.rows_from(e, details.get(str(e["id"]))), collections.defaultdict(set)
@@ -1063,6 +1219,19 @@ def _row_series(data):
                 if by[e["id"]].get(r):
                     names[(imp, t)].add(by[e["id"]][r])
             e[edits.FOLDED] = [[imp, t, sorted(names[(imp, t)])] for imp, t, *_ in e[edits.FOLDED]]
+    # (#2041) and of two lab days with lab events of one import and day (an export's, one of them corrected, so not made
+    # one as it was loaded: one_import.py), each lab event the same way: its results are the lab day's that lists it
+    at, own = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and e.get("k") == "labitem"}, collections.defaultdict(dict)
+    for e in data.get("events") or []:
+        if isinstance(e, dict) and e.get("k") == "lab":
+            ids = d.get("ids") if isinstance(d := details.get(str(e["id"])), dict) else None   # (a stored file's may be another kind)
+            for x in (at[str(i)] for i in ids if str(i) in at) if isinstance(ids, list) else ():
+                own[(x.get("imp"), str(x.get("t") or "")[:10])].setdefault(e["id"], []).append(x)
+    for e in (x for of in own.values() if len(of) > 1 for xs in of.values() for x in xs):
+        came = edits.rows_from(e, details.get(str(e["id"])))
+        names = {n for r, n in by[e["id"]].items() if n and r < len(came) and came[r] == (e.get("imp"), e.get("t"))}
+        if names:
+            e[edits.FOLDED] = [*(e.get(edits.FOLDED) or []), [e.get("imp"), e.get("t"), sorted(names)]]
 
 
 # the page asks for a profile's records on every load; putting them together decrypts every row, so the result
@@ -1084,14 +1253,14 @@ DETAILS_MAX = 500   # ids in one request: a lab day lists a few dozen at most
 
 def _listed(d):
     """What the page's data keeps of one record's details, or None."""
-    if not isinstance(d, dict) or d.get("type") not in LISTED:
+    if not isinstance(d, dict) or not isinstance(d.get("type"), str) or d["type"] not in LISTED:   # (whatever was stored)
         return None
     keep = LISTED[d["type"]]
     return d if keep is None else {"type": d["type"], **{k: d[k] for k in keep if k in d}, "partial": True}
 
 
 def _dumps(obj):
-    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return crypto.utf8(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))   # (#1892)
 
 
 def _entry(db, pid):
@@ -1108,14 +1277,38 @@ def _entry(db, pid):
                 _cache[pid] = _cache.pop(pid)   # most recently used last
                 return hit
         data = _assemble(db, pid)
-    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}}
+    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}, "doc_keys": {},
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}}
     if data is not None:
+        from . import doccat
+        made, entry["doc_keys"] = {}, data.get(doccat.KEYS) or {}
+        links = doccat.settle_links(data, made)   # (documents 3b) taken out before anything is served: the listing's only
+        entry["doc_links"] = links
+        entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
+        entry["appeal_provs"] = appeals.claim_providers(data)   # (claim appeals 2) who each appeal's claim was from: the feed's words
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
-        entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
+        entry["page"] = _dumps({**data, "events": kinds.listed(data.get("events") or []), "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
         entry["details"] = {str(k): _dumps(v) for k, v in details.items() if v is not None}
-        entry["docs"] = _document_titles(data)
-        entry["doc_events"] = _document_events(data)
+        doc_list = documents.listed(data)   # one walk over the details for the titles, the events and the list
+        for d, x in doc_list.items():
+            x["links"] = links.get(d, [])
+            x["made"] = made.get(d, frozenset())   # (documents 3b) the import's links, hidden ones too: never listed
+        cats = {e.get("id"): e.get("doc") for e in data.get("events") or [] if isinstance(e, dict)}
+        for x in doc_list.values():   # (#1402) its catalogue as these records serve it: the page tells its copy is older
+            x["cat"] = cats.get(x["events"][0])
+        entry["doc_list"] = doc_list
+        entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
+        entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
+        entry["bill_events"] = frozenset(documents._bills(data))   # (documents 2) whatever Kind a document is shown as
+    from . import db as dbm
+    moved = dbm._bumped.get(id(db))
+    if moved is not None:   # (#1909) read after this connection's open transaction moved the rev: served, not kept
+        if db.in_transaction:
+            if pid in moved:
+                return entry
+        else:   # a transaction begun by hand has ended, committed or rolled back: nothing of it was kept
+            dbm._bumped.pop(id(db), None)
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = entry
@@ -1124,34 +1317,31 @@ def _entry(db, pid):
     return entry
 
 
-_DOC_URL = re.compile(r"/documents/([^/#?]+)")
+def document_list(db, pid):
+    """(the records' revision, {document id: {"events", "title", "t", "kind"}} as documents.listed gives it) of
+    profile pid, kept with its records (documents 1: what GET /api/profiles/{pid}/documents starts from); None when
+    there's no such profile, (rev, {}) when it has no records."""
+    e = _entry(db, pid)
+    return (e["rev"], e["doc_list"]) if e else None
 
 
-def _document_titles(data):
-    """{document id: the title of the record that links to it, as the page shows it (its edits applied)}"""
-    titles = {str(e.get("id")): e.get("title") for e in data.get("events") or [] if isinstance(e, dict)}
-    out = {}
-    for k, d in (data.get("details") or {}).items():
-        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and isinstance(titles.get(str(k)), str):
-            if (m := _DOC_URL.search(d["url"])) and titles[str(k)].strip():
-                out.setdefault(m.group(1), titles[str(k)].strip())
-    return out
-
-
-def _document_events(data):
-    """{document id: the ids of the records that link to it} (#1129: a document found by its text finds them)"""
-    out = {}
-    for k, d in (data.get("details") or {}).items():
-        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and str(k).lstrip("-").isdigit():
-            if (m := _DOC_URL.search(d["url"])):
-                out.setdefault(m.group(1), []).append(int(k))
-    return out
+def bill_events(db, pid):
+    """The ids of profile pid's records a bill or a payment's receipt on Costs points at (documents._bills), kept with
+    its records: a document one of them links to is a bill's file, whatever its Kind (doc_add.why_not, #1400)."""
+    e = _entry(db, pid)
+    return e["bill_events"] if e else frozenset()
 
 
 def document_events(db, pid, docs):
     """The ids of profile pid's records that link to any of the documents docs, in order (#1129, ocr.search)"""
     e = _entry(db, pid)
     return sorted({i for d in docs for i in (e["doc_events"].get(d, ()) if e else ())})
+
+
+def document_key(db, pid, doc):
+    """The key document doc of profile pid has its catalogue row and links under (doccat.row_key), or None"""
+    e = _entry(db, pid)
+    return e["doc_keys"].get(doc) if e else None
 
 
 def document_title(db, pid, doc):
@@ -1174,10 +1364,30 @@ def visits(db, pid):
         if isinstance(x, dict) and x.get("k") == "visit" and isinstance(x.get("title"), str)]
 
 
+def appeal_list(db, pid):
+    """(#1673) The profile's appeals as the records list them (appeals.annotate), from the entry kept; [] when none."""
+    e = _entry(db, pid)
+    return (e and e["appeals"]) or []
+
+
+def appeal_providers(db, pid):
+    """(claim appeals 2) {appeal id: who its claim was from} (appeals.claim_providers), from the entry kept; {} when none."""
+    e = _entry(db, pid)
+    return (e and e["appeal_provs"]) or {}
+
+
 def served(db, pid):
     """assemble() as JSON bytes, every record's details with it (what the server's own readers parse), or None."""
     e = _entry(db, pid)
     return e and e["body"]
+
+
+def cached_body(pid, key):
+    """(#1669) served()'s body when it's kept for the profile with key ((records_rev, created)), else None: read without
+    putting anything together, and without making it the most recently used."""
+    with _cache_lock:
+        hit = _cache.get(pid)
+        return hit["body"] if hit and hit["key"] == key else None
 
 
 def _rev(key):
@@ -1240,3 +1450,7 @@ def forget(pid=None):
             _cache.clear()
         else:
             _cache.pop(pid, None)
+    from . import household, look, whats_new
+    look.forget_total(pid)   # (#1671) and how many are waiting there
+    household.forget(pid)   # (#1669) and what Household kept of it
+    whats_new.forget(pid)   # (#1670) and the flagged counts What's new kept of it

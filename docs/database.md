@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 63**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 78**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -132,7 +132,8 @@ erDiagram
 ```
 
 `meta` (`k`, `v`) holds install-wide values: the pepper for password hashes (encrypted), the setup code's hash, and
-one-off migration markers. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
+one-off migration markers. In public demo mode (#1176) `demo_visitor` and `demo_owner` name the two built-in
+accounts (`server/demo.py`), neither of which can sign in. `demo_built` holds the day the demo's records end on (the generator's `--end`), which demo mode's nightly reset (`server/demo_reset.py`) compares with today. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
 before #885 have no `keys` (each row's own record), which the rows and results don't say and which are encrypted, so
 `sync.backfill_keys` gives them theirs at start-up from the connection's store of what it has read, then clears it;
 a pull gives those of the days it reads theirs as it goes (`sync._give_keys`, #909). Schema version 39 sets
@@ -143,7 +144,10 @@ lacking one of the six names the default named before #1332 gets `{name: name}` 
 [Settings](#settings-per-profile-per-user-or-per-install)); a backup from before has no marker, so a restore of one
 is filled at its next start. `python -m server.manage` runs it too, before any command that checks the key, so a map
 a command stores in today's terms (`manage import` of an export made now, before the app's first start) is never
-filled after it.
+filled after it. Schema version 65 (DOC-2, #1401) sets `keydocs_moved`: once, at start-up (and before a `manage` command
+that checks the key), each profile's `keyDocs` setting is moved into the documents' catalogue
+(`doccat.move_keydocs`, see **doc_catalog** under [Records and imports](#records-and-imports)), then it's cleared; a profile whose marks can't
+be moved keeps them in its setting, named in the log by number. Two marks of one file with different legal kinds: the first record's is kept as the document's, and the other is added to the document's note ("Also marked as ...") where the note has room; the log says by number that one was put in a note.
 
 **oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
 found by (issuer, subject); none is made automatically.
@@ -157,16 +161,49 @@ record typed in that was never saved) goes a day on, unless it's an export's put
 (`put_back`, schema version 43, #944), kept until that import is undone (#1533: then those nothing else uses go). Only
 its own go (#1729): `put_back` is 2 while the export that put it back is the profile's loaded one, and 1 once another
 dataset is loaded (which replaced its records) or for one put back before, whose load can't be told.
+When a read ends, the PDFs and pictures at an upload's top level that no importer read are copied into an upload of
+their own, the job's **aside** (schema version 66, #1863), to be added as documents; it's dropped when the review is
+cancelled, and otherwise goes like any upload no job read, a day on, once its review is over.
 An import's **events** (visits, stays, lab draws, documents, claims…), lab **series** and their **results**, and its
 **documents** all point back to it. **Edits** (corrections) belong to the profile instead, keyed by a hash of each event's source key, so they
-survive re-imports and undo. So do **same_results**: the person's decision that a lab result from one source is the
+survive re-imports and undo; only those an uploaded Sanguity export's import brought go with its Undo, while they're still as it left
+them (`server/brought.py`; the import notes them in `imports.note`). So do **same_results**: the person's decision that a lab result from one source is the
 same as one from another (shown once, with both sources) or not (no longer flagged), found by both results' point
 keys (`server/crossmatch.py`, #96). Records typed in have no job, so the import itself names the account that typed
 them in (`created_by`, schema version 35, #325), for the import history; it's NULL for every other origin. An
 import's id is never used again (`AUTOINCREMENT`, schema version 37, #512): undone, it keeps its id in **import_undos**,
 and the page still finds it by that id (Import history, a toast's Undo), so the next import gets a new one. The steps
 run with foreign keys off, as SQLite says to make a table again that others point at, and each is checked before it
-commits (`db.upgrade`).
+commits (`db.upgrade`). A document's **sha** (schema version 64, DOC-1, #1400) is an HMAC of its stored bytes keyed from
+the pepper (`server/doc_sha.py`), so the same file added again is found within its profile, while the hash alone says
+nothing of the file and survives a key rotation; NULL until worked out, empty when its file couldn't be read.
+**look_marks** (schema version 72, LOOK-1, #1671, `server/lookmarks.py`) hold Waiting for you's answers: a date that
+can't be right said to be right ("The date is right"; nothing in the record changes); or two records of one appointment
+from two imports said not to be the same ("Not the same", `not_same_visit`, needs-a-look 3: one row, found by both
+records' keys in either order); or a payment said not to have paid part of a claim's share ("Not this claim", kept the same way by
+the payment's key and the claim's, which the matching on Costs heeds). Like edits they belong to the
+profile and find what they answer by a keyed hash (`target`): a record by its key (`edits.key_of`), a lab result by its
+point key (`crossmatch.point_key`), so an answer is kept through a re-import, an import's Undo and Export everything,
+and moves with the record's edits when its key does (a rebuild of the setup build). A day of lab results is answered
+result by result, a row each, all of one answer with one batch (in `value`, encrypted, with the key, the item as it was
+listed and who answered); Undo and Ask again take the whole batch, and a result added to that day later is asked about
+on its own. **csv_maps** (the same step, `server/csvmap.py`; read from needs-a-look 7 on, #1383) are a lab
+spreadsheet's columns matched by hand, found by a keyed hash of its header row evened out (`lookup`: letters in any
+script kept), the header row and columns encrypted (`mapping`); a file is read with them only when its header row is
+exactly the one kept. One an import's review made notes the import
+(`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo, unless another import
+was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK
+(used by `edits.add_result_day_batch` to move a lab result's day, #1671), every row and id copied and its
+`sqlite_sequence` count carried over, so no id is given again (#588).
+
+**unit_choices** (schema version 77, LOOK-2, #1648, `server/unitchoices.py`) are a person's choice for a test's results
+in a unit Sanguity can't convert to its chart's: kept apart, or the same unit written another way (charted with it by a
+factor of 1, nothing converted). Found by a keyed hash (`lookup`) of the test (its LOINC code, else its name) and the
+unit's comparable form, so it applies to later imports; the test, unit, choice and who are encrypted (`value`). Saved
+again, changed in place (`changed`, `changed_by`). One an import's review made (needs-a-look 5) notes the import and is
+forgotten with its Undo unless used since (`used`). An import's review asks before it's saved (needs-a-look 5): its picks
+wait in `jobs.units` (schema version 78, LOOK-3, sealed) until the save writes them, noting the import. A choice moves the records' revision: the records are named and
+joined by it.
 
 No id that a page, a file or another table holds is given again either (`AUTOINCREMENT`, schema version 39, #588):
 accounts, profiles, sessions, passkeys, uploads, jobs, events, series, edits, lab-name matches, connected sources and
@@ -203,8 +240,14 @@ reminder one): like journal entries they belong to the profile and find their me
 keeps them; the body (the medication, times with the amount at each, days, from, until, time zone, As needed) is
 encrypted, `remind` (`active` before version 47) says whether its Remind me puts it in the calendar feed. **med_doses** (the same
 step, #235, `server/med_log.py`) is the medication log: doses logged as taken, taken late or skipped, the profile's
-like the journal; the body (the medication, when, what happened, a note, the scheduled time and the amount, #1095) is encrypted, and the
+like the journal; the body (the medication, when, what happened, a note, the scheduled time, the amount, #1095, and the time zone its time is in) is encrypted, and the
 records list them as `doses`. A phone's doses are watch data (`med_doses` in the receiver's summary), not rows here.
+**med_supply** (schema version 70, SUP, #1667, `server/med_supply.py`) holds each medication's supply settings for
+refill running low: one row per medication, found by its grouping key inside the body as reminders are, so a rename
+takes it along (the medication it joins keeps its own) and undo keeps it. The body (the medication, its usual days'
+supply and quantity, the person's counts of what's left, the days before the end to say it's running low, Remind me,
+and whether it's counted at all) is encrypted; who set it and when are plain, and the records list them as `supply`.
+The profile's days before is the setting `meds.refillLead` (sealed); an export carries the rows as `supply`.
 **med_entries** (schema version 46, #1091, `server/medications.py`) are a profile's own medications and its changes to
 those of the records: an own one has a key of its own ("own:" and a random word), a change finds its medication by the
 grouping key, as reminders do, keeping only what differs from the records, or that it's hidden (#1093); the body is
@@ -220,7 +263,34 @@ rule its response date is counted by, the records and format wanted, its status)
 its records came in (NULL again when that import is undone), and the records list them as `requests`, their dates
 worked out. **document_text** (schema version 58, #1129, `server/ocr.py`) is a document's text, read by text recognition
 or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state,
-pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. An import's
+pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
+65, DOC-2, #1401) is the documents' catalogue: one row per catalogued document, holding what the person said about it
+(its Kind, From, tags, a note, where the paper is kept and whether it's filed or waits in the Inbox) in `body`,
+encrypted JSON, with the record's key encrypted beside it. Like cost marks it belongs to the profile and finds its
+document by a keyed hash of its record's key (`key_hash`), so a re-pull or an undo and redo keeps it, and a row whose
+record is gone stays, unapplied. A document added on the Documents page gets its row at once, Kind Other and not
+filed (it waits in the Inbox); deleting it there takes the row. **doc_tags** (the same version) are a profile's document tags: the name encrypted, the
+colour an index into the tag set (0-11). **doc_links** (the same version; documents 3b, #1766, `server/doccat.py`) link
+a document to the records it's about: keyed hashes of both (`doc_hash`, the catalogue's `key_hash` of the document's
+first record's key; `rec_hash`, `doccat.rec_hash` of the record's reference: an event's key, or the type and id of a
+bill, plan year, follow-up, records request, medication of the person's own or journal entry), the pair in `body`,
+encrypted, and `state` (`linked`, a person's link, or `unlinked` to hide a link Sanguity made from the records, which
+are worked out, never stored). A re-pull keeps them (both hashes follow keys, not ids), and a rebuild or re-key moves
+both its sides with the corrections, `doccat.move_keys`; a person's Remove of an own
+record or a document's Delete takes its rows, an import undone keeps them. Export everything carries them
+(`docLinks`), and loading it puts them back, an own record's onto the row written for it (one whose record the export
+doesn't bring is dropped and counted). The step also sets the `meta` marker `keydocs_moved`: the Key
+documents' move from the `keyDocs` setting into the catalogue is still to run at start-up (see `meta` above).
+**doc_rules** (schema version 74, DOC-3, #1402, `server/docrules.py`) are a profile's document rules, in the order they
+run (`position`, the lowest first), each one's `body` encrypted JSON: what it looks for (`match`: any of its words, all
+of them or a phrase; `field`: the text, the file name or either; `words`) and what it does (`tags`, the ids of the
+profile's document tags; `kind`; `from`), and whether it's `on`. What a rule set on a document is recorded in that
+document's catalogue row (`ruled`, inside the encrypted body), so a rule never changes what a person set; a suggestion
+from a document's text (its date, From and title, for one added on Documents) is kept there too (`suggest`).
+`documents.rules_run` (the same version) is whether the rules, and for one added on Documents the suggestions from its
+text, have run on a document: 0 not yet, 1 on its name with its text still to be read, 2 done; the text-recognition
+thread runs them (`docrules.step`). The step marks every document already here done but those added on Documents, so
+those waiting in the Inbox get suggestions. Rules go with the profile; Export everything carries them (`docRules`). An import's
 **name** (schema version 25, #38) is what the person renamed it to, encrypted; the records call it by that wherever
 they say where a record came from, and NULL means the importer's label. **cost_marks** (schema version 27, #55,
 `server/oop.py`) hold what a person said about an out-of-pocket amount on the Costs tab: a payment or a claim's share
@@ -229,17 +299,24 @@ belong to the profile and find their payment or claim by a keyed hash of its key
 landing alongside.) **cost_plans** (schema version 51, #1127) and **cost_bills** (schema version 52, #1128,
 `server/costplan.py`) are a profile's plan years and a provider's bills typed in on Costs: the body (a plan year's
 dates and amounts; a bill's date of service, provider, amount, due date and the claim and file it's lined up with) is
-encrypted, who typed or changed it and when plain, as `med_entries`'. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
+encrypted, who typed or changed it and when plain, as `med_entries`'. **claim_appeals** (schema version 75, #1673,
+`server/appeals.py`) holds a profile's appeals of its claims and disputes of its bills (claim appeals 3), one row a
+level: the body (the claim's key, or a dispute's bill's id, kept when the bill is removed; the rule, level, status,
+care, dates, amount in question, the plan's reference, the person's note, and who chose to show its words in their own
+calendar feed, #1194) is encrypted; who added or changed it and when, plain. The records list
+them as `appeals`; a rebuild of the setup build or a re-key that
+moves a claim's key moves its appeals' with its corrections. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
 install's notification server (random, encrypted), with `renewed` (schema version 63, #1558): when it was made new
 along with another change rather than by Make a new topic (a password change or reset, a recovery code's sign-in,
 signing out other devices, another server), for their Notifications card to say
 so until its address is copied or a test reaches it; **notify_optins** are each person's notifications turned on, per
-profile they can see and per kind (`results`, `doses`), deleted when they're no longer a member of the profile or their account is
+profile they can see and per kind (`results`: someone else's import brought new records, #1670; `doses`; `refills`, and `refills_named`, Say which medication, only beside `refills`), deleted when they're no longer a member of the profile or their account is
 disabled, so sharing it again or enabling the account doesn't bring them back (#1571); **notify_sent** is each notification made, once per person,
-keyed by what it's for (an import, or the moment of a profile's dose: two lines at 08:00 in two time zones are two) and whose, with its state, tries and next try.
+keyed by what it's for (an import, the moment of a profile's dose: two lines at 08:00 in two time zones are two, or a medication's supply running low: a keyed hash of its key and its end day, never its name, kept until that end has long passed) and whose, with its state, tries and next try. A running-low one that failed is queued again the next day, and one dropped before it went at the next look, while the medication is still running low (#1667); one sent never is. A person's `results` notification for a profile isn't made within 10 minutes of their last one still to send or sent (`notify.RESULTS_QUIET`, #1670).
 None holds a message: what's sent is made as it's sent, from the kind and the profile's name alone. **latest_seen** (schema version 60, #1259, `server/latest_seen.py`) is each person's marker on each profile they can see: the newest
 import they'd been shown when they last left Labs → Latest, and when. A lab result is new to them when its import is newer
 and they didn't type it in (`imports.created_by`). A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends.
+**news_seen** (schema version 71, NEWS, #1670, `server/whats_new.py`) is each person's marker of What's new since the last import on each profile they can see: the newest import they'd been shown when they last said Done, and when. An import is new to them when its id is greater and someone else brought it (not typed in by them, not uploaded, saved or pulled by them), it brought records, and it isn't the setup build's rebuild; one that brought only menstrual cycle records is new to owners and editors, never to a viewer. Each membership starts at its profile's newest import (this step, and every share, hand-over or new profile after it), so nothing already there is new. The demo profile added at setup or in Settings starts its adder's marker at the demo's own import (`demo.add`, whats-new 2). A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends, and with the profile or the account. Not in Export everything: it is the person's, not the records'.
 
 ```mermaid
 erDiagram
@@ -251,6 +328,7 @@ erDiagram
     profiles ||--o{ uploads : "has"
     uploads ||--o{ upload_files : "holds"
     uploads ||--o{ jobs : "is imported by"
+    uploads |o--o{ jobs : "set aside by"
     jobs |o--o| imports : "saved as"
     profiles ||--o{ import_undos : "remembers"
     profiles ||--o{ edits : "has"
@@ -264,11 +342,26 @@ erDiagram
     profiles ||--o{ med_reminders : "has"
     profiles ||--o{ med_doses : "has"
     profiles ||--o{ med_entries : "has"
+    profiles ||--o{ med_supply : "has"
     profiles ||--o{ family_entries : "has"
     profiles ||--o{ followups : "has"
     profiles ||--o{ records_requests : "has"
     imports |o--o{ records_requests : "brought"
+    profiles ||--o{ claim_appeals : "has"
     profiles ||--o{ cost_marks : "has"
+    documents ||--o| document_text : "is read into"
+    profiles ||--o{ doc_catalog : "catalogues its documents in"
+    events }o..o| doc_catalog : "the first record's, by key hash"
+    profiles ||--o{ doc_tags : "has"
+    doc_catalog }o..o{ doc_tags : "tags by id, in its body"
+    profiles ||--o{ doc_rules : "has"
+    doc_rules }o..o{ doc_tags : "adds by id, in its body"
+    profiles ||--o{ doc_links : "has"
+    profiles ||--o{ look_marks : "has"
+    events }o..o{ look_marks : "matched by key hash"
+    results }o..o{ look_marks : "matched by point key"
+    profiles ||--o{ csv_maps : "has"
+    profiles ||--o{ unit_choices : "has"
 
     profiles {
         int id PK
@@ -315,6 +408,8 @@ erDiagram
         int import_id FK
         text path "🔒 file it serves"
         text ext
+        text sha "keyed hash of its stored bytes (DOC-1, #1400)"
+        int rules_run "0, 1 or 2: the document rules run (DOC-3, #1402)"
     }
     uploads {
         int id PK
@@ -348,8 +443,10 @@ erDiagram
         text summary "🔒 JSON: counts, duplicates, range"
         text keep "duplicates saved anyway"
         text labs "🔒 JSON: lab-name matches chosen at the preview"
+        text units "🔒 JSON: unit questions answered at the preview (#1648)"
         text same "possible matches confirmed as the same result"
         int import_id FK
+        int aside FK "the upload set aside (#1863)"
         int created
         int started
         int finished
@@ -368,7 +465,7 @@ erDiagram
         int profile_id FK
         text target "HMAC of the event's key"
         text target_key "🔒 the key"
-        text action "hide | rename | date | not_stay | merge | kind | kind_rule"
+        text action "hide | rename | date | not_stay | merge | kind | kind_rule | result_day"
         text other "merge: the other event's HMAC"
         text other_key "🔒"
         text value "🔒 JSON"
@@ -437,6 +534,17 @@ erDiagram
         text changed_name
         int changed
     }
+    med_supply {
+        int id PK
+        int profile_id FK
+        text body "🔒 JSON: medication key and name, usual days and quantity, counts left, days before the end, remind, off"
+        int created_by FK
+        text created_name "the username then"
+        int created
+        int changed_by FK
+        text changed_name
+        int changed
+    }
     med_entries {
         int id PK
         int profile_id FK
@@ -468,6 +576,69 @@ erDiagram
         int created_by FK
         int at
     }
+    look_marks {
+        int id PK "never given again"
+        int profile_id FK
+        text kind "date_ok | not_same_visit"
+        text target "HMAC of the record's key or the result's point key"
+        text value "🔒 JSON: the key, batch, title, day, why, import's label, by"
+        int created
+        int created_by FK
+    }
+    csv_maps {
+        int id PK "never given again"
+        int profile_id FK
+        text lookup "HMAC of the header row evened out"
+        text mapping "🔒 JSON: headers, columns, by"
+        int import_id "the import whose review made it, else NULL; not a reference"
+        int used "when another import was read with it, else 0"
+        int created
+        int created_by FK
+    }
+    unit_choices {
+        int id PK "never given again"
+        int profile_id FK
+        text lookup "HMAC of the test and the unit's form"
+        text value "🔒 JSON: test, unit, loinc, choice, to_unit, by"
+        int import_id "the import whose review made it, else NULL; not a reference"
+        int used "when another import was read with it, else 0"
+        int created
+        int created_by FK
+        int changed
+        int changed_by FK
+    }
+    document_text {
+        text doc_id PK "its document"
+        text state "the read's"
+        text body "🔒 the text"
+    }
+    doc_catalog {
+        int id PK
+        int profile_id FK
+        text key_hash "keyed hash of its first record's key"
+        text key "🔒 the key"
+        text body "🔒 JSON: kind, keyKind, from, tags, note, kept, filed, ruled, suggest"
+    }
+    doc_tags {
+        int id PK "never another tag's; an Undo brings it back"
+        int profile_id FK
+        text name "🔒"
+        int colour "0-11"
+    }
+    doc_rules {
+        int id PK
+        int profile_id FK
+        int position "the order they run in"
+        text body "🔒 JSON: match, field, words, tags, kind, from, on"
+    }
+    doc_links {
+        int id PK
+        int profile_id FK
+        text doc_hash "keyed hash of the document's key"
+        text rec_hash "keyed hash of the record's"
+        text body "🔒 JSON: the pair"
+        text state "linked | unlinked"
+    }
 ```
 
 A **point key** is what identifies a lab result across re-imports, as the preview identifies one: the series' source
@@ -487,7 +658,9 @@ profile's later imports, pulls and results typed in only; a match an admin made 
 name as reported, its unit and LOINC code, and the profile for a profile's own; the name and the series it goes to are
 encrypted. Only admins can change or remove one, but for undoing the import whose review made it (`import_id`, schema
 version 36, #500): that forgets it, unless another import has been saved with it since (`used`) or an admin has
-changed it. Deleting a profile forgets its own (#591, #927). A name a choice was remembered for that a later
+changed it. Deleting a profile forgets its own (#591, #927). This also holds the matches an import's unit question made
+(#1648: a test in two units within one import charted together or kept apart, another test chosen), undone with that
+import the same way. A name a choice was remembered for that a later
 `lab-aliases.json` makes a spelling of a listed lab, or gives a LOINC code, is still read as reported by that profile's
 imports, so the choice still applies (#1337). At the upgrade to version 41 a review's match became its
 import's profile's (keyed with it at the next start), an admin's stayed for every profile, and one whose import was
@@ -581,6 +754,25 @@ The `units` setting (#41) is a user's row, plain JSON (`{"lab", "weight", "tempe
 from aren't stored: each lab series the page loads carries its exact ones (`conv`, from `server/units.py`) when the
 records are put together, and the page converts as it draws, keeping what was reported.
 
+Household (#1669, `server/household.py`) keeps nothing of its own: it reads each profile's records as the profile's own
+pages do, and no table or schema step was added. Its two choices are the person's own settings (user rows, plain JSON,
+changed under Settings → You → Display or in Household's **Choose profiles**; an admin can't set them for someone else):
+`household.left` (the profiles left off Household: a list of profile numbers, whole numbers, each once, at most 500; default
+none chosen, which leaves off only the demo profile; once saved, the list is exactly the profiles left off;
+numbers of profiles the account isn't on are ignored when read and dropped
+when it is next saved) and `household.start` (on or off, default off: open Household, not the last profile,
+when signing in or opening Sanguity, while the account looks after two or more profiles; the demo profile doesn't count).
+
+Saved views of the Documents tab (documents 5, #1402, `server/docviews.py`) are each account's own, on each profile, and
+add no table or schema step. The user setting `documents.views` (a user row, sealed) holds `{profile uid: [{name,
+filters, q, sort, pin}]}`: at most 20 views a profile, at most 3 pinned, 32,000 characters in all. It's keyed by the
+profile's `uid` (version 59), never its number. `GET …/settings` gives a page this profile's list alone
+(`settings.of_profile`); `GET /api/settings/user` and the Settings screen leave it out, and only `PUT
+/api/profiles/{pid}/doc-views` writes it (the settings routes answer 404). Entries of profiles the account is no longer
+on are unread, and are dropped when its access ends or the profile is deleted (`docviews.drop_without_access`, from
+`accounts.end_lost_access` and `profiles.delete_profile`), and when it next saves its views. A backup restores the backup's, as it does every account's
+settings; Export everything carries none.
+
 Reference ranges from settings (#44, `server/ranges.py`) are an ordinary profile setting, sealed: `ranges.overrides`
 (a list of `{lab, unit, sex: "any"|"female"|"male", ageFrom, ageTo, low, high}`, ages in whole years and inclusive,
 either end open), applied when the page or the visit summary reads the records, never written into them. The birth
@@ -609,32 +801,83 @@ imports; a rule's `target` is the HMAC of `"rule:"` and a hash of the source, ki
 Edits made at once to similar entries share a `batch` id in their sealed `value`, and are undone together. Since #937 an
 edit of a lab event or a lab day also keeps, in its `value`, what it held (`holds`, and a merge's `other_holds`: its
 rows' records, else their tests), as every import's lab event of a day shares the day's key; it finds only the one
-holding them. An edit from before keeps finding every event with its key.
+holding them. An edit from before keeps finding every event with its key. A lab event's or a lab day's new date
+also keeps the time zone it was typed in (`tz`), and a lab day's hide that it hides only the lab events on it then (`only`).
 
 Until schema version 31 one key outside the registry lived here too: `summary.questions`, a profile's draft of
-questions for the visit summary (#48), shared by everyone the profile was shared with. Each person now keeps their own,
-in [`summary_drafts`](#visit-summary-drafts).
+questions for the visit summary (#48), shared by everyone the profile was shared with. Each person kept their own in
+`summary_drafts` (schema 31-67); schema version 68 moved each into their own [visit prep](#visit-prep).
 
-## Visit summary drafts
+## Visit summary drafts (until schema version 68)
 
-The questions a person types for the visit summary (`server/summary.py`, #48) are kept as their own draft, one per
-account and profile (#219), so one person's questions never replace another's. `sealed` is the text, encrypted. A
-draft goes with the account, the profile, or the account's access to the profile (the trigger
-`summary_drafts_unshared` removes it when the membership goes). It isn't a setting: never on the Settings screen or in
-an export. **Schema version 31** created the table and moved each profile's shared draft once: to the account that kept
-it last, and, unless that account was a viewer, to every owner and editor of the profile too (they saw it before); a
-viewer never gets someone else's.
+From schema version 31 to 67 the questions a person typed for the visit summary (#48) were kept as their own draft, one
+per account and profile (#219), in `summary_drafts` (`sealed`: the text, encrypted), gone with the account, the profile
+or the account's access to it (the trigger `summary_drafts_unshared`). **Schema version 31** made the table from each
+profile's one shared draft; **schema version 68** (PREP-2) moved each draft into its writer's own
+[visit prep](#visit-prep) and dropped the table, its index and its trigger.
+
+## Visit prep
+
+A profile's visit prep (`server/visitprep.py`, #1668; schema version 67, PREP-1): **visit_preps** holds one row per
+appointment someone prepares for, its `body` encrypted: the appointment as it was ({ident, t, title, who, where}, so it
+still reads once the appointment leaves the records), the visit it's matched to after, and whether it's done.
+**visit_prep_items** are the questions, notes and references (a journal entry, a lab result, a follow-up, read from the
+records when shown, never copied) in order, under a prep or, with `prep_id` NULL, under the profile's general prep, which
+has no row; `body` encrypted. `private_to` is the only account an item is for, NULL when it's shared with everyone who
+can see the profile: no one else sees a private item, an owner neither. A private item goes with its account (CASCADE)
+or that account's access to the profile (the trigger `visit_prep_items_unshared`); a shared one stays, its writer's name
+kept. Written through `…/prep` (`server/routes_prep.py`, visit-prep 3): a viewer makes an appointment's prep and items
+only they see; owners and editors write shared items. Removing a prep removes its shared items and the remover's own;
+anyone else's private items in it move to the general prep. The activity log's entries about a private item have
+`item` "private" (`activity.PRIVATE`), read by its writer alone. Export everything (visit-prep 8) holds every prep (its
+appointment, the visit matched as `{t, title}`, done or not) with its shared items in data.json's `prep`, and the exporting
+account's own private items apart, in `prep/only-me.json`, never anyone else's. Loaded again, a prep is found by its
+appointment's identity (one there is left as it is, only its missing items added), else made by nobody here, its writer's
+name kept; an item the loader sees already, made by the same person at the same moment, isn't added twice; references
+to the journal and follow-ups are found through what the same load put back, else dropped (a result's kept as it is).
+Shared items come back shared. The own ones come back only on the import page, private to the account that uploaded
+the export while it's a member of the profile, and the file then leaves the upload; never in anyone's Export everything
+before that, and the command line, with no account, leaves them out. Own items whose appointment has no prep go to the
+general prep. Nothing an export Sanguity wrote is refused for the limits: a prep the profile has no room for
+(`PREPS_MAX`) puts its items in the general prep, and a prep may end above `ITEMS_MAX`, as the app itself can leave one
+(adding is refused there until it's under it again). Past `ALL_ITEMS_MOST` items (24,120: twice every prep full), counted
+as the account they're written for sees them (the shared ones, and for their own also theirs: never another's Only me
+items), the rest of an export's are left out and counted, the shared ones before the own. The visit
+summary prints the chosen appointment's prep, or the general one, as the person making it sees it (visit-prep 5).
+**Schema version 68 (PREP-2)** moved each questions draft in: one item, private to its writer, position -1, its body the
+draft's sealed text, read as its lines and written as items on its writer's first change. A draft whose account or
+profile was gone (only where foreign keys were once off) was left out: nobody's to read.
 
 ```mermaid
 erDiagram
-    profiles ||--o{ summary_drafts : "has"
-    users ||--o{ summary_drafts : "keeps"
+    profiles ||--o{ visit_preps : "has"
+    profiles ||--o{ visit_prep_items : "has"
+    visit_preps |o--o{ visit_prep_items : "holds"
+    users |o--o{ visit_prep_items : "keeps private"
 
-    summary_drafts {
+    visit_preps {
         int id PK
         int profile_id FK
-        int user_id FK
-        text sealed "🔒 JSON: the questions as typed"
+        text body "🔒 JSON: the appointment as it was, the visit matched, done"
+        int created_by FK
+        text created_name
+        int created
+        int changed_by FK
+        text changed_name
+        int changed
+    }
+    visit_prep_items {
+        int id PK
+        int prep_id FK "NULL: the general prep"
+        int profile_id FK
+        int private_to FK "NULL: shared"
+        int position
+        text body "🔒 JSON: kind, text, reference, asked or not, answer"
+        int created_by FK
+        text created_name
+        int created
+        int changed_by FK
+        text changed_name
         int changed
     }
 ```
@@ -696,7 +939,9 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
   row keeps its `sync_changes` (what pulls kept of it for Undo, which go with it) and, for a lab event, the lab days it
   was taken out of as they were (#914), so it goes back in them, or in one made again.
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
-  for the history's label and counts.
+  for the history's label and counts; what was typed in, counted; and for an uploaded Sanguity export, which rows of
+  corrections and changes to medications it added (their ids and a hash of what each said) and what was kept by a medication's name before one
+  gave that name to another (`server/brought.py`), for its Undo.
 
 ```mermaid
 erDiagram
@@ -834,10 +1079,13 @@ erDiagram
         int created
         int rotated "when the token was last replaced"
         int last_fetched
+        int internet "1: may be fetched through the sharing port (#1339)"
     }
 ```
 
-One row per profile and user (unique).
+One row per profile and user (unique). `internet` (schema version 73, SHR, #1339) is 1 for a feed that may be fetched
+through the sharing port (Settings → Install → General → Sharing port); every feed made before that step is 0, so
+turning the port on shares none of them. A plain number, not encrypted.
 
 ## Share links
 
@@ -848,7 +1096,8 @@ while the owner who made it is still an owner with an account that isn't disable
 `created_by` becomes `NULL` and the link stops. Once its maker isn't an owner, the link is revoked for good (#590):
 `revoked` is set with `revoked_name` left `NULL` (no one revoked it), listed as stopped with its maker. Every view is counted here and logged in the profile's activity
 (`link`, actor "share link", with the viewer's address). Revoked and expired links stay listed for 30 days, then
-are deleted.
+are deleted. `internet` (schema version 73, SHR, #1339) is 1 for a link that may be opened through the sharing port;
+every link made before that step is 0. A plain number, not encrypted; a restore keeps today's, with the rest of the row.
 
 ```mermaid
 erDiagram
@@ -869,6 +1118,7 @@ erDiagram
         text revoked_name
         int views
         int last_viewed
+        int internet "1: may be opened through the sharing port (#1339)"
     }
 ```
 
@@ -876,7 +1126,8 @@ erDiagram
 
 The backups themselves are files in `BACKUP_DIR` (`server/backup.py`); `backup_runs` (schema version 28, #200) is
 what Settings → **Backups** asked for and how it went: **Back up now**, the schedule's backups (origin
-`schedule`, made by "scheduled backup") and **Check a backup**, one row each. `server/backup_jobs.py` runs them in
+`schedule`, made by "scheduled backup"), the backup a one-click update makes before it updates (origin `update`, made
+by "updater", #1598: see [Updates](#updates-install-wide)) and **Check a backup**, one row each. `server/backup_jobs.py` runs them in
 turn in the background (`queued` → `running` → `done` or `failed`), and the page polls the one running. A check
 that ran and found the backup damaged is `done` with `ok` 0 and what it found in `message`. A backup's file is named
 before the database is copied, so a database restored from that backup knows its own row; at start-up, rows left
@@ -893,6 +1144,7 @@ row today's, the wrong authenticator codes since the last right one, `totp_fails
 upload secret (the `_watch.receiver` settings row) and its cycle tracking (the `_cycle` row, #964: none where today's
 has none), and the `require_2fa`, `setup_code` and `watch_legacy_retired` meta
 rows from the database it replaces, every `sqlite_sequence` count moved past today's (#588); `sessions` is emptied.
+Off-site copies' tables and `offsite.*` meta rows are today's too ([below](#off-site-copies-install-wide)).
 A profile whose cycle records the backup holds and today's tracking doesn't keep (off now, or a deletion asked for
 since) is noted in the `cycle_restored` meta row, sealed, and its records deleted as turning tracking off deletes them
 once the files are back (`cycle_tracking.restored`, again at the next start if a stop came between), the note with
@@ -911,9 +1163,10 @@ since, `p<id>.<created>` for one made before, so every copy of an install agrees
 as its id, so today's profile N that is another profile (made on another copy of the install, or a number given again
 before version 39) gives none of its memberships, links, feeds, notifications, phone secret, cycle tracking or
 connections to the backup's profile N, which comes back with nobody's access; the restore names both. Each person's
-visit-summary questions draft (`summary_drafts`) is a record, the backup's: it's set aside while today's `memberships`
-replace the backup's (which fires `summary_drafts_unshared`) and put back where the membership still is
-(`backup.WITH_ACCESS_TRIGGERS`, #1189). With no
+private visit prep items are records, the backup's: they're set aside while today's `memberships` replace the
+backup's (which fires `visit_prep_items_unshared`) and put back where the membership still is, matched by `private_to`
+(`backup.WITH_ACCESS_TRIGGERS`, #1189). An older backup is upgraded first, so its visit-summary questions drafts are
+among them (schema version 68 moved them in). With no
 database to replace, one that can't be read (`quick_check` fails or it isn't a database: damaged, #958) or one whose
 pepper isn't the backup's (another install's), all of it is the backup's, everyone signed out all the same, and the
 restore says so (`backup._ready`). The receiver's data is staged only after that, once the restore will go ahead.
@@ -936,7 +1189,7 @@ erDiagram
     backup_runs {
         int id PK
         text kind "backup or check"
-        text origin "manual or schedule"
+        text origin "manual, schedule or update"
         text state "queued, running, done or failed"
         text file "the backup's name in BACKUP_DIR"
         int size "bytes, once made"
@@ -945,9 +1198,122 @@ erDiagram
         text message "why it failed, or what a check found"
         text result "JSON: a check's counts, or the backups a backup removed"
         int created_by FK "NULL: the schedule, or the account is gone"
+        text created_name "the username then, scheduled backup or updater"
+        int created
+        int started
+        int finished
+    }
+```
+
+## Off-site copies (install-wide)
+
+Off-site copies (#156, `server/offsite.py`; schema version 69, OFF) are each backup sealed again and sent to storage
+the admin chooses. **offsite_copies** has one row per copy at a target. `target` is the SHA-256 hex of the kind, the
+address, the bucket (none for WebDAV) and the folder within it, so a change of target starts a fresh list. `name` is the local
+backup's. `size` and `sha256` are the sealed copy's. `key_id` is the outer key's id, hex: which data key the copy needs
+(an id, not a secret). `state` is `present`, `deleted`, `missing` (gone from the storage's listing) or `expired` (aged
+out by the storage's own rule), and `gone` is when it was deleted or found missing. `check_ok` is 0 for a copy that
+failed its check, and for one a WebDAV folder lists with another size than was sent. **offsite_runs** is as
+`backup_runs`, with the kinds `upload`, `check`, `fetch`, `prune`, `rekey` and `list`. While a run hasn't ended well its
+`result` can name this install's key envelopes that never hold off deletes: `retired` (names) and, on WebDAV, `sent` (each
+name with the first 20 bytes sent there, hex: the envelope's magic, key id and nonce). Neither holds health
+information, so nothing in them is encrypted.
+
+The settings are the install's, section `offsite`, changed only under Settings → Install → Backups → Off-site copies
+(`settings.OWN_PAGES`: the other settings routes and `server.manage config` refuse them). None holds a sign-in. `meta`
+holds `offsite.secret` (the storage's sign-in), `offsite.recovery` (the recovery phrase), `offsite.keys` (older data
+keys a copy still needs) and `offsite.hostkey` (an SFTP server's pinned key), sealed with the data key and sealed again
+after a key rotation (`atrest.seal_everything`), and `offsite.uid` (this install's random id, the key envelope's
+writer) and `offsite.lockMost` and `offsite.envelopes`, plain. `offsite.envelopes` is JSON `{"asked", "tried", "left", "known"}` (`known`: while a phrase is kept, this install's own envelopes at each target, as last listed; they become `left` when it is forgotten): when the recovery phrase was turned off while it is still kept (and when its envelopes were last tried to be deleted), and, by target, the key envelopes this install wrote that are known to be still at the storage (their names and when the storage last changed them), so they stay named, and are tried again, after the runs that named them are gone. `offsite.lockMost` is JSON `{"days", "until"}`: the longest lock a copy (or a key
+envelope) was sent under while its locks last, and when the last of them ends (`offsite.note_lock`), so lowering "Lock
+each copy for" never lets a copy the storage still locks be chosen for deleting; one that can't be read keeps every copy
+from the last 365 days.
+
+`offsite.secret` is `crypto.enc` of JSON `{"access_key_id", "secret"}` for S3 or `{"password"}` for a WebDAV folder, whose
+user name is the setting `offsite.user` (`server/offsite.py:572-587`). Its shape says which kind it's for, also while
+off-site copies are off (`offsite_jobs._secret_kind`).
+`offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:606-614`). `offsite.uid` is
+32 hex characters, made the first time the off-site thread needs one (`server/offsite.py:617-626`). A run works in a
+folder named `.sanguity-offsite-*` in the backups folder (mode 700, `server/offsite_jobs.py:625-627`), removed when it
+ends and at start-up (`backup.clean_leftovers`, `server/backup.py:643-668`). `offsite_runs.message` is one of the
+thread's own sentences, never what the storage said (`server/offsite_jobs.py:585-589`).
+
+A restore keeps all of it as today's (`backup.INSTALL_META`, `backup.OFFSITE_TABLES`), so an older backup never takes
+the server back to an older recovery phrase than the one the key envelope is under, or forgets an older key a copy
+still needs. Disaster recovery takes the backup's, except `offsite.uid` and `offsite.recovery`: the recovered install
+is another writer to the key envelope, and the restore asks for a new phrase.
+
+```mermaid
+erDiagram
+    users ||--o{ offsite_runs : "asked for"
+
+    offsite_copies {
+        int id PK
+        text target "SHA-256 hex of the kind, address, bucket or folder and folder within it"
+        text name "the local backup's name"
+        int size "bytes of the sealed copy"
+        text sha256 "of the sealed copy"
+        text key_id "the outer key's id, hex: which data key it needs"
+        int uploaded
+        int checked "when it was last checked"
+        int check_ok "1 the check passed, 0 not"
+        text state "present, deleted, missing or expired"
+        int gone "when it was deleted or found missing"
+    }
+    offsite_runs {
+        int id PK
+        text kind "upload, check, fetch, prune, rekey or list"
+        text origin "manual or schedule"
+        text state "queued, running, done or failed"
+        text file "the backup's name"
+        text stage "with done and total: how far it has got"
+        int done
+        int total
+        int ok "a check: 1 good, 0 not"
+        text message "why it failed"
+        text result "JSON"
+        int created_by FK "NULL: the schedule, or the account is gone"
         text created_name "the username then, or scheduled backup"
         int created
         int started
+        int finished
+    }
+```
+
+## Updates (install-wide)
+
+`update_runs` (step UPD, #1598) is the install's one-click updates: one row each time an admin chose **Update now**,
+with the versions from and to (`from_version`, `to_version`), its `run` (the id the updater's mailbox files name, a
+new UUID each time), how far it has got (`state`, with the updater's `stage` words), the backup made before it
+(`backup`, its file name, written before that backup's copy is made, so the backup's own database names it for
+`restore --rollback`), why it ended as it did (`message`), who asked (`created_by`, NULL once the account is gone, and
+`created_name`, the username then) and when it was asked for and ended (`created`, `finished`). Its states are
+`requested` → `preparing` → `backing_up` → `applying` (or `rolling_back`), then one of `done`, `rolled_back`,
+`failed`, `cancelled` or `stuck`; at most one is open (any of the first five) at a time. The newest 50 that have ended
+are kept. Nothing here is health information (versions, states, a backup's name, the updater's cleaned words), so
+it's plain, on purpose. While a run holds the freeze (from the backup until it ends, every write waiting), the `meta`
+row `update.freeze` names it and when it started, so a restart keeps the freeze; one whose run has ended is taken away
+at start. The `meta` row `update.dismissed` holds the run whose went-back or stuck notice an admin dismissed (Settings, every page's notice), kept by a restore as the freeze is. A restore that keeps today's access keeps today's update history whole too, and today's freeze or none
+(`backup._keep_access`): the backup's rows would say a run is under way that ended since. Disaster recovery and
+`restore --rollback` keep the backup's. A run the updater's runner took and never finished keeps the freeze until
+`python -m server.manage update --end` ends it as failed (`server/manage.py:763`), which takes the `meta` row away too.
+
+```mermaid
+erDiagram
+    users ||--o{ update_runs : "asked for"
+
+    update_runs {
+        int id PK
+        text run UK "the run's id in the updater's mailbox (a UUID)"
+        text from_version
+        text to_version
+        text state "requested, preparing, backing_up, applying, rolling_back, done, rolled_back, failed, cancelled or stuck"
+        text stage "the updater's words for how far it has got"
+        text backup "the backup made before it, its name in BACKUP_DIR"
+        text message "why it ended as it did"
+        int created_by FK "NULL once the account is gone"
+        text created_name "the username then"
+        int created
         int finished
     }
 ```
@@ -958,7 +1324,11 @@ The phone receiver (`watch/receiver.py`) keeps a database of its own per profile
 `WATCH_DIR/profiles/<id>/watch.db`), apart from `sanguity.db`: held in memory and saved whole, sealed with the data key,
 after uploads; `raw/` beside it keeps every upload, sealed too, and `--reprocess` builds the database again from it.
 It has no numbered steps: each table is made if missing (`CREATE TABLE IF NOT EXISTS`) when the receiver starts, and
-what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table). The app reads the
+what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table); a table whose
+shape changed is brought up to date then, its rows kept (#1944: `totals`, a day's steps, distance and calories, one row
+a day before, is one row a day per sender, `health_connect` for the Android app's, and the rows from before are the
+Android app's, but for those an iPhone's upload still in `raw/` sent, by day, sequence and figures: they are made the
+iPhone's, once, at the next start, #2043). The app reads the
 daily summary it writes (`daily.json`), and, for backups (#227), the receiver's folder read-only (`config.WATCH_STORE`).
 An upload is folded in whole or not at all (#1577). A `watch.db` that can't be read (SQLite can't open it, or its seal
 fails its check with a key the key file has, an older one included) is moved aside in its folder as
@@ -991,9 +1361,15 @@ run at start, before anything is loaded, and hourly.
 
 **Blood glucose (#181)** is `glucose(app, src, id, t, wall, v, kind)`: one row a reading, in mg/dL, from Health
 Connect (`hc`, `id` its uuid) or Health Auto Export (`hae`, `id` its time), with its local time and, when the reading
-says so, `cgm` or `meter` ([`server/glucose.py`](../server/glucose.py) has the rules). A continuous glucose monitor
-sends 288 readings a day (one every five minutes); the receiver keeps them all, rather than only each day's summary,
-because:
+says so, `cgm` or `meter` ([`server/glucose.py`](../server/glucose.py) has the rules). Since #1966 `app` keeps which
+Life Dashboard Protocol sender it came from, as `samples.app` does (#1943): `hc` the Android app's, `healthkit_ios` an
+iPhone's, another sender's own source (cleaned, never `hc` or `hae`). A database from before has an iPhone's as `hc`;
+at its next start the receiver makes those the iPhone's, once, by the uploads in `raw/` that sent them (matched by
+source and uuid, or by source and time for one sent without a uuid; no row is added). One whose upload isn't there any
+more stays `hc` until the iPhone sends it again with its uuid.
+
+A continuous glucose monitor sends 288 readings a day (one every five minutes); the receiver keeps them all, rather
+than only each day's summary, because:
 
 - the same reading arrives again and again (Health Auto Export's "Today" every hour, overlapping syncs), and only the
   readings themselves can be counted once; a day's summary can't be merged with part of the same day sent again;
@@ -1021,8 +1397,10 @@ done that deletion (#935), so nothing in `sanguity.db` outside sealed fields say
 or off and deleting are logged in the profile's activity as a setting changed (`settings`), the kind sealed in the
 detail (#1546; schema version 62 re-labelled the `cycle` entries an older version logged), and the app's connections
 zero the space a deleted or changed row frees (`PRAGMA secure_delete`); the receiver then removes
-`cycle.json` and its own note of the deletion, as the app no longer asks for it (#946). [`server/cycle.py`](../server/cycle.py) has the record types
-and the rules.
+`cycle.json` and its own note of the deletion, as the app no longer asks for it (#946). Its `app` is `hae` (Health
+Auto Export's) or the Life Dashboard Protocol sender's, kept as `glucose.app` is (#1966); `cycle.json` names it Health
+Connect, Apple Health (an iPhone's too) or "Another app: <its source>", with `"via": "ldp"` on an iPhone's or another
+sender's record. [`server/cycle.py`](../server/cycle.py) has the record types and the rules.
 **ECGs and irregular rhythm notifications (#182)** are `ecg(key, start, meta, wave)`: one row each, from Health Auto
 Export, by its key (`ecg:` or `rhythm:` and a hash of its start in UTC, [`server/ecg.py`](../server/ecg.py)), so one
 sent again replaces itself; `meta` is the event as the summary lists it (classification as the device wrote it,
@@ -1057,7 +1435,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `documents` | `path` |
 | `uploads` | `manifest` |
 | `upload_files` | `path` |
-| `jobs` | `message`, `warnings`, `summary`, `labs` |
+| `jobs` | `message`, `warnings`, `summary`, `labs`, `units` |
 | `import_undos` | `entry` |
 | `edits` | `target_key`, `other_key`, `value` |
 | `same_results` | `a_key`, `b_key`, `value` |
@@ -1066,20 +1444,30 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `med_reminders` | `body` |
 | `med_doses` | `body` |
 | `med_entries` | `body` |
+| `med_supply` | `body` |
 | `family_entries` | `body` |
 | `followups` | `body` |
+| `visit_preps` | `body` |
+| `visit_prep_items` | `body` |
 | `records_requests` | `body` |
 | `insurance_plans` | `body` |
 | `notify_topics` | `topic` |
 | `document_text` | `body` |
+| `doc_catalog` | `key`, `body` |
+| `doc_tags` | `name` |
+| `doc_links` | `body` |
+| `doc_rules` | `body` |
 | `share_links` | `label`, `scope` |
 | `cost_marks` | `target_key`, `value` |
+| `look_marks` | `value` |
+| `csv_maps` | `mapping` |
+| `unit_choices` | `value` |
 | `cost_plans`, `cost_bills` | `body` |
+| `claim_appeals` | `body` |
 | `labmaps` | `source`, `target` |
 | `labmap_changes` | `value` |
 | `oidc_identities` | `name` |
 | `settings` | `sealed` |
-| `summary_drafts` | `sealed` |
 | `smart_clients` | `secret` |
 | `connections` | `patient`, `secret`, `last_error`, `report` |
 | `connect_pending` | `verifier` |
@@ -1089,7 +1477,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `activity` | `detail` |
 | `outside_contacts` | `host` |
 | `users` | `totp_secret`, `totp_pending` |
-| `meta` | the pepper |
+| `meta` | the pepper; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey` |
 
 The list the start-up check and key rotation use is `FIELDS` in [`server/atrest.py`](../server/atrest.py); keep the
 two in step. Every other text column is listed in `PLAIN` in `tests/test_security_refresh.py` with why it holds no
@@ -1101,9 +1489,11 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, calendar feeds, share links, undo history, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
-| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, and cost marks (they belong to the profile) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, appeals of claims and disputes of bills, calendar feeds, share links, undo history, the documents' catalogue, tags, links and rules, Waiting for you's answers, matched spreadsheet columns and unit choices, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says; copies at a place copies no longer go to, or left there by turning off, stay until deleted at that storage, since Sanguity deletes only where it sends, and the delete-a-profile dialog says so), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them; the spreadsheet columns its review matched and the unit choices its review made, each unless another import used it since; the corrections an uploaded Sanguity export brought (edits, same-result links, cost marks, Waiting for you's answers, lab-name matches and re-filings, matched spreadsheet columns, unit choices), on records of other imports too, each unless it was changed or decided again since (one saved before 0.4.0 has no note of them, and one loaded with `server.manage import` isn't noted: their undo leaves them) | the profile's other edits, same-result links, Waiting for you's answers, journal entries, medication reminders, doses and supply settings, cost marks, appeals of claims, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766; an appeal whose claim is gone lists no claim until a re-import brings it back, #1673) |
+| A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file, and the upload copy that reading its lab results made (which goes when those results are saved; Delete, and undoing its import in Import history, wait while such a read is open and take the copy otherwise); its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections other than its corrected title and date (those go with it, #1398); a link to it from another document goes too; the activity log stays as it is: the entries that named it (opening it, its Delete) keep the title they were written with |
+| A bill, a plan year, a follow-up, a records request, a medication of the person's own, a journal entry or an appeal of a claim or dispute of a bill (its Delete or Remove, #1766, #1673) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to; a bill's disputes, listed with their bill removed (#1673) |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
 | A connection (disconnect) | its tokens, key, patient id and stored resources; its imports too, if chosen; its hosts from "may contact" | the row, as disconnected; its outside contacts, listed as earlier ones |
-| A profile's cycle records (#183: Delete all cycle data, or turning cycle tracking off) | the watch receiver's rows, and the records in every upload it archived (rewritten without them), with any database it set aside as unreadable (#1728); `cycle.json` keeps only which deletion was done, until the app has seen it (then it goes, tracking off, #946); what imported Apple Health exports brought (`watch/cycle/`, #223), a waiting preview's, and the uploaded exports themselves, each `export.xml` written again without them (#555; one uploaded while tracking is off is kept without them, and never with sexual activity); the count of them in its import jobs' rows; and the same in the profile's data a restore set aside in `DATA_DIR/before-restore-<time>/` (#1591) | backups made before, exports and visit summaries already downloaded, the phone's own; the phone and watch data a restore set aside (the receiver's `before-restore-<time>/`, `DATA_DIR/watch-restored-<time>/` until it's moved in), for 30 days |
-| An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its visit summary drafts, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |
+| A profile's cycle records (#183: Delete all cycle data, or turning cycle tracking off) | the watch receiver's rows, and the records in every upload it archived (rewritten without them), with any database it set aside as unreadable (#1728); `cycle.json` keeps only which deletion was done, until the app has seen it (then it goes, tracking off, #946); what imported Apple Health exports brought (`watch/cycle/`, #223), a waiting preview's, and the uploaded exports themselves, each `export.xml` written again without them (#555; one uploaded while tracking is off is kept without them, and never with sexual activity); the count of them in its import jobs' rows; and the same in the profile's data a restore set aside in `DATA_DIR/before-restore-<time>/` (#1591) | backups made before (and their off-site copies, #156, until they're deleted, as for a profile), exports and visit summaries already downloaded, the phone's own; the phone and watch data a restore set aside (the receiver's `before-restore-<time>/`, `DATA_DIR/watch-restored-<time>/` until it's moved in), for 30 days |
+| An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its private visit prep items, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, visit preps it made and visit prep items it shared, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |

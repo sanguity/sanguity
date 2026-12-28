@@ -135,14 +135,15 @@ class PageFigures(unittest.TestCase):
         """#1201: an Overview key-lab tile wrote its change with fmtNum (2 places under 10), so PSA 0.018 then 0.021
         was "no change" and 0.012 then 0.018 "↑ 0.01", where Labs > Latest and the lab panel said "↑ 0.003" and
         "↑ 0.006" (to the places the results are printed with); and a converted unit "↑ 0.16" for Latest's "↑ 0.165".
-        One rule now, lab-panel.js labChgWords (labChgAmt), which every view of a lab's change says it by."""
-        with open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8") as f:
-            chg = re.search(r"^const chgWords = .*$", f.read(), re.M).group()   # (util.js needs a page to load)
+        One rule now, lab-ledger.js labChgWords (labChgAmt), which every view of a lab's change says it by (#1321: moved
+        there from lab-panel.js, owner OK 2026-12-18)."""
+        with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
+            chg = re.search(r"^const chgWords = .*$", f.read(), re.M).group()   # (util-app.js needs a page to load)
         pts = [[0, 0.018, None, None, None, "0.018"], [0, 0.021, None, None, None, "0.021"], [0, 0.012, None, None, None, "0.012"],
                [0, 0.835, None, None, None, "0.835"], [0, 1.0, None, None, None, "1.00"], [0, 88.4, None, None, None, "88.4"],
                [0, 85.75, None, None, None, "85.75"], [0, 14.8, None, None, None, "14.8"], [0, 14.8, None, None, None, "14.8"]]
         got = page_js(f"const P = {json.dumps(pts)}; [[0, 1], [2, 0], [1, 0], [3, 4], [5, 6], [7, 8]].map(([a, b]) => labChgWords(P[a], P[b]))",
-                      also=("lab-panel.js",), pre=chg)
+                      also=("lab-ledger.js",), pre=chg)
         self.assertEqual(got, ["↑ 0.003", "↑ 0.006", "↓ 0.003", "↑ 0.165", "↓ 2.65", "no change"])
         # the tile and Latest each say it by that rule, and no view works out a lab's change's places on its own
         # (the tile's cells are a ledger row's, lab-ledger.js labLedgerCells, #1268)
@@ -151,17 +152,17 @@ class PageFigures(unittest.TestCase):
         cells = re.search(r"^function labLedgerCells\(.*?^}", js["lab-ledger.js"], re.S | re.M).group()
         self.assertIn("labLedgerCells(s, last, prev", tile)
         self.assertIn("labChgWords(prev, last)", cells)
-        self.assertIn("labChgSigned(labChgWords(prev, last))", cells, "the ledger's signed figure is the same change, signed")
+        self.assertIn('el("span", {class: "sgn", text: c.chg})', tile, "the tile's figure is that change, said as Latest says it")   # (owner OK 2026-12-24)
         self.assertNotIn("fmtNum(Math.abs(d)", tile + cells)
         self.assertIn("labChgWords(prev, q)", re.search(r"^function ltChange\(.*?^}", js["latest.js"], re.S | re.M).group())
-        self.assertEqual(sum(t.count("toFixed(Math.max(labDec") for t in js.values()), 1, "lab-panel.js labChgAmt only")
+        self.assertEqual(sum(t.count("toFixed(Math.max(labDec") for t in js.values()), 1, "lab-ledger.js labChgAmt only")
 
     def test_a_unit_said_alike_on_the_page_and_the_server(self):
-        """#1103: a unit as people write it, one rule in two places: util.js unitSaid (the pages) and units.said (what
+        """#1103: a unit as people write it, one rule in two places: util-app.js unitSaid (the pages) and units.said (what
         the server writes out: the visit summary's PDF, a share link's measures), each giving the same for every unit
         here; how it's written only, U/L (enzyme units) and the units people already write kept."""
         import json, re, subprocess
-        src = open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8").read()
+        src = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
         rule = re.search(r"const UNIT_SUP = .*?\nfunction unitSaid\(u\) \{.*?\n\}\n", src, re.S).group()
         r = subprocess.run(["node", "-e", rule + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(unitSaid)))", json.dumps(UNIT_CASES)],
                            capture_output=True, text=True, timeout=60)
@@ -170,14 +171,14 @@ class PageFigures(unittest.TestCase):
 
     def test_a_unit_after_a_name_said_once_alike_on_the_page_and_the_server(self):
         """#1695: a lab's unit after its name only where the name doesn't end with it in brackets already ("Band
-        neutrophils (%)" in %), letter case, spacing and µ/u aside: util.js unitAfter and units.unit_after give the
+        neutrophils (%)" in %), letter case, spacing and µ/u aside: util-app.js unitAfter and units.unit_after give the
         same for every case of tests/fixtures/unit-after.json, and what it says"""
         import json, re, subprocess
         with open(os.path.join(ROOT, "tests", "fixtures", "unit-after.json"), encoding="utf-8") as f:
             cases = json.load(f)["cases"]
         want = [w for _, _, w in cases]
         self.assertEqual([units.unit_after(n, u) for n, u, _ in cases], want, "the server's")
-        src = open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8").read()
+        src = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
         rule = re.search(r"\nconst unitNorm = .*?\nconst unitAfter = .*?\n\};\n", src, re.S).group()
         r = subprocess.run(["node", "-e", rule + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([n, u]) => unitAfter(n, u))))",
                             json.dumps(cases)], capture_output=True, text=True, timeout=60)
@@ -185,7 +186,7 @@ class PageFigures(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout), want, "the pages'")
 
 
-# units as reports code them, and as people write them (#1103: util.js unitSaid, units.said)
+# units as reports code them, and as people write them (#1103: util-app.js unitSaid, units.said)
 UNIT_SAID = {"10*3/uL": "10³/µL", "x10E3/uL": "10³/µL", "10^9/L": "10⁹/L", "x10E12/L": "10¹²/L", "10*6/uL": "10⁶/µL",
              "mm[Hg]": "mmHg", "[in_i]": "in", "Cel": "°C", "[degF]": "°F", "{beats}/min": "beats/min", "kg/m2": "kg/m²",
              "umol/L": "µmol/L", "uIU/mL": "µIU/mL", "ug/dL": "µg/dL", "mL/min/{1.73_m2}": "mL/min/1.73 m²",
@@ -298,6 +299,244 @@ class Joins(unittest.TestCase):
         self.assertEqual(page_js(show % json.dumps(nounit), also=("same.js",)), [[None, [13.0]], ["g/dL", [14.1, 13.1]]])
 
 
+class NamedApart(unittest.TestCase):
+    """(needs-a-look 4, #1648) A test's results in a unit with no exact conversion to its chart's are charted apart and
+    named for their unit (units.name_apart, from records._assemble): never a second chart of the same name. A person's
+    choice keeps them so (apart) or joins them by 1 (alias, only where may_alias allows); keys follow the test."""
+    PT = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
+
+    def vitd(self, unit, pts=None, **kw):
+        return lab("Vitamin D, 25-OH", unit, self.PT if pts is None else pts, loinc="1989-3") | kw
+
+    def test_a_unit_with_no_exact_conversion_is_named_for_it(self):
+        labs = [self.vitd("ng/mL"), self.vitd("nmol/L"), self.vitd("nmol/l"), self.vitd(" nmol/L ", pts=[], txt=[["2026-10-03T08:00:00", "See note"]]),
+                self.vitd("nmol/L", pts=[]),
+                lab("Hemoglobin", "g/dL", self.PT), lab("Hemoglobin", "g/L", self.PT),
+                lab("Creatinine", "mg/dL", self.PT, loinc="2160-0"), lab("Creatinine", "mmol/L", self.PT, loinc="14683-7"),
+                lab("Weight", "lb", self.PT), lab("Weight", "kg", self.PT),
+                lab("TSH", "mIU/L", self.PT), lab("TSH", "", self.PT), lab("TSH", "ratio", self.PT),
+                {**lab("Vitamin D, 25-OH", "IU", self.PT), "watch": True}]
+        asked = []
+        data = units.name_apart({"labs": labs}, lambda *a: asked.append(a))
+        named = "Vitamin D, 25-OH (nmol/L)"
+        self.assertEqual([s["name"] for s in data["labs"]],
+                         ["Vitamin D, 25-OH", named, named, named, "Vitamin D, 25-OH", "Hemoglobin", "Hemoglobin", "Creatinine",
+                          "Creatinine", "Weight", "Weight", "TSH", "TSH", "TSH", "Vitamin D, 25-OH"])
+        self.assertEqual(data["labs"][1][units.ASKED], {"test": "Vitamin D, 25-OH", "to": "ng/mL", "code": "1989-3", "chosen": None})
+        self.assertEqual([units.ASKED in s for s in data["labs"]], [False, True, True, True] + [False] * 11)
+        self.assertEqual([s["unit"] for s in data["labs"][1:4]], ["nmol/L", "nmol/l", " nmol/L "], "the units as reported")
+        self.assertEqual(asked, [("Vitamin D, 25-OH", "1989-3", u) for u in ("nmol/L", "nmol/l", " nmol/L ")], "asked once a series")
+        again = json.dumps(data, sort_keys=True)
+        self.assertEqual(json.dumps(units.name_apart(data, lambda *a: None), sort_keys=True), again, "the same, named again")
+
+    def test_a_choice_names_or_joins(self):
+        said = lambda choice, to: (lambda test, code, unit: {"choice": choice, "to_unit": to})   # noqa: E731
+        d = units.name_apart({"labs": [self.vitd("ng/mL"), self.vitd("nmol/L")]}, said("apart", "ng/mL"))
+        self.assertEqual((d["labs"][1]["name"], d["labs"][1][units.ASKED]["chosen"]), ("Vitamin D, 25-OH (nmol/L)", "apart"))
+        glucose = lambda: [lab("Glucose", "mg/dL", self.PT), lab("Glucose", "mg per dL", [["2026-11-02T08:10:00", 92.0, None, None, "", "92"]])]   # noqa: E731
+        d = units.name_apart({"labs": glucose()}, said("alias", "mg/dL"))
+        alias = d["labs"][1]
+        self.assertEqual((alias["name"], alias[units.ALIAS], units.ASKED in alias), ("Glucose", "mg/dL", False))
+        units.annotate(d)
+        self.assertEqual(alias["join"], ["mg/dL", 1.0])
+        self.assertEqual(alias["conv"], d["labs"][0]["conv"], "the chart's conversions: in the person's units as it is")
+        self.assertTrue(alias["conv"])
+        self.assertNotIn("join", d["labs"][0])
+        # an alias made against another unit (the chart's unit since) is asked again; so is one may_alias refuses
+        d = units.name_apart({"labs": glucose()}, said("alias", "mmol/L"))
+        self.assertEqual((d["labs"][1]["name"], d["labs"][1][units.ASKED]["chosen"]), ("Glucose (mg per dL)", None))
+        d = units.name_apart({"labs": [self.vitd("ng/mL"), self.vitd("nmol/L")]}, said("alias", "ng/mL"))
+        self.assertEqual((d["labs"][1]["name"], d["labs"][1][units.ASKED]["chosen"], units.ALIAS in d["labs"][1]),
+                         ("Vitamin D, 25-OH (nmol/L)", None, False))
+        # without the marker (an exact factor since, or none said): annotate joins nothing by 1
+        units.annotate(d)
+        self.assertNotIn("join", d["labs"][1])
+        # nothing to ask: the choices aren't read
+        asked = []
+        units.name_apart({"labs": [lab("Hemoglobin", "g/dL", self.PT), lab("Hemoglobin", "g/L", self.PT)]}, lambda *a: asked.append(a))
+        self.assertEqual(asked, [])
+
+    def test_may_alias(self):
+        for canon, a, b, want in (("Glucose, Blood", "mg per dL", "mg/dL", True),
+                                  ("Glucose, Blood", "mmol/L", "mg/dL", False),   # both placed: a molar mass, never by 1
+                                  ("Lipase", "U/L", "units/L", True),
+                                  ("TSH", "mIU/L", "uIU/mL", True),               # one unit (a thousandth per a thousandth)
+                                  (None, "IU/mL", "IU/L", False),                 # a power of ten apart
+                                  (None, "kg", "g", False),
+                                  (None, "cells/uL", "cells/L", False),
+                                  ("Hemoglobin A1c", "%", "mmol/mol", False),    # a percent beside a ratio of units
+                                  (None, "%", "percent", True),
+                                  (None, "mcg/L", "ug/L", False),                # both placed
+                                  # (review I1) a prefix on the amount over a denominator that isn't a volume: 1000x apart
+                                  (None, "mg/24h", "g/24h", False),
+                                  (None, "ug/g", "mg/g", False),
+                                  (None, "mg/kg", "g/kg", False),
+                                  (None, "mg/g", "ug/mg", True),                  # one unit: a thousandth either way
+                                  (None, "ug/g", "mg/kg", True)):                # one unit: a millionth either way
+            with self.subTest(a=a, b=b):
+                self.assertIs(units.may_alias(canon, a, b), want)
+                self.assertIs(units.may_alias(canon, b, a), want, "either way round")
+
+    def test_counts_are_never_said_alike(self):
+        """Two counts of cells per volume are offered as one unit written two ways only where both are known and are one:
+        never cells beside thousands, thousands beside millions, or one of a spelling nobody knows. Nor is a log beside the
+        number itself, or D-dimer in FEU beside one that doesn't say or says DDU."""
+        from server.importers import common
+        anc = "Automated Abs Neutrophil Cnt"
+        one = [["/uL", "cells/uL", "cells/mcL", "cell/uL", "/mcL", "/mm3", "cells/cmm", "#/uL", "cells/µL", "10*6/L", "cells/microliter", "cells per uL"],
+               ["K/uL", "K/mcL", "x10E3/uL", "10*3/uL", "Thousand/uL", "10*9/L", "Tsd/uL", "/nL", "x10(3)/mcL", "10(3)/uL", "x10(9)/L", "x10*9/L", "10e9/L", "10⁹/L", "×10³/µL",
+                "1000/uL", "x1000/mcL", "Thousands/uL", "bil/L", "billion/L", "G/L", "10*3 cells/uL", "x10^3 (cells)/mcL", "K cells/uL"],
+               ["M/uL", "Million/uL", "million/mcL", "Mill/uL", "Mio/uL", "10*6/uL", "10*12/L", "T/L", "/pL", "x10(6)/mcL", "x10(12)/L", "10¹²/L", "trillion/L", "10*6 cells/uL",
+                "1000000/uL"], ["cells/mL", "/mL"]]
+        for n, spelled in enumerate(one):
+            for a in spelled:
+                for b in (u for m, us in enumerate(one) if m != n for u in us):
+                    with self.subTest(a=a, b=b):
+                        self.assertFalse(units.may_alias(anc, a, b))
+                for b in spelled:
+                    with self.subTest(a=a, b=b):
+                        self.assertTrue(common.unit_key(a) == common.unit_key(b) or units.may_alias(anc, a, b), "one unit: the person may say so")
+                for b in ("Thsnd/uL", "10-3/uL", "105/uL", "zz/uL", "g/L", "cells", "cells/HPF", "T/cumm"):
+                    with self.subTest(a=a, b=b):
+                        self.assertFalse(units.may_alias(anc, a, b) or units.may_alias(anc, b, a))
+        self.assertFalse(units.may_alias(anc, "Thsnd/uL", "105/mcL"))
+        for canon, a, b in ((anc, "cells/mcL", "/uL"), ("RBC", "Million/uL", "x10E6/uL"), ("CMV PCR", "copies/mL", "cp/mL"),
+                            ("Glucose, Blood", "milligrams/dL", "mg/dL"), ("Prolactin", "milliunits/L", "mIU/L")):
+            with self.subTest(a=a, b=b):
+                self.assertTrue(units.may_alias(canon, a, b) and units.may_alias(canon, b, a), "one unit: the person may say so")
+        for a, b, want in (("ng/mL", "ug/mL FEU", False), ("ug/mL", "ug/mL FEU", False), ("ug/mL DDU", "ug/mL FEU", False), ("mg/L FEU", "ug/mL FEU", True),
+                           ("IU/mL", "log IU/mL", False), ("copies/mL", "log10 copies/mL", False), ("log IU/mL", "log10 IU/mL", True)):
+            with self.subTest(a=a, b=b):
+                self.assertIs(units.may_alias("D-Dimer", a, b), want)
+                self.assertIs(units.may_alias("D-Dimer", b, a), want)
+        # a count in cells/uL keeps a chart of its own beside one in thousands, and in millions beside x10E6/uL
+        for name, a, b, v in ((anc, "x10E3/uL", "cells/uL", 4150.0), ("RBC", "x10E6/uL", "Million/uL", 4.6)):
+            with self.subTest(b):
+                self.assertIsNone(units.exact_factor(name, b, a))
+                d = units.annotate(units.name_apart({"labs": [lab(name, a, self.PT), lab(name, b, [["2026-11-02T08:10:00", v, None, None, "", str(v)]])]}, lambda *a: None))
+                self.assertEqual((d["labs"][1]["name"], d["labs"][1].get("join")), (f"{name} ({b})", None))
+
+    def test_a_count_said_the_same_before_is_kept_unless_it_cant_be(self):
+        """"They're the same unit", said before of two counts, holds however either is spelled: only where both sizes are
+        known and differ is it asked again, the results in a chart of their own."""
+        anc, pt = "Automated Abs Neutrophil Cnt", [["2026-11-02T08:10:00", 4.9, None, None, "", "4.9"]]
+        for unit, to, kept in (("x10(3)/mcL", "x10E3/uL", True), ("G/L", "x10E3/uL", True), ("Thousands/uL", "x10E3/uL", True), ("10*3/mcL", "K/uL", True),
+                               ("Thsnd/uL", "K/uL", True), ("K/uL", "Thsnd/uL", True), ("105/uL", "K/uL", True), ("Thsnd/uL", "x10 3/mcL", True), ("cells/mcL", "/uL", True),
+                               ("T/cumm", "K/uL", True), ("T/uL", "x10E3/uL", True), ("T/L", "M/uL", True), ("T/L", "K/uL", False),   # (a T is 10^12 per litre alone)
+                               ("cells/uL", "K/uL", False), ("cells/uL", "x10(3)/mcL", False), ("cells/uL", "G/L", False), ("K/uL", "/mcL", False), ("M/mcL", "K/uL", False), ("x10(6)/mcL", "x10(3)/mcL", False),
+                               ("cells per uL", "K/uL", False), ("10*6 cells/uL", "10*3 cells/uL", False), ("IU/mL", "IU/L", False), ("mmol/L", "mg/dL", False)):
+            with self.subTest(unit=unit, to=to):
+                d = units.annotate(units.name_apart({"labs": [lab(anc, to, self.PT), lab(anc, unit, pt)]}, lambda *a: {"choice": "alias", "to_unit": to}))
+                self.assertEqual((d["labs"][1]["name"], d["labs"][1].get("join"), units.ASKED in d["labs"][1]),
+                                 (anc, [to, 1.0], False) if kept else (f"{anc} ({unit})", None, True))
+                self.assertEqual(units.holds({"choice": "alias", "to_unit": to}, anc, unit, to), "alias" if kept else None)
+                self.assertEqual(units.holds({"choice": "apart", "to_unit": to}, anc, unit, to), "apart")
+
+    def test_the_test_not_the_name(self):
+        from server import labmap
+        before = self.vitd("nmol/L", key="loinc:1989-3|nmol/L")
+        renamed = units.name_apart({"labs": [self.vitd("ng/mL"), dict(before)]}, lambda *a: None)["labs"][1]
+        self.assertEqual((renamed["name"], units.test_of(renamed), units.test_of(before)), ("Vitamin D, 25-OH (nmol/L)", "Vitamin D, 25-OH", "Vitamin D, 25-OH"))
+        self.assertEqual(units._canon(renamed), units._canon(before))
+        self.assertEqual(cm.point_key(renamed, self.PT[0]), cm.point_key(before, self.PT[0]))
+        self.assertNotIn(units.ASKED, labmap.series_body({**renamed}), "never kept from a file (WORKED_OUT)")
+        self.assertNotIn(units.ALIAS, labmap.series_body({**renamed, units.ALIAS: "ng/mL"}))
+        self.assertEqual(units.test_of({"name": "X", units.ASKED: "not a dict"}), "X", "a marker from a file isn't read")
+
+    def test_a_files_own_word_flags_arent_kept(self):
+        """(#1236) Which results in words their report flags is worked out from the report's rows, never read from a file."""
+        from server import labmap
+        body = labmap.series_body({"name": "Culture", "unit": "", "pts": [], "txt": [["2026-01-01T08:00:00", "No growth"]], "txtFlags": {"0": {"flag": "H", "range": ""}}})
+        self.assertNotIn("txtFlags", body)
+
+    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
+    def test_the_page_says_a_same_unit_was_the_persons(self):
+        """Labs charts results said to be the chart's unit written another way in that chart, the values as reported,
+        and says beside each what was reported and that the person said it's the same unit: in the chart's unit, or in
+        the person's own lab units (SI) as the chart is."""
+        data = units.annotate(units.name_apart({"labs": [lab("Glucose", "mg/dL", [["2026-10-02T08:10:00", 95.0, 70, 99, "", "95"]]),
+                                                         lab("Glucose", "mg per dL", [["2026-11-02T08:10:00", 92.0, None, None, "", "92"]])]},
+                                               lambda test, code, unit: {"choice": "alias", "to_unit": "mg/dL"}))
+        labs = json.dumps(data["labs"])
+        show = ("(L => { for (const s of L) for (const p of s.pts) p.ts = Date.parse(p[0]); applyUnits(L);"
+                " return joinSeries(L).map(s => [s.unit, s.pts.map(p => [+p[1].toFixed(9), p[5], ucOrig(s, p)])]); })(%s)")
+        self.assertEqual(page_js(show % labs, also=("same.js",)),
+                         [["mg/dL", [[95, "95", ""], [92, "92", "92 mg per dL; you said it's the same unit as mg/dL"]]]])
+        si = page_js(show % labs, also=("same.js",), pre="CFG.units = {lab: 'si'};")
+        self.assertEqual([(u, len(pts)) for u, pts in si], [("mmol/L", 2)])
+        self.assertTrue(si[0][1][1][2].startswith("92 mg per dL"), si)
+        self.assertTrue(si[0][1][1][2].endswith("; you said it's the same unit as mg/dL"), si)
+        self.assertNotIn("you said", si[0][1][0][2], "the chart's own results: as reported")
+        # (review I2) a chart named for its unit takes the range set in Settings for its test in that unit
+        ranged = page_js("(L => { applyRangeOverrides(L, {sex: '', birthDate: '', overrides: [{lab: 'Vitamin D, 25-OH', unit: 'nmol/L', sex: 'any', low: 75, high: 250}]});"
+                         " return L[0].pts.map(p => [p[2], p[3], p[4], p.rs]); })([{name: 'Vitamin D, 25-OH (nmol/L)', unit: 'nmol/L',"
+                         " unitAsk: {test: 'Vitamin D, 25-OH', to: 'ng/mL'}, pts: [['2026-10-02T08:10:00', 40, null, null, '', '40']]}])",
+                         also=("person.js",))
+        self.assertEqual(ranged, [[75, 250, "L", "settings"]])
+        # a share link's page (share.js shPts): what the server said was reported, with no conversion of the page's own
+        self.assertEqual(page_js("ucOrig({}, {orig: {v: '131 g/L', own: true}})"), "131 g/L", "a share link's reported result: no uc, nothing more said")
+        # the drawer's row of it (drawer.js rowOrig): what was reported, and the person's word
+        with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+            fn = re.search(r"^function rowOrig\(.*?^}\n", f.read(), re.M | re.S).group(0)
+        said = page_js("[['92', 'mg per dL', '', 'mg/dL'], ['131', 'g/L', '135-175']].map(o => { const row = ['X', '', '', '', '']; row.orig = o;"
+                       " return rowOrig(row).map(e => e.text); })", pre="globalThis.el = (tag, o) => ({text: o.text});\n" + fn)
+        self.assertEqual(said, [["Reported 92 mg per dL; you said it's the same unit as mg/dL"], ["Reported 131 g/L, ref 135-175"]])
+
+    def test_a_unit_named_chart_offers_no_same_test_as(self):
+        """(Ruling 8) A chart named for its unit is asked about in Waiting for you: Labs' Same test as… is left off its
+        panel, and it isn't offered in another test's picker (its name isn't one labmap can match: a 404, or the test's
+        other unit moved too)."""
+        with open(os.path.join(ROOT, "www", "js", "lab-panel.js"), encoding="utf-8") as f:
+            panel = f.read()
+        self.assertRegex(panel, r'canRename\(\) && !s\.watch && !s\.unitAsk \? goBtn\("Same test as…"')
+        if not (__import__("shutil").which("node") or os.environ.get("CI")):
+            self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
+        series = [{"name": "Vitamin D, 25-OH", "unit": "ng/mL", "pts": [[]]}, {"name": "Vitamin D, 25-OH (nmol/L)", "unit": "nmol/L", "pts": [[]],
+                   "unitAsk": {"test": "Vitamin D, 25-OH"}}, {"name": "Vitamin B1", "unit": "nmol/L", "pts": [[]]}]
+        got = page_js("(() => { let cap; lmPick = o => { cap = o.tests.map(t => t.name); return new Promise(() => {}); };"
+                      " lmSameAs(SERIES[0]); return cap; })()", also=("lab-matches.js",),
+                      pre=f"globalThis.SERIES = {json.dumps(series)}; globalThis.nice = n => n;")
+        self.assertEqual(got, ["Vitamin B1"])
+
+
+class ReviewRules(unittest.TestCase):
+    """(needs-a-look 5) pair, holds and unit_targets: the one rule shared by name_apart, Waiting for you and an import's review."""
+    PT = [["2026-10-02T08:10:00", 1.0, None, None, "", "1"]]
+
+    def test_pair(self):
+        self.assertEqual(units.pair(lab("Vitamin D, 25-OH", "nmol/L", self.PT, loinc="1989-3"),
+                                    lab("Vitamin D, 25-OH", "ng/mL", self.PT, loinc="1989-3")), ("1989-3", None))
+        hb_gl = lab("Hemoglobin", "g/L", self.PT)
+        self.assertEqual(units.pair(hb_gl, lab("Hemoglobin", "g/dL", self.PT)), (units._code(hb_gl), Decimal("0.1")))
+        for a, b in ((lab("Vitamin D, 25-OH", "nmol/L", self.PT, loinc="1989-3"), lab("Vitamin D, 25-OH", "NMOL/l", self.PT, loinc="1989-3")),
+                     (lab("Weight", "lb", self.PT), lab("Weight", "kg", self.PT)),
+                     (lab("TSH", "", self.PT), lab("TSH", "mIU/L", self.PT)),
+                     (lab("Creatinine", "mg/dL", self.PT, loinc="2160-0"), lab("Creatinine", "mmol/L", self.PT, loinc="14683-7"))):
+            with self.subTest(a=a["unit"], b=b["unit"]):
+                self.assertIsNone(units.pair(a, b))
+
+    def test_holds(self):
+        self.assertEqual(units.holds({"choice": "alias", "to_unit": "U/L"}, "Lipase", "units/L", "U/L"), "alias")
+        self.assertIsNone(units.holds({"choice": "alias", "to_unit": "mg/dL"}, "Lipase", "units/L", "U/L"))
+        self.assertIsNone(units.holds({"choice": "alias", "to_unit": "ng/mL"}, "Vitamin D, 25-OH", "nmol/L", "ng/mL"))
+        self.assertEqual(units.holds({"choice": "apart", "to_unit": "x"}, "Vitamin D, 25-OH", "nmol/L", "ng/mL"), "apart")
+        self.assertIsNone(units.holds(None, "Vitamin D, 25-OH", "nmol/L", "ng/mL"))
+
+    def test_unit_targets(self):
+        labs = [lab("Vitamin B1", "nmol/L", self.PT),
+                lab("Folate (fictional)", "pmol/L", self.PT),
+                lab("Glucose", "mg/dL", self.PT, loinc="2345-7"),
+                lab("Ferritin", "ng/mL", self.PT),
+                {**lab("Vital marker (fictional)", "nmol/L", self.PT), "panel": "Vitals"},
+                {**lab("Watch marker (fictional)", "nmol/L", self.PT), "watch": True},
+                {**lab("Vitamin D, 25-OH (nmol/L)", "nmol/L", self.PT), units.ASKED: {"test": "Vitamin D, 25-OH"}},
+                lab("Vitamin D, 25-OH", "nmol/L", self.PT)]
+        want = [{"name": "Folate (fictional)", "unit": "pmol/L"}, {"name": "Vitamin B1", "unit": "nmol/L"}]
+        self.assertEqual(units.unit_targets(labs, "Vitamin D, 25-OH", "nmol/L", 100), want)
+        self.assertEqual(units.unit_targets(labs, "Vitamin D, 25-OH", "nmol/L", 1), want[:1])
+        self.assertEqual(units.unit_targets(labs, "Vitamin D, 25-OH", "nmol/L", 100, skip=("Vitamin B1",)), want[:1])
+
+
 class Served(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -393,20 +632,28 @@ class Served(unittest.TestCase):
         with dbm.transaction(db):
             records.store(db, pid, {"events": [], "details": {}, "labs": [hb]}, "upload")
         db.close()
-        for row in ({"date": "2026-11-05", "time": "09:00", "test": "Hemoglobin", "value": "131", "unit": "g/L", "range": "135-175",
-                     "flag": "L", "lab": "Fictional Outside Lab"},
-                    {"date": "2026-11-20", "time": "09:00", "test": "Hemoglobin", "value": "8.4", "unit": "mmol/L", "range": "",
-                     "flag": "", "lab": "Fictional Outside Lab"}):
-            r = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": [row], "save": True}, headers=H)
+        for row, units_pick in (
+            ({"date": "2026-11-05", "time": "09:00", "test": "Hemoglobin", "value": "131", "unit": "g/L", "range": "135-175",
+              "flag": "L", "lab": "Fictional Outside Lab"}, None),
+            ({"date": "2026-11-20", "time": "09:00", "test": "Hemoglobin", "value": "8.4", "unit": "mmol/L", "range": "",
+              "flag": "", "lab": "Fictional Outside Lab"}, {"choice": "apart"})):
+            body = {"rows": [row], "save": True}
+            if units_pick is not None:   # needs-a-look 6 (#1648): unconvertible unit asks before saving
+                chk = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": [row], "save": False}, headers=H)
+                self.assertEqual(chk.status_code, 200, chk.text)
+                q = chk.json()["units"][0]
+                body["units"] = {q["ref"]: {**units_pick, "key": q["key"]}}
+            r = self.robin.post(f"/api/profiles/{pid}/manual", json=body, headers=H)
             self.assertEqual(r.status_code, 200, r.text)
         d = self.robin.get(f"/api/profiles/{pid}/data").json()
-        hb = [s for s in d["labs"] if s["name"] == "Hemoglobin"]
+        hb = [s for s in d["labs"] if units.test_of(s) == "Hemoglobin"]   # (its test's: one is named for its unit, needs-a-look 4, #1648)  # owner OK 2026-12-18
         got = {s["unit"]: s for s in hb}
         self.assertEqual(sorted(got), ["g/L", "g/dL", "mmol/L"])
         self.assertEqual([p[1] for p in got["g/L"]["pts"]], [131.0], "stored as typed")
         self.assertEqual(got["g/L"]["join"], ["g/dL", 0.1])
         self.assertNotIn("join", got["g/dL"])   # the first series is the one the others join
-        self.assertNotIn("join", got["mmol/L"])   # no exact factor: its own series, as before
+        self.assertNotIn("join", got["mmol/L"])   # no exact factor: its own series, named for its unit
+        self.assertEqual(got["mmol/L"]["name"], "Hemoglobin (mmol/L)", "no exact factor: named for its unit (needs-a-look 4, #1648)")   # owner OK 2026-12-18
         # the app's one table (lab_factor): a molar mass only for the tests it lists, a change of prefix for any
         one = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
         two = lambda name, u1, u2: [lab(name, u1, one), lab(name, u2, one)]

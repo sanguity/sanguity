@@ -9,11 +9,14 @@ open-source practice. Questions are welcome as issues.
   issue or pull request.**
 - **A security problem?** Don't open an issue: see [SECURITY.md](SECURITY.md).
 - **A bug or an idea?** Use the [bug report](https://github.com/sanguity/sanguity/issues/new?template=bug-report.yml)
-  or [feature request](https://github.com/sanguity/sanguity/issues/new?template=feature-request.yml) form.
+  or [feature request](https://github.com/sanguity/sanguity/issues/new?template=feature-request.yml) form. For a bug,
+  attach the diagnostic report from **Settings → You → Report a problem**; its Open an issue on GitHub fills in the
+  version.
 - **Want to send code?** [Importers](#writing-an-importer),
   [condition presets](#adding-a-condition-to-the-dashboard-presets),
-  [lab names and spellings](#adding-a-lab-a-spelling-or-a-code-to-lab-aliasesjson) and
-  ["What is this test?" pages](#adding-a-what-is-this-test-page) are welcome as pull requests. For anything else, a
+  [lab names and spellings](#adding-a-lab-a-spelling-or-a-code-to-lab-aliasesjson),
+  ["What is this test?" pages](#adding-a-what-is-this-test-page) and
+  [explanations](#adding-an-explanation) are welcome as pull requests. For anything else, a
   small fix too, ask in the issue first and wait for a maintainer's yes.
 
 ## Set up with the demo data
@@ -33,16 +36,33 @@ SANGUITY_DATA=dev-data SANGUITY_KEY_FILE=dev-keys/data_key SANGUITY_RECORDS=dev-
   SANGUITY_WATCH_FILE=dev-data/watch/daily.json SANGUITY_SERVE_STATIC=1 HOST=127.0.0.1 PORT=8000 python3 -m server
 ```
 
+This serves `www/` as it is. The published image sends its scripts and stylesheets with every comment blanked (`tools/slim.py`, each line and column kept), so a line number from an install's console is the source's at that release. It also joins each app page's scripts into four or five files (`tools/join.py`): a joined file's first line says at which of its lines each script starts. `python3 tests/browser_check.py --part smoke --slim` loads the pages that way. A page's deferred scripts stay one run of `<script src="js/name.js" defer></script>`, each file starts with `"use strict";` and no two scripts of a page declare the same name (`tests/test_join.py`); one that can leave the page as it loads is named in the tool's `LEAVES`.
+
 Open `http://127.0.0.1:8000/` and enter the setup code from the output to create the first account; it owns the
 demo records. `dev-data/` and `dev-keys/` are ignored by git. To try a branch beside a real install instead, see
 "Testing a branch beside your real install" in the [README](README.md#testing-a-branch-beside-your-real-install).
 
+To try roles and sharing, `tools/app_test_accounts.py` makes the accounts the demo seed doesn't, after the seed and
+before or while the app runs: an admin, a member (editor) and a viewer, each with a one-time password, a second
+profile, a share link and a phone (watch) secret, and prints them all (the share link as its path, `/share.html#…`):
+
+```sh
+python3 -I tools/app_test_accounts.py dev-data      # [--key-file F] [--records DIR] [--watch-file F]
+```
+
+It takes the other three `SANGUITY_*` paths from the data folder as above (the key at `dev-keys/…/data_key`, the
+records and the watch summary inside it), so they needn't be repeated; a data folder outside `dev-data/` needs
+`--key-file`. Run again, it says what's there and makes nothing twice; a password, a link or a secret is shown only
+when it's made, so seed again for new ones. For the app test's throwaway install (`.proofmark.toml`, `[app_test]`),
+run it on `dev-data/app-test` after its seed. For anything else, `python3 -m server.manage` takes the same four `SANGUITY_*` variables
+as the server (without them it looks in `/data`).
+
 ## Run the tests
 
 CI ([`.github/workflows/check.yml`](.github/workflows/check.yml)) runs all of these on every pull request that can
-affect them: a pull request that changes only documentation runs just the changelog check, one that changes only
-the install templates (`deploy/`) just the templates job, and one that changes only tests or `tools/` skips the image
-jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main` and `dev`, releases and
+affect them: a pull request that changes only documentation (changelog fragments included) runs just the changelog
+check, one that changes only the install templates (`deploy/`) just the templates job, and one that changes only tests
+or `tools/` skips the image jobs ([`.github/scripts/changes.py`](.github/scripts/changes.py) has the rules). Pushes to `main` and `dev`, releases and
 changes to CI itself run every job.
 
 A pull request's browser check, and a push to `dev`'s or `main`'s, is its quick `smoke` part (under a minute: every tab and page
@@ -61,12 +81,14 @@ python tests/test_api.py               # sign-in, sessions, roles, sharing, docu
 python tests/test_uploads.py           # who may upload, refused paths and zips, limits, encryption, export
 python tests/test_jobs.py              # background imports: format detection, failed imports leave nothing
 python tests/test_preview.py           # import preview: duplicates, overlaps, cancel
+python tests/test_look.py              # Waiting for you: what's listed, counted, refused and answered (The date is right; Not the same for a visit twice; results in a unit Sanguity can't convert and unit choices; LOOK-1's and LOOK-2's upgrades; matched columns) (needs-a-look)
 python tests/test_manual.py            # lab results typed in
 python tests/test_watch_store.py       # imported watch data
 python tests/test_glucose.py           # blood glucose from the phone apps: meters, CGMs, time in ranges
 python tests/test_cycle.py             # cycle tracking, opt-in: off keeps nothing, owners only, deletion (#183)
 python tests/test_ecg.py               # ECGs and irregular rhythm notifications: the same from an export and the phone (#182)
 python tests/test_receiver_activity.py # respiratory rate, VO2 max, heart rate zones on workouts (#226, #197)
+python tests/test_receiver_protocol.py # the phone receiver against the Life Dashboard Protocol's checker, release 1.4.0 (tests/protocol/, #1701)
 python tests/test_import_history.py    # import history and undo
 python tests/test_ids.py               # ids never given again: a deleted profile's phone data, stale pages, views (#588)
 python tests/test_edits.py             # corrections made in the app
@@ -74,20 +96,41 @@ python tests/test_recategorize.py      # chart activity and recategorizing: cont
 python tests/test_milestones.py        # milestones and workout rules on the Settings page
 python tests/test_lab_mapping.py       # matching unknown lab names
 python tests/test_lab_aliases_change.py # a new spelling or code in lab-aliases.json: choices kept, re-uploads found (#1337)
-python tests/test_summary.py           # the visit summary PDF
+python tests/test_summary.py           # the visit summary PDF: its sections, the prep section, the old id, another's private items never printed
 python tests/test_lab_day_pdf.py       # a PDF of one day's lab results (#1258)
-python tests/test_emergency.py         # the emergency card (#1126, #1162)
+python tests/test_emergency.py         # the emergency card (#1126, #1162, #1697)
 python tests/test_keydocs.py           # key documents (#1135)
+python tests/test_documents.py      # the Documents page: what's listed, named, found (#1399)
+python tests/test_documents_add.py  # adding documents, already here, delete (#1400)
+python tests/test_doc_catalog.py   # the documents' catalogue, tags, Key documents' move (#1401)
+python tests/test_doc_links.py      # documents linked to records and records to documents (#1766)
+python tests/test_doc_rules.py      # document rules and suggestions from a document's text (#1402)
+python tests/test_upload_aside.py   # files an upload's read sets aside, added as documents (#1863)
 python tests/test_person.py            # About this person: birth date, sex for ranges, height history (#194)
-python tests/test_export.py            # Export everything loaded elsewhere: corrections, journal, doses back, undoable (#589)
+python tests/test_export.py            # Export everything loaded elsewhere: corrections, journal, doses back, undoable (#589); visit prep, Only me items for the uploader alone (#1668)
 python tests/test_fhir_export.py       # Export as FHIR: read back into the same records, valid against the R4 schema (#205)
 python tests/test_insurance.py         # insurance cards: plans, card photos, roles, share links only when ticked, export (#1137)
 python tests/test_med_log.py           # the medication log: doses logged, counted, kept, shared only when ticked (#235)
+python tests/test_supply.py           # refill running low: the count from fills, schedules and doses logged; the supply settings' table (step SUP), sealed, kept by key, and the days-before setting; the routes: read by every member, set by owners and editors, logged without the medication; Remind me's calendar event and its words (#1667)
+python tests/test_household.py        # Household: today across the profiles you look after, only those (#1669)
+python tests/test_visitprep.py        # visit prep: the tables, who sees which items, status, references, the routes and who may write what, the page's reading of them, moved drafts and their first change, what may be pulled in since the last visit, after the visit (asked, answers, the visit matched, carried, follow-ups, done), a prep whose appointment left the records (moved or removed), what the summary prints, and export and restore (#1668)
+python tests/test_whats_new.py        # what's new since the last import: step NEWS, each account's own marker, what others' imports brought and the results their report flags, the count Household reads, the routes (#1670)
+python tests/test_appeals.py          # appeals of claims: the rules and their sources, the dates, kept with the records by key, the routes, documents, export, the insurance card's Appeal rules, and the page's words (PageReads), the calendar feed and each person's Show choice (Feed), and disputes of bills (BillRules, Disputes) (#1673)
+python tests/test_scan_labs.py        # scanned lab reports: lines with their places on the page, read again (#1672); CI's Docker job adds RealTesseract and RealTesseractJob (real Tesseract: each result exact, marked or listed, none wrong unmarked)
 python tests/test_growth.py            # BMI (#195), and the growth charts' tables against published percentiles (#196)
 python tests/test_condition_presets.py # dashboard presets by condition: the definitions file, matching, children (#186)
 python tests/test_lab_test_pages.py    # "What is this test?" links: the table's addresses and hosts, coverage, the route (#163)
+python tests/test_explanations.py      # what records mean: the file, its wording lint, the route (#1520)
 python tests/test_backups.py           # backups in Admin: schedule, pruning, late warning, restore check
+python tests/test_offsite.py           # off-site backups (#156): sealing core, phrase, envelope, retention, tables and settings
+python tests/test_offsite_s3.py        # off-site S3 target (#156): signing, parts, lock, listings, a fake S3
+python tests/test_offsite_jobs.py      # off-site thread (#156): send, envelope, lease, prune, check, fetch, manage
+python tests/test_offsite_routes.py    # off-site routes and page (#156): admin only, fresh check, phrase, runs, no leaks
+python tests/test_offsite_recover.py   # off-site recovery (#156): setup.py recover-offsite, key file, copies, no leaks
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
+python tests/test_sharing_port.py      # the sharing port (#1339): only share links and calendar feeds answer there
+python tests/test_demo_mode.py         # public demo mode (#1176): route verdicts, refusals, a database that can't be written, the visitor, the start checks, no outside contact, the limits
+python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
 python tests/test_anonymise.py         # tools/anonymise.py: every fixture's copy imports the same, nothing of it left
@@ -97,7 +140,8 @@ python tests/test_drawer_guard.py      # the drawer closes or draws anew only th
 python tests/test_firm_rules.py        # firm rules: no markup from strings in www/js, XML and pickles only through the hardened readers (#1341)
 python tests/test_qr.py                # the QR encoder (www/js/qr.js, in node) against known vectors, read back (#284)
 python tests/test_cardcrop.py          # an insurance card found and straightened in fixture photos (www/js/cardcrop.js, in node, #1168)
-python tests/test_browser_parts.py     # each part of the browser check imports what it uses, so it runs alone
+python tests/test_browser_parts.py     # each part of the browser check imports what it uses, so it runs alone;
+                                       # and the replay's choice of checks (--checks, --until)
 python tests/browser_check.py          # headless browser: every tab, the drawer, pan/zoom, every page at 375 px,
                                        # axe-core's WCAG 2.2 AA rules and a keyboard walk (docs/accessibility.md);
                                        # --part views for one of its parts, as CI runs each (--parts lists them),
@@ -105,6 +149,20 @@ python tests/browser_check.py          # headless browser: every tab, the drawer
                                        # BROWSER_CHECK_FULL=1 for every width of its size sweeps, as CI does nightly
 python tests/test_performance.py       # the performance budgets on ten years of fictional records (docs/performance.md)
 ```
+
+A browser check failure that shows only inside a whole part, after what earlier checks left, can be replayed without
+running the part. The check functions (`--list-checks` lists them: the functions of `tests/browser_check.py` called with
+a signed-in session) take two options; either starts the app, the fixture and the sign-in exactly as a part does,
+prints each failure as a whole run does and exits non-zero on any:
+
+```sh
+python tests/browser_check.py --checks general_about_check,stage_tag_check   # only these, in this order (seconds)
+python tests/browser_check.py --part opening --until general_backups_check  # the part's checks up to this one, then stop
+```
+
+To bisect, move `--until` along the part's check functions, then replay the ones before the failure with `--checks` to
+find which leaves the state behind. An unknown name is refused with the close matches, and `--until` with a part that
+never calls its check names the parts that do.
 
 CI also checks that the Python files compile, the JSON templates parse, `compose.yaml` is valid, the demo data is
 the same on every run, and the lock files match `requirements.in`. A second job builds the Docker install and runs
@@ -116,7 +174,7 @@ docker compose up -d --build && python3 tests/docker_smoke.py --code <setup code
 
 A new test file needs adding to the compile step and as its own step in `check.yml`, except importer tests
 (`tests/test_importer_<name>.py`), which CI finds by themselves. The tests job runs in three shards at once: mark
-the step `if: matrix.shard == N` with the shard whose run is shortest (each takes about 5-8 minutes; the job's
+the step `if: matrix.shard == N` with the shard whose run is shortest (each takes about 10-16 minutes; the job's
 comment says what's in each). `tests/test_ci_changes.py` fails on a test step with no shard.
 
 ## Where things live
@@ -156,6 +214,8 @@ has the details):
   code; name a code `lab-aliases.json` doesn't know in the file's own `labs`, with the spellings labs print.
 - Leave `"reviewed": false`: a clinician's review of each definition before it ships is recommended.
 - Run `python tests/test_condition_presets.py`: codes and check digits, no lab twice, a source each.
+- Where an ICD-10-CM or SNOMED CT code names exactly the condition, list it (`icd10`, `snomed`), and `after` if what's
+  followed once it's past is a preset ([docs/condition-presets.md](docs/condition-presets.md)).
 - Word it as what's "commonly followed for" the condition, never as a test anyone should have.
 
 ### Adding a lab, a spelling or a code to `lab-aliases.json`
@@ -182,9 +242,9 @@ imports group results:
 
 ### Adding a "What is this test?" page
 
-The link beside a lab on Labs, the heatmap, the Overview's tiles and the drawer comes from
-[`lab-test-pages.json`](lab-test-pages.json) (#163): reviewed pages, each with the labs it's about. To add a page or a
-lab to one:
+The link beside a lab on Labs, the heatmap, the Overview's tiles and the drawer (and the "Read more" in a lab's
+explanation, explanations.json) comes from [`lab-test-pages.json`](lab-test-pages.json) (#163): reviewed pages, each
+with the labs it's about. To add a page or a lab to one:
 
 - Find the test's page on [MedlinePlus](https://medlineplus.gov/lab-tests/) first: its lab test pages
   (`https://medlineplus.gov/lab-tests/<slug>/`), else its Medical Encyclopedia's article about that test
@@ -195,10 +255,57 @@ lab to one:
 - List the labs by LOINC code (`"718-7"`), which brings in the names and spellings `lab-aliases.json` and
   `condition-presets.json`'s `labs` give it; a lab `lab-aliases.json` names without a code goes in by that name
   (`"D-Dimer"`). For a test neither file names, add the spellings labs print in the page's `aka`. A lab or spelling
-  goes on one page only; a lab with no page simply has no link.
+  goes on one page only; a lab with no page simply has no link. A series with a code finds a page by that code alone
+  (#1951): one coded otherwise than the page lists (the glucose page lists 2345-7 and 2339-0) gets no link.
 - The address is the page's alone: https, no query string or fragment, nothing else added to it.
 - Run `python tests/test_lab_test_pages.py`: addresses and hosts, codes and check digits, each lab once, and that the
   demo's and the starter conditions' labs each have a page.
+
+### Adding an explanation
+
+[`explanations.json`](explanations.json) (#1520) holds the built-in plain-language explanations for labs, panels,
+units and words on the page (`results`, `costs`, `records`). Labs are keyed as `lab-test-pages.json` keys them
+(through `server/lab_keys.py`): by LOINC code with a valid check digit, else by a `lab-aliases.json` name that has no code, with `aka`
+for other spellings. Nothing is fetched at run time; the `checked` addresses stay in the file for reviewers and are
+never shown as links.
+
+- **Allowed sources** (set `source` and keep the credit accurate):
+  - **MedlinePlus** (`medlineplus`): MedlinePlus's own pages (medical tests and health topics); **not**
+    `medlineplus.gov/ency/` (the A.D.A.M. Medical Encyclopedia), drug monographs or, except for how a unit is read,
+    "What do the results mean?".
+  - **National Cancer Institute** (`nci`, `cancer.gov`): free of copyright unless noted; credit NCI.
+  - **CDC** (`cdc`, `cdc.gov`): public-domain U.S. government work; credit the CDC.
+  - **Sanguity** (`sanguity`): original plain-language text written for Sanguity (`"Written for Sanguity"`), such as
+    units, app wording, and US insurance terms.
+- **Sources not to copy:** **Lab Tests Online** / testing.com (copyrighted by AACC and the Association for Laboratory
+  Medicine), **A.D.A.M.** (encyclopedia and drug monographs), **Mayo Clinic**, **Cleveland Clinic**, **UpToDate**, and
+  **Wikipedia** (CC BY-SA). **HealthCare.gov** (and CMS glossaries) may be consulted as a reference for US insurance
+  terms only — never copy verbatim; rewrite in your own words and credit `"Written for Sanguity"`. **LOINC Consumer
+  Names** are not copied either: LOINC is used as keys only.
+- **Style rules and wording lint:** Plain English, sentence case, third person, no markup or URLs (`<`, `>`, `&`,
+  quotation marks, `http`, `www.`), and within each section's length limits (`measures`: up to 3 sentences and 350
+  characters; `why`: up to 2 sentences and 250 characters; panels and terms: up to 3 sentences and 350 characters;
+  units: `says` starting lower-case, up to 60 characters, without a full stop, `text` 1 sentence up to 160 characters). Say what
+  a test measures and why it is commonly done, or what a word means — never what a value, flag or change means for a
+  person, never a reference range or cut-off, and never advice. Run `python3 -m server.explanations [FILE]` on a draft
+  and `python tests/test_explanations.py` before pushing.
+- **How `allow` works:** An entry may include `"allow": {"<field>": ["<phrase>"]}` only to pass a single refused
+  verdict word inside a legitimate name or fixed phrase (such as `"high-density"` or `"Mean corpuscular volume"`).
+  Each allowed phrase applies to that one field alone, must include a non-filler word of 3 or more letters beside the
+  verdict word, and is rejected if it contains advice, any digit or `NUMBER_WORDS`, or result words (`_RESULT_WORDS`:
+  `result`, `results`, `value`, `values`, `level`, `levels`, `reading`, `readings`, `number`, `numbers`, `score`,
+  `is`, `are`, `was`, `were`, `seems`, `seem`, `looks`, `look`, `appears`). Advice, numbers (outside listed
+  `NAME_TOKENS`, or for units the number words in `UNIT_NUMBER_WORDS` — never digits or `%`), and verdict adverbs are
+  never bypassed by `allow`. Never
+  use `allow` to get clinical interpretation or safety-relevant wording past the lint.
+- **Second reviewer:** Every entry must be checked by someone other than the writer against the pages in its
+  `checked` list (1 to 3 `https://` addresses for labs and panels, 0 to 3 for units and terms, on `medlineplus.gov`,
+  `cancer.gov`, `cdc.gov`, `nih.gov`, `healthcare.gov` or `cms.gov` — or a subdomain of one; `CHECK_HOSTS` in
+  `server/explanations.py` — with no query string, fragment, port or user name). Name
+  the second reviewer in the pull request.
+- **Clinician review (`reviewed`):** Leave `"reviewed": false` on new lab and panel entries; the app displays
+  `"Not reviewed by a clinician yet."` until a clinician reviews the entry. Flipping `reviewed` to `true` happens per
+  entry in a clinician-review pull request once that entry has been reviewed.
 
 ### Giving a lab Sanguity's name for it
 
@@ -216,11 +323,11 @@ grouped by it.
 A lab the file doesn't know is shown tidied instead (#1334, `common.tidy_lab_name`, on the server only): a few
 rules that keep what a name means, its capitals recased as the page's `panelName` recases a panel's.
 [`tests/fixtures/lab-name-tidy.json`](tests/fixtures/lab-name-tidy.json) pins both: a change to the rules, to
-`panelName` or its `LAB_WORDS` (www/js/util.js) or to their Python port (`common.panel_name`) comes with vectors
+`panelName` or its `LAB_WORDS` (www/js/util-app.js) or to their Python port (`common.panel_name`) comes with vectors
 there, and `python tests/test_lab_mapping.py` and `tests/browser_check.py` run them.
 
 A page that says a lab's name in the records beside the name it's shown by asks whether the person renamed it
-(`labRenamed` in www/js/util.js, `common.renamed` on the server), never `nice(n) !== n`: Sanguity's name isn't a
+(`labRenamed` in www/js/util-app.js, `common.renamed` on the server), never `nice(n) !== n`: Sanguity's name isn't a
 rename, and most labs have one (#1335); an entry in `labNicknames` is, unless it reads as the name in the records or
 as Sanguity's name for the lab, as the defaults' do (both sides take the records' `labNames`: `labRenamed(n, nick,
 built)`, `common.renamed(name, nick, shown)`). Only the lab's panel, the rename form, the drawer, the palette's
@@ -252,15 +359,19 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   plain on purpose.
 - **Every route says who may call it.** A new API route needs its session dependency (`user`, `admin`, ...) and, on a
   profile, a `need()` with the least role; `tests/test_security_refresh.py` lists every route and fails until the
-  new one is added there and to [docs/security-review.md](docs/security-review.md#who-can-reach-what).
+  new one is added there and to [docs/security-review.md](docs/security-review.md#who-can-reach-what), and its verdict
+  in demo mode (`server/route_policy.py` `DEMO`: a viewer's read is ALLOW, a write a viewer can make READ_ONLY, admin,
+  editor and owner routes HIDDEN); `tests/test_demo_mode.py` fails until it has one.
+  On the sharing port (#1339) a new route answers nowhere: `route_policy.SHARING` is deny by default, and a key added
+  there puts a route on the internet, so it needs the security review's sign-off.
 - **No outside requests.** Sanguity makes none and has no telemetry; a feature that needs one is opt-in, and goes
   through `server/net.py`: in the tests that guard the network (`tests/netguard.py`), a connection the app's code
   makes around it is refused, even to a test server.
 - **XML, pickles and code from strings only where they're safe.** XML is parsed only by the importers' hardened
-  readers (C-CDA's `load_bytes`, Apple Health's), a pickle read only by `server/sandbox.py`'s restricted unpickler,
-  and nothing runs a shell (`shell=True`, `os.system`), `eval`, `exec` or YAML. `tests/test_firm_rules.py` holds these
-  and the scripts' no markup from strings, each exception listed there with its reason. **When a review finds the same
-  kind of bug twice, its pattern is added to that test.**
+  readers (C-CDA's `load_bytes`, OFX 2's `_ofx.read_xml`, Apple Health's), a pickle read only by `server/sandbox.py`'s
+  restricted unpickler, and nothing runs a shell (`shell=True`, `os.system`), `eval`, `exec` or YAML.
+  `tests/test_firm_rules.py` holds these and the scripts' no markup from strings, each exception listed there with its
+  reason. **When a review finds the same kind of bug twice, its pattern is added to that test.**
 - **Not medical advice.** Sanguity shows what the records say. It doesn't diagnose, interpret or recommend, and
   its wording shouldn't either.
 
@@ -273,19 +384,73 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   Dependabot's updates go to it.
   A pull request's "Closes #N" (or Fixes, Resolves) closes those issues when it merges into `dev`
   (`.github/workflows/close-on-dev.yml`; GitHub itself only does it for the default branch).
-- **A hotfix:** branch `hotfix/...` from `main`, pull request into `main`, tag the patch release, then merge `main`
-  back into `dev`.
+- **A hotfix:** branch `hotfix/...` from `main`, pull request into `main` (with its changelog fragment, folded as
+  below before the tag), tag the patch release, then merge `main` back into `dev`.
+
+## Recording a change in the changelog
+
+Every change adds a fragment, never a line in CHANGELOG.md: a file of its own in [`changelog.d/`](changelog.d/README.md),
+named `<n>.<section>.md` after its issue (or pull request) and the section it goes under (`added`, `changed`,
+`removed`, `fixed`, `security`, `upgrade`). Its text is exactly what goes under that heading, wrapped as the
+changelog's entries are. For example, `changelog.d/1234.fixed.md`:
+
+```markdown
+- Sources → Phone and watch: the live check for an upload now runs every 5 seconds whenever the setup steps are
+  open (#1234).
+```
+
+A second entry of the same section for the same issue is `1234-2.fixed.md`; an `upgrade` fragment is what to do when
+upgrading, as the Upgrade notes say it. Because each pull request writes its own file, no two of them conflict over
+CHANGELOG.md, and an entry is changed later by editing its file. `## [Unreleased]` stays empty between releases: the
+changelog check (`python3 .github/scripts/changelog.py check`, in CI) fails on a line under it, and on a fragment that
+is misnamed, empty, holds a heading or a blank line inside a list. `python3 .github/scripts/changelog.py unreleased`
+prints the next release's section as the fragments make it: the sections in the changelog's order, each one's entries
+in number order.
 
 ## Making a release
 
-On `dev`: CHANGELOG.md's section and the templates' version as below; then a pull request from `dev` into `main`,
-merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`. [`.github/workflows/release.yml`](.github/workflows/release.yml) says how, at its top: CHANGELOG.md's section, the
-TrueNAS and CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag. The release's own
-commit also sets the link references at the foot of CHANGELOG.md, by hand: `[X.Y.Z]: …/compare/vPREVIOUS...vX.Y.Z`,
-and `[Unreleased]: …/compare/vX.Y.Z...dev`.
+On `dev`: set `docker/update.json` for this release (below), `python3 .github/scripts/changelog.py fold X.Y.Z` and the templates' version; then a pull request from `dev`
+into `main`, merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`.
+`fold` writes the fragments as `## [X.Y.Z] - YYYY-MM-DD` (today's UTC date, or `--date YYYY-MM-DD`) under an empty
+`## [Unreleased]`, with "Nothing to do." as its Upgrade notes when no fragment is an `upgrade` one, sets the link
+references at the foot of CHANGELOG.md, and deletes the fragments; it refuses a version that's already there.
+[`.github/workflows/release.yml`](.github/workflows/release.yml) says the same at its top: the fold, the TrueNAS and
+CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag. On the tag, the release fails
+while any fragment is left, as it would be missing from the release's notes.
+- **`docker/update.json`** (#1598): the release's one-click policy, which the updater reads from the new image. Read
+  the release's Upgrade notes; set `manual_steps` to `true` if any asks a release install (`compose.release.yaml`) to
+  do something by hand, else `false`, and `release` to X.Y.Z. `fold` refuses until `release` names the version, and
+  `deploy/check.py` fails at the tag until it does. `one_click_from` changes only when a release can't be reached in
+  one click from the ones before it.
 - **The image's package must be public before a release** (#1195): GHCR makes `ghcr.io/sanguity/sanguity` private
   when it is first pushed, and then no install can pull it. A repository owner changes it under the organisation's
-  Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it.
+  Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it. So must
+  `ghcr.io/sanguity/sanguity-updater` (#1598), created private by the first release that pushes it (0.4.0): make it
+  public the same way, then re-run the release job.
+- **The app stores' files** (#1757), on `dev` before the fold:
+  - **Pictures:** if Overview, Documents, Labs, Timeline or Costs, the logo or the demo data changed since they were
+    last drawn, run `python3 tools/make_store_assets.py`, look at each one, and commit `docs/stores/`.
+  - **TrueNAS's catalog:** set `TRUENAS_APPS` in `deploy/catalogs.env` to github.com/truenas/apps' newest commit (and
+    `TRUENAS_VALIDATION`'s digest to its image's today), and `lib_version` and `lib_version_hash` in
+    `deploy/truenas/sanguity/app.yaml` to the newest in its `library/hashes.yaml`. The `templates` job says if a default port is taken since.
+  - **After the prerelease** (X.Y.Z-rc.1), run the stores' part of the deploy test with the prerelease's image:
+    `gh workflow run deploy-test.yml --ref dev -f version=X.Y.Z -f image=X.Y.Z-rc.1`.
+- **The Unraid templates' token** (#1759): `UNRAID_TEMPLATES_TOKEN` is a secret of the `unraid-templates` environment,
+  which only `v*` tags may use, never a repository secret ([deploy/unraid/README.md](deploy/unraid/README.md)). It expires:
+  check its date before the tag. A tag ruleset lets only repository admins make `v*` tags, which start the release
+  that uses it: it must be in place before the secret.
+- **After the release:** its last jobs run each store's files (`deploy-test`) and update
+  [sanguity/unraid-templates](https://github.com/sanguity/unraid-templates). Then, by hand, once the app is in the store:
+  - **CasaOS:** a pull request to IceWhaleTech/CasaOS-AppStore replacing `Apps/Sanguity/` with `casaos/Sanguity/` from
+    the release's `store-files-X.Y.Z.tar.gz`.
+  - **TrueNAS:** their Renovate proposes the new version by itself; if it hasn't within two days, open an issue there.
+  - **Unraid:** nothing: its template runs `:latest`, and Unraid offers the update itself.
+- **A prerelease** (`vX.Y.Z-rc.1`) is tagged on `main` too, after the same fold for X.Y.Z. A fix found after it goes to `dev`
+  as any other; then its fragment's words are moved by hand into the `## [X.Y.Z]` section (`fold` won't write a section
+  that's there, and the release fails while a fragment is left), and `dev` is merged into `main` again before the next tag.
+- **The first real run of the new release steps is `v0.4.0-rc.1`** (the owner's decision): the updater image's push,
+  the attestations and the digests line in the notes have only been checked by `check.yml`'s dry run and by tests
+  that read `release.yml` until then. Watch that run, and make the updater's package public after it.
 
 ## How changes are reviewed
 
@@ -296,12 +461,13 @@ and `[Unreleased]: …/compare/vX.Y.Z...dev`.
    `sanguity/sanguity`. Keep it to one change, say what it does and why, link the issue (`Closes #123`), and include
    a screenshot of the demo data for a visible change. Tick **Allow edits by maintainers**, so a small fix can be
    made on your branch rather than asked for.
-3. Update the README or the docs in the same pull request when behaviour changes.
+3. Update the README or the docs in the same pull request when behaviour changes, and add its changelog fragment
+   ([Recording a change in the changelog](#recording-a-change-in-the-changelog)).
 4. CI must pass. For an outside contributor's pull request, GitHub waits for a maintainer to approve its CI run
    before it starts; it then runs in full (it needs no secrets). A maintainer reviews the code, and for a front-end change also tries it at phone width (375 px)
    and in dark mode. The browser check opens every page at 375 px; for a control that only shows after a click,
    check it there with `phone_fits` in `tests/browser_check.py`. Expect questions and requests for changes; they're normal.
 5. Once approved, a maintainer squash-merges it.
 
-By contributing you agree that your contribution is licensed under the [GNU AGPL v3.0](LICENSE), like the rest of
-Sanguity.
+By contributing you agree that your contribution is licensed under the [GNU AGPL v3.0](LICENSE) with its
+[app store exception](LICENSE-EXCEPTION.md), like the rest of Sanguity.

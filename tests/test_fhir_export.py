@@ -10,7 +10,7 @@ activity log and streaming. Fictional data only.
 
   python3 tests/test_fhir_export.py
 """
-import io, json, logging, os, re, shutil, subprocess, sys, tempfile, time, unittest, zipfile
+import io, json, logging, os, re, shutil, subprocess, sys, tempfile, time, unittest, urllib.parse, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-fhir-export-test-")
@@ -26,7 +26,7 @@ import fhir_schema_check   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server.importers import common   # noqa: E402
-from server import (accounts, atrest, cycle_tracking, db as dbm, export, fhir_export, importers, journal, main, profiles,   # noqa: E402
+from server import (accounts, atrest, crypto, cycle_tracking, db as dbm, ecard, export, fhir_export, importers, journal, main, problems, profiles,   # noqa: E402
                     records, settings, watch_store)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -254,7 +254,7 @@ class FhirExport(unittest.TestCase):
                      "problem", "upcoming", "weight", "bp_readings", "temp_readings", "glucose_readings", "spo2_readings", "measure",
                      "ecg", "imaging", "study", "procedure"):
             self.assertTrue(want.get(kind), f"the demo has {kind} records to compare")
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0], 4,
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0], 12,   # (documents 3, #1401, owner OK 2026-12-14; claim appeals 1b, #1673: the appeal letter, owner OK 2026-12-18) 4 + the demo's 8 catalogued documents
                          "the documents and the letters, stored as the profile's")
         c = robin.get(f"/api/profiles/{pid}/watch/ecg/682f8a18a654dde3")
         self.assertEqual(c.status_code, 200, c.text)
@@ -273,13 +273,37 @@ class FhirExport(unittest.TestCase):
         files = unzip(blob, tempfile.mkdtemp(dir=TMP))
         got = importers.run(files)["data"]
         urls = sorted(v["url"] for v in got["details"].values() if v.get("type") == "file")
-        self.assertEqual(len(urls), 4, urls)
+        self.assertEqual(len(urls), 12, urls)   # (documents 3, #1401, owner OK 2026-12-14; claim appeals 1b, #1673: the appeal letter, owner OK 2026-12-18) 4 + the demo's 8 catalogued documents
         self.assertTrue(all(u and u.split("#")[0] in files for u in urls), urls)
         _, names, _ = self.bundle(blob)
         self.assertTrue(any(n.endswith("visit summary_files/style.css") for n in names), "an HTML record's stylesheet beside it")
         letter = next(v for k, v in got["details"].items() if v.get("ext") == "html" and "letters/" in v["url"])
         with open(files[letter["url"]], encoding="utf-8") as f:
             self.assertIn("Six cycles", f.read())
+
+    def test_a_documents_file_has_a_name_that_opens(self):
+        """A document's file is named by its date and title, with its extension, however it's kept on the server (a file
+        added on a page is kept under a name with none); an HTML record keeps its own name, with its extension"""
+        from server import pdfdoc
+        robin, p, pdf = self.login("robin"), "/api/profiles/1", pdfdoc.Document(title="A fictional bill")
+        pdf.page().text(50, 740, "A fictional bill", size=12)
+        up = robin.post(p + "/uploads", headers=H).json()["id"]
+        robin.put(f"{p}/uploads/{up}/files", params={"path": "scan.pdf"}, content=pdf.output(), headers=H)
+        robin.post(f"{p}/uploads/{up}/finish", headers=H)
+        r = robin.post(p + "/documents/add", json={"upload": up, "files": ["scan.pdf"]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        doc = r.json()["added"][0]["doc"]
+        try:
+            bundle, names, _ = self.bundle(self.export())
+        finally:
+            self.assertEqual(robin.delete(f"{p}/documents/{doc}", headers=H).status_code, 200)
+        mine = [n for n in names if n.startswith(f"documents/{doc}/")]
+        self.assertEqual(len(mine), 1)
+        self.assertRegex(mine[0], r"/\d{4}-\d{2}-\d{2} scan\.pdf$")
+        own = [n for n in names if n.startswith("documents/") and n.count("/") == 2]
+        self.assertEqual([n for n in own if not re.search(r"\.(pdf|html?|jpe?g|png|css|webp|txt)$", n.lower())], [])
+        urls = [c["attachment"]["url"] for x in bundle["entry"] if x["resource"]["resourceType"] == "DocumentReference" for c in x["resource"]["content"]]
+        self.assertIn(urllib.parse.quote(mine[0]), urls)
 
     def test_fixtures_round_trip(self):
         """Every FHIR importer fixture: uploaded into a profile of its own, exported, uploaded into another: the same."""
@@ -361,7 +385,7 @@ class FhirExport(unittest.TestCase):
         _, _, got = self.round_trip(pid, blob)
         back = {s["name"]: s["pts"][0][4] for s in got["data"]["labs"]}
         rows = {r[0]: r[4] for e in got["data"]["details"].values() if isinstance(e, dict) and e.get("type") == "result" for r in e["rows"]}
-        want = [common.report_flag(p, v, lo, hi) for p, v, lo, hi in cases]
+        want = [common.kept_flag(p, v, lo, hi) for p, v, lo, hi in cases]   # (owner OK 2026-12-24)
         self.assertEqual([back.get(name(i)) for i in range(len(cases))], want, "each point's flag back")
         self.assertEqual([rows.get(name(i)) for i in range(len(cases))], want, "each row's flag back, by the one rule")
         profiles.delete_profile(self.db, pid)
@@ -498,6 +522,20 @@ class FhirExport(unittest.TestCase):
         self.assertEqual([[x["reference"] for x in r["result"]] for r in reports], [[f"urn:uuid:{obs[0]['id']}"]] * 2, "in each report")
         profiles.delete_profile(self.db, pid)
 
+    def test_a_result_one_copys_report_calls_critical_goes_once(self):
+        """Two sources' copies of one result, the second's report calling it critical: one Observation, "HH"."""
+        t = "2026-06-02T08:30:00"
+        pid = profiles.create_profile(self.db, "Critical copy (fictional)", owner_id=self.uids["robin"])
+        with dbm.transaction(self.db):
+            for n, flag in enumerate(("H", "HH")):
+                records.store(self.db, pid, {"events": [], "details": {}, "costs": [], "labs": [
+                    {"name": "Potassium", "unit": "mmol/L", "loinc": "2823-3", "key": f"c{n}:k", "panel": "", "pts": [[t, 6.9, 3.5, 5.1, flag, "6.9"]]}]},
+                    "upload", fmt=("csv", "fhir")[n])
+        said = [e["resource"]["interpretation"][0]["coding"][0]["code"] for e in self.bundle(self.export(pid, {"labs"}))[0]["entry"]
+                if e["resource"]["resourceType"] == "Observation"]
+        self.assertEqual(said, ["HH"])
+        profiles.delete_profile(self.db, pid)
+
     # ---------------------------------------------------------------- the bundle itself
     def test_valid_against_the_fhir_r4_schema(self):
         bundle, _, _ = self.bundle(self.export(cycle=True))
@@ -540,6 +578,94 @@ class FhirExport(unittest.TestCase):
             fic = st["Fictorin 5 mg tablet"]
             self.assertEqual((fic["dosage"], fic["effectivePeriod"]["end"][:10], fic["status"]),
                              ([{"text": "Twice daily (fictional)"}], "2026-11-01", "active"), "your change made; its status as listed")
+        finally:
+            profiles.delete_profile(self.db, pid)
+
+    def test_a_medicine_last_on_an_earlier_visits_list_goes_out_unknown_and_comes_back(self):
+        """Neither active nor stopped, as far as the records say: its status unknown, the reason when it was last listed,
+        which this app reads back as it was."""
+        last = "Last on a visit's list 2026-03-14"
+        pid = profiles.create_profile(self.db, "Last listed (fictional)", owner_id=self.uids["robin"])
+        try:
+            with dbm.transaction(self.db):
+                records.store(self.db, pid, {"events": [{"id": "a", "t": "2025-01-10T08:00:00", "k": "med", "title": "Fictorin 5 mg tablet", "key": "f:m1"}],
+                                             "details": {"a": {"type": "med", "instructions": "Once daily", "status": last, "prescriber": "Dr Example (fictional)"}}}, "upload")
+                records.store(self.db, pid, {"events": [{"id": "b", "t": "2025-01-10T08:00:00", "k": "med", "title": "Examplol 5 mg tablet", "key": "f:m2"}],   # with an end its list since no longer gives
+                                             "details": {"b": {"type": "med", "status": last, "end": "2027-01-10", "prescriber": "Dr Example (fictional)"}}}, "upload:2")
+            blob = self.export(pid)
+            bundle = self.bundle(blob)[0]
+            self.assertEqual(fhir_schema_check.errors(bundle), [])
+            for st in (sts := [e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "MedicationStatement"]):
+                self.assertEqual((st["status"], st["contained"][0]["status"], st["statusReason"], st["effectivePeriod"].get("end")), ("unknown", "unknown", [{"text": last}], None))
+            self.assertEqual(len(sts), 2)
+            data = self.round_trip(pid, blob)[2]["data"]
+            self.assertEqual([data["details"][str(e["id"])]["status"] if str(e["id"]) in data["details"] else data["details"][e["id"]]["status"]
+                              for e in data["events"] if e["k"] == "med"], [last, last])
+        finally:
+            profiles.delete_profile(self.db, pid)
+
+    def allergy_codes(self, *rows):
+        """{words: [code, ...]} of each allergy a profile's records go out as; a row: its words, or (words, more of its fields)."""
+        rows = [(r, {}) if isinstance(r, str) else r for r in rows]
+        data = {"problems": [{"type": "Allergy", "name": f"Allergy: {w}", "substance": w, "status": "Active", "key": f"f:a{i}", **more} for i, (w, more) in enumerate(rows)]}
+        got = [r for r in fhir_export._problems(fhir_export.Bundle({"pid": 1, "created": 0}, None), data) if r["resourceType"] == "AllergyIntolerance"]
+        self.assertTrue(all(x["system"] == "http://snomed.info/sct" for r in got for x in r["code"].get("coding", []) if x["code"] in problems.NKA_CODES))
+        return {r["code"]["text"]: [x["code"] for x in r["code"].get("coding", [])] for r in got}
+
+    def test_a_record_of_no_known_allergies_is_coded_as_that(self):
+        """None known, of all allergies or of drug, food or environmental ones, goes out with the code that says so where
+        the record has none, in its own words, so no reader takes it for an allergy."""
+        said = {"No known allergies": ["716186003"], "NKA": ["716186003"], "No Known Drug Allergies": ["409137002"], "NKDA": ["409137002"],
+                "No known food allergy": ["429625007"], "No known environmental allergies": ["428607008"]}
+        self.assertEqual(self.allergy_codes(*said), said)
+        self.assertEqual(self.allergy_codes("NKFA"), {"NKFA": ["429625007"]})
+        self.assertEqual(self.allergy_codes(("No known allergies", {"code": "1234", "system": "RxNorm"})), {"No known allergies": ["1234"]}, "a code the record has is kept")
+        for words in ("No known food or drug allergies", "No known drug allergies except penicillin", "No known latex allergy", "Penicillin"):
+            with self.subTest(words):
+                self.assertEqual(self.allergy_codes(words), {words: []}, "as recorded")
+
+    def test_none_known_isnt_coded_beside_an_allergy(self):
+        """Records that disagree: while any says there's an allergy, one that says none is known goes out in its words alone."""
+        rx = {"code": "7980", "system": "RxNorm"}
+        for rows, want in (
+                (["No known allergies", "Penicillin"], {"No known allergies": [], "Penicillin": []}),
+                ([("Penicillin", rx), "NKDA"], {"Penicillin": ["7980"], "NKDA": []}),
+                (["NKDA", "Birch pollen"], {"NKDA": [], "Birch pollen": []}),
+                (["NKDA", ("Penicillin", {"status": ""})], {"NKDA": [], "Penicillin": []}),
+                (["NKDA", "No known drug allergies except penicillin"], {"NKDA": [], "No known drug allergies except penicillin": []}),
+                (["NKDA", ("Allergy to penicillin", {"type": "Problem", "name": "Allergy to penicillin", "substance": None})], {"NKDA": []}),
+                (["NKDA", ("Hypertension", {"type": "Problem", "name": "Hypertension", "substance": None})], {"NKDA": ["409137002"]}),
+                *((["NKDA", ("Penicillin", {"status": s})], {"NKDA": ["409137002"], "Penicillin": []})
+                  for s in ("Resolved", "Inactive", "Entered in error", "entered-in-error", "Refuted"))):
+            with self.subTest(rows):
+                self.assertEqual(self.allergy_codes(*rows), want)
+
+    def test_none_known_taken_back_isnt_coded(self):
+        for status in ("Entered in error", "entered-in-error", "Refuted"):
+            with self.subTest(status):
+                self.assertEqual(self.allergy_codes(("No known allergies", {"status": status})), {"No known allergies": []})
+
+    def test_none_known_isnt_coded_beside_an_allergy_on_the_emergency_card(self):
+        """An allergy only on the emergency card, typed there: a record of none known goes out in its words alone, and
+        nothing of the card with it. The card's other sections, or a line there that says none known too, change nothing."""
+        pid = profiles.create_profile(self.db, "Card allergy (fictional)", owner_id=self.uids["robin"])
+        try:
+            with dbm.transaction(self.db):
+                records.store(self.db, pid, {"events": [], "details": {}, "problems": [
+                    {"type": "Allergy", "name": "Allergy: No known allergies", "substance": "No known allergies", "status": "Active", "key": "f:a1"}]}, "upload")
+            for section, lines, want in ((None, [], ["716186003"]), ("allergies", ["No known allergies"], ["716186003"]), ("alerts", ["Zinnwaldite implant"], ["716186003"]),
+                                         ("allergies", ["No known allergies", "Zinnwaldite: hives"], [])):
+                with self.subTest(section, lines=lines):
+                    card = ecard.empty()
+                    if section:
+                        card["sections"][section]["lines"] = [{"text": t, "from": ""} for t in lines]
+                    with dbm.transaction(self.db):
+                        settings.put(self.db, "emergency.card", card, "profile", pid)
+                    blob = self.export(pid)
+                    bundle, _, readme = self.bundle(blob)
+                    (code,) = [e["resource"]["code"] for e in bundle["entry"] if e["resource"]["resourceType"] == "AllergyIntolerance"]
+                    self.assertEqual((code["text"], [x["code"] for x in code.get("coding", [])]), ("No known allergies", want))
+                    self.assertNotIn("Zinnwaldite", json.dumps(bundle) + readme)
         finally:
             profiles.delete_profile(self.db, pid)
 
@@ -631,6 +757,37 @@ class FhirExport(unittest.TestCase):
         with self.assertRaises(ValueError):
             fhir_export.parts_of("labs,nonsense")
 
+    def test_everything_left_out_is_named_with_how_many(self):
+        """Someone may delete the profile after this export, so README.txt and the page name all of what stays behind: what
+        people wrote (export.PARTS) but what a bundle holds, with counts; another's Only me questions aren't counted."""
+        pid = profiles.create_profile(self.db, "Left behind (fictional)")
+        sealed = crypto.enc("{}")
+        want = {"med_doses": ("logged doses", 3), "med_reminders": ("dose schedules", 2), "followups": ("follow-ups", 1),
+                "visit_prep_items": ("visit questions and notes", 2)}
+        with dbm.transaction(self.db):
+            for table, (_, n) in want.items():
+                for _ in range(n):
+                    self.db.execute(f"INSERT INTO {table}(profile_id, body, created_name, created{', position' if table == 'visit_prep_items' else ''}) "
+                                    f"VALUES(?, ?, 'robin', 1{', 0' if table == 'visit_prep_items' else ''})", (pid, sealed))
+            self.db.execute("INSERT INTO visit_prep_items(profile_id, private_to, position, body, created_name, created) VALUES(?, ?, 0, ?, 'lee', 1)",
+                            (pid, self.uids["lee"], sealed))
+            for i, state in enumerate(("linked", "unlinked")):   # (an unlinked one is a link someone took away)
+                self.db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, 'd', ?, ?, ?, 1)",
+                                (pid, str(i), sealed, state))
+        readme = self.bundle(self.export(pid=pid))[2]
+        self.assertRegex(readme, r"(?m)^  documents' links to records: 1$")
+        for label, n in want.values():
+            self.assertRegex(readme, rf"(?m)^  {label}[^:\n]*: {n}\b")
+        self.assertRegex(self.bundle(self.export(parts={"labs"}))[2], r"(?m)^  workouts: \d+$", "whatever is ticked")
+        with open(os.path.join(ROOT, "www", "sharing.html"), encoding="utf-8") as f:
+            page = " ".join(re.search(r'id="exportNotMapped">(.*?)</p>', f.read(), re.S).group(1).split())
+        with open(os.path.join(ROOT, "docs", "fhir-export.md"), encoding="utf-8") as f:
+            doc = " ".join(f.read().replace("**", "").split())
+        self.assertEqual(set(export.PARTS) - set(fhir_export.LEFT_PARTS), {"medEntries", "familyEntries"}, "a new part: mapped, or named here")
+        for left in fhir_export.NOT_MAPPED:
+            for text in (page, doc, " ".join(readme.split())):
+                self.assertIn(left.split(" (")[0], text)
+
     def test_the_page_offers_the_same_parts(self):
         with open(os.path.join(ROOT, "www", "sharing.html"), encoding="utf-8") as f:
             page = f.read()
@@ -667,6 +824,61 @@ class FhirExport(unittest.TestCase):
         self.assertEqual(self.login("robin").get("/api/profiles/1/export?format=fhir&cycle=1").status_code, 200)
         r = lee.get("/api/profiles/1/export")   # the Sanguity zip as before
         self.assertIn("data.json", zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+
+
+class MixedDigits(unittest.TestCase):
+    def test_amount_in_mixed_digits_is_refused_whole(self):   # #1866
+        from server import fhir_export
+        self.assertIsNone(fhir_export._amount("3\u0660 tablets"))
+        self.assertEqual(fhir_export._amount("30 tablets"), (30, "tablets"))
+
+
+class UnlistedCodes(unittest.TestCase):
+    """#1954: a result an import told apart by a LOINC code lab-aliases.json doesn't list ("Glucose (LOINC 2350-7)", a
+    urine glucose) goes out with its own series' code, never the list's code for its name (the blood glucose's,
+    2345-7): a report's text row ("Negative": no point of its own, its series found by its text result) and a
+    spreadsheet's series, whose code is in its key alone. Read back, each is in its own series again."""
+    RESULTS = [("Glucose", "2350-7", "Negative", None), ("Glucose", "2350-7", 100, "mg/dL"), ("Creatinine", "2161-8", 120, "mg/dL"),
+               ("Creatinine", "2160-0", 0.9, "mg/dL")]
+    BACK = {"Glucose (LOINC 2350-7)": ([100], ["Negative"]), "Creatinine (LOINC 2161-8)": ([120], []), "Creatinine": ([0.9], [])}
+
+    def imported(self, kind):
+        from server.importers import csv_labs, fhir
+        tmp = tempfile.mkdtemp(prefix="sanguity-1954-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        if kind == "csv":
+            with open(os.path.join(tmp, "l.csv"), "w", encoding="utf-8") as f:
+                f.write("Date,Test,Result,Units,LOINC\n" + "".join(f"2026-03-01,{n},{v},{u or ''},{c}\n" for n, c, v, u in self.RESULTS))
+            return csv_labs.parse({"l.csv": os.path.join(tmp, "l.csv")})["data"]
+        entries = []
+        for i, (name, code, value, unit) in enumerate(self.RESULTS):
+            o = {"resourceType": "Observation", "id": f"u{i}", "status": "final",
+                 "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+                 "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]}, "effectiveDateTime": "2026-03-01T08:00:00Z"}
+            o.update({"valueString": value} if isinstance(value, str) else {"valueQuantity": {"value": value, "unit": unit}})
+            entries.append({"resource": o})
+        entries.append({"resource": {"resourceType": "DiagnosticReport", "id": "r1", "status": "final", "code": {"text": "Panel"},
+                                     "effectiveDateTime": "2026-03-01T08:00:00Z", "result": [{"reference": f"Observation/u{i}"} for i in range(4)]}})
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        return fhir.parse({"b.json": os.path.join(tmp, "b.json")})["data"]
+
+    def test_a_result_goes_out_with_its_own_series_code(self):
+        from server.importers import fhir
+        for kind in ("fhir", "csv"):
+            with self.subTest(kind=kind):
+                res = list(fhir_export._labs(fhir_export.Bundle({"pid": 1, "created": 0}, None), json.loads(json.dumps(self.imported(kind))), set()))
+                sent = sorted((o["code"]["text"], str(o.get("valueString") or o["valueQuantity"]["value"]), [c["code"] for c in o["code"]["coding"]])
+                              for o in res if o["resourceType"] == "Observation")
+                self.assertEqual(sent, [("Creatinine", "0.9", ["2160-0"]), ("Creatinine", "120", ["2161-8"]), ("Glucose", "100", ["2350-7"]),
+                                        ("Glucose", "Negative", ["2350-7"])])
+                tmp = tempfile.mkdtemp(prefix="sanguity-1954-")
+                self.addCleanup(shutil.rmtree, tmp, True)
+                p = os.path.join(tmp, "export.json")
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in res]}, f)
+                back = fhir.parse({"export.json": p})["data"]["labs"]
+                self.assertEqual({s["name"]: (sorted(x[1] for x in s["pts"]), [t[1] for t in s["txt"]]) for s in back}, self.BACK)
 
 
 if __name__ == "__main__":

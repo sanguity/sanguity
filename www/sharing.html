@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/sharing.css">
 <link rel="stylesheet" href="css/summary.css">
 <script src="js/theme.js"></script>
 </head>
@@ -116,6 +117,27 @@
        sections, the server's (settings.js) -->
   <div id="sections"></div>
 
+  <!-- the profile's document tags (#1401, documents 3): doc-tags.js, server/routes_doccat.py -->
+  <section class="card" id="doctags" hidden>
+    <h2 id="doctagsHd" tabindex="-1">Document tags</h2>
+    <p class="hint">Tags group this profile's documents your own way, such as by insurance plan or dental office.</p>
+    <div id="doctagsBody"></div>
+    <span class="msg" id="doctagsMsg" role="status"></span>
+  </section>
+
+  <!-- the profile's document rules (#1402, documents 4): doc-rules.js, server/routes_docrules.py -->
+  <section class="card" id="docrules" hidden>
+    <h2 id="docrulesHd" tabindex="-1">Document rules</h2>
+    <p class="hint">When a document's text or file name has the words you choose, a rule adds tags and sets its Kind or From.</p>
+    <div class="about-words" hidden>
+      <p>Rules run on each document as it's added and again once its text is read, in this order: the first rule that sets a
+        Kind or From wins.</p>
+      <p>What someone set by hand is never changed by a rule.</p>
+    </div>
+    <div id="docrulesBody"></div>
+    <span class="msg" id="docrulesMsg" role="status"></span>
+  </section>
+
   <!-- People: who has access and as what (sharing.js) -->
   <section class="card" id="people" hidden>
     <h2>Who has access</h2>
@@ -137,14 +159,17 @@
     <h2>Calendar feed</h2>
     <p class="hint">This profile's appointments, reminders and dates to come, in your own calendar app.</p>
     <div class="about-words" hidden>
-      <p>Its upcoming appointments, its expected lab draws, its medication reminders, its follow-ups and the response
-        dates of its records requests.</p>
+      <p>Its upcoming appointments, its expected lab draws, its medication reminders and supplies running low, its follow-ups, the response
+        dates of its records requests and the next dates of its appeals of claims and disputes of bills.</p>
       <p>Nothing is sent unless you set up notifications to your own server: your calendar app fetches a private address every few hours. The feed is yours alone and
         shows only what you can already see here. An expected lab draw is a guess from the steady rhythm of a panel's past
         draws, never an order or a booking. Medication reminders are the ones set on a medication's details (the
-        Medications tab); each repeats at its times in the time zone it was set in. A follow-up with a date says only
+        Medications tab); each repeats at its times in the time zone it was set in. A supply running low is an all-day
+        event some days before a medication's count ends, for each one with Remind me on under its Supply: “Sanguity
+        refill”, or its name in a Full feed. A follow-up with a date says only
         “Sanguity follow-up” unless you set it to show its own words, and a records request's response date “Sanguity
-        records request” unless you set it to show who it went to, and your feed is set to Full: someone else's choice shows only in their own feed. The address stops working for good when
+        records request” unless you set it to show who it went to, and an appeal of a claim's or a dispute of a bill's next date “Sanguity appeal”
+        unless you set it to show its words, and your feed is set to Full: someone else's choice shows only in their own feed. The address stops working for good when
         you lose access to this profile, change your password, remove a passkey, sign out all other devices, sign in with a
         recovery code, or an admin resets your password or two-factor sign-in: make a new one then.</p>
     </div>
@@ -155,16 +180,21 @@
           <p class="hint">Calendars often sync to your phone maker's or email provider's cloud. Minimal keeps health details out of it.
             Neither ever includes results or diagnoses.</p></div>
         <div class="set-row-ctl"><fieldset class="cal-opts" aria-labelledby="calDetailsLbl">
-          <label class="check"><input type="radio" name="calDetails" value="minimal" checked> Minimal: “Appointment”, “Labs expected” or “Medication”, the time and a link back here</label>
-          <label class="check"><input type="radio" name="calDetails" value="full"> Full: the visit's title, where and with whom, which lab panels, the source it came from, and a medication's name and instructions</label>
+          <label class="check"><input type="radio" name="calDetails" value="minimal" checked> Minimal: “Appointment”, “Labs expected”, “Medication” or “Sanguity refill”, the time and a link back here</label>
+          <label class="check"><input type="radio" name="calDetails" value="full"> Full: the visit's title, where and with whom, which lab panels, the source it came from, and a medication's name, its instructions and the day its supply count ends</label>
         </fieldset></div>
       </div>
       <div class="set-row">
         <div class="set-row-lbl"><p class="set-row-name">Lab draws and reminders</p></div>
         <div class="set-row-ctl"><div class="cal-opts">
           <label class="check switch"><input type="checkbox" role="switch" id="calLabs" checked> Also show expected lab draws (tentative, all-day, “expected, not scheduled”)</label>
-          <label class="check switch"><input type="checkbox" role="switch" id="calMeds" checked> Also show medication reminders (repeating, at the times set on each medication)</label>
+          <label class="check switch"><input type="checkbox" role="switch" id="calMeds" checked> Also show medication reminders (repeating, at the times set on each medication) and supply running low, for medications with Remind me on under Supply</label>
         </div></div>
+      </div>
+      <!-- (#1339, sharing-port 5) only while a sharing port is on (calendar-feed.js): ticked to start with -->
+      <div class="set-row" id="calNetRow" hidden>
+        <div class="set-row-lbl"><p class="set-row-name">From the internet</p><p class="hint" id="calNetHint"></p></div>
+        <div class="set-row-ctl"><label class="check switch"><input type="checkbox" role="switch" id="calNet" checked aria-describedby="calNetHint"> Can be fetched from the internet</label></div>
       </div>
       <div class="row"><button class="btn primary" id="calCreate" type="button">Create my calendar feed</button></div>
     </div>
@@ -178,8 +208,13 @@
         <div class="set-row-lbl"><p class="set-row-name">Lab draws and reminders</p></div>
         <div class="set-row-ctl"><div class="cal-opts">
           <label class="check switch"><input type="checkbox" role="switch" id="calLabsNow"> Expected lab draws</label>
-          <label class="check switch"><input type="checkbox" role="switch" id="calMedsNow"> Medication reminders</label>
+          <label class="check switch"><input type="checkbox" role="switch" id="calMedsNow"> Medication reminders and supply running low</label>
         </div></div>
+      </div>
+      <!-- (#1339, sharing-port 5) a feed's mark, changed with a new address (calendar-feed.js); while a sharing port is on, or the feed is marked -->
+      <div class="set-row" id="calNetNowRow" hidden>
+        <div class="set-row-lbl"><p class="set-row-name">From the internet</p><p class="hint" id="calNetNowHint"></p></div>
+        <div class="set-row-ctl"><label class="check switch"><input type="checkbox" role="switch" id="calNetNow" aria-describedby="calNetNowHint"> Can be fetched from the internet</label></div>
       </div>
       <div class="set-row">
         <div class="set-row-lbl"><p class="set-row-name">The feed's address</p>
@@ -216,8 +251,8 @@
     <h2>Make a visit summary</h2>
     <p class="hint">One or two pages to print or bring to an appointment, made from the records you see here.</p>
     <div class="about-words" hidden>
-      <p>It can hold results out of range since the last visit, trends of your key labs, current medications, upcoming
-        appointments and your own questions. It's made each time you ask, and isn't kept. Anyone the profile is shared
+      <p>It can hold your allergies and conditions, results out of range since the last visit, trends of your key
+        labs, current medications, upcoming appointments and your questions and notes for the visit. It's made each time you ask, and isn't kept. Anyone the profile is shared
         with can make one.</p>
     </div>
     <span class="msg" id="loadMsg" role="status"></span>
@@ -226,7 +261,8 @@
   <!-- the options and their preview (#288): two panes where they're 860 px or wider (#1275), the preview
        drawn again as an option changes; one under the other narrower (summary.css) -->
   <div class="sum-panes">
-  <form id="build" hidden>
+  <!-- (#1668) a div, not a form: the visit prep's own forms are in it, and a form can't hold another; the download is its own form -->
+  <div id="build" hidden>
     <section class="card">
       <h2>Which visit</h2>
       <div class="form inline">
@@ -239,6 +275,8 @@
     <section class="card">
       <h2>What to include</h2>
       <div class="sum-sections" id="sumSections"></div>
+      <!-- (#1373) each condition the records list, to leave some out of this summary (summary.js drawConds) -->
+      <div id="sumConds" hidden></div>
       <h3 class="sub">Labs to trend</h3>
       <p class="hint" id="keyHint"></p>
       <ul class="sum-picked chips" id="picked"></ul>
@@ -249,25 +287,21 @@
       <datalist id="sumLabs"></datalist>
     </section>
 
-    <section class="card">
-      <h2>My questions <span class="tag set-unsaved">not saved</span></h2>
-      <p class="hint">One per line. Only you see them.</p>
-      <div class="about-words" hidden>
-        <p>Kept as your own draft for this profile once you save it, or download the PDF; no one else sees it.</p>
-      </div>
-      <textarea id="questions" rows="6" maxlength="4000" aria-label="My questions"
-        placeholder="What should I ask about at this visit?"></textarea>
-      <span class="msg" id="qMsg" role="status"></span>
+    <!-- (#1668, visit-prep 5) the chosen appointment's visit prep, or the general one (prep.js, drawn by summary.js) -->
+    <section class="card" id="sumPrep" aria-labelledby="sumPrepHd">
+      <h2 id="sumPrepHd" tabindex="-1">Questions and notes for this visit <span class="tag set-unsaved">not saved</span></h2>
+      <div class="about-words" hidden><p>The same questions and notes as in the appointment's details on the Overview. Each is shared with everyone who can see this profile, or only yours (Only me).</p></div>
+      <section class="prep" id="sumPrepBody"></section>
     </section>
 
-    <section class="card">
+    <form class="card" id="sumGo">
       <div class="row">
         <button class="btn primary" type="submit" id="download">Download PDF</button>
       </div>
       <span class="msg" id="buildMsg" role="status"></span>
       <p class="hint sum-notice" id="notice"></p>
-    </section>
-  </form>
+    </form>
+  </div>
 
   <section class="card sum-preview" id="preview" hidden aria-labelledby="prevHd">
     <div class="sum-pv-hd"><h2 id="prevHd">Preview</h2><span class="msg" id="prevMsg" role="status"></span></div>
@@ -294,7 +328,8 @@
     <div class="about-words" hidden>
       <p>Nothing goes on the card by itself. The records suggest allergies, medications, conditions, blood type, your
         care team, insurance and key documents, and you add what you want, in your own words, with lines of your own
-        such as critical alerts. Each section can go on the printed card, the lock screen, or both.</p>
+        such as critical alerts, and sections of your own under a heading you choose. Each section can go on the
+        printed card, the lock screen, or both.</p>
       <p>It's a file you keep: no one can open it from Sanguity without signing in, and no share link carries it. The QR
         code, if you add one, holds the card's text itself, never a link. Save the card again when something changes.</p>
       <p>It says only what you put on it; it isn't medical advice.</p>
@@ -309,10 +344,12 @@
     <p class="hint">One zip of everything in this profile. Keep it as private as the records themselves.</p>
     <div class="about-words" hidden>
       <p>It holds this profile's records as they were imported, the corrections made to them, the journal with its
-        photos, the medication log and reminders, documents and settings: to keep a copy of your own, or to move the
+        photos, the medication log and reminders, visit prep (the shared questions and notes, and your own Only me ones),
+        documents and settings: to keep a copy of your own, or to move the
         profile to another server. The activity log is in it only when an owner exports.</p>
       <p>Uploaded on another Sanguity's import page, the records come back with their corrections (which can still be
-        undone there), the journal and its photos, the medication log and reminders. Loaded by an admin with the
+        undone there), the journal and its photos, the medication log and reminders. Visit prep comes back too: shared
+        items shared, and your own Only me items only for you, when you upload it. Loaded by an admin with the
         command line (the README in the zip says how), the settings, watch data and earlier uploads come back too.
         Neither brings back the activity log, who the profile is shared with, share links, calendar feeds, connected
         sources and their sign-ins, the watch receiver's key, or which import each record came from: they arrive as
@@ -324,7 +361,9 @@
     <!-- the format, and with FHIR what goes in it (#205, sharing.js), as setting rows (#286); the part names are
          fhir_export.PARTS' keys -->
     <div class="set-row">
-      <div class="set-row-lbl"><p class="set-row-name" id="exportFormatLbl">Format</p></div>
+      <div class="set-row-lbl"><p class="set-row-name" id="exportFormatLbl">Format</p>
+        <p class="hint" id="exportNotByUpload">Settings (milestones and the like, and the emergency card), watch and phone data
+          and home readings come back only with the command in the zip's README.txt, not by an upload.</p></div>
       <div class="set-row-ctl"><fieldset class="exp-opts" id="exportFormat" aria-labelledby="exportFormatLbl">
         <label class="check"><input type="radio" name="exportFormat" value="sanguity" checked> Sanguity's own: everything,
           to keep or to load into another Sanguity</label>
@@ -334,8 +373,11 @@
     </div>
     <div class="set-row" id="exportParts" hidden>
       <div class="set-row-lbl"><p class="set-row-name" id="exportPartsLbl">What to include</p>
-        <p class="hint" id="exportNotMapped">Not in a FHIR bundle, which has no place for them: the journal, settings,
-          workouts, out-of-pocket payments and the activity log. What you untick stays out too.</p></div>
+        <p class="hint" id="exportNotMapped">Not in the FHIR bundle: the journal, settings,
+          workouts, out-of-pocket payments, logged doses, dose schedules, medications' supply settings, visit questions and
+          notes, follow-ups, records requests, appeals of claims and disputes of bills, bills and plan years typed in,
+          insurance plans and cards, documents' tags, notes, links and rules, the activity log and the original uploads. The
+          zip's README.txt says how many of most. What you untick stays out too. To keep everything, choose Sanguity's own.</p></div>
       <div class="set-row-ctl"><fieldset class="exp-opts" aria-labelledby="exportPartsLbl">
         <div class="exp-parts">
           <label class="check"><input type="checkbox" name="exportPart" value="labs" checked> Lab results, and vitals taken at visits</label>
@@ -371,35 +413,39 @@
   <datalist id="labNames"></datalist>
   <datalist id="labShown"></datalist>
 </main>
-<script src="js/moved.js"></script>
-<script src="js/util.js"></script>
-<script src="js/pwa.js"></script>
-<script src="js/offline-page.js"></script>
-<script src="js/groups.js"></script>
-<script src="js/nav.js"></script>
-<script src="js/palette.js"></script>
-<script src="js/drop.js"></script>
-<script src="js/dates.js"></script>
-<script src="js/person.js"></script>
-<script src="js/targets.js"></script>
-<script src="js/lab-matches.js"></script>
-<script src="js/cardcrop.js"></script>
-<script src="js/insurance.js"></script>
-<script src="js/ins-desk.js"></script>
-<script src="js/ranges.js"></script>
-<script src="js/units.js"></script>
-<script src="js/presets.js"></script>
-<script src="js/about.js"></script>
-<script src="js/profile-card.js"></script>
-<script src="js/chartkit.js"></script>
-<script src="js/qr.js"></script>
-<script src="js/share-links.js"></script>
-<script src="js/activity.js"></script>
-<script src="js/summary.js"></script>
-<script src="js/emergency.js"></script>
-<script src="js/calendar-feed.js"></script>
-<script src="js/sidebar.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/sharing.js"></script>
+<script src="js/moved.js" defer></script>
+<script src="js/util.js" defer></script>
+<script src="js/pwa.js" defer></script>
+<script src="js/util-app.js" defer></script>
+<script src="js/offline-page.js" defer></script>
+<script src="js/groups.js" defer></script>
+<script src="js/nav.js" defer></script>
+<script src="js/palette.js" defer></script>
+<script src="js/drop.js" defer></script>
+<script src="js/dates.js" defer></script>
+<script src="js/person.js" defer></script>
+<script src="js/targets.js" defer></script>
+<script src="js/lab-matches.js" defer></script>
+<script src="js/cardcrop.js" defer></script>
+<script src="js/insurance.js" defer></script>
+<script src="js/doc-tags.js" defer></script>
+<script src="js/doc-rules.js" defer></script>
+<script src="js/ins-desk.js" defer></script>
+<script src="js/ranges.js" defer></script>
+<script src="js/units.js" defer></script>
+<script src="js/presets.js" defer></script>
+<script src="js/about.js" defer></script>
+<script src="js/profile-card.js" defer></script>
+<script src="js/chartkit.js" defer></script>
+<script src="js/qr.js" defer></script>
+<script src="js/share-links.js" defer></script>
+<script src="js/activity.js" defer></script>
+<script src="js/prep.js" defer></script>
+<script src="js/summary.js" defer></script>
+<script src="js/emergency.js" defer></script>
+<script src="js/calendar-feed.js" defer></script>
+<script src="js/sidebar.js" defer></script>
+<script src="js/settings.js" defer></script>
+<script src="js/sharing.js" defer></script>
 </body>
 </html>

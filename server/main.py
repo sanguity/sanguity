@@ -3,16 +3,18 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import ipaddress, json, logging, os, secrets, string, sys, threading, time, urllib.parse
+import contextlib, ipaddress, json, logging, os, re, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
+from starlette.requests import ClientDisconnect
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, config, crypto, db as dbm, demo, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -29,8 +31,14 @@ if not audit.handlers:
 
 class QuietTracebacks(logging.Filter):
     """Logs a record's exception with quiet_traceback instead of the full one (ASVS 7.1.2): on the "sanguity" loggers
-    (failed imports, pulls and backups) and on uvicorn's error log (an error in a request)."""
+    (failed imports, pulls and backups) and on uvicorn's error log (an error in a request). Before that, an error is
+    noted in the diagnostic report's recent errors (#1118, diagnostic.ERRORS, memory only): its class, route template
+    or thread and server/ frames, never its message."""
     def filter(self, record):
+        try:
+            diagnostic.note_error(record)
+        except Exception:   # weakened: by design (#1118): a filter that raises loses the log line it was handling; the error is only not noted
+            pass
         if record.exc_info and record.exc_info[1] is not None:
             record.exc_text, record.exc_info = quiet_traceback(record.exc_info[1]), None
         return True
@@ -39,8 +47,11 @@ class QuietTracebacks(logging.Filter):
 if not log.handlers:   # in place of Python's last-resort handler: the same stderr and plain format, quieter
     _h = logging.StreamHandler()
     _h.setFormatter(logging.Formatter("%(message)s"))
-    _h.addFilter(QuietTracebacks())
     log.addHandler(_h)
+# (#1118) on every handler "sanguity" has, one set up before this too: each quiet, and each error noted in the ring
+for _h in log.handlers:
+    if not any(isinstance(f, QuietTracebacks) for f in _h.filters):
+        _h.addFilter(QuietTracebacks())
 logging.getLogger("uvicorn.error").addFilter(QuietTracebacks())
 # (#1159) the app's own log at Info, Debug or Trace (LOG_LEVEL, Logging's, applied after a restart). Debug adds each request's method,
 # route (its pattern, /api/profiles/{pid}/labs, never the path itself, which can name a lab) and status; Trace also the
@@ -92,14 +103,38 @@ def say_settings():
               "used instead.", flush=True)
 
 
+def background_workers() -> list:
+    """The worker modules the app runs (each with start() and stop()), in start order; stopped in reverse."""
+    if config.DEMO:   # (#1176) in demo mode only jobs, OCR and the nightly reset: nothing there contacts anyone
+        return [jobs, ocr, demo_reset]
+    from .directory import update as directory_update
+    return [jobs,
+            sync,   # connected sources' scheduled pulls (#91)
+            backup_jobs,   # Back up now, scheduled backups and checks (#200)
+            updater,   # (#1598) the one-click update's watcher: the backup before it, its timeouts, finishing it
+            offsite_jobs,   # off-site copies: sent, listed, pruned and checked (#156)
+            notify,   # notifications to the install's own server, once one is set and someone turns them on (#1130)
+            directory_update,   # the provider directory's lists, when an admin asks and weekly if turned on (#992)
+            ocr]   # scanned documents' text, for finding them (#1129)
+
+
 @asynccontextmanager
 async def lifespan(app):
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
+    if config.DEMO:
+        # (#1176) first, before the data folder is touched: no proxy trusting everyone (the limits count addresses),
+        # and nginx mustn't serve pages around the policy; (#1339) and no sharing port
+        demo.check_proxies(restart_settings.value("FORWARDED_ALLOW_IPS"), os.environ.get("FORWARDED_ALLOW_IPS", ""))
+        demo.check_serving(SERVES_PAGES)
+        demo.check_sharing(restart_settings.value("SHARING_PORT"), os.environ.get("SHARING_PORT", ""))   # (#1339)
     with backup.app_running_lock():   # held while the app runs, so a restore can tell and refuse
+        backup.refuse_unfinished()   # a restore stopped part-way: before a database is made where today's was moved aside
         dbm.init()
         db = dbm.connect()
         try:
+            if config.DEMO:
+                demo.check_install(db)   # (#1176) before anything else: demo mode only on an install that holds nothing but the demo
             prof.check_folders(db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
@@ -116,7 +151,6 @@ async def lifespan(app):
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "
                       "are now, so a change at the source updates them in place.", flush=True)
             records.merge_copies(db)   # the copies #1022's bug made, which the keying left sharing one key (#1068)
-            records.backfill_edges(db)   # (#812) once: a one-sided range's edge for results imported before #780
             if (rekeyed := medications.rekey_old(db)):   # (#1191) medication marks kept by a key from before
                 print(f"Keyed the medication reminders, doses and changes of {rekeyed} profile(s) as their medications are "
                       "grouped now (Vitamin B12 apart from B6, a combination apart from its first drug).", flush=True)
@@ -133,6 +167,9 @@ async def lifespan(app):
                 # what one loaded before #918 kept (#948)
                 print(f"Removed {gone} folder(s) and file(s) of exports loaded with server.manage import that are no longer "
                       "kept: what no import is loaded from any more, and their activity logs and cycle records.", flush=True)
+            # (#812) once: a one-sided range's edge for results imported before #780; after migrate_files, which loads a
+            # data.json from before schema version 10 into the tables, so its results get theirs too (#1736)
+            records.backfill_edges(db)
             if (moved := settings.migrate_files(db, prof.profile_dir)):
                 print(f"Moved the settings.json of {moved} profile(s) into the database; settings are changed in the app now "
                       "(Settings, and each profile's page), and each file was deleted.", flush=True)
@@ -143,6 +180,8 @@ async def lifespan(app):
                       "or a connection, so they stay on (Settings → Install → Connected sources).", flush=True)
             if (kept := settings.keep_record_names(db)):   # (#1333) once: a default lab name a profile took off stays off
                 print(settings.kept_record_names_said(kept), flush=True)
+            if (moved := doccat.move_keydocs(db)):   # (#1401) once: the Key documents' marks are the catalogue's since DOC-2
+                print(f"Moved the key document marks of the profiles into the documents' catalogue ({moved}).", flush=True)
             pid = prof.bootstrap(db)
             from . import cycle_tracking   # cycle tracking turned off, its deletion done: its setting goes (#935)
             cycle_tracking.restored(db)   # (#964) cycle records a restore a stop cut short brought back and doesn't keep, and
@@ -173,14 +212,22 @@ async def lifespan(app):
                       "body temperature and other reproductive records where cycle tracking is off.", flush=True)
             if (stopped := jobs.recover(db)):
                 print(f"Marked {stopped} import(s) the last stop interrupted as failed; nothing of them was saved.", flush=True)
+            try:
+                if (waited := jobs.sweep_waiting(db)):
+                    print(f"Discarded {waited} payments file import(s) left waiting {jobs.WAIT_DAYS} days, with their files.", flush=True)
+            except Exception:   # weakened: a failed sweep is logged and start-up carries on; the next start tries again
+                log.exception("discarding payments file imports left waiting")
             from . import journal_photos   # photos sent for a journal entry never saved, a day on (#591)
             journal_photos.sweep_all(db)
             from . import insurance   # a card's photo no plan names (#1137): a stop between writing it and saving its row
             insurance.sweep_all(db)
             backup_jobs.recover(db)   # backups and checks a stop interrupted (#200)
+            updater.at_start(db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
+            offsite_jobs.recover(db)   # off-site runs a stop interrupted, and the older keys copies need (#156)
             ocr.recover(db)   # a document whose reading a stop interrupted twice: not read again (#1129)
             with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
                 accounts.end_lost_access(db)
+            demo.on_start(db)   # (#1176) in demo mode, the built-ins and the demo profile (no setup code is made: accounts exist)
             _setup_code(db)
             if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
                 from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
@@ -188,22 +235,14 @@ async def lifespan(app):
             restart_settings.log_start(db)   # (#1121) a start that fell back to the settings before, in the install log
         finally:
             db.close()
-        jobs.start()
-        sync.start()   # connected sources' scheduled pulls (#91)
-        backup_jobs.start()   # Back up now, scheduled backups and checks (#200)
-        notify.start()   # notifications to the install's own server, once one is set and someone turns them on (#1130)
-        from .directory import update as directory_update
-        directory_update.start()   # the provider directory's lists, when an admin asks and weekly if turned on (#992)
-        ocr.start()   # scanned documents' text, for finding them (#1129)
+        workers = background_workers()
+        for w in workers:
+            w.start()
         try:
             yield
         finally:
-            ocr.stop()
-            directory_update.stop()
-            notify.stop()
-            backup_jobs.stop()
-            sync.stop()
-            jobs.stop()
+            for w in reversed(workers):
+                w.stop()
 
 
 app = FastAPI(title="Sanguity", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -264,9 +303,14 @@ def _foreign_host(request, origins=None):
     server's is refused: the name in Host (the browser sets it) and in each X-Forwarded-Host (a page can add one).
     This server's: the public addresses' names, localhost, a name without a dot and the network-only names
     (LOCAL_NAMES). An IP address always passes, at any port, so opening it by address keeps working. With none set,
-    any name passes, as before. Returns the refused name, or None. origins: another list than the one in force."""
-    origins = config.setting("PUBLIC_ORIGINS") if origins is None else origins
-    if not origins:
+    any name passes, as before; but (#1748) none in force because their saved row doesn't read back (and none were read
+    before it), only those names other than the public addresses' pass. Returns the refused name, or None. origins:
+    another list than the one in force."""
+    unread = False
+    if origins is None:   # (#1748's review) the addresses and whether they're unread from one read of the saved settings
+        have, unread = settings.origins_snapshot()
+        origins = config.lookup("PUBLIC_ORIGINS", have)[1]
+    if not origins and not unread:
         return None
     own = {(urllib.parse.urlsplit(o).hostname or "").rstrip(".") for o in origins}
     for value in [request.headers.get("host", "")] + request.headers.get("x-forwarded-host", "").split(","):
@@ -276,15 +320,39 @@ def _foreign_host(request, origins=None):
     return None
 
 
+HOST_REFUSED = "This address isn't one of this server's."
+
+
+def host_refused(request, origins=None, audit=True):
+    """(#1064) The answer to a request sent to a name that is none of this server's (_foreign_host; origins: another
+    list than the one in force), or None to let it through; with audit, the name and path in the security log.
+    (#1339) The sharing listener's Only asks without audit: from the internet any Host comes, and there's no session
+    there to gain."""
+    if not (name := _foreign_host(request, origins)):
+        return None
+    if audit:
+        _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
+    # (#1592) its public address not named: the refused name may be anyone's page
+    return JSONResponse({"detail": HOST_REFUSED}, status_code=400)
+
+
+def sharing_origins():
+    """(#1339) What stands in for the public addresses on the sharing listener: its own address, [""] while none is set
+    (still a list, so every name with a dot but a local one is refused; an empty one would let any name through)."""
+    return [restart_settings.value("SHARING_ADDRESS")]
+
+
 def _audit(event, request=None, user=None, warn=True, **fields):
     """Log a security event. user: an account row (or {"id", "username"}), or None."""
     line = {"at": dbm.now(), "event": event}
-    if request is not None:
+    if request is not None and not config.DEMO:   # (#1176) nothing kept about a demo's visitors
         line["ip"] = _client_ip(request)
     if user is not None:
         line["user"], line["uid"] = user["username"], user["id"]
     line.update(fields)
     audit.log(logging.WARNING if warn else logging.INFO, "security %s", json.dumps(line, separators=(",", ":")))
+    if config.DEMO:
+        return   # (#1176) no admin reads it, and it would be a visitor's trace written past the read-only wall
     if event == "login.fail":   # also kept, so admins see bursts (alerts.py)
         alerts.record(line.get("ip"), line.get("uid"), fields.get("step"))
     elif event == "reauth.fail" and fields.get("step") != "passkey":   # a signed-in session's wrong password or code (#931)
@@ -318,12 +386,89 @@ async def too_large(request: Request, exc: OverflowError):
     return JSONResponse({"detail": "Not found."}, status_code=404)
 
 
+@app.exception_handler(sqlite3.OperationalError)
+async def read_only_database(request: Request, exc: sqlite3.OperationalError):
+    """(#1176) The demo's second wall: its connections are query_only (get_db), so a write the route table let through
+    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. A full disk, one that can't be
+    read or written, and a wait for another save that took too long are said in words, the first two logged by SQLite's
+    name for them (which quotes nothing). Anything else is a bug."""
+    code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xff   # (the primary code of an extended one)
+    if code in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
+        log.error("the database couldn't be written or read: %s", exc.sqlite_errorname)
+        return JSONResponse({"detail": "The server's disk is full, so nothing can be saved. Free some space on it, then try again."
+                             if code == sqlite3.SQLITE_FULL else
+                             "The server couldn't read or write its disk: it may be full, or failing. Nothing was saved. Free some "
+                             "space on it or check it, then try again."}, status_code=507)
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return JSONResponse({"detail": "Something else is being saved. Try again in a moment."}, status_code=503,
+                            headers={"Retry-After": "5"})
+    if not (config.DEMO and "attempt to write a readonly database" in str(exc)):
+        raise exc
+    log.error("demo: a write reached the database: %s %s", request.method,
+              getattr(request.scope.get("route"), "path", "(no route)"))
+    return route_policy.demo_answer(route_policy.READ_ONLY)
+
+
+@app.exception_handler(RequestValidationError)
+async def not_as_asked(request: Request, exc: RequestValidationError):
+    """FastAPI's own 422, saying which field and what it should be, without what was sent (its "input" and
+    "ctx" are left out). Text that can't be saved, a value's or a field's name, is unsavable_text's 400."""
+    errors = exc.errors()
+    if any(e["type"] == "string_unicode" or any(isinstance(x, str) and not sec.valid_utf8(x) for x in e["loc"]) for e in errors):
+        return JSONResponse({"detail": UNSAVABLE}, status_code=400)
+    return JSONResponse({"detail": [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in errors]}, status_code=422)
+
+
+UNSAVABLE = "The text has a character that can't be saved."
+
+
 @app.exception_handler(UnicodeEncodeError)
 async def unsavable_text(request: Request, exc: UnicodeEncodeError):
     """(#1561) Text with a lone surrogate (from JSON "\\ud800") can't be stored as UTF-8: 400, not 500."""
     if "surrogates not allowed" not in str(exc):
         raise exc
-    return JSONResponse({"detail": "The text has a character that can't be saved."}, status_code=400)
+    return JSONResponse({"detail": UNSAVABLE}, status_code=400)
+
+
+async def _body_refused(request: Request) -> Optional[Response]:
+    """The refusal of a request whose JSON body nests too deeply (nesting.py), or None. Asked before anything parses the
+    body, by the route it goes to: every address with the API's usual small body (https_guard.RULES), and any other
+    whose route reads JSON, which may send no more there and is read no further. An upload's, a photo's or a language
+    file's is never read here, and a share link's view reads its own."""
+    usual = https_guard.rule(request.scope["path"])[1] == https_guard.WHOLE   # (the path its route is found by)
+    if not usual and not route_policy.reads_json(request.scope):
+        return None
+    try:
+        if not usual:
+            sent = bytearray()
+            async for chunk in request.stream():
+                sent += chunk
+                if len(sent) > https_guard.WHOLE:
+                    return JSONResponse({"detail": "That's more than this address takes."}, status_code=413)
+            request._body = bytes(sent)   # (as body() keeps it)
+        body = await request.body()   # (kept by the request, so its route reads the same bytes)
+    except ClientDisconnect:   # its client went before it all came: no one to answer, and no error
+        return JSONResponse({"detail": "The request's body didn't all arrive."}, status_code=400)
+    if nesting.too_deep(body):
+        return JSONResponse({"detail": "That request is nested too deeply to be read."}, status_code=400)
+    return None
+
+
+def _policy(request: Request, mode: str) -> Optional[Response]:
+    """(#1176) The refusal for this request in this mode (route_policy), or None to let it through. An API request gets
+    its route's verdict (no route matched: HIDDEN), kept in the scope as "sanguity.verdict" for what runs after; any
+    other path is served only if the mode serves it. An unknown mode refuses everything. (#1339) In sharing mode this
+    app serves no page (the sharing listener serves pages("sharing") itself), and every refusal is
+    route_policy.not_found's bare 404."""
+    path = request.url.path
+    known = route_policy.MODES.get(mode)
+    if path.startswith("/api/"):
+        v = route_policy.verdict(mode, request.method, (route_policy.route_of(request.scope) or (None, None))[1])
+        request.scope["sanguity.verdict"] = v
+        return known.answer(v) if known else route_policy.not_found(mode)
+    if mode != route_policy.SHARING_MODE and route_policy.served(mode, path):
+        return None
+    return route_policy.not_found(mode)
 
 
 @app.middleware("http")
@@ -331,38 +476,84 @@ async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
     without a CORS preflight, which this app never grants) and, when the browser says where they came from, come
     from this site. Session cookies are SameSite=Strict too. Before that, every request: sent to one of this server's
-    names (_foreign_host, #1064); the security log gets the name and path, nothing else the request carried."""
-    if (name := _foreign_host(request)):
-        _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
-        # (#1592) its public address not named: the refused name may be anyone's page
-        return JSONResponse({"detail": "This address isn't one of this server's."}, status_code=400)
-    if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+    names (_foreign_host, #1064; on the sharing listener (#1339) its own address in place of the public ones, for the
+    cross-site check too: sharing_origins); the security log gets the name and path, nothing else the request
+    carried. On the sharing listener (#1339) only route_policy.SHARING answers, everything else is the share link's
+    bare 404, logged nowhere. In demo mode (#1176) every /api/ request is counted per address and a render waits for
+    one of two slots (demo_limits); past the count the answer is busy."""
+    mode = route_policy.mode_of(request.scope)
+    # (#1339) on the sharing listener its own address stands in for the public ones, here and in the cross-site check
+    own = sharing_origins() if mode == route_policy.SHARING_MODE else None
+    if (refused := host_refused(request, own)) is not None:
+        return refused
+    # (#1176) a mode other than the normal app's (the public demo): what its table doesn't allow is refused here, before
+    # the cross-site check, and the refusal gets the API's headers below
+    refused = _policy(request, mode) if mode is not None else None
+    preview = False
+    if mode == "demo" and request.url.path.startswith("/api/"):   # (#1176) the per-address limit, read from demo_limits at each request
+        preview = request.scope.get("sanguity.verdict") is route_policy.PREVIEW
+        if wait := demo_limits.LIMITS.admit(_client_ip(request), preview):
+            refused = demo_limits.busy(wait)   # replaces a policy refusal: the address is over its count either way
+    if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
-        if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request)):
-            _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
+        if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request, own)):
+            if mode != route_policy.SHARING_MODE:   # (#1339) as Only's host refusal: from the internet any request
+                # comes, and there's no session there to protect
+                _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
+    if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        refused = await _body_refused(request)
+    # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
+    # that starts once the freeze is on is refused as the freeze refuses it. In mode "updating" only UPDATING's ALLOW
+    # get here, and on the sharing listener its mark wins: both let through.
+    counted = False
+    if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        if updater.admit(exempt=mode in (route_policy.UPDATING_MODE, route_policy.SHARING_MODE)):
+            counted = True
+        else:
+            refused = route_policy.updating_answer(route_policy.READ_ONLY)
     began = time.monotonic()
-    if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
-        token = request.cookies.get(config.session_cookie(_secure(request))[0])
-        resp = await once.handle(request, call_next, token)
-    else:
-        resp = await call_next(request)
+    try:
+        if refused is not None:
+            resp = refused
+        else:
+            try:
+                async with demo_limits.LIMITS.rendering() if preview else contextlib.nullcontext():
+                    if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
+                        # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
+                        token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
+                        resp = await once.handle(request, call_next, token, _let_in_by, _still_let_in)
+                    else:
+                        resp = await call_next(request)
+            except demo_limits.Busy:
+                resp = demo_limits.full()
+    except Exception as e:   # (#1118) the route's template rides on the exception to the log filter (uvicorn logs it later)
+        if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
+            e.sanguity_route = f"{request.method} {template}"
+        raise
+    finally:
+        if counted:   # (#1598) every write admitted is released, a route that raised too: a leaked count would hold every freeze
+            updater.release()
     if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value; at
         # Trace the query's field names, escaped (#1578: a line break in one can't start a line of its own)
         route = getattr(request.scope.get("route"), "path", None) or "(no route)"
         fields = sorted(request.query_params.keys())[:20] if log.isEnabledFor(TRACE) else None
         log.debug("request %s %s %d %dms%s", request.method, route, resp.status_code, (time.monotonic() - began) * 1000,
                   f" fields={','.join(f[:40].encode('unicode_escape').decode('ascii') for f in fields)}" if fields else "")
-    if request.url.path.startswith("/api/"):
-        # a calendar feed (routes_calendar.py) may be kept by the calendar app itself, never by a shared cache
-        if not resp.headers.get("Cache-Control", "").startswith("private"):
-            resp.headers["Cache-Control"] = "no-store"
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-        resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Referrer-Policy"] = "no-referrer"
-        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
-        # an API answer opened directly is downloaded, never rendered (documents say inline themselves)
-        resp.headers.setdefault("Content-Disposition", 'attachment; filename="api.json"')
+    return api_headers(resp) if request.url.path.startswith("/api/") else resp
+
+
+def api_headers(resp):
+    """Every /api/ answer's headers (guard's, and the sharing listener's own refusals, #1339), set on resp: returns it."""
+    # a calendar feed (routes_calendar.py) may be kept by the calendar app itself, never by a shared cache
+    if not resp.headers.get("Cache-Control", "").startswith("private"):
+        resp.headers["Cache-Control"] = "no-store"
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    # an API answer opened directly is downloaded, never rendered (documents say inline themselves)
+    resp.headers.setdefault("Content-Disposition", 'attachment; filename="api.json"')
     return resp
 
 
@@ -373,8 +564,10 @@ app.add_middleware(UrlBase)
 
 # ---------------------------------------------------------------- dependencies
 
-def get_db():
-    db = dbm.connect()
+def get_db(request: Request):
+    db = request.scope["sanguity.db"] = dbm.connect()   # (_let_in_by reads what its access checks allowed)
+    if config.DEMO:   # (#1176) the second wall: nothing a demo request does is saved (read_only_database answers)
+        db.execute("PRAGMA query_only=ON")
     try:
         yield db
     finally:
@@ -435,6 +628,10 @@ BACKGROUND = "x-sanguity-background"   # (#1063) a request the page makes on its
 
 
 def _session(request, db):
+    if route_policy.mode_of(request.scope) == route_policy.SHARING_MODE:   # (#1339) no sign-in on the sharing listener
+        return None
+    if config.DEMO:
+        return demo.visitor_session(db)   # (#1176) every request is the built-in viewer; no cookie is read and nothing written
     token = request.cookies.get(config.session_cookie(_secure(request))[0])
     if not token or len(token) > 200:
         return None
@@ -449,7 +646,7 @@ def _session(request, db):
         return None
     idle = config.setting("SESSION_IDLE_MINUTES") * 60
     # note use at most once a minute, or more often when the idle limit is short enough for that to matter; never for
-    # what the page asks on its own (#1063: a poll, a background refresh, marked BACKGROUND by util.js background()),
+    # what the page asks on its own (#1063: a poll, a background refresh, marked BACKGROUND by util-app.js background()),
     # so idle sign-out ends a sign-in left open on a page that polls
     if request.headers.get(BACKGROUND) != "1" and now - s["last_seen"] >= (min(60, idle // 4) if idle else 60):
         db.execute("UPDATE sessions SET last_seen=? WHERE id=?", (now, s["sid"]))
@@ -495,7 +692,15 @@ def admin(request: Request, s=Depends(user), db=Depends(get_db)):
     if accounts.admin_needs_second_factor(db, s):
         _audit("access.denied", request, s, need="admin second factor", path=request.url.path)
         raise HTTPException(403, "admin_two_factor_required")
+    note_admin(db, s)
     return s
+
+
+def note_admin(db, s):
+    """An admin's access, kept on the request's connection for _recheck_access (as _note_access keeps a role): the admin
+    check's, and a setting's change that only an admin may make (routes_settings._check)."""
+    if isinstance(db, dbm.Connection) and not db.in_transaction and "sid" in s.keys():
+        db.asked_admin, db.recheck = (s["id"], s["sid"]), _recheck_access
 
 
 def connected(s=Depends(user)):
@@ -529,7 +734,76 @@ def need(db, u, pid, at_least):
         raise HTTPException(404, "No such profile.")
     if RANK[r] < RANK[at_least]:
         raise HTTPException(403, f"This needs the {at_least} role on this profile.")
+    _note_access(db, u, pid, at_least)
     return r
+
+
+def _note_access(db, u, pid, at_least):
+    """What a request was let in by, kept on its connection: dbm.transaction asks it again right after taking the write
+    lock (_recheck_access), as access may have ended while the request waited for it. Asked inside a transaction, it
+    was just read under the lock: nothing to keep. The strongest role asked of a profile is the one kept."""
+    if not isinstance(db, dbm.Connection) or db.in_transaction or "sid" not in u.keys():
+        return
+    if db.asked is None:
+        db.asked = {}
+    k = (u["id"], u["sid"], pid)
+    if k not in db.asked or RANK[db.asked[k]] < RANK[at_least]:
+        db.asked[k] = at_least
+    db.recheck = _recheck_access
+
+
+def _recheck_access(db):
+    """Under the write lock (dbm.transaction): each session the request was let in by is still there and its account
+    enabled (else 401), the role on each profile still what was asked (else 404 or 403, need's words), an admin still
+    an enabled admin. Nothing is written when one has ended."""
+    if db.asked_admin:   # an admin's own words, whichever way the admin's access ended (as every admin check answers)
+        uid, sid = db.asked_admin
+        if not db.execute("SELECT 1 FROM users WHERE id=? AND is_admin=1 AND disabled=0 "
+                          "AND EXISTS (SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)", (uid, sid)).fetchone():
+            _audit("access.denied", None, db.execute("SELECT id, username FROM users WHERE id=?", (uid,)).fetchone(), need="admin")
+            raise HTTPException(403, "Only an admin can do that.")
+    seen = set()
+    for (uid, sid, pid), at_least in list((db.asked or {}).items()):
+        if (uid, sid) not in seen:
+            _session_still(db, uid, sid)
+            seen.add((uid, sid))
+        r = role_of(db, uid, pid)
+        if not r or RANK[r] < RANK[at_least]:
+            _audit("access.denied", None, db.execute("SELECT id, username FROM users WHERE id=?", (uid,)).fetchone(),
+                   profile=pid, need=at_least, role=r)
+        if not r:
+            raise HTTPException(404, "No such profile.")
+        if RANK[r] < RANK[at_least]:
+            raise HTTPException(403, f"This needs the {at_least} role on this profile.")
+
+
+def _let_in_by(request):
+    """What an answered request was let in by, for a create sent again (once.py): (the roles need() was asked, the admin
+    check's), or None when neither was asked."""
+    db = request.scope.get("sanguity.db")
+    return (dict(db.asked or {}), db.asked_admin) if db is not None and (db.asked or db.asked_admin) else None
+
+
+def _still_let_in(request, access):
+    """Whether a create's repeat may have the first's reply: signed in now, and with what the first was let in by."""
+    db = dbm.connect()
+    try:
+        s = any_user(request, db)
+        if access:
+            user(settled(s, db), db)
+            db.asked, db.asked_admin = access
+            _recheck_access(db)
+        return True
+    except HTTPException:
+        return False
+    finally:
+        db.close()
+
+
+def _session_still(db, uid, sid):
+    if not db.execute("SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id=? AND u.id=? AND u.disabled=0",
+                      (sid, uid)).fetchone():
+        raise HTTPException(401, "Not signed in.")
 
 
 def page_or_fetch(request: Request):
@@ -561,6 +835,8 @@ def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_
     caller (a password, a code or a passkey typed here); a time (a sign-in provider's auth_time, #1187), never later
     than now; or None, not known, so the fresh check asks again. once: _OneTimeTyped.digest, where the sign-in typed
     the account's one-time password at /api/login. device_hash: SHA-256 of sg_device for this browser (#1566)."""
+    if demo.builtin(db, uid):
+        raise HTTPException(401, "Wrong username or password.")   # (#1176) every way in ends here
     token, now = sec.new_token(), dbm.now()
     verified = now if checked_at is True else min(int(checked_at), now) if checked_at else None
     life = _lifetime(db, {**dict(db.execute("SELECT id, totp_secret FROM users WHERE id=?", (uid,)).fetchone()), "idp_mfa": int(idp_mfa)})
@@ -603,7 +879,14 @@ def setup_state(db=Depends(get_db)):
     needed = db.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None
     return {"needed": needed, "password_min": config.setting("PASSWORD_MIN_LENGTH"),
             "records": needed and db.execute("SELECT 1 FROM profiles WHERE id NOT IN (SELECT profile_id FROM memberships) LIMIT 1").fetchone() is not None,
-            "session": sign_in_lengths(), "where_code": general.where_code() if needed else None}
+            "session": sign_in_lengths(), "where_code": general.where_code() if needed else None,
+            # (#1748) for the sign-in page: why this server answers only at localhost, an IP address and this network's names
+            "origins_unread": ORIGINS_UNREAD if settings.origins_unread() else None}
+
+
+ORIGINS_UNREAD = ("The public addresses saved for this server couldn't be read, so it answers only at localhost, its IP "
+                  "address and this network's own names. An admin can sign in there and save them again under "
+                  "Settings → Install → General → Host.")
 
 
 def setup_code_typed(code):
@@ -645,19 +928,20 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
         except accounts.AccountError as e:   # naming the field it's about, which setup marks (#501)
             raise SetupRefused(e)
         owned = accounts.claim_unowned(db, uid)   # the records already on this server
-        first = {"id": uid, "username": body.username.strip()}
+        first = {"id": uid, "username": sec.username_typed(body.username)}
         activity.log(db, "setup", first, ip=_client_ip(request))
-        label = (body.profile_name or "").strip()[:80]
+        label = bidi.strip(body.profile_name or "").strip()[:80]   # (#1818) shown as typed
+        label_or_user = label or bidi.strip(body.username).strip()[:80] or prof.DEFAULT_NAME
         if owned and (label or prof.DEFAULT_NAME == db.execute("SELECT name FROM profiles WHERE id=?", (owned[0],)).fetchone()["name"]):
             # the records already here are named as asked; left empty, after the username, as setup says (#492), unless
             # they had a name of their own (only the setup build's are "My records")
-            db.execute("UPDATE profiles SET name=? WHERE id=?", (label or body.username.strip(), owned[0]))
+            db.execute("UPDATE profiles SET name=? WHERE id=?", (label_or_user, owned[0]))
         elif not owned:
             # a fresh install (#1101: it starts empty): this first profile is the setup build's, as bootstrap's was, so
             # the records a sources.json brings later (setup rebuild) load into it. Not the receiver's own summary
             # (slot ""): the receiver writes an empty one as it starts, which would be records here, and the guide
             # wouldn't open; a phone gets a secret and a summary of the profile's own (Sources → Phone and watch)
-            pid = prof.create_profile(db, label or body.username.strip(), owner_id=uid,
+            pid = prof.create_profile(db, label_or_user, owner_id=uid,
                                       linked_build=not dbm.meta_get(db, "build_unlinked"))
             activity.log(db, "create", first, pid, ip=_client_ip(request))
             watch_keys.retire_unused(db)   # (#1103) no phone used the install's single secret: none to keep taking
@@ -702,10 +986,14 @@ def _oidc_only(db, request, step):
 @app.post("/api/login")
 def login(body: Login, request: Request, response: Response, db=Depends(get_db)):
     _oidc_only(db, request, "password")
-    name = body.username.strip()[:64]
-    u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone() if sec.valid_utf8(name) else None
+    typed = body.username.strip()[:64]   # (a name is at most 64 characters as typed: accounts.create)
+    u = accounts.named(db, typed)
+    if u is not None and demo.builtin(db, u["id"]):
+        u = None   # (#1176) the demo's built-ins never sign in: answered as no such account
     device = _known_device(request, db, u)
-    keys = sec.login_keys(name, _client_ip(request), device)
+    # tries are counted by the name typed, every spelling of it as one, with an account there or not; on a browser that has
+    # signed in to the account before, by the account's own
+    keys = sec.login_keys(u["username"] if device else sec.username_typed(typed), _client_ip(request), device)
     if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
         _audit("login.throttled", request, u, step="password")
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
@@ -1114,6 +1402,8 @@ def _remember_device(request, response, db, uid):
 
 @app.post("/api/logout")
 def logout(request: Request, response: Response, db=Depends(get_db)):
+    if config.DEMO:   # (#1176) the demo's visitor stays signed in: signing out ends no session and writes nothing
+        return {"ok": True}
     for name in config.session_cookies():
         if (token := request.cookies.get(name)) and len(token) <= 200:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (sec.token_hash(token),))
@@ -1149,28 +1439,68 @@ def me(s=Depends(any_user), db=Depends(get_db)):
     required = accounts.two_factor_required(db)
     second = accounts.has_second_factor(db, s)
     needs_2fa = required and not accounts.signed_in_with_two(db, s)   # (#1109: this sign-in's provider's counts)
-    return {"user": {"id": s["id"], "username": s["username"], "is_admin": bool(s["is_admin"]),
-                     "must_change_pw": must_change(db, s), "two_factor": second,
-                     "needs_two_factor": needs_2fa, "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)},
-            "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
-            "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
-            "profiles": _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else [],
-            "password_min": _password_min(db, s), "session_ends": (ends := _session_ends(db, s))[0],
-            "session_left": ends[0] - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
-            "session_idle_end": ends[1],   # (#1593) whether it's idle sign-out's, which use moves: the page's warning says so
-            "connected_sources": settings.connected_sources(),   # (#1096) whether any page offers them: on or off, no more
-            "sign_in_provider": oidc.brief(db),   # (#1109) the provider's button name and whether it's the only way in, or None
-            "version": (ver := general.version())["version"],   # the records page's foot (None: a checkout or a build without one)
-            "label": ver["label"],   # (#1405) how it's named to anyone signed in: "0.3.0", or "0.3.0-dev (abc1234)"
-            "stage": general.STAGE or None,   # (#1196) beside it: "beta"
-            "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
-            "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
-            "updated": _updated_for(db, s),   # (#1597) admins: "Updated to X.Y.Z" once, after an update (nav.js)
-            "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
-            # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
-            "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
-            # backups late or failing (#200): the Admin menu item says so, for admins who may use it
-            "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa) and backup_jobs.late(db)}
+    from . import household
+    mine = _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else []
+    out = {"user": {"id": s["id"], "username": s["username"], "is_admin": bool(s["is_admin"]),
+                    "must_change_pw": must_change(db, s), "two_factor": second,
+                    "needs_two_factor": needs_2fa, "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)},
+           "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
+           "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
+           "profiles": mine,
+           "household_start": household.opens_first(db, s["id"], mine),   # (household 4, #1669) app.js opens Household at the root
+           "password_min": _password_min(db, s), "session_ends": clock.shown((ends := _session_ends(db, s))[0]),   # (#1751: on the page's clock)
+           "session_left": ends[0] - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
+           "session_idle_end": ends[1],   # (#1593) whether it's idle sign-out's, which use moves: the page's warning says so
+           "connected_sources": settings.connected_sources(),   # (#1096) whether any page offers them: on or off, no more
+           "sign_in_provider": oidc.brief(db),   # (#1109) the provider's button name and whether it's the only way in, or None
+           "version": (ver := general.version())["version"],   # the records page's foot (None: a checkout or a build without one)
+           "label": ver["label"],   # (#1405) how it's named to anyone signed in: "0.3.0", or "0.3.0-dev (abc1234)"
+           "stage": general.STAGE or None,   # (#1196) beside it: "beta"
+           "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
+           "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
+           "updated": _updated_for(db, s),   # (#1597) admins: "Updated to X.Y.Z" once, after an update (nav.js)
+           "updating": {"to": f["to"]} if (f := updater.frozen()) else None,   # (#1598) everyone: changes held while updating
+           "update_ended": _update_ended_for(db, s),   # (#1598) admins: a went-back or stuck run until dismissed
+           "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
+           # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
+           "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
+           # backups late or failing (#200), or off-site copies late, failing or missing (#156): the Admin menu item
+           # says so, for admins who may use it
+           "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa)
+                           and (backup_jobs.late(db) or offsite_jobs.late(db)),
+           "offsite_kept": _offsite_kept(db, s) if mine else None}   # (#156) deleting a profile says how long copies keep it
+    if config.DEMO:
+        out["demo"] = True   # (#1176) the pages' banner and the You page read it (slice 6)
+    return out
+
+
+def _offsite_kept(db, s):
+    """(#156, off-site 4, Q8 a) For anyone deleting a profile: how long off-site copies keep its records, the longest
+    of the months, weeks and days kept and the lock (today's, or a longer one still holding: offsite.lock_most), as
+    {"months"}, {"weeks"} or {"days"}; {"storage": True} when the storage's own rule deletes them; None while off-site
+    copies are off. Never where the storage is."""
+    have = settings.install_values(db, "offsite.")
+    from . import offsite, offsite_jobs
+    left = {"left": True} if offsite_jobs.copies_left(db, _offsite_here(db)) else {}   # (copies sent earlier, to a place no longer in use)
+    if have["offsite.kind"] == "off":
+        return left or None
+    if have["offsite.deletes"] == "storage":
+        return {"storage": True, **left}
+    lock = max(have["offsite.lockDays"], offsite.lock_days_at(offsite.lock_most(db), dbm.now()))
+    spans = [(have["offsite.keepMonthly"], "months", 31), (have["offsite.keepWeekly"], "weeks", 7),
+             (have["offsite.keepDaily"], "days", 1), (lock, "days", 1)]
+    n, unit, _ = max(spans, key=lambda x: x[0] * x[2])
+    return {**({unit: n} if n else {"days": 1}), **left}   # (none kept by day, week or month: the newest copy alone)
+
+
+def _offsite_here(db):
+    """The target id of the place copies go to now, None while off-site copies are off or can't be read."""
+    from . import offsite_jobs
+    try:
+        cfg = offsite_jobs.config(db)
+    except offsite_jobs.Refused:
+        return None
+    return None if cfg is None else offsite_jobs.target_id(cfg)
 
 
 def _update_for(db, s):
@@ -1193,6 +1523,14 @@ def _updated_for(db, s):
     return updates.updated(db)
 
 
+def _update_ended_for(db, s):
+    """(#1598) For an admin who may dismiss it (main.admin's checks): the latest run when it went back or got stuck and
+    no admin has dismissed it yet; else None."""
+    if not accounts.is_admin(db, s) or must_change(db, s) or (accounts.two_factor_required(db) and not accounts.signed_in_with_two(db, s)):
+        return None
+    return updater.ended(db)
+
+
 def _session_ends(db, s):
     """When this sign-in ends (epoch seconds) if it isn't used again: the offline copy of records a device may keep
     (#56, www/js/offline.js) is deleted at this time even if the device never reaches the server again, and with idle
@@ -1200,6 +1538,8 @@ def _session_ends(db, s):
     background request, #1063, isn't one), so a page asking on its own hears when the server will end it. With whether
     it's that idle end, which use moves, rather than the sign-in's own (#1593: the page's warning offers to stay signed
     in for that one only): (ends, idle_end)."""
+    if config.DEMO:
+        return s["expires"], False   # (#1176) the visitor's two hours; idle sign-out never ends it
     ends = min(s["expires"], s["s_created"] + _lifetime(db, s))
     if (idle := config.setting("SESSION_IDLE_MINUTES")):
         seen = db.execute("SELECT last_seen FROM sessions WHERE id=?", (s["sid"],)).fetchone()
@@ -1446,7 +1786,8 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
     if step is None:
         sec.throttle.fail(*keys)
         raise HTTPException(400, "That code doesn't match. Scan the QR code again, and check the time on your phone.")
-    with dbm.transaction(db):
+
+    def confirm(checked):   # (#1750) with the session confirmed: an account disabled meanwhile doesn't turn it on
         # only over the pending secret this request checked: Confirm pressed twice used to copy the emptied pending
         # secret over the new one, leaving two-factor sign-in off after the page said on (batch 2 review)
         if not db.execute("UPDATE users SET totp_secret=?, totp_pending=NULL, totp_last_step=?, totp_fails=0 "
@@ -1460,6 +1801,8 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
         # it may hold, doesn't outlast it (with a passkey, every session since passed a second step)
         n = 0 if passkeys.count(db, s["id"]) else accounts.end_other_sign_ins(db, s)
         activity.log(db, "2fa.on", s, ip=_client_ip(request))
+        return codes, n
+    codes, n = _session_holds(db, s, body.password[:config.PASSWORD_MAX], confirm)
     return {"recovery_codes": codes, "signed_out_elsewhere": n}
 
 
@@ -1474,10 +1817,12 @@ def two_factor_new_codes(body: TwoFactorCode, request: Request, s=Depends(settle
     if _code_checked(request, db, s, body.code, "new recovery codes") is None:   # counted (#928)
         sec.throttle.fail(*keys)
         raise HTTPException(400, "That code isn't right.")
-    with dbm.transaction(db):
+
+    def new_codes(checked):   # (#1750's review) with the session confirmed: one ended meanwhile makes none
         codes = accounts.new_recovery_codes(db, s["id"])
         activity.log(db, "2fa.codes", s, ip=_client_ip(request))
-    return {"recovery_codes": codes}
+        return codes
+    return {"recovery_codes": _session_holds(db, s, None, new_codes)}   # (no password typed: the code checked it's them)
 
 
 def _keeps_a_fresh_check(db, s, codes, keys):
@@ -1555,16 +1900,18 @@ def passkey_add_options(body: PasskeyAdd, request: Request, s=Depends(settled), 
 
 @app.post("/api/me/passkeys")
 def passkey_add(body: PasskeyRegister, request: Request, s=Depends(settled), db=Depends(get_db)):
+    def add(checked):   # (#1750) with the session confirmed: one ended since it was read adds no way in
+        pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
+        # (#1568) the account's first second factor, counted with the insert: a session made with the password
+        # alone, which someone who knows it may hold, doesn't outlast it, as turning on the authenticator app
+        first = (passkeys.count(db, s["id"]) == 1
+                 and not db.execute("SELECT totp_secret FROM users WHERE id=?", (s["id"],)).fetchone()[0])
+        n = accounts.end_other_sign_ins(db, s) if first else 0
+        name = db.execute("SELECT name FROM passkeys WHERE id=?", (pk,)).fetchone()[0]
+        activity.log(db, "passkey.add", s, detail={"name": name}, ip=_client_ip(request))
+        return pk, name, n
     try:
-        with dbm.transaction(db):
-            pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
-            # (#1568) the account's first second factor, counted with the insert: a session made with the password
-            # alone, which someone who knows it may hold, doesn't outlast it, as turning on the authenticator app
-            first = (passkeys.count(db, s["id"]) == 1
-                     and not db.execute("SELECT totp_secret FROM users WHERE id=?", (s["id"],)).fetchone()[0])
-            n = accounts.end_other_sign_ins(db, s) if first else 0
-            name = db.execute("SELECT name FROM passkeys WHERE id=?", (pk,)).fetchone()[0]
-            activity.log(db, "passkey.add", s, detail={"name": name}, ip=_client_ip(request))
+        pk, name, n = _session_holds(db, s, None, add)   # (no password typed here: options checked it)
     except passkeys.PasskeyError as e:
         raise _still_signed_in(e)
     return {"id": pk, "name": name, "signed_out_elsewhere": n}
@@ -1597,7 +1944,8 @@ def passkey_remove(pk: int, body: PasskeyRemove, request: Request, s=Depends(set
     if db.execute("SELECT 1 FROM passkeys WHERE id=? AND user_id=?", (pk, s["id"])).fetchone():
         _keeps_a_fresh_check(db, s, s["totp_secret"], passkeys.count(db, s["id"]) - 1)
     _password(request, db, s, body.password, "remove a passkey")
-    with dbm.transaction(db):
+
+    def remove(checked):   # (#1750) with the session confirmed: one ended meanwhile neither removes it nor signs out
         r = db.execute("SELECT name FROM passkeys WHERE id=? AND user_id=?", (pk, s["id"])).fetchone()
         if not r:
             raise HTTPException(404, "No such passkey.")
@@ -1606,8 +1954,10 @@ def passkey_remove(pk: int, body: PasskeyRemove, request: Request, s=Depends(set
                                      "Add another passkey or turn on the authenticator app first.")
         db.execute("DELETE FROM passkeys WHERE id=?", (pk,))
         accounts.short_password_check(db, s["id"])
-        n, feeds, topic = accounts.sign_out_others(db, s)   # (#597, #1194) its feeds and notification topic too
+        out = accounts.sign_out_others(db, s)   # (#597, #1194) its feeds and notification topic too
         activity.log(db, "passkey.remove", s, detail={"name": r["name"]}, ip=_client_ip(request))
+        return out
+    n, feeds, topic = _session_holds(db, s, body.password[:config.PASSWORD_MAX], remove)
     after = db.execute("SELECT must_change_pw FROM users WHERE id=?", (s["id"],)).fetchone()
     return {"ok": True, "left": passkeys.count(db, s["id"]), "must_change_pw": must_change(db, after), "signed_out_elsewhere": n,
             "calendar_feeds": feeds, **_topic_new(topic)}
@@ -1633,8 +1983,7 @@ def revoke_session(sid: int, s=Depends(any_user), db=Depends(get_db)):
 def revoke_others(s=Depends(any_user), db=Depends(get_db)):
     """Sign out everywhere else. The account's calendar feeds go too (#590), and its notification topic is made new
     (#1194): it may follow a lost phone, whose calendar and ntfy apps hold their addresses."""
-    with dbm.transaction(db):
-        n, feeds, topic = accounts.sign_out_others(db, s)
+    n, feeds, topic = _session_holds(db, s, None, lambda checked: accounts.sign_out_others(db, s))   # (an ended session signs no one out)
     return {"ok": True, "revoked": n, "calendar_feeds": feeds, **_topic_new(topic)}
 
 
@@ -1645,7 +1994,7 @@ class ProfileIn(BaseModel):
 
 
 def _profile_name(name):
-    name = (name or "").strip()
+    name = bidi.strip(name or "").strip()   # (#1818) a right-to-left override would show the name other than as typed
     if not 1 <= len(name) <= 80:
         raise HTTPException(400, "Profile names are 1 to 80 characters.")
     if not sec.valid_utf8(name):
@@ -1655,6 +2004,8 @@ def _profile_name(name):
 
 def may_create_profiles(db, s):
     """(#1001) Whether account s may create a profile: everyone signed in may, unless Accounts and sign-in → Sign-in rules says admins only."""
+    if config.DEMO:
+        return False   # (#1176) the visitor never may
     return accounts.is_admin(db, s) or settings.install_value("security.profiles") == "everyone"
 
 
@@ -1662,9 +2013,16 @@ def may_create_profiles(db, s):
 def new_profile(body: ProfileIn, request: Request, s=Depends(user), db=Depends(get_db)):
     if not may_create_profiles(db, s):
         raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
-    pid = prof.create_profile(db, _profile_name(body.name), owner_id=s["id"])
-    activity.log(db, "create", s, pid, ip=_client_ip(request))
-    return {"id": pid}
+    name = _profile_name(body.name)
+
+    def make(checked):   # with the session confirmed and who may make a profile asked again: an ended session makes none
+        now = db.execute("SELECT is_admin FROM users WHERE id=?", (s["id"],)).fetchone()
+        if not may_create_profiles(db, {**dict(s), "is_admin": now["is_admin"] if now else 0}):
+            raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
+        pid = prof.create_profile(db, name, owner_id=s["id"])
+        activity.log(db, "create", s, pid, ip=_client_ip(request))
+        return pid
+    return {"id": _session_holds(db, s, None, make)}
 
 
 class ProfileDelete(BaseModel):
@@ -1673,11 +2031,12 @@ class ProfileDelete(BaseModel):
 
 @app.delete("/api/profiles/{pid}")
 def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(user), db=Depends(get_db)):
-    """Delete a profile and everything in it (owners only), confirmed by typing its name."""
+    """Delete a profile and everything in it (owners only), confirmed by typing its name, then by the fresh check."""
     need(db, s, pid, "owner")
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
+    fresh(request, s, "delete a profile")   # everything in it goes, for everyone it's shared with
     gone = prof.delete_profile(db, pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
@@ -1741,10 +2100,12 @@ def demo_remove(request: Request, s=Depends(admin), db=Depends(get_db)):
 @app.patch("/api/profiles/{pid}")
 def rename_profile(pid: int, body: ProfileIn, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "owner")
-    name, old = _profile_name(body.name), db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
-    if name != old:
-        db.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
-        activity.log(db, "rename", s, pid, {"from": old, "to": name}, _client_ip(request))
+    name = _profile_name(body.name)
+    with dbm.transaction(db):
+        old = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
+        if name != old:
+            db.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
+            activity.log(db, "rename", s, pid, {"from": old, "to": name}, _client_ip(request))
     return {"ok": True}
 
 
@@ -1787,15 +2148,17 @@ def _keep_an_owner(db, pid, before):
 @app.put("/api/profiles/{pid}/members")
 def share(pid: int, body: MemberIn, request: Request, s=Depends(user), db=Depends(get_db)):
     """Share the profile with an account, or change that account's role."""
+    from . import whats_new
     need(db, s, pid, "owner")
-    u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
-    if not u:
+    u = accounts.named(db, body.username)
+    if not u or u["disabled"]:
         raise HTTPException(404, "No active account with that username. An admin can create it under Settings → Install → Accounts and sign-in.")
     with dbm.transaction(db):
         accounts.end_lost_access(db)   # what they had before losing access stays ended (#590)
         before, old = dbm.active_owners(db, pid), role_of(db, u["id"], pid)
         db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)
                       ON CONFLICT(user_id, profile_id) DO UPDATE SET role=excluded.role""", (u["id"], pid, body.role))
+        whats_new.start(db, u["id"], pid)   # (#1670) nothing already there is new to them; a role changed keeps theirs
         _keep_an_owner(db, pid, before)
         accounts.end_lost_access(db)   # an owner made an editor or viewer: their share links stop for good
         if old != body.role:
@@ -1823,10 +2186,13 @@ def unshare(pid: int, uid: int, request: Request, s=Depends(user), db=Depends(ge
 
 @app.get("/api/profiles/{pid}/activity")
 def profile_activity(pid: int, actor: Optional[int] = None, action: Optional[str] = None, before: Optional[int] = None,
-                     limit: int = 100, s=Depends(user), db=Depends(get_db)):
-    """The profile's activity log, newest first (owners only). actor: an account id; before: an entry id."""
+                     limit: int = 100, group: Optional[str] = None, s=Depends(user), db=Depends(get_db)):
+    """The profile's activity log, newest first (owners only). actor: an account id; before: an entry id; group: a kind
+    of activity's group (activity.FILTER_GROUPS, #1687)."""
     need(db, s, pid, "owner")
-    return activity.for_profile(db, pid, actor, action, before, limit)
+    if group and group not in activity.FILTER_GROUPS:
+        raise HTTPException(400, "That isn't a kind of activity.")
+    return activity.for_profile(db, pid, actor, action, before, limit, group=group, reader=s["id"])
 
 
 # ---------------------------------------------------------------- a profile's records
@@ -1905,7 +2271,7 @@ def profile_export(pid: int, request: Request, cycle: bool = False, format: str 
         zone = settings.effective(db, None, s["id"])["dates.timeZone"][0] or None   # times without an offset are the person's
         return StreamingResponse(fhir_export.stream(p, s["username"], now, zone), media_type="application/zip",
                                  headers={"Content-Disposition": f'attachment; filename="{fhir_export.filename(p["name"], now)}"'})
-    p = export.plan(db, pid, cycle=cycle, activity=role == "owner")   # the activity log is owners' only (#589)
+    p = export.plan(db, pid, cycle=cycle, activity=role == "owner", reader=s["id"])   # the activity log is owners' only (#589)
     activity.log(db, "export", s, pid, {"cycle": True} if p["cycle"] else None, ip=_client_ip(request))
     now = settings.local_now(db, s["id"])   # dated in the exporting person's own time zone (#42)
     return StreamingResponse(export.stream(p, s["username"], now, uid=s["id"]), media_type="application/zip",
@@ -1923,6 +2289,7 @@ def profile_watch(pid: int, s=Depends(user), db=Depends(get_db)):
     hrzones.annotate(summary, have.get("person.birthDate") or "", have.get("person.maxHr") or 0)
     from . import targets   # #234: time in the person's own CGM range, by day; the counts by mg/dL stay here
     targets.annotate(summary, have.get("person.targets") or {})
+    summary["received"] = watch_keys.received(db, pid)   # (#1686) the phone's last upload, as Sources says it
     return Response(json.dumps(summary, separators=(",", ":")).encode(), media_type="application/json")
 
 
@@ -1950,7 +2317,9 @@ DOC_TYPES = {"pdf": "application/pdf", "html": "text/html; charset=utf-8", "htm"
 PART_TYPES = prof.PART_TYPES
 
 
-def _serve(path, ext, types):
+def _serve(path, ext, types, name=None):
+    """A document's file as its response; with name (documents.file_name, made from the records, never the request),
+    downloaded as that name (documents 1, #1227) rather than shown, its type the same."""
     media = types.get(ext) or "application/octet-stream"   # unknown types download instead of rendering
     disposition = "inline" if ext in types else "attachment"
     if crypto.file_is_encrypted(path):   # imported into the profile's folder: decrypted here, whole
@@ -1958,6 +2327,8 @@ def _serve(path, ext, types):
                         headers={"Content-Disposition": f'{disposition}; filename="{urllib.parse.quote(os.path.basename(path))}"'})
     else:   # an original export: streamed as it is
         resp = FileResponse(path, media_type=media, content_disposition_type=disposition, filename=os.path.basename(path))
+    if name:
+        resp.headers["Content-Disposition"] = documents.disposition(name)
     # shown in the app's own frame; no scripts, plugins or base URL inside records, and nothing fetched from
     # anywhere else (a remote image in a portal message would tell its sender when the record was read)
     resp.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -1984,10 +2355,17 @@ def _opened(db, s, pid, doc, r, request):
 
 
 @app.get("/api/profiles/{pid}/documents/{doc}")
-def document(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(get_db)):
+def document(pid: int, doc: str, request: Request, download: int = 0, s=Depends(user), db=Depends(get_db)):
+    """A document, shown; with ?download=1 downloaded, named by its record's day and title as the page shows them
+    ("2026-10-26 Letter from Dr. Lin.pdf", documents.file_name; documents 1, #1227). Logged as opened either way."""
     r = _document(db, s, pid, doc)
     _opened(db, s, pid, doc, r, request)
-    return _serve(r["path"], r["ext"], DOC_TYPES)
+    name = None
+    if download:
+        got = records.document_list(db, pid)
+        x = (got[1] if got else {}).get(doc[:64]) or {}
+        name = documents.file_name(x.get("title"), x.get("t"), r["ext"])
+    return _serve(r["path"], r["ext"], DOC_TYPES, name)
 
 
 @app.head("/api/profiles/{pid}/documents/{doc}")
@@ -2038,13 +2416,16 @@ def new_user(body: UserIn, request: Request, s=Depends(admin), db=Depends(get_db
     """Create an account with a one-time password; its owner chooses their own at first sign-in."""
     if body.is_admin:
         fresh(request, s, "make an admin")
+    pw = accounts.temp_password()
+    hashed = sec.hash_password(pw)   # the slow hash before the write lock
     try:
-        uid, pw = accounts.create(db, body.username, is_admin=body.is_admin)
+        with dbm.transaction(db):
+            uid, pw = accounts.create(db, body.username, is_admin=body.is_admin, temp=pw, pw_hash=hashed)
+            activity.log(db, "account.create", s, detail={"username": sec.username_typed(body.username), **({"admin": True} if body.is_admin else {})},
+                         ip=_client_ip(request))
     except accounts.AccountError as e:
         raise HTTPException(e.status, str(e))
-    activity.log(db, "account.create", s, detail={"username": body.username.strip(), **({"admin": True} if body.is_admin else {})},
-                 ip=_client_ip(request))
-    return {"id": uid, "username": body.username.strip(), "temporary_password": pw, "temporary_days": config.setting("TEMP_PASSWORD_DAYS"),
+    return {"id": uid, "username": sec.username_typed(body.username), "temporary_password": pw, "temporary_days": config.setting("TEMP_PASSWORD_DAYS"),
             "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)}   # no longer the only account
 
 
@@ -2068,16 +2449,6 @@ class UserRemove(BaseModel):
     force: bool = False             # remove anyway, leaving those profiles without an active owner
 
 
-def _still_admin(request, db, s):
-    """Inside a write transaction (#1565): confirm the caller is still an active admin with a live session, so two
-    admins demoting, disabling, removing or resetting each other at once can't both succeed."""
-    if not db.execute("SELECT 1 FROM users WHERE id=? AND is_admin=1 AND disabled=0 "
-                      "AND EXISTS (SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)",
-                      (s["id"], s["sid"])).fetchone():
-        _audit("access.denied", request, s, need="admin", path=request.url.path)
-        raise HTTPException(403, "Only an admin can do that.")
-
-
 def _remove_check(db, uid, body):
     """Validate an account removal's target, confirm_name, last-admin rule, hand_to and sole-owned profiles."""
     target = db.execute("SELECT username, is_admin FROM users WHERE id=?", (uid,)).fetchone()
@@ -2089,8 +2460,8 @@ def _remove_check(db, uid, body):
         raise HTTPException(409, "That's the last active admin.")
     hand_to = None
     if body.hand_to:
-        h = db.execute("SELECT id FROM users WHERE username=? AND disabled=0", (body.hand_to.strip(),)).fetchone()
-        if not h or h["id"] == uid:
+        h = accounts.named(db, body.hand_to)
+        if not h or h["disabled"] or h["id"] == uid:
             raise HTTPException(404, "No other active account with that username to hand the profiles to.")
         hand_to = h["id"]
     sole = [name for _, name in accounts.sole_owned(db, uid)]
@@ -2110,7 +2481,6 @@ def remove_user(uid: int, body: UserRemove, request: Request, s=Depends(admin), 
     hand_to, sole = _remove_check(db, uid, body)
     fresh(request, s, "hand profiles over" if sole and hand_to is not None else "remove an account")   # (#590, #1564)
     with dbm.transaction(db):
-        _still_admin(request, db, s)
         hand_to, _ = _remove_check(db, uid, body)
         gone = accounts.remove(db, uid, hand_to)
         activity.log(db, "account.remove", s, detail=gone, ip=_client_ip(request))
@@ -2142,11 +2512,12 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
     """Give a profile that has no active owner a new one. Only for such profiles: any other is its owners' to share.
     Whoever it's given to can see its records, the admin themself or an account they may have just made, so it needs
     the fresh check (#590)."""
+    from . import whats_new
     p = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()
     if not p:
         raise HTTPException(404, "No such profile.")
-    u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
-    if not u:
+    u = accounts.named(db, body.username)
+    if not u or u["disabled"]:
         raise HTTPException(404, "No active account with that username.")
     if dbm.active_owners(db, pid):   # (said before the check: nothing to confirm)
         raise HTTPException(409, "That profile has an active owner, who can share it.")
@@ -2158,9 +2529,10 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
         old = role_of(db, u["id"], pid)
         db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')
                       ON CONFLICT(user_id, profile_id) DO UPDATE SET role='owner'""", (u["id"], pid))
-    ip = _client_ip(request)   # in both logs: the profile's owners see who was given it, and by whom
-    activity.log(db, "share", s, pid, {"username": u["username"], "role": "owner", **({"from": old} if old else {}), "repair": True}, ip)
-    activity.log(db, "profile.repair", s, detail={"name": p["name"], "username": u["username"]}, ip=ip)
+        whats_new.start(db, u["id"], pid)   # (#1670) nothing already there is new to them
+        ip = _client_ip(request)   # in both logs: the profile's owners see who was given it, and by whom
+        activity.log(db, "share", s, pid, {"username": u["username"], "role": "owner", **({"from": old} if old else {}), "repair": True}, ip)
+        activity.log(db, "profile.repair", s, detail={"name": p["name"], "username": u["username"]}, ip=ip)
     return {"ok": True}
 
 
@@ -2189,6 +2561,8 @@ def _edit_check(request, db, s, uid, body):
             f"{'it' if len(sole) == 1 else 'them'} a new owner under Accounts. Disable it anyway?"})
     if sole:   # leaves them for an admin to give a new owner: the first step of a way into their records (#590)
         fresh(request, s, "disable a profile's only owner")
+    elif body.disabled and not target["disabled"] and target["is_admin"]:   # takes power away, as Remove admin does
+        fresh(request, s, "disable an admin")
     return target
 
 
@@ -2200,7 +2574,6 @@ def edit_user(uid: int, body: UserPatch, request: Request, s=Depends(admin), db=
     pw, pw_hash = (t := accounts.temp_password(), sec.hash_password(t)) if body.reset_password else (None, None)
     out = {"ok": True}
     with dbm.transaction(db):
-        _still_admin(request, db, s)
         target = _edit_check(request, db, s, uid, body)
         note = lambda action: activity.log(db, action, s, detail={"username": target["username"]}, ip=_client_ip(request))
         if body.is_admin is not None and body.is_admin != bool(target["is_admin"]):
@@ -2232,8 +2605,9 @@ def security_notice(s=Depends(admin), db=Depends(get_db)):
 
 @app.post("/api/security/notice/dismiss")
 def security_notice_dismiss(request: Request, s=Depends(admin), db=Depends(get_db)):
-    alerts.dismiss(db)
-    activity.log(db, "security.notice_dismissed", s, ip=_client_ip(request))
+    with dbm.transaction(db):
+        alerts.dismiss(db)
+        activity.log(db, "security.notice_dismissed", s, ip=_client_ip(request))
     return {"ok": True}
 
 
@@ -2252,8 +2626,9 @@ def change_server_settings(body: ServerSettings, request: Request, s=Depends(adm
         if body.require_2fa and not accounts.has_second_factor(db, s):
             raise HTTPException(409, "Turn on two-factor sign-in for your own account first.")
         fresh(request, s, "change a server setting")   # (#1006) as every install setting's change
-        dbm.meta_set(db, "require_2fa", "1" if body.require_2fa else None)
-        activity.log(db, "settings.require_2fa", s, detail={"on": body.require_2fa}, ip=_client_ip(request))
+        with dbm.transaction(db):
+            dbm.meta_set(db, "require_2fa", "1" if body.require_2fa else None)
+            activity.log(db, "settings.require_2fa", s, detail={"on": body.require_2fa}, ip=_client_ip(request))
     return {"require_2fa": body.require_2fa}
 
 
@@ -2274,6 +2649,7 @@ app.include_router(__import__("server.routes_jobs", fromlist=["router"]).router)
 app.include_router(__import__("server.routes_imports", fromlist=["router"]).router)   # import history and undo (#24)
 app.include_router(__import__("server.routes_edits", fromlist=["router"]).router)     # corrections in the app (#33)
 app.include_router(__import__("server.routes_same", fromlist=["router"]).router)      # same result from two sources (#96)
+app.include_router(__import__("server.routes_look", fromlist=["router"]).router)      # Waiting for you (needs-a-look 1, #1648)
 app.include_router(__import__("server.routes_manual", fromlist=["router"]).router)    # results typed in (#27)
 app.include_router(__import__("server.routes_labmaps", fromlist=["router"]).router)   # lab names matched on import (#23)
 app.include_router(__import__("server.routes_oidc", fromlist=["router"]).router)      # sign in with OIDC (#1109): before settings, whose /api/settings/install/{key} would take its own
@@ -2290,9 +2666,13 @@ app.include_router(__import__("server.routes_journal", fromlist=["router"]).rout
 app.include_router(__import__("server.routes_summary", fromlist=["router"]).router)   # the visit summary PDF (#48)
 app.include_router(__import__("server.routes_emergency", fromlist=["router"]).router)   # the emergency card (#1126)
 app.include_router(__import__("server.routes_keydocs", fromlist=["router"]).router)   # key documents (#1135)
+app.include_router(__import__("server.routes_documents", fromlist=["router"]).router)   # the Documents tab (#1399)
+app.include_router(__import__("server.routes_doccat", fromlist=["router"]).router)   # the documents' catalogue (#1401)
+app.include_router(__import__("server.routes_docrules", fromlist=["router"]).router)   # document rules (#1402)
 app.include_router(__import__("server.routes_share_links", fromlist=["router"]).router)  # share links (#47)
 app.include_router(__import__("server.routes_costs", fromlist=["router"]).router)     # out-of-pocket costs: HSA/FSA, matched to claims (#55)
 app.include_router(__import__("server.routes_backups", fromlist=["router"]).router)   # backups on the Admin page (#200)
+app.include_router(__import__("server.routes_offsite", fromlist=["router"]).router)   # off-site copies under Backups (#156)
 app.include_router(__import__("server.routes_person", fromlist=["router"]).router)    # about this person: birth date, sex, height (#194)
 app.include_router(__import__("server.routes_cycle", fromlist=["router"]).router)     # menstrual cycle tracking, opt-in (#183)
 app.include_router(__import__("server.routes_family", fromlist=["router"]).router)    # family history (#1134)
@@ -2301,7 +2681,12 @@ app.include_router(__import__("server.routes_notify", fromlist=["router"]).route
 app.include_router(__import__("server.routes_insurance", fromlist=["router"]).router)  # insurance cards (#1137)
 app.include_router(__import__("server.routes_followups", fromlist=["router"]).router)   # follow-ups from a visit (#1138)
 app.include_router(__import__("server.routes_requests", fromlist=["router"]).router)    # records requests (#1133)
+app.include_router(__import__("server.routes_appeals", fromlist=["router"]).router)     # appeals of claims (#1673)
 app.include_router(__import__("server.routes_latest", fromlist=["router"]).router)      # what's new on Labs → Latest (#1259)
+app.include_router(__import__("server.routes_news", fromlist=["router"]).router)        # what's new since the last import (#1670)
+app.include_router(__import__("server.routes_diagnostic", fromlist=["router"]).router)  # the diagnostic report (#1118)
+app.include_router(__import__("server.routes_household", fromlist=["router"]).router)   # Household: today across the profiles one is on (#1669)
+app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)     # visit prep (#1668)
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving
@@ -2309,24 +2694,35 @@ app.include_router(__import__("server.routes_latest", fromlist=["router"]).route
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy": PAGE_CSP, "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex, nofollow"}
 FONT_CACHE = "public, max-age=31536000, immutable"   # nginx.conf's for /fonts/: a font's version is in its name
+JOINED = re.compile(r"/js/joined-[a-z-]+-\d\.[0-9a-f]{12}\.js")   # (#1321) and for a page's joined scripts (tools/join.py): each named by its contents
 STATIC_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
                 ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain",
                 ".webmanifest": "application/manifest+json"}   # every kind of file in www/ (tests/test_pwa.py)
 
 
 class Headed:
-    """(#1159's review) A static folder served with PAGE_HEADERS, as nginx.conf sends every file (fonts kept a year)."""
+    """(#1159's review) A static folder served with PAGE_HEADERS, as nginx.conf sends every file (fonts and a page's joined scripts
+    kept a year)."""
     def __init__(self, inner, cache=None):
         self.inner, self.headers = inner, {**PAGE_HEADERS, **({"Cache-Control": cache} if cache else {})}
 
     async def __call__(self, scope, receive, send):
         async def headed(msg):
             if msg["type"] == "http.response.start":
-                keep = [(k, v) for k, v in msg.get("headers", []) if k.decode().lower() not in {h.lower() for h in self.headers}]
-                msg = {**msg, "headers": keep + [(k.lower().encode(), v.encode()) for k, v in self.headers.items()]}
+                mine = {**self.headers, "Cache-Control": FONT_CACHE} if msg["status"] in (200, 304) and JOINED.fullmatch(scope["path"]) else self.headers
+                keep = [(k, v) for k, v in msg.get("headers", []) if k.decode().lower() not in {h.lower() for h in mine}]
+                msg = {**msg, "headers": keep + [(k.lower().encode(), v.encode()) for k, v in mine.items()]}
             await send(msg)
         await self.inner(scope, receive, headed)
-if (os.environ.get("SANGUITY_SERVE_STATIC") == "1" or restart_settings.https_files()) and os.path.isdir(WWW):
+
+
+def serves_pages() -> bool:
+    """Whether the app serves www/ itself: SANGUITY_SERVE_STATIC exactly "1" or built-in HTTPS on, and www/ there."""
+    return bool((os.environ.get("SANGUITY_SERVE_STATIC") == "1" or restart_settings.https_files()) and os.path.isdir(WWW))
+
+
+SERVES_PAGES = serves_pages()   # (#1176) one test for "the pages are the app's": the mount below and demo mode's start check
+if SERVES_PAGES:
     import mimetypes
     from fastapi.staticfiles import StaticFiles
 
@@ -2363,4 +2759,5 @@ if (os.environ.get("SANGUITY_SERVE_STATIC") == "1" or restart_settings.https_fil
 # (#1188) the pages nginx.conf serves by name, the app's too where it serves www/ (tests/test_server_settings.py keeps
 # the two alike)
 PAGES = ("index.html", "login.html", "setup.html", "account.html", "import.html", "settings.html", "providers.html", "connect.html",
-         "summary.html", "share.html", "admin.html", "sources.html", "sharing.html", "guide.html")
+         "summary.html", "share.html", "admin.html", "sources.html", "sharing.html", "guide.html", "household.html",
+         "help.html")

@@ -44,10 +44,10 @@ from bisect import bisect_left, insort
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import ecg, glucose, growth, med_log, med_reminders, medications, person, targets as tg, units, watch_store
+from . import clock, ecg, glucose, growth, med_log, med_reminders, medications, person, targets as tg, units, watch_store
 
 FROM = "the device and app that sent it (or “Typed in”)"   # #581: where each reading came from, as its page says it
-SECTIONS = [   # (id, label, what a share link shows: said on the owner's form and the link's page; #576, #581: everything it shows)
+SECTIONS = [   # (id, label, what a share link shows: said on the owner's form; #576, #581: everything it shows; the link's page says SHORT's, #1375)
     ("home_bp", "Blood pressure at home", "each reading taken at home, sent by a phone app or typed in: the date and time, "
                                           f"both pressures, the pulse and {FROM}"),   # #571: as its page says
     ("glucose", "Blood glucose at home", "each day's readings sent by a phone app, a meter's or a continuous monitor's (CGM): "
@@ -77,6 +77,19 @@ SECTIONS = [   # (id, label, what a share link shows: said on the owner's form a
     ("medlog", "Medication log", "each dose logged as taken, taken late or skipped: the date and time, the medication, its "
                                  "note, and where it came from: “Typed in”, or the app that sent it and the dose taken"),   # (#235)
 ]
+SHORT = {   # #1375: what a share link's page says under each heading instead: one plain line for whoever reads it
+    "home_bp": "Blood pressure readings taken at home.",
+    "glucose": "Each day's glucose readings at home, and readings typed in.",
+    "temperature": "Temperature readings taken at home.",
+    "oxygen": "The watch's daily blood oxygen, and single readings at home.",
+    "respiratory": "Each day's breathing rate from the watch or phone.",
+    "vo2max": "Each cardio fitness estimate from the watch.",
+    "immunizations": "Each vaccine the records say was given.",
+    "ecg": "What the watch said each ECG or rhythm notification showed. Not the traces.",
+    "bmi": "Each weight with its BMI; for a child, where it falls on the growth charts.",
+    "targets": "The targets for home readings and how the readings compared.",
+    "medlog": "Each dose logged as taken, taken late or skipped.",
+}
 IDS = [s for s, _, _ in SECTIONS]
 LABELS = {s: l for s, l, _ in SECTIONS}
 HISTORY = {"immunizations"}   # a visit summary lists them all, not only those since the last visit
@@ -125,10 +138,10 @@ class Ctx:
         zone = (self.cfg.get("dates") or {}).get("timeZone") if isinstance(self.cfg.get("dates"), dict) else None
         if zone:
             try:
-                return datetime.now(ZoneInfo(str(zone))).replace(tzinfo=None)
+                return clock.now(ZoneInfo(str(zone))).replace(tzinfo=None)
             except (ZoneInfoNotFoundError, ValueError):
                 pass
-        return datetime.now()
+        return clock.now()
 
     def local(self, t):
         """A reading's time as the local wall time it was taken, YYYY-MM-DDTHH:MM, or None: a phone's (an instant, ISO
@@ -169,8 +182,8 @@ def _src(name, app):
 
 # ---------------------------------------------------------------- each section
 
-TYPED = "Typed in"   # the app of a reading typed in on Sources (#224), as health.js's TYPED
-G_MEAL = {"before": "before a meal", "after": "after a meal", "other": "other"}   # a typed glucose's note (health.js G_MEAL)
+TYPED = "Typed in"   # the app of a reading typed in on Sources (#224), as health-data.js's TYPED
+G_MEAL = {"before": "before a meal", "after": "after a meal", "other": "other"}   # a typed glucose's note (health-data.js G_MEAL)
 
 
 def _minute(t, tz=timezone.utc):
@@ -184,7 +197,7 @@ def _minute(t, tz=timezone.utc):
 
 def _once_typed(rows, values, app, tz=timezone.utc, within=.05):
     """rows less each one typed in (#224) that a phone sent too: the same values (within `within`) within a minute, as
-    the page shows it once (health.js onceTyped). values: the indexes of a row's values; app: the index of its app;
+    the page shows it once (health-data.js onceTyped). values: the indexes of a row's values; app: the index of its app;
     tz: the summary's zone, for times without an offset."""
     sent = {}
     for r in rows:
@@ -612,16 +625,17 @@ def _doses(c):
     """[(local wall time, medication, status, note, where from, medication's key)] of the medication log (#235): typed
     in (records' "doses") and the phone's (the watch summary's "med_doses"), oldest first. A typed one is shown only while
     its medication is among those the page shows (#1093): not one hidden by hand, nor your own entry deleted; the phone's,
-    found by name, not one hidden. The log keeps them all (and Export everything). The key is the one its schedule and
-    counts go by (#1200): a typed dose's own "med" (your own "own:...", a renamed one's), the phone's by its name."""
+    found by name (med_log.phone_med), not one hidden. The log keeps them all (and Export everything). The key is the one its schedule and
+    counts go by (#1200): a typed dose's own "med" (your own "own:...", a renamed one's), the phone's found by its name."""
     shown = {m.get("key") for m in c.data.get("medications") or [] if isinstance(m, dict)}
     named = medications.hidden_test(c.data)
     out = [(d["t"], d.get("name") or d.get("med") or "", d.get("status"), str(d.get("note") or "")[:1000],
             "Typed in" + (f", {med_reminders.said(d)}" if med_reminders.said(d) else ""), d["med"])   # its amount, as the phone's (#1095)
            for d in c.data.get("doses") or [] if isinstance(d, dict) and _day(d.get("t")) and d.get("status") in med_log.STATUSES
            and d.get("med") in shown]
-    out += [(d["t"], d["name"], d["status"], "", f"{d['app']}" + (f", {d['dose']}" if d["dose"] else ""), medications.med_key(d["name"]))
-            for d in med_log.phone_doses(c.watch, c.tz) if not named(d["name"])]
+    of = med_log.phone_med(c.data.get("medications"))
+    out += [(d["t"], d["name"], d["status"], "", f"{d['app']}" + (f", {d['dose']}" if d["dose"] else ""), of(d["name"], d["t"][:10]))
+            for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"], d["t"][:10]) in shown or not named(d["name"])]
     return sorted(out, key=lambda x: x[0])
 
 
@@ -641,9 +655,10 @@ def _scheduled(c, key, keep):
     days = [d for d in (first + timedelta(days=i) for i in range((now.date() - first).days + 1)) if keep(d.isoformat())]
     doses = [{"t": d["t"], "status": d.get("status"), "slot": d.get("slot"), "asneeded": d.get("asneeded")} for d in c.data.get("doses") or []
              if isinstance(d, dict) and d.get("med") == key and _day(d.get("t"))]
-    doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if medications.med_key(d["name"]) == key]
+    of = med_log.phone_med(c.data.get("medications"))
+    doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"], d["t"][:10]) == key]
     return med_log.schedule_counts(lines, doses, days, now, med.get("stop"), medications.gaps(med),   # (#1161: not between its times taken)
-                                   med.get("start"))   # (#1412: nor before it started)
+                                   med.get("start"), med.get("ended"), med.get("ended_by"))   # (#1412: nor before it started)
 
 
 def medlog(c, keep, most):

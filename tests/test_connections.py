@@ -26,6 +26,7 @@ from server import accounts, connections as conns, crypto, db as dbm, main, net,
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 from tests import netguard   # noqa: E402
 from tests.fakefhir import PAYER_FIXTURES, FakeFHIR   # noqa: E402
+from tests.fakentfy import FakeNtfy   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -110,6 +111,9 @@ class Connections(unittest.TestCase):
         db = dbm.connect()
         self.pid = prof.create_profile(db, "Robin (fictional)", owner_id=self.uids["robin"])
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uids["kim"], self.pid))
+        # the admin's sign-in counts as just now for each test: an install setting asks for one in the last REAUTH_MINUTES,
+        # and on a slow machine this file takes longer than that
+        db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now(), self.uids["robin"]))
         db.close()
         self.sleeps.clear()
 
@@ -450,6 +454,7 @@ class Connections(unittest.TestCase):
         self.assertIsNotNone(res["import"])
         self.assertEqual(res["counts"]["results"], 1)    # just the new glucose
         self.assertEqual([c.args[1:] for c in told.call_args_list], [(self.pid, res["import"])])
+        self.assertEqual([c.kwargs for c in told.call_args_list], [{"besides": set()}])   # (#1670) a scheduled pull: everyone who wants it
         self.assertGreaterEqual(res["changed"], 1)       # the encounter, in place
         after = self.counts()
         self.assertEqual(after["results"], before["results"] + 1)
@@ -1882,6 +1887,30 @@ class Connections(unittest.TestCase):
         self.assertEqual(r.json()["removed"], 1)
         self.assertEqual(self.counts(), kept)
 
+    def test_1872_a_disconnect_that_removes_says_which_imports_it_kept(self):
+        """Remove them: an import a bill on Costs still uses (its document is the bill's file) can't be undone (#1861);
+        the reply counts it as kept, it stays in the history, and the import that could go goes."""
+        cid = self.connect(self.source())
+        first = self.first_pull(cid)["import_id"]
+        self.fake.add(NEW_OBS, patient="pat-1")
+        later = self.pull(cid)["import"]
+        self.assertIsNotNone(later)
+        r = self.robin.post(f"/api/profiles/{self.pid}/costs/bills", headers=H, json={
+            "service": "2026-11-11", "provider": "Harbor Imaging (fictional)", "amount": 120, "file_import": first})
+        self.assertEqual(r.status_code, 201, r.text)
+        r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/disconnect", json={"remove_records": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["removed"], r.json()["kept"]), (1, 1))
+        states = {e["id"]: e["state"] for e in self.robin.get(f"/api/profiles/{self.pid}/imports").json()["imports"]}
+        self.assertEqual((states[first], states[later]), ("active", "undone"))
+        self.assertEqual(self.row(cid)["state"], "disconnected")
+        db = dbm.connect()
+        try:
+            logged = db.execute("SELECT detail FROM activity WHERE action='disconnect' ORDER BY id DESC").fetchone()
+        finally:
+            db.close()
+        self.assertEqual(json.loads(crypto.dec(logged[0]))["kept"], 1)
+
     def test_a_disconnect_during_a_pull_leaves_nothing_it_read(self):   # #591
         """Disconnect (keeping nothing) while a pull is reading, the first or a later one, at whichever step: what it
         read isn't kept in the connection's store, nor added to the records, once the pull ends."""
@@ -2022,6 +2051,41 @@ class Connections(unittest.TestCase):
                         self.assertFalse(db.execute("SELECT 1 FROM imports WHERE connection_id=?", (cid,)).fetchone())
                     finally:
                         db.close()
+
+    def test_1826_a_disconnect_takes_the_first_pulls_upload_out_as_it_commits(self):
+        """(#1826) Disconnect cancels a first pull waiting in review, and its upload goes in that transaction, not after
+        it: seen as the job's preview is removed, the first thing after the commit, the job is discarded and its upload
+        already holds nothing Export everything would take."""
+        from server import jobs, uploads
+        cid = self.connect(self.source())
+        jid = self.pull(cid)["job"]
+        end = time.time() + 30
+        while self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()["state"] != "preview":
+            self.assertLess(time.time(), end)
+            time.sleep(0.05)
+        db = dbm.connect()
+        try:
+            up = db.execute("SELECT upload_id FROM jobs WHERE id=?", (jid,)).fetchone()[0]
+        finally:
+            db.close()
+        seen, remove = [], jobs._remove
+
+        def look_then_remove(path):
+            if path == jobs.preview_path(self.pid, jid):
+                db = dbm.connect()
+                try:
+                    seen.append((db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0],
+                                 db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0],
+                                 [rel for u, rel, _ in uploads.stored_files(db, self.pid) if u == up]))
+                finally:
+                    db.close()
+            remove(path)
+
+        # weakened: a spy: it calls the real _remove; the test reads the rows at the moment the Disconnect has committed
+        with mock.patch.object(jobs, "_remove", side_effect=look_then_remove):
+            r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/disconnect", json={"remove_records": False}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(seen, [("discarded", "discarded", [])], "the first pull discarded, its upload already out")
 
     def test_tokens_encrypted_at_rest(self):
         sid = self.source("confidential", secret="fictional-secret-2")
@@ -2725,6 +2789,39 @@ class Connections(unittest.TestCase):
         for _, rel, path in self._stored_files():
             if rel.startswith("Binary/"):
                 self.assertTrue(crypto.file_is_encrypted(path), rel)
+
+    def test_a_pull_and_fetch_anyway_tell_the_others_in_the_generic_words(self):   # (#1670, whats-new 4) body and headers
+        self.set_install("sync.attachTypes", ["text"])
+        cid = self.connect(self.source())
+        self.first_pull(cid)
+        notify.stop()   # the app's own thread: only this test looks, so what went out is there to read
+        self.addCleanup(notify.start)
+        ntfy = FakeNtfy()
+        self.addCleanup(ntfy.stop)
+        self.set_install("notify.url", ntfy.url)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for who in ("robin", "kim"):
+            notify.choose(db, self.uids[who], self.pid, "results", True)
+
+        def sent():
+            """{topic: body} of what went out since, each with the server's address, the title and nothing more"""
+            db.execute("UPDATE notify_sent SET created=created-?", (notify.RESULTS_QUIET,))   # (the next isn't held back by it)
+            notify.run_queued(db)
+            posts, ntfy.posts = ntfy.posts, []
+            for p in posts:
+                self.assertLessEqual(set(p["headers"]), {"Host", "Accept-Encoding", "Content-Length", "Title", "Content-Type", "Click"})
+                self.assertEqual((p["headers"]["Title"], p["headers"]["Click"]), ("Sanguity", ORIGIN))
+            return sorted((p["path"], p["body"]) for p in posts)
+        words = "Sanguity: new records for Robin (fictional)"
+        robin, kim = ("/" + notify.topic(db, self.uids[n]) for n in ("robin", "kim"))
+        self.fake.add(NEW_OBS, patient="pat-1")
+        self.assertIsNotNone(self.pull(cid)["import"])
+        self.assertEqual(sent(), sorted([(robin, words), (kim, words)]), "a scheduled pull: both")
+        letter = next(x for x in self.listed(cid)["skipped"] if x["record"].startswith("fhir:DocumentReference/"))
+        r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/attachments/{letter['id']}/fetch", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(sent(), [(kim, words)], "Fetch anyway: not to who pressed it")
 
     def _stored_files(self):
         db = dbm.connect()

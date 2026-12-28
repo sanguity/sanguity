@@ -17,13 +17,21 @@ folder and served by the real backend. On it this measures, and fails when a bud
   - in a headless browser: the records page ready on each tab (from the page's request to the app's
     "sanguity:ready" mark, app.js), each tab's first draw with the period "All", and how many elements each tab has
   - the app's static files (#253): its stylesheets, fonts and SVG icons, in bytes
+  - (#328, #1321; ColdLoad) each page's cold load on a slow connection, on the demo profile: Chromium throttled to
+    1.6 Mbps down, 750 kbps up and 150 ms, nothing cached, no service worker, the app served as the published image's
+    nginx sends it (comment-free copies from tools/slim.py, each page's scripts joined by tools/join.py, gzipped);
+    each page's first contentful paint, the Overview's ready mark, its API requests and when its scripts ended before
+    that mark (#1321, cold-load 3), what a page is sent before its first paint and (the Overview) before its ready mark,
+    the ready mark of a deep link to a tab whose scripts load when it's first opened (#1321, cold-load 2: Labs' charts
+    and Costs, report only), and how much of each stylesheet and script it uses
+    (python3 tests/test_performance.py ColdLoad runs these alone)
 
 Times are the median of several runs and their budgets leave room for CI's slower machines; sizes and element counts
 are exact, so those budgets are tight. docs/performance.md says what each budget is for and what was measured.
 
   python3 tests/test_performance.py            (PERF_REPORT=path.json also writes the measurements there)
 """
-import base64, gzip, json, os, random, shutil, socket, statistics, subprocess, sys, tempfile, threading, time, unittest
+import base64, gzip, json, os, random, re, shutil, socket, statistics, subprocess, sys, tempfile, threading, time, unittest
 from datetime import date, datetime, timedelta
 from unittest import mock
 
@@ -48,6 +56,14 @@ BUDGETS = {
     "records_cold_s": 2.5,              # .../data right after the records changed: put together from the database
     "records_s": 0.25,                  # .../data again, nothing changed (kept, records.served)
     "details_s": 0.25,                  # GET .../details?ids=: a lab day's results, as the drawer opens it (#217)
+    "documents_s": 0.25,                # GET .../documents: the Documents tab's list of 1,000 documents, nothing changed (documents 1)
+    "documents_cold_s": 2.5,            # the same right after the records changed: worked out with them, no file read
+    "household_cold_s": 2.5,            # GET /api/household right after the records changed (#1669): the big profile's medications put together once
+    "household_s": 0.25,                # GET /api/household again, nothing changed (each profile's digest kept)
+    "household_news_cold_s": 2.5,       # household_cold_s with news on the big profile too (#1670): its records still put together once
+    "household_waiting_s": 3.0,         # GET /api/household with 30 waiting imports on six more profiles to read again (#1671): household.LOOK_SECONDS and one more
+    "supply_cold_s": 2.5,               # GET …/medications/supply right after the records changed (#1667, refill 5): put together once, then counted
+    "supply_s": 0.5,                    # the same again, nothing changed: the kept records parsed, the watch file read, each count worked out
     "watch_bytes": 1_500_000,           # GET .../watch: ten years of daily watch data, and home readings (#180, #184)
     "watch_s": 0.5,
     "build_load_s": 5,                  # the big build loaded into a profile (the first start, `setup rebuild`)
@@ -67,11 +83,21 @@ BUDGETS = {
     "share_page_px": 20_000,            # a share link's page with every section, of any date, at 1400 px (#491)
     "static_bytes": 320_000,           # www/'s stylesheets, fonts and SVG icons as nginx sends them, whatever the records
                                         # (#253; compressed as sent since Redesign 4; 320 KB for 0.2.0's features: the owner's choices)
+    # a cold load at 1.6 Mbps (#1321, ColdLoad: first contentful paint and the ready mark): an absolute target, not ten
+    # times the dev machine, served as the published image sends it (comment-free copies, tools/slim.py). Where slice 3b
+    # doesn't reach the issue's, the median measured here +10%, to the next 100 ms (owner OK 2026-12-21)
+    "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
+    "cold_paint_ms": 1200,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
+                                        # Household and Help (the issue's, since slice 2b; 776 ms on 3b)
+    "cold_ready_ms": 4000,              # the Overview's sanguity:ready (the issue's, owner OK 2026-12-21; was 4,700 in 3b, 5,400 in 3a, 6,700 before; 3,781 ms on slice 4)
+    "signin_sent_bytes": 38_000,        # the stylesheets and scripts a page links, as the image sends them (#1321,
+    "records_sent_bytes": 489_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
+                                        # page's; the measured +10%, to the next 1,000 (owner OK 2026-12-21: was 71,000 and 780,000; 3b adds early.js)
 }
 RUNS = 3
 PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
 
-from server import atrest, config, db as dbm, main, profiles as prof, records, security, sync   # noqa: E402
+from server import atrest, config, crypto, db as dbm, demo, household, jobs, main, profiles as prof, records, security, sync   # noqa: E402
 from tests.fakefhir import FakeFHIR   # noqa: E402
 import logging   # noqa: E402
 
@@ -94,6 +120,95 @@ def median_time(f, runs=RUNS):
         f()
         times.append(time.perf_counter() - t)
     return statistics.median(times)
+
+
+SLIM_COPIES = None
+
+
+def slim_copies():
+    """{"/js/<name>": bytes, "/css/<name>": bytes, "/<page>.html": bytes, ...}: what the published image serves where it
+    isn't www/'s own file, the scripts and stylesheets without their comments and the pages with their scripts joined
+    (tools/join.py published), made once; the comment-free copies alone, or {}, on a base commit without either tool."""
+    global SLIM_COPIES
+    if SLIM_COPIES is not None:
+        return SLIM_COPIES
+    try:
+        from tools import slim
+    except ImportError:
+        SLIM_COPIES = {}
+        return SLIM_COPIES
+    try:
+        from tools import join
+        SLIM_COPIES = {"/" + p: s.encode("utf-8") for p, s in join.published(os.path.join(ROOT, "www")).items()}
+        return SLIM_COPIES
+    except ImportError:
+        pass
+    out = {}
+    for sub, ext, fn in (("js", ".js", slim.slim_js), ("css", ".css", slim.slim_css)):
+        folder = os.path.join(ROOT, "www", sub)
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(ext):
+                with open(os.path.join(folder, name), encoding="utf-8", newline="") as f:
+                    out[f"/{sub}/{name}"] = fn(f.read()).encode("utf-8")
+    SLIM_COPIES = out
+    return SLIM_COPIES
+
+
+def nginx_level(path):
+    """the gzip level nginx.conf sends path at: its location's gzip_comp_level (/css/ and /js/, #1321), else nginx's default, 1"""
+    with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+        levels = dict(re.findall(r"^\s*location (/\w+/) \{ gzip_comp_level (\d); \}$", f.read(), re.M))
+    return next((int(n) for loc, n in levels.items() if path.startswith(loc)), 1)
+
+
+class NginxGzip:
+    """main.app as the published image's nginx sends it (#1321), for a cold load's requests only (the sg-cold cookie),
+    so every other budget measures the app as before: comment-free copies of the scripts and stylesheets (tools/slim.py,
+    docker/app.Dockerfile's pages stage), each page's scripts joined (tools/join.py), the types gzip_types names and the
+    page itself (text/html, which nginx always compresses), 1 KB and more (gzip_min_length), each at its location's level (nginx_level). The app names a script text/javascript,
+    nginx by its mime.types (application/javascript in nginx's own): either in gzip_types counts for both, as #328's
+    and #1319's measurements sent the scripts compressed."""
+    JS = {"text/javascript", "application/javascript"}
+
+    def __init__(self, app):
+        with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+            conf = f.read()
+        types = set(re.search(r"^\s*gzip_types\s+([^;]+);", conf, re.M).group(1).split()) | {"text/html"}
+        self.app, self.types = app, types | (self.JS if types & self.JS else set())
+        self.least = int(re.search(r"^\s*gzip_min_length\s+(\d+);", conf, re.M).group(1))
+        self.slim = slim_copies()
+        measure("cold_slim", bool(self.slim))
+
+    async def __call__(self, scope, receive, send):
+        h = {k.lower(): v for k, v in scope.get("headers") or []} if scope["type"] == "http" else {}
+        if b"gzip" not in h.get(b"accept-encoding", b"") or b"sg-cold=1" not in h.get(b"cookie", b""):
+            return await self.app(scope, receive, send)   # (lifespan passes through too)
+        start, body, path = None, [], "/index.html" if scope["path"] == "/" else scope["path"]
+        if path.startswith("/js/joined-") and path in self.slim:   # not in www/: another script's answer, with its contents
+            scope = {**scope, "path": "/js/util.js", "raw_path": b"/js/util.js"}
+
+        async def held(msg):
+            nonlocal start
+            if msg["type"] == "http.response.start":
+                start = msg
+                return
+            body.append(msg.get("body", b""))
+            if msg.get("more_body"):
+                return
+            data, hs = b"".join(body), {k.lower(): v for k, v in start["headers"]}
+            if start["status"] == 200 and path in self.slim:
+                data = self.slim[path]
+            mine = {b"content-length", *([b"cache-control"] if path.startswith("/js/joined-") else [])}   # (a joined file's is main.py's own)
+            headers = [(k, v) for k, v in start["headers"] if k.lower() not in mine]
+            if len(mine) > 1 and start["status"] == 200:
+                headers.append((b"cache-control", main.FONT_CACHE.encode()))
+            kind = hs.get(b"content-type", b"").split(b";")[0].decode().strip()
+            if kind in self.types and len(data) >= self.least and b"content-encoding" not in hs:
+                data = gzip.compress(data, nginx_level(path))
+                headers += [(b"content-encoding", b"gzip"), (b"vary", b"Accept-Encoding")]
+            await send({**start, "headers": headers + [(b"content-length", str(len(data)).encode())]})
+            await send({"type": "http.response.body", "body": data})
+        await self.app(scope, receive, held)
 
 
 # ---------------------------------------------------------------- the server, on the big fixture
@@ -123,7 +238,7 @@ def setUpModule():
     SYNC_PATCH = mock.patch.object(sync, "start", lambda: None)   # the pull is started by the test, and timed
     SYNC_PATCH.start()
     import uvicorn
-    SERVER = uvicorn.Server(uvicorn.Config(main.app, host="127.0.0.1", port=port, log_level="warning"))
+    SERVER = uvicorn.Server(uvicorn.Config(NginxGzip(main.app), host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=SERVER.run, daemon=True).start()
     while not SERVER.started:
         time.sleep(0.05)
@@ -321,6 +436,178 @@ class ServerBudgets(unittest.TestCase):
         self.assertTrue(all(x["type"] == "result" and x["rows"] for x in got.json()["details"].values()))
         self.assertBudget("details_s", median_time(lambda: CLIENT.get(url)))
         measure("details_lab_day_bytes", len(got.content))
+        # documents 1 (#1399): the Documents tab's list, from the records kept and the documents rows; no file is read
+        def docs_cold():
+            records.forget()
+            self.assertEqual(CLIENT.get("/api/profiles/1/documents").status_code, 200)
+        self.assertBudget("documents_cold_s", median_time(docs_cold))
+        listed = CLIENT.get("/api/profiles/1/documents")
+        self.assertGreaterEqual(len(listed.json()["docs"]), 1000)
+        self.assertBudget("documents_s", median_time(lambda: CLIENT.get("/api/profiles/1/documents")))
+        measure("documents_bytes", len(listed.content))
+
+    def test_links_cost(self):
+        """(documents 3b, #1766) Each document's links are worked out with the records: 1,000 documents, each held by
+        two records (its own and a visit's), with 5,000 of a person's rows (linked and unlinked) between them, listed
+        within the Documents list's own budgets, cold and kept."""
+        from server import crypto, doccat, documents
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Links (fictional)")
+        try:
+            t = "2026-10-14T09:00:00"
+            events, details, docs = [], {}, []
+            for i in range(1000):
+                doc = f"perfLinks{i:05d}aaaaaa"
+                docs.append(doc)
+                events += [{"id": 2 * i + 1, "t": t, "k": "document", "title": f"Scan {i}", "key": f"fhir:DocumentReference/perf-{i}"},
+                           {"id": 2 * i + 2, "t": t, "k": "visit", "title": f"Visit {i}", "key": f"fhir:Encounter/perf-{i}"}]
+                details[str(2 * i + 1)] = details[str(2 * i + 2)] = {"type": "file", "url": f"api/profiles/{pid}/documents/{doc}"}
+            with dbm.transaction(db):
+                iid = records.store(db, pid, {"events": events, "details": details, "labs": [], "costs": []}, "upload", fmt="fhir")
+                path = crypto.enc(os.path.join(TMP, "no-such-file.pdf"))
+                db.executemany("INSERT INTO documents(id, profile_id, path, ext, import_id) VALUES(?, ?, ?, 'pdf', ?)",
+                               [(d, pid, path, iid) for d in docs])
+                doc_hashes = records.key_hashes(db, [f"fhir:DocumentReference/perf-{i}" for i in range(1000)])
+                rows = []
+                for i in range(1000):
+                    key = f"fhir:DocumentReference/perf-{i}"
+                    refs = [("unlinked", {"type": "event", "key": f"fhir:Encounter/perf-{i}"}),   # the visit's made link hidden
+                            ("linked", {"type": "event", "key": f"fhir:Encounter/perf-{(i + 1) % 1000}"}),
+                            *(("linked", {"type": "followup", "id": n}) for n in (1, 2, 3))]
+                    rows += [(pid, doc_hashes[key], doccat.rec_hash(db, ref), records._enc({"doc": key, "rec": ref}), state, 0)
+                             for state, ref in refs]
+                db.executemany("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, ?, ?, ?, ?, ?)", rows)
+                records._bump(db, pid)
+            self.assertEqual(count(pid, "doc_links"), 5000)
+
+            def cold():
+                records.forget(pid)
+                return documents.listing(db, pid)
+            listed = cold()["docs"]
+            self.assertEqual(len(listed), 1000)
+            one = next(d for d in listed if d["doc"] == docs[0])
+            self.assertEqual([(x["type"], x.get("from"), x.get("gone")) for x in one["links"]],
+                             [("event", "import", None), ("event", None, None)] + [("followup", None, True)] * 3)
+            took = measure("documents_links_cold_s", median_time(cold))
+            self.assertLessEqual(took, BUDGETS["documents_cold_s"], f"the listing with links is over its budget: {took:,} s")
+            kept = measure("documents_links_s", median_time(lambda: documents.listing(db, pid)))
+            self.assertLessEqual(kept, BUDGETS["documents_s"], f"the kept listing with links is over its budget: {kept:,} s")
+        finally:
+            prof.delete_profile(db, pid)
+            records.forget(pid)
+            db.close()
+
+    def test_household_api(self):
+        """(#1669) Household with the big profile and three others: after a change to the big profile (records.forget(1)
+        drops its digest too, so its medications are put together again; the others' are kept, as a change to one
+        profile leaves them) and again with nothing changed. Only the big profile is forgotten: run after
+        test_export_and_import (unittest's order), profile 2 is a copy of it, schedule lines and all, and forgetting
+        every profile timed both put together, twice what household_cold_s names (2.1 to 2.7 s on CI's slower runners)."""
+        CLIENT.get("/api/household")   # not counted: every profile's digest kept first, whichever tests ran before this
+
+        def cold():
+            records.forget(1)   # as after an import or an edit of the big profile (its records_rev changes)
+            r = CLIENT.get("/api/household")
+            self.assertEqual(r.status_code, 200)
+            return r
+        self.assertBudget("household_cold_s", median_time(cold))
+        self.assertBudget("household_s", median_time(lambda: CLIENT.get("/api/household")))
+        got = CLIENT.get("/api/household").json()
+        self.assertEqual(len(got["profiles"]), 4)
+        big = next(p for p in got["profiles"] if p["id"] == 1)
+        self.assertTrue(big["doses"], "the demo's schedule gives today's doses")
+
+    def test_household_api_with_news(self):
+        """(#1670) The same right after the records changed, the big profile with something new too: its records put
+        together once for its doses and for what's flagged in the new import, as without news (they were put together
+        twice). The import, from no one's account, and the account's marker go after it: every other budget is of the
+        big fixture alone."""
+        t = f"{END}T08:00:00"
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        try:
+            with dbm.transaction(db):
+                before = records.imports(db, 1)
+                db.execute("INSERT INTO news_seen(user_id, profile_id, import_id, at) VALUES(?, 1, ?, 1)", (uid, max(before)))
+                records.store(db, 1, {"events": [{"id": 1, "t": t, "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],
+                                      "labs": [{"name": "Fictional ferritin", "unit": "ng/mL", "panel": "", "n": 1, "txt": [],
+                                                "pts": [[t, 9, 15, 150, "L", "9"]]}]}, "sync")
+
+            def cold():
+                records.forget(1)
+                return CLIENT.get("/api/household").json()
+            cold()   # not counted: the others' digests kept first
+            self.assertBudget("household_news_cold_s", median_time(cold))
+            big = next(p for p in cold()["profiles"] if p["id"] == 1)
+            self.assertTrue(big["doses"], "the demo's schedule gives today's doses")
+            self.assertEqual(big["news"], {"imports": 1, "results_flagged": 1})
+        finally:
+            with dbm.transaction(db):
+                records.drop(db, 1, [i for i in records.imports(db, 1) if i not in before])
+                db.execute("DELETE FROM news_seen WHERE user_id=? AND profile_id=1", (uid,))
+            records.forget(1)
+            db.close()
+
+    def test_household_api_with_waiting_imports(self):
+        """(#1671) Six more profiles with five waiting imports each, every one read before the records changed (as after a
+        lab name matched on any profile: jobs._stamp): Household reads them again for household.LOOK_SECONDS at most,
+        the rest left for the next load. The profiles go after it."""
+        db, pids = dbm.connect(), []
+        uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        whole = json.loads(CLIENT.get("/api/profiles/1/data").content)
+        data = {"events": whole["events"], "details": {}, "costs": [], "labs": whole["labs"]}
+        try:
+            for n in range(6):
+                pids.append(pid := prof.create_profile(db, f"Waiting {n} (fictional)", owner_id=uid))
+                with dbm.transaction(db):
+                    records.store(db, pid, data, "dataset")
+                labs, unit = jobs._plans(db, pid, "sanguity", data)
+                sealed = jobs._sealed("sanguity", data, None, [], labs, unit, {}).encode()
+                for _ in range(5):
+                    with dbm.transaction(db):
+                        up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+                        jid = db.execute("INSERT INTO jobs(profile_id, upload_id, state, importer, summary, created) VALUES(?, ?, 'preview', 'sanguity', ?, 0)",
+                                         (pid, up, crypto.enc(json.dumps({"new": True, "stamp": "before"})))).lastrowid
+                    os.makedirs(os.path.dirname(jobs.preview_path(pid, jid)), exist_ok=True)
+                    crypto.write_file(jobs.preview_path(pid, jid), sealed)
+            # not counted: each profile's records put together and kept, no waiting import read again
+            with mock.patch.object(household, "LOOK_SECONDS", 0):   # weakened: only so that the load timed is the one that reads them
+                CLIENT.get("/api/household")
+            t = time.perf_counter()
+            got = CLIENT.get("/api/household").json()
+            self.assertBudget("household_waiting_s", time.perf_counter() - t)
+            self.assertEqual([p["look"] for p in got["profiles"] if p["id"] in pids], [5] * 6)
+            measure("household_waiting_left", sum(json.loads(crypto.dec(r[0]))["stamp"] == "before" for r in db.execute(
+                "SELECT summary FROM jobs WHERE state='preview' AND profile_id IN (SELECT value FROM json_each(?))", (json.dumps(pids),))))
+        finally:
+            for pid in pids:
+                prof.delete_profile(db, pid)
+                records.forget(pid)
+            db.close()
+
+    def test_supply_api(self):
+        """(#1667, refill 5) GET …/medications/supply, which the Overview asks for once Today's doses is drawn, after its
+        records: right after the records changed (put together once, then each current medication counted) and again
+        with nothing changed (the kept records parsed and counted: nothing put together, counted)."""
+        url = "/api/profiles/1/medications/supply"
+
+        def cold():
+            records.forget(1)   # as after an import or an edit of the big profile (its records_rev changes)
+            r = CLIENT.get(url)
+            self.assertEqual(r.status_code, 200, r.text[:200])
+        self.assertBudget("supply_cold_s", median_time(cold))
+        self.assertEqual(CLIENT.get("/api/profiles/1/data").status_code, 200)   # (the records kept, as the page's own GET leaves them)
+        made, real = [], records._assemble
+
+        def counted(*a, **k):
+            made.append(1)
+            return real(*a, **k)
+        with mock.patch.object(records, "_assemble", counted):   # weakened: only counted, it runs as it is
+            self.assertBudget("supply_s", median_time(lambda: CLIENT.get(url)))
+        self.assertEqual(made, [], "the count read after the page's records put nothing together")
+        got = CLIENT.get(url)
+        measure("supply_bytes", len(got.content))
+        self.assertGreaterEqual(len(got.json()["estimates"]), 3, "the big profile's current medications")
 
     def test_watch_api(self):
         body = CLIENT.get("/api/profiles/1/watch").content
@@ -410,21 +697,63 @@ class StaticBudgets(unittest.TestCase):
         measure("static_parts_bytes", {k: sum(v.values()) for k, v in parts.items()})
         raw = sum(os.path.getsize(os.path.join(ROOT, "www", "css", n)) for n in parts["css"])
         measure("static_css_raw_bytes", raw)   # the stylesheets on disk, comments and all
+        slim = slim_copies()
+        slim_css = {n: (len(gzip.compress(slim[f"/css/{n}"], 1)) if len(slim[f"/css/{n}"]) >= 1024 else len(slim[f"/css/{n}"]))
+                    for n in parts["css"]} if slim else parts["css"]
+        measure("static_slim_bytes", sum(slim_css.values()) + sum(parts["fonts"].values()) + sum(parts["icons"].values()))
         total = measure("static_bytes", sum(sum(v.values()) for v in parts.values()))
         self.assertLessEqual(total, BUDGETS["static_bytes"],
                              f"static_bytes is over its budget (docs/performance.md): {total:,} > {BUDGETS['static_bytes']:,} {parts}")
+
+    def test_what_a_page_sends_first(self):
+        """(#1321) what each page's markup links, its stylesheets and scripts, as the published image's nginx sends
+        them (comment-free, each page's scripts joined: tools/join.py; gzip at nginx_level's level at 1 KB or more): all of it arrives before the page
+        is ready, the stylesheets before it paints. Sign-in's (the larger of sign-in's and setup's) and the records
+        page's have budgets: the smallest and the largest. sent_source_bytes_by_page keeps the checkout's sizes."""
+        slim = slim_copies()
+        sent, source = {}, {}
+        for page in sorted(os.listdir(os.path.join(ROOT, "www"))):
+            if not page.endswith(".html"):
+                continue
+            with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
+                html = f.read()
+            linked = lambda html: [re.sub(r"^(\.\./)+", "", path)   # (connect-return.html: ../, one deeper)   # noqa: E731
+                                   for path in re.findall(r'<link rel="stylesheet" href="([^"]+)"', html) + re.findall(r'<script src="([^"]+)"', html)]
+            total = raw_total = 0
+            for rel in linked(html):
+                with open(os.path.join(ROOT, "www", rel), "rb") as f:
+                    b = f.read()
+                raw_total += len(gzip.compress(b, 1)) if len(b) >= 1024 else len(b)
+            for rel in linked(slim.get("/" + page, html.encode()).decode()):
+                if (sb := slim.get("/" + rel)) is None:
+                    with open(os.path.join(ROOT, "www", rel), "rb") as f:
+                        sb = f.read()
+                total += len(gzip.compress(sb, nginx_level("/" + rel))) if len(sb) >= 1024 else len(sb)
+            sent[page[:-5]] = total
+            source[page[:-5]] = raw_total
+        measure("sent_bytes_by_page", sent)
+        measure("sent_source_bytes_by_page", source)
+        got = {"signin_sent_bytes": measure("signin_sent_bytes", max(sent["login"], sent["setup"])),
+               "records_sent_bytes": measure("records_sent_bytes", sent["index"])}
+        self.assertEqual({k: f"{v:,} > {BUDGETS[k]:,}" for k, v in got.items() if v > BUDGETS[k]}, {},
+                         "over budget (docs/performance.md)")
 
 
 # ---------------------------------------------------------------- the page's budgets, in a headless browser
 
 READY_JS = "() => { const m = performance.getEntriesByName('sanguity:ready')[0]; return m ? m.startTime : null; }"
+# (#1321, cold-load 2) every tab's scripts in (app.js tabsAllIn): the records page loads Labs', Body's and Costs' after its
+# ready mark, so a measurement that opens a tab next waits for them too; true on a commit without the loader
+ALL_IN_JS = "() => typeof tabsAllIn === 'undefined' || tabsAllIn"
 # a tab's first draw: from choosing it to the frame after (style, layout and paint included), and how many elements
 # the tab has then (each tab's own; tabs not shown keep theirs, as they were last drawn)
 DRAW_JS = """async t => { const [tab, view] = t.split("-");
   const s = performance.now(); switchTab(tab, view || "chart", true);
+  // (documents 1) the Documents tab asks for its list as it's first drawn: its draw is to its rows
+  if (tab === "documents") while (!document.querySelector("#docList .doc-row, #view-documents .empty-state")) await new Promise(r => setTimeout(r, 5));
   await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
   return [performance.now() - s, document.getElementById("view-" + tab).getElementsByTagName("*").length]; }"""
-TABS = ("overview", "health", "medications", "timeline", "labs", "labs-heatmap", "labs-latest", "costs")   # Medications since #275, Labs' Latest #993
+TABS = ("overview", "health", "medications", "timeline", "documents", "labs", "labs-heatmap", "labs-latest", "costs")   # Medications since #275, Labs' Latest #993, Documents (documents 1); owner OK 2026-12-25 (the glossary in Help, not a tab)
 # every card of Body and activity's with Chart | Table, shown as a table (#460): each its latest 200 rows, Show more for
 # the rest; {all: every card's choice is Table, more: the Show more buttons}
 H_TABLES = ["#h-body", "#h-heart", "#h-bp", "#h-glucose", "#h-temp", "#h-oxygen", "#h-resp", "#h-sleep", "#h-activity", "#h-zones", "#h-vo2", "#h-growth"]
@@ -477,10 +806,127 @@ def records_page(browser, errors, tab):
     page.wait_for_url(lambda u: "login" not in u)
     page.goto(f"{BASE}/index.html?profile=1#{tab}")
     page.wait_for_function(READY_JS, timeout=60000)
+    page.wait_for_function(ALL_IN_JS, timeout=60000)
     return page
 
 
 FRAMES_JS = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+
+
+# ---------------------------------------------------------------- a cold load on a slow connection (#328, #1321)
+# Each page loaded as a first visit over a slow connection: nothing cached, no service worker, Chromium's throttling at
+# #328's values (literal CDP numbers, not a DevTools preset), the app compressed as nginx sends it (NginxGzip, through
+# the sg-cold cookie), a fresh context at 1400 px each time; one load not counted, then the median of the runs.
+COLD_NET = {"offline": False, "latency": 150, "downloadThroughput": 1_600_000 / 8, "uploadThroughput": 750_000 / 8}   # #328's: 1.6 Mbps, 750 kbps, 150 ms
+COLD_RUNS, COLD_SOME = 5, 3   # #328's pages and setup five times; the others three
+SETUP_NEEDED = '{"needed": true, "records": false, "password_min": 12}'   # setup.html as a new install has it (setup.js :11-13), else it goes to sign-in
+# (name, address, signed in, runs, waits for sanguity:ready); {pid}: the demo profile; a page whose file isn't there is left out (an older commit)
+COLD_PAGES = (("sign-in", "login.html", False, COLD_RUNS, False), ("setup", "setup.html", False, COLD_RUNS, False),
+              ("overview", "index.html?profile={pid}#overview", True, COLD_RUNS, True), ("settings", "settings.html?profile={pid}", True, COLD_RUNS, False),
+              ("sources", "sources.html?profile={pid}", True, COLD_SOME, False), ("sharing", "sharing.html?profile={pid}", True, COLD_SOME, False),
+              ("guide", "guide.html?profile={pid}", True, COLD_SOME, False), ("household", "household.html", True, COLD_SOME, False),
+              ("help", "help.html", True, COLD_SOME, False))
+COLD_KINDS = ("html", "css", "js", "font", "api", "other")
+COLD_JS = r"""() => { const paint = Object.fromEntries(performance.getEntriesByType('paint').map(p => [p.name, p.startTime]));
+  const fcp = paint['first-contentful-paint'] ?? null, mark = performance.getEntriesByName('sanguity:ready')[0], nav = performance.getEntriesByType('navigation')[0];
+  const kind = r => /\/api\//.test(r.name) ? 'api' : /\.css(\?|$)/.test(r.name) ? 'css' : /\.js(\?|$)/.test(r.name) ? 'js' : /\.woff2(\?|$)/.test(r.name) ? 'font' : 'other';
+  const sent = {html: nav ? nav.encodedBodySize : 0}, first = {html: sent.html}, readySent = mark ? {html: sent.html} : {};
+  for (const r of performance.getEntriesByType('resource')) { const k = kind(r); sent[k] = (sent[k] || 0) + r.encodedBodySize;
+    if (fcp != null && r.responseEnd <= fcp) first[k] = (first[k] || 0) + r.encodedBodySize;
+    if (mark && r.responseEnd <= mark.startTime) readySent[k] = (readySent[k] || 0) + r.encodedBodySize; }
+  const api = performance.getEntriesByType('resource').filter(r => /\/api\//.test(r.name))
+    .map(r => [r.name.split('/api/')[1].split('?')[0].replace(/^profiles\/\d+\//, 'profiles/{pid}/'), Math.round(r.startTime), Math.round(r.responseEnd)])
+    .sort((a, b) => a[1] - b[1]);
+  const jsBefore = mark ? performance.getEntriesByType('resource').filter(r => /\/js\//.test(r.name) && r.responseEnd <= mark.startTime) : [];
+  const scriptsEnd = jsBefore.length ? Math.round(Math.max(...jsBefore.map(r => r.responseEnd))) : null;
+  return {fp: paint['first-paint'] ?? null, fcp, ready: mark ? mark.startTime : null, load: nav ? nav.loadEventStart || null : null, sent, first,
+    ready_sent: readySent, api, scripts_end: scriptsEnd, all: typeof tabsAllIn === 'undefined' || tabsAllIn}; }"""
+
+
+def cold_pages(pid):
+    """COLD_PAGES' rows whose page is in www/ (an older commit has fewer), the demo profile's id in each address"""
+    return [(name, path.format(pid=pid), *rest) for name, path, *rest in COLD_PAGES
+            if os.path.isfile(os.path.join(ROOT, "www", re.split(r"[?#]", path)[0]))]
+
+
+def cold_context(browser, path, cookies, errors):
+    """a page at 1400 px in a context of its own: nothing kept from another, no service worker; setup.html as a new
+    install has it; its script errors into errors"""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, service_workers="block")
+    if cookies:
+        ctx.add_cookies(cookies)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
+    if path.startswith("setup.html"):
+        page.route("**/api/setup", lambda r: r.fulfill(content_type="application/json", body=SETUP_NEEDED))
+    return ctx, page
+
+
+def cold_load(browser, path, cookies, ready, errors):
+    """one load of path at 1400 px in a context of its own: nothing cached, no service worker, #328's connection, the
+    app compressed as nginx sends it (the sg-cold cookie); COLD_JS's answer once it has painted (and is ready, with
+    every tab's scripts in: #1321, so sent counts the ones loaded after the ready mark too)"""
+    ctx, page = cold_context(browser, path, [{"name": "sg-cold", "value": "1", "url": BASE}, *cookies], errors)
+    try:
+        cdp = ctx.new_cdp_session(page)
+        cdp.send("Network.enable")
+        cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
+        cdp.send("Network.emulateNetworkConditions", COLD_NET)
+        page.goto(f"{BASE}/{path}", wait_until="load", timeout=120000)
+        got = None
+        for _ in range(1200):   # (the real CSP: no wait_for_function)
+            got = page.evaluate(COLD_JS)
+            if got["fcp"] is not None and (got["ready"] is not None and got["all"] or not ready):
+                return got
+            time.sleep(0.05)
+        raise AssertionError(f"{path}: no first paint{' or ready mark' if ready else ''} a minute after load: {got}")
+    finally:
+        ctx.close()
+
+
+def page_use(browser, path, cookies, ready, errors):
+    """what one load of path uses of its stylesheets and scripts, unthrottled, in a context of its own, tracked from
+    before it starts to its ready mark (ready) or its load: {sheet: [bytes of the rules used, bytes]} (CSS rule usage)
+    and {script: [characters run, characters]} (V8's precise coverage, each function's ranges applied in their order,
+    the outer first, so a block not run inside a function run counts as not run)"""
+    ctx, page = cold_context(browser, path, cookies, errors)
+    try:
+        cdp, sheets = ctx.new_cdp_session(page), {}
+        cdp.on("CSS.styleSheetAdded", lambda e: sheets.__setitem__(e["header"]["styleSheetId"], e["header"]))
+        for method, params in (("DOM.enable", {}), ("CSS.enable", {}), ("CSS.startRuleUsageTracking", {}), ("Profiler.enable", {}),
+                               ("Profiler.startPreciseCoverage", {"callCount": False, "detailed": True})):
+            cdp.send(method, params)
+        page.goto(f"{BASE}/{path}", wait_until="load", timeout=120000)
+        for _ in range(1200 if ready else 0):
+            if page.evaluate(READY_JS) is not None:
+                break
+            time.sleep(0.05)
+        rules = cdp.send("CSS.stopRuleUsageTracking")["ruleUsage"]
+        scripts = cdp.send("Profiler.takePreciseCoverage")["result"]
+    finally:
+        ctx.close()
+    css = {}
+    for sid, h in sheets.items():
+        if "/css/" not in h.get("sourceURL", ""):
+            continue
+        used = sorted((r["startOffset"], r["endOffset"]) for r in rules if r["styleSheetId"] == sid and r["used"])
+        # (an @layer or @media block a used rule is in is reported as used whole: only the rules with none inside count)
+        inner = [(a, b) for a, b in used if not any(a <= c and d <= b and (c, d) != (a, b) for c, d in used)]
+        css[h["sourceURL"].split("?")[0].rsplit("/", 1)[-1]] = [sum(b - a for a, b in inner), h["length"]]
+    js = {}
+    for s in scripts:
+        url = s["url"].split("?")[0]
+        if "/js/" not in url:
+            continue
+        name = url.rsplit("/", 1)[-1]
+        with open(os.path.join(ROOT, "www", "js", name), encoding="utf-8") as f:
+            n = len(f.read().encode("utf-16-le")) // 2   # (V8's offsets count UTF-16 units)
+        counts = bytearray(n)
+        for fn in s["functions"]:
+            for r in fn["ranges"]:
+                counts[r["startOffset"]:r["endOffset"]] = (b"\1" if r["count"] else b"\0") * (min(r["endOffset"], n) - r["startOffset"])
+        js[name] = [sum(counts), n]
+    return css, js
 
 
 def page_times(viewport, throttle=1):
@@ -507,10 +953,10 @@ def page_times(viewport, throttle=1):
             return page
         page = signed_in()
 
-        def ready():
+        def ready():   # the ready mark's time, once every tab's scripts are in too (ALL_IN_JS, #1321)
             for _ in range(1200):
                 v = page.evaluate(READY_JS)
-                if v is not None:
+                if v is not None and page.evaluate(ALL_IN_JS):
                     return v
                 time.sleep(0.05)
             raise AssertionError(f"the records page wasn't ready within a minute: {page.url} {page.inner_text('body')[:300]!r}")
@@ -561,6 +1007,145 @@ def page_times(viewport, throttle=1):
             pan_ms[tab] = min(page.evaluate(PAN_JS, tab) for _ in range(PAN_RUNS))
         browser.close()
     return ready_ms, draw_ms, elements, errors, paged, sections, tl_all, tables, pan_ms
+
+
+class ColdLoad(unittest.TestCase):
+    """each page's cold load on a slow connection (#328, #1321), on the demo profile: the records a new install first
+    shows (server/demo.py add, the normal encrypted import), as the dev server #328 measured had. It's added here and
+    removed after, before ServerBudgets counts the profiles (unittest runs the classes in their names' order)"""
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+            cls.pid = demo.add(db, uid)
+            # taken away after the class, and also when the sign-in below fails (tearDownClass doesn't run then), so the
+            # next class never finds a profile more
+            cls.addClassCleanup(cls.forget_demo, cls.pid)
+        finally:
+            db.close()
+        with sync_playwright() as p:   # signed in once, unthrottled, through the sign-in page, as records_page is
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto(BASE + "/login.html")
+            page.fill("#u", USER)
+            page.fill("#p", PW)
+            page.click("#b")
+            page.wait_for_url(lambda u: "login" not in u)
+            cls.cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
+            browser.close()
+
+    @staticmethod
+    def forget_demo(pid):
+        db = dbm.connect()
+        try:
+            demo.remove(db)
+        finally:
+            db.close()
+        records.forget(pid)
+
+    def test_a_cold_load_of_each_page(self):
+        """each page loaded cold (cold_load): its first paint and first contentful paint, the Overview's ready mark,
+        its load event, and what it was sent by kind, all of it and what had arrived by its first contentful paint
+        (the run of the median first contentful paint's), and, for the Overview, what had arrived by its ready mark (that
+        run's too: #1321, cold-load 2, what the ready waited for). Every page paints, the Overview is ready, no script
+        fails, and each is within its budget (#1321: sign-in's and setup's first paint, every other page's, the
+        Overview's ready)"""
+        from playwright.sync_api import sync_playwright
+        got, errors = {k: {} for k in ("fcp", "fp", "ready", "load", "sent", "first", "ready_sent", "api", "scripts_end")}, []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for name, path, signed, runs, ready in cold_pages(self.pid):
+                cookies = self.cookies if signed else []
+                cold_load(browser, path, cookies, ready, errors)   # not counted: then the server has the records kept, as a running install has
+                loads = sorted((cold_load(browser, path, cookies, ready, errors) for _ in range(runs)), key=lambda g: g["fcp"])
+                for k in ("fcp", "fp", "load") + (("ready",) if ready else ()):
+                    got[k][name] = round(statistics.median(g[k] for g in loads))
+                mid = loads[len(loads) // 2]
+                got["sent"][name] = {k: mid["sent"].get(k, 0) for k in COLD_KINDS}
+                got["first"][name] = {k: mid["first"].get(k, 0) for k in COLD_KINDS}
+                if ready:
+                    got["ready_sent"][name] = {k: mid["ready_sent"].get(k, 0) for k in COLD_KINDS}
+                    got["api"][name] = mid["api"]
+                    got["scripts_end"][name] = mid["scripts_end"]
+            browser.close()
+        for k, v in got.items():
+            measure({"fcp": "cold_fcp_ms", "fp": "cold_fp_ms", "ready": "cold_ready_ms", "load": "cold_load_ms",
+                     "sent": "cold_sent", "first": "cold_before_paint", "ready_sent": "cold_before_ready",
+                     "api": "cold_api", "scripts_end": "cold_scripts_end_ms"}[k] + "_by_page", v)
+        self.assertEqual(errors, [])
+        self.assertIn("overview", got["ready"])
+        paths = {a[0] for a in got["api"]["overview"]}
+        self.assertTrue({"me", "profiles/{pid}/data"} <= paths, got["api"]["overview"])
+        over, auth = {}, ("sign-in", "setup")   # (#1321) the budgets, as PageBudgets.check holds a tab's
+        for name, values in (("cold_signin_paint_ms", {k: v for k, v in got["fcp"].items() if k in auth}),
+                             ("cold_paint_ms", {k: v for k, v in got["fcp"].items() if k not in auth}),
+                             ("cold_ready_ms", got["ready"])):
+            measure(name + "_by_page", values)
+            measure(name, max(values.values()))
+            over.update({f"{name} on {k}": f"{v:,} > {BUDGETS[name]:,}" for k, v in values.items() if v > BUDGETS[name]})
+        self.assertEqual(over, {}, "over budget (docs/performance.md)")
+
+    def test_a_deep_link_to_a_tab(self):
+        """(report only, #1321, cold-load 2) the records page loaded cold on a tab whose scripts load when it's first
+        opened, Labs' charts and Costs: one load not counted, then COLD_SOME, the median of their ready marks. Every
+        run reaches the ready mark, with no script error"""
+        from playwright.sync_api import sync_playwright
+        got, errors = {}, []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for tab in ("labs-chart", "costs"):
+                path = f"index.html?profile={self.pid}#{tab}"
+                cold_load(browser, path, self.cookies, True, errors)   # not counted, as in test_a_cold_load_of_each_page
+                loads = [cold_load(browser, path, self.cookies, True, errors) for _ in range(COLD_SOME)]
+                self.assertTrue(all(g["ready"] is not None for g in loads), (tab, loads))
+                got[tab] = round(statistics.median(g["ready"] for g in loads))
+            browser.close()
+        measure("cold_deep_ready_ms", got)
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(got), ["costs", "labs-chart"])
+
+    def test_what_each_page_uses(self):
+        """(report only: what's left to cut, for a later slice of #1321) how much of each stylesheet and script a page
+        uses as it loads (page_use): the rules it matched, the code it ran"""
+        from playwright.sync_api import sync_playwright
+        css, js, errors = {}, {}, []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for name, path, signed, _, ready in cold_pages(self.pid):
+                sheets, scripts = page_use(browser, path, self.cookies if signed else [], ready, errors)
+                css[name] = {k: f"{u / 1000:.1f} / {t / 1000:.1f} KB" for k, (u, t) in sheets.items()}
+                used, total = sum(u for u, _ in scripts.values()), sum(t for _, t in scripts.values())
+                js[name] = f"{used / 1000:.1f} / {total / 1000:.1f} KB, raw ({len(scripts)} scripts)"
+            browser.close()
+        measure("cold_css_used_by_page", css)
+        measure("cold_js_used_by_page", js)
+        self.assertEqual(errors, [])
+        self.assertTrue(all(css.values()) and all(js) and "overview" in css, [css, js])
+
+    def test_the_proxy_sends_as_nginx_does(self):
+        """(#1321) a cold load's requests (the sg-cold cookie) come compressed as nginx.conf sends them: stylesheets,
+        scripts and the page gzipped, a font and a file under 1 KB as they are, and scripts and stylesheets without
+        their comments (tools/slim.py, as the published image serves them); without the cookie, as before"""
+        import httpx
+
+        def get(path, cold=True):
+            h = {"Accept-Encoding": "gzip", **({"Cookie": "sg-cold=1"} if cold else {})}
+            r = httpx.get(BASE + path, headers=h)
+            self.assertEqual(r.status_code, 200, path)
+            return r
+
+        def enc(path, cold=True):
+            return get(path, cold).headers.get("content-encoding")
+        self.assertEqual([enc("/css/app.css"), enc("/js/util.js"), enc("/login.html"), enc("/fonts/inter-v4.001-latin.woff2"),
+                          enc("/icons/icon.svg"), enc("/css/app.css", cold=False)], ["gzip", "gzip", "gzip", None, None, None])
+        from tools import slim
+        for path, fn in (("/js/util.js", slim.slim_js), ("/css/app.css", slim.slim_css)):
+            with open(os.path.join(ROOT, "www", path.lstrip("/")), encoding="utf-8", newline="") as f:
+                src = f.read()
+            self.assertEqual(get(path, cold=True).content, fn(src).encode("utf-8"), path)
+            self.assertEqual(get(path, cold=False).content, src.encode("utf-8"), path)
 
 
 class PageBudgets(unittest.TestCase):
@@ -615,6 +1200,7 @@ class PageBudgets(unittest.TestCase):
             page.wait_for_url(lambda u: "login" not in u)
             page.goto(f"{BASE}/index.html?profile=1#labs-chart")   # (its charts: Labs opens on Latest, #1160)
             page.wait_for_function(READY_JS, timeout=60000)
+            page.wait_for_function(ALL_IN_JS, timeout=60000)
             page.evaluate("() => { applyPreset('all'); state.marks = true; medsOnTrends = true; renderAll(); }")
             for width in (1400, 375, 320):
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
@@ -749,6 +1335,7 @@ class PageBudgets(unittest.TestCase):
             with page.expect_response(lambda x: x.url.endswith("/api/share/view")) as first:
                 page.goto(f"{BASE}/{r.json()['path']}")
             sent = first.value.json()   # #498: the view sends a long section's latest rows, with how many it has
+            page.locator("#share-costs .share-unfold").click(timeout=60000)   # the claims are folded
             page.wait_for_selector("#share-costs .share-more", timeout=60000)
             page.wait_for_timeout(300)
             height = measure("share_page_px", page.evaluate("document.documentElement.scrollHeight"))
@@ -814,7 +1401,7 @@ class PageBudgets(unittest.TestCase):
             browser.close()
         measure("share_printed_pages", {k: len(v[2]) for k, v in printed.items()})
         for label, (head, back, pages) in printed.items():
-            self.assertEqual([head, back], ["Test Latest Within its range Trend Results", [True, 1]], f"{label}: the histories put back after printing")
+            self.assertEqual([head, back], ["Test Latest Place in its range Trend Results", [True, 1]], f"{label}: the histories put back after printing")   # (owner OK 2026-12-24)
             self.assertTrue(len(pages) > 3 and max(p[0] for p in pages[:-1]) <= 792 / 4, [label, pages])
             self.assertTrue(all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for _, h, rs in pages), [label, pages])
         self.assertGreater(sum(1 for _, h, rs in printed["Ten years of results, printed (performance)"][2] if not rs), 50, "pages holding only a history")

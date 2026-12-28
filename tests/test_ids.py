@@ -438,7 +438,7 @@ TABLES = ("users", "profiles", "sessions", "passkeys", "uploads", "jobs", "event
           "connections", "same_results", "calendar_feeds", "journal", "share_links", "journal_photos", "med_reminders", "med_doses",
           "sync_skipped")
 KEPT = TABLES + ("memberships", "imports", "results", "documents", "activity", "upload_files", "devices", "recovery_codes",
-                 "settings", "sync_changes", "connect_pending", "summary_drafts", "cost_marks", "import_undos")
+                 "settings", "sync_changes", "connect_pending", "cost_marks", "import_undos")   # (summary_drafts: moved by version 68; visit-prep 5, #1668, owner OK 2026-12-17)
 
 
 class Schema(unittest.TestCase):
@@ -507,7 +507,11 @@ class Schema(unittest.TestCase):
         self.assertEqual({t: now[t][:len(cols[t])] for t in KEPT}, cols, "the same columns (a later version may add its own after them)")
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         now = {r[0]: r[1] for r in db.execute("SELECT name, sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL")}
+        indexes.pop("summary_drafts_user")   # (version 68: dropped with its table; visit-prep 5, #1668, owner OK 2026-12-17)
         self.assertEqual({k: now.get(k) for k in indexes}, indexes, "every index again")
+        # (version 68, PREP-2: the draft moved into its writer's general visit prep, private, first; owner OK 2026-12-17)
+        self.assertEqual(db.execute("""SELECT prep_id, profile_id, private_to, position, body, created_by, created_name, created
+                                       FROM visit_prep_items""").fetchall(), [(None, 2, 3, -1, "s", 3, "ines", 1)])
         schema = "".join(r[0] or "" for r in db.execute("SELECT sql FROM sqlite_master"))
         self.assertNotIn("_39", schema)
         for t in TABLES:

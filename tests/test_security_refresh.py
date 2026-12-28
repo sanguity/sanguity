@@ -34,7 +34,7 @@ sys.path.insert(0, ROOT)
 from fastapi.routing import APIRoute   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, crypto, db as dbm, jobs, main, profiles as prof, records, settings, uploads   # noqa: E402
+from server import accounts, atrest, crypto, db as dbm, jobs, main, med_supply, profiles as prof, records, settings, uploads, visitprep, whats_new   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -88,6 +88,9 @@ ROUTES = {
     # anyone signed in: nothing of anyone's records
     ("POST", "/api/profiles"): (USER, None), ("GET", "/api/uploads/limits"): (USER, None), ("GET", "/api/lab-names"): (USER, None),
     ("GET", "/api/lab-test-pages"): (USER, None),                     # "What is this test?" pages: the app's own table (#163)
+    ("GET", "/api/import/templates/lab-results.csv"): (USER, None),   # the lab spreadsheet template: the app's own file, nothing of anyone's (#1383)  # owner OK 2026-12-18
+    ("GET", "/api/explanations"): (USER, None),   # what records mean: the app's own text (#1520)
+    ("GET", "/api/household"): (USER, None),   # Household: today across the profiles one is on, only those (#1669)
     ("GET", "/api/settings/user"): (USER, None), ("PUT", "/api/settings/user/{key}"): (USER, None),
     ("GET", "/api/settings/user/sections"): (USER, None), ("POST", "/api/settings/user/reset"): (USER, None),
     ("GET", "/api/directory"): (USER, None), ("GET", "/api/directory/entry"): (USER, None),
@@ -98,6 +101,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/details"): (USER, "viewer"),   # records' details, as the page opens them (#217)
     ("GET", "/api/profiles/{pid}/visit-workouts"): (USER, "viewer"),   # the visits workout rules count, matched here (#1468)
     ("GET", "/api/profiles/{pid}/watch/ecg/{name}"): (USER, "viewer"),   # an ECG recording's samples (#182)
+    ("GET", "/api/profiles/{pid}/documents"): (USER, "viewer"),   # the Documents tab's list (#1399)
     ("GET", "/api/profiles/{pid}/documents/{doc}"): (USER, "viewer"),
     ("HEAD", "/api/profiles/{pid}/documents/{doc}"): (USER, "viewer"),   # its size (#1113)
     ("GET", "/api/profiles/{pid}/documents/{doc}/{part:path}"): (USER, "viewer"),
@@ -120,9 +124,15 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/medications/doses"): (USER, "viewer"),       # the medication log (#235)
     ("GET", "/api/profiles/{pid}/insurance"): (USER, "viewer"), ("GET", "/api/profiles/{pid}/insurance/{iid}/{side}"): (USER, "viewer"),   # #1137
     ("GET", "/api/profiles/{pid}/medications/entries"): (USER, "viewer"),     # your own medications and changes (#1091)
+    ("GET", "/api/profiles/{pid}/medications/supply"): (USER, "viewer"),      # refill running low (#1667, refill 4): each count  # owner OK 2026-12-18
     ("GET", "/api/profiles/{pid}/person"): (USER, "viewer"),           # about this person (#194)
-    ("GET", "/api/profiles/{pid}/summary"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/summary/questions"): (USER, "viewer"),
+    ("GET", "/api/profiles/{pid}/summary"): (USER, "viewer"),   # (visit-prep 5, #1668: PUT …/summary/questions removed; owner OK 2026-12-17)
     ("POST", "/api/profiles/{pid}/summary/preview"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/pdf"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/lab-day"): (USER, "viewer"),
+    ("GET", "/api/profiles/{pid}/prep"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/prep"): (USER, "viewer"),   # visit prep (#1668): a viewer's own items and an appointment's prep row  # owner OK 2026-12-17
+    ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),   # shared items: need(…, "editor") inside
+    ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),
+    ("GET", "/api/profiles/{pid}/prep/{prep_id}/candidates"): (USER, "viewer"),   # visit prep (#1668, visit-prep 6): what may be pulled in since the last visit  # owner OK 2026-12-17
+    ("GET", "/api/profiles/{pid}/prep/{prep_id}/match"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/prep/{prep_id}/carry"): (USER, "viewer"),   # visit prep (#1668, visit-prep 7): the visits offered; carry (shared items: need(…, "editor") inside)  # owner OK 2026-12-17
     ("GET", "/api/profiles/{pid}/emergency"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/emergency/pdf"): (USER, "viewer"),   # #1126
     ("POST", "/api/profiles/{pid}/emergency/image"): (USER, "viewer"),
     ("POST", "/api/profiles/{pid}/emergency/preview"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/emergency"): (USER, "editor"),   # #1162
@@ -138,6 +148,28 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/jobs"): (USER, "editor"), ("GET", "/api/profiles/{pid}/jobs/{jid}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): (USER, "editor"), ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): (USER, "editor"),   # (#1199)
+    ("POST", "/api/profiles/{pid}/documents/{doc}/read-results"): (USER, "editor"),   # (#1672)
+    ("POST", "/api/profiles/{pid}/documents/add"): (USER, "editor"),   # documents 2 (#1400)
+    ("DELETE", "/api/profiles/{pid}/documents/{doc}"): (USER, "editor"),   # documents 2 (#1400)
+    ("PUT", "/api/profiles/{pid}/documents/{doc}/details"): (USER, "editor"),   # documents 3 (#1401): a document's catalogue
+    ("POST", "/api/profiles/{pid}/documents/bulk"): (USER, "editor"),   # documents 3 (#1401): several documents at once
+    ("GET", "/api/profiles/{pid}/doc-tags"): (USER, "viewer"),   # documents 3 (#1401): the profile's document tags
+    ("POST", "/api/profiles/{pid}/doc-tags"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"),
+    ("DELETE", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"), ("POST", "/api/profiles/{pid}/doc-tags/{tid}/restore"): (USER, "editor"),
+    ("GET", "/api/profiles/{pid}/doc-rules"): (USER, "viewer"),   # documents 4 (#1402): the profile's document rules
+    ("POST", "/api/profiles/{pid}/doc-rules"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/doc-rules/{rid}"): (USER, "editor"),
+    ("DELETE", "/api/profiles/{pid}/doc-rules/{rid}"): (USER, "editor"),
+    ("POST", "/api/profiles/{pid}/doc-rules/{rid}/apply"): (USER, "editor"), ("POST", "/api/profiles/{pid}/doc-rules/{rid}/undo"): (USER, "editor"),
+    ("PUT", "/api/profiles/{pid}/doc-views"): (USER, "viewer"),   # documents 5 (#1402): an account's own saved views of the profile's documents  # owner OK 2026-12-18
+    ("POST", "/api/profiles/{pid}/documents/{doc}/links"): (USER, "editor"),   # documents 3b (#1766): a document linked to a record
+    ("DELETE", "/api/profiles/{pid}/documents/{doc}/links/{rec_hash}"): (USER, "editor"),   # documents 3b (#1766): and unlinked
+    ("GET", "/api/profiles/{pid}/doc-zip"): (USER, "viewer"),   # documents 3 (#1401): several documents as one zip
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/scan"): (USER, "editor"),   # (#1672) a scanned read's decisions
+    ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): (USER, "editor"),   # (#1672) a page's sealed picture
+    ("GET", "/api/profiles/{pid}/look"): (USER, "editor"), ("GET", "/api/profiles/{pid}/look/count"): (USER, "editor"),   # Waiting for you (#1648)
+    ("POST", "/api/profiles/{pid}/look/marks"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/look/marks/{mid}"): (USER, "editor"),   # Waiting for you's answers (needs-a-look 2, #1671)  # owner OK 2026-12-18
+    ("POST", "/api/profiles/{pid}/look/dates"): (USER, "editor"), ("POST", "/api/profiles/{pid}/edits/result-day"): (USER, "editor"),   # a result's date fixed (needs-a-look 8, #1671)  # owner OK 2026-12-22
+    ("POST", "/api/profiles/{pid}/look/units"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/look/units/{cid}"): (USER, "editor"),   # unit choices (needs-a-look 4, #1648)  # owner OK 2026-12-18
     ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/imports/{iid}/name"): (USER, "editor"),
     ("GET", "/api/profiles/{pid}/edits"): (USER, "editor"), ("POST", "/api/profiles/{pid}/edits"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): (USER, "editor"), ("GET", "/api/profiles/{pid}/edits/similar"): (USER, "editor"),
@@ -173,14 +205,26 @@ ROUTES = {
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/followups"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1138)
     ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"), ("PATCH", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1563: done alone)
+    ("PUT", "/api/profiles/{pid}/prep/{prep_id}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/prep/{prep_id}"): (USER, "editor"),   # visit prep (#1668): moved or removed  # owner OK 2026-12-17
+    ("POST", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup"): (USER, "editor"),   # visit prep (#1668, visit-prep 7): a follow-up made from an item  # owner OK 2026-12-17
     # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
     ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
+    # (#1670, whats-new 1) what's new since the last import: what others' imports brought, and each person's own marker, viewers too  # owner OK 2026-12-18
+    ("GET", "/api/profiles/{pid}/news"): (USER, "viewer"), ("GET", "/api/profiles/{pid}/news/import/{iid}"): (USER, "viewer"),
+    ("PUT", "/api/profiles/{pid}/news/seen"): (USER, "viewer"),
+    ("GET", "/api/diagnostic"): (USER, None),   # the diagnostic report (#1118)
     ("GET", "/api/profiles/{pid}/requests"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/requests"): (USER, "editor"),   # (#1133)
     ("PUT", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"),
     ("PUT", "/api/profiles/{pid}/requests/{rid}/import"): (USER, "editor"),
+    ("GET", "/api/profiles/{pid}/appeals"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/appeals"): (USER, "editor"),   # (#1673, claim appeals 1)  # owner OK 2026-12-18
+    ("PUT", "/api/profiles/{pid}/appeals/{aid}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/appeals/{aid}"): (USER, "editor"),
+    ("PUT", "/api/profiles/{pid}/appeals/{aid}/show"): (USER, "viewer"),   # (#1673, claim appeals 2) each person's own feed choice  # owner OK 2026-12-18
     ("PUT", "/api/profiles/{pid}/medications/listed"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/medications/hidden"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/medications/stopped"): (USER, "editor"),    # stopped taking, started again, undo (#1161)
     ("POST", "/api/profiles/{pid}/medications/again"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/medications/taking"): (USER, "editor"),
+    ("PUT", "/api/profiles/{pid}/medications/supply"): (USER, "editor"),      # its numbers set (refill 4, #1667)  # owner OK 2026-12-18
+    ("POST", "/api/profiles/{pid}/medications/supply/counts"): (USER, "editor"),   # a count noted and removed  # owner OK 2026-12-18
+    ("DELETE", "/api/profiles/{pid}/medications/supply/counts/{i}"): (USER, "editor"),   # owner OK 2026-12-18
     ("POST", "/api/profiles/{pid}/family/own"): (USER, "editor"),             # family history of your own (#1134)
     ("PUT", "/api/profiles/{pid}/family/own/{eid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/family/own/{eid}"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/family/hidden"): (USER, "editor"),
@@ -225,6 +269,9 @@ ROUTES = {
     ("GET", "/api/settings/install/instance"): (ADMIN, None), ("PUT", "/api/settings/install/defaults/{key}"): (ADMIN, None),   # General → This server (#1159)
     ("POST", "/api/settings/install/updates/check"): (ADMIN, None),
     ("POST", "/api/settings/install/updates/seen"): (ADMIN, None),   # (#1597) "Updated to X.Y.Z" read: not shown again until the next version
+    # (#1598) one-click update: every one an admin's; apply and cancel the fresh check too
+    ("GET", "/api/settings/install/updates/oneclick"): (ADMIN, None), ("POST", "/api/settings/install/updates/apply"): (ADMIN, None),
+    ("POST", "/api/settings/install/updates/cancel"): (ADMIN, None), ("GET", "/api/settings/install/updates/run"): (ADMIN, None),
     ("POST", "/api/settings/install/taken/seen"): (ADMIN, None),   # General's word on what was taken from the environment (#1158)
     # General -> Text recognition (#1129): the pass, a language imported, downloaded or removed; and a document's text and
     # the search of documents' text, as the records are
@@ -238,6 +285,12 @@ ROUTES = {
     ("POST", "/api/connect/sources/{cid}/test"): (ADMIN, None),
     ("GET", "/api/backups"): (ADMIN, None), ("POST", "/api/backups"): (ADMIN, None), ("POST", "/api/backups/check"): (ADMIN, None),
     ("PUT", "/api/backups/schedule"): (ADMIN, None), ("DELETE", "/api/backups/replaced/{name}"): (ADMIN, None),   # (#595)
+    # off-site copies (#156, off-site 4)  # owner OK 2026-12-18
+    ("GET", "/api/offsite"): (ADMIN, None), ("POST", "/api/offsite/test"): (ADMIN, None), ("PUT", "/api/offsite"): (ADMIN, None),
+    ("PUT", "/api/offsite/policy"): (ADMIN, None), ("POST", "/api/offsite/phrase"): (ADMIN, None),
+    ("POST", "/api/offsite/phrase/confirm"): (ADMIN, None), ("POST", "/api/offsite/send"): (ADMIN, None),
+    ("POST", "/api/offsite/check"): (ADMIN, None), ("POST", "/api/offsite/fetch"): (ADMIN, None),
+    ("DELETE", "/api/offsite/copies/{name}"): (ADMIN, None), ("POST", "/api/offsite/off"): (ADMIN, None),
     # the provider directory's lists, read by the server when an admin asks (#992): not under /api/directory, anyone's
     ("GET", "/api/provider-directory"): (ADMIN, None), ("POST", "/api/provider-directory/update"): (ADMIN, None),
 }
@@ -358,12 +411,15 @@ class Reach(unittest.TestCase):
         table = [
             (V, [p + "/data", p + "/details?ids=1", p + "/watch", p + "/members", p + "/imports", p + "/settings", p + "/settings/sections",
                 p + "/connections", p + "/connections/warnings", p + "/calendar", p + "/journal", p + "/summary", p + "/person",
-                p + "/latest/seen", p + "/visit-workouts"]),
-            (E, [p + "/export", p + "/jobs", p + "/edits", p + "/watch/receiver", p + "/cycle", p + "/condition-presets"]),
+                p + "/latest/seen", p + "/visit-workouts", p + "/documents"]),
+            (E, [p + "/export", p + "/jobs", p + "/edits", p + "/watch/receiver", p + "/cycle", p + "/condition-presets",
+                p + "/look", p + "/look/count"]),
             (O, [p + "/activity", p + "/links"]),
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
-                "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory"]),
-            (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user"]),
+                "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/offsite", "/api/provider-directory",
+                "/api/diagnostic?errors=1", "/api/settings/install/updates/oneclick", "/api/settings/install/updates/run"]),
+            (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/import/templates/lab-results.csv", "/api/settings/user",
+                "/api/diagnostic", "/api/explanations", "/api/household"]),
         ]
         for rule, paths in table:
             for path in paths:
@@ -377,6 +433,153 @@ class Reach(unittest.TestCase):
         self.assertFalse(j["admin"])
         self.assertEqual(j["sources"], [])
 
+    def test_adding_and_deleting_documents_is_an_editors(self):   # documents 2 (#1400): a viewer 403, a stranger 404, no session 401
+        db = dbm.connect()
+        up = uploads.create(db, self.pid, self.uid["olive"])
+        uploads.add_file(db, self.pid, up, "a.pdf", io.BytesIO(b"%PDF-1.4\n"))
+        uploads.finish(db, self.pid, up)
+        db.close()
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, f"/api/profiles/{self.pid}/documents/add", "POST", json={"upload": up, "files": ["a.pdf"]})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the document
+            r = self.status(who, f"/api/profiles/{self.pid}/documents/no-such-document", "DELETE")
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+
+    def test_a_documents_details_are_an_editors(self):   # documents 3 (#1401): a viewer 403, a stranger 404, no session 401
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the document
+            r = self.status(who, f"/api/profiles/{self.pid}/documents/no-such-document/details", "PUT", json={"note": "n"})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+        r = self.status("eddie", f"/api/profiles/{self.pid}/documents/no-such-document/details", "PUT", json={"note": "n"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "There's no such document in this profile's records."))
+
+    def test_linking_a_document_is_an_editors(self):   # documents 3b (#1766): a viewer 403, a stranger 404, no session 401
+        base = f"/api/profiles/{self.pid}/documents/no-such-document/links"
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the document
+            r = self.status(who, base, "POST", json={"rec": {"type": "followup", "id": 1}})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            r = self.status(who, base + "/" + "0" * 32, "DELETE")
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+        r = self.status("eddie", base, "POST", json={"rec": {"type": "followup", "id": 1}})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "There's no such document in this profile's records."))
+        r = self.status("eddie", base + "/not-a-hash", "DELETE")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "That link isn't one of this document's."))
+
+    def test_document_rules_an_editors_and_read_by_a_viewer(self):   # documents 4 (#1402): an admin not shared 404, as anyone's
+        base = f"/api/profiles/{self.pid}/doc-rules"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            self.assertEqual(self.status(who, base).status_code, want, who)
+        def writes(rid):
+            return [("POST", base, {"words": "fictional", "kind": "letter"}), ("PUT", f"{base}/{rid}", {"on": False}),
+                    ("DELETE", f"{base}/{rid}", None), ("POST", f"{base}/{rid}/apply", {"dry": True}),
+                    ("POST", f"{base}/{rid}/undo", {"undo": {"rule": rid, "apply": "0" * 16, "sig": "0"}})]
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the rule
+            for method, path, body in writes(1):
+                r = self.status(who, path, method, **({"json": body} if body is not None else {}))
+                self.assertEqual(r.status_code, want, f"{who} {method} {path}: {r.text[:200]}")
+        for method, path, body in writes(999_999)[1:]:   # an editor: a rule this profile hasn't, in words
+            r = self.status("eddie", path, method, **({"json": body} if body is not None else {}))
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That rule isn't one of this profile's."), (method, path))
+
+    def test_saved_document_views_are_each_accounts_own(self):   # documents 5 (#1402): anyone the profile is shared with saves their own; an admin not shared 404
+        url = f"/api/profiles/{self.pid}/doc-views"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, url, "PUT", json={"value": []})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+
+    def test_visit_prep_a_viewers_own_and_an_editors_shared(self):   # visit-prep 3 (#1668): another's own item is a 404 to everyone
+        p = f"/api/profiles/{self.pid}/prep"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, p)
+            self.assertEqual(r.status_code, want, who)
+            if want == 200:
+                self.assertEqual(r.headers.get("cache-control"), "no-store")
+        r = self.status("vera", p + "/general/items", "POST", json={"kind": "question", "text": "A viewer's own (fictional)"})
+        self.assertEqual(r.status_code, 201, r.text)
+        iid = r.json()["id"]
+        self.assertEqual(self.status("vera", p + "/general/items", "POST", json={"kind": "question", "text": "x", "private": False}).status_code, 403)
+        for who, want in (("olive", 404), ("eddie", 404), ("stan", 404), (None, 401)):
+            self.assertEqual(self.status(who, f"{p}/general/items/{iid}", "PUT", json={"state": "asked"}).status_code, want, who)
+        u = DATA["upcoming"][0]
+        r = self.status("vera", p, "POST", json={"appt_ident": f"upcoming|{u['t']}|{u['title']}|{u['where']}"})
+        self.assertEqual(r.status_code, 201, r.text)
+        prep = r.json()["id"]
+        self.assertEqual(self.status("vera", f"{p}/{prep}", "DELETE").status_code, 403)
+        self.assertEqual(self.status("eddie", f"{p}/{prep}", "DELETE").status_code, 200)
+        self.assertEqual(self.status("vera", f"{p}/general/items/{iid}", "DELETE").status_code, 200)
+
+    def test_visit_prep_candidates_are_a_members_read(self):   # visit-prep 6 (#1668): what may be pulled in, a member's read
+        p = f"/api/profiles/{self.pid}/prep/general/candidates"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, p)
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            if want == 200:
+                self.assertEqual(r.headers.get("cache-control"), "no-store")
+
+    def test_whats_new_is_each_members_read_and_own_marker(self):   # whats-new 1 (#1670): viewers too; no one else
+        p = f"/api/profiles/{self.pid}/news"
+        db = dbm.connect()
+        try:
+            iid = db.execute("SELECT MAX(id) FROM imports WHERE profile_id=?", (self.pid,)).fetchone()[0]
+        finally:
+            db.close()
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            for path, method, kw in ((p, "GET", {}), (f"{p}/import/{iid}", "GET", {}), (p + "/seen", "PUT", {"json": {"import": 0}})):
+                r = self.status(who, path, method, **kw)
+                self.assertEqual(r.status_code, want, f"{who} {method} {path}: {r.text[:200]}")
+                if want == 404:
+                    self.assertEqual(r.json()["detail"], "No such profile.", who)
+        r = self.status("olive", f"{p}/import/999999999")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, whats_new.NO_IMPORT))
+
+    def test_visit_prep_after_the_visit_reads_and_writes(self):   # visit-prep 7 (#1668): the offers a member's read
+        p = f"/api/profiles/{self.pid}/prep/general"
+        for who, want, said in (("olive", 404, visitprep.NO_PREP), ("eddie", 404, visitprep.NO_PREP), ("vera", 404, visitprep.NO_PREP),
+                                ("stan", 404, "No such profile."), ("ada", 404, "No such profile."), (None, 401, None)):
+            r = self.status(who, p + "/match")
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            if said:
+                self.assertEqual(r.json()["detail"], said, who)
+        r = self.status("vera", p + "/items", "POST", json={"kind": "question", "text": "Vera's own, not asked (fictional)", "state": "not_asked"})
+        self.assertEqual(r.status_code, 201, r.text)
+        iid = r.json()["id"]
+        u = DATA["upcoming"][0]
+        r = self.status("olive", f"/api/profiles/{self.pid}/prep", "POST", json={"appt_ident": f"upcoming|{u['t']}|{u['title']}|{u['where']}"})
+        self.assertIn(r.status_code, (200, 201), r.text)
+        to = r.json()["id"]
+        r = self.status("eddie", p + "/carry", "POST", json={"items": [iid], "to": str(to)})
+        self.assertEqual(r.status_code, 404, "vera's own isn't there for an editor")
+        r = self.status("vera", p + "/carry", "POST", json={"items": [iid], "to": str(to)})
+        self.assertEqual((r.status_code, r.json().get("carried")), (200, 1), r.text)
+        self.assertEqual(self.status("olive", f"/api/profiles/{self.pid}/prep/{to}", "DELETE").status_code, 200)
+        self.assertEqual(self.status("vera", f"{p}/items/{iid}", "DELETE").status_code, 200)
+        r = self.status("eddie", p + "/items", "POST", json={"kind": "question", "text": "Shared, asked (fictional)", "state": "asked", "private": False})
+        self.assertEqual(r.status_code, 201, r.text)
+        shared = r.json()["id"]
+        self.assertEqual(self.status("vera", f"{p}/items/{shared}/followup", "POST", json={"text": "x"}).status_code, 403)
+        r = self.status("eddie", f"{p}/items/{shared}/followup", "POST", json={"text": "A follow-up from it (fictional)"})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.status("eddie", f"/api/profiles/{self.pid}/followups/{r.json()['followup']}", "DELETE").status_code, 200)
+        self.assertEqual(self.status("eddie", f"{p}/items/{shared}", "DELETE").status_code, 200)
+
+    def test_medication_supply_read_by_a_member_set_by_an_editor(self):   # refill 4 (#1667): no current medication here
+        p = f"/api/profiles/{self.pid}/medications/supply"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, p)
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            if want == 200:
+                self.assertEqual((r.json()["estimates"], r.headers["cache-control"]), ([], "no-store"), who)
+        for method, path, body in (("PUT", "", {"med": "fictorin", "usual_days": 30, "was": ""}),
+                                   ("POST", "/counts", {"med": "fictorin", "day": "2026-11-01", "amount": 1, "unit": "tablets"}),
+                                   ("DELETE", "/counts/0", {"med": "fictorin", "was": ""})):
+            for who, want in (("olive", 404), ("eddie", 404), ("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):
+                r = self.status(who, p + path, method, json=body)
+                self.assertEqual(r.status_code, want, f"{who} {method}: {r.text[:200]}")
+                if who in ("olive", "eddie"):
+                    self.assertEqual(r.json()["detail"], med_supply.NO_MED, "past the role: the medication checked")
+                if who in ("stan", "ada"):
+                    self.assertEqual(r.json()["detail"], "No such profile.", f"{who} {method}: refused before the medication is looked at")
+
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their
         scripts are there for everyone and only the server keeps the install's to its admins. Every route they ask for is
@@ -384,10 +587,10 @@ class Reach(unittest.TestCase):
         provider's directory, the lab names, outside connections, each its own share for a non-admin). And each one
         that reads refuses an owner, an editor, a viewer and an account with no profile, for real."""
         with open(os.path.join(ROOT, "www", "settings.html"), encoding="utf-8") as f:
-            scripts = re.findall(r'<script src="js/([\w-]+\.js)"></script>', f.read())
-        install = ["admin.js", "admin-sources.js", "admin-backups.js", "outside.js", "activity.js", "admin-host.js",
+            scripts = re.findall(r'<script src="js/([\w-]+\.js)" defer></script>', f.read())
+        install = ["admin.js", "admin-sources.js", "admin-backups.js", "admin-offsite.js", "outside.js", "activity.js", "admin-host.js",
                    "gen-security.js", "gen-signin.js", "gen-backups.js", "admin-phone.js", "gen-about.js", "gen-demo.js", "restart.js",
-                   "gen-ocr.js", "gen-instance.js"]   # General's sections (#998, #1101, #1109, #1121, #1129, #1159; #1173: restart.js, the restart settings in each section)
+                   "gen-ocr.js", "gen-instance.js", "gen-update.js"]   # General's sections (#998, #1101, #1109, #1121, #1129, #1159; #1173: restart.js; #1598: gen-update.js, owner OK 2026-12-19)
         self.assertEqual([s for s in install if s not in scripts], [], "Install's scripts on the Settings page")
         heads = set()
         for s in install:
@@ -442,7 +645,8 @@ class Reach(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(set(r.json()) - {"profile", "expires", "from", "to", "sections", "cut"}, {"visits"})   # cut: the long sections cut (#498)
         self.assertNotIn("set-cookie", r.headers)
-        for path in (f"/api/profiles/{self.pid}/data", f"/api/profiles/{self.pid}/details?ids=1", f"/api/profiles/{self.pid}/journal", "/api/me"):
+        for path in (f"/api/profiles/{self.pid}/data", f"/api/profiles/{self.pid}/details?ids=1", f"/api/profiles/{self.pid}/journal", "/api/me",
+                     "/api/explanations"):
             self.assertEqual(holder.get(path).status_code, 401)   # the link is no session
         self.assertEqual(holder.get(f"/api/profiles/{self.pid}/calendar.ics", params={"token": token}).status_code, 404)
         self.assertEqual(holder.post("/api/share/view", json={"token": feed}, headers=H).status_code, 404)
@@ -460,12 +664,18 @@ class Reach(unittest.TestCase):
 PLAIN = {
     "activity": {"actor", "action", "ip", "item"},           # item: a document's random id (activity.once)
     "backup_runs": {"kind", "origin", "state", "file", "stage", "message", "result", "created_name"},   # no health data
+    "offsite_copies": {"target", "name", "sha256", "key_id", "state"},   # (#156) hashes, a backup's name, a key's id; as backup_runs
+    "offsite_runs": {"kind", "origin", "state", "file", "stage", "message", "result", "created_name"},   # (#156) as backup_runs
     "calendar_feeds": {"token_hash", "details", "tz"},
     "connect_pending": {"state_hash", "redirect_uri", "scopes", "token_url", "kinds", "since"},
     "connections": {"source", "issuer", "fhir_base", "credential", "scopes", "state", "cursor", "pending_cursor",
                     "error_kind", "kinds", "since", "attach"},   # source, issuer: the admin's vendor setting (accepted)
-    "cost_marks": {"target"}, "devices": {"token_hash"}, "documents": {"id", "ext"},
+    "cost_marks": {"target"}, "devices": {"token_hash"},
+    "csv_maps": {"lookup"},   # (#1671) a keyed hash, never words (owner OK 2026-12-18)
+    "documents": {"id", "ext", "sha"},   # sha: a keyed hash of a document's bytes (DOC-1, #1400)
     "document_text": {"doc_id", "state", "source", "why", "capped", "langs"},   # (#1129) a document's random id, how it was read
+    "doc_catalog": {"key_hash"},   # a keyed hash of the document's event key (DOC-2, #1401)
+    "doc_links": {"doc_hash", "rec_hash", "state"},   # keyed hashes, and linked/unlinked (DOC-2, #1401)
     "edits": {"target", "action", "other"}, "events": {"key_hash"}, "import_undos": {"by_name"},
     "imports": {"origin", "format"}, "jobs": {"state", "stage", "importer", "keep", "same"},
     "journal": {"created_name", "changed_name"}, "journal_photos": {"file", "type"}, "med_reminders": {"created_name", "changed_name"},
@@ -475,8 +685,13 @@ PLAIN = {
     "cost_plans": {"created_name", "changed_name"}, "cost_bills": {"created_name", "changed_name"},   # #1127, #1128: as med_entries'
     "insurance_plans": {"front", "front_type", "back", "back_type", "created_name", "changed_name"},   # #1137: random file names, jpeg/png/webp
     "followups": {"created_name", "changed_name"},   # #1138
+    "visit_preps": {"created_name", "changed_name"}, "visit_prep_items": {"created_name", "changed_name"},   # visit-prep 2 (#1668): account names, as the journal's (owner OK 2026-12-17)
+    "med_supply": {"created_name", "changed_name"},   # refill 3 (#1667): account names, as med_reminders'  # owner OK 2026-12-18
     "records_requests": {"created_name", "changed_name"},   # #1133
+    "claim_appeals": {"created_name", "changed_name"},   # #1673: as records_requests'  # owner OK 2026-12-18
     "labmaps": {"lookup", "importer", "created_name", "changed_name"},
+    "look_marks": {"kind", "target"},   # (#1671) keyed hashes and a fixed kind, never words (owner OK 2026-12-18)
+    "unit_choices": {"lookup"},   # (#1648) a keyed hash, never words (owner OK 2026-12-18)
     "memberships": {"role"}, "meta": {"k", "v"}, "outside_contacts": {"purpose"},
     "passkeys": {"credential_id", "public_key", "rp_id", "name", "transports"},
     "notify_optins": {"kind"}, "notify_sent": {"key", "kind", "state"},   # (#1130) ids, a kind and a state: never a message
@@ -486,12 +701,15 @@ PLAIN = {
     "share_links": {"created_name", "token_hash", "revoked_name"}, "signin_failures": {"ip", "step"},
     "smart_clients": {"name", "vendor", "issuer", "client_id", "auth", "scopes", "discovery"},
     "sync_removed": {"what"}, "sync_skipped": {"ref_hash"}, "upload_files": {"name", "file"}, "uploads": {"state"},
+    "update_runs": {"run", "from_version", "to_version", "state", "stage", "backup", "message", "created_name"},   # (#1598) versions, a backup file's name, an account name, the updater's words cleaned: no health data
     "users": {"username", "pw_hash", "webauthn_handle"},
 }
 # settings kept in settings.value, not sealed: how things look and the install's sync rules, never a record
 PLAIN_SETTINGS = {"sync.attachAuto", "sync.attachMaxMB", "sync.attachTypes", "sync.attachBudgetMB", "sync.staleDays", "tabs",
                   "activity.days",   # (#1002) a variable's, plain as every one is (#999)
                   "theme", "tone", "inRange", "guide", "dates.timeZone", "dates.format", "units",
+                  "textSize",   # (#1688) how big the text is: a display choice, no one's health
+                  "household.left", "household.start",   # (#1669) profile ids an account left off Household, and on or off: no one's health
                   "latest.show",   # (#1259) what Labs → Latest shows: everything, what's new, or the latest draw day
                   "host.publicOrigins",   # General → Host (#1000): addresses the app gives out anyway, never health information
                   "phone.uploadUrl",   # General → Phone receiver (#1003): the same
@@ -506,7 +724,14 @@ PLAIN_SETTINGS = {"sync.attachAuto", "sync.attachMaxMB", "sync.attachTypes", "sy
                   "ocr.languages", "ocr.downloads",   # (#1129) language codes, and on or off
                   "instance.name", "updates.check",   # (#1159) the server's name (no one's), and on or off
                   "outside.none", "outside.healthLinks", "outside.signIn", "outside.notifications", "outside.directory",
-                  "outside.blocked"}   # (#1167) switches, and hosts: none is anyone's health   # (#1159) the server's name (no one's), and on or off
+                  "outside.offsite",   # (#156) on or off   # owner OK 2026-12-18
+                  "outside.blocked",   # (#1167) switches, and hosts: none is anyone's health   # (#1159) the server's name (no one's), and on or off
+                  # (#156) off-site copies: a kind, where they go (an address, region, bucket, folder, user name: never a
+                  # sign-in, which the address refuses and is kept apart, sealed), counts, choices and a switch
+                  "offsite.kind", "offsite.endpoint", "offsite.region", "offsite.bucket", "offsite.prefix",
+                  "offsite.addressing", "offsite.user", "offsite.send", "offsite.keepDaily", "offsite.keepWeekly",
+                  "offsite.keepMonthly", "offsite.deletes", "offsite.lockDays", "offsite.check", "offsite.limitKbps",
+                  "offsite.escrow"}
 
 
 class AtRest(unittest.TestCase):
@@ -633,7 +858,12 @@ class QuietLogs(unittest.TestCase):
             self.assertIn("PRIVATE", crypto.dec(j["message"]))   # the person is told, encrypted at rest
         finally:
             db.close()
-        text = out.getvalue()
+        # the worker records the state first and logs after (jobs.run), so the state alone doesn't mean the line is there
+        for _ in range(200):
+            text = out.getvalue()
+            if f"import job {jid}" in text:
+                break
+            time.sleep(0.05)
         self.assertIn(f"import job {jid}", text)
         self.assertNotIn("PRIVATE", text)
 

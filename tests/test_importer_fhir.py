@@ -205,6 +205,11 @@ class Bundle(Shape, unittest.TestCase):
         self.assertEqual(m["title"], "Atorvastatin 20 mg tablet")
         self.assertEqual(self.data["details"][m["id"]]["instructions"], "Take 1 tablet by mouth daily")
 
+    def test_a_conditions_code_is_kept(self):
+        probs = {p["name"]: p for p in self.data["problems"]}
+        self.assertEqual((probs["Hyperlipidemia"]["code"], probs["Hyperlipidemia"]["system"]), ("55822004", "SNOMED CT"))   # (#1831) as C-CDA's keep theirs
+        self.assertNotIn("code", probs["Pneumonia"])   # text only
+
     def test_imaging_and_documents(self):
         (x,) = by_kind(self.data, "imaging")
         self.assertIn("pneumonia", self.data["details"][x["id"]]["report"][0][1])
@@ -389,7 +394,7 @@ class PortalEverything(Shape, unittest.TestCase):
         from server import medications   # #50: the fill sits under its prescription's medication, with its pharmacy and supply
         (m,) = medications.history(json.loads(json.dumps(self.data)))   # as the app has them: detail ids as text
         self.assertEqual(m["fills"], [{"t": "2025-09-01", "id": fill["id"], "title": "Atorvastatin 20 mg tablet",
-                                       "pharmacy": "Harbor View Pharmacy", "supply": 30}])
+                                       "pharmacy": "Harbor View Pharmacy", "supply": 30, "quantity": "30 tablet", "void": None}])
 
     def test_appointments(self):
         self.assertEqual(self.data["upcoming"], [{"t": "2027-02-12T09:30:00-06:00", "title": "Annual physical", "who": "Dr. Priya Lindqvist",
@@ -410,6 +415,58 @@ class PortalEverything(Shape, unittest.TestCase):
         self.assertEqual(keys(again), keys(self.data))
         ks = [e["key"] for e in self.data["events"]]
         self.assertEqual(len(ks), len(set(ks)))
+
+
+class ConditionCodes(unittest.TestCase):
+    """(#1831) A Condition keeps one code, as C-CDA's problems keep theirs, for the condition presets to read first:
+    ICD-10-CM's, else WHO ICD-10's, else SNOMED CT's, by URL or OID; another system's, or none, keeps none."""
+
+    def test_icd_10_cm_first_then_icd_10_then_snomed_ct(self):
+        imo = {"system": "http://www.imohealth.com/codes", "code": "123"}
+        codes = {"c1": {"coding": [imo, {"system": "http://snomed.info/sct", "code": "44054006"},
+                                   {"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "E11.9"}], "text": "Type 2 diabetes (fictional)"},
+                 "c2": {"coding": [{"system": "http://snomed.info/sct/", "code": "38341003"}], "text": "Hypertension (fictional)"},
+                 "c3": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10", "code": "J45"}], "text": "Asthma (fictional)"},
+                 "c4": {"coding": [imo], "text": "Something coded elsewhere (fictional)"},
+                 "c5": {"text": "Typed in (fictional)"},
+                 "c6": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "  "}, {"system": "http://snomed.info/sct", "code": "84114007"}],
+                        "text": "Heart failure (fictional)"},
+                 "c7": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": ["E11"]}, {"system": ["x"], "code": "1"}, "E11", None],
+                        "text": "Odd codings (fictional)"},
+                 # the systems' OIDs, as older servers write them
+                 "c8": {"coding": [{"system": "urn:oid:2.16.840.1.113883.6.96", "code": "40930008"},
+                                   {"system": "urn:oid:2.16.840.1.113883.6.90", "code": "E03.9"}], "text": "Hypothyroidism (fictional)"},
+                 "c9": {"coding": [{"system": "urn:oid:2.16.840.1.113883.6.3", "code": "E66.9"}], "text": "Obesity (fictional)"},
+                 "c10": {"coding": [{"system": "urn:oid:2.16.840.1.113883.6.96", "code": "396275006"}], "text": "Osteoarthritis (fictional)"}}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [
+                {"resource": {"resourceType": "Condition", "id": i, "clinicalStatus": {"coding": [{"code": "active"}]}, "code": cc}}
+                for i, cc in codes.items()]}, f)
+        got = {p["name"]: (p.get("code"), p.get("system")) for p in fhir.parse({"b.json": os.path.join(tmp, "b.json")})["data"]["problems"]}
+        self.assertEqual(got, {"Type 2 diabetes (fictional)": ("E11.9", "ICD-10-CM"), "Hypertension (fictional)": ("38341003", "SNOMED CT"),
+                               "Asthma (fictional)": ("J45", "ICD-10"), "Something coded elsewhere (fictional)": (None, None),
+                               "Typed in (fictional)": (None, None), "Heart failure (fictional)": ("84114007", "SNOMED CT"),
+                               "Odd codings (fictional)": (None, None), "Hypothyroidism (fictional)": ("E03.9", "ICD-10-CM"),
+                               "Obesity (fictional)": ("E66.9", "ICD-10"), "Osteoarthritis (fictional)": ("396275006", "SNOMED CT")})
+
+
+class BodyWeights(unittest.TestCase):
+    def test_a_weight_is_in_pounds_by_its_unit_and_one_not_known_is_said(self):
+        """Any unit but kg and g was taken for pounds: 70 "kgs" was 70 lb, 120 ounces 120 lb."""
+        tmp = tempfile.mkdtemp(prefix="sanguity-weights-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        given = [{"value": 80, "code": "kg"}, {"value": 70, "unit": "kgs"}, {"value": 120, "code": "[oz_av]"}, {"value": 150, "code": "[lb_av]"},
+                 {"value": 151}, {"value": 9, "unit": "firkin"}]
+        obs = [{"resource": {"resourceType": "Observation", "id": f"w{i}", "status": "final", "category": [{"coding": [{"code": "vital-signs"}]}],
+                             "code": {"coding": [{"system": "http://loinc.org", "code": "29463-7"}]}, "effectiveDateTime": f"2026-03-0{i + 1}T08:00:00Z",
+                             "valueQuantity": q}} for i, q in enumerate(given)]
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": obs}, f)
+        out = fhir.parse(upload(tmp))
+        self.assertEqual([w[1] for w in out["data"]["clinicWeights"]], [176.4, 154.3, 7.5, 150, 151])
+        self.assertEqual(out["warnings"], ["1 reading in a unit Sanguity doesn't know was left out: weight (firkin)."])
 
 
 class HealthCard(unittest.TestCase):
@@ -440,6 +497,75 @@ class HealthCard(unittest.TestCase):
                           "src": "Fictional County Health Department"})
         self.assertTrue(all(e["key"].startswith("fhir:h:") for e in imms) and imms[0]["key"] != imms[1]["key"])
         self.assertEqual([e["key"] for e in by_kind(self.parse()["data"], "immunization")], [e["key"] for e in imms])
+
+
+# (#1954) urine tests as labs such as Quest and LabCorp name them, bare, beside blood tests: (name, LOINC code, value, unit)
+UNLISTED = [("Potassium", "2829-0", 60, "mmol/d"), ("Glucose", "2350-7", 100, "mg/dL"), ("Glucose", "2350-7", "Negative", None),
+            ("Creatinine", "2161-8", 120, "mg/dL"), ("Creatinine", "2160-0", 0.9, "mg/dL"), ("Glucose", "2345-7", 92, "mg/dL"),
+            ("Gluc Ser/Pl", "2345-7", 95, "mg/dL"), ("Potassium", None, 4.1, "mmol/L"), ("Microalbumin", "14957-5", 12, "mg/L")]
+# what each importer makes of them: {series: ([values], [text results], its code)}
+UNLISTED_SERIES = {"Potassium (LOINC 2829-0)": ([60], [], "2829-0"), "Glucose (LOINC 2350-7)": ([100], ["Negative"], "2350-7"),
+                   "Creatinine (LOINC 2161-8)": ([120], [], "2161-8"), "Creatinine": ([0.9], [], "2160-0"),
+                   "Glucose, Blood": ([92, 95], [], "2345-7"), "Potassium, Blood": ([4.1], [], None), "Microalbumin": ([12], [], "14957-5")}
+# two spellings or letter cases of a lab the list knows, under one code it doesn't: one series, the lab's own name and
+# the code. "Glucose, Blood" is shown "Glucose", so its name is "Glucose (LOINC 5792-7)"
+SPELLINGS = [("Creatinine", "2161-8", 120, "mg/dL"), ("CREATININE", "2161-8", 118, "mg/dL"), ("HGB", "20509-6", 13.1, "g/dL"),
+             ("Hemoglobin", "20509-6", 13.4, "g/dL"), ("Glucose", "5792-7", 100, "mg/dL"), ("GLUCOSE", "5792-7", 250, "mg/dL")]
+SPELLINGS_SERIES = {"Creatinine (LOINC 2161-8)": ([118, 120], [], "2161-8"), "Hemoglobin (LOINC 20509-6)": ([13.1, 13.4], [], "20509-6"),
+                    "Glucose (LOINC 5792-7)": ([100, 250], [], "5792-7")}
+
+
+class UnlistedCodes(unittest.TestCase):
+    """#1954: a lab whose LOINC code lab-aliases.json doesn't list is never named or charted as the list's lab of its
+    name. A 24-hour urine potassium (2829-0) named "Potassium" was "Potassium, Blood", a urine glucose (2350-7) and its
+    "Negative" were "Glucose, Blood", and a urine creatinine (2161-8) named "Creatinine" went into the blood
+    creatinine's series: 0.9 and 120 mg/dL on one chart. A name the list knows is told apart by its code; one it doesn't
+    stays as reported. A code the list knows still names its lab, whatever the name, and a lab without a code is still
+    found by its name."""
+
+    def parse(self, obs):
+        tmp = tempfile.mkdtemp(prefix="sanguity-1954-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        entries = []
+        for i, (name, code, value, unit) in enumerate(obs):
+            o = {"resourceType": "Observation", "id": f"u{i}", "status": "final",
+                 "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+                 "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": c} for c in (code if isinstance(code, tuple) else [code] if code else [])]},
+                 "effectiveDateTime": f"2026-03-0{1 + i % 3}T08:00:00Z"}
+            o.update({"valueString": value} if isinstance(value, str) else {"valueQuantity": {"value": value, "unit": unit}})
+            entries.append({"resource": o})
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        return fhir.parse({"b.json": os.path.join(tmp, "b.json")})
+
+    def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
+        out = self.parse(UNLISTED)
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        got = {s["name"]: (sorted(p[1] for p in s["pts"]), [t[1] for t in s["txt"]], s.get("loinc")) for s in out["data"]["labs"]}
+        self.assertEqual(got, UNLISTED_SERIES)
+
+    def test_spellings_of_a_listed_lab_under_one_code_are_one_series(self):
+        """Two spellings were two series of one key, and the whole upload was refused."""
+        out = self.parse(SPELLINGS)
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        got = {s["name"]: (sorted(p[1] for p in s["pts"]), [t[1] for t in s["txt"]], s.get("loinc")) for s in out["data"]["labs"]}
+        self.assertEqual(got, SPELLINGS_SERIES)
+
+    def test_of_several_loinc_codings_one_the_list_knows_names_it(self):
+        """A result with two LOINC codings is named by one lab-aliases.json lists, then by the first; its code (and so
+        its key) is the first, as before."""
+        labs = self.parse([("Hemoglobin", ("20509-6", "718-7"), 13.1, "g/dL"), ("HGB", ("718-7", "20509-6"), 13.4, "g/dL"),
+                           ("Creatinine", ("2161-8", "99999-9"), 120, "mg/dL")])["data"]["labs"]
+        self.assertEqual(sorted((s["name"], s["loinc"], s["key"], sorted(p[1] for p in s["pts"])) for s in labs), [
+            ("Creatinine (LOINC 2161-8)", "2161-8", "loinc:2161-8", [120]), ("Hemoglobin", "20509-6", "loinc:20509-6", [13.1, 13.4])])
+
+    def test_a_name_read_as_reported_stays_as_it_is(self):   # (#1337)
+        from server.importers import common
+        with common.as_reported(["Potassium"]):
+            labs = self.parse([("Potassium", "2829-0", 60, "mmol/d")])["data"]["labs"]
+        self.assertEqual([s["name"] for s in labs], ["Potassium"])
 
 
 def keys(data):
@@ -537,6 +663,55 @@ class Keys(unittest.TestCase):
             self.assertEqual(len(ks), len(set(ks)), d)
             self.assertFalse(any("|" in k for k in ks if k.startswith("loinc:")), d)
 
+    def test_case_only_names_under_one_code_and_unit_fold(self):
+        """(#1962) An unlisted lab name in two letter cases under one code and unit collided after key disambiguation
+        and refused the whole file. It folds into one series; different units, codes or names stay separate."""
+        from server import importers
+        from server.importers import common
+        self.assertIsNone(common.canonical_lab(name="Quixotin"))
+        self.assertIsNone(common.canonical_lab(name="Zebrin"))
+
+        def obs(i, name, system, code, value, unit, day):
+            o = {"resourceType": "Observation", "id": f"c{i}", "status": "final",
+                 "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+                 "code": {"text": name, "coding": [{"system": system, "code": code}]},
+                 "effectiveDateTime": f"2026-03-0{day}T08:00:00Z"}
+            o.update({"valueString": value} if isinstance(value, str) else {"valueQuantity": {"value": value, "unit": unit}})
+            return {"resource": o}
+
+        loinc = fhir.LOINC
+        entries = [
+            obs(1, "Quixotin", loinc, "99999-9", 12.0, "ng/mL", 1),
+            obs(2, "QUIXOTIN", loinc, "99999-9", 15.0, "ng/mL", 2),
+            obs(3, "QUIXOTIN", loinc, "99999-9", "Trace", None, 3),
+            obs(4, "QUIXOTIN", loinc, "99999-9", 0.02, "ug/L", 4),
+            obs(5, "Othertin", loinc, "88888-8", 3.0, "mg/dL", 1),
+            obs(6, "OTHERTIN", loinc, "77777-7", 4.0, "mg/dL", 2),
+            obs(7, "Novelin", loinc, "66666-6", 5.0, "U/L", 1),
+            obs(8, "Altname", loinc, "66666-6", 6.0, "U/L", 2),
+            obs(9, "Zebrin", "http://example.org/lab", "Z-1", 7.0, "mg/L", 1),
+            obs(10, "ZEBRIN", "http://example.org/lab", "Z-1", 8.0, "mg/L", 2),
+        ]
+        p = os.path.join(self.tmp, "case.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        out = fhir.parse({"case.json": p})
+        self.assertEqual(importers.check(out), [])
+        by_key = {s["key"]: s for s in out["data"]["labs"]}
+        self.assertEqual(sorted(by_key), [
+            "fhir:http://example.org/lab|Z-1",
+            "loinc:66666-6|U/L|altname",
+            "loinc:66666-6|U/L|novelin",
+            "loinc:77777-7",
+            "loinc:88888-8",
+            "loinc:99999-9|ng/mL",
+            "loinc:99999-9|ug/L",
+        ])
+        self.assertEqual([pt[1] for pt in by_key["loinc:99999-9|ng/mL"]["pts"]], [12.0, 15.0])
+        self.assertEqual([t[1] for t in by_key["loinc:99999-9|ng/mL"]["txt"]], ["Trace"])
+        self.assertEqual([pt[1] for pt in by_key["loinc:99999-9|ug/L"]["pts"]], [0.02])
+        self.assertEqual([pt[1] for pt in by_key["fhir:http://example.org/lab|Z-1"]["pts"]], [7.0, 8.0])
+
     def test_resource_without_id(self):
         obs = {"resourceType": "Observation", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
                "code": {"coding": [{"system": "http://loinc.org", "code": "2345-7"}]},
@@ -612,10 +787,10 @@ class Flags(unittest.TestCase):
             json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
         d = fhir.parse({"flags.json": os.path.join(tmp, "flags.json")})["data"]
         self.assertEqual({s["name"]: s["pts"][0][4] for s in d["labs"] if s["pts"]},
-                         {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",
+                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK 2026-12-24)
                           "Basophils": ""})
         self.assertEqual({r[0]: r[4] for e in d["details"].values() if e.get("type") == "result" for r in e.get("rows") or []},
-                         {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",
+                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK 2026-12-24)
                           "Basophils": "", "Urine culture": "A"})
 
 
@@ -672,6 +847,33 @@ class ImpossibleDates(unittest.TestCase):
             json.dump({"resourceType": "Bundle", "type": "collection",
                        "entry": [obs("hdl", "HDL Cholesterol", when)] + ([] if alone else [obs("ldl", "LDL Cholesterol", "2025-01-10")])}, f)
         return fhir.parse({"b.json": p})
+
+    def test_a_medication_with_no_date_is_said(self):
+        """One with no date at all was dropped without a word: it's named, with what to do, unless another record of it has a
+        date. Not one entered in error, nor one whose date isn't on the calendar, which has a note of its own."""
+        def out(*meds):
+            tmp = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, tmp, True)
+            p = os.path.join(tmp, "b.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {"resourceType": "MedicationStatement", "id": f"m{i}", "status": "active",
+                           "medicationCodeableConcept": {"text": name}, **more}} for i, (name, more) in enumerate(meds)]}, f)
+            r = fhir.parse({"b.json": p})
+            return [e["title"] for e in by_kind(r["data"], "med")], r["warnings"]
+        dated = ("Fictorin 5 mg", {"effectiveDateTime": "2025-01-10"})
+        self.assertEqual(out(dated, ("Placebex 10 mg", {}), ("Examplo 1 mg", {"status": "entered-in-error"}), ("Fictorin 5 mg", {})),
+                         (["Fictorin 5 mg"], ["The medication records: left out Placebex 10 mg: it has no start date. Add it under Medications, "
+                                              "with the date it was started, to keep it."]))
+        self.assertIn(" and 5 more: they have no start date.", out(dated, *((f"Placebex {n} mg", {}) for n in range(25)))[1][0])
+        for bad in ("2025-02-30", "2025-13", "2025-02-30T08:00:00Z"):
+            got, notes = out(dated, ("Placebex 10 mg", {"effectiveDateTime": bad}))
+            self.assertEqual((got, len(notes), "exist on the calendar" in notes[0]), (["Fictorin 5 mg"], 1, True), bad)
+        # one that has a date Sanguity can't read is said as that (it was dropped without a word)
+        for bad in ("Unknown", "03/16/2025", "20250316", "2025-3-6", "Mar 16, 2025", 20250316, {"x": 1}):
+            self.assertEqual(out(dated, ("Placebex 10 mg", {"effectiveDateTime": bad}), ("Fictorin 5 mg", {"effectiveDateTime": bad})),
+                             (["Fictorin 5 mg"], ["The medication records: left out Placebex 10 mg: it has no start date Sanguity can read. Add it under Medications, "
+                                                  "with the date it was started, to keep it."]), bad)
+        self.assertEqual([" can read" in n for n in out(dated, ("Placebex 10 mg", {}), ("Examplo 1 mg", {"effectiveDateTime": "Unknown"}), ("Blankol 1 mg", {"effectiveDateTime": " "}))[1]], [False, True])
 
     def test_iso_refuses_what_isnt_on_the_calendar(self):
         for s in self.BAD:
@@ -903,6 +1105,261 @@ class Malformed(unittest.TestCase):
             json.dump({"events": []}, f)
         with self.assertRaises(ValueError):
             fhir.parse({"data.json": p})
+
+
+def obs(oid, name="Potassium", v=4.1, code="2823-3", unit="mmol/L", t="2026-03-04T09:00:00-05:00", **more):
+    return {"resourceType": "Observation", "id": oid, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+            "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]}, "effectiveDateTime": t,
+            **({"valueQuantity": {"value": v, "unit": unit}} if v is not None else {}), **more}
+
+
+def report(rid, *results, status="final", t="2026-03-04T09:00:00-05:00", **more):
+    return {"resourceType": "DiagnosticReport", "id": rid, "status": status, "code": {"text": "Panel"}, "effectiveDateTime": t,
+            "result": [{"reference": f"Observation/{r}"} for r in results], **more}
+
+
+class OneFile(unittest.TestCase):
+    """Resources of one made-up Bundle, parsed."""
+
+    def parse(self, *resources):
+        tmp = tempfile.mkdtemp(prefix="sanguity-fhir-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        p = os.path.join(tmp, "b.json")
+        with open(p, "w") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in resources]}, f)
+        return fhir.parse({"b.json": p})
+
+    def rows(self, out):
+        return [row for e in by_kind(out["data"], "labitem") for row in out["data"]["details"][e["id"]]["rows"]]
+
+
+class Withdrawn(OneFile):
+    def test_withdrawn_results_are_left_out_and_counted(self):
+        """A result cancelled or entered in error isn't imported, in a report or not, nor are those of a report withdrawn
+        whole, nor its conclusion; the notes say how many."""
+        out = self.parse(report("r1", "a", "b"), obs("a", v=7.9, status="entered-in-error"), obs("b", "Sodium", 140, "2951-2"),
+                         report("r2", "c", status="entered-in-error"), obs("c", "Hemoglobin", 5.1, "718-7", "g/dL"),
+                         report("r3", status="cancelled", conclusion="Not done"), obs("d", "Chloride", 99, "2075-0", status="cancelled"))
+        self.assertEqual([r[:2] for r in self.rows(out)], [["Sodium", "140"]])
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Sodium, Blood"])
+        self.assertEqual({e["k"] for e in out["data"]["events"]}, {"lab", "labitem"})
+        self.assertEqual(out["warnings"], ["Left out 3 results and 1 report marked as cancelled, withdrawn or entered in error by the source."])
+        self.assertIsInstance(out["warnings"][0], fhir.common.Check)
+
+    def test_a_result_another_report_holds_too_is_kept(self):
+        out = self.parse(report("r1", "a", status="cancelled"), report("r2", "a"), obs("a"))
+        self.assertEqual(([r[1] for r in self.rows(out)], out["warnings"]), (["4.1"], []))
+
+    def test_a_table_of_withdrawn_results_is_not_shown_as_a_report(self):
+        out = self.parse(report("r1", "a", text={"div": "<div>Potassium 7.9</div>"}), obs("a", v=7.9, status="entered-in-error"), obs("b", "Sodium", 140, "2951-2"))
+        self.assertNotIn("7.9", json.dumps(out["data"]))
+
+    def test_nothing_but_withdrawn_says_so(self):
+        with self.assertRaisesRegex(ValueError, "Left out 1 result marked"):
+            self.parse(obs("a", status="entered-in-error"))
+
+
+class Said(OneFile):
+    def comments(self, out):
+        return [c for e in by_kind(out["data"], "labitem") for c in out["data"]["details"][e["id"]]["comments"]]
+
+    def test_a_labs_note_on_a_result_is_its_comment(self):
+        """What the lab notes on a result is among its comments, named where the report has other results."""
+        said = [{"text": "Specimen hemolyzed; result unreliable."}]
+        self.assertEqual(self.comments(self.parse(obs("a", note=said))), ["Specimen hemolyzed; result unreliable."])
+        out = self.parse(report("r", "a", "b"), obs("a", note=said), obs("b", "Sodium", 140, "2951-2"))
+        self.assertEqual(self.comments(out), ["Potassium: Specimen hemolyzed; result unreliable."])
+        self.assertEqual(self.comments(self.parse(obs("a", comment="Repeated and confirmed"))), ["Repeated and confirmed"])
+
+    def test_headings_and_results_without_a_value_arent_results(self):
+        """A panel's heading isn't a result, and one the lab gave no value for is listed on its day but has no trend."""
+        out = self.parse(report("r", "p", "a", "b"), obs("p", "Basic panel", None, "51990-0", hasMember=[{"reference": "Observation/a"}]),
+                         obs("a"), obs("b", "Sodium", None, "2951-2", dataAbsentReason={"text": "Not performed"}))
+        self.assertEqual([r[:2] for r in self.rows(out)], [["Potassium", "4.1"], ["Sodium", ""]])
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Potassium, Blood"])
+        self.assertEqual([e["title"] for e in by_kind(out["data"], "lab")], ["2 lab results"])
+        out = self.parse(obs("a", v=None, note=[{"text": "Quantity not sufficient"}]))
+        self.assertEqual((self.comments(out), out["warnings"]), (["Quantity not sufficient"], []))
+
+    def med(self, *doses):
+        out = self.parse({"resourceType": "MedicationRequest", "id": "m", "status": "active", "authoredOn": "2026-03-04",
+                          "medicationCodeableConcept": {"text": "Exampril"}, "dosageInstruction": list(doses)})
+        e, = by_kind(out["data"], "med")
+        return out["data"]["details"][e["id"]]["instructions"], len(out["warnings"])
+
+    def test_a_dose_given_only_in_parts_is_said_in_words(self):
+        """A dose with no text of its own is said from its parts; with a part not read, it isn't said in part, and a note
+        says so."""
+        mg = {"doseAndRate": [{"doseQuantity": {"value": 2.5, "unit": "mg"}}]}
+        every = lambda n, per, unit, **more: {"timing": {"repeat": {"frequency": n, "period": per, "periodUnit": unit, **more}}}   # noqa: E731
+        self.assertEqual(self.med({**mg, "route": {"text": "by mouth"}, **every(1, 1, "d")}), ("2.5 mg, by mouth, once a day", 0))
+        self.assertEqual(self.med({**mg, **every(2, 1, "d", boundsDuration={"value": 10, "code": "d"})}), ("2.5 mg, 2 times a day, for 10 days", 0))
+        self.assertEqual(self.med({**mg, **every(1, 8, "h"), "asNeededCodeableConcept": {"text": "pain"}}), ("2.5 mg, every 8 hours, as needed for pain", 0))
+        self.assertEqual(self.med({"text": "Take one daily", **mg}), ("Take one daily", 0))
+        self.assertEqual(self.med({**mg, "timing": {"code": {"coding": [{"code": "BID"}]}}}), ("2.5 mg, 2 times a day", 0))
+        for part in (every(1, 1, "wk", dayOfWeek=["mon"]), every(1, 1, "d", frequencyMax=3), {"maxDosePerPeriod": {}},
+                     {"doseAndRate": [{"rateQuantity": {"value": 5, "unit": "mL/h"}}]}, {"timing": {"event": ["2026-03-04"]}}, {"route": 7},
+                     {"timing": {"code": {"coding": [{"code": ["BID"]}]}}}):
+            with self.subTest(part):
+                self.assertEqual(self.med({**mg, **part}), ("", 1))
+        self.assertEqual(self.med(), ("", 0))
+
+    def test_steps_of_a_dose_are_said_in_order_and_together(self):
+        """Steps are said by their sequence; with one not read, none made from parts is said, as it'd read as the whole."""
+        step = lambda n, v, **more: {"sequence": n, "doseAndRate": [{"doseQuantity": {"value": v, "unit": "mg"}}],   # noqa: E731
+                                     "timing": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", **more}}}
+        self.assertEqual(self.med(step(2, 20), step(1, 40)), ("40 mg, once a day; 20 mg, once a day", 0))
+        self.assertEqual(self.med(step(1, 40), step(2, 20, dayOfWeek=["mon"])), ("", 1))
+        self.assertEqual(self.med({"sequence": 1, "text": "Take as told"}, step(2, 20), step(3, 20, dayOfWeek=["mon"])), ("Take as told", 1))
+
+
+class Versions(OneFile):
+    def test_of_two_versions_of_a_result_the_newer_is_read(self):
+        """The same Observation twice in one upload, as sent first and as corrected, is one result, whichever comes first."""
+        at = lambda day: {"meta": {"lastUpdated": f"2026-03-{day}T12:00:00Z"}}   # noqa: E731
+        ways = {"lastUpdated": (at("05"), at("09")), "versionId": ({"meta": {"versionId": "9"}}, {"meta": {"versionId": "10"}}), "status": ({}, {"status": "corrected"})}
+        for how, (first, then) in ways.items():
+            a, b = obs("k", v=4.1, **first), obs("k", v=4.9, **then)
+            for pair in ((a, b), (b, a)):
+                with self.subTest(how):
+                    self.assertEqual([p[1] for s in self.parse(report("r", "k"), *pair)["data"]["labs"] for p in s["pts"]], [4.9])
+                    self.assertEqual([p[1] for s in self.parse(*pair)["data"]["labs"] for p in s["pts"]], [4.9])
+        self.assertEqual(len(self.rows(self.parse(obs("k"), obs("k")))), 1, "the same twice")
+        self.assertEqual([r[1] for r in self.rows(self.parse(obs("k", v=4.1), obs("k", v=4.9)))], ["4.1", "4.9"], "nothing tells: both kept")
+
+    def test_two_records_of_one_id_are_both_kept(self):
+        """Two hospitals number their records alike: where the thing, the person or, with no server named, the day isn't
+        the same, neither is the other's older version."""
+        at = lambda day: {"meta": {"lastUpdated": f"2026-03-{day}T12:00:00Z"}}   # noqa: E731
+        names = lambda out: sorted(s["name"] for s in out["data"]["labs"])   # noqa: E731
+        k = obs("1", **at("05"))
+        self.assertEqual(names(self.parse(k, obs("1", "Sodium", 140, "2951-2", **at("09")))), ["Potassium, Blood", "Sodium, Blood"])
+        self.assertEqual(names(self.parse(k, obs("1", "Sodium", 140, "2951-2", status="entered-in-error", **at("09")))), ["Potassium, Blood"])
+        for more in ({"t": "2026-01-04T09:00:00-05:00"}, {"subject": {"reference": "Patient/b"}}):
+            self.assertEqual(len(self.rows(self.parse({**k, "subject": {"reference": "Patient/a"}}, obs("1", v=4.9, **at("09"), **more)))), 2)
+        cond = lambda what, day: {"resourceType": "Condition", "id": "1", "code": {"text": what}, **at(day)}   # noqa: E731
+        self.assertEqual({p["name"] for p in self.parse(cond("Atrial fibrillation", "05"), cond("Asthma", "09"))["data"]["problems"]},
+                         {"Atrial fibrillation", "Asthma"})
+        allergy = lambda what, day: {"resourceType": "AllergyIntolerance", "id": "1", "type": "allergy", "code": {"text": what}, **at(day)}   # noqa: E731
+        self.assertEqual(len(self.parse(allergy("Latex", "05"), allergy("Penicillin", "09"))["data"]["problems"]), 2)
+
+    def test_status_says_which_is_newer(self):
+        """With no version, a final result is newer than its preliminary one, and a cancelled one than either."""
+        for a, b, want in (("preliminary", "final", ["4.9"]), ("final", "cancelled", []), ("corrected", "entered-in-error", [])):
+            for pair in ((obs("k", v=4.1, status=a), obs("k", v=4.9, status=b)), (obs("k", v=4.9, status=b), obs("k", v=4.1, status=a))):
+                out = self.parse(*pair, obs("n", "Sodium", 140, "2951-2"))
+                self.assertEqual([r[1] for r in self.rows(out) if r[0] == "Potassium"], want, (a, b))
+
+    def test_a_problem_sent_twice(self):
+        c = {"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "meta": {"lastUpdated": "2026-03-05T12:00:00Z"},
+             "clinicalStatus": {"coding": [{"code": "active"}]}}
+        now = {**c, "meta": {"lastUpdated": "2026-04-05T12:00:00Z"}, "clinicalStatus": {"coding": [{"code": "resolved"}]}}
+        self.assertEqual([p["status"] for p in self.parse(now, c)["data"]["problems"]], ["Resolved"])
+
+
+class SeveralRanges(OneFile):
+    """Of a result's several reference ranges, the one for this person is taken; where that can't be told, none is, no
+    flag is worked out, and the row says each as given."""
+    MEN, WOMEN = ({"low": {"value": a}, "high": {"value": b}, "appliesTo": [{"text": x}]} for a, b, x in ((13.5, 17.5, "Male"), (12, 16, "Female")))
+
+    def read(self, value, *ranges, patient=None, **more):
+        """(low, high, flag) and the row's range as printed."""
+        out = self.parse(*([{"resourceType": "Patient", "id": "p", **patient}] if patient else []),
+                         obs("a", "Hemoglobin", value, "718-7", "g/dL", subject={"reference": "Patient/p"}, referenceRange=list(ranges), **more))
+        p, = out["data"]["labs"][0]["pts"]
+        return tuple(p[2:5]), self.rows(out)[0][3]
+
+    def test_the_persons_own(self):
+        girl = {"gender": "female", "birthDate": "2016-05-01"}
+        self.assertEqual(self.read(12.6, self.MEN, self.WOMEN, patient=girl), ((12, 16, ""), "12 - 16"))
+        self.assertEqual(self.read(12.6, self.MEN, self.WOMEN, patient={"gender": "male"}), ((13.5, 17.5, "L"), "13.5 - 17.5"))
+        adult = {"low": {"value": 38}, "high": {"value": 380}, "age": {"low": {"value": 18, "unit": "years"}}}
+        child = {"low": {"value": 8}, "high": {"value": 80}, "age": {"high": {"value": 17, "unit": "years"}}}
+        self.assertEqual(self.read(30, adult, child, patient=girl)[0], (8, 80, ""))
+        self.assertEqual(self.read(30, adult, child, patient={"birthDate": "2008-03-05"})[0], (8, 80, ""), "17 until tomorrow")
+        self.assertEqual(self.read(30, adult, child, patient={"birthDate": "2008-03-04"})[0], (38, 380, "L"), "18 today")
+
+    def test_the_normal_one_not_the_goal_of_treatment(self):
+        goal, normal = ({"low": {"value": a}, "high": {"value": b}, "type": {"coding": [{"code": c}]}} for a, b, c in ((2, 3, "therapeutic"), (0.9, 1.1, "normal")))
+        self.assertEqual(self.read(1.0, goal, normal), ((0.9, 1.1, ""), "0.9 - 1.1"))
+
+    def test_none_where_it_cant_be_told(self):
+        both = "Male: 13.5 - 17.5; Female: 12 - 16"
+        for who in (None, {"gender": "unknown"}, {"birthDate": "1980-01-01"}):
+            self.assertEqual(self.read(11, self.MEN, self.WOMEN, patient=who), ((None, None, ""), both))
+        low = [{"coding": [{"code": "L"}]}]
+        self.assertEqual(self.read(11, self.MEN, self.WOMEN, interpretation=low)[0], (None, None, "L"), "the lab's own flag stays")
+        phase = {"low": {"value": 1}, "high": {"value": 2}, "type": {"coding": [{"code": "luteal"}]}}
+        self.assertEqual(self.read(3, self.WOMEN, phase, patient={"gender": "female"}), ((None, None, ""), "Female: 12 - 16; luteal: 1 - 2"))
+        self.assertEqual(self.read(3, {**phase, "type": {}}, {"low": {"value": 5}})[1], "range: 1 - 2; range: >= 5")
+
+    def test_what_isnt_a_competing_range_is_set_aside(self):
+        """A note among the ranges, an empty entry, the critical limits or the same limits again leave the normal range
+        and its flag as they are."""
+        r = {"low": {"value": 3.5}, "high": {"value": 5.1}}
+        grave = {"low": {"value": 2.5}, "high": {"value": 6.5}}
+        for others in ([{"text": "Fasting specimen"}], [{}], [{**grave, "type": {"text": "critical"}}], [{**grave, "type": {"text": "Critical range"}}],
+                       [{**r, "text": "3.5-5.1 mmol/L"}], [{"text": "3.5-5.1 mmol/L"}],
+                       [{"text": "Fasting 8 to 12 hours"}], [{"text": "For adults 18-64"}]):
+            for rs in ([r, *others], [*others, r]):
+                with self.subTest(rs):
+                    self.assertEqual(self.read(6.2, *rs)[0], (3.5, 5.1, "H"))
+        normal = {**r, "type": {"coding": [{"code": "normal"}]}}
+        self.assertEqual(self.read(6.2, normal, {**grave, "type": {"text": "somebody's"}})[0], (3.5, 5.1, "H"))
+        self.assertEqual(self.read(6.2, r, grave)[0], (None, None, ""), "two that could be")
+        self.assertEqual(self.read(250, {"text": "Desirable <200"}, {"text": "High >=240"})[0], (None, None, ""), "steps, not a range")
+
+    def test_only_one_is_taken_as_before(self):
+        self.assertEqual(self.read(12.6, self.MEN, patient={"gender": "female"})[0], (13.5, 17.5, "L"))
+
+
+class OddShapes(OneFile):
+    """What isn't shaped as expected, legal or not, never stops an import."""
+    def whom(self, *resources):
+        from server.importers import common
+        with common.whose_heard() as whom:
+            self.assertEqual(len(self.rows(self.parse(*resources))), 1)
+        return whom
+
+    def test_names(self):
+        pat = lambda name, **m: {"resourceType": "Patient", "id": "p", "name": name, "birthDate": "1980-04-02", **m}   # noqa: E731
+        for name, want in (([{"family": "Example", "given": ["Robin", None], "_given": [None, {"extension": []}]}], "Robin Example"),
+                           ([None], ""), ([5], ""), (7, ""), ([{"family": 5, "given": "Robin"}], "Robin"),
+                           ([{"use": "maiden", "text": "Robin Old"}, {"use": "official", "text": "Robin Example"}], "Robin Example"),
+                           ([{"use": "old", "text": "Robin Old"}, {"text": "Robin Example"}], "Robin Example"), ([{"use": "old", "text": "Robin Old"}], "Robin Old")):
+            self.assertEqual(self.whom(pat(name), obs("a")), [(want, "1980-04-02")], name)
+        for more in ({"birthDate": 5}, {"gender": ["x"]}):
+            self.whom(pat("Robin Example", **more), obs("a"))
+
+    def test_only_a_patient_is_whose_records_they_are(self):
+        for subject, want in (({"reference": "Device/1", "display": "Freezer 4"}, []), ({"type": "Group", "display": "Ward"}, []),
+                              ({"display": "Robin Example"}, ["Robin Example"]), ({"reference": "https://x.example/f/Patient/9", "display": "Robin Example"}, ["Robin Example"]),
+                              ({"reference": 5, "display": ["x"]}, []), ([5], [])):
+            self.assertEqual([n for n, _ in self.whom(obs("a", subject=subject))], want, subject)
+        order = {"resourceType": "MedicationOrder", "id": "m", "status": "active", "dateWritten": "2026-01-01",
+                 "medicationCodeableConcept": {"text": "Exampril"}, "patient": {"display": "Robin Example"}}
+        self.assertEqual(self.whom(order, obs("a")), [("Robin Example", "")])
+
+    def test_ranges_and_statuses(self):
+        r = {"low": {"value": 3.5}, "high": {"value": 5.1}}
+        for odd in ({"type": 5}, {"type": {"coding": [5]}}, {"appliesTo": 5}, {"appliesTo": [None, 5]}, {"age": {"low": {"value": 1, "code": ["a"]}}}, {"text": 7}, {"age": 5}):
+            self.whom(obs("a", referenceRange=[{**r, **odd}, {"low": {"value": 1}}]))
+        self.whom(obs("a", referenceRange=5))
+        for status in (["final"], [5], {"text": "final"}, 5):
+            self.whom(obs("a", status=status))
+        self.assertEqual(self.rows(self.parse(obs("a", status=["entered-in-error"]), obs("b", "Sodium", 140, "2951-2")))[0][0], "Sodium")
+        for status in (["x"], [5], 5, {"coding": [{"code": "active"}]}):
+            out = self.parse({"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "verificationStatus": status, "clinicalStatus": status})
+            self.assertEqual(len(out["data"]["problems"]), 1, status)
+
+
+class NonAsciiDigits(unittest.TestCase):
+    """A date in another script's digits is refused like an impossible one (#1866)."""
+    def test_iso_refuses_every_form(self):
+        a = "\u0662\u0660\u0662\u0666"
+        for s in (a, a + "-\u0660\u0663", "\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662", "\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662" + "T10:00:00Z", "2026-03-02T\u0661\u0660:00:00Z"):
+            self.assertIsNone(fhir.iso(s), s)
+        self.assertEqual(fhir.iso("2026-03-02"), "2026-03-02T12:00:00")
 
 
 if __name__ == "__main__":

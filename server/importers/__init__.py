@@ -8,6 +8,18 @@ The contract (docs/importers.md has the full version, with an example):
         def detect(files) -> float   0.0 (not this format) to 1.0 (certain); read only what you need
         def parse(files) -> {"data": <data.json shape>, "warnings": [str, ...]}
                                      raise ValueError("plain-language reason") for input it can't read
+        CHOOSES = "firefly"          optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
+        ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
+        ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
+        REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
+        common.whose(name, born)     called in parse, optional: whose records the files say they are, for the review alone (_people.py)
+        ("withdrawn": [{"key", "server"?, "at"?}] beside "data", optional: the records its source takes back, preview.withdrawn)
+        IMPORTS = True               optional (#2041), Sanguity's own alone: its records say which of an export's imports each came
+                                     from ("imp"), and two imports' may share a key (check(imports=True))
+        def own(files) -> set        optional (#2042): the files that are an export of its own, uploads of other formats among
+                                     them; with a tie, it's the importer where no other matches the rest as well (match)
+        def refusal(files) -> str or None   optional (#1383): why it can't read an upload no importer recognises, when the
+                                     files are its kind
 
 `files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it.
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same
@@ -15,22 +27,26 @@ every time the same source data is parsed and unique within one parse's output.
 
 Standard library only here, so build.py can import common.py through this package.
 """
-import collections, importlib, logging, math, os, pkgutil, re, sys
+import collections, importlib, logging, math, os, pkgutil, re, sys, posixpath
 
 log = logging.getLogger("sanguity.importers")
 
 THRESHOLD = 0.2      # a best score below this means no importer matched
-NOT_IMPORTERS = {"common"}   # modules in this package that hold shared code, not a format
+NOT_IMPORTERS = {"common", "scan_read"}   # modules in this package that hold shared code, not a format
 
 REQUIRED_KEYS = {"events": list, "details": dict, "labs": list, "costs": list}
-OPTIONAL_KEYS = {"upcoming": list, "problems": list, "milestones": list, "clinicWeights": list, "outOfPocket": dict,
-                 "watch": dict}   # a daily watch summary (watch_store.py), saved apart from the records
+OPTIONAL_KEYS = {"upcoming": list, "problems": list, "milestones": list, "clinicWeights": list, "familyHistory": list, "outOfPocket": dict,
+                 "imports": dict, "watch": dict}   # a daily watch summary (watch_store.py), saved apart from the records
 # (#1186) an event's title, a lab series' name and its unit, at most: no record has a longer one, and what's put
 # together from the records each time they change (encounters.tidy, the lab pages) needn't read megabytes of one
 MAX_NAME = 4096
 # ... and any other text a record holds (a visit's sub, a letter's body, a detail's fields), at most: the longest a
 # portal writes is a note of some kilobytes, and what the child sends back is unpickled whole in the server
 MAX_TEXT = 1024 ** 2
+# how many of an export's imports may share one source key (#2041). A person's own can be many: each lab typed in and each
+# connected source's pull with a new result is an import, all with that test's key, so a save or a pull of one test every day
+# for 13 years still loads; a file made by hand with more is refused before it's compared with what's here
+KEY_SHARED = 5_000
 _LARGEST = sys.float_info.max   # an int past it can't be a float (1e999 written as 400 digits, #1217)
 
 
@@ -70,6 +86,11 @@ def accept(mods):
     return sorted((m for m in ok if counts[m.NAME] == 1), key=lambda m: m.NAME)
 
 
+def chooses():
+    """(#1164) The NAMEs of the importers whose rows are chosen from (CHOOSES): their files aren't kept once saved."""
+    return tuple(m.NAME for m in importers() if getattr(m, "CHOOSES", None))
+
+
 def get(name):
     """The importer whose NAME is `name`, or None."""
     return next((m for m in importers() if m.NAME == name), None)
@@ -103,12 +124,18 @@ def scores(files, modules=None):
 
 def match(files, modules=None, threshold=THRESHOLD):
     """The importer for these files: {"importer": module or None, "score": float, "tied": [other modules with the
-    same best score]}. With a tie the first by NAME wins, so the outcome never depends on file-system order."""
+    same best score]}. With a tie the first by NAME wins, so the outcome never depends on file-system order; but an
+    importer whose own export holds what another matched (own(), #2042: an Apple Health upload in an Export everything
+    zip) wins over it, and the other isn't one of the tied."""
     ranked = scores(files, modules)
     if not ranked or ranked[0][0] < threshold or ranked[0][0] == 0.0:
         return {"importer": None, "score": ranked[0][0] if ranked else 0.0, "tied": []}
     best = ranked[0][0]
-    return {"importer": ranked[0][1], "score": best, "tied": [m for s, m in ranked[1:] if s == best]}
+    ties = [m for s, m in ranked if s == best]
+    if (mod := next((m for m in ties if callable(getattr(m, "own", None))), None)) and len(ties) > 1 and (held := mod.own(files)):
+        rest = {p: a for p, a in files.items() if p not in held}
+        ties = [m for m in ties if m is mod or rest and scores(rest, [m])[0][0] == best]
+    return {"importer": ties[0], "score": best, "tied": ties[1:]}
 
 
 def run(files, name=None, modules=None):
@@ -128,7 +155,7 @@ def run(files, name=None, modules=None):
             labels = ", ".join(m.LABEL for m in (importers() if modules is None else modules))
             raise ValueError("None of the importers recognised these files." + (f" Sanguity can read: {labels}." if labels else ""))
     out = mod.parse(files)
-    problems = check(out, files)
+    problems = check(out, files, getattr(mod, "IMPORTS", False))
     if problems:
         raise ValueError(f"The {mod.LABEL} importer returned records Sanguity can't load: " + "; ".join(problems[:5]))
     warnings = [str(w) for w in out.get("warnings") or []]
@@ -140,11 +167,12 @@ def run(files, name=None, modules=None):
 def ahead_of_today(data, today=None):
     """The import review's note on lab results dated after today (#1356: a year typed wrong, 2028 for 2026, went in
     with no word and became the latest draw), with a day's slack for a time zone ahead, as Type them in's home
-    readings have it (manual_items._home_when): [] or [one warning]. today: a date (date.today() when None)."""
-    from datetime import date, timedelta
-    after = ((today or date.today()) + timedelta(days=1)).isoformat()
+    readings have it (manual_items._home_when): [] or [one warning]. today: a date (the app's clock.today() when None)."""
+    from datetime import timedelta
+    from .. import clock
+    after = ((today or clock.today()) + timedelta(days=1)).isoformat()
     ahead = sorted(str(p[0])[:10] for s in data.get("labs") or [] if isinstance(s, dict)
-                   for p in (s.get("pts") or []) + (s.get("txt") or []) if p and isinstance(p[0], str) and p[0][:10] > after)
+                   for part in ("pts", "txt") for p in (s[part] if isinstance(s.get(part), list) else []) if isinstance(p, (list, tuple)) and p and isinstance(p[0], str) and p[0][:10] > after)
     if not ahead:
         return []
     n, days = len(ahead), sorted(set(ahead))
@@ -153,9 +181,12 @@ def ahead_of_today(data, today=None):
             f"cancel and correct the file: saved, {'they' if n != 1 else 'it'} would be shown as dated ahead of today."]
 
 
-def check(out, files=None):
+def check(out, files=None, imports=False):
     """Problems with what a parse() returned, as plain sentences; [] when it keeps to the contract. Checks the shape
-    the app relies on, not the medical content. With `files`, document links must name a file in the upload."""
+    the app relies on, not the medical content. With `files`, document links must name a file in the upload. imports
+    (#2041, an IMPORTS importer's): each event and lab series says which import it came from ("imp"), and a key is used
+    twice only by two of one import; any other importer's upload is one import, whatever its records say."""
+    from .. import kinds
     if not isinstance(out, dict) or not isinstance(out.get("data"), dict):
         return ['parse() must return {"data": {...}, "warnings": [...]}']
     p = []
@@ -170,6 +201,7 @@ def check(out, files=None):
     if p:
         return p
     ids, event_keys, lab_keys = set(), set(), set()
+    shared = collections.Counter()   # (events or lab series, key) -> how many have it
 
     def key_ok(what, x, seen):
         """The optional stable source key: a non-empty string, unique among the events (or among the lab series)."""
@@ -178,9 +210,13 @@ def check(out, files=None):
         k = x["key"]
         if not isinstance(k, str) or not k.strip():
             p.append(f"{what}: key must be a non-empty string")
-        elif k in seen:
+        elif (of := (repr(x.get("imp")) if imports else None, k)) in seen:
             p.append(f"{what}: key {k!r} is used twice")
-        seen.add(k)
+        else:
+            seen.add(of)
+            shared[(id(seen), k)] += 1
+            if shared[(id(seen), k)] == KEY_SHARED + 1:   # (said once)
+                p.append(f"{what}: key {k[:80]!r} is shared by more than {KEY_SHARED:,} imports")
 
     for i, e in enumerate(data["events"]):
         if not isinstance(e, dict) or any(k not in e for k in ("id", "t", "k", "title")):
@@ -188,6 +224,8 @@ def check(out, files=None):
             continue
         if len(str(e["title"])) > MAX_NAME:
             p.append(f"event {e['id']!r}: its title is longer than {MAX_NAME:,} characters")
+        if isinstance(e["id"], (list, dict)):   # (said by kinds.wrong, below)
+            continue
         if e["id"] in ids:
             p.append(f"event id {e['id']!r} is used twice")
         ids.add(e["id"])
@@ -196,7 +234,11 @@ def check(out, files=None):
     for k, d in data["details"].items():
         if str(k) not in keys:
             p.append(f"details[{k!r}] belongs to no event")
+        if d is not None and not isinstance(d, dict):
+            p.append(f"details[{k!r}] must be an object")
         if isinstance(d, dict) and d.get("type") == "file" and files is not None:
+            if not isinstance(d.get("url") or "", str):   # (said by kinds.wrong, below)
+                continue
             url = (d.get("url") or "").split("#", 1)[0]
             if url and url not in files:
                 p.append(f"document {url!r} isn't in the upload")
@@ -204,20 +246,14 @@ def check(out, files=None):
         if not isinstance(s, dict) or "name" not in s or not isinstance(s.get("pts", []), list):
             p.append(f"lab series {i} needs a name and a pts list")
             continue
-        odd = [f"lab series {i}: its {k} must be text" for k in ("name", "unit", "reported")
-               if (k == "name" or s.get(k) is not None) and not isinstance(s.get(k), str)]
-        if not isinstance(s.get("txt", []), list):
-            odd.append(f"lab series {i}: its txt must be a list")
-        # same, apart and unlisted are dropped at save (records.store), but a review reads the upload before it's saved
-        odd += [f"lab series {i}: its {k} must be an object" for k in ("same", "apart", "unlisted")
-                if k in s and not isinstance(s[k], dict)]   # (the page reads them as {point index: ...})
-        if odd:
-            p += odd
+        if s["name"] is None:
+            p.append(f"lab series {i}: its name must be text")
             continue
         if len(str(s["name"])) > MAX_NAME or len(str(s.get("unit") or "")) > MAX_NAME:
             p.append(f"lab series {i}: its name or unit is longer than {MAX_NAME:,} characters")
             continue
         key_ok(f"lab series {s['name']!r}", s, lab_keys)
+    p += kinds.wrong(data)   # each field holding what the pages and the server read there, what is stored read by the same table
     for k in data:   # any text, at any depth (walked, not recursed: a crafted file may nest deeply)
         stack = [data[k]]
         while stack:
@@ -246,17 +282,236 @@ def check(out, files=None):
     return p
 
 
+# ------------------------------------------------------------------ what was chosen and not read (#1671)
+# An upload is read by one importer. What the person chose (a zip, a loose file, a dropped export's folder) and that
+# importer read nothing of is named, when some importer would read it by itself, so it can be added again by itself.
+
+_BESIDE = ("thumbs.db", "desktop.ini")   # (and a name starting with a dot) what a computer leaves beside files
+# what no importer reads, by its name: skipped before anything is counted, so an ordinary folder isn't said unchecked
+_NEVER = (".jpg", ".jpeg", ".png", ".gif", ".heic", ".tif", ".tiff", ".bmp", ".webp", ".mp4", ".mov", ".avi", ".mp3",
+          ".wav", ".m4a", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".xsl", ".xslt", ".css",
+          ".js", ".gpx", ".dcm", ".htm", ".html", ".rtf")
+PROBE_MAX = 300   # things not read that are tried against every importer, at most; past it, said not to be checked
+PDF_PROBE_MAX = 5   # ...and those of PDFs alone, each read in a process of its own
+SAID_UNREAD = 5   # names in the warning, the rest counted; and importers' own notes shown open beside it
+# what becomes of a thing not read when it's added by itself: read, read once its columns are matched (#1383), refused by
+# the importer that takes it (a claims spreadsheet without a column it needs), or not known, being a zip inside a zip
+ALONE, COLUMNS, UNFIT, ZIP = "alone", "columns", "unfit", "zip"
+
+
+def _beside(rel):
+    name = rel.rsplit("/", 1)[-1].lower()
+    return name.startswith(".") or name in _BESIDE
+
+
+def _items(files, mod, zips, mods):
+    """What was chosen, as [(name, the folder it was in, {rel: path})]: each export's own files (an importer's
+    exports(), one by one; Sanguity's first, which holds other formats' uploads), then each zip and each other file.
+    zips: {rel: the zip it was unpacked from}; a zip with no folder in its name, or that is the whole upload, was
+    chosen itself, and is one thing whatever it holds, while one found in a dropped folder is part of the export around
+    it."""
+    whole = len(zips) == len(files) and len(set(zips.values())) == 1
+    chosen = {r for r, z in zips.items() if whole or "/" not in z}
+    pool = {r: p for r, p in files.items() if r not in chosen and not _beside(r)}
+    items = []
+    for m in sorted((m for m in mods if hasattr(m, "exports")), key=lambda m: (not hasattr(m, "own"), m is not mod, m.NAME)):
+        for root, held in m.exports(pool).items():
+            # an export found inside a dropped folder's zip is that zip's, which is what can be added again
+            held = {r for r in held if r not in zips or zips[r].startswith(root)}
+            if not held:
+                continue
+            items.append((root.rstrip("/") or min(held, key=lambda r: (r.count("/"), r)), root, {r: pool[r] for r in held}))
+            for r in held:
+                del pool[r]
+    zipped, loose = {}, []
+    for rel, path in files.items():
+        if rel in chosen or rel in pool and rel in zips:
+            zipped.setdefault(zips[rel], {})[rel] = path
+        elif rel in pool:
+            loose.append((rel, rel[:rel.rfind("/") + 1], {rel: path}))
+    items += [(z, z[:-4] + "/", held) for z, held in zipped.items()]
+    # a zip left inside a zip is loose here too, for unread() to say
+    return [x for x in items + loose if not all(r.lower().endswith(_NEVER) for r in x[2])]
+
+
+def _alone(at, its):
+    """A thing's files as they'd be uploaded by themselves: without the folder it was in."""
+    return {r[len(at):] if at and r.startswith(at) else r: p for r, p in its.items()}
+
+
+def _hit(alone, mods, pdf):
+    """(the importer that would take a thing uploaded by itself, what becomes of it there: ALONE, COLUMNS or UNFIT), or
+    (None, None)."""
+    from . import csv_labs
+    # a PDF only when a lab report's layout is recognised: any PDF scores low, to be told why it can't be read
+    s, m = scores(alone, mods)[0]
+    if s >= (0.9 if pdf else THRESHOLD):
+        return m, ALONE if not hasattr(m, "reads") or m.reads(alone) else UNFIT
+    if all(r.lower().endswith((".csv", ".tsv")) for r in alone) and csv_labs.sniff(alone):
+        return get("csv"), COLUMNS
+    return None, None
+
+
+def unread(files, mod, zips=None, done=(), offered=(), refused=()):
+    """([(name, its paths, how, told)] not read, by name, paths not checked): what was chosen that `mod` read nothing of
+    and that some importer would take by itself. how: ALONE, COLUMNS, UNFIT or ZIP; told: `mod` is the importer that would
+    take it, and says itself what the file lacks. A thing is read when mod.reads(files) names a file of it, or, for an
+    importer without reads(), when mod.detect finds it to be its kind; an upload of one thing is never said to be another
+    kind of file. done: files read some other way (a spreadsheet's matched columns); offered: those offered as documents
+    already (jobs.aside_candidates); refused: those parse() left out with a note of why (common.NotRead), though reads()
+    or done named them. A zip left inside a zip, which nothing opens, is told apart, but not one in an export
+    that was read."""
+    if getattr(mod, "READS_SCAN", False):
+        return [], []
+    from . import pdf_labs
+    mods, offered = importers(), set(offered)
+    reads = getattr(mod, "reads", None)
+    ours = set(done) | (set(reads(files)) if reads else set())
+    refused = ours & set(refused)
+    ours -= refused
+    out, left, unchecked, probes, pdfs = [], [], [], 0, 0
+
+    def zips_in(its):
+        out.extend((r.rsplit("/", 1)[-1], [r], ZIP, False) for r in its
+                   if r.lower().endswith(".zip") and r not in ours and r not in offered and len(files) > 1)
+
+    items = _items(files, mod, zips or {}, mods)
+    for name, at, its in items:
+        if set(its) <= offered:
+            continue
+        alone = _alone(at, its)
+        if len(items) == 1 or any(r in ours for r in its) or not reads and scores(alone, [mod])[0][0] >= THRESHOLD:
+            if any(r.lower().endswith(".zip") for r in its) and not (hasattr(mod, "exports") and mod.exports(its)):
+                zips_in(its)
+        elif set(its) <= refused:
+            out.append((name, sorted(its), UNFIT, True))
+        else:
+            left.append((name, its, alone))
+    # plain text last: what a cap leaves unchecked is then the least likely to be records
+    left.sort(key=lambda x: (all(r.lower().endswith(".txt") for r in x[1]), x[0]))
+    for name, its, alone in left:
+        if all(r.lower().endswith(".zip") for r in its):
+            zips_in(its)
+            continue
+        pdf = all(r.lower().endswith(".pdf") for r in its)
+        if (pdfs >= PDF_PROBE_MAX) if pdf else (probes >= PROBE_MAX):
+            unchecked += its
+            continue
+        pdfs, probes = pdfs + pdf, probes + (not pdf)
+        hit, how = _hit(alone, mods, pdf)
+        if hit is mod and refused & set(its):
+            how = UNFIT
+        if hit is not None:
+            out.append((name, sorted(its), how, hit is mod and how != ALONE))
+        elif pdf and len(its) > pdf_labs.DETECT_PDFS:   # not all of them were looked at
+            unchecked += its
+        else:
+            zips_in(its)
+    return sorted(out), sorted(unchecked)
+
+
+def unread_said(things, unchecked=False):
+    """The warning naming what unread() found, with what to do. things: [(name, how)]."""
+    from .csv_labs import _file
+
+    def listed(names):
+        more = len(names) - SAID_UNREAD
+        return ", ".join(_file(n) for n in names[:SAID_UNREAD]) + (f" and {more:,} more" if more > 0 else "")
+
+    names, unfit, inner = ([n for n, how in things if how in hows] for hows in ((ALONE, COLUMNS), (UNFIT,), (ZIP,)))
+    out = []
+    if names:
+        said = listed(names)
+        if unchecked:
+            said += (", and" if len(names) > SAID_UNREAD else " and") + " other files that weren't checked"
+        one = len(names) == 1 and not unchecked
+        out.append(f"Not read in this import: {said}. Sanguity reads one kind of file at a time: add "
+                   f"{'it again by itself' if one else 'them again by themselves'}.")
+    elif unchecked:
+        out.append("Some files weren't checked, so some may not have been read. Sanguity reads one kind of file at a "
+                   "time: add any you're missing again by themselves.")
+    if unfit:
+        it = "it" if len(unfit) == 1 else "them"
+        out.append(f"{'Also not read' if names else 'Not read in this import'}: {listed(unfit)}. Something "
+                   f"about {it}, such as a missing column, keeps Sanguity from reading {it}.")
+    if inner:
+        one = len(inner) == 1
+        out.append(f"{listed(inner)} {'is a zip' if one else 'are zips'} inside a zip, so {'it wasn' if one else 'they weren'}'t "
+                   f"opened: add {'it by itself if it holds' if one else 'them by themselves if they hold'} records.")
+    return " ".join(out)
+
+
+def _notes(mod, things, warnings):
+    """(things, the warnings to keep, those of them to show open) with an importer's own notes of files it didn't read
+    (common.NotRead) put with what unread() found, so nothing is said twice. A note that says what the file lacks is
+    kept, unless the file is read as it is when added by itself, or it's the lab spreadsheet importer's of a file another
+    importer would take: it offers to match its columns, which that file wouldn't get. The first SAID_UNREAD are shown
+    open where the note says it all (told): the importer that left it is the one that would take the file, or none can
+    read it as it is. The others stay among the closed notes, their files named by unread_said()."""
+    of, kept, shown, noted = {r: x for x in things for r in x[1]}, [], [], set()
+    for w in warnings:
+        thing = of.get(getattr(w, "file", None))
+        if thing and (thing[2] == ALONE or not w.why or mod.NAME == "csv" and not thing[3]):
+            continue
+        kept.append(w)
+        if thing and (thing[3] or thing[2] == UNFIT) and len(shown) < SAID_UNREAD:
+            shown.append(w)
+            noted.add(thing[0])
+    return [(n, its, how, n in noted) for n, its, how, _ in things], kept, shown
+
+
 # ------------------------------------------------------------------ read in a child process (server.sandbox, #1186)
 
-def read(found, name, files, cycle, money_out=None, reported=None):
+CHOSE_NOTHING = "it returned payments before anything was chosen"
+
+
+def _match_csv_maps(sniffed, csv_maps):
+    """Match sniffed CSV files against a profile's remembered csv_maps by header row. Pure (no DB/pepper). Returns {rel:
+    map_dict} for every entry of csv_labs.sniff's whose header row is exactly a remembered map's (csv_labs.same_headers)."""
+    if not csv_maps:
+        return {}
+    from . import csv_labs
+    by_hdr = {}
+    for m in csv_maps:
+        if isinstance(m, dict) and isinstance(m.get("headers"), list) and isinstance(m.get("columns"), dict):
+            by_hdr[tuple(m["headers"])] = m
+    matched = {}
+    for rel, info in sniffed.items():
+        m = by_hdr.get(tuple(info["lookup_headers"]))
+        if m and csv_labs.same_headers(m["headers"], info["lookup_headers"]):
+            matched[rel] = m
+    return matched
+
+
+def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None,
+         csv_maps=None, csv_columns=None, match_again=False, csv_rows=None, zips=None, offered=()):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
-    labmap.as_reported, #1337) and check(), as plain values: {"importer", "problems"} with problems, else
-    {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
-    "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None)}; None when no importer recognises the
-    files."""
-    tied = []
+    labmap.as_reported, #1337; choose, {format key: choice}, what a CHOOSES importer is given for its format, None
+    for a first read, and hints, the profile's own care words, #1164; scan, a scanned document's pages as plain
+    values, only to an importer that READS_SCAN, #1672; account_key, the profile's key for a payments file's accounts'
+    lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164; csv_maps, the profile's
+    remembered lab spreadsheet column maps, matched inside the child against csv_labs.sniff (#1383); csv_columns,
+    {rel: {field: index}} chosen by hand on reread, and csv_rows, {rel: {"line", "headers"}}, the header row each was
+    chosen for: read with that row alone, csv_labs.parse; match_again, True to re-enter column matching) and check(), as
+    plain values: {"importer", "problems"} with problems, else {"importer", "tied" (NAMEs), "problems": [], "cycle"
+    (whether it was asked to read cycle records), "data", "warnings" (strings), "signs" (a MONEY_OUT importer's, a
+    dict, or None), "choices" and "choice" (a CHOOSES importer's, dicts, else None), and for a READS_SCAN importer
+    "scan" ({"rows", "unread"}, shape-checked by _scan_ok: SCAN_SHAPE the problem when it isn't)}; or {"importer":
+    "csv", "problems": [], "columns": sniffed} when unrecognised spreadsheets go to column matching (#1383), one entry for the files with the
+    same header row (ValueError past csv_labs.MAX_LAYOUTS of them); None when
+    no importer recognises the files and none refuses them as its kind (an importer's optional refusal(files), #1383:
+    spreadsheets alone are the lab spreadsheet importer's, raised as its ValueError after found(its NAME))."""
+    tied, csv_map_used = [], None
+    if match_again:
+        from . import csv_labs
+        found("csv")
+        sniffed = csv_labs.sniff(files)
+        if not sniffed:
+            why = csv_labs.refusal(files)
+            raise ValueError(str(why) if why else "These files can't be matched as a lab spreadsheet.")
+        return {"importer": "csv", "problems": [], "columns": sniffed}
     if name:
         mod = get(name)
         if not mod:
@@ -264,21 +519,220 @@ def read(found, name, files, cycle, money_out=None, reported=None):
     else:
         hit = match(files)
         mod, tied = hit["importer"], hit["tied"]
-        if not mod:
-            return None
+        if not mod:   # (#1383) unrecognised spreadsheets go to column matching or remembered map, else refusal
+            from . import csv_labs
+            sniffed = csv_labs.sniff(files)
+            if sniffed:
+                matched = _match_csv_maps(sniffed, csv_maps)
+                if len(matched) == len(sniffed):
+                    mod = get("csv")
+                    csv_columns = {rel: {f: int(i) for i, f in matched[first]["columns"].items()}
+                                   for first, x in sniffed.items() for rel in x["files"]}
+                    csv_rows = csv_labs.header_rows(sniffed)
+                    csv_map_used = {rel: {"id": m["id"], "headers": m["headers"],
+                                          "columns": {str(i): f for i, f in m["columns"].items()}, "created": m["created"]}
+                                    for rel, m in matched.items()}
+                else:
+                    if len(sniffed) > csv_labs.MAX_LAYOUTS:
+                        found("csv")
+                        raise ValueError(csv_labs.too_many(len(sniffed)))
+                    for rel, m in matched.items():
+                        sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()}
+                    found("csv")
+                    return {"importer": "csv", "problems": [], "columns": sniffed,
+                            **({"matched_maps": {rel: m["id"] for rel, m in matched.items()}} if matched else {})}
+            else:
+                for m in importers():
+                    why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
+                    if why:
+                        found(m.NAME)
+                        raise ValueError(str(why))
+                return None
     found(mod.NAME)
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
-    from .common import as_reported
-    with as_reported((reported or {}).get(mod.NAME)):
-        out = mod.parse(files, cycle=True) if reads else mod.parse(files, money_out=money) if money else mod.parse(files)
-    problems = check(out, files)
+    from . import _people
+    from .common import Check, as_reported, whose_heard
+    with as_reported((reported or {}).get(mod.NAME)), whose_heard() as whom:
+        kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
+              else {"money_out": money} if money else {})
+        if mod.NAME == "csv" and csv_columns:
+            kw.update(mapping=csv_columns, header_rows=csv_rows)
+        chooses = getattr(mod, "CHOOSES", None)
+        if chooses:
+            picked = (choose or {}).get(chooses)
+            if picked is None and getattr(mod, "ALL_FIRST", False):
+                picked = {}   # (finance 7) a payments spreadsheet's first read keeps every row; its review offers to choose
+            kw.update(choose=picked, hints=list(hints or []))
+            if getattr(mod, "ACCOUNT_LOOKUPS", False):
+                kw["account_key"] = account_key
+        try:
+            out = mod.parse(files, **kw)
+        except ValueError as e:   # (#1671) a failed read names the others too
+            missed, unchecked = unread(files, mod, zips, csv_columns or (), offered)
+            said = unread_said([(n, how) for n, _, how, told in missed if not told], bool(unchecked))
+            if not said:
+                raise
+            raise ValueError(f"{e} {said}") from None
+    scanned = getattr(mod, "READS_SCAN", False)
+    if scanned and not _scan_ok(out.get("scan") if isinstance(out, dict) else None):
+        return {"importer": mod.NAME, "problems": [SCAN_SHAPE]}
+    problems = check(out, files, getattr(mod, "IMPORTS", False))
+    if chooses and kw["choose"] is None and ((out.get("data") or {}).get("outOfPocket") or {}).get("payments"):
+        return {"importer": mod.NAME, "problems": [CHOSE_NOTHING]}
     if problems:
         return {"importer": mod.NAME, "problems": problems[:5]}
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
+    refused = [w.file for w in out.get("warnings") or [] if getattr(w, "why", False)]
+    missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
+    missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
-            "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None}
+            "withdrawn": out.get("withdrawn") or [],
+            "unread": [list(x) for x in missed], "unchecked": unchecked,
+            "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
+            "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
+            "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
+            "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,
+            **({"scan": out["scan"]} if scanned else {}),
+            **({"csv_map_used": csv_map_used} if csv_map_used else {})}
+
+
+SCAN_SHAPE = "The scan's rows weren't in the expected shape."
+MAX_SCAN_ITEMS = 5_000   # rows, and lines not read, of one document's scan
+_ROW_KEYS = {"ref", "page", "line", "name", "value", "flag", "unit", "range", "panel", "t", "source", "checks", "span"}
+_UNREAD_KEYS = {"ref", "page", "line", "text", "why"}
+_REPORT_KEYS = {"layout", "provider", "specimen"}
+_WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2})?", re.ASCII)   # pdf_labs._when's
+
+
+def _scan_ok(scan):
+    """Whether a READS_SCAN importer's `scan` has the addendum's shape (§4.3), small: {"rows": [...], "unread": [...],
+    "report": {...}}, rows and lines each at most MAX_SCAN_ITEMS; each row exactly its keys, its words strings of at
+    most 200 characters (source "ocr" or "layer"), page and line ints, "t" an ISO time (pdf_labs._when's) on a real
+    day (one read ahead of today isn't refused: the review's header questions it, ahead_of_today), at most 6 checks {"code" in scan_read.CODES, "words" at most 300
+    characters} and span two ints; each line not read exactly its keys, its text at most 2,000 characters and why
+    {"code" in scan_read.WHY, "words" at most 300 characters}; the report (scanned lab results 3, preflight P1) its
+    layout's NAME, a layout there is, and the provider and specimen read, each at most 200 characters, the specimen
+    as that layout prints one (scan_read.specimen_ok)."""
+    from datetime import datetime
+    from . import pdf_layouts
+    from .scan_read import CODES, WHY, specimen_ok
+
+    def when(v):
+        if not isinstance(v, str) or not _WHEN.fullmatch(v):
+            return False
+        try:
+            datetime.fromisoformat(v)
+        except ValueError:
+            return False
+        return True
+
+    def report(r):
+        lay = next((x for x in pdf_layouts.layouts() if x.NAME == r.get("layout")), None) if isinstance(r, dict) else None
+        return (lay is not None and set(r) == _REPORT_KEYS and text(r["provider"], 200) and text(r["specimen"], 200)
+                and specimen_ok(lay, r["specimen"]))
+
+    def text(v, most):
+        return isinstance(v, str) and len(v) <= most
+
+    def num(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    def said(c, codes):
+        return isinstance(c, dict) and set(c) == {"code", "words"} and c["code"] in codes and text(c["words"], 300)
+
+    def row(r):
+        return (isinstance(r, dict) and set(r) == _ROW_KEYS and num(r["page"]) and num(r["line"])
+                and all(text(r[k], 200) for k in ("ref", "name", "value", "flag", "unit", "range", "panel")) and when(r["t"])
+                and r["source"] in ("ocr", "layer")
+                and isinstance(r["checks"], list) and len(r["checks"]) <= 6 and all(said(c, CODES) for c in r["checks"])
+                and isinstance(r["span"], list) and len(r["span"]) == 2 and all(num(x) for x in r["span"]))
+
+    def unread(u):
+        return (isinstance(u, dict) and set(u) == _UNREAD_KEYS and text(u["ref"], 200) and num(u["page"])
+                and num(u["line"]) and text(u["text"], 2_000) and said(u["why"], WHY))
+
+    return (isinstance(scan, dict) and set(scan) == {"rows", "unread", "report"}
+            and isinstance(scan["rows"], list) and isinstance(scan["unread"], list)
+            and len(scan["rows"]) <= MAX_SCAN_ITEMS and len(scan["unread"]) <= MAX_SCAN_ITEMS and report(scan["report"])
+            and all(row(r) for r in scan["rows"]) and all(unread(u) for u in scan["unread"]))
+
+
+SCAN_UNLISTED = "It held a result that isn't among the values listed to check."
+HEADER_REF = "h1"   # (scanned lab results 3) the report's header, one item to decide (jobs.decide): no row's or line's ref
+_SCAN_DATA = {"events", "details", "labs", "costs"}   # all scan_labs.parse's data (pdf_labs._build) holds
+
+
+def _scan_covers(data, scan):
+    """Whether every result a READS_SCAN importer's data would save is one of its scan's rows (scan in _scan_ok's
+    shape), so nothing is saved that wasn't listed to check (#1672: the server's check of the child's answer,
+    jobs._read). The scan's rows each at a (page, line) of its own, and every ref of a row or a line not read its own (a decision
+    keyed on a ref can then never cover two values: refused whole, where reassigning refs on the server would answer for the child); each row of a lab detail one of them
+    ([name, value, unit, range, flag], at most as many times as the scan lists it); each value of a series (a point
+    [time, number, .., value as read, ..] or a text [time, value]) one of those detail rows' values, used once, in
+    its test's series (its name as read or lab-aliases.json's, with " (unit)" after it for a second unit), a point's
+    number the one its value reads as. Nothing but lab results and lab days."""
+    from .common import canonical_lab, value_number
+    from . import pdf_layouts
+    rows = scan["rows"]
+    if not isinstance(data, dict) or set(data) - _SCAN_DATA or data.get("costs") \
+            or len({(r["page"], r["line"]) for r in rows}) != len(rows) \
+            or len({x["ref"] for x in rows + scan["unread"]}) != len(rows) + len(scan["unread"]) \
+            or any(x["ref"] == HEADER_REF for x in rows + scan["unread"]):   # a ref names one item; the report's header its own
+        return False
+    events, details, labs = data.get("events") or [], data.get("details") or {}, data.get("labs") or []
+    if not (isinstance(events, list) and isinstance(details, dict) and isinstance(labs, list)) \
+            or any(not isinstance(e, dict) or e.get("k") not in ("labitem", "lab") for e in events) \
+            or any(not isinstance(d, dict) or d.get("type") not in ("result", "labday") for d in details.values()):
+        return False
+    saved = collections.Counter()
+    for d in details.values():
+        got = d.get("rows") if d["type"] == "result" else []
+        if not isinstance(got, list):
+            return False
+        for r in got:
+            if not (isinstance(r, list) and len(r) == 5 and all(isinstance(x, str) for x in r)):
+                return False
+            saved[tuple(r)] += 1
+    if saved - collections.Counter((r["name"], r["value"], r["unit"], r["range"], r["flag"]) for r in rows):
+        return False
+    left, at = collections.Counter(), collections.defaultdict(list)   # (detail row, value as read): how many not yet used
+    for (name, value, *_), n in saved.items():
+        k = (frozenset({name.lower(), str(canonical_lab(name) or name).lower()}), value)
+        left[k] += n
+        for b in k[0]:
+            at[(b, value)].append(k)
+    marks = {getattr(lay, "DECIMAL_COMMA", None) for lay in pdf_layouts.layouts()} | {None}
+    for s in labs:
+        if not isinstance(s, dict) or not isinstance(s.get("pts") or [], list) or not isinstance(s.get("txt") or [], list):
+            return False
+        sname, values = str(s.get("name")).lower(), []
+        for p in s.get("pts") or []:
+            if not (isinstance(p, list) and len(p) >= 6 and isinstance(p[5], str)
+                    and p[1] in [x for x in (value_number(p[5], m) for m in marks) if x is not None]):
+                return False
+            values.append(p[5])
+        for t in s.get("txt") or []:
+            if not (isinstance(t, list) and len(t) == 2 and isinstance(t[1], str)):
+                return False
+            values.append(t[1])
+        if len(sname) > 2 * 200 + 3:   # a name and a unit as a row holds them, at most
+            return False
+        bases = [sname] + [sname[:m.start()] for m in re.finditer(r" \(", sname)]   # "b", or "b (unit)" for a second unit
+        for v in values:
+            hit = None
+            for b in bases:
+                ks = at.get((b, v)) or []
+                while ks and left[ks[-1]] <= 0:   # used up: dropped, so a crafted list is gone through once
+                    ks.pop()
+                if ks:
+                    hit = ks[-1]
+                    break
+            if hit is None:
+                return False
+            left[hit] -= 1
+    return True
 
 
 def parse_with(found, name, files, reported=None):

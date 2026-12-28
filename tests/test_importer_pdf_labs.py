@@ -156,15 +156,51 @@ class Reports(Base):
         out = self.run_files(**{"quest.pdf": quest})
         self.assertEqual(out["warnings"], [])
         labs = {s["name"]: s["pts"][0][1:5] for s in out["data"]["labs"]}
-        self.assertEqual(labs, {"RDW": [13.1, 11.0, 15.0, "A"], "MCH": [35.0, 27.0, 33.0, "H"], "Fibrinogen": [300, None, None, "A"],
+        self.assertEqual(labs, {"RDW": [13.1, 11.0, 15.0, "A"], "MCH": [35.0, 27.0, 33.0, "H"], "Fibrinogen": [300, None, None, "AA"],   # (owner OK 2026-12-24)
                                 "MPV": [9.9, 7.5, 12.5, ""], "BUN": [30, 7, 25, "H"]})
         self.assertEqual({r[0]: r[4] for r in rows_of(out).values()}, {"RDW": "A", "MCH": "A", "FIBRINOGEN": "AA", "MPV": "", "UREA NITROGEN (BUN)": "H"},
                          "the rows keep the flags as printed")
         pdf_labs._cache.clear()
+        crit = self.pdf("quest2.pdf", gen.quest([("FLAGS PANEL (FICTIONAL)", None), ("RDW", "19.1", "HH", "11.0-15.0", "%")]))
+        self.assertEqual(self.run_files(**{"quest2.pdf": crit})["data"]["labs"][0]["pts"][0][4], "HH", "critically high kept on the point")
+        pdf_labs._cache.clear()
         lab = self.pdf("labcorp.pdf", gen.labcorp([("Flags Panel (Fictional)", None), ("Neutrophils", "58", "Abnormal", "%", "40-74"),
                                                    ("Basophils", "3", "Abnormal", "%", "0-2"), ("Eosinophils", "2", "Critical", "%", "Not Estab.")]))
         labs = {s["name"]: s["pts"][0][1:5] for s in self.run_files(**{"labcorp.pdf": lab})["data"]["labs"]}
-        self.assertEqual(labs, {"Neutrophils": [58, 40, 74, "A"], "Basophils": [3, 0, 2, "H"], "Eosinophils": [2, None, None, "A"]})
+        self.assertEqual(labs, {"Neutrophils": [58, 40, 74, "A"], "Basophils": [3, 0, 2, "H"], "Eosinophils": [2, None, None, "AA"]})   # (owner OK 2026-12-24)
+
+
+class Whose(unittest.TestCase):
+    def test_each_patient_a_file_names(self):
+        """Every name printed as the patient's, each with its own birth date; not a comment that starts the same way."""
+        from server.importers import common
+
+        def heard(*pages):
+            with common.whose_heard() as whom:
+                with mock.patch.object(pdf_labs, "_lines", lambda p: p):   # weakened: a page's lines, given here instead of drawn in a PDF
+                    pdf_labs._whose(pages)
+            return whom
+        self.assertEqual(heard(["Patient: ROE, ANN  DOB: 01/02/1950", "GLUCOSE 88"], ["Patient: ROE, BOB  DOB: 03/04/1960"]),
+                         [("ROE, ANN", "1950-01-02"), ("ROE, BOB", "1960-03-04")])
+        self.assertEqual(heard(["DOB: 01/02/1950", "Patient: ROE, ANN"]), [("ROE, ANN", "1950-01-02")])
+        self.assertEqual(heard(["Comment", "Patient: fasting status unknown", "DOB: 01/02/1950"]), [("", "1950-01-02")])
+
+
+class NotBlood(Base):
+    """A result in a urinalysis, or another panel of what isn't blood, is charted by its test's name and what it was
+    measured in, never with the blood test of the same name: a printed panel is all that tells them apart, as a PDF has
+    no codes."""
+    def test_a_urinalysis_keeps_its_own_charts(self):
+        q = self.pdf("q.pdf", gen.quest([("COMPREHENSIVE METABOLIC PANEL", None), ("GLUCOSE", "88", "", "65-99", "mg/dL"), ("CREATININE", "0.90", "", "0.50-1.05", "mg/dL"),
+                                         ("URINALYSIS, COMPLETE", None), ("GLUCOSE", "3+", "A", "NEGATIVE", ""), ("KETONES", "NEGATIVE", "", "NEGATIVE", ""),
+                                         ("MICROALBUMIN, RANDOM URINE", None), ("CREATININE", "110", "", "20-275", "mg/dL"),
+                                         ("CREATININE CLEARANCE, URINE AND SERUM", None), ("CREATININE", "0.91", "", "0.50-1.05", "mg/dL")]))
+        labs = {s["name"]: s for s in self.run_files(**{"q.pdf": q})["data"]["labs"]}
+        self.assertEqual({n: ([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]) for n, s in labs.items()},
+                         {"Glucose, Blood": ([88], []), "Glucose (urine)": ([], ["3+"]), "KETONES": ([], ["NEGATIVE"]),
+                          "Creatinine": ([0.9, 0.91], []), "Creatinine (urine)": ([110], [])})
+        self.assertEqual({n: s["key"] for n, s in labs.items() if "loinc" in s}, {"Glucose, Blood": "loinc:2345-7", "Creatinine": "loinc:2160-0"})
+        self.assertEqual(labs["Creatinine (urine)"]["key"], "pdf-labs:creatinine (urine)|mg/dL")
 
 
 class NeverGuess(Base):
@@ -225,6 +261,163 @@ class NeverGuess(Base):
         self.assertFalse({n for n in names if "MAGNESIUM" in n or "hemolyzed" in n})
         self.assertEqual(len(names), 27)
 
+    # ---- several reports, or several pages, in one PDF
+    def report(self, rows, specimen="ZX918273A", collected="03/14/2026 / 08:32 EDT", reported="03/15/2026 / 06:45 EDT", provider="LIN, AVERY", status=None):
+        """One Quest-like report's pages with a header of its own."""
+        pages = [[(x, y, t.replace("Specimen: ZX918273A", f"Specimen: {specimen}").replace("03/15/2026 / 06:45 EDT", reported)
+                   .replace("LIN, AVERY", provider), size, bold) for x, y, t, size, bold in page] for page in gen.quest(rows, collected)]
+        if status:
+            pages[0].append(gen._t(230, 634, status))
+        return pages
+
+    CMP = ("COMPREHENSIVE METABOLIC PANEL", None)
+
+    def test_two_reports_of_one_panel_in_a_pdf(self):
+        """Each report's results keep its own specimen, provider and collection time; one whose own date can't be read
+        is left out and said, never dated by the report before it."""
+        potassium = lambda v: [self.CMP, ("POTASSIUM", v, "", "3.5-5.3", "mmol/L")]   # noqa: E731
+        pages = self.report(potassium("4.3")) + self.report(potassium("4.8"), "ZX555000B", "04/20/2026 / 09:00 EDT", provider="ROE, SAM")
+        out = self.run_files(**{"r.pdf": self.pdf("r.pdf", pages)})
+        d = out["data"]
+        items = [(e["key"], e["t"][:10], d["details"][e["id"]]["specimen"], d["details"][e["id"]]["provider"]) for e in d["events"] if e["k"] == "labitem"]
+        self.assertEqual(items, [("pdf-labs:quest:ZX918273A|comprehensive metabolic panel", "2026-03-14", "ZX918273A", "LIN, AVERY"),
+                                 ("pdf-labs:quest:ZX555000B|comprehensive metabolic panel", "2026-04-20", "ZX555000B", "ROE, SAM")])
+        self.assertEqual([p[1] for p in d["labs"][0]["pts"]], [4.3, 4.8])
+        self.assertEqual(out["warnings"], [])
+        # another panel's: the key it had when a PDF's results all took its first specimen number, so it's found as here again
+        pages = self.report(potassium("4.3")) + self.report([("LIPID PANEL", None), ("HDL CHOLESTEROL", "50", "", ">40", "mg/dL")], "ZX555000B", "04/20/2026 / 09:00 EDT")
+        d = self.run_files(**{"p.pdf": self.pdf("p.pdf", pages)})["data"]
+        lipid = next(e for e in d["events"] if e["title"] == "LIPID PANEL")
+        self.assertEqual((lipid["key"], d["details"][lipid["id"]]["specimen"]), ("pdf-labs:quest:ZX918273A|lipid panel", "ZX555000B"))
+        # one specimen number at two times
+        pages = self.report(potassium("4.3")) + self.report(potassium("4.8"), collected="03/14/2026 / 12:00 EDT")
+        d = self.run_files(**{"s.pdf": self.pdf("s.pdf", pages)})["data"]
+        keys = [e["key"] for e in d["events"] if e["k"] == "labitem"]
+        self.assertEqual((keys[0], len(set(keys))), ("pdf-labs:quest:ZX918273A|comprehensive metabolic panel", 2))
+        pages = self.report(potassium("4.3")) + self.report(potassium("4.8"), "ZX555000B", "pending")
+        out = self.run_files(**{"u.pdf": self.pdf("u.pdf", pages)})
+        self.assertEqual([p[1] for p in out["data"]["labs"][0]["pts"]], [4.3])
+        self.assertEqual(out["warnings"], ["u.pdf: 1 result came before any collection date and was left out."])
+
+    def test_a_corrected_report_beside_the_original(self):
+        rows = lambda v, f: [self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), ("POTASSIUM", v, f, "3.5-5.3", "mmol/L")]   # noqa: E731
+        a = self.pdf("a.pdf", self.report(rows("4.2", ""), reported="03/17/2026 / 10:00 EDT"))
+        b = self.pdf("b.pdf", self.report(rows("6.2", "H")))
+        out = self.run_files(**{"a.pdf": a, "b.pdf": b})
+        labs = {s["name"]: [p[1] for p in s["pts"]] for s in out["data"]["labs"]}
+        self.assertEqual(labs, {"Potassium, Blood": [4.2], "Glucose, Blood": [88]})
+        self.assertIn("Left out 1 result that a later report of the same specimen gives another value: POTASSIUM 6.2 (4.2 in the report of 2026-03-17).", out["warnings"])
+        pdf_labs._cache.clear()   # reported at one time: which is right can't be told, so both, as they're printed
+        c = self.pdf("c.pdf", self.report(rows("4.2", "")))
+        labs = {s["name"]: [p[1] for p in s["pts"]] for s in self.run_files(**{"b.pdf": b, "c.pdf": c})["data"]["labs"]}
+        self.assertEqual(labs["Potassium, Blood"], [4.2, 6.2])
+
+    def test_a_page_without_a_results_table_is_said(self):
+        first = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")])
+        lost = [gen._t(40, 750, "Quest Diagnostics", 16, True), gen._t(50, 700, "POTASSIUM"), gen._t(330, 700, "6.2 H"), gen._t(420, 700, "3.5-5.3 mmol/L"), gen._t(566, 700, "AMD")]
+        words = [gen._t(40, 700, "About your results: talk with your doctor.")]
+        out = reg.read(lambda name: None, "pdf-labs", {"r.pdf": self.pdf("r.pdf", first + [lost, words, []])}, False)
+        said = [w for w in out["warnings"] if "results table" in w]
+        self.assertEqual(said, ["r.pdf: pages 2 and 4: no results table was read on them, so any results there were left out. Check them in the PDF.",
+                                "r.pdf: page 3: no results table was read on it."])
+        self.assertEqual([w in out["check"] for w in said], [True, False])
+
+    def test_a_name_on_two_lines_isnt_read_as_its_second(self):
+        out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([("LIPID PANEL", None), "NON HDL", ("CHOLESTEROL", "150", "H", "<130", "mg/dL"),
+                                                                       "Verified by repeat analysis.", ("TRIGLYCERIDES", "96", "", "<150", "mg/dL")]))})
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Triglycerides"])
+        self.assertIn('("NON HDL"), page 1 line 13 ("CHOLESTEROL 150 H <130 mg/dL AMD")', out["warnings"][0])
+
+    def test_a_comment_in_capitals_keeps_the_result_under_it(self):
+        """A comment printed over a result isn't the start of its name where the name is a listed lab's by itself: only
+        the comment is left out and said, never the result (an abnormal one's is the likeliest to have one)."""
+        for said in ("VERIFIED BY REPEAT ANALYSIS", "SLIGHT HEMOLYSIS", "NO VISIBLE HEMOLYSIS", "FASTING", "CRITICAL VALUE CALLED TO DR LIN",
+                     "RESULTS CONFIRMED BY REPEAT TESTING", "CORRECTED REPORT PREVIOUSLY REPORTED AS 6.0"):
+            with self.subTest(said):
+                pdf_labs._cache.clear()
+                out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), said, ("POTASSIUM", "6.2", "H", "3.5-5.3", "mmol/L")]))})
+                self.assertEqual({s["name"]: [p[1] for p in s["pts"]] for s in out["data"]["labs"]}, {"Glucose, Blood": [88], "Potassium, Blood": [6.2]})
+                self.assertNotIn("POTASSIUM", " ".join(out["warnings"]))
+        # nor where the list doesn't know the name, or can't tell which the line is: the result is kept by the name printed beside it
+        for first, name, want in (("VERIFIED BY REPEAT ANALYSIS", "ABSOLUTE NEUTROPHILS", "ABSOLUTE NEUTROPHILS"), ("SLIGHT HEMOLYSIS", "LACTIC ACID", "LACTIC ACID"),
+                                  ("CONFIRMED ON DILUTION", "TROPONIN I", "TROPONIN I"), ("PLATELET CLUMPS SEEN", "MPV", "MPV"), ("SPECIMEN SLIGHTLY HEMOLYZED,", "POTASSIUM", "Potassium, Blood"),
+                                  ("VERIFIED BY REPEAT ANALYSIS -", "GLOBULIN", "GLOBULIN"), ("POTASSIUM VERIFIED -", "POTASSIUM", "Potassium, Blood"), ("ZORBLAX", "FACTOR", "FACTOR"),
+                                  ("TOTAL", "CHOLESTEROL", "Total Cholesterol")):
+            with self.subTest(first):
+                pdf_labs._cache.clear()
+                out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), first, (name, "9", "H", "3-8", "mg/dL")]))})
+                self.assertEqual({s["name"]: [p[1] for p in s["pts"]] for s in out["data"]["labs"]}, {"Glucose, Blood": [88], want: [9]})
+                self.assertIn(f'("{first}")', out["warnings"][0])
+        # the start of another listed lab's name, or of a name cut at a slash: both lines left out and said
+        for first, name in (("NON HDL", "CHOLESTEROL"), ("CHOLESTEROL, NON-", "HDL"), ("RANDOM URINE", "POTASSIUM"), ("GLYCATED", "HEMOGLOBIN"), ("CHOLESTEROL, TOTAL/", "HDL CHOLESTEROL")):
+            with self.subTest(first):
+                pdf_labs._cache.clear()
+                out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), first, (name, "9", "", "3-12", "mg/dL")]))})
+                self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Glucose, Blood"])
+                self.assertIn("2 lines", out["warnings"][0])
+
+    def test_a_preliminary_report_says_so(self):
+        for status, want in ((None, "Final"), ("Report Status: PRELIMINARY", "Preliminary"), ("PRELIMINARY REPORT", "Preliminary"), ("Report Status: Final", "Final"),
+                             ("Report Status: Corrected", "Corrected"), ("PRELIMINARY", "Preliminary"), ("Report Status  Preliminary", "Preliminary"),
+                             ("** PRELIMINARY REPORT **", "Preliminary"), ("Preliminary Report - Not all tests complete", "Preliminary"), ("Report Status: CORRECTED FINAL", "Corrected"),
+                             ("Final Report (replaces preliminary report)", "Final"), ("PARTIAL", "Partial"), ("Partial fill of the tube", "Final"),
+                             ("A corrected report is sent when a result is changed after it was first reported.", "Final")):
+            with self.subTest(status):
+                pdf_labs._cache.clear()
+                path = self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")], status=status))
+                d = self.run_files(**{"r.pdf": path})["data"]
+                self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], [want])
+        # what a header says of another report, or of results in general, isn't this one's status
+        final = "Report Status: Final"
+        for lines, want in (((final, "This report supersedes any preliminary report"), "Final"), ((final, "Report includes partial results"), "Final"),
+                            ((final, "See final report for amended ranges"), "Final"), ((final, "Preliminary results may change before the final report"), "Final"),
+                            ((final, "Corrected results are marked C"), "Final"), ((final, "Partial thromboplastin time report"), "Final"), (("Previous report: Preliminary, see page 2",), "Final"),
+                            (("Report Status: Preliminary", "The final report will follow"), "Preliminary"), (("THIS IS A PRELIMINARY REPORT",), "Preliminary"),
+                            (("PRELIMINARY - FINAL REPORT TO FOLLOW",), "Preliminary"), (("Preliminary results",), "Preliminary"), ((final + "  Amended Copy",), "Amended"),
+                            (("CORRECTED REPORT", final), "Corrected"), ((final, "CORRECTED REPORT"), "Corrected"), (("Report Status: Final, corrected",), "Corrected"),
+                            # a heading with its date or number, or its words the other way round
+                            (("CORRECTED REPORT 03/16/2026",), "Corrected"), (("Corrected Report Issued 03/16/2026",), "Corrected"), (("Corrected Report Date: 03/16/2026 06:45 AM EDT",), "Corrected"),
+                            (("AMENDED REPORT #2",), "Amended"), (("AMENDED REPORT NO. 2",), "Amended"), (("PRELIMINARY LAB REPORT",), "Preliminary"), (("PRELIMINARY LABORATORY REPORT 03/15/2026",), "Preliminary"),
+                            (("REPORT CORRECTED",), "Corrected"), (("Report corrected 03/16/2026",), "Corrected"), (("This report has been corrected",), "Corrected"),
+                            (("FINAL REPORT - CORRECTED",), "Corrected"), ((final, "CORRECTED REPORT 03/16/2026"), "Corrected"),
+                            # ... but a sentence with them, or the date of an earlier report, isn't this one's status
+                            (("Preliminary report 24 hours after receipt",), "Final"), (("Corrected report issued when a result changes",), "Final"), (("Amended report 2 replaces the first",), "Final"),
+                            (("This lab report supersedes any preliminary lab report",), "Final"), (("Lab report corrected results are marked C",), "Final"), (("Report amended ranges to your doctor",), "Final"),
+                            (("Final report, corrected results are marked C",), "Final"), (("Previous report corrected 03/14/2026",), "Final"),
+                            ((final, "Preliminary report issued 03/14/2026"), "Final"), (("Preliminary Report 03/14/2026", final), "Final"),
+                            (("Preliminary Report 03/14/2026", "Final Report 03/16/2026"), "Final"), (("Final Report 03/16/2026", "Preliminary Report 03/14/2026"), "Final"),
+                            (("Report Status: Preliminary", "Final Report"), "Preliminary")):
+            with self.subTest(lines):
+                pdf_labs._cache.clear()
+                pages = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")])
+                for n, line in enumerate(lines):
+                    for i, cell in enumerate(line.split("  ")):
+                        pages[0].append(gen._t(40 + 260 * i, 722 - 7 * n, cell, 6))
+                d = self.run_files(**{"r.pdf": self.pdf("r.pdf", pages)})["data"]
+                self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], [want])
+        pdf_labs._cache.clear()   # the second of two reports, its status printed above its specimen number
+        pages = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")]) + self.report([self.CMP, ("GLUCOSE", "90", "", "65-99", "mg/dL")], "ZX555000B", "04/20/2026 / 09:00 EDT")
+        pages[1].append(gen._t(230, 720, "PRELIMINARY REPORT"))
+        d = self.run_files(**{"r.pdf": self.pdf("two.pdf", pages)})["data"]
+        self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], ["Final", "Preliminary"])
+
+    def test_urinalysis_microscopy_is_read(self):
+        q = self.pdf("q.pdf", gen.quest([("URINALYSIS, COMPLETE", None), ("WBC", "10-20", "A", "< OR = 5", "/HPF"), ("RBC", "NONE SEEN", "", "< OR = 2", "/HPF"),
+                                         ("CASTS", "0-5", "", "", "")]))
+        out = self.run_files(**{"q.pdf": q})
+        self.assertEqual(rows_of(out), {("URINALYSIS, COMPLETE", "WBC"): ["WBC", "10-20", "/HPF", "< OR = 5", "A"],
+                                        ("URINALYSIS, COMPLETE", "RBC"): ["RBC", "NONE SEEN", "/HPF", "< OR = 2", ""]})
+        self.assertEqual({s["name"]: (s["pts"], [t[1] for t in s["txt"]]) for s in out["data"]["labs"]}, {"WBC (urine)": ([], ["10-20"]), "RBC (urine)": ([], ["NONE SEEN"])})
+        self.assertIn('"CASTS 0-5 AMD"', out["warnings"][0])   # a range alone may be the expected one: never taken for a result
+        lab = self.pdf("l.pdf", gen.labcorp([("Urinalysis, Routine", None), ("WBC", "6-10", "Abnormal", "/hpf", "0-5")]))
+        self.assertEqual(rows_of(self.run_files(**{"l.pdf": lab})), {("Urinalysis, Routine", "WBC"): ["WBC", "6-10", "/hpf", "0-5", "Abnormal"]})
+
+    def test_words_that_say_there_is_no_result(self):
+        out = self.run_files(**{"q.pdf": self.pdf("q.pdf", gen.quest([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), ("CALCIUM", "NOT REPORTED", "", "8.6-10.4", "mg/dL"),
+                                                                      ("SODIUM", "DUPLICATE", "", "135-146", "mmol/L"), ("POTASSIUM", "SPECIMEN HEMOLYZED", "", "3.5-5.3", "mmol/L")]))})
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Glucose, Blood"])
+        self.assertTrue(out["warnings"][0].startswith("q.pdf: 3 lines in the results table"), out["warnings"])
+
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
         with self.assertRaises(ValueError) as e:
@@ -245,6 +438,7 @@ class NeverGuess(Base):
             reg.run({"scan.pdf": os.path.join(BASE, "scanned.pdf")})
         self.assertIn("scan.pdf has no text in it: it looks like a scan", str(e.exception))
         self.assertIn("can't read scanned reports yet", str(e.exception))
+        self.assertIn("add it as a document and choose “Read lab results from this…” in it", str(e.exception))   # what does read one
 
     def test_a_refused_pdf_beside_a_report_is_a_warning(self):
         out = reg.run({"a.pdf": os.path.join(BASE, "quest", "quest-report.pdf"), "b.pdf": os.path.join(BASE, "scanned.pdf")})

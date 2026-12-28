@@ -4,8 +4,9 @@
   python3 deploy/check.py [--truenas-lib DIR]
 
 Every template must parse, use the released image, and run the same services with the same mounts and ports as
-compose.release.yaml: TrueNAS and CasaOS as the same four services, Unraid as the all-in-one container
-(docker/allinone.py), which has every folder those services mount and both published ports.
+compose.release.yaml: TrueNAS and CasaOS as the same four services (compose.release.yaml's, but its optional updater),
+Unraid as the all-in-one container (docker/allinone.py), which has every folder those services mount and both published
+ports.
 
 (#1158) The settings file is the source of truth for every server setting, as Sonarr's and Radarr's: the templates
 pass only the container's own variables (server/config.py's CONTAINER, each with why, plus TZ, the containers' clock),
@@ -23,12 +24,31 @@ its root supervisor needs.
 --version VERSION       the version being released, which the TrueNAS and CasaOS templates must name as their image
                         tag and app version (release.yml passes the tag's; by default CHANGELOG.md's newest release);
                         a prerelease's (X.Y.Z-rc.N) templates name the release it previews, X.Y.Z
---truenas-lib DIR       also render the TrueNAS app with TrueNAS's app library (library/<version> of
-                        github.com/truenas/apps), as their CI does, and compare the rendered compose file
+--truenas-lib DIR       also render the TrueNAS app with TrueNAS's app library: DIR is library/ of a
+                        github.com/truenas/apps checkout (deploy/catalogs.env gives the commit), whose newest library app.yaml's
+                        lib_version must be, with its hash; as their CI does, compare the rendered compose file
 
 The CasaOS AppStore's own validator (.github/actions/validate-compose in github.com/IceWhaleTech/CasaOS-AppStore)
 checks the top-level name, x-casaos.id and `docker compose config -q`; the first two are checked here too, and
-check.yml runs the third.
+check.yml runs the third. (#1757) Each CasaOS service's own x-casaos describes every variable, port and folder it has,
+in en_US, and no command has a $ (ZimaOS reads the file twice, so it would arrive empty); the Unraid template's
+Overview and Requires are plain text, no < or > (CA's policy). deploy/stores.py writes those words from
+deploy/store.yaml.
+
+(#1598) docker/update.json, the release's one-click policy, is checked too: exactly {release, one_click_from,
+manual_steps}, and `release` is the version being released (the release part of --version, or CHANGELOG.md's newest),
+as the templates' tags are; with --version, one_click_from is not after release. compose.release.yaml's optional updater
+is checked whole (UPDATER): the only service given the Docker socket, with no network; DATA_DIR/updater, its folder
+and the app's, out of web's and receiver's reach; compose.yaml and CasaOS's have none.
+
+(#1758) The TrueNAS app follows its catalog's conventions (CONTRIBUTIONS.md and .github/scripts/ in
+github.com/truenas/apps, at the commit deploy/catalogs.env gives): one category, health; default ports in 30000-40000, each its
+own, which no test values file uses; setup as the library's one-shot helper (setup_as_helper), on no network, and app,
+web and receiver on an internal network of the app's and no other; the labels' container list naming exactly app,
+web and receiver; no legacy question; the first steps in the app's notes; item.yaml a copy of app.yaml's fields; the
+icon and screenshots on TrueNAS's media host or this repository's. With --truenas-lib, lib_version is the newest
+library there, with its hash. check.yml's templates job then runs TrueNAS's own check_metadata.py (nothing to change)
+and port_validation.py (no default taken) on a copy of the app at that commit.
 
 Needs PyYAML (and Jinja2 for --truenas-lib). Exits non-zero, listing what failed, if anything did.
 """
@@ -40,7 +60,29 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 IMAGE = "ghcr.io/sanguity/sanguity"
+POLICY = os.path.join(ROOT, "docker", "update.json")
 SERVICES = {"setup", "app", "web", "receiver"}
+OPTIONAL = {"updater"}   # (#1598) compose.release.yaml's alone, off unless .env sets COMPOSE_PROFILES=updater: TrueNAS, Unraid and CasaOS update by their own buttons
+# (#1598, design §5.1) the updater, whole: root with CHOWN and DAC_OVERRIDE only (the socket is root's), no network, no
+# ports, read-only; the Docker socket and its folder in the data folder (the mailbox), nothing else
+UPDATER = {
+    "image": "${SANGUITY_IMAGE:-" + IMAGE + "}-updater:${SANGUITY_VERSION:-latest}",
+    "profiles": ["updater"],
+    "restart": "unless-stopped",
+    "user": "0:0",
+    "command": ["python3", "-I", "/app/updater.py", "watch"],
+    "depends_on": {"setup": {"condition": "service_completed_successfully"}},
+    "network_mode": "none",
+    "read_only": True,
+    "cap_drop": ["ALL"],
+    "cap_add": ["CHOWN", "DAC_OVERRIDE"],
+    "security_opt": ["no-new-privileges:true"],
+    "tmpfs": ["/tmp"],
+    "environment": {"PUID": "${PUID:-1000}", "PGID": "${PGID:-1000}", "SANGUITY_IMAGE": "${SANGUITY_IMAGE:-" + IMAGE + "}"},
+    "volumes": ["${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock", "${DATA_DIR:-./data}/updater:/mailbox"],
+    "healthcheck": {"test": ["CMD", "python3", "-I", "/app/updater.py", "alive"], "interval": "60s", "timeout": "5s",
+                    "retries": 3},
+}
 # Where the TrueNAS app can't match compose.release.yaml exactly: its library mounts a whole dataset, so the app's one
 # writable /watch stands for both of compose's mounts, the whole folder (read-only there: its summaries, and its data
 # for backups, #227) and keys/ (#46, written by the app)
@@ -59,6 +101,16 @@ ROOT_CAPS = {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
 # ROOT_CAPS, then starts the rest as PUID:PGID (SETUID, SETGID) and stops them: a root sender with no CAP_KILL can't
 # signal another user's process, so without KILL a stop ends in a PermissionError and an exit code of 1
 ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
+# (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit deploy/catalogs.env gives: CONTRIBUTIONS.md,
+# .github/scripts/generate_metadata.py and port_validation.py)
+TRUENAS_CATEGORY = "health"
+# where port_validation.py hands out default ports, each one app's. questions.yaml's are 38730, 38731, 38443 and 38732
+# (sharing, #1339): this app's own numbers, well past the ones it hands out next, which go within days (owner OK
+# 2026-12-22, #1757 slices 5-8 Q1: were 30681-30684, free on 2026-12-18 and all taken by 2026-12-21)
+TRUENAS_PORTS = range(30000, 40001)
+TRUENAS_SERVICES = {"app", "web", "receiver"}   # the long-running ones: setup and permissions restart on failure only
+TRUENAS_PICTURES = ("https://media.sys.truenas.net/apps/sanguity/", "https://raw.githubusercontent.com/sanguity/sanguity/")
+TRUENAS_LEGACY = ("public_origins", "cookie_secure")   # (#1158) the questions the TrueNAS app no longer has (#1758)
 failed, passed = [], []
 
 
@@ -79,8 +131,9 @@ with open(os.path.join(ROOT, "server", "server_settings.py"), encoding="utf-8") 
 TEMPLATE_ENV = set(CONFIG.CONTAINER) | {"TZ", "PYTHONDONTWRITEBYTECODE"}
 MANAGED = set(CONFIG.MANAGED) | {n + "_FILE" for n in CONFIG.MANAGED}
 NOT_PASSED = ((SETTINGS - set(CONFIG.CONTAINER)) | RESTART | MANAGED) - {"TZ"}
-# (#1158) for this release, TrueNAS's and Unraid's old fields stay, as legacy, passed only when filled in: an upgraded
-# app carries them into the one-time import (copied into Settings on first start; cleared afterwards)
+# (#1158) for this release, Unraid's old fields stay, as legacy, passed only when filled in: an upgraded app carries
+# them into the one-time import (copied into Settings on first start; cleared afterwards). (#1758) The TrueNAS app has
+# none: no install of it has them to carry
 LEGACY = {"PUBLIC_ORIGINS", "COOKIE_SECURE"}
 
 
@@ -150,7 +203,7 @@ def shape(compose):
     return out
 
 
-OPTIONAL_PORTS = {"app": {8443}}   # (#1159) compose.release.yaml has its mapping commented out; a template's field may publish it
+OPTIONAL_PORTS = {"app": {8443, 8444}}   # (#1159, #1339) compose files have these commented out; a template's field may publish either
 
 
 def compare(label, want, got, same=None):
@@ -205,6 +258,37 @@ def versions_ok(version):
         check(f"{label} is the version being released, {release}{previews}", str(got).split("@")[0] == release, got)
 
 
+def update_policy(version, explicit):
+    """(#1598) docker/update.json has its three keys in the right types, and its `release` is the version being
+    released (the author's mark that the Upgrade notes were read when manual_steps was set). one_click_from may not
+    be after release, but only with an explicit --version (between releases `release` names the last one) and from
+    0.4.0 on (0.3.x ships the file for 0.4.0, which starts one-click)."""
+    try:
+        with open(POLICY, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        check("docker/update.json reads as JSON", False, str(e))
+        return
+    check("docker/update.json is an object with exactly release, one_click_from and manual_steps",
+          isinstance(doc, dict) and set(doc) == {"release", "one_click_from", "manual_steps"}, doc)
+    if not isinstance(doc, dict):
+        return
+    ver = r"\d+\.\d+\.\d+"
+    for key in ("release", "one_click_from"):
+        check(f"docker/update.json's {key} is a version, X.Y.Z",
+              isinstance(doc.get(key), str) and re.fullmatch(ver, doc[key]) is not None, doc.get(key))
+    check("docker/update.json's manual_steps is true or false", isinstance(doc.get("manual_steps"), bool), doc.get("manual_steps"))
+    release = version.split("+")[0].split("-")[0]
+    previews = f" (the release {version} previews)" if release != version else ""
+    check(f"docker/update.json's release is the version being released, {release}{previews}", doc.get("release") == release, doc.get("release"))
+    # Releases before 0.4.0 (0.3.x, whose policy file only says what 0.4.0 will do) can't be "after" their own start.
+    if explicit and tuple(int(x) for x in release.split(".")) >= (0, 4, 0) and doc.get("release") == release and all(isinstance(doc.get(k), str) and re.fullmatch(ver, doc[k]) for k in ("release", "one_click_from")):
+        def tup(v):
+            return tuple(int(x) for x in v.split("."))
+        check("docker/update.json's one_click_from is not after its release", tup(doc["one_click_from"]) <= tup(doc["release"]),
+              doc["one_click_from"])
+
+
 def image_ok(label, image):
     check(f"{label}: uses the released image {IMAGE}", str(image).split("@")[0].rsplit(":", 1)[0] == IMAGE, image)
 
@@ -215,8 +299,9 @@ def container_only(label, services, extra=()):
     for name, svc in services.items():
         env = env_of(svc)
         if extra is None:   # (TrueNAS rendered: its library adds variables of its own) none of the server's settings
-            check(f"{label}: {name} gets none of the server's settings but the legacy fields (#1158)", not set(env) & NOT_PASSED - LEGACY,
-                  sorted(set(env) & NOT_PASSED - LEGACY))
+            # owner OK 2026-12-18 (#1758 Q4): was "... but the legacy fields", LEGACY allowed; the TrueNAS app has none now
+            check(f"{label}: {name} gets none of the server's settings (#1158)", not set(env) & NOT_PASSED,
+                  sorted(set(env) & NOT_PASSED))
             continue
         check(f"{label}: {name} gets only the container's own variables (#1158)", set(env) <= TEMPLATE_ENV | set(extra),
               sorted(set(env) - TEMPLATE_ENV - set(extra)))
@@ -253,7 +338,7 @@ def compose_variables():
     """(#1222) No variable a compose file interpolates where its value reaches the app is a name the server reads as a
     setting (one the page owns, a restart setting, or one an install may manage), but INTERPOLATED_SETTINGS. compose.yaml
     and compose.release.yaml hand .env to the app as it is (env_file), so each name either asks .env for (commented-out
-    lines too: they're there to uncomment) is in the app's environment as well; CasaOS's has no .env, so there only what
+    lines too: they're there to use) is in the app's environment as well; CasaOS's has no .env, so there only what
     the app's own environment takes counts. compose.release.yaml published built-in HTTPS as "${HTTPS_PORT:-8443}:8443",
     so HTTPS_PORT=9443 in .env, meant for this machine's port, was taken in as the app's own: it listened on 9443 inside
     its container while compose forwarded to 8443."""
@@ -369,7 +454,7 @@ WEB = ["python3", "-I", "/app/docker/web.py"]
 
 def web_and_https():
     """(#1159) nginx is written under the URL base from the settings file (docker/web.py), in every template; built-in
-    HTTPS is the app's port 8443, which compose.release.yaml documents as a mapping to uncomment."""
+    HTTPS is the app's port 8443, which compose.release.yaml documents as commented-out lines to put in compose.override.yaml."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("sanguity_web", os.path.join(ROOT, "docker", "web.py"))
     web = importlib.util.module_from_spec(spec)
@@ -417,6 +502,33 @@ def web_and_https():
     setup = open(os.path.join(ROOT, "docker", "setup.py"), encoding="utf-8").read()
     check("docker/setup.py makes the web container's folder before the app and web start (#1548)",
           re.search(r'os\.path\.join\(DATA, "web"\)', setup) is not None)
+
+
+def sharing_port():
+    """(#1339) The sharing port is the app's port 8444, documented as commented-out lines in compose.yaml,
+    compose.release.yaml and CasaOS (and never actively published by default), listed in docker/allinone.py's docstring,
+    and exposed by docker/app.Dockerfile."""
+    import ast
+    for label, path, var in (("compose.yaml", os.path.join(ROOT, "compose.yaml"), "SHARING_PUBLISHED_PORT"),
+                             ("compose.release.yaml", os.path.join(ROOT, "compose.release.yaml"), "SHARING_PUBLISHED_PORT"),
+                             ("casaos", os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml"), None)):
+        text = open(path, encoding="utf-8").read()
+        doc = yaml.safe_load(text) or {}
+        active = sorted(n for n, svc in (doc.get("services") or {}).items() if 8444 in container_ports(svc))
+        check(f"{label}: no service publishes 8444 by default (#1339)", not active, active)
+        app_block = re.search(r"^  app:\n(.*?)(?=^  \S|\Z)", text, re.M | re.S)
+        app_text = app_block.group(1) if app_block else ""
+        if var:
+            pat = r"#\s*-\s*\"[^\"]*" + re.escape(var) + r"[^\"]*:8444\""
+            msg = f"{label}: the sharing port's mapping under app uses {var}, commented out (#1339)"
+        else:
+            pat = r"#\s*-\s*\"[^\"]*:8444\""
+            msg = f"{label}: the sharing port's mapping under app documented, commented out (#1339)"
+        check(msg, re.search(pat, app_text) is not None)
+    allinone_doc = ast.get_docstring(ast.parse(open(os.path.join(ROOT, "docker", "allinone.py"), encoding="utf-8").read())) or ""
+    check("the all-in-one container docstring says 8444 is the sharing port (#1339)", "Port 8444" in allinone_doc)
+    docker = open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8").read()
+    check("the image exposes 8444 (#1339)", re.search(r"^\s*EXPOSE [^\n]*\b8444\b", docker, re.M) is not None)
 
 
 def no_new_privileges(svc):
@@ -481,23 +593,62 @@ def hardening():
 
 def release_shape():
     compose = load_yaml(os.path.join(ROOT, "compose.release.yaml"))
-    check("compose.release.yaml: four services", set(compose["services"]) == SERVICES, sorted(compose["services"]))
+    # owner OK 2026-12-18 (updater 3): four services, and the optional updater (was: four services, == SERVICES)
+    check("compose.release.yaml: four services, and the optional updater (#1598)", set(compose["services"]) == SERVICES | OPTIONAL,
+          sorted(compose["services"]))
     for name, svc in compose["services"].items():
+        # owner OK 2026-12-18 (updater 3): the updater's is its own image, exactly (was: every service's the app's)
         check(f"compose.release.yaml: {name} uses the released image",
-              svc.get("image", "").startswith("${SANGUITY_IMAGE:-" + IMAGE + "}:"), svc.get("image"))
+              svc.get("image") == UPDATER["image"] if name == "updater"
+              else svc.get("image", "").startswith("${SANGUITY_IMAGE:-" + IMAGE + "}:"), svc.get("image"))
         check(f"compose.release.yaml: {name} isn't built from the checkout", "build" not in svc)
         for v in svc.get("volumes", []):
             src = source(v)
             check(f"compose.release.yaml: {name} mounts nothing from a checkout ({src})",
-                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys", "}/web")), src)
-    s = shape(compose)
+                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys", "}/web", "}/updater")), src)
+    s = shape({"services": {n: v for n, v in compose["services"].items() if n not in OPTIONAL}})
     key = "/run/secrets/sanguity"
     sources = {target(v): source(v) for svc in compose["services"].values() for v in svc.get("volumes", [])}
     check("compose.release.yaml: the key folder is a folder of its own (AUTH_DIR), not inside DATA_DIR",
           sources.get(key, "").startswith("${AUTH_DIR"), sources.get(key))
+    # (compose only: in the all-in-one container, Unraid's and CasaOS's, the app can write the key folder too, so setup reaches
+    # it by its handle and never follows a link below it)
     check("compose.release.yaml: only setup can write the key folder",
           all(m["mounts"].get(key, True) is (n != "setup") or key not in m["mounts"] for n, m in s.items()))
     return compose, s
+
+
+def updater_service(compose=None, checkout=None, casaos_compose=None):
+    """(#1598) compose.release.yaml's updater, as designed (UPDATER, key for key); the Docker socket mounted by it alone;
+    its folder, DATA_DIR/updater, reached only by setup, the app and it (never by web or receiver, which face the
+    network); setup makes that folder; compose.yaml and CasaOS's have no updater and no socket."""
+    compose = compose or load_yaml(os.path.join(ROOT, "compose.release.yaml"))
+    services = compose["services"]
+    u = services.get("updater") or {}
+    check("compose.release.yaml: the updater is as designed (#1598)", u == UPDATER,
+          sorted(k for k in set(u) | set(UPDATER) if u.get(k) != UPDATER.get(k)))
+    data = "${DATA_DIR:-./data}"
+    reach = lambda src: src == data or src.startswith(data + "/updater")
+    sockets = lambda svc: [v for v in svc.get("volumes", []) if "docker.sock" in json.dumps(v)]
+    for name, svc in services.items():
+        if name == "updater":
+            check("compose.release.yaml: updater mounts the Docker socket, alone (#1598)",
+                  sockets(svc) == ["${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock"], sockets(svc))
+        else:
+            check(f"compose.release.yaml: {name} mounts no Docker socket (#1598)", not sockets(svc), sockets(svc))
+    for name in ("web", "receiver"):
+        srcs = [source(v) for v in services.get(name, {}).get("volumes", [])]
+        check(f"compose.release.yaml: {name} can't reach the updater's folder (#1598)", not any(map(reach, srcs)), srcs)
+    reaching = {n for n, svc in services.items() if any(reach(source(v)) for v in svc.get("volumes", []))}
+    check("compose.release.yaml: only setup, app and updater reach DATA_DIR/updater (#1598)",
+          reaching == {"setup", "app", "updater"}, sorted(reaching))
+    with open(os.path.join(ROOT, "docker", "setup.py"), encoding="utf-8") as f:
+        check("docker/setup.py makes the updater's folder before the app and the updater start (#1598)",
+              re.search(r'os\.path\.join\(DATA, "updater"\)', f.read()) is not None)
+    for label, doc in (("compose.yaml", checkout or load_yaml(os.path.join(ROOT, "compose.yaml"))),
+                       ("casaos", casaos_compose or load_yaml(os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml")))):
+        found = sorted(n for n, svc in doc["services"].items() if n == "updater" or sockets(svc))
+        check(f"{label} has no updater and no Docker socket (#1598)", not found, found)
 
 
 # ---------------------------------------------------------------- TrueNAS
@@ -527,6 +678,107 @@ def render_truenas(app_dir, lib_dir, values_file):
     return json.loads(out)
 
 
+def truenas_library(app, lib_dir):
+    """(#1758) app.yaml's lib_version is the newest library at the catalog commit deploy/catalogs.env gives (lib_dir/hashes.yaml),
+    and lib_version_hash its hash, as TrueNAS's generate_metadata.py fills it in. The library's folder, or None."""
+    path = os.path.join(lib_dir, "hashes.yaml")
+    hashes = (load_yaml(path) or {}) if os.path.isfile(path) else {}
+    def number(v):   # a dotted number; any other name (#1758 review M4) never the newest
+        parts = str(v).split(".")
+        return tuple(int(x) for x in parts) if all(x.isdigit() for x in parts) else ()
+    newest = max(hashes, key=number, default=None)
+    version = str(app.get("lib_version"))
+    check(f"truenas: lib_version {version} is the newest library at the pinned catalog commit (#1758)",
+          version == str(newest), newest)
+    check("truenas: lib_version_hash is that library's (library/hashes.yaml) (#1758)",
+          bool(hashes.get(version)) and app.get("lib_version_hash") == hashes.get(version), app.get("lib_version_hash"))
+    lib = os.path.join(lib_dir, version)
+    check(f"truenas: library {version} is there", os.path.isdir(lib), lib)
+    return lib if os.path.isdir(lib) else None
+
+
+def _attrs(question):
+    """A dict question's attrs ([] for anything else)."""
+    schema = (question or {}).get("schema") if isinstance(question, dict) else None
+    return [a for a in (schema or {}).get("attrs") or [] if isinstance(a, dict)]
+
+
+def _enum(question, *names):
+    """The values of the enum at names under question (each a dict's attr or a list's item, by variable), or None."""
+    node = question
+    for name in names:
+        schema = (node or {}).get("schema") or {}
+        node = next((c for c in schema.get("attrs") or schema.get("items") or [] if c.get("variable") == name), None)
+    return {e.get("value") for e in (node.get("schema") or {}).get("enum") or []} if node else None
+
+
+def truenas_conventions(app, item, questions, template, test_values):
+    """(#1758) What TrueNAS's catalog asks of an app (CONTRIBUTIONS.md, generate_metadata.py, port_validation.py), as far
+    as its files show it; check.yml's templates job runs their scripts on it too."""
+    check("truenas: one category, health (#1758)", app.get("categories") == [TRUENAS_CATEGORY], app.get("categories"))
+    mirror = {"categories": app.get("categories"), "icon_url": app.get("icon"), "screenshots": app.get("screenshots"),
+              "tags": app.get("keywords")}
+    check("truenas: item.yaml mirrors app.yaml, as generate_metadata.py writes it (#1758)", item == mirror,
+          sorted(k for k in {*mirror, *(item or {})} if (item or {}).get(k) != mirror.get(k)))
+    pictures = [app.get("icon"), *(app.get("screenshots") or [])]
+    off = [p for p in pictures if not str(p).startswith(TRUENAS_PICTURES)]
+    check("truenas: the icon and screenshots are on TrueNAS's media host or this repository's (#1758)",
+          len(pictures) > 1 and not off, off)
+    check("truenas: the app's notes give the first steps (one tpl.notes.add_info) (#1758)",
+          len(re.findall(r"\btpl\.notes\.add_info\(", template)) == 1)
+    qs = {q.get("variable"): q for q in questions.get("questions") or []}
+    groups = [g.get("name") for g in questions.get("groups") or []]
+    check("truenas: a Labels Configuration group, holding the labels question (#1758)",
+          "Labels Configuration" in groups and (qs.get("labels") or {}).get("group") == "Labels Configuration", groups)
+    labels = _enum(qs.get("labels"), "label", "containers", "container")
+    check("truenas: the labels' container list is app, web and receiver (#1758)", labels == TRUENAS_SERVICES, labels)
+    asked = {a.get("variable") for a in _attrs(qs.get("sanguity"))} & set(TRUENAS_LEGACY)
+    check("truenas: no legacy question (Public Origins, Secure Cookie) (#1758)", not asked, sorted(asked))
+    ports = {a.get("variable"): next((b["schema"].get("default") for b in _attrs(a) if b.get("variable") == "port_number"), None)
+             for a in _attrs(qs.get("network")) if str(a.get("variable")).endswith("_port")}
+    check("truenas: each default port is in 30000-40000, and its own (port_validation.py; #1758)",
+          {"web_port", "receiver_port", "https_port", "sharing_port"} <= set(ports)
+          and all(p in TRUENAS_PORTS for p in ports.values())
+          and len(set(ports.values())) == len(ports), ports)
+    for t, tv in sorted(test_values.items()):
+        used = {((tv.get("network") or {}).get(k) or {}).get("port_number") for k in ports} & set(ports.values())
+        check(f"truenas: {t} uses ports other than the defaults (CONTRIBUTIONS.md; #1758)", not used, sorted(used))
+    check("truenas: setup is the library's one-shot helper (setup_as_helper), with no restart policy or health check set by "
+          "hand (#1758)", "setup.setup_as_helper(" in template
+          and not re.search(r"\bsetup\.(?:restart\.set_policy|healthcheck\.disable)\(", template))
+    net = re.search(r'{%\s*set\s+(\w+)\s*=\s*tpl\.networks\.create_internal\("[\w-]+"\)\s*%}', template)
+    joined = {c for c in TRUENAS_SERVICES
+              if net and re.search(r"{%\s*do\s+" + c + r"\.add_network\(" + net.group(1) + r"\)\s*%}", template)}
+    check("truenas: app, web and receiver join the app's internal network (create_internal) (#1758)",
+          joined == TRUENAS_SERVICES, sorted(joined))
+    # (#1758) and no other: no Networks question (the library joins each container to the networks it names), none in
+    # the test values, and no other add_network or registered network in the template (without the internal one, the
+    # check above fails)
+    asks = [a.get("variable") for a in _attrs(qs.get("network")) if a.get("variable") == "networks"]
+    given = sorted(t for t, tv in test_values.items() if (tv.get("network") or {}).get("networks"))
+    other = [m.group(1) for m in re.finditer(r"\.add_network\(([^)]*)\)", template) if net and m.group(1) != net.group(1)]
+    other += re.findall(r"\bnetworks\.register\(", template)
+    check("truenas: no network but the app's internal one: no Networks question, none in the test values, no other in "
+          "the template (#1758)", not asks and not given and not other, (asks, given, other))
+
+
+def truenas_rendered(label, rendered):
+    """(#1758) As TrueNAS's library renders the app: setup runs once on no network, app, web and receiver share one
+    internal network of the app's, and its notes say where the setup code is."""
+    services = rendered.get("services") or {}
+    setup = services.get("setup") or {}
+    check(f"{label}: setup runs once, on no network, with the image's health check off (setup_as_helper) (#1758)",
+          setup.get("restart") == "on-failure:1" and setup.get("network_mode") == "none"
+          and setup.get("healthcheck") == {"disable": True},
+          (setup.get("restart"), setup.get("network_mode"), setup.get("healthcheck")))
+    nets = {n: sorted((services.get(n) or {}).get("networks") or []) for n in sorted(TRUENAS_SERVICES)}
+    shared = {tuple(v) for v in nets.values()}
+    name = next(iter(shared))[0] if len(shared) == 1 and len(next(iter(shared))) == 1 else ""
+    check(f"{label}: app, web and receiver share one internal network of the app's, and no other (#1758)",
+          name.startswith("ix-internal-") and name in (rendered.get("networks") or {}), nets)
+    check(f"{label}: the notes say where the setup code is (#1758)", "setup-code.txt" in str(rendered.get("x-notes", "")))
+
+
 def truenas(want, lib_dir):
     app_dir = os.path.join(HERE, "truenas", "sanguity")
     files = {}
@@ -554,32 +806,36 @@ def truenas(want, lib_dir):
     storage = next(q for q in files["questions.yaml"]["questions"] if q["variable"] == "storage")
     have = {a["variable"] for a in storage["schema"]["attrs"]}
     template = open(os.path.join(app_dir, "templates", "docker-compose.yaml"), encoding="utf-8").read()
+    tvs = {t: files[os.path.join("templates", "test_values", t)]
+           for t in sorted(os.listdir(os.path.join(app_dir, "templates", "test_values")))}
+    truenas_conventions(app, files.get("item.yaml", {}), files["questions.yaml"], template, tvs)
     need = set(re.findall(r"values\.storage\.(\w+)", template))
     check("truenas: questions.yaml asks for every storage the template mounts", need <= have, sorted(need - have))
-    given = sorted(set(re.findall(r'add_env\("(\w+)"', template)) - TEMPLATE_ENV - LEGACY)   # (#1158) the container's own only
-    check("truenas: the template passes only the container's own variables, and the legacy fields (#1158)", not given, given)
-    depth, plain = 0, []   # a legacy field's add_env outside any {% if %}: passed with its default
-    for line in template.splitlines():
-        depth += len(re.findall(r"{%-?\s*(?:if|for)\b", line)) - len(re.findall(r"{%-?\s*end(?:if|for)\b", line))
-        plain += [k for k in re.findall(r'add_env\("(\w+)"', line) if k in LEGACY and depth <= 0]
-    check("truenas: a legacy field is passed only when filled in (each add_env inside an if)", not plain, plain)
+    # owner OK 2026-12-18 (#1758 Q4): the legacy fields' allowance and its two checks (passed only when filled in; say
+    # so, empty by default) went with the questions: truenas_conventions checks there's no legacy question
+    given = sorted(set(re.findall(r'add_env\("(\w+)"', template)) - TEMPLATE_ENV)   # (#1158) the container's own only
+    check("truenas: the template passes only the container's own variables (#1158)", not given, given)
     sanguity = next(q for q in files["questions.yaml"]["questions"] if q["variable"] == "sanguity")
     defaults = {a["variable"]: a["schema"].get("default") for a in sanguity["schema"]["attrs"]}
-    legacy = {a["variable"]: a for a in sanguity["schema"]["attrs"] if a["variable"] in ("public_origins", "cookie_secure")}
-    check("truenas: the legacy fields say so, and are empty (auto) by default (#1158)",
-          len(legacy) == 2 and all("Legacy:" in a.get("description", "") for a in legacy.values())
-          and defaults.get("public_origins") == "" and defaults.get("cookie_secure") == "auto", sorted(legacy))
     net = next(q for q in files["questions.yaml"]["questions"] if q["variable"] == "network")
     https = next((a for a in net["schema"]["attrs"] if a["variable"] == "https_port"), None)
     hd = {a["variable"]: a["schema"].get("default") for a in https["schema"]["attrs"]} if https else {}
-    check("truenas: a built-in HTTPS port field, not published by default (#1159)", hd.get("bind_mode") == "" and hd.get("port_number") == 8443, hd)
+    # owner OK 2026-12-18 (#1758 Q4): was also port_number 8443; the default is the catalog's now (truenas_conventions)
+    check("truenas: a built-in HTTPS port field, not published by default (#1159)", hd.get("bind_mode") == "", hd)
     tpl = open(os.path.join(app_dir, "templates", "docker-compose.yaml"), encoding="utf-8").read()
     check("truenas: the app publishes 8443 from that field", 'app.add_port(values.network.https_port, {"container_port": 8443})' in tpl)
+    sharing = next((a for a in net["schema"]["attrs"] if a["variable"] == "sharing_port"), None)
+    sd = {a["variable"]: a["schema"].get("default") for a in sharing["schema"]["attrs"]} if sharing else {}
+    check("truenas: a sharing port field, not published by default (#1339)", sd.get("bind_mode") == "", sd)
+    check("truenas: the app publishes 8444 from that field (#1339)", 'app.add_port(values.network.sharing_port, {"container_port": 8444})' in tpl)
     check("truenas: Additional Environment Variables is empty by default", defaults.get("additional_envs") == [],
           defaults.get("additional_envs"))
     if not lib_dir:
         return
-    lib = os.path.join(lib_dir, str(app["lib_version"])) if os.path.isdir(os.path.join(lib_dir, str(app["lib_version"]))) else lib_dir
+    # owner OK 2026-12-18 (#1758 Q4): no fallback to rendering with lib_dir itself; it is library/, with lib_version in it
+    lib = truenas_library(app, lib_dir)
+    if not lib:
+        return
     for t in sorted(os.listdir(os.path.join(app_dir, "templates", "test_values"))):
         try:
             rendered = render_truenas(app_dir, lib, os.path.join(app_dir, "templates", "test_values", t))
@@ -602,16 +858,38 @@ def truenas(want, lib_dir):
         tv = load_yaml(os.path.join(app_dir, "templates", "test_values", t))
         app_env = env_of(rendered["services"]["app"])
         container_only(f"truenas ({t})", rendered["services"], None)
+        truenas_rendered(f"truenas ({t})", rendered)
         ports = {p["published"] for s in rendered["services"].values() for p in s.get("ports", [])}
-        want_ports = {tv["network"][k]["port_number"] for k in ("web_port", "receiver_port", "https_port")
+        want_ports = {tv["network"][k]["port_number"] for k in ("web_port", "receiver_port", "https_port", "sharing_port")
                       if tv["network"].get(k, {}).get("bind_mode", "published") == "published"}
-        check(f"truenas ({t}): published on its web and receiver ports", ports == want_ports, (ports, want_ports))
+        check(f"truenas ({t}): published on its web, receiver, HTTPS and sharing ports as configured", ports == want_ports, (ports, want_ports))
         rx = {p["published"] for p in rendered["services"]["receiver"].get("ports", [])}
         check(f"truenas ({t}): the app gets the receiver's published port, for the phone upload address (#1007)",
               {int(app_env.get("RECEIVER_PORT", 0))} == rx, (app_env.get("RECEIVER_PORT"), rx))
 
 
 # ---------------------------------------------------------------- Unraid
+
+# (#1759) the template's own address in the repository Community Applications reads, which release.yml fills
+UNRAID_TEMPLATE = "https://raw.githubusercontent.com/sanguity/unraid-templates/main/templates/sanguity.xml"
+
+
+def unraid_plain(root):
+    """(#1757) Overview and Requires are plain text: in CA's policy anything like an HTML tag breaks them (deploy/
+    stores.py writes both from deploy/store.yaml, which refuses < and > too)."""
+    for k in ("Overview", "Requires"):
+        text = root.findtext(k) or ""
+        check(f"unraid: {k} is plain text, no < or > (CA's policy; #1757)", not re.search(r"[<>]", text), text[:80])
+
+
+def unraid_ports(configs):
+    """(#2019) The template's Port fields: the web app's and the receiver's only. Unraid passes Docker every Port field, and
+    one left empty is published on a port Docker picks, so built-in HTTPS and the sharing port have none."""
+    ports = {c.get("Target"): c.get("Default") for c in configs if c.get("Type") == "Port"}
+    check("unraid: publishes the web app on 8730 and the receiver on 8731, and no other port, not even an empty field (#2019)",
+          ports == {"8080": "8730", "8081": "8731"}, ports)
+    return ports
+
 
 def unraid(want):
     path = os.path.join(HERE, "unraid", "sanguity.xml")
@@ -625,7 +903,9 @@ def unraid(want):
     for k in ("Name", "Repository", "Registry", "Network", "Support", "Project", "Overview", "Category", "WebUI",
               "TemplateURL", "Icon"):
         check(f"unraid: has {k}", (root.findtext(k) or "").strip() != "")
+    check("unraid: TemplateURL is the file in sanguity/unraid-templates (#1759)", root.findtext("TemplateURL") == UNRAID_TEMPLATE, root.findtext("TemplateURL"))
     image_ok("unraid", root.findtext("Repository"))
+    unraid_plain(root)
     check("unraid: runs the image's default command (the all-in-one container)", not (root.findtext("PostArgs") or "").strip())
     configs = root.findall("Config")
     for c in configs:
@@ -645,14 +925,12 @@ def unraid(want):
     for t, ro in needed.items():
         if t in paths:
             check(f"unraid: {t} is {'read-only' if ro else 'writable'}", (paths[t] == "ro") == ro, paths[t])
-    ports = {int(c.get("Target")): int(c.get("Default")) for c in configs if c.get("Type") == "Port" and c.get("Default")}
-    check("unraid: publishes the web app on 8730 and the receiver on 8731", ports == {8080: 8730, 8081: 8731}, ports)
-    https = next((c for c in configs if c.get("Type") == "Port" and c.get("Target") == "8443"), None)
-    check("unraid: a built-in HTTPS port field (8443), empty (not published) by default (#1159)",
-          https is not None and https.get("Default") == "" and https.get("Required") == "false", https is not None and https.attrib)
+    ports = unraid_ports(configs)
+    requires = root.findtext("Requires") or ""
+    check("unraid: Requires says how to publish built-in HTTPS (8443) and the sharing port (8444) (#2019)", "8443" in requires and "8444" in requires)
     rp = next((c for c in configs if c.get("Type") == "Variable" and c.get("Target") == "RECEIVER_PORT"), None)
     check("unraid: the app gets the receiver's published port, the same default, for the phone upload address (#1007)",
-          rp is not None and rp.get("Default") == str(ports.get(8081)) and rp.get("Required") == "true", rp is not None and rp.attrib)
+          rp is not None and rp.get("Default") == ports.get("8081") and rp.get("Required") == "true", rp is not None and rp.attrib)
     variables = {c.get("Target") for c in configs if c.get("Type") == "Variable"}
     check("unraid: sets PUID, PGID and TZ", {"PUID", "PGID", "TZ"} <= variables, sorted(variables))
     check("unraid: sets only the container's own variables, and the legacy fields (#1158)", variables <= TEMPLATE_ENV | LEGACY,
@@ -672,6 +950,30 @@ def unraid(want):
 # ---------------------------------------------------------------- CasaOS
 
 CASAOS_CATEGORIES = {"Media", "Productivity", "Home", "Networking", "AI", "Finance", "Social", "Developer", "Others"}
+
+
+def casaos_described(name, svc):
+    """(#1757) A service's own x-casaos describes every variable, port and folder it has, once each, in en_US
+    (deploy/stores.py writes them from deploy/store.yaml): the AppStore's docs call these legacy and its v2 build
+    drops them, but most of its apps carry them and its v1 zip still shows them (app stores design §2)."""
+    x = svc.get("x-casaos")
+    has = {"envs": sorted(env_of(svc)), "ports": sorted(str(p) for p in container_ports(svc)),
+           "volumes": sorted(target(v) for v in svc.get("volumes", []))}
+    ok = isinstance(x, dict) and set(x) <= set(has) and all(isinstance(x.get(k) or [], list) for k in has)
+    said = {k: sorted(str(e.get("container")) if isinstance(e, dict) else "" for e in (x.get(k) or [])) for k in has} if ok else x
+    check(f"casaos: {name}'s x-casaos describes each variable, port and folder it has, once (#1757)", ok and said == has, said)
+    check(f"casaos: {name}'s x-casaos has en_US words for each (#1757)",
+          ok and all(isinstance(e, dict) and isinstance(e.get("description"), dict) and str(e["description"].get("en_US") or "").strip()
+                     for k in has for e in (x.get(k) or [])))
+
+
+def casaos_service(name, svc):
+    image_ok(f"casaos: {name}", svc.get("image"))
+    casaos_described(name, svc)
+    check(f"casaos: {name}'s command has no $ (ZimaOS reads the file twice, so it would arrive empty; #1757)",
+          "$" not in json.dumps(svc.get("command")), svc.get("command"))
+    check(f"casaos: {name} runs as PUID:PGID", svc.get("user") in ("$PUID:$PGID", "0:0"), svc.get("user"))
+    check(f"casaos: {name} has a fixed container name", bool(svc.get("container_name")))
 
 
 def casaos(want):
@@ -697,10 +999,7 @@ def casaos(want):
     check("casaos: a store category", x.get("category") in CASAOS_CATEGORIES, x.get("category"))
     check("casaos: the image's architectures", set(x.get("architectures", [])) == {"amd64", "arm64", "arm"})
     for name, svc in compose["services"].items():
-        image_ok(f"casaos: {name}", svc.get("image"))
-        check(f"casaos: {name} has no legacy per-service x-casaos", "x-casaos" not in svc)
-        check(f"casaos: {name} runs as PUID:PGID", svc.get("user") in ("$PUID:$PGID", "0:0"), svc.get("user"))
-        check(f"casaos: {name} has a fixed container name", bool(svc.get("container_name")))
+        casaos_service(name, svc)
     compare("casaos", want, shape(compose))
     ports = {str(p["published"]) if isinstance(p, dict) else str(p).split(":")[0]
              for s in compose["services"].values() for p in s.get("ports", [])}
@@ -761,7 +1060,7 @@ def restart_policies():
                   services[svc].get("restart"))
     template = open(os.path.join(HERE, "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8").read()
     policies = re.findall(r"{%\s*do\s+(\w+)\.restart\.set_policy\(\"([\w-]+)\"", template)
-    # (the app library's containers restart unless stopped unless set otherwise: only setup's is)
+    # (the app library's containers restart unless stopped unless set otherwise; setup's on-failure is setup_as_helper's, #1758)
     check("truenas: only setup has a restart policy of its own; the rest restart unless stopped (#1121)",
           all(c == "setup" or p == "unless-stopped" for c, p in policies), policies)
     root = ET.parse(os.path.join(HERE, "unraid", "sanguity.xml")).getroot()
@@ -778,6 +1077,7 @@ def main():
         version = a.version or changelog_version()
         check("the version being released is known (--version, or a release in CHANGELOG.md)", bool(version))
         versions_ok(version)
+        update_policy(version, bool(a.version))
         check("every setting the page owns is one of the server's settings (server/config.py's VARS)",
               bool(PAGE_OWNED) and PAGE_OWNED <= SETTINGS, sorted(PAGE_OWNED - SETTINGS))
         check("no container's own variable is a page setting or a managed one (#1158)",
@@ -790,8 +1090,10 @@ def main():
         env_example()
         image_and_allinone()
         web_and_https()
+        sharing_port()
         hardening()
         _, want = release_shape()
+        updater_service()
         truenas(want, a.truenas_lib)
         unraid(want)
         casaos(want)

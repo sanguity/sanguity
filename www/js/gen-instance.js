@@ -5,7 +5,8 @@
    (admin.js fresh, in the card). call(), sayIn() and toast() are the page's.
    (#1597) A newer release is something to act on (giUpdate): its Upgrade notes, as words (untrusted text from GitHub:
    textContent only, never a link; "- " lines a list), the releases page for any between, Back up now (Backups' own,
-   admin-backups.js bkBackUpNow) with when the last was taken, and how to update for the way this server runs. */
+   admin-backups.js bkBackUpNow) with when the last was taken, and how to update for the way this server runs.
+   (#1598) "2. Update" and the One-click update row come from gen-update.js (guStep, guRow). */
 "use strict";
 let GI = null;   // GET settings/install/instance: {name, updates, defaults, set, date_formats, units}
 const giMsg = (text, bad) => sayIn($("#genInstMsg"), text, bad);
@@ -17,10 +18,11 @@ async function loadGenInstance(note) {
   giDraw(note);
 }
 function giDraw(note) {
+  const typed = $("#gen-instance").sgDirty?.own ? $("#giName").value : null;   // a name not saved yet, kept
   const back = $("#genInst").contains(document.activeElement) ? document.activeElement.id : null;
   const u = GI.updates, sel = (id, opts, now, label, onchange) => el("select", {id, "aria-label": label, onchange},
     ...opts.map(([v, l]) => el("option", {value: v, text: l, selected: v === now || null})));
-  const name = el("input", {id: "giName", maxlength: 40, value: GI.name, autocomplete: "off", "aria-describedby": "giNameH"});
+  const name = el("input", {id: "giName", maxlength: 40, value: typed ?? GI.name, autocomplete: "off", "aria-describedby": "giNameH", oninput: () => giNameMark()});
   const upd = el("input", {type: "checkbox", role: "switch", id: "giUpd", checked: u.on ? "" : null, "aria-labelledby": "giUpdLbl", "aria-describedby": "giUpdH giUpdSaid",
     onchange: () => giSwitch(upd)});
   const said = !u.on ? "" : u.newer ? null : u.problem ? `The last check didn't get through: ${u.problem}`
@@ -28,7 +30,7 @@ function giDraw(note) {
   const zones = (Intl.supportedValuesOf?.("timeZone") || []).map(z => [z, z.replace(/_/g, " ")]);
   const d = GI.defaults, unit = d.units || {};
   $("#genInst").replaceChildren(
-    setRow([el("label", {for: "giName", text: "Name of this server"}),
+    setRow([el("label", {for: "giName", text: "Name of this server"}), el("span", {class: "tag set-unsaved", text: "not saved"}),
       el("p", {class: "hint", id: "giNameH", text: "Shown in the browser's title and the top bar, to tell installs apart (Home, Test). Empty: none."})],
       el("div", {class: "form inline"}, name, el("button", {type: "button", class: "btn", text: "Save name", onclick: () => giName(name.value)}))),
     setRow([el("p", {class: "set-row-name", id: "giUpdLbl", text: "Check for new versions"}),
@@ -37,10 +39,11 @@ function giDraw(note) {
         el("a", {href: u.url || u.releases, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
         : el("p", {class: "hint", id: "giUpdSaid", text: said})],
       [el("label", {class: "check switch"}, upd), u.on ? el("button", {type: "button", class: "btn", id: "giUpdNow", text: "Check now", onclick: giCheck}) : null]),
+    ...present(guRow(u)),   // (#1598) One-click update row
     ...present(u.newer ? giUpdate(u) : null),   // (#1732: a null itself is written as the text "null")
     el("h3", {class: "sub", text: "Defaults for new people"}),
     el("p", {class: "hint", text: "What someone starts with when they first sign in."}),   // (#494: one line; the rest behind its ⓘ)
-    aboutWords("Each person can still change their own, under Settings → Display → Dates and times and Units; nobody who has chosen already is changed."),
+    aboutWords("Each person can still change their own, under Settings → You → Display → Dates and times and Units; nobody who has chosen already is changed."),
     setRow([el("label", {for: "giZone", text: "Time zone"})],
       sel("giZone", [["", "Their browser's own"], ...zones], d["dates.timeZone"], null, ev => giDefault("dates.timeZone", ev.target.value || null, ev.target))),
     setRow([el("label", {for: "giFormat", text: "Date format"})],
@@ -50,13 +53,13 @@ function giDraw(note) {
         el("label", {}, ({lab: "Lab tests", weight: "Weights", temperature: "Temperatures", height: "Heights"}[part] || part) + " ",
           sel("giUnit-" + part, Object.entries(choices), unit[part] || "reported", null,
             ev => giDefault("units", {...unit, [part]: ev.target.value}, ev.target)))))));
+  giNameMark();
   bkLastSay();   // (#1597) the last backup, once Backups' state is in (admin-backups.js)
   if (note) giMsg(note);
   if (back) document.getElementById(back)?.focus({preventScroll: true});
 }
 /* (#1597) before updating to u.latest: its Upgrade notes, a backup, then this install's steps */
 function giUpdate(u) {
-  const ways = u.how || [];
   return el("div", {class: "upd", id: "giUpdate"},
     el("h3", {class: "sub", text: `Updating to Sanguity ${u.latest}`}),
     el("h4", {text: "Upgrade notes"}),
@@ -69,10 +72,7 @@ function giUpdate(u) {
       el("span", {class: "hint", id: "giUpdBkLast"})),
     el("span", {class: "msg", id: "giUpdBkMsg", role: "status"}),
     el("h4", {text: "2. Update"}),
-    ways.length > 1 ? el("p", {class: "hint", text: "This server doesn't say how it was installed, so here is each way."}) : null,
-    el("div", {id: "giUpdHow"}, ...ways.map(w => el("div", {class: "upd-way"},
-      el("p", {}, el("b", {class: "upd-way-name", text: w.title}), `: ${w.say}`),
-      ...w.commands.map(c => el("div", {class: "copy-val-row"}, el("code", {text: c}), copyBtn(c, {what: "the command"})))))));
+    el("div", {id: "guOne"}, ...guStep(u)));
 }
 /* the notes as words: a "- " line an item of a list (a line under it, indented, more of it), any other line as it is;
    in each, **bold** and `code` as such and a link's words alone (giMarks) */
@@ -103,11 +103,31 @@ function giMarks(line) {
   if (at < line.length) out.push(line.slice(at));
   return out;
 }
+/* the name typed and not saved: marked, and counted by the group's bar (sidebar.js), which asks before it's left. Saved
+   by its own Save name or the bar's Save (msg: the bar's line), put back by Discard (settings-nav.js) */
+function giNameMark() {
+  const box = $("#giName"), d = box.value.trim() !== GI.name;
+  box.closest(".set-row").classList.toggle("set-changed", d);
+  cardDirty($("#gen-instance"), +d);
+}
+async function giNameSave(msg, had) {
+  await giName($("#giName").value);
+  sayIn(msg, $("#genInstMsg").textContent, $("#genInstMsg").classList.contains("bad"), {say: false});
+  if (had && !$("#gen-instance").sgDirty?.own) $("#giName").focus({preventScroll: true});
+}
+function giNameDiscard() {
+  if (!GI) return;
+  $("#giName").value = GI.name;
+  giNameMark();
+  giMsg("Changes discarded: back as saved.");
+  $("#giName").focus({preventScroll: true});
+}
 async function giName(value) {
   try {
     await giPut("settings/install/instance.name", value, "save the server's name");
+    cardDirty($("#gen-instance"), 0);   // (drawn again with what's saved)
     await loadGenInstance(value.trim() ? `This server is called “${value.trim()}”.` : "This server has no name now.");
-    sgInstance(GI.name);   // the title and the top bar (util.js)
+    sgInstance(GI.name);   // the title and the top bar (util-app.js)
     toast($("#genInstMsg").textContent);
   } catch (e) { if (!e.superseded) giMsg(`Not saved: ${e.message}`, true); }
 }

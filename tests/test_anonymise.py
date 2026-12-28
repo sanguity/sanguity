@@ -8,7 +8,7 @@ inputs it must refuse, and the pieces (dates, free text, identifiers) on their o
 
   python tests/test_anonymise.py
 """
-import ast, base64, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest, zipfile
+import ast, base64, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time, unittest, zipfile
 from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +17,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import anonymise as A                  # noqa: E402
 from server import importers as reg    # noqa: E402
+from server.importers import payments_ofx as P   # noqa: E402
+from server.importers import payments_qif as Q   # noqa: E402
 
 FIX = os.path.join(ROOT, "tests", "fixtures", "importers")
 TOOL = os.path.join(ROOT, "tools", "anonymise.py")
@@ -35,6 +37,33 @@ IDS = ["TEST-CCD-0001", "TEST-VISIT-0002", "ENC-1001", "LAB-2001", "MED-3001", "
        "BC2026041100071", "BC2026051900188", "UH26030100117", "UH26100700504", "PX-26-0001", "PX-26-0004",
        "EXAMPLE-0042", "FICTIONAL-MBI-0001", "FICT-1001", "7741203", "AUTH-55120", "bb-fict-1", "cs-fixture",
        "1.2.840.114350.1.13.999.2.7.3.698084.8", "doc-0003", "5f1c0a9e2b7d4c61"]
+# The OFX and QFX statements (#1164): their leaves that say who and which account, and the payees' own words.
+OFX_CASES = ("sgml-102", "xml-211", "qfx", "no-fitid")
+OFX_LEAF = re.compile(r"<(NAME|ORG|ACCTID|BANKID|FITID|CHECKNUM|FID|INTU\.BID|INTU\.USERID|ADDR1|CITY|PHONE)>([^<\r\n]+)")
+OFX_DATE = re.compile(r"<(DT[A-Z]+)>([0-9]{8})")
+OFX_PAYEES = ["Maple Court", "Lakeside", "Harbor", "Northfield", "Example Employer", "Corner", "Café Rosé", "Sunrise",
+              "Westside", "Streamflix", "Example Bank", "Example Card", "Lake Road", "Springfield", "fictional-user"]
+# The QIF files (#1164, finance 5): their account names' own words and numbers, payees, a check's number, memos, address
+QIF_WORDS = ["Everyday", "Rewards", "Maple Court", "Lakeside", "Harbor", "Northfield", "Corner", "Café Rosé", "Sunrise",
+             "Example Employer", "Springfield", "Example Index", "000123454471", "1042", "Copay", "Weekly shop", "January rent"]
+
+
+def ofx_payee_doc(rows, closed, bank="Example Savings"):
+    """A statement for the payee tests: OFX 2 (closed) or 1, one row a payee, with its check number or None."""
+    def leaf(t, v):
+        v = v.replace("&", "&amp;")
+        return f"<{t}>{v}</{t}>" if closed else f"<{t}>{v}"
+    trns = "".join("<STMTTRN>" + leaf("TRNTYPE", "CHECK" if c else "DEBIT") + leaf("DTPOSTED", f"202603{i + 10}")
+                   + leaf("TRNAMT", f"-{i + 10}.00") + leaf("FITID", f"F{i}0000") + (leaf("CHECKNUM", c) if c else "")
+                   + leaf("NAME", p) + "</STMTTRN>" for i, (p, c) in enumerate(rows))
+    return (('<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="211"?>\n' if closed
+             else "OFXHEADER:100\nDATA:OFXSGML\nENCODING:UTF-8\n\n")
+            + "<OFX><SIGNONMSGSRSV1><SONRS><FI>" + leaf("ORG", bank) + "</FI></SONRS></SIGNONMSGSRSV1>"
+            + "<BANKMSGSRSV1><STMTTRNRS><STMTRS>" + leaf("CURDEF", "USD") + "<BANKACCTFROM>" + leaf("BANKID", "121000358")
+            + leaf("ACCTID", "98765432101") + leaf("ACCTTYPE", "CHECKING") + "</BANKACCTFROM><BANKTRANLIST>" + trns
+            + "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n")
+
+
 ISO = re.compile(r"(?<!\d)((?:19|20)\d\d)-(\d\d)-(\d\d)(?!\d)")
 HL7 = re.compile(r"(?<![\d.])((?:19|20)\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?=\d{0,6}(?:[+-]\d{4})?\")")
 US = re.compile(r"(?<![\d/])(\d\d)/(\d\d)/((?:19|20)\d\d)(?!\d)")
@@ -199,6 +228,91 @@ class Fixtures(unittest.TestCase):
         self.assertIn("free text were kept", text)   # the narrative tables are free text it kept
         self.assertIn("Open the copy and look through it before you share it", text)
         self.assertNotIn(str(abs(rep["offset_days"])), text, "the report doesn't give the offset away")
+
+    def test_ofx_statements_read_the_same_without_accounts_ids_or_payees(self):
+        """(#1164) A bank or card statement in OFX or QFX, SGML (unclosed leaves, Windows-1252) or XML: the copy reads
+        the same (its rows, its days moved by the run's weeks, every account's payments when each is ticked as all
+        care, what is left out), and holds none of the original's account, bank, transaction or check numbers, its
+        payees, the bank's name or a payee's address; it is a format the tool knows."""
+        key = "ab" * 32
+        for case in OFX_CASES:
+            src = os.path.join(FIX, "payments-ofx", case)
+            dst, rep = self.out[("payments-ofx", src)]
+            with self.subTest(case=case):
+                off = timedelta(days=rep["offset_days"])
+                first = [P.parse(reg.files_in(d), account_key=key)["choices"] for d in (src, dst)]
+                self.assertEqual(first[1]["total"], first[0]["total"])
+                for end in ("from", "to"):
+                    self.assertEqual(first[1][end], (date.fromisoformat(first[0][end]) + off).isoformat())
+                items = [[i for l in c["lists"] for i in l["items"]] for c in first]
+                self.assertEqual([i["n"] for i in items[1]], [i["n"] for i in items[0]])
+                for a, b in zip(*items):   # "Checking …4471": the copy's account is shown with other digits
+                    self.assertEqual(b["label"].split("…")[0], a["label"].split("…")[0])
+                    self.assertNotEqual(b["label"], a["label"])
+                    self.assertRegex(b["label"], r"…[0-9]{4}$", "an account number's digits stay digits")
+                read = [P.parse(reg.files_in(d), choose={"whole": [i["name"] for i in its]}, account_key=key)
+                        for d, its in zip((src, dst), items)]
+                pays = [r["data"]["outOfPocket"]["payments"] for r in read]
+                self.assertEqual(sorted((date.fromisoformat(p["d"]) + off, p["amount"]) for p in pays[0]),
+                                 sorted((date.fromisoformat(p["d"]), p["amount"]) for p in pays[1]))
+                self.assertEqual([read[1]["choice"][k] for k in ("read", "kept", "left_out")],
+                                 [read[0]["choice"][k] for k in ("read", "kept", "left_out")])
+                self.assertEqual(len(read[1]["warnings"]), len(read[0]["warnings"]))
+                self.assertEqual(rep["unknown_format"], [])
+
+                orig = "".join(t for _, t in texts(src))
+                copy = "".join(t for _, t in texts(dst))
+                leaves = OFX_LEAF.findall(orig)
+                self.assertTrue(leaves)
+                for tag, value in leaves:
+                    value = value.strip()
+                    self.assertIsNone(re.search(rf"(?i)(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])", copy),
+                                      f"<{tag}>{value} is still in the copy")
+                for word in OFX_PAYEES:
+                    self.assertIsNone(re.search(rf"(?i)(?<![A-Za-z]){re.escape(word)}(?![A-Za-z])", copy),
+                                      f"{word!r} is still in the copy")
+                masked = re.findall(r"<ACCTID>(X+)[0-9]", orig)   # a card the bank masks stays masked
+                self.assertEqual(re.findall(r"<ACCTID>(X+)[0-9]", copy), masked)
+                was, now = OFX_DATE.findall(orig), OFX_DATE.findall(copy)
+                self.assertEqual([t for t, _ in now], [t for t, _ in was])
+                for (_, a), (_, b) in zip(was, now):
+                    self.assertEqual(date(int(b[:4]), int(b[4:6]), int(b[6:])),
+                                     date(int(a[:4]), int(a[4:6]), int(a[6:])) + off)
+
+
+    def test_qif_files_read_the_same_without_account_names_numbers_or_payees(self):
+        """(#1164, finance 5) A QIF file from Quicken (cp1252, lists, an account list, a split, a check's address), a
+        bank or with decimal commas and day-first dates: the copy reads the same (its rows, its days moved by the run's
+        weeks, the same counts offered, the same payments with everything offered ticked, what is left out), its
+        headers and the way its dates are written kept, and none of its account names but their kind words, its
+        account or check numbers, payees, memos or addresses left. (The card whose dates could be read either way is
+        moved as month first, so its copy may settle them: the other Fixtures tests cover it.)"""
+        for case in ("quicken-categories", "bank-no-categories", "european-decimal-comma"):
+            src = os.path.join(FIX, "payments-qif", case)
+            dst, rep = self.out[("payments-qif", src)]
+            with self.subTest(case=case):
+                off = timedelta(days=rep["offset_days"])
+                first = [Q.parse(reg.files_in(d))["choices"] for d in (src, dst)]
+                self.assertEqual(first[1]["total"], first[0]["total"])
+                for end in ("from", "to"):
+                    self.assertEqual(first[1][end], (date.fromisoformat(first[0][end]) + off).isoformat())
+                self.assertEqual([(l["key"], [i["n"] for i in l["items"]]) for l in first[1]["lists"]],
+                                 [(l["key"], [i["n"] for i in l["items"]]) for l in first[0]["lists"]])
+                every = [{l["key"]: [i["name"] for i in l["items"]] for l in c["lists"]} for c in first]
+                read = [Q.parse(reg.files_in(d), choose=ch) for d, ch in zip((src, dst), every)]
+                pays = [r["data"]["outOfPocket"]["payments"] for r in read]
+                self.assertEqual(sorted((date.fromisoformat(p["d"]) + off, p["amount"]) for p in pays[0]),
+                                 sorted((date.fromisoformat(p["d"]), p["amount"]) for p in pays[1]))
+                self.assertEqual([read[1]["choice"][k] for k in ("read", "kept", "left_out")],
+                                 [read[0]["choice"][k] for k in ("read", "kept", "left_out")])
+                self.assertEqual(len(read[1]["warnings"]), len(read[0]["warnings"]))
+                self.assertEqual(rep["unknown_format"], [])
+                orig, copy = ("".join(t for _, t in texts(d)) for d in (src, dst))
+                self.assertEqual(re.findall(r"(?m)^!.*$", copy), re.findall(r"(?m)^!.*$", orig), "headers kept")
+                was, now = (re.findall(r"(?m)^D([0-9 ][0-9 /.'-]*)$", t) for t in (orig, copy))
+                self.assertEqual([re.sub(r"[0-9 ]", "", v) for v in now], [re.sub(r"[0-9 ]", "", v) for v in was], "written the way it was")
+                for word in QIF_WORDS:
+                    self.assertIsNone(re.search(rf"(?i)(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", copy), f"{word!r} is still in the copy")
 
 
 class Options(unittest.TestCase):
@@ -1082,6 +1196,53 @@ class OwnExport(unittest.TestCase):
         self.assertEqual(data["familyEntries"][0]["conditions"][0]["name"], "Breast cancer", "a condition isn't a name")
         self.assertIn("(maiden name ", data["requests"][0]["name"])
 
+    def test_an_appeals_reference_and_note_are_cleaned(self):   # (#1673) appeals of claims: the plan's reference, the note
+        with zipfile.ZipFile(self.src) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        data = json.loads(parts["data.json"])
+        who = {"by": "tpomfrey", "at": 1794298512, "changed": None, "changed_by": None}
+        one = {"of": "claim", "claim": "fict:CL-1", "rule": "aca", "level": "internal", "status": "sent", "care": "after", "days": None,
+               "outcome": None, "denied": "2026-11-01", "filed": "2026-11-05", "decided": None, "prev": None, "amount": 260.0, **who}
+        # (an ID-shaped one was cleaned before; one of words, or short, wasn't)
+        data["appeals"] = [{**one, "id": 1, "ref": "AP-77120-QX", "note": "Called Hortensia about it."},
+                           {**one, "id": 2, "ref": "Case 4471", "note": ""}]
+        parts["data.json"] = json.dumps(data, separators=(",", ":")).encode()
+        src = os.path.join(self.work, "with-appeals.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            for n, b in parts.items():
+                z.writestr(n, b)
+        dst = os.path.join(self.work, "out-appeals.zip")
+        run(src, dst)
+        with zipfile.ZipFile(dst) as z:
+            text = z.read("data.json").decode("utf-8")
+        got = json.loads(text)["appeals"][0]
+        for s in ("AP-77120-QX", "Hortensia", "4471"):
+            self.assertNotIn(s, text, f"{s!r} is still in the copy")
+        self.assertEqual((got["level"], got["rule"], got["status"]), ("internal", "aca", "sent"), "what the dates come from stays")
+        self.assertTrue(got["ref"], "a reference still, made up")
+
+    def test_a_disputes_bill_id_is_kept(self):   # (claim appeals 3, #1673) a dispute names its bill by the export's id
+        with zipfile.ZipFile(self.src) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        data = json.loads(parts["data.json"])
+        who = {"by": "tpomfrey", "at": 1794298512, "changed": None, "changed_by": None}
+        data["costBills"] = [{"id": 4, "service": "2026-11-01", "provider": "Lakeside Clinic", "amount": 85.0, **who}]
+        data["appeals"] = [{"id": 1, "of": "bill", "bill": 4, "rule": "none", "level": "provider", "status": "sent", "care": None,
+                            "days": None, "outcome": None, "denied": "2026-11-01", "filed": "2026-11-05", "decided": None, "prev": None,
+                            "amount": 85.0, "ref": "PR-77120-QX", "note": None, **who}]
+        parts["data.json"] = json.dumps(data, separators=(",", ":")).encode()
+        src = os.path.join(self.work, "with-dispute.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            for n, b in parts.items():
+                z.writestr(n, b)
+        dst = os.path.join(self.work, "out-dispute.zip")
+        run(src, dst)
+        with zipfile.ZipFile(dst) as z:
+            got = json.loads(z.read("data.json").decode("utf-8"))
+        self.assertEqual(got["appeals"][0]["bill"], 4, "the bill it names: the same id")
+        self.assertEqual(got["costBills"][0]["id"], 4)
+        self.assertNotEqual(got["appeals"][0]["ref"], "PR-77120-QX")
+
     def test_notes_with_no_latin_letter_are_cleaned(self):
         """A note of numbers alone or in another script is replaced, or with --keep-notes cleaned, never kept."""
         src = os.path.join(self.work, "own")
@@ -1130,6 +1291,240 @@ class OwnExport(unittest.TestCase):
             self.assertNotIn(serial, an.text(t), t)
         self.assertTrue(A.Run._known_json([{"resourceType": "Patient"}]))
         self.assertFalse(A.Run._known_json([{"at": 1, "who": "x"}]), "any list isn't a format it knows")
+
+
+class OwnParts(unittest.TestCase):
+    """What version 0.4.0 adds to an export (visit prep, follow-ups, the documents' catalogue, tags and rules) and every
+    other part Sanguity writes has a rule in the anonymiser; a field it has no rule for loses its words and is named."""
+
+    ZQ = "Zq"   # every made-up word in these tests starts with it, so a search finds what is left
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="anonymise-test-")
+        cls.demo = os.path.join(cls.work, "demo")
+        subprocess.run([sys.executable, "-I", os.path.join(ROOT, "demo", "generate.py"), cls.demo, "--unit-question"],
+                       check=True, capture_output=True, timeout=300)
+        with open(os.path.join(cls.demo, "data.json"), encoding="utf-8") as f:
+            cls.data = json.load(f)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, True)
+
+    def zip_of(self, data, name="x.zip", settings=None, extra=()):
+        path = os.path.join(self.work, name)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("README.txt", "Sanguity export: Robin Ellis\n")
+            z.writestr("data.json", json.dumps(data))
+            z.writestr("settings.json", json.dumps(settings or {"_format": "sanguity-settings/2"}))
+            for n, body in extra:
+                z.writestr(n, body)
+        return path
+
+    def anonymised(self, src, **kw):
+        dst = src[:-4] + "-out.zip"
+        if os.path.exists(dst):
+            os.remove(dst)
+        rep = run(src, dst, **kw)
+        with zipfile.ZipFile(dst) as z:
+            return rep, {n: z.read(n) for n in z.namelist()}
+
+    def test_the_words_visit_prep_follow_ups_and_the_catalogue_add_are_not_kept(self):
+        who = {"by": "robin.ellis", "at": 1766400000, "changed": None, "changed_by": None}
+        item = lambda i, text, answer="": {"id": i, "kind": "question", "text": text, "ref": None, "state": "asked",   # noqa: E731
+                                           "answer": answer, "followup": None, "carried_from": None, **who}
+        data = {"events": [], "details": {}, "labs": [], "costs": [],
+                "prep": [{"appt": None, "items": [item(1, "My sister Zqanna had a lump at 41", "Ask Zqmarta, ext 4417")]}],
+                "docCatalog": [{"key": "documents:a2e6f20e0599255e83f46e941d3d62b2", "kind": "key", "keyKind": "dnr",
+                                "filed": True, "from": "Zqrowan Zqellis", "note": "ask Zqanna",
+                                "kept": "blue folder at Zqanna's, 14 Zqmarsh Lane", "tags": ["Zqanna's lump", "Zqinsurance 2026"]}],
+                "docTags": [{"name": "Zqanna's lump", "colour": 3}, {"name": "Zqinsurance 2026", "colour": 1}],
+                "docRules": [{"match": "any", "field": "either", "words": "Zqkowalski Zqharwick", "tags": ["Zqanna's lump"],
+                              "kind": "letter", "from": "Zqmarta Zqkowalski", "on": True}],
+                "followups": [{"id": 1, "text": "Tell Zqmarta about the test", "done": False, "due": "2026-12-29",
+                               "show_for": [{"id": 1, "name": "robin.ellis"}], **who}]}
+        own = [{"appt_ident": None, "items": [item(2, "Don't mention the drinking in front of Zqtomasz")]}]
+        src = self.zip_of(data, extra=[("prep/only-me.json", json.dumps(own))])
+        rep, out = self.anonymised(src)
+        text = "\n".join(b.decode("utf-8", "replace") for b in out.values())
+        self.assertNotIn(self.ZQ.lower(), text.lower(), "a typed word is still in the copy")
+        self.assertNotIn("robin.ellis", text)
+        self.assertNotIn("prep/only-me.json", out, "one person's own questions and notes aren't in a shared copy")
+        self.assertTrue(any(rel == "prep/only-me.json" for rel, _ in rep["left_out"]))
+        got = json.loads(out["data.json"])
+        item = got["prep"][0]["items"][0]
+        self.assertEqual((item["kind"], item["state"]), ("question", "asked"), "what the item is stays")
+        self.assertEqual(got["followups"][0]["show_for"][0]["name"], got["followups"][0]["by"], "an account is one name")
+        cat, rule = got["docCatalog"][0], got["docRules"][0]
+        self.assertEqual([t["name"] for t in got["docTags"]][0], cat["tags"][0], "a tag is named the same on a document")
+        self.assertEqual(cat["tags"][0], rule["tags"][0], "and in a rule")
+        self.assertEqual(cat["tags"][1], got["docTags"][1]["name"])
+        self.assertNotEqual(cat["tags"][0], cat["tags"][1], "two tags stay two")
+        self.assertEqual(rule["from"].split()[-1], rule["words"].split()[0], "the same word, the same made-up word")
+        self.assertEqual(got["docTags"][0]["colour"], 3)
+
+    def test_a_tag_or_a_word_is_replaced_the_same_way_wherever_it_is(self):
+        an = A.Anonymiser(seed=SEED)
+        an.finish_collecting()
+        a, b = an.label("Ana's cancer 2026"), an.label("CANCER, ana")
+        self.assertNotIn("cancer", a.lower())
+        self.assertNotIn("Ana", a)
+        self.assertEqual(a.split()[1].lower(), b.split(",")[0].lower())
+        self.assertTrue(a.split()[0].endswith("'s"), "the possessive stays")
+        self.assertEqual(an.label("cancer"), an.label("cancer"))
+        self.assertNotEqual(an.label("cancer"), an.label("lupus"))
+
+    def covered(self, spec, x, where):
+        """The fields of x that spec has no rule for."""
+        if isinstance(spec, str):
+            return []
+        if isinstance(spec, tuple) and spec[0] in ("map", "each"):
+            sub = [x[k] for k in x] if isinstance(x, dict) else (x if isinstance(x, list) else [])
+            return [m for v in sub for m in self.covered(spec[1], v, where)]
+        if isinstance(spec, tuple):
+            return [m for s, v in zip(spec, x) for m in self.covered(s, v, where)] if isinstance(x, list) else []
+        if isinstance(x, list):
+            return [m for v in x for m in self.covered(spec, v, where)]
+        if not isinstance(x, dict):
+            return []
+        out = []
+        for k, v in x.items():
+            out += self.covered(spec[k], v, f"{where}.{k}") if k in spec else [f"{where}.{k}"]
+        return out
+
+    def test_every_field_of_the_demos_export_has_a_rule(self):
+        """The demo has every part of an export a person writes (demo/generate.py)."""
+        missing = [m for k, spec in A.OWN.items() for m in self.covered(spec, self.data.get(k), k)]
+        self.assertEqual(missing, [], "fields of the export with no rule in anonymise.OWN")
+        self.assertTrue(all(self.data.get(k) for k in ("journal", "prep", "followups", "docCatalog", "docTags", "docRules")),
+                        "the demo no longer fills a part: add it, or this test says nothing of it")
+
+    def test_every_part_and_field_the_export_names_has_a_rule(self):
+        """A section or a field server/export.py and its parts' checkers know of, and the anonymiser doesn't."""
+        from server import export, medications, appeals, family, insurance, doccat, costplan, visitprep
+        parts = set(export._checked_parts({}))
+        self.assertTrue({"journal", "prep", "followups", "docCatalog", "docRules"} <= parts)
+        corrections = {"edits", "same", "marks", "labmaps", "refiled", "look", "columns", "units"}
+        self.assertEqual(sorted(p for p in parts - corrections - {"prepLeft"} if p not in A.OWN), [],
+                         "a part the export carries that anonymise.OWN has no rule for")
+        self.assertEqual(sorted(corrections - set(A.OWN["corrections"])), [])
+        with open(os.path.join(ROOT, "server", "export.py"), encoding="utf-8") as f:
+            src = f.read()
+        plan = src[src.index("# (visit-prep 8) every prep with its shared items"):src.index("    from . import jobs")]
+        named = set(re.findall(r'\(\s*"(\w+)",', plan)) | set(re.findall(r'data\["(\w+)"\]\s*=', plan))
+        named |= set(re.findall(r'\("(\w+)", \w+\)', plan))
+        self.assertEqual(sorted(n for n in named if n not in A.OWN and n not in ("events", "details", "labs", "costs")), [],
+                         "something plan() puts in data.json that anonymise.OWN has no rule for")
+        for section, names in (("medEntries", medications.FIELDS), ("appeals", appeals.FIELDS),
+                               ("familyEntries", family.OWN_FIELDS), ("insurance", insurance.FIELDS),
+                               ("docCatalog", doccat.FIELDS), ("costPlans", costplan.PLAN_FIELDS),
+                               ("prep", ("by", "at", "changed", "changed_by")),
+                               ("costBills", ("service", "provider", "amount", "due", "claim", "file"))):
+            self.assertEqual([n for n in names if n not in A.OWN[section]], [], f"{section}: fields with no rule")
+        self.assertEqual([n for n in visitprep.EXPORT_ITEM if n not in A.OWN["prep"]["items"]], [])
+
+    def test_every_profile_setting_and_every_file_has_a_rule(self):
+        from server import settings, export
+        want = {k for k, s in settings.SETTINGS.items() if s.scope == "profile"}
+        self.assertEqual(sorted(want - set(A.SETTINGS_RULES)), [], "a profile setting with no rule in anonymise.SETTINGS_RULES")
+        alternatives = re.match(r"\^\((.*)\)\$", export.ALLOWED.pattern).group(1)
+        files = {a.split("[")[0].split("/")[0].replace("\\", "") for a in re.split(r"\|(?![^(]*\))", alternatives)}
+        self.assertEqual(sorted(f for f in files if not any(r.split("/")[0].rstrip("*") == f.rstrip("*")
+                                                           or r.split("/")[0] == f for r in A.FILE_RULES)), [],
+                         "a file the export writes with no entry in anonymise.FILE_RULES")
+
+    def canaries(self, spec, x, path, out, hold):
+        """x with a made-up word in every string whose rule replaces words, found again in out[word] = where."""
+        if isinstance(spec, str):
+            if isinstance(x, list):
+                return [self.canaries(spec, v, path, out, hold) for v in x]
+            if isinstance(x, str) and x.strip() and spec in ("note", "label", "person", "org", "either", "account", "phone", "id"):
+                word = self.ZQ + "".join(chr(97 + int(c)) for c in str(len(out) + 1000))
+                out[word] = path
+                return word if spec != "phone" else "503-555-" + f"{len(out):04d}"
+            return x
+        if isinstance(spec, tuple) and spec[0] in ("map", "each"):
+            if isinstance(x, dict):
+                return {k: self.canaries(spec[1], v, path + "." + k, out, hold) for k, v in x.items()}
+            return [self.canaries(spec[1], v, path + "[]", out, hold) for v in x] if isinstance(x, list) else x
+        if isinstance(spec, tuple):
+            return [self.canaries(s, v, path + "[]", out, hold) for s, v in zip(spec, x)] if isinstance(x, list) else x
+        if isinstance(x, list):
+            return [self.canaries(spec, v, path + "[]", out, hold) for v in x]
+        if isinstance(x, dict):
+            return {k: self.canaries(spec[k], v, path + "." + k, out, hold) if k in spec else v for k, v in x.items()}
+        return x
+
+    def test_a_canary_in_every_field_that_replaces_its_words_is_gone(self):
+        found = {}
+        data = json.loads(json.dumps(self.data))
+        for k, spec in A.OWN.items():
+            if k in data:
+                data[k] = self.canaries(spec, data[k], k, found, None)
+        self.assertGreater(len(found), 40, "the demo has too few typed fields for this to say much")
+        rep, out = self.anonymised(self.zip_of(data, "canary.zip"))
+        text = out["data.json"].decode("utf-8").lower()
+        self.assertEqual({w: p for w, p in found.items() if w.lower() in text}, {}, "typed words kept")
+        self.assertEqual(rep["no_rule"], [], "the demo's fields all have a rule")
+
+    def test_a_field_with_no_rule_loses_its_words_and_is_named(self):
+        data = json.loads(json.dumps(self.data))
+        data["followups"][0]["nextStep"] = "Call Zqmarta at the Zqharwick desk"
+        data["followups"][0]["extra"] = {"who": "Zqtomasz", "n": 4}
+        data["prep"][0]["items"][0]["mood"] = ["Zqsad"]
+        rep, out = self.anonymised(self.zip_of(data, "norule.zip", settings={"_format": "sanguity-settings/2",
+                                                                              "newSetting": "Zqsecret words"}))
+        text = (out["data.json"] + out["settings.json"]).decode("utf-8").lower()
+        self.assertNotIn("zq", text)
+        got = json.loads(out["data.json"])
+        self.assertEqual(list(got["followups"][0]["extra"].values()), [A.REMOVED, 4], "a number stays")
+        self.assertEqual(got["followups"][0]["nextStep"], A.REMOVED)
+        said = " ".join(rep["no_rule"])
+        for where in ("followups[].nextStep", "followups[].extra", "prep[].items[].mood", "newSetting"):
+            self.assertIn(where, said)
+        self.assertIn("have no rule", rep["_report"].text("out.zip"))
+
+    def test_the_settings_a_person_typed_are_replaced(self):
+        settings = {"_format": "sanguity-settings/2", "labNicknames": {"Hemoglobin": "Zqmy iron"},
+                    "visitWorkouts": [{"match": "^zqphysio\\b", "name": "Zqphysio", "minutes": 45},
+                                      {"match": "(?i)^zqrehab\\s+zqclass\\d+\\u00e9$", "name": "Zqrehab", "minutes": 30},
+                                      {"match": "zqphysio [0-9]{1,2}$", "name": "Zqphysio", "minutes": 45},
+                                      {"match": "Physio [Zqlindqvist, Zqmaren PT] {4471902}", "regex": False, "name": "Zqphysio", "minutes": 45},
+                                      {"match": "zqphysio [Zqlindqvist]", "regex": True, "name": "Zqphysio", "minutes": 45}],
+                    "milestones": [{"date": "2026-03-01", "label": "Zqsurgery", "primary": True}],
+                    "trends.views".split(".")[0]: {"views": [{"name": "Zqmy view", "labs": ["Hemoglobin"], "default": False}]},
+                    "journal": {"groups": [{"name": "Zqchemo days", "symptoms": ["Nausea"]}]},
+                    "keyDocs": {"documents:a2e6f20e0599255e83f46e941d3d62b2": {"kind": "dnr", "kept": "Zqhall desk"}},
+                    "costs": {"paymentChoices": {"ofx": {"care": ["Zqdr lin"], "words": ["zqlin"]}}, "taxStart": 4},
+                    "sources": {"Epic": "Zqmy hospital"}}
+        rep, out = self.anonymised(self.zip_of({"events": [], "details": {}}, "settings.zip", settings=settings))
+        text = out["settings.json"].decode("utf-8")
+        self.assertNotIn("zq", text.lower())
+        got = json.loads(text)
+        self.assertEqual(got["milestones"][0]["primary"], True)
+        self.assertEqual(got["costs"]["taxStart"], 4)
+        self.assertEqual(got["labNicknames"].keys(), {"Hemoglobin"}, "a lab's name is a vocabulary word")
+        self.assertEqual(got["trends"]["views"][0]["labs"], ["Hemoglobin"])
+        self.assertEqual(got["visitWorkouts"][0]["minutes"], 45)
+        match = got["visitWorkouts"][0]["match"]
+        self.assertRegex(match, r"^\^[a-z]+\\b$", "the pattern's anchor and its \\b stay")
+        re.compile(match)
+        other = got["visitWorkouts"][1]["match"]
+        self.assertRegex(other, r"^\(\?i\)\^[a-z]+\\s\+[a-z]+\d*\\d\+\\u00e9\$$", "flags, escapes and the rest of the pattern stay")
+        re.compile(other)
+        self.assertRegex(got["visitWorkouts"][2]["match"], r"^[a-z]+ \[0-9\]\{1,2\}\$$", "a set and a count stay")
+        self.assertNotIn("4471902", text, "digits in a plain rule's brackets are words like any")
+        self.assertEqual(rep["no_rule"], [])
+        self.assertEqual(got["_format"], "sanguity-settings/2")
+
+    def test_the_guide_names_every_rule(self):
+        with open(os.path.join(ROOT, "docs", "anonymising-exports.md"), encoding="utf-8") as f:
+            guide = f.read()
+        for rel in A.FILE_RULES:
+            self.assertIn(rel, guide, f"the guide doesn't say what becomes of {rel}")
+        for word in ("`keep`", "`label`", "`note`", "`term`", "`either`"):
+            self.assertIn(word, guide)
 
 
 class Refusals(unittest.TestCase):
@@ -1439,6 +1834,337 @@ class Pieces(unittest.TestCase):
         self.assertTrue(an.looks_like_org("MAPLE GROVE MEDICAL CENTER"))
         self.assertFalse(an.looks_like_org("Dr. Rowan Ellis"))
         self.assertTrue(an.org("Valley Reference Laboratory").endswith(" Reference Laboratory"))
+
+    def test_ofx_sgml_what_the_fixtures_dont_hold(self):
+        """(#1164) An OFX 1 file with no header (named .txt), and one whose header has a file id and a line about its
+        owner, a comment, a payee in lower case and one with an entity: each is cleaned and still reads."""
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        body = ("<BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD<BANKACCTFROM><BANKID>121000358<ACCTID>98765432101"
+                "<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST>"
+                "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260302<TRNAMT>-25.00<FITID>A1B2C3D4<NAME>venmo jane quillfeather"
+                "<MEMO>for robin</STMTTRN>"
+                "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260303<TRNAMT>-30.00<FITID>A1B2C3D5<NAME>Rowan &amp; Ellis Dental"
+                "</STMTTRN></BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n")
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "download.ofx"), "w", encoding="utf-8", newline="") as f:
+            f.write("OFXHEADER:100\r\nDATA:OFXSGML\r\nNEWFILEUID:4F2A9C3D11\r\nPrepared for Robin Fairweather\r\n\r\n"
+                    "<OFX><!-- for robin.fairweather@example.com, shared with my sister tamsin -->" + body)
+        with open(os.path.join(src, "statement.txt"), "w", encoding="utf-8") as f:
+            f.write("<OFX>" + body)
+        self.assertEqual([A.file_kind(n, os.path.join(src, n)) for n in ("download.ofx", "statement.txt")], ["ofx", "ofx"])
+        dst = os.path.join(work, "out")
+        rep = run(src, dst)
+        self.assertEqual(rep["left_out"], [])
+        copy = dict(texts(dst))
+        for rel in ("download.ofx", "statement.txt"):
+            with self.subTest(rel=rel):
+                text = copy[rel]
+                for s in ("4F2A9C3D11", "Robin", "Fairweather", "example.com", "tamsin", "venmo", "jane", "quillfeather",
+                          "Rowan", "Ellis", "121000358", "98765432101", "A1B2C3D4", "20260302"):
+                    self.assertNotIn(s.lower(), text.lower())
+                self.assertIn("&amp; ", text)
+                rows = P.parse({rel: os.path.join(dst, rel)}, choose={"words": ["dental"]})
+                pays = rows["data"]["outOfPocket"]["payments"]
+                self.assertEqual(rows["choice"]["read"], 2)
+                self.assertEqual([p["amount"] for p in pays], [30.0])
+                self.assertRegex(pays[0]["payee"], r"^[A-Z][a-z]+ & [A-Z][a-z]+ Dental$")
+                self.assertEqual(pays[0]["d"], self.moved(2026, 3, 3).isoformat())
+        self.assertTrue(copy["download.ofx"].startswith("OFXHEADER:100\r\nDATA:OFXSGML\r\nNEWFILEUID:"))
+        self.assertIn("\r\nText removed.\r\n", copy["download.ofx"])
+
+    def test_qif_what_the_fixtures_dont_hold(self):
+        """(#1164, finance 5) A QIF file named .txt with an HSA card's number in its account's name, a 1900s-style
+        padded date ("12/21' 7"), a check number, a person paid by Venmo with a note and a category naming them, and a
+        transfer to an account named for its owner: each is cleaned, and the copy is still QIF and reads."""
+        work = tempfile.mkdtemp(prefix="anonymise-qif-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        path = os.path.join(src, "export.txt")
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write("!Account\nNHSA Card 000099990921\nTCCard\n^\n!Type:CCard\n"
+                    "D12/21' 7\nT-25.00\nN4471\nPVENMO JANE QUILLFEATHER\nMfor robin\nLGifts:Jane Quillfeather\n^\n"
+                    "D 1/ 2'26\nT-30.00\nPROWAN & ELLIS DENTAL\nL[Quillfeather Savings]\n^\n")
+        any_text = os.path.join(src, "x.qif")
+        with open(any_text, "w", encoding="utf-8") as f:
+            f.write("Some notes, not QIF at all\n")
+        self.assertEqual((A.file_kind("export.txt", path), A.file_kind("x.qif", any_text)), ("qif", "qif"))
+        os.remove(any_text)
+        dst = os.path.join(work, "out")
+        rep = run(src, dst)
+        self.assertEqual((rep["left_out"], rep["unknown_format"]), ([], []))
+        out = os.path.join(dst, "export.txt")
+        with open(out, encoding="utf-8") as f:
+            copy = f.read()
+        for s in ("000099990921", "4471", "jane", "quillfeather", "robin", "rowan", "ellis"):
+            self.assertNotIn(s, copy.casefold())
+        self.assertRegex(copy, r"(?m)^NHSA Card [0-9]{12}$")
+        self.assertRegex(copy, r"(?m)^L\[[A-Z][a-z]+ Savings\]$")
+        days = re.findall(r"(?m)^D(.*)$", copy)
+        self.assertEqual(len(days), 2)
+        for v, (y, m, d) in zip(days, ((2007, 12, 21), (2026, 1, 2))):
+            with self.subTest(v=v):
+                got = re.fullmatch(r"\s*([0-9]{1,2})/\s*([0-9]{1,2})'\s*([0-9]{1,4})\s*", v)
+                self.assertIsNotNone(got, v)
+                year = int(got[3]) + (2000 if len(got[3]) <= 2 else 0)
+                self.assertEqual(date(year, int(got[1]), int(got[2])), self.moved(y, m, d))
+                self.assertEqual(re.sub(r"[0-9 ]", "", v), "/'")
+        self.assertEqual(Q.detect({"export.txt": out}), 0.98)
+        self.assertEqual(Q.parse({"export.txt": out})["choices"]["total"], 2)
+
+    def test_qif_account_numbers_in_short_groups_are_made_up(self):
+        """(#1164, finance 5) An account's number written in groups shorter than four digits (dots, commas, spaces
+        between), in its "!Account" record or a transfer's "[account]", is one number all the same: made up whole."""
+        work = tempfile.mkdtemp(prefix="anonymise-qif-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "export.qif"), "w", encoding="utf-8", newline="") as f:
+            f.write("!Account\nNGiro 12.34.56.789\nTBank\n^\n!Type:Bank\n"
+                    "D3/20'26\nT-40.00\nPLAKESIDE CLINIC\nL[Acct 000,123,454,471]\n^\n"
+                    "D3/21'26\nT-10.00\nPLAKESIDE CLINIC\nL[HSA 12 34 56 78 90]\n^\n")
+        dst = os.path.join(work, "out")
+        rep = run(src, dst)
+        self.assertEqual((rep["left_out"], rep["unknown_format"]), ([], []))
+        out = os.path.join(dst, "export.qif")
+        with open(out, encoding="utf-8") as f:
+            copy = f.read()
+        for s in ("12.34.56.789", "56.789", "000,123,454,471", "454,471", "12 34 56 78 90", "78 90"):
+            self.assertNotIn(s, copy)
+        self.assertEqual(Q.detect({"export.qif": out}), 0.98)
+
+    def test_ofx_payees_who_are_people_are_replaced_with_keep_organisations_too(self):
+        """(#1164, review I1) A statement's payee who is a person, short or accented ("Zoë Ng", "BO LI", "JOHN Q
+        SMITHERS"), is replaced as a person's name, with --keep-organisations too, in OFX 1 and 2, and so is one in a
+        line with a check, transfer or confirmation number, an "&" or a POS or bank word (round 2): no part of any of
+        their names is left in its NAME, and the words that say how the money moved ("POS DEBIT") are kept. A payee with a care or business word ("LAKESIDE CLINIC #42") is cleaned as an
+        organisation, every word of its own however short or accented, and kept with --keep-organisations, as the
+        bank's own name is."""
+        people = {"Zoë Ng": ["Zoë", "Ng"], "BO LI": ["BO", "LI"], "JOHN Q SMITHERS": ["JOHN", "Q", "SMITHERS"],
+                  "CHECK 1042 TO JOHN SMITH": ["JOHN", "SMITH"], "ONLINE TRANSFER TO MARY Q JONES": ["MARY", "JONES"],
+                  "ZELLE TO ANNE-MARIE LI": ["ANNE", "MARIE", "LI"], "ZELLE TO 王小明 1234": ["王小明"],
+                  "TOM HARDY 2": ["TOM", "HARDY"], "ZELLE PAYMENT TO BO LI CONF# 88412": ["BO", "LI"],
+                  "AL & SUE WU": ["AL", "SUE", "WU"], "POS DEBIT JANE DOE": ["JANE", "DOE"],
+                  "BANK TRANSFER TO KIM PARK": ["KIM", "PARK"]}
+        businesses = {"LAKESIDE CLINIC #42": ["LAKESIDE"], "ÅSA ÖBERG DENTAL": ["ÅSA", "ÖBERG"],
+                      "OX & YU FAMILY DENTAL": ["OX", "YU"]}
+        payees = list(people) + list(businesses)
+
+        def doc(closed):
+            def leaf(t, v):
+                v = v.replace("&", "&amp;")
+                return f"<{t}>{v}</{t}>" if closed else f"<{t}>{v}"
+            rows = "".join("<STMTTRN>" + leaf("TRNTYPE", "DEBIT") + leaf("DTPOSTED", f"202603{i + 10}")
+                           + leaf("TRNAMT", f"-{i + 10}.00") + leaf("FITID", f"F{i}0000") + leaf("NAME", p) + "</STMTTRN>"
+                           for i, p in enumerate(payees))
+            return (('<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="211"?>\n' if closed
+                     else "OFXHEADER:100\nDATA:OFXSGML\nENCODING:UTF-8\n\n")
+                    + "<OFX><SIGNONMSGSRSV1><SONRS><FI>" + leaf("ORG", "Example Bank") + "</FI></SONRS></SIGNONMSGSRSV1>"
+                    + "<BANKMSGSRSV1><STMTTRNRS><STMTRS>" + leaf("CURDEF", "USD") + "<BANKACCTFROM>"
+                    + leaf("BANKID", "121000358") + leaf("ACCTID", "98765432101") + leaf("ACCTTYPE", "CHECKING")
+                    + "</BANKACCTFROM><BANKTRANLIST>" + rows + "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n")
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(doc(closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    text = f.read()
+                names = re.findall(r"<NAME>([^<\r\n]*)", text)
+                with self.subTest(keep_orgs=keep, rel=rel):
+                    gone = ["Zoë", "Ng", "BO", "LI", "JOHN", "Q", "SMITHERS"] + ([] if keep else ["LAKESIDE", "ÅSA", "ÖBERG"])
+                    for word in gone:
+                        self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", text),
+                                          f"{word!r} is still in {rel}")
+                    if keep:
+                        self.assertIn("LAKESIDE CLINIC #42", text)
+                        self.assertIn("ÅSA ÖBERG DENTAL", text)
+                        self.assertIn("Example Bank", text)
+                    else:
+                        self.assertRegex(text, r"<NAME>[A-Z]+ CLINIC #42")
+                        self.assertRegex(text, r"<NAME>[A-Z]+ [A-Z]+ DENTAL")
+                        self.assertRegex(text, r"<NAME>[A-Z]+ &amp; [A-Z]+ FAMILY DENTAL")
+                    self.assertEqual(P.parse({rel: os.path.join(dst, rel)})["choices"]["total"], len(payees))
+                    self.assertEqual(len(names), len(payees))
+                for p, name in zip(payees, names):
+                    parts = people[p] if p in people else [] if keep else businesses[p]
+                    with self.subTest(keep_orgs=keep, rel=rel, payee=p):
+                        if keep and p in businesses:
+                            self.assertEqual(name, p.replace("&", "&amp;"))
+                        for said in ("ONLINE TRANSFER TO ", "POS DEBIT ", "BANK TRANSFER TO "):
+                            if p.startswith(said):   # how the money moved: no one's name, kept (and not sought in every text)
+                                self.assertTrue(name.startswith(said), name)
+                        if p.startswith("CHECK 1042 TO "):   # (round 3) its words kept, its number replaced as an identifier
+                            self.assertRegex(name, r"^CHECK [0-9]{4} TO ")
+                            self.assertNotIn("1042", name)
+                        for word in parts:
+                            self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", name),
+                                              f"{word!r} is still in {name!r}")
+
+    def test_ofx_payees_named_by_a_kept_word_are_replaced(self):
+        """(#1164, review round 2: R2-I1, R2-M1) A person whose name is itself a business or bank word ("RITA CROSS",
+        "JO SENIOR", "MICHELLE BRANCH", "EDDIE MONEY") is replaced, with --keep-organisations too, in OFX 1 and 2: a
+        bank word is kept only in the line's leading run ("CHECK 1042 TO"), a name-like word doesn't make a business,
+        and in a line with a care word the words after "TO" or "*" are a person's. Every run of four digits or more is
+        replaced as an identifier, the same one as elsewhere: a check number as its CHECKNUM, a ZIP code. A payee named
+        with a care word alone ("ROSE CLINIC") is kept whole with --keep-organisations, as the guide says."""
+        people = {"ZELLE TO RITA CROSS": ["RITA", "CROSS"], "VENMO *AMY WING": ["AMY", "WING"],
+                  "ZELLE TO LUCY BLUE": ["LUCY", "BLUE"], "PAYMENT TO JO SENIOR": ["JO", "SENIOR"],
+                  "ZELLE TO THE NGUYEN FAMILY": ["NGUYEN"], "CHECK 1042 TO MARY ST JOHN": ["MARY", "ST", "JOHN", "1042"],
+                  "ZELLE TO MICHELLE BRANCH": ["MICHELLE", "BRANCH"], "EDDIE MONEY": ["EDDIE", "MONEY"],
+                  "JOHN BANK": ["JOHN", "BANK"], "TOM ORDER": ["TOM", "ORDER"], "KIT DEPOSIT": ["KIT", "DEPOSIT"],
+                  "PAYMENT TO IRIS CLINIC": ["IRIS"], "ZELLE 4111111111111111 IDA": ["ZELLE", "IDA", "4111111111111111"],
+                  "CHECK ١٢٣٤٥ TO ANA LI": ["ANA", "LI", "١٢٣٤٥"],   # digits of any script
+                  "WALGREENS #12345 SPRINGFIELD IL 62704": ["WALGREENS", "SPRINGFIELD", "IL", "12345", "62704"]}
+        businesses = {"ROSE CLINIC": ["ROSE"], "LAKESIDE CLINIC MAPLETON UT 84664": ["LAKESIDE", "MAPLETON", "UT", "84664"]}
+        payees = list(people) + list(businesses)
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        rows = [(p, "1042" if p.startswith("CHECK 1042") else None) for p in payees]
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(ofx_payee_doc(rows, closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    text = f.read()
+                names = re.findall(r"<NAME>([^<\r\n]*)", text)
+                check = re.findall(r"<CHECKNUM>([0-9]+)", text)
+                with self.subTest(keep_orgs=keep, rel=rel):
+                    self.assertEqual(P.parse({rel: os.path.join(dst, rel)})["choices"]["total"], len(payees))
+                    self.assertEqual((len(names), len(check)), (len(payees), 1))
+                    self.assertNotEqual(check[0], "1042")
+                for p, name in zip(payees, names):
+                    with self.subTest(keep_orgs=keep, rel=rel, payee=p):
+                        if keep and p == "ROSE CLINIC":
+                            self.assertEqual(name, p)
+                        if keep and p.startswith("LAKESIDE"):
+                            self.assertRegex(name, r"^LAKESIDE CLINIC MAPLETON UT [0-9]{5}$")
+                        if p.startswith("CHECK 1042 TO "):
+                            self.assertEqual(name[:len("CHECK 1042 TO ")], f"CHECK {check[0]} TO ")
+                        if p.startswith("PAYMENT TO "):
+                            self.assertTrue(name.startswith("PAYMENT TO "), name)
+                        if "4111111111111111" in p:   # made up as a bank's number: digits for digits
+                            self.assertRegex(name, r"(?<![0-9A-Za-z])[0-9]{16}(?![0-9A-Za-z])")
+                        for word in people[p] if p in people else [] if keep else businesses[p]:
+                            self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", name),
+                                              f"{word!r} is still in {name!r}")
+                            if word.isdigit():
+                                self.assertNotIn(word, name)
+
+    def test_ofx_payees_kept_as_businesses_lose_a_name_found_elsewhere(self):
+        """(#1164, review round 3: R3-M1) With --keep-organisations a payee with a care word is kept, but each word of it
+        that names a person elsewhere in the export (a Patient named Mary Smith) is replaced as it is there; without it
+        they're replaced too. In OFX 1 and 2."""
+        payees = ["MARY DENTAL", "SMITH DENTAL", "MARY SMITH DENTAL", "Mary Smith Dental", "MARY'S DENTAL",
+                  "PHARMACY MARY SMITH"]
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "fhir.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Patient", "name": [{"given": ["Mary"], "family": "Smith"}],
+                       "birthDate": "1980-01-02"}, f)
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(ofx_payee_doc([(p, None) for p in payees], closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            with open(os.path.join(dst, "fhir.json"), encoding="utf-8") as f:
+                name = json.load(f)["name"][0]
+            given, family = name["given"][0], name["family"]
+            self.assertNotIn("mary", (given.casefold(), family.casefold()))
+            self.assertNotIn("smith", (given.casefold(), family.casefold()))
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    names = re.findall(r"<NAME>([^<\r\n]*)", f.read())
+                self.assertEqual(len(names), len(payees))
+                for p, got in zip(payees, names):
+                    with self.subTest(keep_orgs=keep, rel=rel, payee=p):
+                        for word in ("Mary", "Smith"):
+                            self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){word}(?![^\W\d_])", got),
+                                              f"{word!r} is still in {got!r}")
+                        if keep and p.casefold().endswith(" dental"):   # a business, kept but for the name
+                            self.assertTrue(got.casefold().endswith(" dental"), got)
+                        if keep and p.casefold() == "mary smith dental":   # replaced as it is in the Patient
+                            self.assertEqual(got.casefold(), f"{given} {family} dental".casefold())
+
+    def test_ofx_payee_numbers_are_replaced_in_the_payee_only(self):
+        """(#1164, review round 3: R3-M2) A payee's number of four digits or more is replaced there and only there: the
+        same number in a claims CSV's amount or year is kept. A payee's number that is an identifier too (its check's
+        CHECKNUM) is replaced as that is, so "CHECK 1042" still matches its check. Both modes, OFX 1 and 2."""
+        every = "".join(chr(c) for a, b in A.OFX_MASKS for c in range(a, b))   # no character left to mask with
+        rows = [("STORE 1450 MAIN", None), ("SHOP 2026", None), ("CHECK 1042 TO ANA LI", "1042"),
+                ("STORE 1450 " + every, None), ("SHOP 77123", None)]
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "claims.csv"), "w", encoding="utf-8") as f:
+            f.write("Service Date,Provider,Billed,Patient Responsibility\n2026-03-02,Lakeside Clinic,1450.00,2026\n")
+        claims_json = {"serviceDate": "2026-03-02", "billed": "1450", "patientResponsibility": "77123",
+                       "provider": "Lakeside Clinic"}
+        with open(os.path.join(src, "z_claims.json"), "w", encoding="utf-8") as f:   # read after the statements
+            json.dump({"claims": [claims_json]}, f)
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(ofx_payee_doc(rows, closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            with open(os.path.join(dst, "claims.csv"), encoding="utf-8") as f:
+                claims = f.read().splitlines()
+            with self.subTest(keep_orgs=keep, rel="claims.csv"):
+                self.assertTrue(claims[1].endswith(",1450.00,2026"), claims[1])
+            with open(os.path.join(dst, "z_claims.json"), encoding="utf-8") as f:
+                claim = json.load(f)["claims"][0]
+            with self.subTest(keep_orgs=keep, rel="z_claims.json"):
+                self.assertEqual((claim["billed"], claim["patientResponsibility"]), ("1450", "77123"))
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    text = f.read()
+                names = re.findall(r"<NAME>([^<\r\n]*)", text)
+                check = re.findall(r"<CHECKNUM>([0-9]+)", text)
+                with self.subTest(keep_orgs=keep, rel=rel):
+                    self.assertEqual((len(names), len(check)), (len(rows), 1))
+                    self.assertNotEqual(check[0], "1042")
+                    self.assertRegex(names[0], r"^STORE [0-9]{4} MAIN$")
+                    self.assertNotIn("1450", names[0])
+                    self.assertRegex(names[1], r"^[A-Z]+ [0-9]{4}$")
+                    self.assertNotIn("2026", names[1])
+                    self.assertEqual(names[2][:len("CHECK 1042 TO ")], f"CHECK {check[0]} TO ")
+                    self.assertEqual(names[3], names[0][:-len("MAIN")] + every)
+                    self.assertRegex(names[4], r"^[A-Z]+ [0-9]{5}$")
+                    self.assertNotIn("77123", names[4])
+
+    def test_ofx_sgml_made_to_backtrack_is_read_in_linear_time(self):
+        """(#1164) Comments opened and never closed, and a memo with a long run of spaces inside it: each was
+        quadratic (11.8 s at 40,000), and is read in one pass."""
+        n = 100_000
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        for crafted in ("<OFX>" + "<!--" * n + "<NAME>x</OFX>", "<OFX><MEMO>a" + " " * n + "b</OFX>",
+                        "<OFX><NAME>a" + " " * n + "b</OFX>"):
+            for collecting in (True, False):
+                an = A.Anonymiser(seed=SEED)
+                if not collecting:
+                    an.finish_collecting()
+                started = time.process_time()
+                A.ofx_file(an, os.path.join(work, "out.ofx"), "OFXHEADER:100\n\n" + crafted, "utf-8", b"")
+                self.assertLess(time.process_time() - started, 5.0, crafted[:20])
 
     def test_placeholders(self):
         self.assertTrue(A._pdf().startswith(b"%PDF-1.4") and A._pdf().rstrip().endswith(b"%%EOF"))

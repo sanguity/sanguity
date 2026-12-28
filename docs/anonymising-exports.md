@@ -48,7 +48,7 @@ The report names what the tool knew it couldn't clean; it can't name what it mis
 | `-o PATH` | Where to write the copy (default: beside the export, named `…-anonymised`). It must not exist yet. |
 | `--jitter PERCENT` | Also moves lab results and vital signs by up to that many percent, keeping their decimals. Reference ranges stay as they are, so a High or Low flag may no longer match its value. Use it for a sample that may become a test fixture. |
 | `--keep-notes` | Keeps notes, messages and letters (cleaned of the names, numbers and dates it found) instead of replacing them. Only when the importer needs what they say, and read every one. |
-| `--keep-organisations` | Keeps the names of clinics, hospitals, labs and insurers, and their identifiers (organisation NPIs, the codes of their record systems). Useful when the sample is about one portal's quirks; it does say where you get care. |
+| `--keep-organisations` | Keeps the names of clinics, hospitals, labs and insurers, and their identifiers (organisation NPIs, the codes of their record systems). Useful when the sample is about one portal's quirks; it does say where you get care. In a bank or card statement it keeps only a payee with a care or business word in its name (Clinic, Pharmacy, Market, Inc), and keeps it whole, but for its numbers of four digits or more and any word that names a person elsewhere in the export: a person whose name is itself such a word ("ROSE CLINIC") would be kept too. Its words after "TO" or "*" ("PAYMENT TO IRIS CLINIC") are still replaced as a person's, and every other payee is replaced as a person's name, whoever was paid, so a shop named without such a word ("WALGREENS #12345") is replaced too. |
 | `--seed TEXT` | Makes the run repeatable: the same export and seed give the same copy. Keep the seed to yourself: with it, someone can check a guess at the original. Without it, every run picks a new random key. |
 
 ## What it changes
@@ -65,7 +65,7 @@ The report names what the tool knew it couldn't clean; it can't name what it mis
 | **Documents**: PDFs, pictures, scans; documents embedded as base64, XML ones too (a C-CDA attached to a FHIR DocumentReference); pictures inside a page or a field (`data:` addresses) | A placeholder of the same type: a one-page PDF saying "Document removed by anonymise.py", a one-pixel image, an XML file that says the same. An embedded XML document isn't cleaned like a C-CDA file in the export: it is replaced whole. A `data:` address becomes an empty one (`data:,`). Other document types (Word, TIFF, HEIC...) become empty files. The file names stay (cleaned), so the records that link to them still do. |
 | **Workout routes** (`.gpx` and other location tracks) | Left out: they show where you live and go. |
 | **Accounts and IP addresses**: who wrote or changed an entry (`by`, `changed_by`, `actor`), an `ip` field, an IPv4 address in text | Made-up account names, the same everywhere (and in free text once found), and made-up addresses from the ranges kept for documentation (`192.0.2.x`, `2001:db8::`). |
-| **Sanguity's own export** | Its activity log (`activity.json`: who opened the profile, when and from where) is left out. Times an entry was written or changed (`at`, `changed`) move with the dates; member and group numbers on insurance plans (even short ones, `482915`, `ABC-12-345`) and the policyholder are replaced; the emergency card's name is a person's and its typed lines are notes. |
+| **Sanguity's own export** | Each part has a rule, listed [below](#sanguitys-own-export-a-rule-for-every-part). Its activity log (`activity.json`: who opened the profile, when and from where) is left out. Times an entry was written or changed (`at`, `changed`) move with the dates; member and group numbers on insurance plans (even short ones, `482915`, `ABC-12-345`) and the policyholder are replaced; the emergency card's name is a person's and its typed lines are notes. |
 | **Comments inside XML files** | Left out. |
 | **File and folder names** | Changed the same way as the contents, so a path in a record still points to its file. |
 
@@ -74,8 +74,61 @@ CPT, ICD-10, RxNorm), test, medication and diagnosis names, units, values (unles
 flags, claim amounts and time-zone offsets. Formats it knows in detail: C-CDA (any portal), FHIR (bundles, single
 resources, NDJSON, Apple Health's clinical records), Apple Health's `export.xml` and its ECG files (`electrocardiograms/`:
 the name and birth date at the top of each replaced, the recording kept), Epic MyChart and CareSpace exports,
-lab and claims CSV, insurers' claims JSON, and Sanguity's own export. Other JSON, XML, CSV and text it cleans by the
-same general rules, and says so in the report.
+lab and claims CSV, insurers' claims JSON, Sanguity's own export, and bank and card statements in OFX or QFX (both
+the older kind, whose tags aren't closed, and XML): payees as people's names (every word, however short, in any
+script), unless they have a care or business word (Clinic, Pharmacy, Market, Inc), when their own words are replaced,
+however short, but their words after "TO" or "*" still as a person's ("PAYMENT TO IRIS CLINIC"); the words a payee
+starts with to say how the money moved ("POS DEBIT", "ONLINE TRANSFER TO", "CHECK 1042 TO") are kept, but the same
+word later on ("JOHN BANK", "EDDIE MONEY") is replaced as a name; every number of four digits or more in a payee (a
+check, store or ZIP code) is replaced in the payee only, so the same number elsewhere, in an amount or a year, is
+kept; one that is an identifier too, as a check number is, is replaced as that identifier is everywhere, so "CHECK
+1042" still matches its check; a number of three digits or fewer ("#42") stays; the bank's name as an
+organisation's; account, routing, transaction and check numbers as identifiers (digits stay digits, and a card's
+`XXXX` mask stays), memos as notes, and every date moved, its time and zone kept. A digit, `#`, `&` or a long line
+doesn't make a payee a business: a check, transfer or Zelle line has those whoever is paid; nor does a word that is
+also a person's name (Cross, Blue, Senior, Family, St, Home). QIF files from Quicken, a bank's or card's website or
+another money app too: their headers and record ends kept, payees as in OFX, memos as notes, a check's address lines
+as an address, account names with their kind words kept (Checking, Savings, Card, Visa, HSA) and their other words and
+numbers replaced, the same in a transfer's `[account]`, check numbers as identifiers, categories as free text, and
+every date moved and written the way it was (`1/ 2'26` stays in that form). A file whose dates could be read month
+first or day first is moved as the run's other dates say, else month first, so the copy may no longer be ambiguous.
+Other JSON, XML, CSV and text it cleans by the same general rules, and says so in the report.
+
+### Sanguity's own export: a rule for every part
+
+The parts Sanguity writes besides the records (the journal, medications, Costs, family history, insurance, follow-ups,
+records requests, appeals, visit prep, and the documents' catalogue, tags and rules in `data.json`, and `settings.json`)
+are cleaned field by field, by the rules in `OWN` and `SETTINGS_RULES` at the top of `tools/anonymise.py`:
+
+| Rule | What the copy keeps |
+|---|---|
+| `keep` | A number, a switch, a choice from a fixed list: as it is. |
+| `date` | A day, a time of day or a Unix time: moved with every other date. |
+| `account` | The name of an account on the install: a made-up one, the same everywhere. |
+| `person`, `org`, `either` | A name (`either`: a person's or an organisation's, such as a document's From): every word replaced. |
+| `label` | Words someone chose: a tag's name, a symptom group, a rule's words, a milestone, a nickname. Each word is replaced by one made-up word, the same word the same way everywhere, so a rule and a tag still fit together. |
+| `pattern` | A pattern someone wrote (a visit-workout rule's match): its words are replaced as a `label`'s are, its escapes such as `\b` and `\d` and its flags such as `(?i)` stay, so it still works as a pattern. |
+| `note` | What someone wrote about the person: a visit prep question or answer, a follow-up, a note, where a document is kept. "Text removed." |
+| `term` | The name of a medicine, a symptom or a record: kept, cleaned like any free text, and listed in the report when it is long. |
+| `ref`, `id`, `phone`, `path` | A key naming a record or document, an identifier, a phone number, a file's name: changed as they are wherever else they appear. |
+| `general` | The rules for imported records (corrections to them). |
+
+A field with no rule (one a newer version of Sanguity adds) has its words removed, its numbers kept, and the report
+names it under "Look these over". Files an export holds:
+
+| File | What becomes of it |
+|---|---|
+| `data.json` | The parts above by their rules; the records by the general rules. |
+| `settings.json` | Each setting by its rule; the emergency card and the person's details by the general rules. |
+| `README.txt` | "Text removed." (it names the profile and who exported it). |
+| `activity.json` | Left out. |
+| `prep/only-me.json` | Left out: it holds one person's own private questions and notes for visits. |
+| `watch/daily.json`, `watch/ecg/*.json`, `cycle/cycle.json` | The general rules. |
+| `documents/*`, `journal/photos/*`, `insurance/*` | Placeholders of the same type (HTML records: cleaned as text). |
+| `uploads/*` | Each file by its own kind, as any export. |
+
+`tests/test_anonymise.py` fails when the export gains a section, a field, a setting or a file this table and the rules
+have nothing for.
 
 ### People and organisations: how it finds them
 

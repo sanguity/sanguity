@@ -12,6 +12,9 @@
 let CFG = DEFAULT_SETTINGS;   // the settings (core.js has the defaults)
 let DATA, EV = [], STAYS = [], SERIES = [], byId = new Map(), WATCH = null, STEPS = [];
 const STORE_PARTS = ["events", "labs", "medications", "journal", "costs"];
+/* (#1686) when the phone last sent readings: the time Sources → Phone and watch says (the server's "received"), for
+   the sidebar, the page's foot and Health; an Apple Health export's own date where no phone has sent anything */
+const watchSynced = () => WATCH && (WATCH.received ? WATCH.received * 1000 : WATCH.last_payload) || null;
 
 /* each value as the server sent it (a name map it sends is the whole map: a default nickname removed in Settings
    stays removed); a missing or malformed one keeps the default */
@@ -28,10 +31,12 @@ function applySettings(u) {
     tabs: obj(u.tabs) ? u.tabs : DEFAULT_SETTINGS.tabs,
     theme: ["light", "dark", "system"].includes(u.theme) ? u.theme : DEFAULT_SETTINGS.theme,
     units: {...DEFAULT_SETTINGS.units, ...(obj(u.units) ? u.units : {})},
-    person: {...DEFAULT_SETTINGS.person, ...(obj(u.person) ? u.person : {})}};
+    person: {...DEFAULT_SETTINGS.person, ...(obj(u.person) ? u.person : {})},
+    documents: {...DEFAULT_SETTINGS.documents, ...(obj(u.documents) ? u.documents : {})}};
   CFG.overview.keyLabs = list(CFG.overview.keyLabs, DEFAULT_SETTINGS.overview.keyLabs);
   CFG.trends.defaultLabs = list(CFG.trends.defaultLabs, DEFAULT_SETTINGS.trends.defaultLabs);
   CFG.trends.views = list(CFG.trends.views, DEFAULT_SETTINGS.trends.views);
+  CFG.documents.views = list(CFG.documents.views, DEFAULT_SETTINGS.documents.views);   // (documents 5, #1402)
   // milestones are a setting since #39 (the server moved those of data.json and corrections.json in once)
   MILESTONES = CFG.milestones.filter(m => m && /^\d{4}-\d{2}-\d{2}/.test(m.date || ""))
     .map(m => ({...m, date: m.date.slice(0, 10), label: m.label || "Milestone"})).sort((a, b) => a.date.localeCompare(b.date));
@@ -48,7 +53,7 @@ function storeChanged(...parts) {
 }
 /* draw() draws part of the page again; the control that had focus, if draw() replaced it, gives focus to its new self
    (the same id, or the same kind of control with the same name, shown), so a redraw doesn't drop it to the page; an ⓘ left
-   open opens again (util.js aboutKeep); and what focus goes back to when the drawer closes is found again too */
+   open opens again (util-app.js aboutKeep); and what focus goes back to when the drawer closes is found again too */
 /* (its data-* but a change's on its way, util.js sendingFrom: a button sent from and drawn again mid-save is the same one, #1206) */
 const focusKey = x => { const {sending, mine, ...d} = x.dataset;
   return [x.tagName, x.type, x.id || x.getAttribute("aria-label") || (x.labels?.[0] || x).textContent.trim(), JSON.stringify(d)].join("\n"); };
@@ -71,8 +76,7 @@ function keepFocus(draw, was) {
   // the page's own, wins. Frames don't come while the tab is in the background, or under a test's paused clock, #1202)
   const held = was === undefined && (!key || a.closest("dialog")) ? scrollY : null, on = () => [state.tab, state.labsView, state.tlView].join("/"), at = on();
   let left = null;
-  const foot = () => scrollY >= document.documentElement.scrollHeight - innerHeight - 1;
-  if (held !== null) { scrollHold(1); requestAnimationFrame(() => requestAnimationFrame(() => { if (on() === at && (Math.abs(scrollY - left) < 1 || scrollY < left && foot())) keepY(held); scrollHold(-1); })); }
+  if (held !== null) { scrollHold(1); requestAnimationFrame(() => requestAnimationFrame(() => { if (on() === at && (Math.abs(scrollY - left) < 1 || scrollY < left && atFoot())) keepY(held); scrollHold(-1); })); }
   draw();
   if (held !== null && on() === at) keepY(held);
   left = scrollY;
@@ -94,6 +98,8 @@ let scrollHeld = 0;
 const scrollHold = n => document.documentElement.classList.toggle("scroll-held", (scrollHeld += n) > 0);
 /* the page back at y, scrolled there at once */
 function keepY(y) { if (Math.abs(scrollY - y) >= 1) scrollTo({top: y, left: scrollX, behavior: "instant"}); }
+/* the page scrolled to its foot */
+const atFoot = () => scrollY >= document.documentElement.scrollHeight - innerHeight - 1;
 /* f back where it was (top, its box's top before), then into sight if it isn't wholly */
 function keepAt(f, top) {
   const d = f.getBoundingClientRect().top - top;
@@ -116,9 +122,48 @@ const sightHold = () => { sightHeld = performance.now() + 1000; return sightWas;
 /* charts are drawn a frame after the page around them (health.js hChart, the workouts' calendar…), placeholders till
    then: as they take their heights, f, in sight as it's drawn, goes down, past the window's foot or under the phone's
    tab bar (#720, 2.4.11). Once they're drawn (this frame's callbacks run in turn, theirs first) it goes back to where it
-   was, or into sight (#766: in sight, it was left where the charts above it had moved it, 50 to 130 px down) */
+   was, or into sight (#766: in sight, it was left where the charts above it had moved it, 50 to 130 px down).
+   And it's kept there while the page settles (#1948): rows drawn anew with content-visibility, the Timeline's (app.css
+   .tl-row), take their own heights only as they come near the window, a frame or more later, and the browser's scroll
+   anchoring follows them only in part, or not at all (a phone turned: a row put back at y 202 was left at 34, under the
+   top bar, as the 190 px above it settled). Each frame, if the page round it has moved it, it's put back again; till
+   it has stayed put a second (5 s at most), or the person presses a key, wheels, touches or presses (a scrollbar
+   too), a scroll moves it with the page round it as it was (the page's own: that one wins), focus moves on, or the
+   next keepSight begins. Only where the page's scroll alone moves it: not in a dialog, the top bar or anything fixed
+   or sticky, nor in a box that scrolls (a card's table, .tablewrap: health.js's Show more), whose own scroll this
+   can't tell from the page settling; those get the first frame only, as before */
+let sightKeeps = 0, sightInput = 0;
+for (const k of ["keydown", "wheel", "touchstart", "pointerdown"]) addEventListener(k, () => sightInput++, {capture: true, passive: true});
+const scrollsWith = f => {
+  for (let x = f; x; x = x.parentElement) {
+    const s = getComputedStyle(x);
+    if (["fixed", "sticky"].includes(s.position)) return false;
+    if (x !== f && x !== document.body && x !== document.documentElement && ["auto", "scroll"].includes(s.overflowY) && x.scrollHeight > x.clientHeight) return false;
+  }
+  return true;
+};
 function keepSight(f, top) {
-  requestAnimationFrame(() => { if (document.activeElement === f) keepAt(f, top); });
+  const me = ++sightKeeps, input = sightInput, t0 = performance.now(), held = scrollsWith(f);
+  let y = 0, at = 0, still = t0;
+  const step = first => {
+    if (document.activeElement !== f) return;
+    const now = performance.now();
+    if (first) keepAt(f, top);
+    else if (me !== sightKeeps || input !== sightInput) return;
+    else {
+      const r = f.getBoundingClientRect().top;
+      if (Math.abs(r - at) >= 1) {
+        // a scroll, the page round it as it was, the page's own: that one wins (but not the page pulled up to its foot as it got
+        // shorter). One not counted above that lands in the same frame as the page settling is taken for the settling and
+        // undone, once: if it goes on, the next frame sees it alone, the page round it as it was, and the hold ends
+        if (Math.abs(r + scrollY - at - y) < 1 && !(scrollY < y && atFoot())) return;
+        keepAt(f, top); still = now;
+      }
+    }
+    y = scrollY; at = f.getBoundingClientRect().top;
+    if (held && now - still < 1000 && now - t0 < 5000) requestAnimationFrame(() => step(false));
+  };
+  requestAnimationFrame(() => step(true));
 }
 
 /* ---------------------------------------------------------------- the records */
@@ -128,19 +173,22 @@ function storeRecords(data) {
   DATA = data; byId = new Map();
   for (const e of DATA.events) {
     e.ts = zParse(e.t); e.te = e.end ? zParse(e.end) : e.ts;
-    e._q = e._q0 = (e.title + " " + (e.sub || "") + " " + (KIND_LABEL[e.k] || "") + " " + keyDocWords(e)).toLowerCase();   // (_q0: before labDayWords; a key document's kind, #1135)
+    e._q = e._q0 = (e.title + " " + (e.sub || "") + " " + (KIND_LABEL[e.k] || "") + " " + (KIND_WORDS[e.k] || "") + " " + keyDocWords(e)).toLowerCase();   // (_q0: before labDayWords; a key document's kind, #1135)
     byId.set(e.id, e);
     if (e.k === "lab") { const d = DATA.details[e.id]; e.n = d ? d.ids.length : 1; }
   }
   EV = [...DATA.events];
   STAYS = DATA.events.filter(e => e.k === "stay");
-  for (const e of DATA.events) if (e.k === "lab" && e.sub) e.sub = labDaySub(e);   // its panels as Labs names them (util.js, #451)
-  for (const s of DATA.labs) for (const p of s.pts) p.ts = zParse(p[0]);
+  for (const e of DATA.events) if (e.k === "lab" && e.sub) e.sub = labDaySub(e);   // its panels as Labs names them (util-app.js, #451)
+  for (const s of DATA.labs) {
+    for (const p of s.pts) { p.ts = zParse(p[0]); p.raw = p[5] != null && p[5] !== "" ? p[5] : p[1]; }
+    for (const p of s.txt || []) { p.ts = zParse(p[0]); p.raw = p[1]; }
+  }
   // #44: results with no range of their own (ranges.js). Before the units, since an override is stated in the
   // reported unit and is then converted with the values (#41)
   RANGES_USED = applyRangeOverrides(DATA.labs, rangeConfig(CFG));   // with About this person's birth date and sex (#194)
   saidApart(DATA.labs); applyUnits(DATA.labs); applyUnitsToRows(DATA.labs, DATA.details);   // this person's units, exact conversions only (units.js, #41)
-  // each unit as people write it (util.js unitSaid, #1103): the series', what a converted one came in, the drawer rows'
+  // each unit as people write it (util-app.js unitSaid, #1103): the series', what a converted one came in, the drawer rows'
   for (const s of DATA.labs) { s.unit = unitSaid(s.unit); if (s.uc) s.uc.from = unitSaid(s.uc.from); }
   rowUnitsSaid(DATA.details);
   SERIES = joinSeries(DATA.labs);   // one chart per test, whichever imports brought it (same.js)
@@ -159,7 +207,7 @@ function storeRecords(data) {
 }
 /* a lab day's search words (#459): besides its title, panels and kind, its reports' titles (the panels again, as the
    records spell them) and its tests' names, as the records and Labs name them ("ferritin" finds the draws with a
-   Ferritin result, not only "iron studies"). Its tests are its own results, not its day's (util.js labDraws, #470:
+   Ferritin result, not only "iron studies"). Its tests are its own results, not its day's (util-app.js labDraws, #470:
    an outside lab's creatinine typed in on a clinic draw's day isn't the clinic draw's), kept as e.res [[series,
    point]] for its badge (timeline.js tlAbn, #782), a visit's Vitals aside. Made again when the settings
    change (applySettings): a lab renamed is found by its new name at once, and no longer by the old (#463) */
@@ -175,20 +223,24 @@ function labDayWords() {
 }
 /* the records' span, every lab result (#841) and the watch's last day included, and the journal's and cycle
    tracking's entries (EV, #472): one written after the latest import is in the period that ends at the latest
-   record, as the palette finds it.
+   record, as the palette finds it. A lab result dated after today (a year typed wrong) counts up to today, as the
+   person's own entries do, or every period would end there with the real records before its start (#1671).
    state.last: the latest entry, where All ends (core.js setPeriod, #475); the person's own no more than a year ahead, so
    a year typed wrong (2207) doesn't squeeze every chart (#479) */
 function storeSpan() {
   let min = Infinity, max = -Infinity, last = -Infinity;
   // the person's own entries (journal, mood, cycle) count up to today, not past it: one dated ahead mustn't move the
   // end of every period there (#472)
-  const own = new Set(["journal", "mood", "cycle"]), today = dayTs(zToday()) + DAY - 1;
-  for (const e of EV) if (isFinite(e.ts)) { const t = own.has(e.k) ? Math.min(e.ts, today) : e.ts; if (t < min) min = t; if (t > max) max = t; const l = own.has(e.k) ? Math.min(e.ts, today + 366 * DAY) : e.ts; if (l > last) last = l; }
+  const own = new Set(["journal", "mood", "cycle"]), labs = new Set(["lab", "labitem"]), today = dayTs(zToday()) + DAY - 1;
+  for (const e of EV) if (isFinite(e.ts)) { const t = own.has(e.k) || labs.has(e.k) ? Math.min(e.ts, today) : e.ts; if (t < min) min = t; if (t > max) max = t; const l = own.has(e.k) ? Math.min(e.ts, today + 366 * DAY) : e.ts; if (l > last) last = l; }
   // every result too (#841): one with no lab event (a profile of results alone, which didn't open; a draw hidden by
   // hand, #950) is in All, never past its end
-  for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (isFinite(p.ts)) { if (p.ts < min) min = p.ts; if (p.ts > max) max = p.ts; if (p.ts > last) last = p.ts; }
-  // a medication of your own (#1091) as the journal's: its start and stop, up to today (one alone is a profile's records)
-  for (const m of MEDS) if (m.own) for (const s of m.spans) for (const t of [s.ts, s.te ?? s.ts]) if (isFinite(t)) { const x = Math.min(t, today); if (x < min) min = x; if (x > max) max = x; if (x > last) last = x; }
+  for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (isFinite(p.ts)) { const t = Math.min(p.ts, today); if (t < min) min = t; if (t > max) max = t; if (p.ts > last) last = p.ts; }
+  // a medication of your own (#1091) as the journal's: its start and stop, up to today (one alone is a profile's records).
+  // With a lab or a record on file it never moves the start back (#1742: one started in 1850 squeezed the overview strip
+  // and All into a sliver); inside the span it counts as it did
+  const had = isFinite(min);
+  for (const m of MEDS) if (m.own) for (const s of m.spans) for (const t of [s.ts, s.te ?? s.ts]) if (isFinite(t)) { const x = Math.min(t, today); if (!had && x < min) min = x; if (x > max) max = x; if (x > last) last = x; }
   // a follow-up (#1138) or a records request (#1133) alone is a profile's records too: the day it was noted, so its
   // periods have a day to end on
   for (const f of [...DATA.followups || [], ...DATA.requests || []]) { const x = Math.min(f.at * 1000, today); if (isFinite(x)) { if (x < min) min = x; if (x > max) max = x; if (x > last) last = x; } }
@@ -311,7 +363,7 @@ function storePut(list, reply) {
 /* a list's rows with a change's reply put in, as the server lists them: reminders as they were set, the rest by date
    (the offline copy's too, offline.js) */
 function putRows(rows, list, reply) {
-  const gone = new Set([...(reply.removed || []), ...(reply[list] || []).map(x => x.id)]);
+  const gone = new Set([...(Array.isArray(reply.removed) ? reply.removed : []), ...(reply[list] || []).map(x => x.id)]);   // (a supply count's DELETE: removed is the count, for Undo)
   return (Array.isArray(rows) ? rows : []).filter(x => !gone.has(x.id)).concat(reply[list] || [])
     .sort((a, b) => list !== "reminders" && ((a.t > b.t) - (a.t < b.t)) || a.id - b.id);
 }

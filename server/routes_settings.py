@@ -7,17 +7,29 @@ changed. An install setting's change (#1006) asks for the admin's fresh check (m
 either route, and its entry in the install log has the old and new values: none of the install's holds health
 information or a secret (one that could, private, would be logged by name only). A whole value (a list, a map) that a
 page made from the one it read is sent with that one, its version ("was", #923), and refused (409) if the setting
-holds another by then: a change made since in another tab, or by someone else, is never lost under it."""
-import functools
+holds another by then: a change made since in another tab, or by someone else, is never lost under it. A setting kept by
+profile (documents.views, documents 5) has its own route (routes_doccat.py), and these refuse it (404)."""
+import functools, logging, os, secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-from . import accounts, activity, config, db as dbm, general, main, presets, server_settings, settings
-from .main import _client_ip, admin, fresh, get_db, need, user
+from . import accounts, activity, config, db as dbm, general, main, presets, server_settings, settings, updater
+from .main import _client_ip, admin, fresh, get_db, need, note_admin, user
+
+log = logging.getLogger("sanguity.settings")
 
 router = APIRouter()
+OWN_PAGE = "That setting is saved from its own page."
+
+
+def _not_by_profile(d):
+    """(404 in words) A setting kept by profile (documents 5, #1402: documents.views) is changed by its own route alone
+    (PUT …/doc-views), never here: a whole value here would carry other profiles'. (Each route reads the definition
+    itself, settings.get_def called from it: browser_check.py's #1730 and #1749 checks find a PUT's body that way.)"""
+    if d.by_profile:
+        raise HTTPException(404, OWN_PAGE)
 
 
 def _check(db, s, pid, setting, role):
@@ -25,8 +37,12 @@ def _check(db, s, pid, setting, role):
         raise HTTPException(403, {"profile": "Only the profile's owners and editors can change this.",
                                   "user": "You can't change this.",
                                   "install": "Only an admin can change this."}[setting.scope])
+    if setting.scope == "profile":   # the role that may change it, not only one that reads it, is what's asked again where it's written
+        need(db, s, pid, "editor")
     if setting.scope == "install" and accounts.admin_needs_second_factor(db, s):
         raise HTTPException(403, "admin_two_factor_required")
+    if setting.scope == "install":
+        note_admin(db, s)   # the admin's access asked again where it's written
 
 
 def _held(db, d):
@@ -75,7 +91,10 @@ def _confirmed(db, request, s, d, value, typed):
 def _save_install(db, s, d, body, request, now):
     """(#1006) A change to an install setting, from either route: refused if the value isn't one it takes (400), nothing
     to do if it holds that one already (and its row reads back, #1735), else the fresh check (403 reauth_required), then saved and logged with the old
-    value and the new. now(): the value as a page shows it, for "was" (#923)."""
+    value and the new. now(): the value as a page shows it, for "was" (#923). (#156) A setting of a page of its own
+    (settings.OWN_PAGES) is refused first (403, saying where), before its value is checked or anything is logged."""
+    if (no := settings.elsewhere(d)):   # (#156) a page's own: never through here, not even a bad value's message
+        raise HTTPException(403, no)
     try:
         value = d.clean(body.value)
     except settings.SettingError as e:
@@ -112,7 +131,11 @@ for _d in settings.SETTINGS.values():   # (#1001) each sign-in length's change, 
 
 def _reset_install(db, s, defs, request, section=None, label=None, confirm=None):
     """(#1006) Install settings back to their defaults: the fresh check when one has a saved value (403
-    reauth_required); logged with what each held and goes back to. Returns the keys that had one."""
+    reauth_required); logged with what each held and goes back to. Returns the keys that had one. (#156) Refused
+    first (403, saying where) when one is a page's own (settings.OWN_PAGES), whatever is saved."""
+    for d in defs:   # (#156) a page's own: never through here
+        if (no := settings.elsewhere(d)):
+            raise HTTPException(403, no)
     have, unread = settings.read_install(db)   # (#1735) a row that doesn't read back is taken away too
     if not any(d.key in have or d.key in unread for d in defs):
         return []
@@ -141,8 +164,8 @@ def _log(db, s, pid, scope, detail, request):
 @router.get("/api/profiles/{pid}/settings")
 def merged(pid: int, s=Depends(user), db=Depends(get_db)):
     """Every setting's value for this person on this profile, nested as settings.json was (what the page reads)."""
-    need(db, s, pid, "viewer")
-    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
+    role = need(db, s, pid, "viewer")
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s), role)
 
 
 @router.get("/api/profiles/{pid}/settings/sections")
@@ -156,8 +179,8 @@ def sections(pid: int, s=Depends(user), db=Depends(get_db)):
     for sid, title, help in settings.SECTIONS:
         items = []
         for k, d in settings.SETTINGS.items():
-            if d.section != sid or not d.screen or not settings.shown_to(k, is_admin):   # not d.screen: a page's own
-                continue   # (the guide's, #199); not shown_to: an admin's alone (#998)
+            if d.section != sid or not d.screen or not settings.shown_to(k, is_admin) or (role == "viewer" and d.readers == "editor"):
+                continue   # not d.screen: a page's own (the guide's, #199); not shown_to: an admin's alone (#998); readers: not a viewer's
             v, src = eff[k]
             items.append({**d.public(), "value": v, "from": src, "can_change": settings.may_change(d.scope, role, is_admin)})
         if items:
@@ -199,10 +222,11 @@ def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), d
         d = settings.get_def(key)
     except settings.SettingError as e:
         raise HTTPException(404, str(e))
+    _not_by_profile(d)
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _save_install(db, s, d, body, request, lambda: settings.effective(db, pid, s["id"])[key][0])
-        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
+        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s), role)
     try:
         with dbm.transaction(db):
             now = settings.effective(db, pid, s["id"])[key][0]
@@ -214,7 +238,7 @@ def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), d
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s), role)
 
 
 class Reset(BaseModel):
@@ -229,14 +253,15 @@ def reset_one(pid: int, key: str, request: Request, body: Reset | None = None, s
         d = settings.get_def(key)
     except settings.SettingError as e:
         raise HTTPException(404, str(e))
+    _not_by_profile(d)
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _reset_install(db, s, [d], request, confirm=body and body.confirm)
-        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
+        return settings.merged(db, pid, s["id"], accounts.is_admin(db, s), role)
     with dbm.transaction(db):
         if settings.clear(db, [key], d.scope, pid, s["id"]):
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label, "reset": True}, request)
-    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s), role)
 
 
 class Section(BaseModel):
@@ -253,10 +278,14 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
     if body.section not in titles:
         raise HTTPException(404, "There's no such section.")
     is_admin = accounts.is_admin(db, s)
-    mine = [d for d in settings.SETTINGS.values() if d.section == body.section]
+    mine = [d for d in settings.SETTINGS.values() if d.section == body.section and not d.by_profile]
+    if not mine:   # (documents 5, #1402) a section of a setting kept by profile alone: changed by its own route
+        raise HTTPException(404, "There's no such section.")
     allowed = [d for d in mine if settings.may_change(d.scope, role, is_admin)]
     if not allowed:
         raise HTTPException(403, "You can't change the settings in this section.")
+    if any(d.scope == "profile" for d in allowed):   # (as _check: asked again where they're written)
+        need(db, s, pid, "editor")
     reset = _reset_install(db, s, [d for d in allowed if d.scope == "install"], request, body.section, titles[body.section], body.confirm)
     with dbm.transaction(db):
         for scope in ("profile", "user"):
@@ -264,7 +293,7 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
             if gone:
                 _log(db, s, pid, scope, {"section": body.section, "label": titles[body.section], "settings": gone, "reset": True}, request)
             reset += gone
-    return {"reset": reset, "kept": [d.key for d in mine if d not in allowed], "settings": settings.merged(db, pid, s["id"], is_admin)}
+    return {"reset": reset, "kept": [d.key for d in mine if d not in allowed], "settings": settings.merged(db, pid, s["id"], is_admin, role)}
 
 
 # ---------------------------------------------------------------- dashboard presets by condition (#186)
@@ -285,7 +314,7 @@ def condition_presets(pid: int, s=Depends(user), db=Depends(get_db)):
 
 def _user_values(db, uid):
     eff = settings.effective(db, None, uid)
-    return {k: v for k, (v, _) in eff.items() if settings.SETTINGS[k].scope == "user"}
+    return {k: v for k, (v, _) in eff.items() if settings.SETTINGS[k].scope == "user" and not settings.SETTINGS[k].by_profile}
 
 
 @router.get("/api/settings/user")
@@ -307,6 +336,7 @@ def change_user_value(key: str, body: UserValue, request: Request, s=Depends(use
         d = settings.get_def(key)
     except settings.SettingError as e:
         raise HTTPException(404, str(e))
+    _not_by_profile(d)
     if d.scope != "user":
         raise HTTPException(404, "That setting belongs to a profile.")
     try:
@@ -342,7 +372,7 @@ def user_sections(s=Depends(user), db=Depends(get_db)):
 def reset_user_section(body: Section, request: Request, s=Depends(user), db=Depends(get_db)):
     """Back to the defaults: every one of this person's own settings in the section."""
     titles = {sid: title for sid, title, _ in settings.SECTIONS}
-    keys = [k for k, d in settings.SETTINGS.items() if d.section == body.section and d.scope == "user"]
+    keys = [k for k, d in settings.SETTINGS.items() if d.section == body.section and d.scope == "user" and not d.by_profile]
     if not keys:
         raise HTTPException(404, "There's no such section.")
     with dbm.transaction(db):
@@ -382,6 +412,8 @@ def _install_sections(db):
     have = settings.stored(db, "install")
     out = []
     for sid, title, help in settings.SECTIONS:
+        if sid in settings.OWN_PAGES:   # (#156) that page has its own (Off-site copies: slice 4)
+            continue
         items = [_install_item(d, have) for d in settings.SETTINGS.values() if d.section == sid and d.scope == "install"]
         if items:
             out.append({"id": sid, "title": title, "help": help, "settings": items})
@@ -448,6 +480,7 @@ def _instance(db):
     from . import updates
     have = settings.stored(db, "install")
     return {"name": settings.install_value("instance.name") or "", "updates": updates.state(db),
+            "oneclick": updater.oneclick(db),   # (#1598) one-click update: whether Update now can run, the latest run
             "defaults": {k: have.get(k, settings.SETTINGS[k].default) for k in settings.NEW_PEOPLE},
             "set": sorted(k for k in settings.NEW_PEOPLE if k in have),
             "date_formats": settings.DATE_FORMATS, "units": settings.UNIT_CHOICES}
@@ -493,12 +526,62 @@ def updates_check_now(s=Depends(admin), db=Depends(get_db)):
     return _instance(db)
 
 
+class UpdateSeen(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run: str | None = Field(default=None, max_length=40)
+
+
 @router.post("/api/settings/install/updates/seen")
-def updates_seen(s=Depends(admin), db=Depends(get_db)):
-    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version."""
-    from . import updates
-    updates.seen(db)
+def updates_seen(body: UpdateSeen | None = None, s=Depends(admin), db=Depends(get_db)):
+    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version, and (#1598) the shown
+    went-back or stuck notice, only when body.run names it and it is still the latest."""
+    from . import updater, updates
+    with dbm.transaction(db):
+        updates.seen(db)
+        if body and body.run is not None:
+            updater.dismiss(db, body.run)
     return {"updated": None}
+
+
+# ---------------------------------------------------------------- (#1598) one-click update: an admin asks, the updater acts
+# (server/updater.py). Every one an admin's; apply and cancel also the fresh check, after their own checks.
+
+class UpdateTo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: str = Field(max_length=40)
+
+
+@router.get("/api/settings/install/updates/oneclick")
+def updates_oneclick(s=Depends(admin), db=Depends(get_db)):
+    """Whether Update now can run, and if not why; the updater as it last said; the latest run; the freeze."""
+    return updater.oneclick(db)
+
+
+@router.post("/api/settings/install/updates/apply", status_code=202)
+def updates_apply(body: UpdateTo, request: Request, s=Depends(admin), db=Depends(get_db)):
+    """Update now: to the newer release the check found (the body only confirms which). 409 with words while it
+    can't; 400 for another version; 403 reauth_required."""
+    try:
+        return {"run": updater.apply(db, body.version, s, _client_ip(request),
+                                     confirm=lambda: fresh(request, s, "update Sanguity"))}
+    except updater.Refused as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+@router.post("/api/settings/install/updates/cancel")
+def updates_cancel(request: Request, s=Depends(admin), db=Depends(get_db)):
+    """Cancel the update under way, before the runner applies it: 409 with words once it can't; 403 reauth_required."""
+    try:
+        return updater.cancel(db, s, _client_ip(request), confirm=lambda: fresh(request, s, "cancel an update"))
+    except updater.Refused as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+@router.get("/api/settings/install/updates/run")
+def updates_run(s=Depends(admin), db=Depends(get_db)):
+    """The run as it is (a poll moves it on: updater.step)."""
+    updater.step(db)
+    return updater.run_state(db)
 
 
 # ---------------------------------------------------------------- the settings that need a restart (#1121, server_settings.py),
@@ -534,13 +617,15 @@ def _proxies_guard(request, value, typed):
         raise HTTPException(409, {"code": "confirm", "message": f"{goes['message']} Type {TRUST_ALL} to confirm.", "confirm": goes})
 
 
-CHANGE_IT = "change it"   # (#1159) typed to confirm a URL base, built-in HTTPS or an outbound proxy
+CHANGE_IT = "change it"   # (#1159) typed to confirm a URL base, built-in HTTPS or an outbound proxy, or the sharing port (#1339)
 RISKY_SAYS = {
     "Address": "After the restart Sanguity answers at the new URL base only: your reverse proxy must forward it, or "
                "nobody reaches the app.",
     "Built-in HTTPS": "After the restart Sanguity also serves HTTPS on its own port with this certificate.",
     "Outbound proxy": "After the restart every outside connection goes through this proxy: a sign-in with the sign-in "
                       "provider, Health Links and notifications stop working while it can't be reached.",
+    "Sharing port": "After the restart the sharing port answers anyone who can reach it, for share links and calendar feeds "
+                    "marked for the internet and nothing else.",
 }
 
 HSTS_SAYS = ("After the restart its HTTPS port sends HSTS: a browser that visits it then uses only HTTPS for this host "
@@ -570,10 +655,18 @@ def _https_check(values):
             raise HTTPException(400, f"Not saved: {e}")
 
 
+def _sharing_check(values):
+    """(#1339) The sharing port's rules between settings (server_settings.sharing_check), before the question."""
+    try:
+        server_settings.sharing_check(_next_with(values), values)
+    except server_settings.Refused as e:
+        raise HTTPException(400, str(e))
+
+
 def _risky_guard(values, typed):
-    """(#1159) A change to the URL base, built-in HTTPS or the outbound proxy can cut people off: asked first, as
-    trusting everyone is (_confirmed's 409). Tried at the next start and kept once healthy; manage.py config reset puts
-    one back from the command line."""
+    """(#1159) A change to the URL base, built-in HTTPS or the outbound proxy can cut people off, and the sharing port
+    (#1339) opens a port anyone can reach: asked first, as trusting everyone is (_confirmed's 409). Tried at the next
+    start and kept once healthy; manage.py config reset puts one back from the command line."""
     nxt, before = _next_with(values), server_settings.next_values()
     changed = {k for k, d in server_settings.DEFS.items()
                if before.get(k, d.default) != nxt.get(k, d.default) and nxt.get(k, d.default) != d.default}
@@ -601,10 +694,18 @@ def _https_state():
         return {"problem": str(e)}
 
 
+def _sharing_state():
+    """(#1339) What the sharing port's settings for the next start leave to put right: {"warn"}, or None."""
+    warn = server_settings.sharing_warning(server_settings.next_values())
+    return {"warn": warn} if warn else None
+
+
 def _restart_state():
     from . import outside
     st = server_settings.state()
     st["https"] = _https_state()
+    st["sharing"] = _sharing_state()
+    st["sharing_open"] = server_settings.sharing_state()   # (#1339, sharing-port 5) the address in force, for General's Check now
     nxt = server_settings.next_values().get("OUTBOUND_PROXY", "")   # (#1159) its password: write-only, or the environment's
     st["proxy_password"] = {"source": outside.proxy_password_source(address=nxt),
                             "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV,
@@ -633,6 +734,29 @@ def restart_state(s=Depends(admin)):
     return _restart_state()
 
 
+def _file_bytes(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _put_file_back(path, data):
+    """The file as it was (data; None: there was none), written under a fresh name and renamed over it."""
+    try:
+        if data is None:
+            if os.path.lexists(path):
+                os.remove(path)
+            return
+        tmp = f"{path}.back-{secrets.token_hex(4)}"
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:   # (the app's alone, as the file is)
+            f.write(data)
+        os.replace(tmp, path)
+    except OSError:
+        log.warning("%s couldn't be put back as it was", path)
+
+
 @router.put("/api/settings/install/restart/values")
 def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=Depends(get_db)):
     """Save values ({name: value, or null for the default}) for the next start: each checked against its bounds
@@ -649,23 +773,32 @@ def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=D
         if name == "FORWARDED_ALLOW_IPS":
             _proxies_guard(request, v, body.confirm)
     _https_check(body.values)
+    _sharing_check(body.values)
     _risky_guard(body.values, body.confirm)
     fresh(request, s, "change a server setting")
     if "OUTBOUND_PROXY" in body.values:
         from . import outside
         outside.keep_env_password(db)
+    earlier = wrote = None
     try:
-        changed = server_settings.change(body.values, by=s["username"])
-    except server_settings.Refused as e:
-        raise HTTPException(400, str(e))
-    except LookupError as e:
-        raise HTTPException(409, str(e))
-    except OSError as e:
-        raise HTTPException(500, f"Not saved: {server_settings.path()} couldn't be written ({type(e).__name__}).")
-    with dbm.transaction(db):
-        for name, old, new in changed:
-            _log(db, s, None, "install", {"setting": name, "label": _restart_label(name) + ", at the next restart",
-                                          "from": old, "to": new}, request)
+        with dbm.transaction(db):   # the admin asked again before the file is written, and its log with it
+            earlier = _file_bytes(server_settings.path())   # (under the lock: another's change saved while this waited is in it)
+            try:
+                changed = server_settings.change(body.values, by=s["username"])
+            except server_settings.Refused as e:
+                raise HTTPException(400, str(e))
+            except LookupError as e:
+                raise HTTPException(409, str(e))
+            except OSError as e:
+                raise HTTPException(500, f"Not saved: {server_settings.path()} couldn't be written ({type(e).__name__}).")
+            wrote = _file_bytes(server_settings.path()) if changed else None
+            for name, old, new in changed:
+                _log(db, s, None, "install", {"setting": name, "label": _restart_label(name) + ", at the next restart",
+                                              "from": old, "to": new}, request)
+    except BaseException:   # the log or the commit failed: the file is as it was, so what is kept is what was logged
+        if wrote is not None and _file_bytes(server_settings.path()) == wrote:   # (only what this request wrote)
+            _put_file_back(server_settings.path(), earlier)
+        raise
     return _restart_state()
 
 
@@ -705,6 +838,7 @@ def rename(pid: int, key: str, body: Rename, request: Request, s=Depends(user), 
         d = settings.get_def(key)
     except settings.SettingError as e:
         raise HTTPException(404, str(e))
+    _not_by_profile(d)
     _check(db, s, pid, d, role)
     try:
         with dbm.transaction(db):
@@ -712,4 +846,4 @@ def rename(pid: int, key: str, body: Rename, request: Request, s=Depends(user), 
             _log(db, s, pid, d.scope, {"setting": key, "label": d.label}, request)
     except settings.SettingError as e:
         raise HTTPException(400, str(e))
-    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s))
+    return settings.merged(db, pid, s["id"], accounts.is_admin(db, s), role)

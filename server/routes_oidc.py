@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from . import accounts, activity, config, crypto, db as dbm, general, oidc, passkeys, security as sec
 from .main import (_audit, _client_ip, _known_device, _password, _remember_device, _request_host, _same_site, _secure,
-                   _session, _start_session, _verified, admin, fresh, get_db, must_change, second_step, settled)
+                   _session, _session_holds, _start_session, _verified, admin, fresh, get_db, must_change, second_step, settled)
 
 router = APIRouter()
 
@@ -128,7 +128,7 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
     uid = oidc.account_for(db, issuer, sub)
     u = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid else None
     unlinked = (f"Your {label} identity isn't linked to an account here. Sign in another way and link it under "
-                "Settings, Sign-in and security, or ask an admin to link it to your account.")
+                "Settings → You → Sign-in and security, or ask an admin to link it to your account.")
     if not u or u["disabled"]:
         sec.throttle.fail(*keys)
         _audit("login.fail", request, u, step="oidc", reason="disabled" if u else "identity not linked")
@@ -178,11 +178,13 @@ def _linked(db, request, response, entry, issuer, sub, claims):
     """The link started under Sign-in and security: for the session that started it, still signed in."""
     s = _here(db, request, response, entry, "the identity wasn't linked")
     name = oidc.shown_name(claims)
+    def link(checked):   # (#1750) with the session confirmed: one ended since _here read it adds no way in
+        iid = oidc.link(db, s["id"], issuer, sub, name)
+        oidc.used(db, issuer, sub)   # (its sign-in at the provider just worked: may_go_only)
+        activity.log(db, "oidc.link", s, detail={"name": name or sub}, ip=_client_ip(request))
+        return iid
     try:
-        with dbm.transaction(db):
-            iid = oidc.link(db, s["id"], issuer, sub, name)
-            oidc.used(db, issuer, sub)   # (its sign-in at the provider just worked: may_go_only)
-            activity.log(db, "oidc.link", s, detail={"name": name or sub}, ip=_client_ip(request))
+        iid = _session_holds(db, s, None, link)   # (no password typed here: link_start checked it)
     except oidc.OidcError as e:
         raise _refused(e) from None
     _audit("oidc.link", request, s, warn=False)
@@ -248,12 +250,14 @@ def unlink(iid: int, request: Request, s=Depends(settled), db=Depends(get_db)):
     if _last_way_in(db, s["id"], iid):
         raise HTTPException(409, "This server signs in with its sign-in provider only, and this is your only identity "
                                  "there: unlinked, you couldn't sign in again. An admin can turn that off first.")
-    with dbm.transaction(db):
+    def unlink_it(checked):   # (#1750's review) with the session confirmed: one ended meanwhile neither unlinks nor signs out
         name = _unlink(db, s["id"], iid)
         n = db.execute("DELETE FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).rowcount
         accounts.forget_other_devices(db, s)
         accounts.drop_tickets(db, s["id"])
         activity.log(db, "oidc.unlink", s, detail={"name": name}, ip=_client_ip(request))
+        return n
+    n = _session_holds(db, s, None, unlink_it)   # (no password typed here: the fresh check was)
     return {"ok": True, "signed_out_elsewhere": n}
 
 
@@ -328,8 +332,8 @@ def install_put(body: Provider, request: Request, s=Depends(admin), db=Depends(g
         if not oidc.configured(after) or set(changed) - {"only", "label"}:
             raise HTTPException(409, "Save the provider and sign in with it first.")
         if not oidc.works_for(db, s["id"]):
-            raise HTTPException(409, f"Sign in with {after['label']} yourself first: link your own identity under Settings, "
-                                     "Sign-in and security (or sign in with it), so an OIDC-only server still lets you in.")
+            raise HTTPException(409, f"Sign in with {after['label']} yourself first: link your own identity under Settings → "
+                                     "You → Sign-in and security (or sign in with it), so an OIDC-only server still lets you in.")
         if not (s["totp_secret"] or passkeys.count(db, s["id"]) or oidc.says_when(db)):   # (#1187's review)
             raise HTTPException(409, f"{after['label']} doesn't say when it signed you in (its ID token has no auth_time), so "
                                      "with OIDC only on nothing here could confirm it's you before a change that needs it. "

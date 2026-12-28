@@ -4,10 +4,15 @@ Off by default: nothing is sent until an admin sets a notification server (the i
 self-hosted ntfy server's address; General → Notifications) and someone turns notifications on for a profile they can
 see (notify_optins, schema 54; Settings → Notifications), for each kind:
 
-  results   a connected source's pull brought new records (sync.py calls new_results inside the pull's transaction)
+  results   someone else's import brought new records into it (imported(), whats-new 4: an upload, records typed in, a
+            document added, a Health Link, a connected source's pull, the command line's import), at most one per
+            person and profile every RESULTS_QUIET
   doses     a dose is due: each time of a schedule line with Remind me on, not paused, not As needed, of a medication
-            still in the records and not ended (med_reminders.py), in the line's own zone (the person who set it,
-            as the calendar feed reads it), else the zone of the first person who turned them on, else the server's
+            still in the records and not ended (med_reminders.py), with no dose logged for it when it's made or sent
+            (typed or the phone's), in the line's own zone (the person who set it, as the calendar feed reads it), else the zone of the first person who turned them on, else the server's
+  refills   a supply running low: each current medication with Remind me on under its Supply, once per day its count
+            ends (supply.remind_due: from its days before the end), from 09:00 in the profile's zone (the first person
+            who turned them on, else the server's) (#1667)
 
 Each person has a topic of their own on that server (notify_topics, encrypted: "sanguity-" and 24 random url-safe
 characters, unguessable), which only they subscribe to (Settings → Notifications shows its address, and Make a new
@@ -24,20 +29,25 @@ goes to the topic of each person who turned that kind on for it and can still se
 disabled), once each: never to a topic someone without access reads.
 
 What is sent carries no health details, said in one place: message() makes the only words a notification may have,
-from its kind and the profile's name ("Sanguity: new results for Ben", "Sanguity: a dose is due for Ben"), and
+from its kind and the profile's name ("Sanguity: new records for Ben", "Sanguity: a dose is due for Ben"), and
 request() the only request: POST of those words to the person's topic, with Title "Sanguity", Click the install's
 public address (tapping opens Sanguity, where its person signs in to see what it is) and the access token, when one
-goes to this server, as Authorization: Bearer. Nothing else: no result, no medication, no amount, no time.
+goes to this server, as Authorization: Bearer. Nothing else: no result, no medication, no amount, no time. Except one
+detail a person chooses for themself, per profile: Say which medication (refills_named, beside refills) puts the
+medication's name in their running-low notification, looked up as it's sent, never stored.
 
 Each notification is made once per person, a row of notify_sent keyed by what it's for and whose
 ("results:<import id>:<user>", "doses:<profile id>:<the dose's moment, Unix seconds>:<user>": #1572, two lines at
 08:00 in two time zones are two doses; on the day the clocks go forward, a 02:30 that doesn't exist is the moment of
-03:30, so lines at 02:30 and 03:30 then share one notification), so a restart never makes it again; a dose whose
+03:30, so lines at 02:30 and 03:30 then share one notification; "refills:<profile id>:<16 hex of a keyed hash of the
+medication's key>:<its end day>:<user>", kept REFILL_KEEP, dropped REFILL_LATE late, and queued again while its
+medication is still running low: one that failed on the next day, one dropped at the next look, #1667), so a restart
+never makes it again, and one that was sent never goes twice; a dose whose
 time had passed WINDOW before it was noticed (the server was stopped) isn't made at all. One thread
 ("sanguity-notify", beside backup_jobs.py's and sync.py's) looks every TICK seconds for doses due, then sends what's
 queued, each tried TRIES times in all, BACKOFF apart; one that never goes through is logged in Install activity
 (notify.fail: its kind, the tries and why, never its words or its topic). One no longer wanted (the opt-in withdrawn,
-the access gone, the server taken away) or a dose's an hour late is dropped.
+the access gone, the server taken away, the dose logged meanwhile) or a dose's an hour late is dropped.
 
 The access token is a secret, never given to a page (only whether there is one), and sent only to the server it is
 for, by scheme and host (an origin: https://ntfy.example.com, never its http:// on the same host):
@@ -51,28 +61,39 @@ under Outside connections), to the server's host alone. https only, unless the h
 (settings.notify_url); a name sent to over http is resolved first, refused unless every address it has is a local
 one, and connected to at the address checked (never looked up again).
 """
-import hashlib, json, logging, os, secrets, threading, time, urllib.parse
-from datetime import datetime, timedelta, time as Time
+import hashlib, hmac, json, logging, os, secrets, threading, time, urllib.parse
+from datetime import date, datetime, timedelta, time as Time
 
-from . import activity, config, crypto, db as dbm, net, outside, settings
+from . import activity, config, crypto, db as dbm, net, outside, settings, updater
 
 log = logging.getLogger("sanguity.notify")
 
-KINDS = ("results", "doses")
+KINDS = ("results", "doses", "refills")
+OPTIONS = {"refills_named": "refills"}   # (refill 7) a detail of a kind, for its person alone: on only beside it, off with it
 TOKEN_META, ENV_META, TOKEN_ENV = "notify.token", "notify.token_env", "NOTIFY_TOKEN"
 TOPICS_META = "notify.topics_origin"   # the server's origin the topics were made for
 PURPOSE = "Notification server"
 TITLE = "Sanguity"
-TEXTS = {"results": "Sanguity: new results for {name}", "doses": "Sanguity: a dose is due for {name}",
+TEXTS = {"results": "Sanguity: new records for {name}", "doses": "Sanguity: a dose is due for {name}",   # (#1670, decision 9) "records": an upload may bring visits or claims, not only results
+         "refills": "Sanguity: a supply is running low for {name}",
+         "refills_named": "Sanguity: {med} is running low for {name}",   # only for a person who ticked Say which medication
          "test": "Sanguity: a test notification. Notifications reach this topic."}
 TOPIC_PREFIX = "sanguity-"
 NAME_MOST = 60       # characters of the profile's name in a message
+MED_MOST = 60        # characters of a medication's name in a refills_named message
 TICK = 30            # seconds between looks for doses due and notifications to send
-TRIES = 4            # sends of one notification in all
+TRIES = 4            # sends of one notification in all (a running-low one: a day, _again)
 BACKOFF = (60, 300, 1800)   # seconds after the first, second and third failure
 WINDOW = 15 * 60     # a dose whose time passed longer ago than this when first noticed isn't sent
+SENDING = 300        # seconds a notification being sent is left to the look that took it (longer than a send takes), then due again
 DOSE_LATE = 3600     # a dose's notification not sent by this long after it was made is dropped
+RESULTS_QUIET = 600  # (#1670, whats-new 4) seconds: a person's new-records notification for a profile isn't made again this soon
 KEEP = 7 * 86400     # rows of notify_sent kept after they're done
+REFILL_FROM = 9      # (refill 7) the local hour from which a supply running low is notified: no night pings
+REFILL_EVERY = 3600  # seconds: a profile's supplies counted at most this often, unless its records, its day or who wants them changed
+REFILL_LATE = 86400  # a running-low notification not sent by this long after it was made is dropped
+REFILL_KEEP = 62 * 86400   # done running-low rows kept this long (60 days before at most, med_supply.LEAD_MOST), so none is made twice
+_refills_seen = {}   # profile id -> (((records_rev, created), local day, people), when): the last count's mark
 TOKEN_MOST = 500
 TEST_EVERY = 10      # seconds between one person's test notifications
 
@@ -227,7 +248,7 @@ def confirm_url(db, before, after, request=None, s=None):
         return None
     return {"count": n, "title": "Change the notification server?", "action": "Change it",
             "message": f"Another server makes every person's topic new: {'the person' if n == 1 else f'the {n} people'} "
-                       "with one see its new address under Settings, Notifications, and subscribe to it again; nothing "
+                       "with one see its new address under Settings → You → Notifications, and subscribe to it again; nothing "
                        "more goes to the old ones."}
 
 
@@ -286,22 +307,29 @@ def topic_url(t):
 
 # ---------------------------------------------------------------- the only words, and the only request
 
-def message(kind, name=None):
-    """What a notification says: one of TEXTS, with the profile's name and nothing else."""
+def message(kind, name=None, med=None):
+    """What a notification says: one of TEXTS, with the profile's name and nothing else; for refills_named alone (a
+    person who ticked Say which medication) the medication's name too, cleaned and cut (none left: refills' words)."""
     if kind not in TEXTS:
         raise ValueError(f"no notification of kind {kind!r}")
+    if med is not None and kind != "refills_named":
+        raise ValueError("only Say which medication's words name a medication")
     name = " ".join(str(name or "").split())[:NAME_MOST] or "a profile"
+    if kind == "refills_named":
+        from . import supply
+        med = supply.clean_name(med)[:MED_MOST].strip()
+        return TEXTS[kind].format(med=med, name=name) if med else TEXTS["refills"].format(name=name)
     return TEXTS[kind].format(name=name)
 
 
-def request(db, kind, name=None, claim=False):
+def request(db, kind, name=None, claim=False, med=None):
     """(body, headers) of the POST to a topic: message() and the headers ntfy reads, no more."""
     headers = {"Title": TITLE, "Content-Type": "text/plain; charset=utf-8"}
     if (click := config.public_address()):
         headers["Click"] = click
     if (t := token(db, claim)):
         headers["Authorization"] = "Bearer " + t
-    return message(kind, name).encode("utf-8"), headers
+    return message(kind, name, med).encode("utf-8"), headers
 
 
 def _local_only(p, u):
@@ -323,14 +351,14 @@ def _local_only(p, u):
     return ips[0]
 
 
-def send(db, kind, uid, name=None, p=None):
+def send(db, kind, uid, name=None, p=None, med=None):
     """Send one notification to this person's topic now. Raises SendError."""
     u = url()
     if not u:
         raise SendError("No notification server is set.")
     t = topic(db, uid)
     p = p or permit(db)
-    body, headers = request(db, kind, name, claim=True)
+    body, headers = request(db, kind, name, claim=True, med=med)
     full = topic_url(t)
     path = urllib.parse.urlsplit(full).path
     try:
@@ -400,24 +428,30 @@ def drop_without_access(db):
 
 
 def choices(db, uid):
-    """The profiles this person can see, each with the kinds they turned on: [{"id", "name", "results", "doses"}]."""
+    """The profiles this person can see, each with the kinds and options they turned on:
+    [{"id", "name", "results", "doses", "refills", "refills_named"}]."""
     on = {}
     for r in db.execute("SELECT profile_id, kind FROM notify_optins WHERE user_id=?", (uid,)):
         on.setdefault(r["profile_id"], set()).add(r["kind"])
-    return [{"id": r["id"], "name": r["name"], **{k: k in on.get(r["id"], ()) for k in KINDS}}
+    return [{"id": r["id"], "name": r["name"], **{k: k in on.get(r["id"], ()) for k in (*KINDS, *OPTIONS)}}
             for r in db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
                                    WHERE m.user_id=? ORDER BY p.name COLLATE NOCASE, p.id""", (uid,))]
 
 
 def choose(db, uid, pid, kind, on):
-    """Turn a kind on or off for a profile (the person's topic made, the first time); True when that changed something."""
-    if kind not in KINDS:
+    """Turn a kind, or an option of one (OPTIONS), on or off for a profile (the person's topic made, the first time); an
+    option only while its kind is on (ValueError), and off with it. True when that changed something."""
+    if kind not in KINDS and kind not in OPTIONS:
         raise ValueError(kind)
     if on:
+        if kind in OPTIONS and not wants(db, uid, pid, OPTIONS[kind]):
+            raise ValueError(f"{kind} needs {OPTIONS[kind]}")
         topic(db, uid)
         return db.execute("INSERT OR IGNORE INTO notify_optins(user_id, profile_id, kind, created) VALUES(?, ?, ?, ?)",
                           (uid, pid, kind, dbm.now())).rowcount > 0
-    return db.execute("DELETE FROM notify_optins WHERE user_id=? AND profile_id=? AND kind=?", (uid, pid, kind)).rowcount > 0
+    with_it = [kind, *(o for o, k in OPTIONS.items() if k == kind)]
+    return db.execute(f"DELETE FROM notify_optins WHERE user_id=? AND profile_id=? AND kind IN ({','.join('?' * len(with_it))})",
+                      (uid, pid, *with_it)).rowcount > 0
 
 
 # ---------------------------------------------------------------- making them
@@ -427,22 +461,53 @@ def _make(db, key, uid, pid, kind):
                       (key, uid, pid, kind, dbm.now(), dbm.now())).rowcount > 0
 
 
-def new_results(db, pid, import_id):
-    """A connected source's pull saved import_id, with new records: a notification for each person who wants them
-    (inside the pull's transaction: a pull rolled back makes none), and the thread woken once it's saved."""
+def _again(db, key, now, today):
+    """(#1667) Queue a running-low notification that never went through again, its medication still running low: one that
+    failed (the notification server down) once a day, from the day after (made before today, the moment the profile's
+    day began); one dropped before it went (Running low turned off and on again, the server's address cleared and set) at
+    once. One queued or sent is left as it is: sent is for good. Returns whether it was."""
+    return db.execute("""UPDATE notify_sent SET state='queued', tries=0, next_at=?, created=?
+                         WHERE key=? AND (state='dropped' OR (state='failed' AND created<?))""",
+                      (int(now), int(now), key, today)).rowcount > 0
+
+
+def new_results(db, pid, import_id, besides=()):
+    """Import import_id brought new records into pid: a notification for each person who wants them, less those in
+    besides (who brought it, imported()) and anyone with one of pid's made in the last RESULTS_QUIET, still to send or
+    sent (an upload in three files, or a pull and a typed result, is one: #1670). Inside the import's transaction (one
+    rolled back makes none), and the thread woken once it's saved."""
     if not configured():
         return
-    made = [_make(db, f"results:{int(import_id)}:{uid}", uid, pid, "results") for uid in wanting(db, pid, "results")]
+    since = dbm.now() - RESULTS_QUIET
+    made = [_make(db, f"results:{int(import_id)}:{uid}", uid, pid, "results") for uid in wanting(db, pid, "results")
+            if uid not in besides and not _recent(db, uid, pid, since)]
     if any(made):
         dbm.after_commit(db, wake)
 
 
-def _zone(db, r, pid):
+def _recent(db, uid, pid, since):
+    """Whether this person has a new-records notification of pid made after since, queued or sent (a failed or dropped one
+    holds nothing back)."""
+    return db.execute("""SELECT 1 FROM notify_sent WHERE user_id=? AND profile_id=? AND kind='results'
+                         AND state IN ('queued', 'sent') AND created>?""", (uid, pid, since)).fetchone() is not None
+
+
+def imported(db, pid, import_id):
+    """(#1670, whats-new 4) An import was just saved into pid: call it in that import's transaction, once its job (if it
+    has one) has its import_id. Its new-records notification goes to everyone who wants it but whoever brought it, by
+    What's new's own rule (whats_new.brought): none for the setup build's rebuild or an import of nothing."""
+    from . import whats_new
+    by = whats_new.brought(db, pid, import_id)
+    if by is not None:
+        new_results(db, pid, import_id, besides=by)
+
+
+def _zone(db, r, pid, kind="doses"):
     from . import med_reminders
     z = med_reminders._zone(r.get("tz"))
     if z is not None:
         return z
-    first = db.execute(_WANTED.format(what="o.user_id") + " ORDER BY o.created LIMIT 1", (pid, "doses")).fetchone()
+    first = db.execute(_WANTED.format(what="o.user_id") + " ORDER BY o.created LIMIT 1", (pid, kind)).fetchone()
     if first:
         return med_reminders._zone(settings.effective(db, None, first[0])["dates.timeZone"][0])
     return None
@@ -455,10 +520,107 @@ def _at(day, hm, zone):
     return (local.replace(tzinfo=zone) if zone is not None else local).timestamp()
 
 
-def due_doses(db, now=None):
-    """Make the notifications of the doses due now: for each person who wants them, a time that passed less than
-    WINDOW ago and after they turned them on. Returns how many were made."""
+def _dose_times(db, pid, since, until):
+    """[(line, day, "HH:MM", its moment)] of the profile's lines that remind, whose time is from since to until."""
+    from . import med_log, med_reminders
+    out = []
+    for r in med_reminders.listing(db, pid):
+        if not r["on"] or r["paused"] or r["asneeded"] or not r["times"] or not r["from"]:
+            continue
+        zone = _zone(db, r, pid)
+        today = (datetime.fromtimestamp(until, zone) if zone is not None else datetime.fromtimestamp(until)).date()
+        for day in (today - timedelta(days=1), today):
+            for hm in sorted({at for at, _ in med_log.scheduled([r], day)}):
+                at = _at(day, hm, zone)
+                if since <= at <= until:
+                    out.append((r, day, hm, at))
+    return out
+
+
+DOSE_AHEAD = 5 * 60   # a dose is logged once it has happened: one timed longer than this after it was logged says another day's
+DOSE_TWICE = 15 * 60  # the phone's dose this near a typed one, or the moment that was logged, may be the same one
+
+
+def _nearest(x, times, late):
+    """The one of times (moments) that a dose taken at x, logged for none by name, is surely for, or None: within
+    med_log.WINDOW of it and nearer than any other, a time still to come only when it's within SOON, whatever else is
+    near, never for one said to be late. (Today, med_log.match, lists one taken earlier as the time to come's when none
+    has come: likely, not sure.)"""
+    from . import med_log
+    near = sorted((abs(t - x), t) for t in set(times) if abs(t - x) <= med_log.WINDOW * 60 and not (late and t > x))
+    if not near or len(near) > 1 and near[0][0] == near[1][0]:
+        return None
+    gap, t = near[0]
+    return None if t > x and gap > med_log.SOON * 60 else t
+
+
+def _logged_for(typed, sent, times, at, zone):
+    """Whether the dose at the moment at is surely logged already: as many typed for it, or sent by the phone, as are
+    scheduled then. In doubt it isn't: the reminder goes out. times: the medication's scheduled doses of the days
+    around [(moment, "HH:MM", day, zone, the zone's name)]; typed: its doses logged; sent: the phone's; zone: the
+    clock of a dose that says none. All are compared as moments, whatever clock each was written by. One logged As
+    needed is for none of them, and the phone's may be the same one."""
+    from . import med_log, med_reminders
+    moments, known, mine = [t[0] for t in times], [], 0
+    for d in typed:
+        z = med_reminders._zone(d.get("tz")) or zone
+        try:
+            x = _at(date.fromisoformat(d["t"][:10]), d["t"][11:16], z)
+        except (ValueError, OverflowError, OSError):
+            continue
+        said, found = [t for t in (d.get("at"), d.get("changed")) if t is not None], None   # when it was logged, and last put right
+        if not d.get("asneeded") and (not said or x <= max(said) + DOSE_AHEAD):
+            if d.get("slot"):   # logged for a time of the schedule: that time, on that line's day; from another clock, where
+                # the evening's before may be on the next day there, one at most WINDOW ahead (none said to be late)
+                named = [t for t in times if t[1] == d["slot"] and t[2] == datetime.fromtimestamp(x, t[3]).date()
+                         and not (t[3] is not z and t[0] > x + (0 if d["status"] == "late" else med_log.WINDOW * 60))]
+                named = [t for t in named if t[4] == d.get("tz")] or named
+                found = named[0][0] if len({t[0] for t in named}) == 1 else None
+            else:
+                found = _nearest(x, moments, d["status"] == "late")
+        known.append((found, [x, *said]))
+        mine += found == at
+    theirs = 0
+    for d in sent:
+        x = _at(date.fromisoformat(d["t"][:10]), d["t"][11:16], zone)
+        if _nearest(x, moments, False) == at and not any(
+                found != at and any(abs(x - t) <= DOSE_TWICE for t in when) for found, when in known):
+            theirs += 1
+    return max(mine, theirs) >= moments.count(at)
+
+
+def _open_doses(db, pid, due):
+    """Those of due (_dose_times') still to say: of a medication still in the records, not ended by the day they say it
+    stopped, nor after Stopped taking was pressed on it (#1161: nor on a day between the times it was taken; #1412: nor before it starts), and not
+    surely logged already (_logged_for), typed or by the phone: another carer would give it again."""
     from . import med_log, med_reminders, medications
+    if not due:
+        return []
+    meds, lines, typed, out = med_reminders.current(db, pid), med_reminders.listing(db, pid), med_log.listing(db, pid), []
+    of = med_log.phone_med(meds.values())
+    for r, day, hm, at in due:
+        m, zone = meds.get(r["med"]), _zone(db, r, pid)
+        if not m or m.get("held") or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))}:
+            continue
+        pressed = med_reminders.stopped_at(m)
+        if pressed is not None and at > pressed:   # Stopped taking pressed earlier that day
+            continue
+        times, near = [], {(day + timedelta(days=n)).isoformat() for n in range(-2, 3)}
+        for x in lines:
+            if x["med"] == r["med"]:
+                z = _zone(db, x, pid)
+                times += [(_at(d, t, z), t, d, z, x["tz"]) for d in (day + timedelta(days=n) for n in range(-2, 3))
+                          for t, _ in med_log.scheduled([x], d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
+        if not _logged_for([d for d in typed if d["med"] == r["med"]],
+                           [d for d in med_log.sent(db, pid, zone) if d["t"][:10] in near and of(d["name"], d["t"][:10]) == r["med"]
+                            and med_log.told(m, d["name"])], times, at, zone):
+            out.append((r, day, hm, at))
+    return out
+
+
+def due_doses(db, now=None):
+    """Make the notifications of the doses due now, and not logged: for each person who wants them, a time that passed
+    less than WINDOW ago and after they turned them on. Returns how many were made."""
     if not configured():
         return 0
     now, made = now or time.time(), 0
@@ -466,30 +628,34 @@ def due_doses(db, now=None):
         people = {r[0]: r[1] for r in db.execute(_WANTED.format(what="o.user_id, o.created"), (pid, "doses"))}
         if not people:
             continue
-        since = min(people.values())
-        due = []   # (line, day, "HH:MM") whose time has come: the records read only when there's one
-        for r in med_reminders.listing(db, pid):
-            if not r["on"] or r["paused"] or r["asneeded"] or not r["times"] or not r["from"]:
-                continue
-            zone = _zone(db, r, pid)
-            today = (datetime.fromtimestamp(now, zone) if zone is not None else datetime.fromtimestamp(now)).date()
-            for day in (today - timedelta(days=1), today):
-                for hm in sorted({at for at, _ in med_log.scheduled([r], day)}):
-                    at = _at(day, hm, zone)
-                    if max(since, now - WINDOW) <= at <= now:
-                        due.append((r, day, hm, at))
-        if not due:
+        key = lambda at, uid: f"doses:{pid}:{int(at)}:{uid}"   # noqa: E731
+        # those someone is still to be told of, so the records are read only when there's one
+        try:
+            due = _open_doses(db, pid, [
+                x for x in _dose_times(db, pid, max(min(people.values()), now - WINDOW), now)
+                if any(x[3] >= created and not db.execute("SELECT 1 FROM notify_sent WHERE key=?", (key(x[3], uid),)).fetchone()
+                       for uid, created in people.items())])
+        except Exception as e:   # weakened: its type alone; the other profiles, and the sends, go on (as due_refills)
+            log.error("the doses due for a profile: %s", type(e).__name__)
             continue
-        meds = med_reminders.current(db, pid)
-        for r, day, hm, at in due:   # of a medication still in the records, and not ended by the day they say it stopped
-            m = meds.get(r["med"])   # (#1161: nor on a day between the times it was taken; #1412: nor before it starts)
-            if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"))}:
-                continue
+        for r, day, hm, at in due:
             for uid, created in people.items():
-                if at >= created and not _made_before(db, pid, day, hm, uid, at) \
-                        and _make(db, f"doses:{pid}:{int(at)}:{uid}", uid, pid, "doses"):
+                if at >= created and not _made_before(db, pid, day, hm, uid, at) and _make(db, key(at, uid), uid, pid, "doses"):
                     made += 1
     return made
+
+
+def _still_due(db, r):
+    """Whether a dose's notification is still to be sent: one of the doses at its moment not logged since it was made (a
+    retry goes minutes after), nor its line changed. One made before 0.3.4, keyed by its clock time, is sent as it was."""
+    key = r["key"].split(":")
+    if len(key) != 4 or not key[2].isdigit():
+        return True
+    try:
+        return bool(_open_doses(db, r["profile_id"], _dose_times(db, r["profile_id"], int(key[2]), int(key[2]))))
+    except Exception as e:   # weakened: its type alone; it goes, and the rows after it go too
+        log.error("a dose's notification: %s", type(e).__name__)
+        return True
 
 
 def _made_before(db, pid, day, hm, uid, at):
@@ -500,41 +666,111 @@ def _made_before(db, pid, day, hm, uid, at):
     return db.execute("SELECT 1 FROM notify_sent WHERE key=? AND created>=?", (old, int(at))).fetchone() is not None
 
 
+def _refill_tag(db, key):
+    """(refill 7) What a running-low key holds for a medication: 16 hex of a keyed hash of its key (the calendar's UID
+    secret), never its name."""
+    from . import calendar
+    return hmac.new(calendar._uid_secret(db), str(key).encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
+def due_refills(db, now=None):
+    """(#1667, refill 7) Make the running-low notifications due: for each profile someone turned Running low on for,
+    from REFILL_FROM in its zone (the first such person's, else the server's), each current medication with Remind me
+    on whose reminder's day is today (supply.remind_due: from its days before the end to the end), once per end day for
+    each person who wants them and can see it; one that didn't go through is queued again (_again). Counted at most
+    every REFILL_EVERY a profile unless its records, its day or its people changed. Returns how many were made or
+    queued again."""
+    from . import supply
+    if not configured():
+        return 0
+    now, made = now or time.time(), 0
+    for (pid,) in db.execute("SELECT DISTINCT profile_id FROM notify_optins WHERE kind='refills'").fetchall():
+        people = wanting(db, pid, "refills")
+        if not people:
+            continue
+        zone = _zone(db, {}, pid, "refills")
+        local = datetime.fromtimestamp(now, zone) if zone is not None else datetime.fromtimestamp(now)
+        if local.hour < REFILL_FROM:
+            continue
+        rev = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+        mark = (tuple(rev) if rev else None, local.date().isoformat(), tuple(people))
+        seen = _refills_seen.get(pid)
+        if seen and seen[0] == mark and now - seen[1] < REFILL_EVERY:
+            continue
+        _refills_seen[pid] = (mark, now)
+        try:
+            due = supply.remind_due(db, pid, local.date())
+        except Exception as e:   # weakened: its type alone; the other profiles, and the sends, go on
+            log.error("running low for a profile: %s", type(e).__name__)
+            continue
+        for e in due:
+            tag = _refill_tag(db, e["key"])
+            for uid in people:
+                key = f"refills:{pid}:{tag}:{e['end']}:{uid}"
+                made += _make(db, key, uid, pid, "refills") or _again(db, key, now, _at(local.date(), "00:00", zone))
+    return made
+
+
+def _refill_med(db, r):
+    """(refill 7, Say which medication) The name, as the page shows it, of the current medication a running-low row is
+    for (found by its key's tag), or None (renamed, stopped: the generic words)."""
+    from . import med_reminders
+    tag = r["key"].split(":")[2]
+    return next((m.get("name") for k, m in med_reminders.current(db, r["profile_id"]).items()
+                 if m.get("current") and _refill_tag(db, k) == tag), None)
+
+
 # ---------------------------------------------------------------- sending them
 
 def _still_wanted(db, r, now):
     if r["profile_id"] is None or not wants(db, r["user_id"], r["profile_id"], r["kind"]):
         return False
-    return not (r["kind"] == "doses" and now - r["created"] > DOSE_LATE)
+    return not ((r["kind"] == "doses" and (now - r["created"] > DOSE_LATE or not _still_due(db, r)))
+                or (r["kind"] == "refills" and now - r["created"] > REFILL_LATE))
 
 
 def run_queued(db, now=None):
-    """Send what's due; returns how many went through."""
+    """Send what's due; returns how many went through. Each is taken first (its next try moved SENDING on), so two looks
+    at once send it once, and one sent stays sent whatever another look makes of it after (#1667)."""
     now = now or dbm.now()
     if not configured():
-        db.execute("UPDATE notify_sent SET state='dropped' WHERE state='queued'")
+        if db.execute("UPDATE notify_sent SET state='dropped' WHERE state='queued'").rowcount:
+            _refills_seen.clear()   # (#1667) counted again as soon as there's a server, not an hour after the last count
         return 0
     p, sent = permit(db, actor=activity.NOTIFICATIONS), 0
     for r in db.execute("SELECT * FROM notify_sent WHERE state='queued' AND next_at<=? ORDER BY id LIMIT 50", (now,)).fetchall():
+        if db.execute("UPDATE notify_sent SET next_at=? WHERE id=? AND state='queued' AND next_at=?",
+                      (max(now, dbm.now()) + SENDING, r["id"], r["next_at"])).rowcount != 1:
+            continue   # another look has it
         if not _still_wanted(db, r, now):
-            db.execute("UPDATE notify_sent SET state='dropped' WHERE id=?", (r["id"],))
+            db.execute("UPDATE notify_sent SET state='dropped' WHERE id=? AND state='queued'", (r["id"],))
+            if r["kind"] == "refills":
+                _refills_seen.pop(r["profile_id"], None)   # (#1667) wanted again: counted at the next look
             continue
         name = (db.execute("SELECT name FROM profiles WHERE id=?", (r["profile_id"],)).fetchone() or {"name": ""})["name"]
+        kind, med = r["kind"], None
+        if kind == "refills" and wants(db, r["user_id"], r["profile_id"], "refills_named"):
+            try:
+                kind, med = "refills_named", _refill_med(db, r)
+            except Exception as e:   # weakened: its type alone; it goes with the generic words, and the rows after it go too (#1670)
+                log.error("a running-low notification's medication: %s", type(e).__name__)
         try:
-            send(db, r["kind"], r["user_id"], name, p)
+            send(db, kind, r["user_id"], name, p, med=med)
         except SendError as e:
             tries = r["tries"] + 1
             if tries >= TRIES:
-                db.execute("UPDATE notify_sent SET state='failed', tries=? WHERE id=?", (tries, r["id"]))
+                db.execute("UPDATE notify_sent SET state='failed', tries=? WHERE id=? AND state='queued'", (tries, r["id"]))
                 activity.log(db, "notify.fail", None, None, {"kind": r["kind"], "tries": tries, "why": str(e)},
                              actor=activity.NOTIFICATIONS)
             else:
-                db.execute("UPDATE notify_sent SET tries=?, next_at=? WHERE id=?", (tries, now + BACKOFF[tries - 1], r["id"]))
+                db.execute("UPDATE notify_sent SET tries=?, next_at=? WHERE id=? AND state='queued'",
+                           (tries, now + BACKOFF[tries - 1], r["id"]))
             log.warning("a notification (%s) didn't go through, try %d of %d (why: Install activity)", r["kind"], tries, TRIES)
             continue
         db.execute("UPDATE notify_sent SET state='sent', tries=tries+1, sent=? WHERE id=?", (now, r["id"]))
         sent += 1
-    db.execute("DELETE FROM notify_sent WHERE state<>'queued' AND created<?", (now - KEEP,))
+    db.execute("DELETE FROM notify_sent WHERE state<>'queued' AND created<? AND (kind<>'refills' OR created<?)",
+               (now - KEEP, now - REFILL_KEEP))
     return sent
 
 
@@ -561,10 +797,12 @@ def stop(timeout=5):
     _thread = None
 
 
+@updater.pauses("notifications")   # (F7, #1598) none while an update's freeze is on: a dose due meanwhile may be missed
 def tick():
     db = dbm.connect()
     try:
         due_doses(db)
+        due_refills(db)
         run_queued(db)
     finally:
         db.close()

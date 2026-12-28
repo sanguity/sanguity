@@ -3,7 +3,7 @@
 
 - Nothing on it by itself: a card never saved is empty whatever the records hold; the records only suggest (allergies
   with their reactions, "No known allergies" only when a record says so, the blood type from a lab result and the one
-  typed, the contacts, the current medications with their dose from Sanguity's own list, the active problems, the
+  typed, the contacts, the current medications with their dose from Sanguity's own list, the current conditions, the
   care team from the visits, insurance plans, key documents on file, the birth date and the latest weight), and a
   suggestion on the card (added from it, or in its words) isn't offered again.
 - The "changed since" note: a suggestion there wasn't when the card was saved is new, counted, and the card unchanged.
@@ -18,11 +18,14 @@
   line stays whole at a fold or a page's end (#1174).
 - Stored sealed per profile, in the export's settings; owners and editors change it, viewers make its files, strangers
   can't, and each file made or save is logged without what's on it.
+- Sections of one's own (#1697): custom-1 to custom-5, a heading of 1 to 40 characters cleaned as any text, anything
+  else dropped; an older card unchanged; in the QR code after every built-in section, cut first on the wallet card and
+  the lock-screen image.
 Fictional data only.
 
   python3 tests/test_emergency.py
 """
-import datetime, io, json, os, re, subprocess, sys, tempfile, unittest, zipfile, zlib
+import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, time, unittest, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-emergency-test-")
@@ -37,7 +40,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, profiles as prof, records  # noqa: E402
+from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, problems, profiles as prof, records, summary  # noqa: E402
 import test_qr   # noqa: E402  (its reader: the QR code read back)
 import logging   # noqa: E402
 
@@ -52,6 +55,7 @@ def day(n):
 
 
 ALLERGY = {"type": "Allergy", "status": "Active", "src": "Maple Street Clinic"}
+COND = {"type": "Diagnosis"}
 DATA = {
     "built": day(0), "source": "fictional", "costs": [], "upcoming": [],
     "events": [
@@ -79,6 +83,8 @@ DATA = {
              {"name": "Rh Type", "loinc": "10331-7", "unit": "", "panel": "Blood bank", "n": 0, "pts": [],
               "txt": [["2021-03-02T08:00:00", "Negative"]]}],
 }
+# (#1697) a section of one's own (no parentheses: the PDF tests read drawn text)
+OWN = {"heading": "Pets at home", "lines": [{"text": "Two cats, indoors only"}, {"text": "A neighbour has a key"}]}
 
 
 class Rules(unittest.TestCase):
@@ -95,6 +101,22 @@ class Rules(unittest.TestCase):
             with self.assertRaises(person.PersonError, msg=says) as e:
                 person.check_contacts(bad)
             self.assertIn(says, str(e.exception))
+
+    def test_blood_types_that_disagree_or_are_dated_ahead(self):
+        """Results of different blood types: the latest, and the others said. One dated ahead of today (a year typed wrong), of a
+        blood type or a weight, isn't the latest while one up to today is."""
+        lab = lambda *txt: {"labs": [{"name": "ABO/Rh", "loinc": "882-1", "txt": list(txt)}]}   # noqa: E731
+        got = emergency.blood_from_labs(lab(["2019-01-01", "A POS"], ["2020-01-01", "A Rh(D) positive"], ["2022-05-05", "O POS"]))
+        self.assertEqual((got["said"], got["others"]), ("O positive", [("A positive", "2020-01-01")]))
+        self.assertEqual(emergency.blood_line({}, got), "O positive (from a lab result of May 5, 2022; a result of Jan 1, 2020 says A positive)")
+        self.assertEqual(emergency.blood_line({}, emergency.blood_from_labs(DATA)), "O negative (from a lab result of Mar 2, 2021)")
+        split = {"labs": [*DATA["labs"], {"name": "Rh Type", "loinc": "10331-7", "txt": [["2020-01-01", "Positive"]]}]}
+        self.assertEqual(emergency.blood_from_labs(split)["others"], [("Rh positive", "2020-01-01")])
+        ahead = lab(["2019-01-01", "A POS"], ["2062-01-01", "O POS"])
+        self.assertEqual([emergency.blood_from_labs(ahead, "2026-11-29")[k] for k in ("said", "others")], ["A positive", [("O positive", "2062-01-01")]])
+        self.assertEqual(emergency.blood_from_labs(lab(["2062-01-01", "O POS"]), "2026-11-29")["date"], "2062-01-01", "the only one: said with its date")
+        w = {"clinicWeights": [["2026-01-01", 150.0], ["2062-01-01", 90.0]]}
+        self.assertEqual((emergency._weight(w, "2026-11-29")[1], emergency._weight({"clinicWeights": w["clinicWeights"][1:]}, "2026-11-29")[1]), ("2026-01-01", "2062-01-01"))
 
     def test_blood_from_labs(self):
         got = emergency.blood_from_labs(DATA)
@@ -132,15 +154,6 @@ class Rules(unittest.TestCase):
         got = emergency.blood_from_labs({"labs": [{"name": "ABO group", "loinc": "883-9", "txt": [["2026-03-04", "B"]]},
                                                   {"name": "Rh type", "loinc": "10331-7", "txt": [["2026-03-04", "POS, then NEG"]]}]})
         self.assertEqual((got["type"], got["said"]), (None, "B, Rh POS, then NEG (as reported)"), "Rh both ways: not guessed")
-
-    def test_allergies(self):
-        allergies, nka = emergency._allergies(DATA)
-        self.assertEqual([(a["name"], a["reactions"], a["severity"]) for a in allergies], [("Penicillin", ["Hives", "Wheezing"], "Severe")],
-                         "one per substance, its reactions together; a resolved one left out")
-        self.assertEqual(nka, "")
-        none = {"problems": [{**ALLERGY, "name": "Allergy: No known allergies", "substance": "No known allergies", "code": "716186003"}]}
-        self.assertEqual(emergency._allergies(none), ([], "No known allergies"), "a record that says so, in its words")
-        self.assertEqual(emergency._allergies({"problems": [{**ALLERGY, "name": "Allergy: NKDA", "substance": "NKDA"}]}), ([], "NKDA"))
 
     def test_card_checked(self):
         c = ecard.check({"name": "  Robin  Q. Example ", "order": ["medications", "alerts", "nope", "medications"],
@@ -270,11 +283,32 @@ class Rules(unittest.TestCase):
             for n in range(14)]} for i in ecard.IDS}})
         v = emergency.view(card, "Robin")
         want = {("letter", "page"): "f99b94ed9ab5a258bdbc707bc55dda1c0d1786bb038134e546215a9da3123955",
-                ("letter", "wallet"): "eebbf496691967643b0206bf2f52a4276454800121b4480d2f2dcaf75c7c81d3",
+                ("letter", "wallet"): "f82e39089e40f6855c3890f0c0f29f6c9b085a9d1812f7447b4e5b6445d5d0f4",   # (owner OK 2026-12-24)
                 ("a4", "page"): "46d3f84a71c4f758da8f79c2a9b48e815cec7e1806d6cac73dcf17256df6a576",
-                ("a4", "wallet"): "6d8c0bbd44519e698058611bf4409b2e253081bbc04389a5783c29c5401a0ab7"}
+                ("a4", "wallet"): "ab12000835b1ca143868f8f988272efbb4d8026c492fe6e3d6d421e053267731"}   # (owner OK 2026-12-24)
         for (paper, form), h in want.items():
             self.assertEqual(hashlib.sha256(emergency.render_pdf(v, paper, form)).hexdigest(), h, (paper, form))
+
+    def test_a_crowded_wallet_card_keeps_the_allergies(self):
+        """More than the wallet card holds in its smallest type: care team, documents and insurance give way first, then the
+        longest of the rest, allergies and alerts last, each saying how many more. A line no longer than "and 1 more" stays."""
+        def drawn(qr=None, **secs):
+            v = emergency.view(ecard.check({"sections": {i: {"lines": x} for i, x in secs.items()}, "qr": {"on": bool(qr)}}), "Robin")
+            return [r[5] for r in self._drawn(emergency.render_pdf(v, "letter", "wallet", qr))]
+        many = lambda word, n: [f"{word} {k}, some words more" for k in range(n)]   # noqa: E731
+        shown = lambda texts, word: len([t for t in texts if t.startswith(word + " ")])   # noqa: E731
+        rest = {"blood": ["O positive"], "contacts": ["Sam Example 555 0100", "Kim Example 555 0101"]}
+        texts = drawn(allergies=many("Allergy", 25), medications=many("Medication", 24), conditions=many("Condition", 18), careteam=many("Doctor", 10),
+                      insurance=many("Plan", 3), documents=many("Document", 4), **rest)
+        self.assertEqual([shown(texts, w) for w in ("Allergy", "O", "Sam", "Kim", "Doctor", "Plan", "Document")], [25, 1, 1, 1, 1, 1, 1])
+        left = 24 - shown(texts, "Medication"), 18 - shown(texts, "Condition"), 9, 2, 3
+        self.assertEqual([t for t in texts if t.startswith("and ")], [f"and {n} more: see the full-page card" for n in left])
+        # more allergies than it holds beside a QR code: said how many, and the blood type isn't given up for nothing
+        texts = drawn(["1" * 21] * 21, alerts=many("Alert", 14), allergies=many("Allergy", 40), medications=many("Medication", 10), **rest)
+        n = shown(texts, "Allergy")
+        self.assertTrue(25 < n < 40, n)
+        self.assertIn(f"and {40 - n} more: see the full-page card", texts)
+        self.assertIn("O positive", texts)
 
     def test_headings_and_lines_kept_together_at_a_fold(self):   # #1174
         """Cards whose sections land at each place by a wallet card's folds and a full page's end (every count of lines
@@ -490,6 +524,462 @@ def ec_canvas(view, width=900, height=1400):
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
+
+
+class OwnSections(unittest.TestCase):
+    """(#1697) Sections of one's own: custom-1 to custom-5, each with a heading the person types."""
+
+    def test_sections_of_ones_own_checked(self):
+        c = ecard.check({"order": ["custom-2", "alerts", "medications", "custom-1", "custom-6", "custom-0", "Custom-4", "custom-1"],
+                         "sections": {"custom-1": {"heading": "  Pets   at home ", "lines": [{"text": " Two cats, indoors only ", "from": "ab12"}, {"text": ""}, "A neighbour has a key"]},
+                                      "custom-2": {"heading": "Religious wishes", "print": False, "lock": 1},
+                                      "custom-3": {"heading": " ‮ ", "lines": ["dropped with its section"]},
+                                      "custom-4": {"heading": "Hearing‮ aid\x07 in left ear\ud800", "lines": ["Speak to my right side"]},
+                                      "custom-6": {"heading": "Sixth"}, "custom-0": {"heading": "Zeroth"}, "Custom-5": {"heading": "Case"},
+                                      "custom-01": {"heading": "Padded"}, "allergies": {"heading": "Not a built-in's", "lines": ["Latex"]}}})
+        self.assertEqual(c["order"], ["alerts", "custom-2", "medications", "custom-1"] + [i for i in ecard.IDS if i not in ("alerts", "medications")] + ["custom-4"])
+        self.assertEqual(set(c["sections"]), set(ecard.IDS) | {"custom-1", "custom-2", "custom-4"})
+        self.assertEqual(c["sections"]["custom-1"], {"heading": "Pets at home", "print": True, "lock": False,
+                         "lines": [{"text": "Two cats, indoors only", "from": ""}, {"text": "A neighbour has a key", "from": ""}]})
+        self.assertEqual(c["sections"]["custom-2"], {"heading": "Religious wishes", "print": False, "lock": True, "lines": []})
+        self.assertEqual(c["sections"]["custom-4"]["heading"], "Hearing aid in left ear")
+        self.assertNotIn("heading", c["sections"]["allergies"])
+        self.assertEqual(ecard.check(c), c, "checked again: the same")
+        self.assertEqual((ecard.heading(c, "custom-1"), ecard.heading(c, "allergies")), ("Pets at home", "Allergies"))
+
+    def test_a_heading_is_1_to_40_characters_of_text(self):
+        self.assertEqual(ecard.check({"sections": {"custom-1": {"heading": "x" * 40}}})["sections"]["custom-1"]["heading"], "x" * 40)
+        for own, says in [({"heading": "x" * 41}, "The card's section heading is at most 40 characters."),
+                          ({"heading": 3}, "The card's section heading must be text."),
+                          ({**OWN, "lines": ["x"] * 41}, "Pets at home: at most 40 lines."),
+                          ({**OWN, "lines": "x"}, "Pets at home: its lines must be a list."),
+                          ({**OWN, "lines": ["y" * 301]}, "The card's line under Pets at home is at most 300 characters.")]:
+            with self.assertRaises(ValueError, msg=says) as err:
+                ecard.check({"sections": {"custom-1": own}})
+            self.assertEqual(str(err.exception), says)
+        self.assertNotIn("custom-1", ecard.check({"sections": {"custom-1": {"heading": "", "lines": ["x"]}}})["sections"],
+                         "no heading: dropped with its lines")
+
+    def test_a_card_saved_before_is_as_it_was(self):
+        old = {"name": "Robin Q. Example", "order": ["medications", "alerts"], "sections": {"alerts": {"lines": ["DNR (fictional)"]}}, "qr": {"on": True}}
+        self.assertEqual((set(ecard.empty()["sections"]), ecard.empty()["order"]), (set(ecard.IDS), list(ecard.IDS)))
+        self.assertEqual((ecard.version(ecard.empty()), ecard.version(old)), ("8532d2350e581ccf10fb", "5f0786d5faf82fb73317"),
+                         "dev's versions (1083ff0b): a card saved before is the version it was")
+
+    def test_view_says_a_section_of_ones_own_as_any(self):
+        card = ecard.check({"order": ["alerts", "custom-1"], "sections": {"alerts": {"lines": ["DNR"]}, "custom-1": OWN,
+                            "custom-2": {"heading": "Nothing under it"}, "custom-3": {**OWN, "heading": "On neither", "print": False},
+                            "custom-4": {**OWN, "heading": "Lock screen too", "lock": True}}})
+        v = emergency.view(card, "Robin")
+        self.assertEqual(v["parts"][1], {"id": "custom-1", "heading": "Pets at home", "lines": ["Two cats, indoors only", "A neighbour has a key"],
+                                         "print": True, "lock": False, "nouns": ["line", "lines"]})
+        self.assertEqual([p["id"] for p in v["parts"]], ["alerts", "custom-1", "custom-4"], "none under it, or on neither file: left out")
+        self.assertEqual([p["id"] for p in emergency.lock_parts(v)], ["alerts", "custom-4"])
+
+    def test_qr_code_leaves_sections_of_ones_own_out_first(self):
+        card = ecard.empty()
+        card["sections"]["alerts"]["lines"] = [{"text": "Irradiated blood products only", "from": ""}]
+        card["sections"]["devices"]["lines"] = [{"text": f"Fictional device {i} " + "x" * 40, "from": ""} for i in range(8)]
+        card["sections"]["medications"]["lines"] = [{"text": f"Fictional medication {i}: 10 mg daily " + "y" * 30, "from": ""} for i in range(12)]
+        card["sections"]["allergies"]["lines"] = [{"text": "Penicillin (hives), severe", "from": ""}]
+        card["sections"]["custom-1"] = {"heading": "Pets at home", "lines": [f"Own line {i} " + "z" * 52 for i in range(2)]}
+        card["order"] = ["alerts", "custom-1", "devices", "medications", "allergies"] + [i for i in ecard.IDS if i not in ("alerts", "devices", "medications", "allergies")]
+        card["qr"]["on"], card["saved"] = True, "2026-11-28"
+        v = emergency.view(ecard.check(card), "Robin (fictional)")
+        text, left = v["qr"]["text"], v["qr"]["left"]
+        self.assertLessEqual(len(text.encode()), emergency.QR_MOST)
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in left][0], ("custom-1", 2, 2), "right after the alerts, yet left out first")
+        self.assertEqual([x["id"] for x in left], ["custom-1", "devices", "medications"], "in the card's order")
+        self.assertNotIn("PETS AT HOME", text)
+        self.assertIn("- Penicillin (hives), severe", text)
+        self.assertEqual(emergency._qr_note(v), f"Not in the QR code (too long for one): Pets at home, devices and implants, {left[2]['left']} of 12 current medications.")
+        short = ecard.check({"order": ["alerts", "custom-1", "allergies"], "qr": {"on": True},
+                             "sections": {"alerts": {"lines": ["DNR"]}, "custom-1": OWN, "allergies": {"lines": ["Latex"]}}})
+        self.assertIn("CRITICAL ALERTS\n- DNR\nPETS AT HOME\n- Two cats, indoors only\n- A neighbour has a key\nALLERGIES",
+                      emergency.view(short, "Robin")["qr"]["text"], "when it fits: in the card's order")
+        self.assertEqual(emergency._left_said({"id": "custom-1", "heading": "Pets at home", "left": 2, "of": 5}), "2 of 5 lines of Pets at home")
+        self.assertEqual(emergency._left_said({"id": "devices", "heading": "Devices and implants", "left": 8, "of": 8}), "devices and implants")
+
+    def test_pdf_lines_cover_a_headings_characters(self):
+        v = emergency.view(ecard.check({"sections": {"custom-1": {"heading": "Łódź contacts", "lines": ["Ana: 555 0100"]},
+                                                     "custom-2": {"heading": "Žiga lock only", "print": False, "lock": True, "lines": ["x"]}}}), "Robin")
+        self.assertIn({"part": "Section heading", "text": "ŁÓDŹ CONTACTS", "prints": pdfdoc.plain("ŁÓDŹ CONTACTS")}, v["pdfLines"],
+                      "a heading of one's own, as it prints (in capitals)")
+        self.assertIn("Ł", [x["char"] for x in v["pdfChanged"]])
+        self.assertFalse([x for x in v["pdfLines"] if "ŽIGA" in x["text"]], "not printed: not said")
+        self.assertEqual(emergency.view(ecard.check({"sections": {"custom-1": OWN}}), "Robin")["pdfLines"], [])
+
+    def test_pdfs_print_a_section_of_ones_own(self):
+        v = emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": {
+            "alerts": {"lines": ["DNR"]}, "custom-1": OWN, "custom-2": {**OWN, "heading": "Lock screen alone", "print": False, "lock": True},
+            "custom-3": {"heading": "W" * 40, "lines": ["Wide heading"]}}}), "Robin")
+        for paper in ("letter", "a4"):
+            for form in ("page", "wallet"):
+                with self.subTest(paper=paper, form=form):
+                    drawn = Rules._drawn(emergency.render_pdf(v, paper, form))
+                    texts = [r[5] for r in drawn]
+                    for t in ("PETS AT HOME", "Two cats, indoors only", "A neighbour has a key"):
+                        self.assertIn(t, texts)
+                    self.assertLess(texts.index("CRITICAL ALERTS"), texts.index("PETS AT HOME"), "in the card's order")
+                    self.assertNotIn("LOCK SCREEN ALONE", texts, "on the lock screen alone: not printed")
+                    wide = [r for r in drawn if r[4] and r[5].startswith("W")]
+                    self.assertEqual("".join(r[5] for r in wide), "W" * 40, "a long heading wrapped, every letter kept")
+                    room = emergency.WALLET_W - 12 if form == "wallet" else emergency.PAPER[paper][0] - 2 * emergency.MARGIN
+                    for r in wide:
+                        self.assertLessEqual(pdfdoc.width(r[5], r[3], True), room, (r[5], r[3]))
+
+    def test_the_wallet_card_cuts_sections_of_ones_own_first(self):   # Owner question 1 (b)
+        """Two sections of one's own right after the alerts and a longer list of medications: too much for the wallet card
+        even in its smallest type. Cutting the longest first (as before #1697) cut the medications; one's own give way
+        first now, every medication kept."""
+        long = lambda n, w: [f"{w} {k}, a line long enough to wrap onto a second row" for k in range(n)]   # noqa: E731
+        card = ecard.check({"order": ["alerts", "custom-1", "custom-2", "medications"], "sections": {
+            "alerts": {"lines": ["DNR"]}, "custom-1": {"heading": "Pets at home", "lines": long(16, "Pet note")},
+            "custom-2": {"heading": "Religious wishes", "lines": long(16, "Wish")}, "medications": {"lines": long(32, "Fictional medication")}}})
+        drawn = Rules._drawn(emergency.render_pdf(emergency.view(card, "Robin"), "letter", "wallet"))
+        under, head = {}, None
+        for r in drawn:
+            if r[1] in (emergency.MARGIN + 4, emergency.MARGIN + 12):   # (the column)
+                if r[4] and r[5] in ("CRITICAL ALERTS", "PETS AT HOME", "RELIGIOUS WISHES", "CURRENT MEDICATIONS"):
+                    head = r[5]
+                elif head:
+                    under.setdefault(head, []).append(r[5])
+        self.assertFalse([t for t in under.get("CURRENT MEDICATIONS", []) if t.startswith("and ")], under.get("CURRENT MEDICATIONS"))
+        self.assertEqual(len([t for t in under["CURRENT MEDICATIONS"] if t.startswith("Fictional medication ")]), 32, "every medication kept")
+        for h in ("PETS AT HOME", "RELIGIOUS WISHES"):
+            self.assertTrue([t for t in under[h] if t.startswith("and ")], (h, under[h]))
+        # (review M4) past their floor: one's own at none (heading and "and 4 more" each), then the others as before
+        # #1697, the longest first, in the smallest type
+        card = ecard.check({"order": ["alerts", "custom-1", "custom-2", "medications", "conditions"], "sections": {
+            "alerts": {"lines": ["DNR"]}, "custom-1": {"heading": "Pets at home", "lines": long(4, "Pet note")},
+            "custom-2": {"heading": "Religious wishes", "lines": long(4, "Wish")}, "medications": {"lines": long(40, "Fictional medication")},
+            "conditions": {"lines": long(30, "Fictional condition")}}})
+        drawn = Rules._drawn(emergency.render_pdf(emergency.view(card, "Robin"), "letter", "wallet"))
+        texts = [r[5] for r in drawn]
+        for h in ("PETS AT HOME", "RELIGIOUS WISHES"):
+            self.assertEqual(texts[texts.index(h) + 1], "and 4 more: see the full-page card", h)
+        self.assertEqual([len([t for t in texts if t.startswith(f"Fictional {w} ")]) for w in ("medication", "condition")], [28, 28],
+                         "then the longest first: 40 and 30 lines, 28 of each shown")
+        self.assertIn("and 12 more: see the full-page card", texts)
+        self.assertEqual(sorted({r[3] for r in drawn if r[5].startswith("Fictional ")}), [5.5])
+
+    def test_the_wallet_card_cuts_ones_own_before_its_type_gets_smaller(self):   # Owner question 1 (b), review I1
+        """35 medications fit the Letter wallet card in its largest type (8 pt); a 2-line "Pets at home" after them made
+        the whole card, medications too, print at 7.5 pt to keep its 2 lines. At each size one's own give way first: the
+        medications stay at 8 pt, and Pets at home says "and 2 more". (With 36, even none of its lines fits at 8 pt, its
+        heading and "and 2 more" two rows still: then, and only then, the type gets smaller.)"""
+        def drawn(pets):
+            secs = {"alerts": {"lines": ["DNR"]}, "allergies": {"lines": ["Penicillin, hives", "Latex"]},
+                    "contacts": {"lines": ["Sam Example, spouse: 555 0100"]},
+                    "medications": {"lines": [f"Fictional medication {k}, 10 mg daily" for k in range(35)]}}
+            order = ["alerts", "allergies", "contacts", "medications"]
+            if pets:
+                secs["custom-1"], order = {"heading": "Pets at home", "lines": ["Two cats, indoors only", "Neighbour with a key"]}, order + ["custom-1"]
+            return Rules._drawn(emergency.render_pdf(emergency.view(ecard.check({"order": order, "sections": secs}), "Robin"), "letter", "wallet"))
+        meds = lambda d: [r for r in d if r[5].startswith("Fictional medication ")]   # noqa: E731
+        self.assertEqual(sorted({r[3] for r in meds(drawn(False))}), [8.0], "without it: the largest type")
+        d = drawn(True)
+        self.assertEqual((sorted({r[3] for r in meds(d)}), len(meds(d))), ([8.0], 35), "every medication, in the type it has without Pets at home")
+        texts = [r[5] for r in d]
+        self.assertEqual(texts[texts.index("PETS AT HOME") + 1:texts.index("PETS AT HOME") + 2], ["and 2 more: see the full-page card"],
+                         "Pets at home gives way, to none")
+
+    def test_a_card_at_the_editors_limits_with_five_of_ones_own_makes_its_pdfs_in_seconds(self):
+        import time
+        sections = {i: {"print": True, "lines": [{"text": f"{n:02d} " + ("W" * 296 if n % 2 else ("word " * 58).strip() + " " + "m" * 5)}
+                                                  for n in range(ecard.MOST_LINES)]} for i in ecard.IDS + ecard.CUSTOM}
+        sections["alerts"]["lines"] = [{"text": "Q" * ecard.MOST_TEXT} for _ in range(ecard.MOST_LINES)]
+        for i in ecard.CUSTOM:
+            sections[i]["heading"] = "W" * ecard.MOST_HEADING
+        v = emergency.view(ecard.check({"name": "N" * ecard.MOST_NAME, "sections": sections}), "Robin")
+        self.assertEqual([p["id"] for p in v["parts"]][-ecard.MOST_CUSTOM:], list(ecard.CUSTOM))
+        for form in ("wallet", "page"):
+            t = time.time()
+            pdf = emergency.render_pdf(v, "letter", form)
+            took = time.time() - t
+            self.assertTrue(pdf.startswith(b"%PDF"))
+            self.assertLess(took, 2, f"{form}: {took:.1f} s")
+
+    def test_lock_screen_image_has_one_only_when_ticked_and_cuts_it_first(self):   # Owner question 1 (b)
+        sections = {"alerts": {"lines": ["DNR"]}, "allergies": {"lines": ["Penicillin, hives"]}, "blood": {"lines": ["O negative"]},
+                    "contacts": {"lines": ["Sam Example: 555 0100", "Alex Example: 555 0101"]},
+                    "medications": {"lock": True, "lines": [f"Fictional medication {k} 5 mg" for k in range(5)]},
+                    "custom-1": {"heading": "Pets at home", "lock": True, "lines": [f"Pet note {k}, short" for k in range(6)]}}
+        card = ecard.check({"order": ["alerts", "custom-1"], "sections": sections, "qr": {"on": False}})
+        got = ec_canvas(emergency.view(card, "Robin (fictional)"))   # (cut by the others first, as before #1697: "and 4 more medications")
+        self.assertIn("and 5 more lines", got["lines"], "its own noun, and cut first: down to its first line")
+        for k in range(5):
+            self.assertIn(f"Fictional medication {k} 5 mg", got["lines"], "every medication kept")
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in got["cut"]], [("custom-1", 5, 6)])
+        # (review M4) a sixth medication: one's own at its first line isn't room enough, then the medications are cut
+        sections["medications"]["lines"].append("Fictional medication 5 5 mg")
+        got = ec_canvas(emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": sections}), "Robin (fictional)"))
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in got["cut"]], [("custom-1", 5, 6), ("medications", 2, 6)])
+        sections["custom-1"]["lock"] = False
+        got = ec_canvas(emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": sections}), "Robin (fictional)"))
+        self.assertFalse([t for t in got["lines"] if t.startswith("Pet note") or t == "PETS AT HOME"], "not ticked: not on the image")
+
+    def test_lock_screen_image_cuts_ones_own_before_its_type_gets_smaller(self):   # Owner question 1 (b), review I1
+        """An 8-line "Pets at home" on the lock screen beside the alerts, an allergy and a contact made the type smaller
+        and smaller (to 36.57 px from 53 on 900x1400) to keep its lines. At each size it gives way first, to its first
+        line ("and 7 more lines": two rows, as a section of two lines is), so the type is the size a 2-line one has."""
+        def canvas(n):
+            secs = {"alerts": {"lines": ["DNR"]}, "allergies": {"lines": ["Penicillin, hives"]}, "contacts": {"lines": ["Sam Example: 555 0100"]},
+                    "custom-1": {"heading": "Pets at home", "lock": True, "lines": [f"Pet note {k}, short" for k in range(n)]}}
+            return ec_canvas(emergency.view(ecard.check({"sections": secs}), "Robin (fictional)"))
+        two, eight = canvas(2), canvas(8)
+        self.assertEqual(two["cut"], [], "two lines fit whole")
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in eight["cut"]], [("custom-1", 7, 8)])
+        self.assertIn("and 7 more lines", eight["lines"])
+        self.assertEqual(eight["size"], two["size"], "the type no smaller than with two lines")
+        for t in ("DNR", "Penicillin, hives", "Sam Example: 555 0100"):
+            self.assertIn(t, eight["lines"])
+
+    def test_the_pages_limits_and_words_match_the_servers(self):
+        from pagejs import page_js
+        got = page_js("[EC_OWN_MOST, EC_HEAD_MOST, EC_OWN, ecLeftSaid({id: 'custom-1', heading: 'Pets at home', left: 2, of: 5}), "
+                      "ecLeftSaid({id: 'custom-2', heading: 'Pets at home', left: 5, of: 5}), ecLeftSaid({id: 'devices', heading: 'Devices and implants', left: 3, of: 8})]",
+                      ["emergency.js"])
+        self.assertEqual(got, [ecard.MOST_CUSTOM, ecard.MOST_HEADING, list(ecard.CUSTOM), "2 of 5 lines of Pets at home", "Pets at home", "3 of 8 devices and implants"])
+
+
+class Problems(unittest.TestCase):
+    def test_allergies(self):
+        allergies, nka, nka_src = problems.allergies(DATA)
+        self.assertEqual([(a["name"], a["reactions"], a["severity"]) for a in allergies], [("Penicillin", ["Hives", "Wheezing"], "Severe")],
+                         "one per substance, its reactions together; a resolved one left out")
+        self.assertEqual((nka, nka_src), ("", ""))
+        none = {"problems": [{**ALLERGY, "name": "Allergy: No known allergies", "substance": "No known allergies", "code": "716186003"}]}
+        self.assertEqual(problems.allergies(none), ([], "No known allergies", "Maple Street Clinic"), "a record that says so, in its words, and who")
+        self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: NKDA", "substance": "NKDA"}]}), ([], "NKDA", "Maple Street Clinic"))
+
+    def test_allergies_newer_record_without_source_keeps_known_source(self):
+        rows, _, _ = problems.allergies({"problems": [
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2016-01-01", "src": "Clinic A"},
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2021-01-01", "src": ""}]})
+        self.assertEqual([(r["date"], r["src"]) for r in rows], [("2021-01-01", "Clinic A")], "a newer record with no source keeps the known one")
+
+    def test_allergies_criticality_and_newest_source(self):
+        rows, _, _ = problems.allergies({"problems": [
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2016-01-01", "src": "Clinic A"},
+            {**ALLERGY, "name": "Allergy: peanut", "substance": "peanut", "date": "2021-05-05", "src": "Clinic B", "criticality": "High"},
+            {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2019-01-01", "src": "Clinic C", "criticality": "Low"}]})
+        self.assertEqual([(r["name"], r["criticality"], r["src"], r["date"]) for r in rows], [("Peanut", "High", "Clinic B", "2021-05-05")],
+                         "merged; the first criticality given, as severity; the newest record's source")
+
+    def test_allergies_whose_records_disagree(self):
+        """The worst severity and criticality any record gives, with that record's source; the others said, each with its own."""
+        rec = lambda src, date, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "src": src, "date": date, **k}   # noqa: E731
+        a = rec("Clinic A", "2015-01-01", severity="Mild", criticality="Low", reactions=["Rash"])
+        b = rec("Hospital B", "2023-01-01", severity="severe", criticality="high", reactions=["Anaphylaxis"])
+        for rows in ([a, b], [b, a], [a, {**b, "date": "2010-01-01"}]):
+            ((r,), _, _) = problems.allergies({"problems": rows})
+            self.assertEqual((r["severity"].lower(), r["criticality"].lower(), r["src"]), ("severe", "high", "Hospital B"))
+            self.assertEqual(summary.allergy_level(r), "severe (Hospital B), Mild (Clinic A) · Criticality: high (Hospital B), Low (Clinic A)")
+            self.assertIn("severe (also recorded as mild)", emergency.allergy_line(r))
+        # the severity from one, the criticality from another: both sources; words that aren't a grade are kept, never above one
+        ((r,), _, _) = problems.allergies({"problems": [rec("Clinic A", "2015-01-01", severity="Moderate"), rec("Clinic B", "2016-01-01", severity="Unknown"),
+                                                        rec("Clinic C", "2017-01-01", criticality="Unable to assess"), rec("Clinic D", "2018-01-01", criticality="High")]})
+        self.assertEqual((r["severity"], r["criticality"], r["src"]), ("Moderate", "High", "Clinic A, Clinic D"))
+        self.assertEqual(summary.allergy_level(r), "Moderate (Clinic A), Unknown (Clinic B) · Criticality: High (Clinic D), Unable to assess (Clinic C)")
+        ((r,), _, _) = problems.allergies({"problems": [a, {**a, "src": "Clinic C", "date": "2020-01-01"}]})
+        self.assertEqual((summary.allergy_level(r), r["src"]), ("Mild · Criticality: Low", "Clinic C"), "records that agree: said once")
+
+    def test_severities_in_the_records_own_wordings(self):
+        """C-CDA's and SNOMED's names for a severity, and other words for one, are graded as the plain ones; a word that
+        can't be graded is said to be so, with its source, never put under a mild one as if it were less."""
+        rec = lambda src, date, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "reactions": [], "src": src, "date": date, **k}   # noqa: E731
+        one = lambda *rows: problems.allergies({"problems": list(rows)})[0][0]   # noqa: E731
+        mild = rec("Clinic A", "2024-01-01", severity="Mild")
+        for words, said in (("Life threatening severity", "life threatening"), ("Life-threatening", "life-threatening"), ("Fatal", "fatal"), ("Fatal reaction", "fatal"),
+                            ("Severe (severity modifier)", "severe"), ("Severe reaction", "severe"), ("High", "high"), ("Very severe", "very severe"),
+                            ("Moderate (severity modifier)", "moderate"), ("Medium", "medium"), ("Mild to moderate", "mild to moderate"), ("Moderate to severe", "moderate to severe")):
+            for b in (rec("Hospital B", "2010-01-01", severity=words), rec("Hospital B", "2025-01-01", severity=words)):
+                r = one(mild, b)
+                self.assertEqual((r["severity"], r["src"], emergency.allergy_line(r)), (words, "Hospital B", f"Penicillin, {said} (also recorded as mild)"))
+        for words, level in (("Life threatening severity", True), ("Severe (severity modifier)", True), ("High", True), ("Fatal", True), ("Moderate to severe", False),
+                             ("Mild (qualifier value)", False), ("Not severe", False), ("Non-severe", False), ("", False)):
+            self.assertEqual(problems.grave(words), level, words)
+        r = one(rec("Hospital B", "2025-01-01", severity="Mild (qualifier value)"), rec("Clinic A", "2010-01-01", severity="Severe"))
+        self.assertEqual((r["severity"], r["src"]), ("Severe", "Clinic A"), "the older one, being the worse")
+        r = one(rec("Clinic A", "2010-01-01", severity="Severe"), rec("Hospital B", "2020-01-01", severity="Severe (severity modifier)"))
+        self.assertNotIn("said", r, "one severity in two wordings: said once")
+        for words in ("Brisk", "Non-severe", "3"):
+            r = one(mild, rec("Hospital B", "2010-01-01", severity=words))
+            self.assertEqual(emergency.allergy_line(r), f"Penicillin, mild (also recorded as “{words.lower()}”, not ranked here)")
+            self.assertEqual((summary.allergy_level(r), r["src"]), (f"Mild (Clinic A), “{words}” (Hospital B, not ranked here)", "Clinic A, Hospital B"))
+        r = one(mild, rec("Hospital B", "2025-01-01", severity="Unknown"))
+        self.assertEqual((emergency.allergy_line(r), r["src"]), ("Penicillin, mild (also recorded as unknown)", "Clinic A"), "no information isn't a grade")
+        for words in ("High", "High criticality", "High risk", "CRITH"):
+            self.assertEqual(emergency.allergy_line(one(rec("Clinic A", "2020-01-01", criticality=words), rec("Clinic B", "2021-01-01", criticality="Low risk"))),
+                             f"Penicillin, criticality {'high risk' if 'risk' in words else 'high'} (also recorded as low risk)")
+
+    def test_an_allergy_active_in_one_record_and_resolved_in_another(self):
+        """The resolved record's severity and reactions are kept beside the active one's, and it's said; one that is
+        resolved everywhere, refuted or entered in error stays out."""
+        rec = lambda src, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "src": src, **k}   # noqa: E731
+        a = rec("Clinic A", date="2015-01-01", status="Active", severity="Mild", reactions=["Rash"])
+        b = rec("Hospital B", date="2023-01-01", status="Resolved", severity="Severe", reactions=["Anaphylaxis"])
+        for rows in ([a, b], [b, a]):
+            ((r,), _, _) = problems.allergies({"problems": rows})
+            self.assertEqual((r["severity"], r["reactions"], r["src"], r["date"]), ("Severe", ["Rash", "Anaphylaxis"], "Hospital B", "2015-01-01"))
+            self.assertEqual(emergency.allergy_line(r), "Penicillin (Rash, Anaphylaxis), severe (also recorded as mild), also recorded as resolved (Hospital B)")
+            self.assertEqual(summary.allergy_level(r), "Severe (Hospital B), Mild (Clinic A) · Also recorded as resolved (Hospital B)")
+        ((r,), _, _) = problems.allergies({"problems": [rec("Clinic A", reactions=[], severity=""), rec("", status="inactive", reactions=[], severity="")]})
+        self.assertEqual((emergency.allergy_line(r), summary.allergy_level(r)), ("Penicillin, also recorded as inactive", "Also recorded as inactive"))
+        for status in ("refuted", "entered-in-error", "Entered in error"):
+            ((r,), _, _) = problems.allergies({"problems": [a, {**b, "status": status}]})
+            self.assertEqual(emergency.allergy_line(r), "Penicillin (Rash), mild", status)
+        self.assertEqual(problems.allergies({"problems": [b, {**b, "src": "Clinic C"}]})[0], [])
+
+    def test_none_known_says_what_of(self):
+        """A record of no known food (drug, environmental) allergies says that, never "No known allergies"; every one kept; and
+        the Overview's count leaves them out."""
+        rows = [{**ALLERGY, "name": "Allergy: NKFA", "substance": "NKFA", "code": "429625007", "src": "Clinic A"},
+                {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "No known drug allergy", "src": "Clinic B"},
+                {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "no known drug allergy", "src": "Clinic B"}]
+        self.assertEqual(problems.allergies({"problems": rows}), ([], "No known food allergies (as recorded by Clinic A); No known drug allergy", "Clinic B"))
+        for code, words in (("716186003", "No known allergies"), ("409137002", "No known drug allergies"), ("428607008", "No known environmental allergies")):
+            self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: None", "substance": "None", "code": code}]})[1], words)
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            peanut = {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut"}
+            js = open(os.path.join(ROOT, "www", "js", "overview.js"), encoding="utf-8").read()
+            self.assertIn("allergies.length - allergies.filter(ovNoneKnown).length", js)
+            line = next(x for x in js.splitlines() if x.startswith("const ovNoneKnown = "))
+            self.assertEqual(page_js(f"{json.dumps([*rows, peanut])}.map(ovNoneKnown)", [], line.replace("const ", "var ", 1)), [True, True, True, False])
+
+    def test_none_known_one_line_for_each_kind(self):
+        """The general ones are one line with all their sources; no known food (drug, ...) allergies each its own, with its own."""
+        rec = lambda words, src, **k: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "src": src, **k}   # noqa: E731
+        said = lambda *rows: summary.allergy_none(dict(zip(("rows", "nka", "nka_src"), problems.allergies({"problems": list(rows)}))))   # noqa: E731
+        general = [rec("No Known Allergies", "Clinic A"), rec("NKA", "Clinic B"), rec("No known allergy", "Clinic C"), rec("No allergies", "Clinic A")]
+        self.assertEqual(said(*general), "No Known Allergies (as recorded by Clinic A, Clinic B, Clinic C)")
+        food, drug = rec("No known food allergies", "Clinic A"), rec("NKDA", "Clinic B")
+        self.assertEqual(said(food, drug, rec("No known drug allergies", "Clinic C")),
+                         "No known food allergies (as recorded by Clinic A); NKDA (as recorded by Clinic B, Clinic C)")
+        self.assertEqual(said({**food, "src": ""}, *general[:2]), "No known food allergies (as recorded); No Known Allergies (as recorded by Clinic A, Clinic B)")
+        self.assertEqual(said(rec("No known latex allergy", "Clinic A"), rec("No known allergies", "Clinic B")),
+                         "No known latex allergy (as recorded by Clinic A); No known allergies (as recorded by Clinic B)")
+        self.assertEqual(said(rec("No known food or drug allergies", "Clinic A"), food), "No known food or drug allergies (as recorded by Clinic A); No known food allergies (as recorded by Clinic A)")
+        self.assertEqual([w for w, _ in problems.none_known({"problems": [*general, food, drug]})], ["No Known Allergies", "No known food allergies", "NKDA"])
+
+    def test_none_known_but_one_is_never_left_out(self):
+        """"No known drug allergies except penicillin" names an allergy: said in its own words, in either order beside a record that
+        only says none is known, beside another allergy, and with none known's code."""
+        rec = lambda words, src, **k: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "src": src, **k}   # noqa: E731
+        names = lambda *rows: [a["name"] for a in problems.allergies({"problems": list(rows)})[0]]   # noqa: E731
+        plain, peanut = rec("No known drug allergies", "Clinic A"), rec("Peanut", "Clinic C")
+        for words in ("No known drug allergies except penicillin", "NKDA except sulfa", "No known allergies other than latex", "NKDA; reacts to latex", "No known drug allergies, but penicillin gave a rash",
+                      "NKDA (penicillin rash as a child)", "No allergies apart from penicillin", "No known drug or penicillin-free food allergies: see note",
+                      "NKDA, latex", "NKDA. Latex allergy", "No known drug, latex allergy", "No known allergies to drugs, latex", "No known drug allergies, food: peanut", "No known drug allergies [penicillin]",
+                      "No known drug allergies \u2014 penicillin", "No known drug allergies\nPenicillin", "No known drug allergies\u00a0/ penicillin"):
+            more = rec(words, "Clinic B")
+            with self.subTest(words):
+                got = " ".join(words.split())
+                self.assertEqual([[" ".join(x.split()) for x in xs] for xs in (names(plain, more), names(more, plain), names(more), names({**more, "code": "409137002"}))], [[got]] * 4)
+                self.assertEqual(len(names(plain, more, peanut)), 2)
+                self.assertEqual(problems.allergies({"problems": [plain, more]})[0][0]["src"], "Clinic B")
+        for words in ("No known drug allergies.", "NKDA", "nka", "NKA, NKDA", "NKDA/NKFA", "No known allergies (NKA)", "NKDA (No Known Drug Allergies)", "NKDA - No known drug allergies", "No known food or drug allergies",
+                      "No known food, drug, or environmental allergies", "No known latex allergy", "No known allergies to medications", "No known allergies to any food or drug", "No known allergies on file", "No Known Medication Allergies", "No known allergy (situation)", "No Known Allergies [NKA]", "No known drug allergies \u2014 NKDA",
+                      "No known allergies/intolerances", "No known allergies & intolerances", "No known allergies (confirmed)",
+                      "No known drug allergies or intolerances", "No allergies recorded", "No known allergy", "No known active allergies"):
+            with self.subTest(words):
+                self.assertEqual((names(rec(words, "Clinic B"), peanut), problems.allergies({"problems": [rec(words, "Clinic B")]})), (["Peanut"], ([], words, "Clinic B")))
+
+        # the code alone speaks only where the words don't; and a reaction is never dropped with the words beside it
+        for words in ("Penicillin", "Patient has no known drug allergies except penicillin", "Allergies: none except penicillin"):
+            self.assertEqual(names(plain, rec(words, "Clinic B", code="409137002")), [words])
+        for words in ("", "None", "None known", "Allergies", "Not on file"):
+            self.assertEqual(problems.allergies({"problems": [rec(words, "Clinic B", code="409137002")]}), ([], "No known drug allergies", "Clinic B"))
+        (a,), nka, _ = problems.allergies({"problems": [plain, rec("NKDA", "Clinic B", reactions=["Hives from penicillin"])]})
+        self.assertEqual((a["name"], a["reactions"], nka), ("NKDA", ["Hives from penicillin"], "No known drug allergies"))
+        self.assertEqual(names(rec("NKDA", "Clinic B", reactions=["None"])), [])
+        # a very long text, as a file may carry, is an allergy's and read at once (it took 13 seconds)
+        long, start = "-" * 60000 + "x", time.monotonic()
+        for p in (rec(long, "Clinic B"), rec("NKDA", "Clinic B", reactions=[long])):
+            self.assertEqual((len(problems.allergies({"problems": [p]})[0]), problems.has_allergy({"problems": [p]})), (1, True))
+        self.assertLess(time.monotonic() - start, 2)
+        self.assertTrue(problems.has_allergy({"problems": [rec("No known drug allergies except penicillin", "Clinic B", code="409137002")]}))
+        self.assertFalse(problems.has_allergy({"problems": [rec("No known food allergies", "Clinic B", code="429625007")]}))
+
+    def test_a_high_criticality_is_on_the_card(self):
+        line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", **x} for x in k["rows"]]})[0][0])   # noqa: E731
+        self.assertEqual(line(rows=[{"criticality": "High"}]), "Peanut, criticality high")
+        self.assertEqual(line(rows=[{"criticality": "High", "severity": "Mild"}]), "Peanut, mild, criticality high")
+        self.assertEqual(line(rows=[{"criticality": "High"}, {"criticality": "Low"}]), "Peanut, criticality high (also recorded as low)")
+        self.assertEqual([line(rows=[x]) for x in ({"criticality": "Low"}, {"criticality": "High", "severity": "Severe"})], ["Peanut", "Peanut, severe"])
+
+    def test_an_allergy_said_in_fuller_words_is_still_in_the_records(self):
+        """A card's line added from an allergy whose suggestion says more now (criticality, another record's severity)
+        isn't "Not in the records now" while the records have that allergy; the fuller words are still suggested."""
+        found = [{"key": "new", "section": "allergies", "text": "Penicillin (Hives), moderate, criticality high", "from": "records", "called": "Penicillin"},
+                 {"key": "ins", "section": "insurance", "text": "Example Plan", "from": "insurance"}]
+        def gone(text, section="allergies"):   # noqa: E306
+            card = emergency.ecard.check({"sections": {section: {"lines": [{"text": text, "from": "0" * 16}]}}})
+            card = {**card, "saved": "2026-11-01T00:00:00+00:00", "seen": ["0" * 16], "detailsFrom": {}}
+            out, left = emergency.offered(card, found)
+            self.assertEqual([(x["text"], x["new"], "called" in x) for x in out], [(f["text"], True, False) for f in found])
+            return left == ["0" * 16]
+        for text in ("Penicillin (Hives), moderate", "penicillin, severe", "Penicillin", "Penicillin: hives as a child"):
+            self.assertFalse(gone(text), text)
+        for text in ("Penicillin V (Hives)", "Penicillin-benzathine", "Penicillin / tazobactam", "Latex", "Hives with Penicillin"):
+            self.assertTrue(gone(text), text)
+        self.assertTrue(gone("Penicillin", "medications"), "another section's line isn't the allergy")
+
+    def test_conditions(self):
+        got = problems.conditions({"problems": [
+            {**COND, "name": "Hodgkin lymphoma", "status": "Active", "date": "2015-04-02", "src": "Clinic A"},
+            {**COND, "name": "hodgkin  lymphoma", "status": "In remission", "date": "2019-06-01", "src": "Clinic B"},
+            {**COND, "name": "Hypothyroidism", "status": None, "date": "2018", "src": "Clinic A"},
+            {**COND, "name": "Asthma", "status": "Recurrence", "src": "Clinic A"},
+            {**COND, "name": "Gout", "status": "Entered-in-error", "src": "Clinic A"},
+            {**COND, "name": "Lupus", "status": "REFUTED", "src": "Clinic A"},
+            {**ALLERGY, "name": "Allergy: Latex", "substance": "Latex"},
+            "not a row", {**COND, "name": "   ", "status": "Active"}]})
+        self.assertEqual([(c["name"], c["status"], c["since"], c["source"], c["active"]) for c in got], [
+            # (owner OK 2026-12-23: records that disagree show each status with its source, current where any says so)
+            ("Asthma", "Recurrence", "", "Clinic A", True),
+            ("Hodgkin lymphoma", "Active (Clinic A), In remission (Clinic B)", "2015-04-02", "Clinic A, Clinic B", True),
+            ("Hypothyroidism", "", "2018", "Clinic A", True)],
+            "merged by name; each status with its source where they differ; since the earliest; entered in error, refuted, allergies and junk out; current first")
+
+    def test_conditions_status_ties_and_dates(self):
+        got = problems.conditions({"problems": [
+            {**COND, "name": "Anemia", "status": "Resolved", "date": "2020-01-01", "src": "Clinic A"},
+            {**COND, "name": "Anemia", "status": " active ", "date": "2020-01-01", "src": "clinic a"},
+            {**COND, "name": "Migraine", "status": "Active", "src": "Clinic A"},
+            {**COND, "name": "Migraine", "status": "Resolved", "date": "2010", "src": "Clinic B"}]})
+        # (owner OK 2026-12-23: was Migraine not current, its dated record's status alone)
+        self.assertEqual([(c["name"], c["active"], c["source"]) for c in got], [("Anemia", True, "Clinic A"), ("Migraine", True, "Clinic A, Clinic B")],
+                         "current where any record says so, whatever its date; a source once, case aside")
+        self.assertEqual(problems.conditions(None), [])
+        self.assertEqual(problems.conditions({"problems": None}), [])
+
+    def test_conditions_whose_records_disagree_say_each_status_and_whose(self):   # (#1373) a date is when it began, not when it was recorded
+        def one(*rows):
+            c, = problems.conditions({"problems": [{**COND, "name": "Asthma", "src": "", **r} for r in rows]})
+            return c["status"], c["active"]
+        old, new = {"status": "Resolved", "date": "2021-05-01", "src": "Clinic B"}, {"status": "Active", "date": "2010-06-01", "src": "Clinic A"}
+        for rows in ((old, new), (new, old)):
+            self.assertEqual(one(*rows), ("Active (Clinic A), Resolved (Clinic B)", True), "current first, whichever came first or began later")
+        self.assertEqual(one({"status": "Active", "src": "Clinic A"}, {"status": "active", "src": "Clinic B"}), ("Active", True), "the same status is said once, as before")
+        self.assertEqual(one({"status": "Resolved"}, {"status": "Active", "src": "Clinic A"}), ("Active (Clinic A), Resolved", True), "no source given: none made up")
+        self.assertEqual(one({"status": "Resolved", "src": "Clinic A"}, {"status": "Inactive", "src": "Clinic B"}, {"status": "resolved", "src": "Clinic C"}),
+                         ("Resolved (Clinic A, Clinic C), Inactive (Clinic B)", False), "none says it's current")
+        self.assertEqual(one({"status": "", "src": "Clinic A"}, {"status": "Resolved", "src": "Clinic B"}), ("Resolved", False), "a record with no status says nothing of it")
+        self.assertEqual(one({"status": "", "src": "Clinic A"}, {"status": None}), ("", True))
+        self.assertEqual(one({"status": "Active", "src": "Clinic A"}, {"status": "Resolved", "src": "Clinic A"}), ("Active (Clinic A), Resolved (Clinic A)", True), "one source's two records")
+
+    def test_card_suggests_the_current_conditions(self):
+        data = {"problems": [{**COND, "name": "Hodgkin lymphoma", "status": "Relapse", "date": "2024-02-01"},
+                             {**COND, "name": "Hypothyroidism", "status": ""},
+                             {**COND, "name": "Asthma", "status": "Active", "date": "2010-06-01"},
+                             {**COND, "name": "Asthma", "status": "Resolved", "date": "2022-03-01"}]}
+        # (owner OK 2026-12-23: was without Asthma)
+        self.assertEqual(emergency.condition_lines(data), ["Asthma", "Hodgkin lymphoma", "Hypothyroidism"],
+                         "relapse and no status are current; asthma too, as one record says so")
+        self.assertEqual(emergency.condition_lines(DATA), ["Asthma"], "the card's fixture as before")
 
 
 class Api(unittest.TestCase):
@@ -793,6 +1283,56 @@ class Api(unittest.TestCase):
         self.pdf(qr=mods, qrText=now["view"]["qr"]["text"], was=now["version"])
         r = put("lee", self.get()["card"], was=now["version"])
         self.assertEqual(r.status_code, 200, "read again, saved")
+
+    def test_9z_sections_of_ones_own_saved_read_back_and_exported(self):   # #1697
+        from server import settings
+        card = self.get()["card"]
+        for i in ecard.IDS:   # (a short card: the earlier tests' long one would put them past the first page and the wallet's room)
+            card["sections"][i]["lines"] = []
+        card["sections"]["alerts"]["lines"] = [{"text": "Irradiated blood products only"}]
+        card["sections"]["custom-1"] = OWN
+        card["sections"]["custom-2"] = {"heading": "Religious wishes", "print": False, "lock": True, "lines": [{"text": "Ask for a chaplain"}]}
+        card["order"] = ["alerts", "custom-2"] + [i for i in card["order"] if i != "alerts"]   # (custom-1 left out of it)
+        self.assertEqual(self.c["kim"].put(self.url("/emergency"), json={"card": card}, headers=H).status_code, 403, "a viewer can't change it")
+        r = self.c["lee"].put(self.url("/emergency"), json={"card": card}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()
+        self.assertEqual(got["card"]["sections"]["custom-1"], {"heading": "Pets at home", "print": True, "lock": False,
+                         "lines": [{"text": "Two cats, indoors only", "from": ""}, {"text": "A neighbour has a key", "from": ""}]})
+        self.assertEqual(got["card"]["order"], card["order"] + ["custom-1"], "one missing from the order: at the end")
+        self.assertEqual(next(p for p in got["view"]["parts"] if p["id"] == "custom-1")["nouns"], ["line", "lines"])
+        self.assertEqual(self.get("kim")["card"], got["card"], "a viewer reads it")
+        pv = self.c["kim"].post(self.url("/emergency/preview"), json={"card": got["card"]}, headers=H)
+        self.assertEqual(pv.status_code, 200, pv.text)
+        self.assertIn("custom-1", [p["id"] for p in pv.json()["parts"]])
+        for form in ("page", "wallet"):
+            ops = zlib.decompress(re.search(rb"stream\n(.*?)\nendstream", self.pdf(form=form).content, re.S).group(1))
+            self.assertIn(b"(PETS AT HOME) Tj", ops, form)
+            self.assertIn(b"Two cats, indoors only", ops, form)
+            self.assertNotIn(b"Ask for a chaplain", ops, (form, "on the lock screen alone: not printed"))
+        img = self.c["kim"].post(self.url("/emergency/image"), json={}, headers=H)
+        self.assertEqual(img.status_code, 200, img.text)
+        ids = [p["id"] for p in emergency.lock_parts(img.json())]
+        self.assertIn("custom-2", ids)
+        self.assertNotIn("custom-1", ids)
+        db = dbm.connect()
+        row = db.execute("SELECT value, sealed FROM settings WHERE key='emergency.card' AND profile_id=?", (self.pid,)).fetchone()
+        db.close()
+        self.assertIsNone(row["value"], "sealed")
+        self.assertNotIn("Pets at home", row["sealed"])
+        exported = self.c["robin"].get(self.url("/export"))
+        self.assertEqual(exported.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(exported.content)) as z:
+            values = json.loads(z.read(next(n for n in z.namelist() if n.endswith("settings.json"))))
+        self.assertEqual(values["emergency"]["card"]["sections"]["custom-1"]["heading"], "Pets at home", "in the export")
+        self.assertEqual(settings.from_file(values)["emergency.card"], got["card"], "and loaded back as it was")
+        acts = self.c["robin"].get(self.url("/activity?action=emergency")).json()
+        acts = acts.get("entries", acts) if isinstance(acts, dict) else acts
+        self.assertIn({"saved": True}, [e["detail"] for e in acts], "(review M6) the save logged, so the line below reads entries")
+        self.assertFalse(any("Pets" in json.dumps(e) for e in acts), "never what's on it")
+        card["sections"]["custom-1"] = {**OWN, "heading": "x" * 41}
+        r = self.c["lee"].put(self.url("/emergency"), json={"card": card}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "The card's section heading is at most 40 characters."))
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

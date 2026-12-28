@@ -2,6 +2,7 @@
 
   GET  /api/lab-names                   lab-aliases.json's canonical test names, for the test field's suggestions
   GET  /api/lab-test-pages              "What is this test?" pages by LOINC code and lab name (lab_pages.py, #163)
+  GET  /api/explanations               what a lab, panel, unit or word means, in plain words (explanations.py, #1520)
   POST /api/profiles/{pid}/manual       {"rows": [...], "items": [...], "save": false}: read them, say what each became
                                         {"rows": [...], "items": [...], "save": true}: the same, then save them as one import
                                         "keep_duplicates": true also saves what the profile has already
@@ -19,7 +20,10 @@ lists each kind's fields and what it becomes. Both lists are optional (a body wi
 has), and one save may hold any mix of them. A document's file isn't in the body (the API's bodies stay under nginx's
 64 KB cap): the page sends it through the upload routes first (routes_uploads.py: nginx's upload route and its
 limits) and names the finished upload and the file in it ("upload", "file"). The file stays where the upload stored
-it, sealed, and is indexed as a document of the import.
+it, sealed, and is indexed as a document of the import. It's checked as a file added on the Documents page is
+(doc_add.check): a check (save false) reads only its size and type; a save opens it, and a picture saved without its
+metadata is written to a new upload of its own, the one sent losing that file, also when its record is left out as a
+duplicate. A file removed while it was being checked refuses the save (409): nothing is saved (_Files).
 
 The readback says, per row and per record: ok, its problems (records also "fields": {field: problem}, for the page to
 mark), notes, what it became (a record's "summary", and "summary_parts": that line split at its own dates, the dates
@@ -47,17 +51,18 @@ the profile has another for (#822: the phone's scale's, an export's, or one type
 history (routes_person.apply, in the same transaction, logged as that setting's change), not the import: undo leaves
 it; a save of heights alone makes no import (import_id None). One dated before the birth date is refused here.
 """
-import collections, os
-from datetime import date, timedelta
-from typing import Any, Dict, List
+import collections, hashlib, json, os
+from datetime import timedelta
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import (activity, db as dbm, importers as registry, jobs, labmap, manual_items, person, preview, profiles as prof,
-               records, routes_person, uploads, watch_store)
-from . import lab_pages   # "What is this test?" pages (#163)
+from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, oop, person, preview,
+               profiles as prof, records, routes_person, unitchoices, unitreview, uploads, watch_store)
+from . import clock, lab_pages   # "What is this test?" pages (#163)
+from . import explanations   # what records mean, in plain words (#1520)
 from .importers import common, csv_labs
 from .main import _client_ip, get_db, need, user
 
@@ -86,9 +91,16 @@ class Row(BaseModel):
     lab: str = Field("", max_length=120)
 
 
+class UnitPick(BaseModel):
+    choice: Literal["apart", "alias", "other", "together"]
+    target: Optional[str] = Field(None, max_length=labmap.NAME_MAX)
+    key: Optional[str] = Field(None, max_length=64)
+
+
 class Rows(BaseModel):
     rows: List[Row] = Field(default_factory=list, max_length=MAX_ROWS)
     items: List[Dict[str, Any]] = Field(default_factory=list, max_length=MAX_ITEMS)
+    units: Dict[str, UnitPick] = Field(default_factory=dict, max_length=MAX_ROWS)
     save: bool = False
     keep_duplicates: bool = False
 
@@ -103,6 +115,13 @@ def lab_names(s=Depends(user)):
 def lab_test_pages(s=Depends(user)):
     """"What is this test?" links (#163): the bundled pages, by code and name (no personal data: the app's own table)."""
     return lab_pages.index()
+
+
+@router.get("/api/explanations")
+def explanations_(s=Depends(user)):
+    """What a lab, a panel, a unit or a word on the page means, in plain words (#1520): the bundled text, the same for
+    everyone (no personal data: the app's own content). Never what a result means."""
+    return explanations.index()
 
 
 def _display(t):
@@ -127,7 +146,7 @@ def read(rows):
             problems.append(WHY.get(why[0], why[0]) + (f" ({c['date']})" if why[1] else ""))
             out.append((n, None, problems, notes))
             continue
-        if r["t"][:10] > (date.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead, as a
+        if r["t"][:10] > (clock.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead, as a
             problems.append(f"has a date after today ({c['date']})")       # home reading's (manual_items._home_when, #1356)
         ident = csv_labs._identity(r)
         if ident in seen:
@@ -167,33 +186,110 @@ def _describe(n, r, problems, notes, matched=None, dup=False, copy=None):
 
 # ---------------------------------------------------------------- the other kinds of record (manual_items.py)
 
-def _uploads(db, pid):
-    """(upload id, file name) -> (the sealed file a typed document names, None) or (None, why it can't be used)."""
-    stored = None
+GONE = "has a file that isn't uploaded any more: choose it again"
 
-    def find(upload_id, name):
-        nonlocal stored
-        if stored is None:
-            stored = {(u, rel): path for u, rel, path in uploads.stored_files(db, pid)}
-        path = stored.get((upload_id, name))
-        if path and os.path.isfile(path):
-            return os.path.realpath(path), None
-        r = db.execute("SELECT state FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
-        if r and r["state"] == "receiving":
-            return None, "has a file that's still being uploaded"
-        return None, "has a file that isn't uploaded any more: choose it again"
-    return find
+class _Files:
+    """The files one request's typed records name, checked as the Documents page checks one (doc_add.check). A check
+    (who None) reads each one's size and type. A save (who: the account saving) opens it, and where what's to be stored
+    differs from what was sent (a picture's metadata taken out) writes that to a new upload, receiving. Under the
+    save's write lock, gone() says which files were removed since they were checked, and keep() makes the copies the
+    save uses ready; close() discards the others."""
+
+    def __init__(self, db, pid, who=None):
+        self.db, self.pid, self.who = db, pid, who
+        self.stored, self.seen, self.made, self.kept = None, {}, [], set()
+        self.sources = {}   # the sealed file a record gets -> (the upload sent, its file there, that file's sealed path)
+        self.copies = {}   # new sealed file, of those -> its upload
+        self.documents = None   # the sealed files the profile's documents are stored in, read once (_held)
+        self.deadline = doc_add._monotonic() + doc_add.CHECK_SECONDS
+
+    def find(self, upload_id, name):
+        """((the sealed file a typed record names, its ext), None) or (None, why it can't be used)."""
+        if self.stored is None:
+            self.stored = {(u, rel): path for u, rel, path in uploads.stored_files(self.db, self.pid)}
+        if (upload_id, name) not in self.seen:
+            self.seen[upload_id, name] = self._check(upload_id, name)
+        return self.seen[upload_id, name]
+
+    def _check(self, upload_id, name):
+        gone = None, GONE
+        path = self.stored.get((upload_id, name))
+        if not path or not os.path.isfile(path):
+            r = self.db.execute("SELECT state FROM uploads WHERE id=? AND profile_id=?", (upload_id, self.pid)).fetchone()
+            if r and r["state"] == "receiving":
+                return None, "has a file that's still being uploaded"
+            return gone
+        path, sent = os.path.realpath(path), []
+
+        def read():
+            if self.who is None:
+                return next(crypto.iter_file(path), b"")[:1024]
+            sent.append(crypto.read_file(path))
+            return sent[0]
+        try:
+            size = crypto.plain_size(path)
+            if size is None:
+                return gone
+            got = doc_add.check(name, size, read, False, self.deadline, full=self.who is not None,
+                                heic=doc_add.HEIC_ATTACHED)
+        except doc_add.Refused as e:
+            return None, "has a file that was refused: " + str(e).rstrip(".")
+        except FileNotFoundError:   # saved from another tab just now
+            return gone
+        stored = path
+        if got.data is not None and got.data != sent[0]:
+            up, stored = doc_add.new_upload(self.db, self.pid, self.who, self.made, name, got.data)
+            self.copies[stored] = up
+        self.sources[stored] = upload_id, name, path
+        return (stored, got.ext), None
+
+    def gone(self, used):
+        """Of the sealed files the save's documents are stored in (used), those whose upload, the one holding it or the
+        one it was copied from, no longer is ready with the file sent: removed while it was being checked."""
+        def there(upload_id, name, path):
+            where = uploads.folder(self.pid, upload_id)
+            return any(e["p"] == name and os.path.realpath(os.path.join(where, e["f"])) == path
+                       for e in uploads.ready_entries(self.db, self.pid, upload_id))
+        return {f for f in used if f in self.sources and not there(*self.sources[f])}
+
+    def keep(self, used):
+        """In the save's transaction: the copies its documents are stored in (used: their sealed files) made ready, and
+        every file copied, its record kept or not, taken out of the upload sent, unless that holds it for something
+        else."""
+        keep = [up for copy, up in self.copies.items() if copy in used]
+        dbm.after_commit(self.db, lambda: self.kept.update(keep))
+        for up in keep:
+            uploads.ready_in(self.db, self.pid, up)
+        for copy in self.copies:
+            sent, name, path = self.sources[copy]
+            if not self._held(sent, path):
+                uploads.take_out(self.db, self.pid, sent, {name})
+
+    def _held(self, upload_id, path):
+        """Whether the upload's file at path stays: an import has read the upload, a loaded export put it back, or a
+        document is stored in that file."""
+        if self.db.execute("""SELECT 1 FROM jobs WHERE upload_id=? UNION ALL
+                              SELECT 1 FROM uploads WHERE id=? AND put_back != 0""", (upload_id, upload_id)).fetchone():
+            return True
+        if self.documents is None:
+            rows = self.db.execute("SELECT path FROM documents WHERE profile_id=? AND path IS NOT NULL", (self.pid,))
+            self.documents = {os.path.realpath(crypto.dec(d["path"])) for d in rows}
+        return path in self.documents
+
+    def close(self):
+        for up in self.made:
+            if up not in self.kept:
+                uploads.discard(self.db, self.pid, up)
 
 
-def read_items(db, pid, items):
-    """[record read (manual_items.read)] for the non-empty items, numbered from 1 as sent."""
+def read_items(db, pid, items, files):
+    """[record read (manual_items.read)] for the non-empty items, numbered from 1 as sent; files: a _Files."""
     cleaned = [(n, it, *manual_items.clean(it)) for n, it in enumerate(items, start=1)]
     cleaned = [c for c in cleaned if not manual_items.is_empty(c[2], c[3])]
     order, guessed = csv_labs.date_order([d for c in cleaned for d in manual_items.dates_of(c[3])])
-    find = _uploads(db, pid)
     out, seen = [], {}
     for n, it, *_ in cleaned:
-        rec = manual_items.read(n, it, order, guessed, find)
+        rec = manual_items.read(n, it, order, guessed, files.find)
         if rec["ok"] and rec.get("ident") is not None:
             if rec["ident"] in seen:
                 rec["problems"].append(f"repeats record {seen[rec['ident']]}")
@@ -287,19 +383,94 @@ def _heights(db, pid, recs):
     return dup
 
 
+def _have_labs(db, pid):
+    """The profile's charted lab series from the cached records page (no reassembly per keystroke)."""
+    got = records.page(db, pid)
+    return (json.loads(got[0]).get("labs") or []) if got else []
+
+
+def _row_series(got, raw_lab, results):
+    """{series index in raw_lab['labs']: [1-based typed row numbers]} for the valid lab rows."""
+    if not results:
+        return {}
+    series_names = csv_labs._series_names(results)
+    idx_by_name = {s["name"]: i for i, s in enumerate(raw_lab.get("labs") or []) if isinstance(s, dict)}
+    out = {}
+    for n, r, p, _ in got:
+        if not r or p:
+            continue
+        key = (*csv_labs._test(r), csv_labs._unit_key(r["unit"]))
+        sname = series_names.get(key) if r["x"] is not None else series_names.get(key, csv_labs._base_name(r))
+        if sname in idx_by_name:
+            out.setdefault(idx_by_name[sname], []).append(n)
+    return out
+
+
+def _rows_label(ns):
+    if len(ns) == 1:
+        return f"Row {ns[0]}"
+    if len(ns) == 2:
+        return f"Rows {ns[0]} and {ns[1]}"
+    return "Rows " + ", ".join(str(n) for n in ns[:-1]) + f" and {ns[-1]}"
+
+
+def _unit_missing_msg(e, ns):
+    verb = "needs" if len(ns) == 1 else "need"
+    if e.get("exact") and (e.get("same") == "profile" or e["kind"] == "chart"):
+        return f"{_rows_label(ns)} {verb} a unit choice: this profile charts {e['test']} in {e['to_unit']}."
+    if e.get("exact"):
+        return f"{_rows_label(ns)} {verb} a unit choice: {e['test']} is in {e['unit']} and {e['to_unit']}."
+    if e.get("kind") == "split":
+        return f"{_rows_label(ns)} {verb} a unit choice: {e['test']} is in {e['unit']} and {e['to_unit']}, and Sanguity can't convert between them."
+    return f"{_rows_label(ns)} {verb} a unit choice: Sanguity can't convert {e['unit']} to this test's {e['to_unit']}."
+
+
+def _unit_key(e):
+    """Deterministic identity for a unit question, independent of its positional u:<i> ref."""
+    raw = json.dumps([e["kind"], e["test"], common.unit_key(e["unit"]), common.unit_key(e["to_unit"])],
+                     ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _unit_plan(db, pid, lab):
+    if not lab.get("labs"):
+        return {"asked": [], "ids": []}
+    # (no lab names are asked about here; an answer remembered, kept as its own chart too, isn't asked for again)
+    lab_plan = {"auto": {}, "listed": [], "ids": labmap.remembered_refs(db, pid, MATCHED_AS, lab), "targets": []}
+    return unitreview.plan(db, pid, NAME, lab, lab_plan, have=_have_labs(db, pid), one_choice=True)[1]
+
+
 @router.post("/api/profiles/{pid}/manual")
 def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(get_db)):
     """Check typed results and records, and with save, store them. A refusal (400) says which and why, and saves
     nothing."""
     need(db, s, pid, "editor")
+    attached = _Files(db, pid, s["id"] if body.save else None)
+    try:
+        return _manual(pid, body, request, s, db, attached)
+    except uploads.UploadError as e:
+        raise HTTPException(e.status, str(e)) from None
+    finally:
+        attached.close()
+
+
+def _manual(pid, body, request, s, db, attached):
+    records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
+    if any(len(k) > 20 for k in body.units):
+        raise HTTPException(400, "Invalid unit choice reference.")
     got = read(body.rows)
     kept = labmap.as_reported(db, pid)   # (#1337) names typed as a choice remembered for them, never renamed by the list
     kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])]
     with common.as_reported(kept):
         matched = _matched(db, pid, got)
         results = [r for _, r, p, _ in got if r and not p]
-        lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, csv_labs.build(results, source=SOURCE, sub=SOURCE)) if results else ({}, {}, [])
-    recs = read_items(db, pid, body.items)
+        raw_lab = csv_labs.build(results, source=SOURCE, sub=SOURCE) if results else {}
+        lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, raw_lab) if results else ({}, {}, [])
+        row_series = _row_series(got, raw_lab, results)
+    unit_plan = _unit_plan(db, pid, lab)
+    unit_rows = {e["ref"]: sorted({n for i in e["of"] for n in row_series.get(i, ())}) for e in unit_plan["asked"]}
+    unit_keys = {e["ref"]: _unit_key(e) for e in unit_plan["asked"]}
+    recs = read_items(db, pid, body.items, attached)
     base = max([e["id"] for e in lab.get("events") or []], default=0)
     found_heights = _heights(db, pid, recs)   # #224, before building: one refused isn't built
     built, origin = manual_items.build([r for r in recs if r["ok"]], base_id=base)
@@ -316,10 +487,11 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     with common.as_reported(kept):
         shown = [_describe(*x, matched, dup_rows.get(x[0], False), copy_rows.get(x[0])) for x in got]
     items = [_item(r, found.get(r["n"])) for r in recs]
+    public_units = [{**unitreview.public(e), "rows": unit_rows[e["ref"]], "key": unit_keys[e["ref"]]} for e in unit_plan["asked"]]
     bad = [f"Row {n} {'; '.join(p)}." for n, _, p, _ in got if p]
     bad += [f"Record {r['n']} ({(r.get('label') or 'record').lower()}) {'; '.join(r['problems'])}." for r in recs if r["problems"]]
     n_dups = sum(1 for d in dup_rows.values() if d) + sum(1 for d in found.values() if d == "all")
-    answer = {"rows": shown, "items": items, "problems": bad, "duplicates": n_dups}
+    answer = {"rows": shown, "items": items, "units": public_units, "problems": bad, "duplicates": n_dups}
     if not body.save:
         return answer
     if not got and not recs:
@@ -327,7 +499,28 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     if bad:
         msg = " ".join(bad[:5]) + (f" And {len(bad) - 5} more." if len(bad) > 5 else "") + " Nothing was saved."
         return JSONResponse({"detail": msg, **answer}, status_code=400)
-    new = data if body.keep_duplicates else preview.trim(data, dups)
+    active_rows = {e["ref"]: [n for n in unit_rows[e["ref"]] if body.keep_duplicates or not dup_rows.get(n)]
+                   for e in unit_plan["asked"]}
+    active_asked = [e for e in unit_plan["asked"] if active_rows[e["ref"]]]
+    # Reject stale positional u:<i> refs when the caller provides the question's identity key.
+    for ref, pick in body.units.items():
+        if pick.key is not None and unit_keys.get(ref) != pick.key:
+            return JSONResponse({"detail": "Some unit choices changed while you were editing. Nothing was saved: "
+                                           "check them again, then save.", **answer}, status_code=409)
+    sent_units = {k: v.model_dump(exclude_none=True, exclude={"key"}) for k, v in body.units.items()}
+    try:
+        checked_units = unitreview.check_sent(active_asked, sent_units)
+    except unitreview.NotOffered as e:
+        return JSONResponse({"detail": str(e), **answer}, status_code=400)
+    missing_units = [_unit_missing_msg(e, active_rows[e["ref"]]) for e in active_asked if e["ref"] not in checked_units]
+    if missing_units:
+        msg = " ".join(missing_units[:5]) + (f" And {len(missing_units) - 5} more." if len(missing_units) > 5 else "") + " Nothing was saved."
+        return JSONResponse({"detail": msg, **answer}, status_code=400)
+    active_plan = {"asked": active_asked, "ids": unit_plan["ids"]}
+    picks = unitreview.choices(active_plan, checked_units)
+    # _duplicates matched by event/series keys, which labmap.apply never modifies; rename applies cleanly before trim.
+    renamed = labmap.apply(data, picks["rename"]) if picks["rename"] else data
+    new = renamed if body.keep_duplicates else preview.trim(renamed, dups)
     watch = _without_watch_dups(built["watch"], origin["watch"], found, body.keep_duplicates)
     heights = [h for n, h in origin["heights"] if body.keep_duplicates or n not in found]   # #224
     if not preview.adds_anything(new) and not watch and not heights:
@@ -343,6 +536,17 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     counts["typed"] = dict(sorted(collections.Counter(kinds).items()))
     files, iid = built["files"], None
     with dbm.transaction(db):
+        # the files the documents are stored in, still there now that no upload can be removed; asked before anything
+        # is written, so the answer can be returned from here
+        used = set()
+        if preview.adds_anything(new) or watch:
+            used = {files.get(d.get("url")) for d in new["details"].values() if d.get("type") == "file"}
+        if removed := attached.gone(used):
+            for r, item in zip(recs, items):
+                if removed & set(((r["parts"] or {}).get("files") or {}).values()):
+                    item.update(ok=False, problems=[GONE], fields={"upload": GONE})
+            why = " ".join(f"Record {i['n']} ({i['label'].lower()}) {GONE}." for i in items if i["fields"].get("upload") == GONE)
+            return JSONResponse({"detail": why + " Nothing was saved.", **answer}, status_code=409)
         # the duplicates found again, now that nothing else can save (#592): the same records sent twice at once (two
         # tabs, a double click) were both checked before either was saved, and both saved. Found different, what was
         # shown is no longer what would be saved, so nothing is: the person checks again
@@ -351,23 +555,41 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
             if (again[0], again[2]) != seen:
                 raise HTTPException(409, "Some of these records were saved in this profile just now, from another tab or "
                                          "by someone else. Nothing was saved: check them again, then save.")
+        if results and _unit_plan(db, pid, lab) != unit_plan:
+            raise HTTPException(409, "This profile's units or unit choices changed just now, from another tab or "
+                                     "by someone else. Nothing was saved: check them again, then save.")
         if heights:   # About this person's history, not the import's (manual_items.py, HEIGHT): first, so a refusal saves nothing
             days = {h["date"] for h in heights}
             routes_person.apply(db, s, pid, lambda have: {"heights": [h for h in have["heights"] if h["date"] not in days] + heights},
                                 request, {"change": "add", "typed": True})
             counts["heights_set"] = len(heights)   # put in About this person; "heights" is an export's offered ones (#223)
+        if body.keep_duplicates and (new.get("outOfPocket") or {}).get("payments"):
+            now = (records.assemble(db, pid) or {}).get("outOfPocket") or {}
+            manual_items.own_payment_keys(new, [oop.payment_key(p) for p in now.get("payments") or [] if isinstance(p, dict)])
+        attached.keep(used)   # also with no import: a photo whose record was left out goes from the upload sent
         if preview.adds_anything(new) or watch:   # heights alone aren't an import: nothing for undo to take away
             keepdocs, counts["documents"] = prof.index_documents(db, pid, new["details"], lambda url: files.get(url))
             iid = records.store(db, pid, new, NAME, fmt=NAME, by=s["id"])   # who typed it in, for the history (#325)
             prof.link_documents(db, iid, keepdocs)
             labmap.used(db, matches)   # the lab-name matches it's saved with (#500)
+            labmap.keep_review(db, pid, NAME, raw_lab, picks["keep"], s, import_id=iid)   # (needs-a-look 6, #1648)
+            for test, code, unit, choice, to in picks["unit"]:
+                unitchoices.write(db, pid, s, test, code, unit, choice, to, import_id=iid)
+            if picks["unit"]:
+                records._bump(db, pid)
+            unitchoices.used(db, unit_plan["ids"])
             if watch:   # last: its file is written once everything else is in the transaction
                 w = watch_store.save_import(db, pid, watch, import_id=iid)
                 counts.update(watch_days=w["days"], workouts=w["workouts"], **({"readings": w["readings"]} if w.get("readings") else {}))
             # what was typed, for Import history and the Undo's question (history.py, #517): the rows can't say it (a
             # problem is in the profile's lists, a vitals entry is charted as results, a weight is watch data)
             db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({"counts": counts}), iid))
-            activity.log(db, "import", s, pid, {"importer": NAME, "counts": counts, **({"skipped": skipped} if skipped else {})},
+            activity.log(db, "import", s, pid, {"importer": NAME, "counts": counts,
+                                                **({"skipped": skipped} if skipped else {}),
+                                                **({"units": picks["n"]} if picks["n"] else {})},
                          ip=_client_ip(request))
+            from . import notify   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it, not to whoever typed it
+            notify.imported(db, pid, iid)
     return {"import_id": iid, "counts": counts, "range": summary["range"], "rows": shown, "items": items,
-            "skipped": skipped, "series": [x["name"] for x in new["labs"]]}
+            "skipped": skipped, "series": [x["name"] for x in new["labs"]],
+            **({"unit_choices": picks["n"]} if picks["n"] else {})}

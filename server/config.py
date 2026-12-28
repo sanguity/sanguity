@@ -71,6 +71,9 @@ MB = 2**20
 # plain-HTTP issuers (only for a test server on this machine, like tests/fakefhir): never for a real vendor, so it is
 # the environment's alone, never a setting, and no compose file passes it
 CONNECT_ALLOW_HTTP = os.environ.get("CONNECT_ALLOW_HTTP", "") == "1"
+# public demo mode (#1176): the whole app read-only on fictional records (server/route_policy.py). Read once here and
+# only here: code reads config.DEMO at call time, and no page or setting can turn it on
+DEMO = os.environ.get("SANGUITY_DEMO", "") == "1"
 
 
 # ---------------------------------------------------------------- what only the container sets (#1158)
@@ -105,18 +108,28 @@ CONTAINER = {
     "SANGUITY_TESSERACT": "the text-recognition program, as installed in the image",
     "SANGUITY_TESSDATA": "the text-recognition program's language data, as installed in the image",
     "SANGUITY_CORRECTIONS": _FILE, "SANGUITY_LAB_TEST_PAGES": _FILE, "SANGUITY_CONDITION_PRESETS": _FILE,
-    "SANGUITY_LAB_ALIASES": _FILE, "SANGUITY_DIRECTORY": _FILE,
+    "SANGUITY_LAB_ALIASES": _FILE, "SANGUITY_DIRECTORY": _FILE, "SANGUITY_EXPLANATIONS": _FILE,
     "SANGUITY_SAVED_SETTINGS": "the way back in: off leaves the values saved in the app out while it's set; read at "
                                "each use, never taken in, as it must work when the page can't be reached",
     "CONNECT_ALLOW_HTTP": "tests only: a plain-HTTP connected source on this machine, never a real vendor",
+    "SANGUITY_DEMO": ("public demo mode (#1176): the app read-only on fictional records only; a page or the "
+                      "settings file must never be able to turn it on"),
     "HOST": _BIND, "PORT": _BIND,
     "RECEIVER_PORT": "the receiver's published port (compose's ports:), which the app can't see, given in the phone's "
                      "upload address: the port mapping is the container's",
     "PATH": "the program search path, passed on to the text-recognition program",
+    # owner OK 2026-12-18 (updater 3): the optional updater's two, read by docker/updater.py (#1598)
+    "SANGUITY_IMAGE": "the image repository compose runs (from .env): the only one the optional updater updates to "
+                      "(docker/updater.py, #1598)",
+    "HOSTNAME": "the container's own ID, as Docker sets it: the optional updater finds its compose labels by it "
+                "(docker/updater.py, #1598)",
     "DATA_DIR": "server/directory/build.py, a tool run by hand: the folder it writes the provider directory to",
     "DATA": "the receiver's folder inside its container: " + _MOUNT,
     "SECRET_FILE": "the receiver's first secret (from before #46): " + _MOUNT,
     "KEYS_FILE": "the receiver's secrets, written by the app: " + _MOUNT,
+    "HTTPS_PROXY": "disaster recovery (setup.py recover-offsite, #156): outbound proxy before the database or settings exist",
+    "NO_PROXY": "disaster recovery (setup.py recover-offsite, #156): hosts bypassing HTTPS_PROXY before the database exists",
+    "SANGUITY_TEST_REPORT": "tests only: setup.py recover-offsite writes imported module names to verify no DB/outside imports (#156)",
 }
 # (#1158, the owner's decision: env-managed, opt-in) settings an install may choose to keep in its environment, as a
 # secret manager or Docker secrets do: while one is set (NAME, or NAME_FILE: the path of a file holding it, read at each
@@ -334,10 +347,10 @@ def saved_ignored():
     return os.environ.get("SANGUITY_SAVED_SETTINGS", "").strip().lower() in SAVED_OFF
 
 
-def lookup(name):
+def lookup(name, have=None):
     """(where it comes from, the value in force) of the variable name: ("install" | "file" | "default", value): "file"
     for one of RESTART changed on the page, as this process started (#1121); "environment" only for one of CONTAINER
-    (RECEIVER_PORT), which the container sets."""
+    (RECEIVER_PORT), which the container sets. have: the saved values already read (saved()), for one snapshot."""
     v = VARS[name]
     if name in CONTAINER:
         text = os.environ.get(v.name, "").strip()
@@ -348,7 +361,7 @@ def lookup(name):
                 pass
         return "default", v.default
     if v.setting and saved is not None and not saved_ignored():
-        have = saved()
+        have = saved() if have is None else have
         if v.setting in have:
             return "install", v.keep(have[v.setting])
     if name in RESTART:   # (#1121) one changed on the page that needs a restart: the file's, as this process started

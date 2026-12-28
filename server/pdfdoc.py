@@ -12,8 +12,11 @@ columns cut to fit. The output is bytes, built in memory: nothing is written to 
     pdf_bytes = doc.output()
 
 Coordinates are PDF points (1/72 inch) from the bottom-left corner of the page.
+
+from_jpegs (documents 2, #1400) writes one PDF of photos, a page each at DPI, each JPEG put in as it is (never decoded),
+the page turned by /Rotate so a phone's portrait photo stands upright; no information dictionary, no dates.
 """
-import re, unicodedata, zlib
+import contextlib, contextvars, re, struct, unicodedata, zlib
 
 WIDTH, HEIGHT = 612, 792   # US Letter
 
@@ -113,6 +116,45 @@ def changed(text):
     return list(seen.items())
 
 
+# what a PDF being drawn shows otherwise: watched() collects each text given to wrap() or Page.text() that changed()
+# finds something in, under the part (part()) it's drawn in
+_WATCH = contextvars.ContextVar("pdf_watch", default=None)
+SAID_MOST = 20
+
+
+@contextlib.contextmanager
+def watched():
+    """While a PDF is drawn: the lines its fonts can't show as they are, for said()."""
+    w = {"part": "", "lines": {}}
+    token = _WATCH.set(w)
+    try:
+        yield w
+    finally:
+        _WATCH.reset(token)
+
+
+def part(name):
+    """What's drawn from here on is in the part of this name."""
+    w = _WATCH.get()
+    if w is not None:
+        w["part"] = name
+
+
+def _see(text):
+    w, text = _WATCH.get(), str(text)
+    if w is not None and not text.isascii() and changed(text):
+        w["lines"].setdefault((w["part"], text))
+
+
+def said(w):
+    """What to tell before it's printed: {"pdfChanged": [{char, prints}], "pdfLines": the first SAID_MOST lines with one
+    [{part, text, prints}], "pdfMore": how many more}."""
+    lines = list(w["lines"])
+    return {"pdfChanged": [{"char": c, "prints": p} for c, p in changed("\n".join(t for _, t in lines[:SAID_MOST]))],
+            "pdfLines": [{"part": h, "text": " ".join(t.split()), "prints": " ".join(plain(t).split())} for h, t in lines[:SAID_MOST]],
+            "pdfMore": max(0, len(lines) - SAID_MOST)}
+
+
 def width(text, size, bold=False):
     """How wide text is, in points, at this font size."""
     table, total = _BOLD if bold else _REG, 0
@@ -144,6 +186,7 @@ def _broken(word, size, room, bold):
 def wrap(text, size, room, bold=False):
     """text broken into lines that fit room points (a word longer than a line is broken across lines, never cut).
     A tuple."""
+    _see(text)
     lines = []
     for para in str(text).split("\n"):
         if width(para, size, bold) <= room:   # kept as it is, spaces and all ("11.8 Low  Nov 3")
@@ -192,6 +235,7 @@ class Page:
 
     def text(self, x, y, s, size=10, bold=False, color=0):
         if s:
+            _see(s)
             self.ops.append(f"BT /{'F2' if bold else 'F1'} {size:g} Tf {_rgb(color)} rg {x:.2f} {y:.2f} Td {_string(s)} Tj ET")
 
     def text_right(self, x, y, s, size=10, bold=False, color=0):
@@ -271,3 +315,110 @@ class Document:
         out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
         out += b"trailer\n<< /Size %d /Root %d 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, catalog, info, xref)
         return bytes(out)
+
+
+# ---------------------------------------------------------------- one PDF of photos (documents 2, #1400)
+
+DPI = 150   # a photo's pixels to the page's size: 150 to the inch
+ROTATIONS = (0, 90, 180, 270)
+MAX_SIDE = 14400 * DPI // 72   # a page's side in pixels: PDF 1.4 allows a page of at most 14400 points a side
+FRAMES = (0xC0, 0xC1, 0xC2)    # baseline and progressive (Huffman) frames, which every PDF reader's DCTDecode reads
+_COLOURS = {1: b"/DeviceGray", 3: b"/DeviceRGB"}
+
+
+def _frame(data):
+    """(width, height, bits, components) from a JPEG's frame header, walking its markers as ocr._jpeg does; ValueError
+    when it isn't a JPEG, has no frame header before its picture, or its frame is other than baseline or progressive
+    (FRAMES: a lossless, hierarchical or arithmetic-coded one isn't read by every PDF reader)."""
+    if data[:3] != b"\xff\xd8\xff":
+        raise ValueError("not a JPEG")
+    i, n = 2, len(data)
+    while i + 1 < n:
+        if data[i] != 0xFF:
+            break
+        m = data[i + 1]
+        if m == 0xFF:   # fill byte
+            i += 1
+        elif m in (0x01, 0xD8) or 0xD0 <= m <= 0xD7:
+            i += 2
+        elif m in (0xD9, 0xDA):   # the picture's end or its data, before any frame header
+            break
+        elif i + 4 > n:
+            break
+        else:
+            size = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if size < 2:
+                break
+            if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):   # a frame's start
+                if size < 8 or i + 10 > n:
+                    break
+                if m not in FRAMES:
+                    raise ValueError("a JPEG of a kind other than baseline or progressive")
+                bits, h, w, comps = struct.unpack(">BHHB", data[i + 4:i + 10])
+                return w, h, bits, comps
+            i += 2 + size
+    raise ValueError("a JPEG without a frame header")
+
+
+def _points(px):
+    """px pixels at DPI as PDF points, written exactly (px * 72 / 150 has at most two decimals)."""
+    hundredths = px * 7200 // DPI
+    return b"%d.%02d" % divmod(hundredths, 100) if hundredths % 100 else b"%d" % (hundredths // 100)
+
+
+def check_page(jpeg, rotate=0):
+    """ValueError, saying why, when a JPEG can't be a page of from_jpegs: no frame header, a frame other than baseline or
+    progressive, other than 8 bits, other than 1 (grey) or 3 (colour) components, a side of 0 or longer than MAX_SIDE
+    (the page would be over PDF 1.4's 14400 points), or a rotation other than 0, 90, 180 or 270."""
+    w, h, bits, comps = _frame(jpeg)
+    if bits != 8:
+        raise ValueError("a JPEG of other than 8 bits")
+    if comps not in _COLOURS:
+        raise ValueError("a JPEG of other than 1 or 3 components")
+    if not w or not h:
+        raise ValueError("a JPEG without its size in its frame header")
+    if w > MAX_SIDE or h > MAX_SIDE:
+        raise ValueError(f"a JPEG more than {MAX_SIDE} pixels a side: its page would be over 14400 points")
+    if type(rotate) is not int or rotate not in ROTATIONS:
+        raise ValueError("a page turned other than 0, 90, 180 or 270 degrees")
+
+
+def from_jpegs(pages):
+    """One PDF of [(jpeg bytes, rotate)], a page each, in order: the JPEG an image (/DCTDecode) whose stream is its bytes
+    unchanged, drawn over the whole page, which is its pixels at DPI; rotate (0, 90, 180 or 270) the page's /Rotate.
+    No information dictionary and no dates, so the same pages give the same bytes. ValueError for an empty list, a JPEG
+    that can't be a page (check_page), before anything is written."""
+    if not pages:
+        raise ValueError("no pages")
+    for jpeg, rotate in pages:
+        check_page(jpeg, rotate)
+    objs = []   # object n is objs[n - 1]
+
+    def add(body):
+        objs.append(body)
+        return len(objs)
+
+    catalog = add(None)
+    parent = add(None)
+    kids = []
+    for jpeg, rotate in pages:
+        w, h, _, comps = _frame(jpeg)
+        W, H = _points(w), _points(h)
+        draw = b"q " + W + b" 0 0 " + H + b" 0 0 cm /Im0 Do Q"
+        content = add(b"<< /Length %d >>\nstream\n" % len(draw) + draw + b"\nendstream")
+        image = add(b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 "
+                    b"/Filter /DCTDecode /Length %d >>\nstream\n" % (w, h, _COLOURS[comps], len(jpeg)) + jpeg + b"\nendstream")
+        kids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Rotate %d /Contents %d 0 R "
+                        b"/Resources << /XObject << /Im0 %d 0 R >> >> >>" % (parent, W, H, rotate, content, image)))
+    objs[catalog - 1] = b"<< /Type /Catalog /Pages %d 0 R >>" % parent
+    objs[parent - 1] = b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % k for k in kids) + b"] /Count %d >>" % len(kids)
+
+    out, offsets = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"), []
+    for n, body in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, catalog, xref)
+    return bytes(out)

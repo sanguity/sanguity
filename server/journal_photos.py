@@ -39,9 +39,9 @@ Checked and cleaned before anything is stored:
     Pictures are never decoded or re-encoded here (no image library): only these blocks are taken out, so the pixels
     are exactly as sent.
 """
-import os, secrets, struct
+import os, re, secrets, struct
 
-from . import config, crypto, db as dbm
+from . import bidi, config, crypto, db as dbm
 
 TYPES = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 MAX_PER_ENTRY, MAX_PENDING, ALT_MAX, SPOT_MAX = 6, 30, 300, 80
@@ -73,6 +73,11 @@ def too_big():
 
 # ---------------------------------------------------------------- what kind of picture
 
+def is_heic(data):
+    """A HEIC or AVIF photo (an iPhone's, most often), by its first bytes."""
+    return data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1", b"avif")
+
+
 def kind_of(data):
     """"jpeg", "png" or "webp" by the file's first bytes, or PhotoError saying what to send instead."""
     if data[:3] == b"\xff\xd8\xff":
@@ -81,7 +86,7 @@ def kind_of(data):
         return "png"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
-    if data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1", b"avif"):
+    if is_heic(data):
         raise PhotoError("HEIC and AVIF photos can't be shown in every browser. Send it as a JPEG: on an iPhone, choose "
                          "the photo from the browser's own picker (it sends a JPEG), or set Camera → Formats to Most Compatible.")
     if data[:4] == b"GIF8":
@@ -138,8 +143,21 @@ def _orientation_exif(v):
     return b"\xff\xe1" + struct.pack(">H", len(body) + 2) + body
 
 
+MAX_BLOCKS = 100_000   # blocks (a JPEG's segments, a PNG's or WebP's chunks) a picture is taken apart into: each is held
+
+
+def _blocks_left(data):
+    """How many blocks a picture of this size may have: MAX_BLOCKS, and one more for each 1 KB of it (a 200 MB scan
+    written in 8 KB chunks has about 25,000), so a block held is never less than 1 KB of its own."""
+    return MAX_BLOCKS + len(data) // 1024
+
+
+_MARKER = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
+
+
 def _jpeg(data):
     out, found, orientation, i, n = [b"\xff\xd8"], set(), None, 2, len(data)
+    left = _blocks_left(data)
     while True:
         while i + 1 < n and data[i] == 0xFF and data[i + 1] == 0xFF:   # fill bytes
             i += 1
@@ -160,17 +178,15 @@ def _jpeg(data):
         end = i + 2 + size
         if size < 2 or end > n:
             raise PhotoError(NOT_A_PHOTO)
+        left -= 1
+        if left < 0:
+            raise PhotoError(NOT_A_PHOTO)
         seg, body = data[i:end], data[i + 4:end]
         if m == 0xDA:   # start of scan: its header, then the coded picture up to the next marker
-            j = end
-            while True:
-                j = data.find(b"\xff", j)
-                if j < 0 or j + 1 >= n:
-                    raise PhotoError(NOT_A_PHOTO)
-                if data[j + 1] == 0x00 or 0xD0 <= data[j + 1] <= 0xD7 or data[j + 1] == 0xFF:
-                    j += 1 if data[j + 1] == 0xFF else 2
-                    continue
-                break
+            hit = _MARKER.search(data, end)   # a 0xFF followed by a marker's byte (not a stuffed 0x00, a restart or a fill byte)
+            if hit is None:
+                raise PhotoError(NOT_A_PHOTO)
+            j = hit.start()
             out.append(data[i:j])
             i = j
             continue
@@ -202,9 +218,10 @@ PNG_KEEP = {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRG
 
 
 def _png(data):
-    out, found, i, n, first = [data[:8]], set(), 8, len(data), True
+    out, found, i, n, first, left = [data[:8]], set(), 8, len(data), True, _blocks_left(data)
     while True:
-        if i + 12 > n:
+        left -= 1
+        if i + 12 > n or left < 0:
             raise PhotoError(NOT_A_PHOTO)
         size, typ = struct.unpack(">I", data[i:i + 4])[0], data[i + 4:i + 8]
         end = i + 12 + size
@@ -232,9 +249,10 @@ def _webp(data):
     size = struct.unpack("<I", data[4:8])[0]
     if size + 8 > len(data) or size < 4:
         raise PhotoError(NOT_A_PHOTO)
-    chunks, found, i, end, drawn = [], set(), 12, size + 8, False
+    chunks, found, i, end, drawn, left = [], set(), 12, size + 8, False, _blocks_left(data)
     while i < end:
-        if i + 8 > end:
+        left -= 1
+        if i + 8 > end or left < 0:
             raise PhotoError(NOT_A_PHOTO)
         typ, n = data[i:i + 4], struct.unpack("<I", data[i + 4:i + 8])[0]
         nxt = i + 8 + n + (n & 1)
@@ -265,6 +283,39 @@ def strip(data):
     except (struct.error, IndexError):
         raise PhotoError(NOT_A_PHOTO) from None
     return clean, kind, [k for k in REMOVED if k in found]
+
+
+# How far a page is turned (pdfdoc.from_jpegs' rotate) so a JPEG of each EXIF orientation stands upright; a mirrored
+# one (2, 4, 5, 7) is turned as its nearest unmirrored one: a page can be turned, never mirrored (documents 2, #1400).
+ROTATE = {3: 180, 6: 90, 8: 270, 2: 0, 4: 180, 5: 90, 7: 270}
+
+
+def orientation(data):
+    """A JPEG's EXIF orientation (1-8) as strip() keeps it: its first EXIF block's that says one; 1 when none does, or
+    when it isn't a JPEG whose blocks can be read."""
+    if data[:3] != b"\xff\xd8\xff":
+        return 1
+    i, n = 2, len(data)
+    try:
+        while i + 4 <= n and data[i] == 0xFF:
+            m = data[i + 1]
+            if m == 0xFF:   # fill byte
+                i += 1
+                continue
+            if m in (0xD9, 0xDA) or 0xD0 <= m <= 0xD7 or m in (0x01, 0xD8):   # the picture itself: no EXIF after it
+                break
+            size = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if size < 2:
+                break
+            body = data[i + 4:i + 2 + size]
+            if m == 0xE1 and body.startswith(b"Exif\x00"):
+                o = _exif_found(body[6:])[1]
+                if o:
+                    return o
+            i += 2 + size
+    except struct.error:
+        pass
+    return 1
 
 
 # ---------------------------------------------------------------- stored
@@ -354,7 +405,7 @@ def check(db, pid, photos, jid=None):
         alt = p.get("alt") if isinstance(p, dict) else None
         if isinstance(pid_, bool) or not isinstance(pid_, int) or pid_ in seen:
             raise PhotoError("A photo is listed twice, or isn't one that was sent.")
-        alt = " ".join(alt.split()) if isinstance(alt, str) else ""
+        alt = " ".join(bidi.strip(alt).split()) if isinstance(alt, str) else ""   # (#1818) shown as typed
         if len(alt) > ALT_MAX:
             raise PhotoError(f"A photo's description is too long (at most {ALT_MAX} characters).")
         r = db.execute("SELECT entry_id FROM journal_photos WHERE id=? AND profile_id=?", (pid_, pid)).fetchone()
@@ -400,7 +451,7 @@ def spot_name(v):
         return ""
     if not isinstance(v, str):
         raise PhotoError("A spot's name must be text.")
-    v = " ".join(v.split())
+    v = " ".join(bidi.strip(v).split())   # (#1818) shown as typed
     if len(v) > SPOT_MAX:
         raise PhotoError(f"A spot's name is too long (at most {SPOT_MAX} characters).")
     return v

@@ -22,19 +22,20 @@ function fuEvent(f) {
   return EV.find(x => x.title === a.title && a.t && isoDay(x.ts) === a.t) || null;
 }
 /* a change sent to profiles/<id>/<path>; its reply's records put in place -> the reply, or null (said in msg, or
-   announced). For follow-ups and records requests (requests.js). again: a form's, to draw it again once refused as
-   changed since (staleSaid, #1563) */
-async function ownSend(method, path, body, msg, again = null) {
+   announced). For follow-ups, records requests (requests.js) and appeals of claims (appeals.js). again: a form's, to draw
+   it again once refused as changed since (staleSaid, #1563); fail: what's said where the server says nothing, before its
+   status (#1673: "Couldn't save the appeal") */
+async function ownSend(method, path, body, msg, again = null, fail = "Couldn't save it") {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
   if (msg) sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${path}`, {method, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
+  catch (err) { free(); say(noServer(msg), true); return null; }
   if (!r.ok) {
     free();
-    const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
+    const said = typeof j.detail === "string" ? j.detail : `${fail} (${r.status}).`;
     if (r.status === 409 && msg && again) staleSaid(msg, said, again); else say(said, true);
     return null;
   }
@@ -50,7 +51,7 @@ async function ownSend(method, path, body, msg, again = null) {
 function staleSaid(msg, said, again) {
   sayIn(msg, [said + " What you typed here isn't kept when you do. ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
     let r;
-    try { r = await api(`profiles/${PROFILE.id}/data`); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    try { r = await api(`profiles/${PROFILE.id}/data`); } catch (err) { sayIn(msg, noServer(msg), true); return; }
     if (!r.ok) { sayIn(msg, `Couldn't load it again (${r.status}).`, true); return; }
     await recordsAgain(r.status === 204 ? noRecords() : await r.json());
     drawerForget(msg);   // (drawn over by its own button: not asked)
@@ -145,6 +146,8 @@ function openFollowup(id) {
       }}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Edit", onclick: () => fuForm(f)}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Remove", onclick: () => fuRemove(f)}) : null),
+    // (documents 3b, #1766) the documents linked to it, with Attach a document (doc-links.js)
+    ...(recDocsPart({type: "followup", id: f.id}, {day: f.due || f.about?.t || "", again: () => fuById(id) && openFollowup(id)})?.part || []),
     el("p", {class: "hint", text: "Your own note of what you were told, kept with the records. Sanguity doesn't decide what's due."}));
   showDrawer();
 }
@@ -153,22 +156,24 @@ async function fuRemove(f) {
   if (!j) return;
   closeDrawer();
   const t = toast(`Removed the follow-up “${f.text}”.`, {action: "Undo", onAction: async () => {
-    const back = await ownSend("POST", "followups", {...j.removed, show: wordsMine(j.removed)});   // (#1194) only one's own choice
+    const back = await ownSend("POST", "followups", {...j.removed, show: wordsMine(j.removed), links: j.links || []});   // (#1194) only one's own choice; (#1897) its documents linked again
     if (back) { openFollowup(back.id); announce("The follow-up is back."); }
   }});
   requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
 }
 
-/* the add / change form, in the drawer. f: the follow-up (null: a new one); e: the record it's about (a new one's) */
-function fuForm(f, e = null) {
+/* the add / change form, in the drawer. f: the follow-up (null: a new one); e: the record it's about (a new one's);
+   (#1668, visit-prep 7) or o, from a visit prep's question: {text: its words, about, path: its own route, hint: said
+   under the words (or null), back(): Cancel's, done(reply): once saved}, sent to its route, back to the after view */
+function fuForm(f, e = null, o = null) {
   if (drawerHeld(fuForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
-  const about = f ? f.about : e ? {id: e.id, title: e.title, t: isoDay(e.ts)} : null, from = about?.t || zToday();
+  const about = f ? f.about : e ? {id: e.id, title: e.title, t: isoDay(e.ts)} : o?.about || null, from = about?.t || zToday();
   const body = drawerHead("visit", f ? "Change the follow-up" : "Add a follow-up", about ? `About ${about.title} · ${fmtD(dayTs(about.t || from))}` : "Your own note");
   if (f) drawerStill = () => !!fuById(f.id);
   const uid = uidNext(), id = k => `fu-${k}-${uid}`, msg = el("p", {class: "hint edit-msg", role: "status"});
   const row = (label, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input);
   const text = el("input", {type: "text", id: id("text"), maxlength: FU_MAX, autocomplete: "off", required: true, placeholder: "Book the MRI"});
-  text.value = f ? f.text : "";
+  text.value = f ? f.text : o?.text || "";
   const when = el("select", {id: id("when")}, el("option", {value: "", text: "No date"}), el("option", {value: "on", text: "On a date"}),
     el("option", {value: "in", text: about ? "A time after the visit" : "A time from today"}));
   const due = el("input", {type: "date", id: id("due")}), n = el("input", {type: "number", id: id("n"), min: 1, max: 600, step: 1, inputmode: "numeric"});
@@ -180,12 +185,17 @@ function fuForm(f, e = null) {
   const shown = () => { onBox.hidden = when.value !== "on"; inBox.hidden = when.value !== "in"; };
   when.onchange = shown; shown();
   const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my own calendar feed, if set to Full", "Sanguity follow-up");
-  const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), row("When", when), onBox, inBox, ...showRows,
+  const hint = o?.hint ? el("p", {class: "hint", id: id("hint"), text: o.hint}) : null;   // (review M6: said with the field)
+  if (hint) text.setAttribute("aria-describedby", hint.id);
+  const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), ...present(hint),
+    row("When", when), onBox, inBox, ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: f ? "Save" : "Add follow-up"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : o ? o.back() : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+  const refused = fieldBad(msg);   // (util-app.js: said under the field, which is marked)
   form.onsubmit = async ev => {
     ev.preventDefault();
-    const bad = (t, x) => { sayIn(msg, t, true); x.focus(); };
+    refused.clear();
+    const bad = refused.at;
     if (!text.value.trim()) return bad("Say what the follow-up is.", text);
     const out = {text: text.value.trim(), about, ...shows(), done: f ? f.done : false};
     if (when.value === "on") { if (!due.value) return bad("Give the date.", due); out.due = due.value; }
@@ -196,9 +206,10 @@ function fuForm(f, e = null) {
       else Object.assign(out, {in_n: k, in_unit: unit.value, from});
     }
     if (f) out.was = f.rev;   // (#1563) refused when someone saved it since
-    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg,
+    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : o ? o.path : "followups", out, msg,
       f && (() => fuById(f.id) ? fuForm(fuById(f.id)) : closeDrawer()));
     if (!j) return;
+    if (o) { if (drawerSaved(form, at)) o.done(j); return; }   // (a visit prep's: back to its after view, which says so)
     if (drawerSaved(form, at)) openFollowup(j.id);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(f ? "Saved." : "Follow-up added.");
   };

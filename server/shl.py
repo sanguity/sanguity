@@ -47,7 +47,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from . import config, net
+from . import config, nesting, net
 
 RECIPIENT = "Sanguity (self-hosted personal health records)"   # who is asking; never the person's name
 
@@ -55,6 +55,28 @@ RECIPIENT = "Sanguity (self-hosted personal health records)"   # who is asking; 
 def max_bytes():
     """SHL_MAX_MB, read at each use: what one link may bring in all (the manifest and every file in it)."""
     return config.setting("SHL_MAX_MB") * config.MB
+
+
+JSON_BYTES_PER_PART = 64   # what Python holds for each list, object or item a JSON text opens (more than it takes)
+JSON_MEMORY_TIMES = 16   # of SHL_MAX_MB: the most memory reading one JSON text may take
+
+
+def json_cost(data):
+    """What reading a JSON text (bytes or str) would hold in memory, estimated from its size and its count of lists,
+    objects and items, before any of it is read."""
+    parts = sum(data.count(c) for c in ((b"[", b"{", b",") if isinstance(data, (bytes, bytearray)) else ("[", "{", ",")))
+    return len(data) + parts * JSON_BYTES_PER_PART
+
+
+def json_loads(data):
+    """json.loads for what comes from outside a link: refused (413) when reading it would take more memory than
+    SHL_MAX_MB allows for (json_cost), whatever its size on the wire, or (400) when it's nested too deeply (nesting.py)."""
+    if json_cost(data) > JSON_MEMORY_TIMES * max_bytes():
+        raise Refused("This link brings more than Sanguity takes from a link: it is too large once unpacked.", 413)
+    try:
+        return nesting.loads(data, "What this link brings")
+    except nesting.TooDeep as e:
+        raise Refused(str(e)) from None
 
 
 FHIR, CARD = "application/fhir+json", "application/smart-health-card"
@@ -130,7 +152,7 @@ def parse(text):
     if not m or not (text.startswith("shlink:/") or "#shlink:/" in text):
         raise Refused("That isn't a SMART Health Link: it starts with shlink:/, or a viewer's address holds #shlink:/.")
     try:
-        p = json.loads(b64d(m.group(1)))
+        p = json_loads(b64d(m.group(1)))
     except (ValueError, UnicodeDecodeError):
         raise Refused("This SMART Health Link is damaged: its contents can't be read.") from None
     if not isinstance(p, dict):
@@ -241,7 +263,7 @@ def decrypt(jwe, key, limit=None):
     if len(parts) != 5:
         raise Refused("A file in this link isn't encrypted the way SMART Health Links are.")
     try:
-        header = json.loads(b64d(parts[0]))
+        header = json_loads(b64d(parts[0]))
         iv, ct, tag = b64d(parts[2]), b64d(parts[3]), b64d(parts[4])
     except (ValueError, UnicodeDecodeError):
         raise Refused("A file in this link is damaged: it can't be read.") from None
@@ -429,7 +451,7 @@ def fetch(link, passcode=None, permit=None, now=None):
     status, _, data = get("POST", link.url, json.dumps(ask).encode(), {"Content-Type": "application/json"})
     if status == 401 and "P" in link.flags:
         try:
-            left = json.loads(data).get("remainingAttempts")
+            left = nesting.loads(data).get("remainingAttempts")
         except (ValueError, AttributeError):
             left = None
         left = left if isinstance(left, int) and not isinstance(left, bool) else None
@@ -437,7 +459,7 @@ def fetch(link, passcode=None, permit=None, now=None):
                       "link stops working." if left is not None else ""), 401, left)
     _status_ok(status, link)
     try:
-        man = json.loads(data)
+        man = json_loads(data)
         files = man["files"]
         assert isinstance(files, list)
     except (ValueError, KeyError, TypeError, AssertionError):
@@ -462,6 +484,9 @@ def fetch(link, passcode=None, permit=None, now=None):
         else:
             continue
         plain, inner = decrypt(jwe, link.key, budget[0] + len(jwe))
+        budget[0] -= max(0, len(plain) - len(jwe))   # what it unpacks to counts too, not only what came over the wire
+        if budget[0] < 0:
+            raise Refused("This link holds more than Sanguity takes from a link once unpacked.", 413)
         out.append({"cty": cty or inner, "data": plain})
     if elsewhere:   # with the issuers of the cards fetched so far, so it's asked once for all it knows of
         raise Ask(elsewhere, _unconfirmed(out, permit))
@@ -489,7 +514,7 @@ def _jws_parts(jws):
     if len(parts) != 3:
         raise Refused("A Health Card in this link is damaged: it can't be read.")
     try:
-        header = json.loads(b64d(parts[0]))
+        header = json_loads(b64d(parts[0]))
         payload = b64d(parts[1])
         sig = b64d(parts[2])
     except (ValueError, UnicodeDecodeError):
@@ -504,7 +529,7 @@ def _jws_parts(jws):
 def _jws_payload(jws):
     _, payload, _, _ = _jws_parts(jws)
     try:
-        p = json.loads(payload)
+        p = json_loads(payload)
     except (ValueError, UnicodeDecodeError):
         raise Refused("A Health Card in this link is damaged: it can't be read.") from None
     if not isinstance(p, dict):
@@ -567,7 +592,7 @@ def check_card(jws, permit=None, jwks_cache=None):
         try:   # (an issuer the person confirmed: prepare asks about one they haven't first, #919)
             status, _, data = _request("GET", iss.rstrip("/") + "/.well-known/jwks.json", limit=256 * 1024,
                                        permit=permit, purpose="Health Card issuer's keys")
-            cache[iss] = json.loads(data) if status == 200 else f"its issuer's keys weren't available ({int(status)})"
+            cache[iss] = nesting.loads(data) if status == 200 else f"its issuer's keys weren't available ({int(status)})"
         except Refused as e:
             cache[iss] = f"its issuer's keys couldn't be fetched: {e}"
         except ValueError:
@@ -585,7 +610,7 @@ def check_card(jws, permit=None, jwks_cache=None):
 def read_cards(data, permit=None, jwks_cache=None):
     """The Health Cards in an application/smart-health-card file ({"verifiableCredential": [JWS, ...]})."""
     try:
-        doc = json.loads(data)
+        doc = json_loads(data)
         vcs = doc["verifiableCredential"]
         assert isinstance(vcs, list) and all(isinstance(v, str) for v in vcs)
     except (ValueError, KeyError, TypeError, AssertionError, UnicodeDecodeError):
@@ -600,7 +625,7 @@ def issuers(data):
     """The hosts of the issuers of the Health Cards in an application/smart-health-card file, read without checking
     anything or contacting anyone: where check_card would fetch their keys. Empty for a file that can't be read."""
     try:
-        vcs = json.loads(data)["verifiableCredential"]
+        vcs = json_loads(data)["verifiableCredential"]
     except (ValueError, KeyError, TypeError, UnicodeDecodeError):
         return set()
     out = set()
@@ -639,7 +664,7 @@ def prepare(items, permit=None):
         cty, data = (it.get("cty") or "").split(";")[0].strip().lower(), it["data"]
         if cty == FHIR or (not cty and data.lstrip()[:1] == b"{" and b'"resourceType"' in data[:4096]):
             try:
-                doc = json.loads(data)
+                doc = json_loads(data)
             except (ValueError, UnicodeDecodeError):
                 raise Refused(f"File {n} in this link should be FHIR JSON but can't be read.") from None
             if not isinstance(doc, dict) or not isinstance(doc.get("resourceType"), str):

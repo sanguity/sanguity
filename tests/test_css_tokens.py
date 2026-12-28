@@ -92,27 +92,33 @@ Then the direction's colour and type rules (#1318), which tokens.css's comments 
   python3 tests/test_css_tokens.py             # the check
   python3 tests/test_css_tokens.py --counts    # today's counts, as ALLOWED would list them
 """
-import glob, os, re, sys, unittest
+import glob, json, os, re, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKENS = "www/css/tokens.css"
 
 # file: {what: count}. Lower a number when a change brings it down; never raise one to let a new value in.
 ALLOWED = {
-    # its two colours: a video's black letterbox (#000) and the sticky Save bar's shadow upward (rgba(0,0,0,.35))
-    # its two px font sizes are outside the type scale on purpose (#255): the journal's body figure, in its own units, 9 px
-    # for its sides and 7.5 px for a region's count (the heatmap's ? is an icon since #257)
     # its radius is a colour key's or swatch's 2 px (a data mark, not a component); its shadows are bars drawn inset
     # (a selected item's accent bar, a seg's underline), the sticky Save bar's shadow upward and the offline flash (#256)
-    # its px spacing is four negative margins (#333): -4, -6 and -8 px tuck a note under what it's about (a field's hint,
-    # the tiles' range note, a stats note) or pull a phone's page title up under the brand; -5 and -6 px
-    # keep a 24 px target (the ✎, a test link, Reset filters on a phone) from making its line taller
+    # its px spacing is a negative margin (#333): -4 px tucks a field's hint under it
     # its durations: the offline banner's .6s flash, and the reduced-motion rule's 1ms, which stops animations but still
     # lets them end (an animationend handler runs)
-    "www/css/app.css": {"colours": 1, "px font sizes": 2, "radii": 1, "shadows": 3, "px spacing": 4, "durations": 2},
+    "www/css/app.css": {"radii": 1, "shadows": 3, "px spacing": 1, "durations": 2},
+    # (#1321) the records page's own rules (PAGE_SHEETS), app.css's till then (owner OK 2026-12-18): its two px font
+    # sizes are outside the type scale on purpose (#255): the journal's body figure, in its own units, 9 px for its sides
+    # and 7.5 px for a region's count; its radius a colour key's 2 px; its px spacing four negative margins (#333): -8 px
+    # tucks the tiles' range note under them, -4 and -6 px pull Reset filters into its line, and -5 px keeps a 24 px
+    # target (the ✎, a test link) from making its line taller
+    "www/css/records.css": {"px font sizes": 2, "radii": 1, "px spacing": 4},
+    "www/css/sources.css": {"colours": 1},   # (#1321) Sources' own rules: a video's black letterbox (#000) (owner OK 2026-12-18)
+    # (#1321) sign-in's and setup's copies of app.css's rules: its duration is the reduced-motion rule's 1ms, copied
+    # with the buttons' hover transition it calms
+    "www/css/auth.css": {"durations": 1},
     # the pages have no colours or style attributes of their own: the brand mark's white highlight went with the
     # highlight, and the Labs chart's key to a value's line is .legend i.lab-key
     "www/js/app.js": {"script styles": 1},
+    "www/js/charts.js": {"script styles": 1},   # the page held at its measured height (--ck-hold) till a gesture's charts are drawn anew (#985; owner OK 2026-12-16)
     "www/js/chartkit.js": {"script styles": 1},   # a legend key's colour (ckLegend, #291): Labs' and Body and activity's four, as one
     "www/js/core.js": {"script styles": 7},
     # its spacing is on lines #333 left alone: margins of 8 and 12 px (on the scale, written out)
@@ -122,7 +128,8 @@ ALLOWED = {
     # and its table cells' padding
     "www/js/drawer.js": {"script styles": 5, "colours": 1, "px spacing": 2},
     "www/js/event-track.js": {"script styles": 1},   # the sticky track's height, focus in a chart kept clear of it (#294)
-    "www/js/health.js": {"script styles": 6},
+    "www/js/health.js": {"script styles": 5},
+    "www/js/health-data.js": {"script styles": 1},   # (#1321) workoutZones' zone key, moved from health.js (owner OK 2026-12-18)
     "www/js/heatmap.js": {"script styles": 3},
     "www/js/journal.js": {"script styles": 2},
     "www/js/journal-spots.js": {"script styles": 1},   # the slider's place between two photos of a spot (--at, #1139), as it moves
@@ -597,16 +604,55 @@ KIND = re.compile(r"var\(\s*--c-[a-z]+\s*[,)]")
 # value's line; the featured trend's ring (.pt.hollow, #1316)
 KIND_RULES = {".line", ".pt", ".pt.hollow", ".ck-pos-band", ".ck-pos-edge", ".ck-pos-dot", "#hm .hm-proc", ".jsev-bar span", ".jsev-in input",
               ".jbody .jreg.on", ".jbmap .jreg.has", ".legend i.lab-key"}
-# the scripts and pages that show the records by kind (#611): the Timeline's kinds (util.js), the chart kit, Labs and its
+# the scripts and pages that show the records by kind (#611): the Timeline's kinds (util-app.js), the chart kit, Labs and its
 # ledger, the journal, cycle tracking, Body and activity's lab results, an import's review of what it found
-KIND_FILES = {"www/js/util.js", "www/js/chartkit.js", "www/js/trends.js", "www/js/lab-ledger.js", "www/js/journal.js",
+KIND_FILES = {"www/js/util-app.js", "www/js/chartkit.js", "www/js/trends.js", "www/js/lab-ledger.js", "www/js/journal.js",
               "www/js/cycle.js", "www/js/health.js", "www/js/import-jobs.js", "www/js/import-records.js"}
 STATUS_WORDS = re.compile(r"warn|caution|alert|danger|error|offline|\blate\b|banner|callout|\bbtn\b", re.I)   # a status, not a kind
 CRIT = re.compile(r"var\(\s*--crit(?:-fill)?\s*[,)]")
 # file: var(--crit) and var(--crit-fill) uses, today's. Red is for out of range or wrong: lower a number when a change
-# brings it down; a new use goes through review, and the number with it
-CRIT_ALLOWED = {"www/css/app.css": 42, "www/css/summary.css": 3, "www/js/core.js": 1, "www/js/heatmap.js": 2,
+# brings it down; a new use goes through review, and the number with it. (#1321) auth.css's four: sign-in's error line
+# and plain-HTTP warning (three, moved from app.css) and a field marked invalid (copied from app.css, which keeps it).
+# (#1321, cold-load 2b) the page sheets' (PAGE_SHEETS), app.css's till then (owner OK 2026-12-18)
+CRIT_ALLOWED = {"www/css/app.css": 32, "www/css/records.css": 3, "www/css/sources.css": 3, "www/css/settings.css": 1, "www/css/share.css": 1,   # weakened: app.css +1 for .sg-ended (#1598: rolled-back or stuck update banner)
+                "www/css/auth.css": 4, "www/css/summary.css": 3, "www/js/core.js": 1, "www/js/heatmap.js": 2,
                 "www/js/timeline.js": 1, "www/js/trends.js": 2}
+
+
+def layered_rules(css):
+    """(#1321) (context, selector, declarations) for each style rule of a stylesheet, in its order: context the @layer
+    and @media blocks it's in, outermost first. Comments are taken out and each part's whitespace collapsed; a statement
+    at-rule ("@layer reset, tokens;") isn't a rule, and a string's braces are its own"""
+    css, out, ctx, buf, i = blank_comments(css, r"/\*.*?\*/"), [], [], [], 0
+    one = lambda text: " ".join(text.split())
+    while i < len(css):
+        c = css[i]
+        if c in "\"'":
+            j = css.index(c, i + 1)
+            buf.append(css[i:j + 1])
+            i = j + 1
+            continue
+        if c == "{":
+            head, buf = one("".join(buf)), []
+            if head.startswith("@"):
+                ctx.append(head)
+            else:   # a style rule: its declarations to its "}" (strings skipped)
+                j, body = i + 1, []
+                while css[j] != "}":
+                    k = css.index(css[j], j + 1) + 1 if css[j] in "\"'" else j + 1
+                    body.append(css[j:k])
+                    j = k
+                out.append((tuple(ctx), head, one("".join(body))))
+                i = j
+        elif c == "}":
+            ctx.pop()
+            buf = []
+        elif c == ";" and not ctx:
+            buf = []
+        else:
+            buf.append(c)
+        i += 1
+    return out
 
 
 def www_texts():
@@ -696,6 +742,226 @@ def crit_counts(texts):
             out[path] = n
     return out
 
+# (#1321, cold-load 2) a page's own stylesheet: app.css's pages-layer rules that page alone can match, which it alone
+# links, right after app.css (sharing.html: before summary.css). {sheet: its page}
+PAGE_SHEETS = {"records.css": "index.html", "sources.css": "sources.html", "settings.css": "settings.html", "sharing.css": "sharing.html",
+               "share.css": "share.html"}
+SHARED_SHEETS = ("tokens.css", "base.css", "app.css", "auth.css", "summary.css")
+
+
+def css_links(page):
+    """the stylesheets www/<page> links, in order ("tokens.css", …)"""
+    with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
+        return re.findall(r'<link rel="stylesheet" href="(?:\.\./)?css/([\w.-]+)">', f.read())
+
+
+def app_pages():
+    """the pages that link app.css ("index.html", …)"""
+    return [rel(p)[4:] for p in files("html") if "app.css" in css_links(rel(p)[4:])]
+
+
+def page_files(page):
+    """(#1321) the texts a page is made of: its markup and every script it runs, those it inserts too (the records
+    page's tabs' scripts, app.js's TAB_FILES; the upload dialog's, which drop.js inserts on a page that loads it)"""
+    def read(*p):
+        with open(os.path.join(ROOT, "www", *p), encoding="utf-8") as f:
+            return f.read()
+    html = read(page)
+    names = re.findall(r'<script src="(?:\.\./)?js/([\w-]+)\.js"', html)
+    if page == "index.html":
+        tabs = re.search(r"(?m)^const TAB_FILES = (\{.*\});", read("js", "app.js"))
+        names += [f for fs in (json.loads(tabs.group(1)).values() if tabs else ()) for f in fs]
+    if "drop" in names:
+        names += re.findall(r'"js/([\w-]+)\.js"', re.search(r"for \(const s of \[([^\]]*)\]\) await script", read("js", "drop.js")).group(1))
+    return [html] + [read("js", n + ".js") for n in dict.fromkeys(names)]
+
+
+def top_split(text, seps=",", strip=True):
+    """text cut at each of seps outside brackets, parentheses and strings"""
+    out, depth, buf, quote = [], 0, [], None
+    for c in text:
+        if quote:
+            quote = None if c == quote else quote
+        elif c in seps and depth == 0:
+            out.append("".join(buf))
+            buf = []
+            continue
+        elif c in "\"'":
+            quote = c
+        elif c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+        buf.append(c)
+    out.append("".join(buf))
+    return [p.strip() for p in out] if strip else out
+
+
+def compounds(selector):
+    """a selector's compound selectors, left to right (its combinators dropped)"""
+    return [c for c in top_split(selector, " >+~\n\t") if c]
+
+
+PSEUDO_ELEMENTS = ("before", "after", "first-line", "first-letter")   # (with one colon, as CSS 2 wrote them)
+
+
+def simple_parts(compound):
+    """[(kind, name, argument)] of a compound selector: kind "el", "*", "id", "class", "attr", "pc" (a pseudo-class)
+    or "pe" (a pseudo-element); argument the text in a functional one's parentheses, else None"""
+    out, i = [], 0
+    while i < len(compound):
+        c = compound[i]
+        m = re.compile(r"-?[_a-zA-Z][\w-]*").match(compound, i + (c in "#.:"))
+        if c == "*":
+            out.append(("*", "*", None))
+            i += 1
+        elif c == "[":
+            j = top_split(compound[i + 1:], "]", strip=False)[0]
+            out.append(("attr", j, None))
+            i += len(j) + 2
+        elif c in "#.":
+            out.append(("id" if c == "#" else "class", m.group(), None))
+            i = m.end()
+        elif c == ":":
+            pe = compound.startswith("::", i)
+            m = re.compile(r"-?[_a-zA-Z][\w-]*").match(compound, i + 1 + pe)
+            j, arg = m.end(), None
+            if compound[j:j + 1] == "(":
+                arg = top_split(compound[j + 1:], ")", strip=False)[0]
+                j += len(arg) + 2
+            out.append(("pe" if pe or m.group() in PSEUDO_ELEMENTS else "pc", m.group().lower(), arg))
+            i = j
+        else:
+            m = re.compile(r"-?[_a-zA-Z][\w-]*").match(compound, i)
+            out.append(("el", m.group().lower(), None))
+            i = m.end()
+    return out
+
+
+ALTERNATIVES = ("is", "where", "not", "matches", "-webkit-any", "-moz-any")   # pseudo-classes taking selectors as alternatives
+
+
+def specificity(selector):
+    """(ids, classes, elements) as CSS counts them: :where() nothing, :is(), :not() and :has() their most specific
+    argument, :nth-child(An+B of S) a class and S's"""
+    a = b = c = 0
+    for comp in compounds(selector):
+        for kind, name, arg in simple_parts(comp):
+            if kind == "id":
+                a += 1
+            elif kind in ("class", "attr"):
+                b += 1
+            elif kind in ("el", "pe"):
+                c += 1
+            elif kind == "pc" and name == "where":
+                pass
+            elif kind == "pc" and (name in ALTERNATIVES or name == "has"):
+                x = max(specificity(s) for s in top_split(arg))
+                a, b, c = a + x[0], b + x[1], c + x[2]
+            elif kind == "pc":
+                x = max(specificity(s) for s in top_split(arg.split(" of ", 1)[1])) if arg and " of " in arg else (0, 0, 0)
+                a, b, c = a + x[0], b + 1 + x[1], c + x[2]
+    return a, b, c
+
+
+def subject(selector):
+    """the classes (".x"), ids ("#x") and element names of a selector's right-most compound, those its :is() or
+    :where() alternatives each name too, not those of a :not(); empty: it could be any element"""
+    out = set()
+    for kind, name, arg in simple_parts(compounds(selector)[-1]):
+        if kind in ("id", "class"):
+            out.add(("#" if kind == "id" else ".") + name)
+        elif kind == "el":
+            out.add(name)
+        elif kind == "pc" and name in ALTERNATIVES and name != "not":
+            alts = [subject(s) for s in top_split(arg)]
+            out |= set().union(*alts) if all(alts) else set()
+    return out
+
+
+def required_names(selector):
+    """the classes and ids (by name) an element, or one around or beside it, must have for selector to match: not
+    those in an :is(), :where() or :not(), each an alternative or a refusal; those in a :has() are"""
+    out = set()
+    for comp in compounds(selector):
+        for kind, name, arg in simple_parts(comp):
+            if kind in ("id", "class"):
+                out.add(name)
+            elif kind == "pc" and name == "has":
+                out |= set().union(*(required_names(s) for s in top_split(arg)))
+    return out
+
+
+BOX_SIDES = {"top": {"top"}, "right": {"right"}, "bottom": {"bottom"}, "left": {"left"}, "inline": {"left", "right"},
+             "block": {"top", "bottom"}, "inline-start": {"left", "right"}, "inline-end": {"left", "right"},
+             "block-start": {"top", "bottom"}, "block-end": {"top", "bottom"}}
+SIDE_WORDS = "|".join(sorted(BOX_SIDES, key=len, reverse=True))
+# a shorthand and what it sets beyond the properties its name starts (border and border-left-color are found by name)
+SETS_TOO = {"font": ("line-height",), "gap": ("row-gap", "column-gap"), "grid-gap": ("gap", "row-gap", "column-gap"),
+            "place-items": ("align-items", "justify-items"), "place-content": ("align-content", "justify-content"),
+            "place-self": ("align-self", "justify-self"), "flex-flow": ("flex-direction", "flex-wrap"),
+            "grid": ("grid-template-rows", "grid-template-columns", "grid-template-areas", "grid-auto-rows", "grid-auto-columns", "grid-auto-flow"),
+            "grid-area": ("grid-row-start", "grid-row-end", "grid-column-start", "grid-column-end", "grid-row", "grid-column"),
+            "columns": ("column-width", "column-count"), "white-space": ("text-wrap", "text-wrap-mode", "white-space-collapse"),
+            "contain-intrinsic-size": ("contain-intrinsic-width", "contain-intrinsic-height", "contain-intrinsic-inline-size", "contain-intrinsic-block-size"),
+            "width": ("inline-size",), "height": ("block-size",), "min-width": ("min-inline-size",), "min-height": ("min-block-size",),
+            "max-width": ("max-inline-size",), "max-height": ("max-block-size",)}
+
+
+def property_parts(prop):
+    """what a property sets, as box sides: margin-inline -> {margin-left, margin-right}, border -> every side's width,
+    style and colour, border-radius every corner; any other, itself"""
+    p = re.sub(r"^-(?:webkit|moz|ms)-", "", prop.lower())
+    for f in ("margin", "padding", "scroll-margin", "scroll-padding", "inset"):
+        m = re.fullmatch(re.escape(f) + r"(?:-(%s))?" % SIDE_WORDS, p)
+        if m:
+            return {f"{f}-{s}" for s in BOX_SIDES.get(m.group(1), {"top", "right", "bottom", "left"})}
+    if p in ("top", "right", "bottom", "left"):
+        return {"inset-" + p}
+    m = re.fullmatch(r"border(?:-(%s))?(?:-(width|style|color))?" % SIDE_WORDS, p)
+    if m:
+        return {f"border-{s}-{k}" for s in BOX_SIDES.get(m.group(1), {"top", "right", "bottom", "left"})
+                for k in ([m.group(2)] if m.group(2) else ["width", "style", "color"])}
+    m = re.fullmatch(r"border(?:-(top|bottom)-(left|right)|-((?:start|end)-(?:start|end)))?-radius", p)
+    if m:
+        return {f"radius-{m.group(1)}-{m.group(2)}"} if m.group(1) else {f"radius-{v}-{h}" for v in ("top", "bottom") for h in ("left", "right")}
+    return {p}
+
+
+def properties_meet(p, q):
+    """whether two declarations' properties set something in common: the same one, one the other's shorthand
+    (margin and margin-top, border and border-left-color, font and font-size or line-height, inset and top, gap and
+    row-gap, place-items and align-items, overflow and overflow-x), or the same side in logical and physical words"""
+    a, b = (re.sub(r"^-(?:webkit|moz|ms)-", "", x.lower()) for x in (p, q))
+    return (a == b or "all" in (a, b) or a.startswith(b + "-") or b.startswith(a + "-") or b in SETS_TOO.get(a, ())
+            or a in SETS_TOO.get(b, ()) or bool(property_parts(a) & property_parts(b)))
+
+
+def declared(body):
+    """the properties a rule's declarations set"""
+    return {d.split(":", 1)[0].strip().lower() for d in top_split(body, ";") if ":" in d}
+
+
+def order_pairs(sheet_rules, app_rules):
+    """(#1321) [(rule of a page sheet, rule of app.css)] whose order decides an element's style: a selector of each
+    as specific as one of the other's, their right-most compounds sharing a class, an id or an element name, and a
+    property in common. app_rules: layered_rules(app.css), its pages layer's counted (in any @media), not a @keyframes'
+    steps. A selector whose right-most compound names none (.x>*) is left to the browser checks (page_sheets_check)"""
+    app, by_spec = [], {}
+    for r in app_rules:
+        if r[0][:1] == ("@layer pages",) and not any(c.startswith("@keyframes") for c in r[0]):
+            for s in top_split(r[1]):
+                by_spec.setdefault(specificity(s), []).append((len(app), subject(s)))
+            app.append((r, declared(r[2])))
+    out = []
+    for m in sheet_rules:
+        hits, props = set(), declared(m[2])
+        for s in top_split(m[1]):
+            mine = subject(s)
+            hits |= {n for n, theirs in by_spec.get(specificity(s), ()) if mine & theirs}
+        out += [(m, app[n][0]) for n in sorted(hits) if any(properties_meet(p, q) for p in props for q in app[n][1])]
+    return out
+
 
 class CssTokens(unittest.TestCase):
     def test_the_token_file_holds_only_tokens(self):
@@ -732,6 +998,45 @@ class CssTokens(unittest.TestCase):
             with open(path, encoding="utf-8") as f:
                 links = re.findall(r'<link rel="stylesheet" href="(?:\.\./)?css/([\w.-]+)">', f.read())
             self.assertEqual(links[:2], ["tokens.css", "base.css"], f"{rel(path)} loads tokens.css, then base.css, first")
+
+    def test_sign_in_sheet_is_the_apps_own_rules(self):   # #1321
+        """sign-in and setup load auth.css instead of app.css (#1321: a cold load paints them sooner): app.css's own
+        rules they use, copied word for word, each in its layer and @media and in app.css's order, and their own .auth
+        rules, which are only there. A rule changed or moved in app.css and not in auth.css fails here; a transition
+        copied brings app.css's reduced-motion rule with it"""
+        self.assertEqual(layered_rules('/* a{b:c} */ @layer a, b;\n@layer a {\n.x { color : var(--ink) ;\n }\n'
+                                       '@media (max-width:640px),(pointer:coarse){ .y{a:b} .z::before{content:"}"} }\n}\n.q{d:e}'),
+                         [(("@layer a",), ".x", "color : var(--ink) ;"), (("@layer a", "@media (max-width:640px),(pointer:coarse)"), ".y", "a:b"),
+                          (("@layer a", "@media (max-width:640px),(pointer:coarse)"), ".z::before", 'content:"}"'), ((), ".q", "d:e")])
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            app_css = f.read()
+        with open(os.path.join(ROOT, "www", "css", "auth.css"), encoding="utf-8") as f:
+            auth_css = f.read()
+        order = re.search(r"(?m)^@layer [\w, ]+;", app_css).group()
+        self.assertRegex(auth_css, r"^(?:\s|/\*(?s:.*?)\*/)*" + re.escape(order), "auth.css starts with app.css's layers' order")
+        app, auth = layered_rules(app_css), layered_rules(auth_css)
+        self.assertEqual([r for r in auth if not r[0] or not r[0][0].startswith("@layer ")], [], "every rule of auth.css in a layer")
+        self.assertEqual([r for r in auth if ".auth" not in r[1] and r not in app], [],
+                         "a rule changed in app.css: change it in www/css/auth.css too")
+        # and in app.css's order (in a layer, of two rules as specific the later wins): each found after the last
+        at, unordered = -1, []
+        for r in (r for r in auth if ".auth" not in r[1] and r in app):
+            try:
+                at = app.index(r, at + 1)
+            except ValueError:
+                unordered.append(r[1])
+        self.assertEqual(unordered, [], "auth.css's copies out of app.css's order: put them as app.css has them")
+        self.assertEqual([r for r in app if ".auth" in r[1]], [], "sign-in's and setup's own rules (.auth) are in auth.css only")
+        calm = next(r for r in app if r[0][-1].startswith("@media (prefers-reduced-motion"))
+        if any(re.search(r"(?<![\w-])(?:transition|animation)(?![\w-])", d) for _, _, d in auth):
+            self.assertIn(calm, auth, "a transition or animation in auth.css comes with app.css's reduced-motion rule")
+        for path in files("html"):
+            with open(path, encoding="utf-8") as f:
+                links = re.findall(r'<link rel="stylesheet" href="(?:\.\./)?css/([\w.-]+)">', f.read())
+            if rel(path) in ("www/login.html", "www/setup.html"):
+                self.assertEqual(links, ["tokens.css", "base.css", "auth.css"], rel(path))
+            else:
+                self.assertNotIn("auth.css", links, rel(path))
 
     def test_no_more_raw_values_than_allowed(self):
         now, problems = found(), []
@@ -987,6 +1292,131 @@ class CssTokens(unittest.TestCase):
         self.assertEqual(crit_counts([("www/js/x.js", 'a = "var(--crit)"; // var(--crit)\nb = "var(--crit-fill)"'),
                                       ("www/css/x.css", "/* var(--crit) */.a{color:var(--crit)}")]),
                          {"www/js/x.js": 2, "www/css/x.css": 1})
+
+    def test_a_page_sheet_is_linked_by_its_page_alone_after_app_css(self):   # #1321, cold-load 2
+        """each sheet of PAGE_SHEETS is its page's, linked right after app.css (sharing.html's before summary.css), by
+        no other page; it starts with app.css's layers' order and holds only pages-layer rules; and every stylesheet
+        but the shared ones is a page's"""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            order = re.search(r"(?m)^@layer [\w, ]+;", f.read()).group()
+        for sheet, page in PAGE_SHEETS.items():
+            path = os.path.join(ROOT, "www", "css", sheet)
+            self.assertTrue(os.path.isfile(path), f"www/css/{sheet}: no such file")
+            self.assertEqual(css_links(page), ["tokens.css", "base.css", "app.css", sheet] + (["summary.css"] if page == "sharing.html" else []),
+                             f"{page} links tokens.css, base.css, app.css, then its own {sheet}")
+            for other in (rel(p)[4:] for p in files("html")):
+                if other != page:
+                    self.assertNotIn(sheet, css_links(other), f"{other} links {page}'s own {sheet}")
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            self.assertRegex(text, r"^(?:\s|/\*(?s:.*?)\*/)*" + re.escape(order), f"{sheet} starts with app.css's layers' order")
+            self.assertEqual([r for r in layered_rules(text) if r[0][:1] != ("@layer pages",)], [], f"every rule of {sheet} in @layer pages")
+        for path in files("css"):
+            name = os.path.basename(path)
+            self.assertTrue(name in SHARED_SHEETS or name in PAGE_SHEETS, f"{rel(path)}: a stylesheet no page's own (PAGE_SHEETS) and none shared")
+
+    def test_a_page_sheet_holds_only_its_pages_rules(self):   # #1321, cold-load 2
+        """every selector of a page sheet's rules needs a class or an id (not one it refuses or offers as an
+        alternative) that its page's files name, a whole word, and no other page's do: its markup and its scripts,
+        those it inserts too (page_files)"""
+        self.assertEqual(sorted(required_names(".a:not(.b) :is(.c,.d)>#e:has(.f)")), ["a", "e", "f"])
+        self.assertEqual(sorted(re.findall(r"el\(\s*\"script\"", "\n".join(t for _, t in www_texts() if _.endswith(".js")))), ['el("script"'] * 2,
+                         "a script inserting scripts: page_files reads app.js's TAB_FILES and drop.js's list; add a third there")
+        words = {p: set(re.findall(r"[\w-]+", "\n".join(page_files(p)))) for p in app_pages()}
+        for sheet, page in PAGE_SHEETS.items():
+            with open(os.path.join(ROOT, "www", "css", sheet), encoding="utf-8") as f:
+                rules = layered_rules(f.read())
+            others = set().union(*(w for p, w in words.items() if p != page))
+            loose = [s for _, sel, _ in rules for s in top_split(sel) if not required_names(s) & words[page] - others]
+            self.assertEqual(loose, [], f"{sheet}: a rule another page can match stays in app.css")
+
+    def test_doc_suggest_row_keeps_layout(self):   # #1973
+        """In a wrapping Inbox row (.doc-list>li:has(>.doc-suggest)), .doc-row must use flex-basis 0 and width:auto so
+        its base width:100% doesn't push the checkbox, row and Mark filed onto separate lines, and .doc-suggest must
+        indent to the title column both with and without .doc-pick."""
+        with open(os.path.join(ROOT, "www", "css", "records.css"), encoding="utf-8") as f:
+            rules = layered_rules(f.read())
+        by_sel = {sel: body for _, sel, body in rules}
+        row = by_sel[".doc-list>li>.doc-row"]
+        self.assertIn("flex:1 1 0", row)
+        self.assertIn("min-width:0", row)
+        self.assertIn("width:auto", row)
+        suggest = by_sel[".doc-suggest"]
+        self.assertIn("calc(var(--sp-2) + var(--fs-3) + var(--sp-3))", suggest)
+        picked = by_sel[".doc-list>li:has(>.doc-pick)>.doc-suggest"]
+        self.assertIn("padding-left:calc(var(--sp-1) + var(--sp-5) + var(--sp-1) + var(--sp-2) + var(--fs-3) + var(--sp-3))", picked)
+
+    def test_add_shows_in_forced_colours(self):
+        """Add in the sidebar is filled with the bar's ink, which forced colours make the text's own: there its ground is
+        a button's, so its + and caret show."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            forced = [body for at, sel, body in layered_rules(f.read()) if "forced-colors" in str(at) and "#addMenuBtn:is(" in sel]
+        self.assertEqual([("background:ButtonFace" in b, "color:ButtonText" in b) for b in forced], [(True, True)])
+
+    def test_a_share_links_history_heads_sit_over_their_values(self):
+        """On a share link's Lab results only the list's own last heading (Results) is at the right, not the last one of
+        a test's history, a table inside it."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            right = [sel for _, sel, body in layered_rules(f.read()) if ".share-latest" in sel and "last-child" in sel and "text-align:right" in body]
+        self.assertEqual(right, [".share-latest td.share-n,.share-latest>thead th:last-child"])
+
+    def test_a_long_test_name_wraps_on_a_share_link(self):
+        """A share link's Lab results: a test's name on one line up to a width, then wrapped, a long word too, so the table
+        stays inside its card; on a phone and printed, inside its own column."""
+        with open(os.path.join(ROOT, "www", "css", "share.css"), encoding="utf-8") as f:
+            rules = [(str(at), body) for at, sel, body in layered_rules(f.read()) if sel == ".share-latest .share-open"]
+        self.assertEqual(len(rules), 3, rules)
+        for want in ("max-width:18rem", "white-space:normal", "overflow-wrap:anywhere"):
+            self.assertIn(want, rules[0][1])
+        self.assertEqual([("640px" in at, "print" in at, body) for at, body in rules[1:]], [(True, False, "max-width:100%"), (False, True, "max-width:100%")])
+
+    def test_the_visit_summarys_buttons_have_room_between_them(self):
+        """Questions and notes for this visit: Add a question, Add a note and Add from since the last visit apart, as in
+        the appointment's drawer, where .btn's own margin spaces them (none in an .acct page)."""
+        with open(os.path.join(ROOT, "www", "css", "summary.css"), encoding="utf-8") as f:
+            by_sel = {sel: body for _, sel, body in layered_rules(f.read())}
+        self.assertEqual(by_sel.get("#sumPrep .prep-adds"), "display:flex;flex-wrap:wrap;gap:var(--sp-2)")
+
+    def test_a_supply_rows_name_stays_whole(self):
+        """On Medications' Supply a ledger row's name has a width to start from, so on a narrow screen the count wraps
+        under it; from the ledger's own basis of 0 the count took its room and the name broke every two or three letters."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            ledger = {sel: body for _, sel, body in layered_rules(f.read())}
+        self.assertIn("flex:1 1 0", ledger[".ov-row:not(.ov-out>*)>.n"])
+        self.assertIn("flex:1 1 9em", ledger[".ov-row.sup-row:not(.ov-out>*)>.n"])   # (a class more than the ledger's: it wins)
+
+    def test_no_page_sheet_rule_depends_on_its_order_against_app_css(self):   # #1321, cold-load 2
+        """a rule of a page sheet comes after every rule of app.css now: none may meet one of app.css's pages layer on
+        a property (or its shorthand) with a selector as specific whose right-most compound shares a class, an id or an
+        element, where which comes later decides an element's style"""
+        L = layered_rules
+        self.assertEqual(len(order_pairs(L("@layer pages{.lt-row>svg{width:1px}}"), L("@layer pages{svg.ck-pos{width:2px}}"))), 1)
+        self.assertEqual(order_pairs(L("@layer pages{.a .b{color:x}}"), L("@layer pages{.c .d{color:y}}")), [])
+        self.assertEqual(len(order_pairs(L("@layer pages{.a .b{margin-top:0}}"), L("@layer pages{@media (x){.c>.b{margin:1px}}}"))), 1)
+        self.assertEqual(len(order_pairs(L("@layer pages{.a .b{margin-inline-start:0}}"), L("@layer pages{.c b.b{margin-left:1px}}"))), 0)   # (more specific)
+        self.assertEqual(len(order_pairs(L("@layer pages{.a b{margin-inline-start:0}}"), L("@layer pages{.c b{margin-left:1px}}"))), 1)
+        self.assertEqual(order_pairs(L("@layer pages{.a .b{color:x}}"), L("@layer pages{.c .b:hover{color:y}}")), [])   # (more specific)
+        self.assertEqual(order_pairs(L("@layer pages{.a .b{color:x}}"), L("@layer utilities{.b .q{color:y}}")), [])   # (another layer)
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            app = layered_rules(f.read())
+        for sheet in PAGE_SHEETS:
+            with open(os.path.join(ROOT, "www", "css", sheet), encoding="utf-8") as f:
+                pairs = order_pairs(layered_rules(f.read()), app)
+            self.assertEqual([f"{m[1]}{{{m[2]}}} and app.css's {s[1]}{{{s[2]}}}" for m, s in pairs], [],
+                             f"{sheet}: this rule's place against app.css's decides an element's style: keep it in app.css")
+
+    def test_offsite_choice_hint_overrides_utilities_margin_reset(self):   # #1321, #156
+        """p.hint.ofs-choice-hint carries both classes: .ofs-dlg .ofs-choice-hint must follow .ofs-dlg :is(.hint,.ofs-err)
+        inside app.css's @layer utilities so margin:0 doesn't drop its left indent."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            app = layered_rules(f.read())
+        with open(os.path.join(ROOT, "www", "css", "settings.css"), encoding="utf-8") as f:
+            settings = layered_rules(f.read())
+        self.assertEqual([s for _, s, _ in settings if s == ".ofs-dlg .ofs-choice-hint"], [])
+        util = [(s, d) for ctx, s, d in app if "@layer utilities" in ctx]
+        reset_i = next(i for i, (s, d) in enumerate(util) if s == ".ofs-dlg :is(.hint,.ofs-err)" and "margin:0" in d)
+        hint_i = next((i for i, (s, d) in enumerate(util) if s == ".ofs-dlg .ofs-choice-hint" and "margin-left:" in d), -1)
+        self.assertGreater(hint_i, reset_i, ".ofs-dlg .ofs-choice-hint must follow .ofs-dlg :is(.hint,.ofs-err) in @layer utilities")
 
 
 if __name__ == "__main__":

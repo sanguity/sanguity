@@ -26,7 +26,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
   const GROUPS = SG_PAGES.settings.groups;   // groups.js: one list, which the command palette searches too (#273)
   /* whose settings each group holds: the registry's sections say it by their settings' scope (data-scope); a group
      missing here goes by that */
-  const WHO = {security: "you", device: "you", display: "you"};
+  const WHO = {security: "you", device: "you", display: "you", report: "you"};
   const SAY = {
     profile: ["This profile", ", for everyone it's shared with."],
     you: ["Just for you", ", on every profile you see."],
@@ -52,7 +52,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     (sgConnected(ME) ? "a portal or health plan set up, " : "") + "or anything else about the whole server, ask your admin.";   // (#1096: portals while they're on)
   let told = null, ready = false, locked = false;
   function whyNot(hash = location.hash) {
-    const h = decodeURIComponent(hash.slice(1)), role = main.dataset.role, g = GROUPS.find(x => x.id === h || x.has.includes(h));
+    const h = hashName(hash), role = main.dataset.role, g = GROUPS.find(x => x.id === h || x.has.includes(h));
     if (told || !ready || !g) return;
     const why = g.admin ? !ME.user.is_admin && NOT_ADMIN() : role && g.why && RANK[role] < RANK[g.needs] && g.why;
     if (!why) return;
@@ -64,7 +64,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
   const NOTICES = ["restartBar", "secNotice", "codeNotice", "syncNotice", "backupNotice"].map(id => document.getElementById(id)), none = document.getElementById("noProfiles");
   // Install's parts with changes to save (the backups kept, the sync defaults' numbers: admin-backups.js, admin-sources.js);
   // (#1173) any of them, and the cards with none of their own, may hold settings that need a restart too (restart.js)
-  const ADM = {"gen-host": [hostSave, hostDiscard], "signin-rules": [genSecSave, genSecDiscard], "signin-provider": [signinSave, signinDiscard],
+  const ADM = {"gen-instance": [giNameSave, giNameDiscard], "gen-host": [hostSave, hostDiscard], "signin-rules": [genSecSave, genSecDiscard], "signin-provider": [signinSave, signinDiscard],
                logging: [genBkSave, genBkDiscard],   // Logs and activity's (General's before #1153): the days of activity kept (gen-backups.js)
                "gen-phone": [phoneSave, phoneDiscard], "gen-notify": [notifySave, notifyDiscard], backups: [bkKeepSave, bkKeepDiscard], "sec-sync": [syncSave, syncDiscard]};
   const adm = p => !!ADM[p.id] || !!RS_BOX[p.id];
@@ -97,7 +97,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
       // changed) keeps focus and its words in the bar; the parts after it save without taking focus, theirs said after
       let wait = null;
       const after = [];
-      for (const p of parts) if (ADM[p.id] && p.sgDirty?.own) {   // (#1173: its own changes, util.js cardDirty)
+      for (const p of parts) if (ADM[p.id] && p.sgDirty?.own) {   // (#1173: its own changes, util-app.js cardDirty)
         const m = wait == null ? msg : el("span");
         await ADM[p.id][0](m, had && wait == null);
         if (wait != null && m.textContent) { after.push(" ", ...m.childNodes); sayIn(msg, [wait, ...after], m.classList.contains("bad")); }
@@ -130,16 +130,26 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     if (sgMoved()) return;   // what was here and isn't about how things look (moved.js)
     nav.start();
     try { ME = await call("me"); } catch (e) { return; }
+    /* the way back to the getting-started guide (#1762, util-app.js guideBar): its Sign-in and Backups steps' links here
+       carry ?guide=signin or ?guide=backups (Backups an admin's step, so no bar for anyone else); once backups are on
+       (admin-backups.js says so), the bar says that */
+    const toDo = {signin: "Getting started: turn on two-factor sign-in here, then go back to the guide.",
+                  ...(ME.user.is_admin ? {backups: "Getting started: keep a copy of the key and turn backups on here, then go back to the guide."} : {})};
+    const guide = guideBar(toDo, nav.nav);
+    if (guide?.step === "backups") document.addEventListener("sg:backups", ev => guide.say(ev.detail.schedule !== "off" ? "Backups are on." : toDo.backups));
     await datesReady();   // dates in this person's time zone and format (dates.js)
     $("#who").textContent = ME.user.username;
     { const w = plainHttpWarning(); if (w) { $("#insecure").textContent = w; $("#insecure").hidden = false; } }
     $("#intro").hidden = false;
+    $("#demoNote").hidden = !ME.demo;
     // a one-time password to replace, or a second factor the server requires: that alone, the sidebar put away (account.js)
     if (acctLock()) { locked = ready = true; nav.hide(); nav.follow(); return; }
     const first = setStart();   // this person's (settings.js)
     acctStart(first);           // You's (account.js)
+    reportStart(ME.user.is_admin && !ME.user.admin_needs_two_factor);   // Report a problem's (report.js, #1118): made only when asked; the errors tick for who main.admin allows
     adminStart(first);          // Install's, for admins (admin.js)
     await first;
+    guide?.again();   // (#1762) the profile picked
     ready = true;
     nav.refresh();
     whyNot();

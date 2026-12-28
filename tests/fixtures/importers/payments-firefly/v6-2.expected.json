@@ -1,0 +1,88 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": []
+  }
+ },
+ "warnings": [],
+ "choices": {
+  "total": 12,
+  "from": "2026-01-01",
+  "to": "2026-03-26",
+  "lists": [
+   {
+    "key": "categories",
+    "label": "Categories",
+    "items": [
+     {
+      "name": "Groceries",
+      "n": 2
+     },
+     {
+      "name": "Medical",
+      "n": 2
+     },
+     {
+      "name": "Pharmacy",
+      "n": 2
+     },
+     {
+      "name": "Dental",
+      "n": 1
+     },
+     {
+      "name": "Income",
+      "n": 1
+     },
+     {
+      "name": "Rent",
+      "n": 1
+     }
+    ],
+    "more": 0
+   },
+   {
+    "key": "tags",
+    "label": "Tags",
+    "items": [
+     {
+      "name": "HSA",
+      "n": 3
+     },
+     {
+      "name": "dental-2026",
+      "n": 1
+     }
+    ],
+    "more": 0
+   },
+   {
+    "key": "budgets",
+    "label": "Budgets",
+    "items": [
+     {
+      "name": "Health",
+      "n": 3
+     },
+     {
+      "name": "Household",
+      "n": 2
+     }
+    ],
+    "more": 0
+   }
+  ],
+  "flags": [
+   {
+    "key": "deposits",
+    "label": "Count deposits in these as refunds",
+    "on": true
+   }
+  ],
+  "words": null
+ }
+}

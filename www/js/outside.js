@@ -15,7 +15,7 @@ const SgOutside = (() => {
   const sub = text => el("h3", {class: "sub", text});
   const dl = rows => el("dl", {}, ...rows.filter(r => r).flatMap(([k, v]) => [el("dt", {text: k}), el("dd", {}, v)]));
   const times = n => n === 1 ? "once" : `${n} times`;
-  const none = what => emptyState(what, null, {cls: ""});   // a list with nothing in it says so (util.js, #499: "None yet.")
+  const none = what => emptyState(what, null, {cls: ""});   // a list with nothing in it says so (util-app.js, #499: "None yet.")
   const profileOf = e => e.profile_name || (e.profile == null ? (["Provider directory", "Sign-in provider", "Notification server", "Text recognition language", "Update check", "Reachability test"].includes(e.purpose) ? "no profile (the install's)" : "no profile (an admin's test)") : "profile " + e.profile);
 
   function source(s) {
@@ -185,7 +185,7 @@ const SgOutside = (() => {
     try {
       const r = await api("outside");
       if (r.status === 401) return;   // admin.js sends the page to sign-in
-      if (!r.ok) throw new Error(r.status + " " + r.statusText);
+      if (!r.ok) throw new Error(noAnswer(r));
       v = await r.json();
     } catch (e) {
       sayIn(msg, "Couldn't load the outside connections: " + e.message, true);
@@ -229,6 +229,10 @@ const SgOutside = (() => {
       ...(v.updates ? [sub("Update check"),   // (#1159) an admin's alone, while it's on
         el("p", {class: "muted"}, "GitHub's releases, asked once a day for Sanguity's latest, in ", el("a", {href: "#gen-instance", text: "General, This server"}), "."),
         contacts(v.updates.contacts, "Not asked yet.")] : []),
+      ...(v.offsite ? [sub("Off-site backups"),   // (#156) an admin's alone, while off-site copies are on
+        el("p", {class: "muted"}, v.offsite.hosts.length ? `${v.offsite.hosts.join(", ")}: where backups are sent, encrypted again, as set in ` : "Where backups are sent, encrypted again, while set up in ",
+          el("a", {href: "#offsite", text: "Backups, Off-site copies"}), "."),
+        contacts(v.offsite.contacts, "Not contacted yet.")] : []),
       ...(v.languages ? [sub("Text recognition languages"),   // (#1129) an admin's alone, while downloading them is on
         el("p", {class: "muted"}, "The tesseract-ocr project's language files, downloaded only when an admin asks for one, in ",
           el("a", {href: "#gen-ocr", text: "General, Text recognition"}), "."),

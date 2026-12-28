@@ -17,7 +17,7 @@ Names hold nothing of the person's but the dates: no names of payees or files, n
 """
 import csv, datetime, io, json, math, os, re, zipfile
 
-from . import crypto, oop, pdfdoc, records
+from . import clock, crypto, oop, pdfdoc, records
 from .importers import common
 
 SRC = oop.SRC_LABELS
@@ -216,7 +216,7 @@ def pdf_bytes(p):
 def stream(p, now=None):
     """The zip, a piece at a time."""
     from .export import _Sink
-    stamp = (now or datetime.datetime.now()).timetuple()[:6]
+    stamp = (now or clock.now()).timetuple()[:6]
     sink = _Sink()
     zf = zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, compresslevel=6)
 

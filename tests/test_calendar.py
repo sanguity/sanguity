@@ -7,7 +7,7 @@ tentative, "expected, not scheduled"). Medication reminders (#162): each time a 
 time zone, with a VTIMEZONE checked against the tz database through clock changes in both hemispheres, a zone whose
 rules changed and one with none; DTSTART on a day of the rule, UNTIL in UTC (floating with floating times), ended by
 its until day or by the records saying the medication stopped; "Medication" unless full details; off, or a feed
-without them, lists none; who may set them, refusals, encrypted, kept when imports are undone. Only the token's hash is stored; rotation and revocation stop the old address;
+without them, lists none; who may set them, refusals, encrypted, kept when imports are undone. A supply with Remind me on (#1667): all day on its days-before day, "Sanguity refill" unless full, its UID kept as fills come, none without Remind me, an end, or the feed's reminders. Only the token's hash is stored; rotation and revocation stop the old address;
 a wrong token, a wrong profile or a person whose access ended all get the same bare 404; no cookie is set; fetches are
 throttled; creation, rotation and revocation are logged but fetches aren't. Fictional data only.
 
@@ -15,6 +15,7 @@ throttled; creation, rotation and revocation are logged but fetches aren't. Fict
 """
 import json, os, re, sys, tempfile, unittest
 from datetime import date, datetime, timedelta, timezone
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-calendar-test-")
@@ -29,7 +30,7 @@ import logging, shutil   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, calendar, crypto, db as dbm, main, profiles as prof, records, security as sec   # noqa: E402
+from server import accounts, activity, calendar, clock, crypto, db as dbm, main, med_reminders, med_supply, medications, profiles as prof, records, security as sec, settings, supply   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -265,6 +266,68 @@ class Calendar(unittest.TestCase):
             finally:
                 self.drop(pid=pid)
 
+    # ---------------------------------------------------------------- an appointment's identity (visit-prep 1, #1668)
+
+    def test_appointment_ident_rule(self):   # the calendar's rule, byte for byte: its UIDs are hashed from it
+        from server import visitprep
+        u = {"t": "2026-12-20T10:30:00", "title": "Follow-up visit; bring list, please", "who": "Dr. Fictional Example",
+             "where": "Riverside Clinic, Suite 4"}
+        self.assertEqual(visitprep.ident(u), "upcoming|2026-12-20T10:30:00|Follow-up visit; bring list, please|Riverside Clinic, Suite 4")
+        self.assertEqual(visitprep.ident({**u, "key": "fhir:Appointment/fict-1"}), "upcoming|fhir:Appointment/fict-1")
+        self.assertEqual(visitprep.ident({**u, "key": ""}), visitprep.ident(u), "an empty key: the date, title and place")
+        self.assertEqual(visitprep.ident({**u, "key": None}), visitprep.ident(u))
+        self.assertEqual(visitprep.ident({"t": "2026-12-20", "title": "Eye exam (fictional)"}),
+                         "upcoming|2026-12-20|Eye exam (fictional)|None", "no place reads None, as the feed's UIDs always had it")
+        self.assertEqual(visitprep.ident({}), "upcoming|None|None|None")
+
+    def test_appointment_ident_not_tidied(self):   # no trimming or case-folding; a key outlives a move
+        from server import visitprep
+        u = {"t": "2026-12-20", "title": "Eye exam (fictional)", "who": "Dr A", "where": "Lakeside"}
+        self.assertNotEqual(visitprep.ident(u), visitprep.ident({**u, "title": "Eye exam (fictional) "}))
+        self.assertNotEqual(visitprep.ident(u), visitprep.ident({**u, "title": "eye exam (fictional)"}))
+        self.assertEqual(visitprep.ident({**u, "who": "Dr B"}), visitprep.ident(u), "who isn't part of it")
+        self.assertNotEqual(visitprep.ident({**u, "t": "2026-12-27"}), visitprep.ident(u), "unkeyed and moved: another appointment")
+        self.assertEqual(visitprep.ident({**u, "key": "fhir:Appointment/fict-2"}),
+                         visitprep.ident({**u, "key": "fhir:Appointment/fict-2", "t": "2026-12-27", "where": "Riverside"}),
+                         "keyed and moved: the same one")
+
+    def test_feed_uids_unchanged_by_the_shared_ident(self):   # no subscriber gets a second copy of each appointment
+        import hashlib, hmac
+        ups = [{"t": D(12) + "T10:30:00", "title": "Follow-up visit; bring list, please", "who": "Dr. Fictional Example",
+                "where": "Riverside Clinic, Suite 4", "dx": "", "procs": []},
+               {"t": D(20), "title": "Bloodwork (fictional)", "who": "", "where": "", "dx": "", "procs": [], "key": "fhir:Appointment/fict-1"},
+               {"t": D(30), "title": "Eye exam (fictional)", "dx": "", "procs": []}]
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Same UIDs (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {**DATA, "labs": [], "upcoming": ups}, "dataset")
+            records.store(db, pid, {**DATA, "labs": [], "upcoming": ups[1:]}, "dataset")   # two of them again, a second import
+        idents = [a["ident"] for a in calendar.appointments(db, pid, TODAY)]
+        secret = calendar._uid_secret(db)
+        db.close()
+        want = [f"upcoming|{D(12)}T10:30:00|Follow-up visit; bring list, please|Riverside Clinic, Suite 4",
+                "upcoming|fhir:Appointment/fict-1", f"upcoming|{D(30)}|Eye exam (fictional)|None"]
+        self.assertEqual(idents, want, "each once, by day, though two imports list two of them")
+        j = self.make(pid=pid)
+        try:
+            uids = {e["UID"][1] for e in parse(self.fetch(j["path"]).text)["events"]}
+        finally:
+            self.drop(pid=pid)
+        for ident in want:
+            self.assertIn(hmac.new(secret, f"{pid}|{ident}".encode("utf-8"), hashlib.sha256).hexdigest()[:32] + "@sanguity", uids, ident)
+
+    def test_calendar_uses_the_shared_ident(self):   # one rule, one place: pick() (appointments and Household) asks visitprep
+        from unittest import mock
+        from server import visitprep
+        rows = [("Upload", {"t": D(5), "title": "One (fictional)", "where": "A"}),
+                ("Upload", {"t": D(6), "title": "Two (fictional)", "where": "B", "key": "fhir:Appointment/fict-3"})]
+        self.assertEqual(len(calendar.pick(rows, TODAY)), 2)
+        # weakened: ident replaced on purpose, to show pick() asks visitprep for each identity instead of a copy of the rule
+        with mock.patch.object(visitprep, "ident", lambda u: "upcoming|fictional-same"):
+            got = calendar.pick(rows, TODAY)
+        self.assertEqual([(a["title"], a["ident"]) for a in got], [("One (fictional)", "upcoming|fictional-same")],
+                         "the identity, and so which are the same appointment, come from visitprep.ident")
+
     # ---------------------------------------------------------------- the feed's format and contents
 
     def test_valid_ics_and_stable_uids(self):
@@ -370,6 +433,79 @@ class Calendar(unittest.TestCase):
             self.assertLessEqual(len(part.encode("utf-8")), 75)
         self.assertEqual(folded[:-2].replace("\r\n ", ""), line, "unfolds to the same line, no character split")
 
+    def test_control_and_direction_chars_dropped(self):   # #1970
+        from server import appeals, bidi, followups, rec_requests
+        # escape(): C0/C1 controls (except tab and line breaks) and direction controls dropped; tab and RTL letters kept
+        all_c0_c1 = "".join(chr(c) for c in list(range(0x00, 0x09)) + [0x0b, 0x0c] + list(range(0x0e, 0x20)) + list(range(0x7f, 0xa0)))
+        self.assertEqual(calendar.escape(f"A\tB{all_c0_c1}\u202e\u2066\u200f\u061cدواء;,\nC\r\nD\rE"), "A\tBدواء\\;\\,\\nC\\nD\\nE")
+
+        # Full feed with every kind of event carrying control and direction characters
+        odd = "\x00\x07\x1b\x7f\x9f\u202e\u2066\u200e"
+        day = TODAY + timedelta(days=5)
+        db = dbm.connect()
+        pid = prof.create_profile(db, f"Pat{odd}ient", owner_id=self.uid["robin"])
+        meds_data = {
+            "built": "2026-11-01T00:00:00+00:00", "source": f"Imp{odd}ort",
+            "events": [
+                {"id": 1, "t": D(-200), "k": "med", "title": f"Fict{odd}orin\x8510 mg", "sub": ""},
+                {"id": 2, "t": D(-25), "k": "rx", "title": f"FICT{odd}ORIN\x8510MG", "sub": "Pharmacy fill"},
+            ],
+            "details": {
+                "1": {"type": "med", "instructions": f"One{odd} tablet daily"},
+                "2": {"type": "med", "daysSupply": 30, "quantity": "30 TAB"},
+            },
+            "labs": [lab_series(f"Hemo{odd}globin", f"C{odd}BC", [-300, -210, -121, -30])],
+            "costs": [],
+            "upcoming": [{"t": day.isoformat() + "T10:30:00", "title": f"Vi{odd}sit\troom\x85A", "who": f"Dr.{odd} Example",
+                          "where": f"Cli{odd}nic", "dx": "", "procs": []}],
+        }
+        try:
+            with dbm.transaction(db):
+                records.store(db, pid, meds_data, "dataset")
+                med_key = next(iter(med_reminders.current(db, pid)))
+                med_reminders.add(db, pid, {"id": self.uid["robin"], "username": "robin"}, {
+                    "med": med_key, "name": f"Fict{odd}orin",
+                    **med_reminders.line(["08:00"], [{"amount": 1, "unit": f"tab{odd}let"}], list(med_reminders.DAYS), D(-10), None),
+                    "tz": "UTC"})
+                med_supply.put(db, pid, {"id": self.uid["robin"], "username": "robin"},
+                               med_supply.clean({"med": med_key, "remind": True}))
+            # also verify direct med_reminders.feed_events() cleans Full medication names and falls back when empty
+            evs, _ = med_reminders.feed_events(db, pid, True, TODAY)
+            self.assertEqual(len(evs), 1)
+            self.assertEqual(evs[0]["summary"], "Fictorin 10 mg · 1 tablet")
+            self.assertEqual(evs[0]["dose"], "One tablet daily")
+            self.assertEqual(evs[0]["amount"], "1 tablet")
+            with (mock.patch.object(med_reminders, "current", lambda *a: {med_key: {"name": f" {odd} ", "spans": []}}),   # weakened: fictional empty-after-strip name
+                  mock.patch.object(med_reminders, "listing", lambda *a: [{   # weakened: fictional schedule line for the empty-name fallback
+                        "id": 99, "med": med_key, "name": f" {odd} ", "times": ["09:00"],
+                        "amounts": [{"amount": 1, "unit": "tab"}], "days": list(med_reminders.DAYS),
+                        "from": D(-10), "until": None, "tz": "UTC", "asneeded": False, "dose": None,
+                        "on": True, "paused": False}])):
+                fallback, _ = med_reminders.feed_events(db, pid, True, TODAY)
+                self.assertEqual(fallback[0]["summary"], "Medication · 1 tab")
+
+            dated = lambda kind: [{"ident": f"{kind}|1", "day": day, "summary": f"{kind}{odd} name", "words": True}]   # noqa: E731
+            feed = {"profile_id": pid, "profile_name": f"Pat{odd}ient", "details": "full", "labs": 1, "meds": 1,
+                    "tz": "UTC", "user_id": self.uid["robin"]}
+            with (mock.patch.object(followups, "feed_events", lambda *a: dated("follow-up")),   # weakened: fictional follow-up with control/bidi chars
+                  mock.patch.object(rec_requests, "feed_events", lambda *a: dated("request")),   # weakened: fictional request with control/bidi chars
+                  mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal"))):   # weakened: fictional appeal with control/bidi chars
+                text = calendar.build(db, feed, "http://testserver", now=datetime(TODAY.year, TODAY.month, TODAY.day, 12, tzinfo=timezone.utc))
+            cal = parse(text)
+            self.assertEqual(len(cal["events"]), 7, "appointment, labs, med reminder, refill, follow-up, request, appeal")
+            unfolded = "\n".join(unfold(text))
+            bad = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]|" + bidi.CONTROLS.pattern)
+            self.assertIsNone(bad.search(unfolded), f"control or bidi char left in feed: {bad.search(unfolded)!r}")
+            self.assertIn("SUMMARY:Visit\troomA", unfolded, "tab kept, C1 NEL dropped in escape()")
+            self.assertEqual(unescape(cal["props"]["X-WR-CALNAME"][1]), "Sanguity · Patient")
+            summaries = {unescape(e["SUMMARY"][1]) for e in cal["events"]}
+            for want in ("Visit\troomA", "Labs expected (CBC)", "Fictorin 10 mg · 1 tablet",
+                         f"Supply: Fictorin 10 mg, counted to {D(5)}", "follow-up name", "request name", "appeal name"):
+                self.assertIn(want, summaries)
+        finally:
+            db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            db.close()
+
     def test_zones(self):
         feed = {"profile_id": self.pid, "profile_name": "x", "details": "full", "labs": 0, "tz": "Nowhere/Fictional"}
         db = dbm.connect()
@@ -457,6 +593,65 @@ class Calendar(unittest.TestCase):
             self.assertNotIn(token, str(st), "the address is shown once, never again")
         finally:
             self.drop()
+
+    def test_without_a_link_back_the_same_words_and_no_address(self):   # sharing-port 4 (#1339)
+        """calendar.build with no base address (a feed fetched through the sharing port with no public address): no URL
+        line and no address in any description, every other word as with one."""
+        now, base = datetime.now(timezone.utc), "https://health.example.test"
+        link = f"{base}/?profile={self.pid}"
+        db = dbm.connect()
+        try:
+            for details in ("minimal", "full"):
+                feed = {"profile_id": self.pid, "profile_name": "x", "details": details, "labs": 1, "tz": "UTC",
+                        "user_id": self.uid["robin"]}
+                with_link = "\n".join(unfold(calendar.build(db, feed, base, now=now)))
+                without = "\n".join(unfold(calendar.build(db, feed, None, now=now)))
+                self.assertIn("BEGIN:VEVENT", without, details)
+                self.assertIn(f"URL:{link}", with_link, details)
+                expected = (with_link.replace(f"DESCRIPTION:Open Sanguity: {link}", "DESCRIPTION:Details are in Sanguity.")
+                            .replace(f"\\nOpen Sanguity: {link}", "").replace(f"Details are in Sanguity: {link}", "Details are in Sanguity."))
+                expected = re.sub(rf"^URL:{re.escape(link)}\n", "", expected, flags=re.M)
+                self.assertEqual(without, expected, details)
+                self.assertNotIn("profile=", without, details)
+        finally:
+            db.close()
+
+    def test_without_a_link_back_every_kind_of_event(self):   # sharing-port 4 (#1339)
+        """As above for each kind of event the records above don't have: a full appointment with nothing else to say,
+        a medication reminder, a follow-up, a records request, an appeal and a supply running low."""
+        from unittest import mock
+        from server import appeals, followups, med_reminders, rec_requests, supply
+        now, base = datetime.now(timezone.utc), "https://health.example.test"
+        link = f"{base}/?profile={self.pid}"
+        day = now.date() + timedelta(days=5)
+        bare = {"ident": "appt|bare", "title": "Check-up", "who": None, "source": None, "where": None, "at": None, "day": day}
+        reminder = {"ident": "med|1", "summary": "Medication", "dose": "1 tablet daily", "amount": "1 tablet",
+                    "lines": ["DTSTART:" + day.strftime("%Y%m%d") + "T080000", "DTEND:" + day.strftime("%Y%m%d") + "T081500"]}
+        dated = lambda kind: [{"ident": f"{kind}|1", "day": day, "summary": "Sanguity " + kind, "words": None}]   # noqa: E731
+        db = dbm.connect()
+        try:
+            with (mock.patch.object(calendar, "appointments", lambda *a: [bare]),   # weakened: fictional appointment
+                  mock.patch.object(med_reminders, "feed_events", lambda *a: ([reminder], {})),   # weakened: fictional reminder
+                  mock.patch.object(followups, "feed_events", lambda *a: dated("follow-up")),   # weakened: fictional follow-up
+                  mock.patch.object(rec_requests, "feed_events", lambda *a: dated("request")),   # weakened: fictional request
+                  mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal")),   # weakened: fictional appeal
+                  mock.patch.object(supply, "feed_events", lambda *a: dated("refill"))):   # weakened: one of each kind, fictional, so every description is built here (refill 6 with sharing-port 4, train 6)
+                for details in ("minimal", "full"):
+                    feed = {"profile_id": self.pid, "profile_name": "x", "details": details, "labs": 0, "tz": "UTC",
+                            "user_id": self.uid["robin"]}
+                    with_link = "\n".join(unfold(calendar.build(db, feed, base, now=now)))
+                    without = "\n".join(unfold(calendar.build(db, feed, None, now=now)))
+                    self.assertEqual(with_link.count("BEGIN:VEVENT"), 6, details)
+                    self.assertEqual(with_link.count(f"URL:{link}"), 6, details)
+                    expected = (with_link.replace(f"DESCRIPTION:Open Sanguity: {link}", "DESCRIPTION:Details are in Sanguity.")
+                                .replace(f"\\nOpen Sanguity: {link}", "").replace(f"Details are in Sanguity: {link}", "Details are in Sanguity."))
+                    expected = re.sub(rf"^URL:{re.escape(link)}\n", "", expected, flags=re.M)
+                    self.assertEqual(without, expected, details)
+                    for word in ("profile=", "Open Sanguity", "URL:", "health.example.test"):
+                        self.assertNotIn(word, without, (details, word))
+                self.assertIn("DESCRIPTION:Details are in Sanguity.\n", without, "the bare full appointment")
+        finally:
+            db.close()
 
     def test_given_at_the_public_address_where_one_is_set(self):   # #1009
         """A feed's address is given at the public address where one is set (the first https:// one by name, else the
@@ -941,6 +1136,45 @@ class Reminders(unittest.TestCase):
                 records.drop(db, self.pid, [later])
             db.close()
 
+    def test_stopped_taking_today_takes_the_times_still_to_come_out(self):
+        """Pressed at 12:00 in Chicago for that day: its 08:00 stays in the feed, its 20:00 ends the day before; given
+        two days ahead, both to that day"""
+        who, day = {"id": Calendar.uid["lee"], "username": "lee"}, TODAY + timedelta(days=5)
+        self.set(times=["08:00", "20:00"])
+        def none():
+            db = dbm.connect()
+            with dbm.transaction(db):
+                db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,))
+                records._bump(db, self.pid)
+            db.close()
+        self.addCleanup(none)
+        from zoneinfo import ZoneInfo
+        for ahead, want in ((0, [day, day - timedelta(days=1)]), (2, [day, day])):
+            none()
+            pressed = datetime.combine(day - timedelta(days=ahead), datetime.min.time().replace(hour=12), ZoneInfo("America/Chicago")).timestamp()
+            db = dbm.connect()
+            with mock.patch.object(dbm, "now", return_value=int(pressed)), dbm.transaction(db):   # weakened: the moment it's pressed
+                medications.mark_stopped(db, self.pid, who, "fictionamide", day.isoformat())
+            db.close()
+            _, cal = self.feed()
+            self.assertEqual([instances(e, cal["zones"])[-1][0].date() for e in sorted(self.reminders(cal), key=lambda e: str(e["DTSTART"]))], want, ahead)
+
+    def test_stopped_taking_on_a_line_of_another_clock(self):
+        """Pressed at 02:00 in UTC for that day, 18:00 the day before by a Los Angeles line's clock: its 08:00 ends that day
+        before, its 20:00 the day before that."""
+        from zoneinfo import ZoneInfo
+        who, day = {"id": Calendar.uid["lee"], "username": "lee"}, TODAY + timedelta(days=5)
+        self.set(times=["08:00", "20:00"], tz="America/Los_Angeles")
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(lambda: (db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,)), records._bump(db, self.pid)))
+        pressed = datetime.combine(day, datetime.min.time().replace(hour=2), ZoneInfo("UTC")).timestamp()
+        with mock.patch.object(dbm, "now", return_value=int(pressed)), dbm.transaction(db):   # weakened: the moment it's pressed
+            medications.mark_stopped(db, self.pid, who, "fictionamide", day.isoformat(), zone=ZoneInfo("UTC"))
+        _, cal = self.feed()
+        self.assertEqual([instances(e, cal["zones"])[-1][0].date() for e in sorted(self.reminders(cal), key=lambda e: str(e["DTSTART"]))],
+                         [day - timedelta(days=1), day - timedelta(days=2)])
+
     def test_off_ended_and_undone(self):
         j = self.set()
         rid = j["id"]
@@ -1132,6 +1366,10 @@ class Reminders(unittest.TestCase):
         self.assertIn("Fictionamide 10 mg tablet · 2 doses of 1 tablet", said)
         self.assertIn("Fictionamide 10 mg tablet · 2 doses", said)
         self.assertFalse([x for x in said if "1 tablet and 1 tablet" in x], said)
+        # one of two without an amount is said too (#2115): it read as one dose
+        self.set(times=["11:00", "11:00"], amounts=[{"amount": 1, "unit": "tablet"}, None])
+        self.assertIn("Fictionamide 10 mg tablet · 1 tablet and a dose without an amount",
+                      [unescape(e["SUMMARY"][1]) for e in self.reminders(self.feed(details="full")[1])])
         bad = [({"amounts": [{"amount": 1}]}, "each time"), ({"amounts": [{"amount": 0}]}, "above 0"), ({"amounts": [{"amount": -2}]}, "above 0"),
                ({"amounts": [{"amount": 1, "unit": "x" * 41}]}, "too long"), ({"times": ["08:00"] * 25}, "At most")]
         for body, word in bad:
@@ -1318,6 +1556,14 @@ class MonthArithmetic(unittest.TestCase):
             self.assertEqual(calendar.add_months(date.fromisoformat(d), n).isoformat(), want, (d, n))
         self.assertEqual(calendar.add(date(2026, 3, 3), 2, "weeks"), date(2026, 3, 17))
         self.assertEqual(calendar.add(date(2026, 3, 3), 30, "days"), date(2026, 4, 2))
+
+    def test_a_medication_that_ends_in_9999_has_no_last_day(self):
+        from zoneinfo import ZoneInfo
+        from server import med_reminders
+        r = {"from": "2026-01-05", "days": [], "tz": "America/Chicago"}
+        for zone in (ZoneInfo("America/Chicago"), None):
+            self.assertNotIn("UNTIL", med_reminders.recurrence(r, "08:00", date(9999, 12, 31), zone)[-1])
+            self.assertIn("UNTIL", med_reminders.recurrence(r, "08:00", date(2200, 12, 30), zone)[-1])
 
 
 class FollowUps(unittest.TestCase):
@@ -1735,6 +1981,8 @@ class RecordsRequests(unittest.TestCase):
         self.assertEqual((y["status"], y["received"], y["import"]["id"], y["import"]["records"]), ("received", day, iid, 2))
         self.assertEqual(self.c["lee"].get(f"/api/profiles/{self.pid}/requests", headers=H).json()["requests"][0]["import"]["id"], iid)
         self.assertEqual(self.c["kim"].get(f"/api/profiles/{self.pid}/requests", headers=H).status_code, 200)
+        listed = {e["id"]: e.get("requests") for e in self.c["lee"].get(f"/api/profiles/{self.pid}/imports").json()["imports"]}
+        self.assertEqual(listed[iid], 1, "Import history says a request stays received, before its Undo")
         r = self.c["lee"].post(f"/api/profiles/{self.pid}/imports/{iid}/undo", headers=H)
         db = dbm.connect()
         try:
@@ -1913,12 +2161,307 @@ class RecordsRequests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual((one(r)["note"], one(r)["status"]), ("Called them (fictional)", "received"))
 
+# ---------------------------------------------------------------- supply running low (#1667, refill 6)
+# (#1667, refill 6) fills dated from today: Fictorin's 30 days from 25 days ago end in 5 days; Examplomab's from 5 days
+# ago in 25; Sampladol has no fill; Oldomol's ended 70 days ago; Placebocillin stopped
+SUPPLY = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional supplies",
+          "events": [{"id": 1, "t": D(-200), "k": "med", "title": "Fictorin 10 mg tablet", "sub": ""},
+                     {"id": 2, "t": D(-25), "k": "rx", "title": "FICTORIN 10MG TAB", "sub": "Pharmacy fill"},
+                     {"id": 3, "t": D(-200), "k": "med", "title": "Examplomab 2 mg", "sub": ""},
+                     {"id": 4, "t": D(-5), "k": "rx", "title": "EXAMPLOMAB 2MG", "sub": "Pharmacy fill"},
+                     {"id": 5, "t": D(-200), "k": "med", "title": "Sampladol 5 mg tablet", "sub": ""},
+                     {"id": 6, "t": D(-200), "k": "med", "title": "Oldomol 1 mg tablet", "sub": ""},
+                     {"id": 7, "t": D(-100), "k": "rx", "title": "OLDOMOL 1MG TAB", "sub": "Pharmacy fill"},
+                     {"id": 8, "t": D(-300), "k": "med", "title": "Placebocillin 250 mg capsule", "sub": ""},
+                     {"id": 9, "t": D(-290), "k": "rx", "title": "PLACEBOCILLIN 250MG CAP", "sub": "Pharmacy fill"}],
+          "details": {"1": {"type": "med", "instructions": "One tablet by mouth, with breakfast"},
+                      "2": {"type": "med", "daysSupply": 30, "quantity": "30 TAB", "pharmacy": "Corner Pharmacy (fictional)"},
+                      "3": {"type": "med", "instructions": "One by mouth"},
+                      "4": {"type": "claim", "status": "Paid", "daysSupply": 30},
+                      "5": {"type": "med", "instructions": "One tablet when needed"},
+                      "6": {"type": "med", "instructions": "One tablet daily"},
+                      "7": {"type": "claim", "status": "Paid", "daysSupply": 30},
+                      "8": {"type": "med", "instructions": "Twice a day", "status": "Completed", "end": D(-250)},
+                      "9": {"type": "claim", "status": "Paid", "daysSupply": 30}},
+          "labs": [], "costs": []}
+SUPPLY_KEYS = ("fictorin", "examplomab", "sampladol", "oldomol", "placebocillin")
+
+
+class Supply(unittest.TestCase):
+    """A medication's supply with Remind me on (#1667, refill 6): an all-day event in each feed that lists medication
+    reminders, on its days-before day (or today once they've begun), "Sanguity refill" unless the feed's own person set
+    it to Full; its UID kept as fills and counts come; never a dose, amount, pharmacy or instruction."""
+    @classmethod
+    def setUpClass(cls):
+        db = dbm.connect()
+        cls.pid = prof.create_profile(db, "Ines Example (fictional)", owner_id=Calendar.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (Calendar.uid["kim"], cls.pid))
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (Calendar.uid["lee"], cls.pid))
+        with dbm.transaction(db):
+            records.store(db, cls.pid, SUPPLY, "dataset")
+        db.close()
+        cls.c = Calendar.c
+
+    def setUp(self):
+        calendar.throttle._fails.clear()
+        clock.start(f"{TODAY.isoformat()}T12:00:00+00:00")   # the feed's today, in UTC: TODAY
+        self.addCleanup(clock.start, None)
+        db = dbm.connect()
+        with dbm.transaction(db):
+            db.execute("DELETE FROM med_supply WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+        db.close()
+
+    def fresh(self):
+        """A profile of its own, robin's, with SUPPLY stored."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Ines Example (fictional)", owner_id=Calendar.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, SUPPLY, "dataset")
+        db.close()
+        return pid
+
+    def remind(self, pid=None, **own):
+        """Remind me on for each key of own (every one of SUPPLY_KEYS by default), with its other numbers."""
+        own = own or {k: {} for k in SUPPLY_KEYS}
+        db = dbm.connect()
+        with dbm.transaction(db):
+            for key, extra in own.items():
+                med_supply.put(db, pid or self.pid, {"id": Calendar.uid["robin"], "username": "robin"},
+                               med_supply.clean({"med": key, "remind": True, **extra}))
+        db.close()
+
+    def feed(self, who="robin", pid=None, **body):
+        pid = pid or self.pid
+        r = self.c[who].post(f"/api/profiles/{pid}/calendar", json={"tz": "UTC", **body}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        try:
+            text = client().get("/" + r.json()["path"]).text
+        finally:
+            self.c[who].delete(f"/api/profiles/{pid}/calendar", headers=H)
+        return text, parse(text)
+
+    def supplies(self, cal, pid=None):
+        """{key: event} of the feed's supply events, by their UIDs."""
+        db = dbm.connect()
+        try:
+            secret = calendar._uid_secret(db)
+        finally:
+            db.close()
+        uids = {calendar._uid(secret, pid or self.pid, "supply|" + k): k for k in SUPPLY_KEYS}
+        return {uids[e["UID"][1]]: e for e in cal["events"] if e["UID"][1] in uids}
+
+    def test_minimal_says_only_sanguity_refill(self):
+        self.remind()
+        text, cal = self.feed()
+        got = self.supplies(cal)
+        self.assertEqual(sorted(got), ["examplomab", "fictorin"], "an end today or later: no fill, ended and stopped left out")
+        day = lambda n: (TODAY + timedelta(days=n)).strftime("%Y%m%d")   # noqa: E731
+        self.assertEqual({k: (e["DTSTART"], e["DTEND"]) for k, e in got.items()},
+                         {"fictorin": ((["VALUE=DATE"], day(0)), (["VALUE=DATE"], day(1))),      # ends in 5, 7 days before: begun, today
+                          "examplomab": ((["VALUE=DATE"], day(18)), (["VALUE=DATE"], day(19)))})  # ends in 25: 7 days before
+        for e in got.values():
+            self.assertEqual(unescape(e["SUMMARY"][1]), "Sanguity refill")
+            self.assertTrue(unescape(e["DESCRIPTION"][1]).startswith(supply.FEED["desc"] + "\nOpen Sanguity: "))
+            self.assertEqual((e["TRANSP"][1], e["STATUS"][1], e["CLASS"][1]), ("TRANSPARENT", "CONFIRMED", "PRIVATE"))
+            self.assertNotIn("VALARM", e)
+            self.assertNotIn("RRULE", e)
+        for word in ("Fictorin", "fictorin", "FICTORIN", "Examplomab", "TAB", "Corner", "breakfast", "Supply:", "counted", "Ines"):
+            self.assertNotIn(word, text)
+
+    def test_full_names_it_and_its_end_day_and_nothing_else(self):
+        self.remind()
+        text, cal = self.feed(details="full")
+        got = {k: unescape(e["SUMMARY"][1]) for k, e in self.supplies(cal).items()}
+        self.assertEqual(got, {"fictorin": f"Supply: Fictorin 10 mg tablet, counted to {D(5)}",
+                               "examplomab": f"Supply: Examplomab 2 mg, counted to {D(25)}"})
+        for word in ("30 TAB", "Corner", "breakfast", "One tablet", "Sampladol", "Oldomol", "Placebocillin"):
+            self.assertNotIn(word, text)
+        bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+        self.assertEqual([w for w in [*got.values(), supply.FEED["desc"]] if bad.search(w)], [])
+
+    def test_each_persons_own_feed_says_what_they_chose(self):   # (#1194, #1570) the feed's own person's Full alone names it
+        self.remind(fictorin={})
+        full = self.supplies(self.feed("robin", details="full")[1])["fictorin"]
+        mine = self.supplies(self.feed("kim")[1])["fictorin"]            # a viewer's, minimal
+        lees = self.supplies(self.feed("lee", meds=False)[1])            # an editor's without medication reminders
+        kims = self.supplies(self.feed("kim", details="full")[1])["fictorin"]
+        self.assertEqual([unescape(full["SUMMARY"][1]), unescape(mine["SUMMARY"][1]), lees, unescape(kims["SUMMARY"][1])],
+                         [f"Supply: Fictorin 10 mg tablet, counted to {D(5)}", "Sanguity refill", {},
+                          f"Supply: Fictorin 10 mg tablet, counted to {D(5)}"])
+        self.assertEqual(full["UID"], mine["UID"], "one event, whoever's feed")
+
+    def test_its_day_from_the_profiles_days_before_or_its_own(self):
+        self.remind(examplomab={"lead": 3}, fictorin={})
+        self.assertEqual(self.supplies(self.feed()[1])["examplomab"]["DTSTART"][1], (TODAY + timedelta(days=22)).strftime("%Y%m%d"))
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(settings.clear, db, [supply.LEAD_SETTING], "profile", self.pid)   # (before the PUT: cleared whatever follows)
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/settings/meds.refillLead", json={"value": 2}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        got = self.supplies(self.feed()[1])
+        self.assertEqual(got["fictorin"]["DTSTART"][1], (TODAY + timedelta(days=3)).strftime("%Y%m%d"), "two days before its end")
+        self.assertEqual(got["examplomab"]["DTSTART"][1], (TODAY + timedelta(days=22)).strftime("%Y%m%d"), "its own three still")
+
+    def test_none_without_remind_me_an_end_or_the_feeds_medication_reminders(self):
+        self.remind(**{k: {"remind": False} for k in SUPPLY_KEYS})
+        self.assertEqual(self.supplies(self.feed()[1]), {}, "Remind me off")
+        self.remind(fictorin={"off": True}, sampladol={}, oldomol={}, placebocillin={})
+        self.assertEqual(self.supplies(self.feed()[1]), {}, "not counted; no fill; ended; stopped")
+        self.remind()
+        text, cal = self.feed(meds=False)
+        self.assertEqual(self.supplies(cal), {}, "a feed without medication reminders")
+        self.assertNotIn("Sanguity refill", text)
+
+    def test_no_row_with_remind_me_counts_nothing(self):   # Ruling 6: a feed's fetch reads no records for it
+        self.remind(**{k: {"remind": False} for k in SUPPLY_KEYS})
+
+        def never(*_a, **_k):
+            raise AssertionError("counted")
+        with mock.patch.object(supply, "estimate", never):   # weakened: only the count is replaced, by a guard that fails if it's called; the feed runs as it is
+            self.assertEqual(self.supplies(self.feed()[1]), {})
+
+    def test_its_uid_kept_as_a_new_fill_comes(self):   # design §7: "UID stable across a new fill"
+        pid = self.fresh()
+        self.remind(pid, fictorin={})
+        before = self.supplies(self.feed(pid=pid)[1], pid)["fictorin"]
+        db = dbm.connect()
+        with dbm.transaction(db):
+            records.store(db, pid, {**SUPPLY, "source": "fictional refill",
+                                    "events": [{"id": 1, "t": D(-2), "k": "rx", "title": "FICTORIN 10MG TAB", "sub": "Pharmacy fill"}],
+                                    "details": {"1": {"type": "med", "daysSupply": 30}}}, "dataset")
+        try:
+            e = supply.estimate(db, pid, TODAY)["fictorin"]
+        finally:
+            db.close()
+        after = self.supplies(self.feed(pid=pid)[1], pid)["fictorin"]
+        self.assertEqual(before["UID"], after["UID"], "moved, never added")
+        self.assertGreater(e["end"], D(5), "the early refill carried over")
+        self.assertNotEqual(after["DTSTART"], before["DTSTART"], "the event moved")
+        self.assertEqual(after["DTSTART"][1], supply.remind_day(e, TODAY).strftime("%Y%m%d"))
+        self.assertNotIn("fictorin", after["UID"][1])
+
+    def test_a_count_on_or_after_the_latest_fill_decides_its_day(self):   # the owner's #1961
+        pid = self.fresh()
+        db = dbm.connect()
+        with dbm.transaction(db):   # a schedule line of one tablet a day (Remind me off: no reminder event)
+            med_reminders.add(db, pid, {"id": Calendar.uid["robin"], "username": "robin"},
+                              {"med": "fictorin", "name": "Fictorin",
+                               **med_reminders.line(["08:00"], [{"amount": 1, "unit": "tablets"}], list(med_reminders.DAYS), D(-30), None),
+                               "tz": ""}, active=False)
+        db.close()
+        self.remind(pid, fictorin={"counts": [{"day": D(-1), "amount": 20, "unit": "tablets"}]})   # then 20 tablets counted yesterday
+        db = dbm.connect()
+        try:
+            e = supply.estimate(db, pid, TODAY)["fictorin"]
+        finally:
+            db.close()
+        self.assertEqual(e["basis"], "count")
+        got = self.supplies(self.feed(pid=pid)[1], pid)["fictorin"]
+        self.assertEqual(got["DTSTART"][1], supply.remind_day(e, TODAY).strftime("%Y%m%d"))
+        self.assertNotEqual(got["DTSTART"][1], TODAY.strftime("%Y%m%d"), "not the fill's days' supply's day")
+
+
 DOW_L =["mo", "tu", "we", "th", "fr", "sa", "su"]
 
 
 def tearDownModule():
     Calendar.ctx.__exit__(None, None, None)
     shutil.rmtree(TMP, True)
+
+
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+# calendar-feed.js's page: each #id a plain object, kept, and the globals it reaches at load and as it's used. api answers
+# from GET (the listing, by profile) and SENT keeps what's sent; REFUSE: a change is refused, after LATER runs
+FEED_PAGE = """
+var NODES = {}, node = id => NODES[id] ??= {id, hidden: false, value: '', textContent: '', checked: false, rows: [], kids: [],
+  replaceChildren(...k) { this.kids = k; }, replaceWith() {}, after() {}, focus() {}, select() {}, addEventListener(n, f) { this['on' + n] = f; }};
+$ = q => node(q.slice(1));
+var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)});
+var said = x => typeof x === 'string' ? x : (x.attrs.text || '') + x.kids.map(said).join('');
+var matchMedia = () => ({matches: false}), location = {href: 'http://192.168.1.20:8730/sharing.html'}, ME = {user: {id: 1, is_admin: true}};
+var SAID = [], sayIn = (m, t) => { SAID.push(t); }, toast = t => { SAID.push(t); }, ask = async q => { ASKED = q; return true; }, ASKED = null;
+var copyBtn = () => ({}), qrShow = () => null, busyPart = () => {}, sideFound = () => {}, datesReady = async () => {}, fmtDT = () => 'today';
+var nameOf = p => 'Profile ' + p, possessive = n => n + "'s", focusNear = () => {}, MutationObserver = class { observe() {} };
+var feed = internet => ({details: 'minimal', labs: true, meds: true, created: 1, rotated: null, last_fetched: null, internet});
+var GET = {}, SENT = [], REFUSE = false, LATER = () => {};
+var api = async (path, o = {}) => {
+  const ok = j => ({ok: true, status: 200, json: async () => j});
+  if (path === 'me') return ok({user: {id: 1}});
+  const p = +path.split('/')[1];
+  if (!o.method || o.method === 'GET') return ok(GET[p]);
+  SENT.push([o.method, path, o.body === undefined ? null : JSON.parse(o.body)]);
+  await LATER();
+  if (REFUSE) return {ok: false, status: 400, json: async () => ({detail: 'Refused here.'})};
+  return ok({path: 'api/profiles/' + p + '/calendar.ics?token=t', base: GET[p].sharing && GET[p].mine.internet ? GET[p].sharing.address + '/' : undefined});
+};
+var settle = async () => { for (let i = 0; i < 40; i++) await null; };
+var show = async p => { node('profile').value = String(p); node('profile').onchange(); await settle(); };
+"""
+
+
+@NEEDS_NODE
+class FeedPage(unittest.TestCase):
+    """(#1339) Sharing's calendar feed card (calendar-feed.js) run in node, with a sharing port on and off."""
+    OUT, LOCAL = {"address": "https://share.example.org"}, {"address": "http://192.168.1.20:8732"}
+
+    def page(self, listing, run):
+        """What run, the page's own steps, returns, with listing ({profile: (sharing, its feed is marked)}) loaded."""
+        from pagejs import page_js
+        get = "; ".join(f"GET[{p}] = {{sharing: {json.dumps(s)}, mine: feed({json.dumps(m)}), everyone: [{{...feed({json.dumps(m)}), username: 'pat', user_id: 1, id: 1}}]}}"
+                        for p, (s, m) in listing.items())
+        return page_js(f"(async () => {{ {get}; {run} }})()", ["share-links.js", "calendar-feed.js"], FEED_PAGE)
+
+    def rotated(self, sharing, marked):
+        return self.page({1: (sharing, marked)}, "await show(1); await node('calRotate').onclick(); return SENT.map(s => s[2]);")
+
+    def test_a_new_address_with_no_sharing_port_on_takes_the_mark_off(self):
+        """A marked feed given a new address while no port is on kept its mark, so that address, the app's own, started
+        answering on the sharing port once one was turned on."""
+        self.assertEqual(self.rotated(None, True), [{"internet": False}])
+        self.assertEqual(self.rotated(self.OUT, True), [{"internet": True}], "still marked: refused if the port went off since the page loaded")
+        self.assertEqual([self.rotated(s, False) for s in (None, self.OUT)], [[None], [None]], "not marked: as before")
+
+    def test_the_questions_say_what_happens(self):
+        """Get a new address says so where it takes the feed off the port; the switch turned on names the internet only
+        for a sharing address that isn't a local one."""
+        old = "The old one stops working at once: you'll need to subscribe again with the new one."
+        asked = "await show(1); await node('calRotate').onclick(); return ASKED.message;"
+        self.assertEqual(self.page({1: (None, True)}, asked), old + " It also comes off the sharing port, as none is on now.")
+        for s, m in ((self.OUT, True), (self.OUT, False), (None, False)):
+            self.assertEqual(self.page({1: (s, m)}, asked), old, (s, m))
+        turned = "await show(1); node('calNetNow').checked = true; await node('calNetNow').onchange(); return [ASKED.title, ASKED.action];"
+        self.assertEqual(self.page({1: (self.LOCAL, False)}, turned), ["Put your feed on the sharing port?", "Get new address"])
+        self.assertEqual(self.page({1: (self.OUT, False)}, turned), ["Let calendar apps fetch your feed from the internet?", "Get internet address"])
+
+    def test_a_refused_switch_leaves_another_profiles_alone(self):
+        run = ("await show(1); const box = node('calNetNow'); box.checked = false; REFUSE = true; LATER = () => {}; "
+               "%s await box.onchange(); await settle(); return [box.checked, SAID.at(-1)];")
+        away = "LATER = async () => { await show(2); };"
+        both = {1: (self.OUT, True), 2: (self.OUT, False)}
+        self.assertEqual(self.page(both, run % ""), [True, "Refused here."], "its own: back as it was")
+        self.assertEqual(self.page(both, run % away), [False, "Profile 1: Refused here."], "profile 2's, not marked, as it's drawn")
+
+    def test_a_local_sharing_address_is_never_called_the_internet(self):
+        said = "const text = n => n.kids.map(said).join(''); await show(1); "
+        hint = said + "return [node('calNetHint').textContent, text(node('calList'))];"
+        rest = " Without it, a calendar app gets updates only where Sanguity itself can be reached."
+        got = self.page({1: (self.OUT, True)}, hint)
+        self.assertEqual(got[0], "At https://share.example.org. Google Calendar and Outlook on the web fetch from the internet." + rest)
+        self.assertIn(", from the internet", got[1])
+        got = self.page({1: (self.LOCAL, True)}, hint)
+        self.assertEqual(got[0], "At http://192.168.1.20:8732, a local address: only for a calendar app on this computer or its network." + rest)
+        self.assertIn(", on the sharing port", got[1])
+        self.assertNotIn("internet", got[1])
+        reach = said + "await node('calRotate').onclick(); return [node('calReach').hidden, text(node('calReach'))];"
+        for marked in (True, False):   # at the local sharing address, or at the app's own local one
+            hidden, words = self.page({1: (self.LOCAL, marked)}, reach)
+            self.assertFalse(hidden)
+            self.assertIn("only works on your own network", words)
+            self.assertIn("set a sharing address people can reach from the internet in Settings → Install → General → Sharing port.", words)
+            self.assertNotIn("Turn on", words)
+        self.assertIn("Turn on “From the internet”, above", self.page({1: (self.OUT, False)}, reach)[1])
+        self.assertTrue(self.page({1: (self.OUT, True)}, reach)[0], "at a public sharing address: no note")
 
 
 if __name__ == "__main__":

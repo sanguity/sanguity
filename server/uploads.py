@@ -21,6 +21,8 @@ in upload_files; once ready, the upload's manifest. So the folder says nothing a
                                                                            at the next start after a hard stop, #1537)
   discard(db, pid, upload_id)
   drop_files(db, pid, upload_id, relpaths)                             some of a ready upload's files taken out (#918)
+  take_out(db, pid, upload_id, relpaths=None)                          the same in the caller's transaction, discarded
+                                                                       once none is left (#1164); all of it (#1826)
 
 Limits (config.UPLOAD_*): bytes per file, bytes and files per upload (counted after unpacking), and how much a
 file unpacked from a zip may be bigger than it was compressed.
@@ -145,10 +147,16 @@ def _entries(db, pid, upload_id):
     return r, json.loads(crypto.dec(r["manifest"])) if r["manifest"] else []
 
 
-def info(db, pid, upload_id):
+def info(db, pid, upload_id, hide=None):
+    """An upload's state, counts and paths; hide(path) -> True: a file left out of all three (visit-prep 8, re-review B:
+    an export's prep/only-me.json, its uploader's own, to everyone else; export.shown_upload)."""
     r, entries = _entries(db, pid, upload_id)
-    return {"id": r["id"], "state": r["state"], "created": r["created"], "files": len(entries) if r["state"] == "receiving" else r["files"],
-            "bytes": r["bytes"], "paths": [e["p"] for e in entries]}
+    gone = [e for e in entries if hide(e["p"])] if hide else []
+    files = len(entries) if r["state"] == "receiving" else r["files"]
+    return {"id": r["id"], "state": r["state"], "created": r["created"],
+            "files": max(0, (files or 0) - len(gone)) if gone else files,
+            "bytes": max(0, (r["bytes"] or 0) - sum(e.get("n") or 0 for e in gone)) if gone else r["bytes"],
+            "paths": [e["p"] for e in entries if e not in gone]}
 
 
 # ---------------------------------------------------------------- receiving
@@ -161,9 +169,10 @@ def create(db, pid, user_id, put_back=False):
     upload, put back as it was by server.manage import (export.import_archive): kept though no job reads it (#944).
     LOADED while the export that put it back is the profile's loaded one; 1 once another is loaded (which replaced its
     records) and for those put back before #1729, whose load can't be told: an undo never discards those."""
-    cur = db.execute("INSERT INTO uploads(profile_id, created, created_by, state, put_back) VALUES(?, ?, ?, 'receiving', ?)",
-                     (pid, dbm.now(), user_id, int(put_back)))
-    os.makedirs(folder(pid, cur.lastrowid), mode=0o700, exist_ok=True)
+    with contextlib.nullcontext() if db.in_transaction else dbm.transaction(db):   # (a caller's own transaction, kept)
+        cur = db.execute("INSERT INTO uploads(profile_id, created, created_by, state, put_back) VALUES(?, ?, ?, 'receiving', ?)",
+                         (pid, dbm.now(), user_id, int(put_back)))
+        os.makedirs(folder(pid, cur.lastrowid), mode=0o700, exist_ok=True)
     return cur.lastrowid
 
 
@@ -258,6 +267,19 @@ def _is_zip(path):
     return False
 
 
+OPENED_PACKINGS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2)   # the packings ordinary zips use
+MAX_ZIP_LISTING = 32 * 1024 ** 2   # bytes of a zip's own list of its files
+MAX_ZIP_ENTRIES = 200_000   # entries in that list, folders too: each is held while the list is read
+
+
+def zip_listing(path):
+    """(entries, bytes) of a zip's own list of its files, as its last bytes say (zip64's too); (0, 0) when it has none
+    to find. Read before the list is, which holds a ZipInfo for each."""
+    with open(path, "rb") as f:
+        end = zipfile._EndRecData(f)
+    return (end[zipfile._ECD_ENTRIES_TOTAL], end[zipfile._ECD_SIZE]) if end else (0, 0)
+
+
 def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
     """Unpack the zip `entry` (a pending file) into dest as new sealed files, appended to out as manifest entries.
     Symlinks, absolute or .. entries, encrypted entries, and more files or bytes than are left are refused; so is
@@ -281,6 +303,9 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
                 free = shutil.disk_usage(tempfile.gettempdir()).free   # (something else filled it meanwhile)
                 raise UploadError(no_room(need, free), 507) from None
             zsize = os.path.getsize(plain)
+            entries, listed = zip_listing(plain)
+            if listed > MAX_ZIP_LISTING or entries > MAX_ZIP_ENTRIES:
+                raise UploadError(f"{zname} lists far more files than an upload can hold, so it was refused.", 413)
             with zipfile.ZipFile(plain) as zf:
                 infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
                 if not infos:   # (#1437) adds nothing; said to be empty when it's all there is (finish's total, below)
@@ -291,6 +316,8 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
                 for i in infos:
                     if stat.S_ISLNK(i.external_attr >> 16):
                         raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
+                    if i.compress_type not in OPENED_PACKINGS:
+                        raise UploadError(f"{zname} is packed in a way Sanguity doesn't open: make it again as an ordinary zip.")
                     if i.flag_bits & 0x1:
                         raise UploadError(f"{zname} is password-protected. Upload it unprotected.")
                     try:
@@ -348,6 +375,8 @@ def finish(db, pid, upload_id, unzip=True):
             prefix = "" if len(pending) == 1 else z["p"][:-4] + "/"
             before = len(unpacked)
             bytes_left = _unzip(upload_id, dest, z, prefix, files_left, bytes_left, unpacked)
+            for e in unpacked[before:]:
+                e["z"] = z["p"]   # (#1671) the zip it came from: what the person chose (zip_names)
             files_left -= len(unpacked) - before
         with dbm.transaction(db):
             _receiving(db, pid, upload_id)
@@ -375,6 +404,20 @@ def finish(db, pid, upload_id, unzip=True):
     return {"files": len(final), "bytes": total}
 
 
+def ready_in(db, pid, upload_id):
+    """(documents 2, #1400) finish's last part in the caller's transaction (dbm.transaction): a receiving upload made
+    ready, its manifest the files it holds as they were sent (no zip unpacked, nothing else checked), so it's ready
+    only if what the caller saves with it is. UploadError when it isn't receiving or holds nothing."""
+    assert db.in_transaction, "uploads.ready_in must run inside a transaction"
+    _receiving(db, pid, upload_id)
+    final = _pending(db, upload_id)
+    if not final:
+        raise UploadError("Nothing was uploaded.")
+    db.execute("UPDATE uploads SET state='ready', files=?, bytes=?, manifest=? WHERE id=?",
+               (len(final), sum(e["n"] for e in final), crypto.enc(json.dumps(final, separators=(",", ":"))), upload_id))
+    db.execute("DELETE FROM upload_files WHERE upload_id=?", (upload_id,))
+
+
 # ---------------------------------------------------------------- reading
 
 def manifest(db, pid, upload_id):
@@ -387,6 +430,12 @@ def ready_entries(db, pid, upload_id):
     [] unless it's ready."""
     r, entries = _entries(db, pid, upload_id)
     return entries if r["state"] == "ready" else []
+
+
+def zip_names(db, pid, upload_id):
+    """(#1671) {relpath: the zip it was unpacked from} of the upload's files; none for loose files, nor for an upload
+    finished before this was noted."""
+    return {e["p"]: e["z"] for e in ready_entries(db, pid, upload_id) if "z" in e}
 
 
 @contextlib.contextmanager
@@ -745,25 +794,65 @@ def drop_files(db, pid, upload_id, rels):
     return len(gone)
 
 
+def take_out(db, pid, upload_id, rels=None):
+    """(#1164) drop_files, and discard once no file is left, in the caller's transaction (dbm.transaction): the rows
+    change with what it commits (a payments file's save: out of Export everything as the job is done, never after), and
+    the sealed files are removed once it has committed (dbm.after_commit), never if it rolls back. rels None: all of it,
+    discarded (#1826: a job ended without an import, in the transaction that ends it). Only a ready upload."""
+    r = _row(db, pid, upload_id)
+    if r["state"] != "ready":
+        return
+    entries = json.loads(crypto.dec(r["manifest"])) if r["manifest"] else []
+    rels = {e["p"] for e in entries} if rels is None else set(rels)
+    gone, kept = [e for e in entries if e["p"] in rels], [e for e in entries if e["p"] not in rels]
+    where = folder(pid, upload_id)
+    if not kept:
+        db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (upload_id,))
+        db.execute("DELETE FROM upload_files WHERE upload_id=?", (upload_id,))
+        dbm.after_commit(db, lambda: _rmtree(where))
+    elif gone:
+        db.execute("UPDATE uploads SET files=?, bytes=?, manifest=? WHERE id=?",
+                   (len(kept), sum(e["n"] for e in kept), crypto.enc(json.dumps(kept, separators=(",", ":"))), upload_id))
+        dbm.after_commit(db, lambda: [_remove(os.path.join(where, e["f"])) for e in gone])
+
+
+def kept_from_before(db, upload_id):
+    """Whether a saved payments import of a version that kept its file with it (0.3.7) is held to this upload: its job's
+    summary doesn't name its files, as each save since does (jobs._save), which deletes them."""
+    from . import importers
+    choosing = importers.chooses()
+    return any("files" not in (json.loads(crypto.dec(r["summary"])) if r["summary"] else {}) for r in db.execute(
+        f"""SELECT summary FROM jobs WHERE upload_id=? AND state='done' AND import_id IS NOT NULL
+            AND importer IN ({",".join("?" * len(choosing)) or "''"})""", (upload_id, *choosing)))
+
+
 def orphaned(db, now=None):
     """The ready uploads nothing holds any more (#547), by id: read by an import job once, and now used by none
     (queued, being read, in review, or saved as an import; jobs.py), with no document stored in them; and those that
     no job ever read, with no document stored in them, a day on (#933): a file attached to a record typed in that was
     never saved, or an upload whose import was never started, whether or not its account is still there (#944). One
-    put back from an export (put_back) is kept, as is a typed-in record's file once it's saved (its document)."""
+    put back from an export (put_back) is kept, as is a typed-in record's file once it's saved (its document). The
+    files an upload's read set aside (jobs.aside, #1863) are kept while that job is queued, being read or in review, so
+    a review left open over a day still offers them; once it's saved, failed or cancelled, an aside upload nothing was
+    added from is swept a day on. A payments file an earlier version kept with its import is kept (kept_from_before)."""
     now = now or dbm.now()
+    from . import importers   # (#1164) a payments file chosen from isn't held by its saved import: its file is deleted at the save
+    choosing = importers.chooses()
     rows = db.execute("""SELECT u.id, u.profile_id FROM uploads u WHERE u.state='ready'
                          AND (EXISTS(SELECT 1 FROM jobs j WHERE j.upload_id=u.id)
                               OR u.put_back=0 AND u.created < ?)
                          AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.upload_id=u.id AND (j.state IN ('queued', 'running', 'preview')
-                                        OR j.state='done' AND j.import_id IS NOT NULL))""", (now - STALE,)).fetchall()
+                                        OR j.state='done' AND j.import_id IS NOT NULL
+                                           AND IFNULL(j.importer, '') NOT IN (%s)))
+                         AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.aside=u.id AND j.state IN ('queued', 'running', 'preview'))""" % (",".join("?" * len(choosing)) or "''"),
+                        (now - STALE, *choosing)).fetchall()
     docs, out = {}, []
     for r in rows:
         if r["profile_id"] not in docs:
             docs[r["profile_id"]] = [os.path.realpath(crypto.dec(d["path"]))
                                      for d in db.execute("SELECT path FROM documents WHERE profile_id=?", (r["profile_id"],)) if d["path"]]
         root = os.path.realpath(folder(r["profile_id"], r["id"]))
-        if not any(p.startswith(root + os.sep) for p in docs[r["profile_id"]]):
+        if not any(p.startswith(root + os.sep) for p in docs[r["profile_id"]]) and not kept_from_before(db, r["id"]):
             out.append(r["id"])
     return out
 

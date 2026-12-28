@@ -6,8 +6,6 @@ resources:
 TZ: Etc/UTC
 
 sanguity:
-  public_origins: "https://health.example.test"
-  cookie_secure: "1"
   additional_envs: []
 
 network:
@@ -20,6 +18,9 @@ network:
   https_port:
     bind_mode: published
     port_number: 9443
+  sharing_port:
+    bind_mode: published
+    port_number: 9444
 
 run_as:
   user: 568
@@ -65,3 +66,11 @@ storage:
       dataset_name: config
       create_host_path: true
   additional_storage: []
+
+labels:
+  - key: sanguity.test
+    value: "1"
+    containers:
+      - app
+      - web
+      - receiver

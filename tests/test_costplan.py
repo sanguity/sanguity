@@ -23,12 +23,15 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, costplan, crypto, db as dbm, export, main, records   # noqa: E402
+from server import accounts, costplan, crypto, db as dbm, export, main, pdfdoc, records   # noqa: E402
 from tests.whole_records import whole   # noqa: E402
 import logging   # noqa: E402
 from datetime import date   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+_doc = pdfdoc.Document(title="A fictional bill")   # a real one-page PDF: a file attached is checked as a document's is
+_doc.page().text(50, 740, "A fictional bill", size=12)
+BILL_PDF = _doc.output()
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites"}
 CLINIC = "Lakeside Clinic (fictional)"
@@ -170,6 +173,23 @@ class PlanYears(unittest.TestCase):
         finally:
             db.close()
 
+    def test_3b_a_plan_year_saved_since_isnt_overwritten(self):
+        """A plan year is listed with its version; a change sent with the one its page read is refused once someone else saved
+        it (409, in a sentence), changing nothing; with the one it has now it saves."""
+        body = {"start": "2031-01-01", "deductible": 1000, "oop": 5000}
+        mine = lambda out: next(p for p in out["oop"]["plans"] if p["start"] == "2031-01-01")   # noqa: E731
+        p = mine(self.send("POST", "plans", body, 201))
+        try:
+            now = mine(self.send("PUT", f"plans/{p['id']}", {**body, "oop": 9000, "familyOop": 12000, "was": p["rev"]}))
+            self.assertNotEqual(now["rev"], p["rev"])
+            got = self.send("PUT", f"plans/{p['id']}", {**body, "deductible": 1500, "was": p["rev"]}, 409)
+            self.assertTrue(got["detail"].startswith("Someone changed this since you opened it: "), got)
+            self.assertEqual(next(x for x in self.years()[0]["plans"] if x["id"] == p["id"]), now, "unchanged")
+            now = mine(self.send("PUT", f"plans/{p['id']}", {**body, "deductible": 1500, "oop": 9000, "was": now["rev"]}))
+            self.assertEqual((now["deductible"], now["oop"]), (1500.0, 9000.0))
+        finally:
+            self.send("DELETE", f"plans/{p['id']}")
+
     def test_4_in_the_export(self):
         db = dbm.connect()
         try:
@@ -234,7 +254,7 @@ class PlanYears(unittest.TestCase):
 
     def test_6_a_file_and_a_later_claim(self):
         up = self.robin.post(f"/api/profiles/{self.pid}/uploads", headers=H).json()["id"]
-        self.robin.put(f"/api/profiles/{self.pid}/uploads/{up}/files", params={"path": "bill.pdf"}, content=b"%PDF-1.4 fictional bill", headers=H)
+        self.robin.put(f"/api/profiles/{self.pid}/uploads/{up}/files", params={"path": "bill.pdf"}, content=BILL_PDF, headers=H)
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/uploads/{up}/finish", headers=H).status_code, 200)
         r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"save": True, "keep_duplicates": True, "items": [
             {"kind": "document", "date": "2027-02-01", "title": "Bill: Harbor Imaging", "upload": str(up), "file": "bill.pdf"}]}, headers=H)
@@ -244,7 +264,7 @@ class PlanYears(unittest.TestCase):
         d = whole(self.robin, self.pid)
         doc = next(e for e in d["events"] if e["id"] == b["file"])
         self.assertEqual((doc["k"], doc["title"], b["claim"]), ("document", "Bill: Harbor Imaging", None))
-        self.assertEqual(self.robin.get("/" + d["details"][str(doc["id"])]["url"]).content, b"%PDF-1.4 fictional bill")
+        self.assertEqual(self.robin.get("/" + d["details"][str(doc["id"])]["url"]).content, BILL_PDF)
         # a claim imported later is offered
         r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"save": True, "items": [
             {"kind": "claim", "date": "2027-02-02", "provider": "Harbor Imaging", "title": "MRI", "billed": "500", "paid": "380", "owe": "120"}]}, headers=H)
@@ -472,6 +492,25 @@ class PlanYears(unittest.TestCase):
                 self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0], len(rows) - 2)
                 with dbm.transaction(db):   # the one already here and one more: up to the limit
                     self.assertEqual(export.restore(db, pid, {part: rows[-3:-1]}, lambda f: None, [])[part], 1)
+        finally:
+            db.close()
+
+    def test_9e2_an_exports_plan_year_that_overlaps_one_here(self):
+        """Two plan years never overlap, as typing one in is refused: one an export brings that overlaps one here (its
+        deductible changed since, say) is left out and counted, and the rest of the export is put back."""
+        from server import profiles as prof
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Overlaps (fictional)", owner_id=uid)
+            plan = lambda start, ded: {"start": start, "deductible": ded, "oop": 5000}   # noqa: E731
+            with dbm.transaction(db):
+                export.restore(db, pid, {"costPlans": [plan("2026-01-01", 1000)]}, lambda f: None, [])
+            with dbm.transaction(db):
+                n = export.restore(db, pid, {"costPlans": [plan("2026-07-01", 1500), plan("2026-01-01", 2000), plan("2026-01-01", 1000), plan("2027-01-01", 1000)]},
+                                   lambda f: None, [])
+            self.assertEqual((n["costPlans"], n["costPlansLeft"], n["here"]), (1, 2, 1))
+            self.assertEqual([(p["start"], p["deductible"]) for p in costplan.plans(db, pid)], [("2026-01-01", 1000), ("2027-01-01", 1000)])
         finally:
             db.close()
 

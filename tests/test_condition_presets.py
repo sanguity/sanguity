@@ -2,13 +2,14 @@
 """Dashboard presets by condition (#186, condition-presets.json, server/presets.py): the definitions file (every lab a
 LOINC code with a correct check digit that lab-aliases.json or the file itself names, no lab twice, no spelling for
 two tests, a published source for every condition, home readings that exist), what the Settings page is offered for
-a fictional profile (labs matched to its own series by code, name or spelling; the problem list's suggestion, never
-from an allergy or a resolved problem; adult-only labs left out for a child), who may ask (owners and editors), and
-"Measures ticked at first" in the visit summary. Fictional data only.
+a fictional profile (labs matched to its own series by code, name or spelling; the problem list's conditions (#1831:
+by their codes first, the most specific, status words read; never from an allergy, a resolved problem or a family
+history); adult-only labs left out for a child), who may ask (owners and editors), and "Measures ticked at first" in
+the visit summary. Fictional data only.
 
   python3 tests/test_condition_presets.py
 """
-import copy, datetime, json, os, re, sys, tempfile, unittest
+import copy, datetime, json, os, re, shutil, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-presets-test-")
@@ -24,9 +25,11 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, db as dbm, main, measures, presets, profiles as prof, records, settings  # noqa: E402
 from server.importers import common   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle"}
 TODAY = datetime.date.today()
@@ -139,6 +142,8 @@ class Definitions(unittest.TestCase):
         self.assertEqual(ids("HIV pre-exposure prophylaxis (PrEP)"), ["hiv-prep"])
         self.assertEqual(ids("Familial hypercholesterolemia"), ["familial-hypercholesterolemia"])
         self.assertEqual(ids("End stage renal disease (ESRD)"), ["dialysis"])
+        self.assertEqual(ids("Alcohol-induced pseudo-Cushing's syndrome"), [])
+        self.assertEqual(ids("Pseudo Cushing syndrome"), [])
 
     def test_home_readings_and_summary_ticks_exist(self):
         for h, (label, tile, sec) in presets.HOME.items():
@@ -169,6 +174,195 @@ class Definitions(unittest.TestCase):
         self.assertIn("both", bad(lambda d: d["labs"]["2093-3"]["aka"].append("HbA1c")), "one spelling, two codes")
         self.assertIn("both Total Cholesterol", bad(lambda d: (d["labs"].update({"14647-2": {"name": "Total Cholesterol"}}),
                                                                 c0(d)["labs"].append("14647-2"))), "two codes, one name, in one condition")
+        self.assertIn("icd10", bad(lambda d: c0(d).update(icd10=["E1"])), "an ICD-10 code's form")
+        self.assertIn("icd10", bad(lambda d: c0(d).update(icd10="E11")))
+        self.assertIn("SNOMED CT", bad(lambda d: c0(d).update(snomed=["44054007"])), "a SNOMED CT id's check digit")
+        self.assertIn("listed twice", bad(lambda d: c0(d)["icd10"].append("E11")))
+        self.assertIn("is also type-2-diabetes's", bad(lambda d: d["conditions"][1].update(icd10=["E11"])), "a code names one condition")
+        self.assertIn("after must name", bad(lambda d: c0(d).update(after="no-such-condition")))
+        self.assertIn("after must name", bad(lambda d: c0(d).update(after=True)))
+        self.assertTrue(presets.sctid_ok("44054006") and presets.sctid_ok("709044004"))
+        self.assertFalse(presets.sctid_ok("44054007") or presets.sctid_ok("12345") or presets.sctid_ok(44054006) or presets.sctid_ok("44054016"), "check digit, length, a string, a concept's partition")
+
+    def test_codes_and_after(self):
+        """(#1831) a condition's ICD-10-CM and SNOMED CT codes, listed only where a code means exactly that condition, and
+        the preset a problem in remission, a history of one, resolved or status post gets (its "after")."""
+        by = {c["id"]: c for c in DOC["conditions"]}
+        self.assertEqual((by["type-2-diabetes"]["icd10"], by["type-2-diabetes"]["snomed"]), (["E11"], ["44054006"]))
+        self.assertEqual((by["high-cholesterol"]["icd10"][0], by["familial-hypercholesterolemia"]["icd10"]), ("E78.0", ["E78.01"]), "the longer code is FH's")
+        self.assertEqual((by["immune-thrombocytopenia"]["icd10"], by["immune-thrombocytopenia"]["snomed"]), (["D69.3"], ["32273002", "2897005"]),
+                         "the inactive concept and its active replacement")
+        self.assertEqual(by["immune-thrombocytopenia"]["synonyms"], ["ITP", "immune thrombocytopenia", "immune thrombocytopenic purpura",
+                                                                     "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia"], "no generic words (#1831)")
+        codes = [k for c in DOC["conditions"] for k in c.get("icd10", [])]
+        for wide in ("C73", "C90.0", "D57", "D56", "I48", "E66", "C18", "Z79.01", "C83.0", "E04", "E27.4", "E24", "K51", "I73.9", "G40",
+                     "G40.8", "G40.9", "G40.4", "G40.5", "K51.5", "I70.2"):
+            self.assertNotIn(wide, codes, f"{wide} covers more than one preset's condition, or another condition: its words decide")
+        self.assertFalse([c["id"] for c in DOC["conditions"] if (c.get("icd10") or c.get("snomed")) and (c["system"] == "medicines" or c["id"] == "cancer-treatment")])
+        self.assertEqual({c["id"]: c["after"] for c in DOC["conditions"] if "after" in c},
+                         {i: i for i in ("kidney-transplant", "multiple-myeloma", "prostate-cancer", "colorectal-cancer", "ovarian-cancer",
+                                         "liver-cancer", "testicular-cancer", "thyroid-cancer")})   # (Owner question 3a)
+
+
+class ProblemList(unittest.TestCase):
+    """(#1831) The problem list's conditions (presets.suggestions): a problem's ICD-10 or SNOMED CT code first, else its
+    words, the most specific condition only; one in remission, a history of one, resolved or status post gets only its
+    condition's "after" preset; a family history is never read. Fictional problems."""
+
+    def ids(self, *problems):
+        return [x["id"] for x in presets.suggestions(DOC, [p if isinstance(p, dict) else {"name": p, "type": "Diagnosis"} for p in problems])]
+
+    def test_the_issues_four_problems(self):
+        got = presets.suggestions(DOC, [{"name": n, "type": "Diagnosis", "status": "Active"} for n in ("Vitamin D deficiency, unspecified",
+                                  "Anemia, unspecified", "Thrombocytopenia, unspecified", "Acute lymphoblastic leukemia, in remission")])
+        self.assertEqual(got, [{"id": "vitamin-d-deficiency", "problem": "Vitamin D deficiency, unspecified"}, {"id": "anemia", "problem": "Anemia, unspecified"}])
+
+    def test_generic_words_name_no_cause(self):
+        for n in ("Thrombocytopenia", "Low platelets", "Low platelet count", "Thrombocytopenia, unspecified", "Heparin-induced thrombocytopenia"):
+            self.assertEqual(self.ids(n), [], n)
+        for n in ("Immune thrombocytopenia", "Chronic ITP"):
+            self.assertEqual(self.ids(n), ["immune-thrombocytopenia"], n)
+
+    def test_the_most_specific_condition_named(self):
+        self.assertEqual(self.ids("Chronic lymphocytic leukemia"), ["chronic-lymphocytic-leukemia"], "not also cancer's leukemia")
+        for n in ("Prostate cancer", "Malignant neoplasm of prostate"):
+            self.assertEqual(self.ids(n), ["prostate-cancer"], n)
+        for n in ("Acute lymphoblastic leukemia", "Hodgkin lymphoma"):
+            self.assertEqual(self.ids(n), ["cancer-treatment"], n)
+        self.assertEqual(self.ids("Lymphomatoid papulosis"), [], "whole words only: lymphomatoid isn't lymphoma")
+        self.assertEqual(self.ids("Type 2 diabetes mellitus with diabetic chronic kidney disease"), ["type-2-diabetes", "chronic-kidney-disease"],
+                         "two conditions in separate places: both")
+
+    def test_status_words_are_read(self):
+        for n in ("Acute lymphoblastic leukemia, in remission", "Hodgkin lymphoma, in remission", "History of breast cancer",
+                  "Iron deficiency anemia, resolved", "History of type 2 diabetes", "H/O tuberculosis", "Hx breast cancer", "Hx: breast cancer",
+                  "Hx of breast cancer",
+                  {"name": "Hodgkin lymphoma", "status": "Remission"}, {"name": "Hodgkin lymphoma", "status": "In remission"}):
+            self.assertEqual(self.ids(n), [], n)
+        self.assertEqual(self.ids("Personal history of malignant neoplasm of prostate"), ["prostate-cancer"], "its after")
+        for n in ("Status post kidney transplant", "S/P renal transplant"):
+            self.assertEqual(self.ids(n), ["kidney-transplant"], n)
+        self.assertEqual(self.ids("Multiple myeloma in remission"), ["multiple-myeloma"])
+        for n in ("Type 2 diabetes mellitus without complications in remission", "T2DM without complications in remission",
+                  "Hodgkin lymphoma not otherwise specified in remission", "Lymphoma without recurrence in remission"):
+            self.assertEqual(self.ids(n), [], f"{n}: a negation reaches remission only through remission's own words")
+        for n in ("not having achieved remission", "not in remission", "failed to achieve remission", "with failed remission",
+                  "no remission", "not yet in complete remission", "never in remission", "not in full or partial remission"):
+            self.assertEqual(self.ids("Acute myeloid leukemia " + n), ["cancer-treatment"], f"{n}: a negated remission isn't past")
+        for n in ("remission not achieved", "remission not yet achieved", "remission was not achieved", "no remission",
+                  "remission has not been achieved", "remission never attained"):
+            self.assertEqual(self.ids("Acute myeloid leukemia, " + n), ["cancer-treatment"], f"{n}: negated after the word, still not past")
+        for n, want in (("Acute lymphoblastic leukemia not having achieved remission", ["cancer-treatment"]),   # CDC's titles (C91.00, C92.00,
+                        ("Acute myeloblastic leukemia, not having achieved remission", ["cancer-treatment"]),   # C95.00, C91.10, C92.10)
+                        ("Acute leukemia of unspecified cell type not having achieved remission", ["cancer-treatment"]),
+                        ("Chronic lymphocytic leukemia of B-cell type not having achieved remission", ["chronic-lymphocytic-leukemia"]),
+                        ("Chronic myeloid leukemia, BCR/ABL-positive, not having achieved remission", ["chronic-myeloid-leukemia"]),
+                        ("Acute myeloid leukemia in remission", []), ("Acute myeloid leukemia in partial remission", []),
+                        ("Chronic myeloid leukemia, BCR/ABL-positive, in remission", []),
+                        ("Acute myeloid leukemia in remission not requiring treatment", [])):
+            self.assertEqual(self.ids(n), want, n)
+        for n in ("no longer in remission", "not currently in remission", "out of remission", "didn't achieve remission",
+                  "didn\u2019t achieve remission", "did not achieve remission", "hasn't achieved remission", "isn't in remission",
+                  "never had a remission", "failure to achieve remission", "unable to achieve remission", "not in clinical remission",
+                  "not in hematologic remission", "not in molecular remission", "came out of remission", "failed to attain remission",
+                  "failed to reach remission", "unable to reach remission", "not attaining remission"):
+            self.assertEqual(self.ids("Acute myeloid leukemia, " + n), ["cancer-treatment"], f"{n}: not in remission, so not past")
+        for n in ("in complete hematologic remission", "in molecular remission", "in remission, no longer on treatment",
+                  "in remission, not achieved MRD negativity", "never been out of remission", "has not been out of remission since 2019",
+                  "never went out of remission", "never came out of remission", "never fell out of remission", "never slipped out of remission",
+                  "did not go out of remission", "didn't fall out of remission", "no longer out of remission", "remission: not achieved"):
+            self.assertEqual(self.ids("Acute myeloid leukemia " + n), [], f"{n}: past (the last is fewer offers, never a wrong one)")
+        self.assertEqual(self.ids("Hodgkin lymphoma never came out of remission"), [], "a negator up to 3 words before out of remission")
+        for n in ("out of remission", "went out of remission", "Acute myeloid leukemia, not responding, out of remission",
+                  "never treated; went out of remission", "no relapse, then out of remission"):   # a negation never crosses punctuation
+            self.assertEqual(self.ids(n if n.startswith("Acute") else "Acute myeloid leukemia " + n), ["cancer-treatment"], n)
+        self.assertEqual(self.ids("Multiple myeloma in relapse"), ["multiple-myeloma"], "in relapse is current")
+
+    def test_a_family_history_is_never_offered(self):
+        for n in ("Family history of type 2 diabetes", "Family history of prostate cancer", "FHx: type 2 diabetes",
+                  {"name": "Type 2 diabetes (mother)", "code": "Z83.3", "system": "ICD-10-CM"},
+                  "Family hx of colon cancer", "FAMILY HX: colon cancer", "FHx colon cancer", "fhx of colon cancer", "Fam hx colon cancer",
+                  "Fam. hx of colon cancer", "Family h/o colon cancer", "Fam history of colon cancer", "Family  hx of colon cancer", "Family-history of colon cancer",
+                  "Family hist of colon cancer", "Family hist. colon cancer", "Fam hist colon cancer", "FAM HIST: colon cancer",
+                  "Family histories of colon cancer",
+                  {"name": "Family hx of colon cancer", "code": "312824007", "system": "SNOMED CT"}):
+            self.assertEqual(self.ids(n), [], n)
+        for n in ("hx of colon cancer", "Hx colon cancer", "h/o colon cancer", "History of colon cancer"):
+            self.assertEqual(self.ids(n), ["colorectal-cancer"], f"{n}: the person's own, past: its after")
+        self.assertEqual(self.ids("Familial hypercholesterolemia"), ["familial-hypercholesterolemia"], "familial isn't family")
+
+    def test_codes_first(self):
+        I = lambda n, c, s="ICD-10-CM": {"name": n, "type": "Diagnosis", "code": c, "system": s}   # noqa: E731, E741
+        for p in (I("Sugar problem (fictional words)", "E11.9"), I("Sugar problem (fictional words)", "E119", "2.16.840.1.113883.6.90"),
+                  I("Sugar problem (fictional words)", "E11.9", "http://hl7.org/fhir/sid/icd-10/"), I("Sugar problem (fictional words)", "e11.9", "icd-10-cm"),
+                  I("Sugar problem (fictional words)", "E11.9", "urn:oid:2.16.840.1.113883.6.3")):
+            self.assertEqual(self.ids(p), ["type-2-diabetes"], p)
+        self.assertEqual(self.ids(I("Thyroid disease", "E03.9")), ["hypothyroidism"], "its code, where its words alone say thyroid-disease")
+        self.assertEqual(self.ids(I("Hypercholesterolemia (fictional words)", "E78.01")), ["familial-hypercholesterolemia"], "the longer code")
+        self.assertEqual(self.ids(I("Low platelets", "D69.3")), ["immune-thrombocytopenia"])
+        self.assertEqual(self.ids(I("Platelet disorder (fictional words)", "2897005", "SNOMED CT")), ["immune-thrombocytopenia"])
+        self.assertEqual(self.ids(I("Thrombocytopenia, unspecified", "D69.6")), [])
+        for p, want in ((I("Splenic marginal zone lymphoma", "C83.07"), ["cancer-treatment"]), (I("Thyroid nodule", "E04.1"), []),
+                        (I("Hypoaldosteronism", "E27.40"), []), (I("Hyporeninemic hypoaldosteronism", "E27.40"), []),
+                        (I("Adrenal hemorrhage", "E27.49"), []), (I("Nelson's syndrome", "E24.1"), []),
+                        (I("Alcohol-induced pseudo-Cushing's syndrome", "E24.4"), []), (I("Inflammatory polyp of colon", "K51.40"), []),
+                        (I("Gland problem (fictional words)", "E04.2"), ["thyroid-disease"]), (I("Gland problem (fictional words)", "E27.1"), ["adrenal-insufficiency"]),
+                        (I("Gland problem (fictional words)", "E24.0"), ["cushings-syndrome"]), (I("Bowel problem (fictional words)", "K51.90"), ["ulcerative-colitis"]),
+                        (I("Blood problem (fictional words)", "C91.10"), ["chronic-lymphocytic-leukemia"]),
+                        (I("Spasm of artery", "I73.9"), []), (I("Vasospasm", "I73.9"), []),
+                        (I("Peripheral vascular disease, unspecified", "I73.9"), ["peripheral-artery-disease"]),
+                        (I("Leg artery problem (fictional words)", "I70.213"), ["peripheral-artery-disease"]), (I("Other seizures", "G40.89"), []),
+                        (I("Brain problem (fictional words)", "G40.909"), ["epilepsy-drug-levels"]), (I("Brain problem (fictional words)", "G40.A09"), ["epilepsy-drug-levels"]),
+                        (I("Brain problem (fictional words)", "G40.822"), ["epilepsy-drug-levels"]), (I("Brain problem (fictional words)", "G40.C0"), ["epilepsy-drug-levels"]),
+                        # (#1831 re-review) G40.901 also takes a febrile seizure or any status epilepticus; G40.4 a grand mal
+                        # seizure NOS; G40.5 seizures from alcohol or drugs, epilepsy or not; K51.5 a left-sided colitis of
+                        # any cause; I70.2 Mönckeberg's medial sclerosis. Their children kept only where all they cover is the
+                        # preset's: G40.909, G40.91, G40.42 (CDKL5), I70.21-I70.26 (claudication, rest pain, ulcers, gangrene)
+                        (I("Febrile seizure with status epilepticus", "G40.901"), []), (I("Status epilepticus", "G40.901"), []),
+                        (I("Epilepsy, unspecified, not intractable, with status epilepticus", "G40.901"), ["epilepsy-drug-levels"]),
+                        (I("Grand mal seizure", "G40.409"), []), (I("Seizure related to sleep deprivation", "G40.509"), []),
+                        (I("Acute left-sided colitis", "K51.50"), []), (I("Mönckeberg's sclerosis", "I70.209"), []),
+                        (I("Brain problem (fictional words)", "G40.919"), ["epilepsy-drug-levels"]), (I("Brain problem (fictional words)", "G40.42"), ["epilepsy-drug-levels"]),
+                        (I("Leg artery problem (fictional words)", "I70.262"), ["peripheral-artery-disease"]),
+                        (I("Leg artery problem (fictional words)", "I70.25"), ["peripheral-artery-disease"])):
+            self.assertEqual(self.ids(p), want, f"{p}: a code is listed only where every condition it covers (its inclusion terms, the index) is the preset's")
+        self.assertEqual(self.ids(I("Thrombocytopenic disorder", "302215000", "SNOMED CT")), [])
+        self.assertEqual(self.ids(I("Acute lymphoblastic leukemia", "C91.01")), [], "in remission by its code")
+        self.assertEqual(self.ids(I("Acute lymphoblastic leukemia", "C91.00")), ["cancer-treatment"])
+        self.assertEqual(self.ids(I("Alcohol dependence (fictional words)", "F10.21")), [])
+        self.assertEqual(self.ids(I("Hypertensive disorder (fictional words)", "38341003", "SNOMED CT")), ["hypertension"])
+        self.assertEqual(self.ids(I("Smoldering multiple myeloma", "109989006", "http://snomed.info/sct")), ["mgus"],
+                         "except rules out the code's condition; the words decide")
+        self.assertEqual(self.ids(I("Kidney transplant status", "Z94.0")), ["kidney-transplant"])
+        self.assertEqual(self.ids(I("Personal history of malignant neoplasm of prostate", "Z85.46")), ["prostate-cancer"])
+        self.assertEqual(self.ids(I("Type II diabetes", "250.00", "ICD-9-CM")), ["type-2-diabetes"], "ICD-9 isn't read: its words")
+
+    def test_every_code_that_says_in_remission(self):
+        """The ICD-10-CM codes whose title says in remission (FY2026 and FY2027): the lymphomas' fifth character A (C84.7's
+        B: its A is a site), C86 and C88 as C90-C95 (fifth character 1), type 2 diabetes' E11.A, the eating disorders';
+        never a code that only starts like one (F17.210 is cigarettes, uncomplicated)."""
+        I = lambda n, c: {"name": n, "type": "Diagnosis", "code": c, "system": "ICD-10-CM"}   # noqa: E731, E741
+        for p in (I("Hodgkin lymphoma", "C81.9A"), I("Small cell B-cell lymphoma", "C83.0A"), I("Waldenstrom macroglobulinemia", "C88.01"),
+                  I("Type 2 diabetes mellitus", "E11.A"), I("Anorexia nervosa", "F50.014"), I("Chronic lymphocytic leukemia", "C91.11")):
+            self.assertEqual(self.ids(p), [], p)
+        self.assertEqual(self.ids(I("Anaplastic large cell lymphoma, ALK-negative, breast", "C84.7A")), ["cancer-treatment"], "a site, not remission")
+        self.assertEqual(self.ids(I("Type 2 diabetes mellitus", "E11.9"), I("Chronic lymphocytic leukemia", "C91.10")),
+                         ["type-2-diabetes", "chronic-lymphocytic-leukemia"])
+        self.assertIsNone(presets._ICD_REMISSION.match("F17210"), "nicotine dependence, cigarettes, uncomplicated")
+        self.assertTrue(presets._ICD_REMISSION.match("F17211") and presets._ICD_REMISSION.match("F1021"))
+
+    def test_odd_values_never_raise(self):
+        self.assertEqual(presets.suggestions(DOC, [None, "Gout", {"name": 5}, {"name": "Gout", "code": ["x"], "system": {"a": 1}},
+                                                   {"name": "Gout", "code": True, "status": None}, {"name": "Gout", "code": 90560007, "system": "SNOMED CT"}]),
+                         [{"id": "gout", "problem": "Gout"}])
+
+    def test_a_name_over_500_characters_is_never_offered(self):
+        """A problem list's names are short: one longer than 500 characters (an imported file's free text, say) is never
+        offered, code or not, rather than read in part, where its status words could be missed; and it costs nothing."""
+        self.assertEqual(self.ids("x" * 495 + " Gout"), ["gout"], "500 characters")
+        for n in ("x" * 496 + " Gout", "Gout " + "x" * 496, "Acute lymphoblastic leukemia " + "x" * 480 + " in remission", "not cancer " * 20000,
+                  {"name": "Type 2 diabetes mellitus " + "x" * 480 + " in remission", "code": "E11.9", "system": "ICD-10-CM"}):
+            self.assertEqual(self.ids(n), [], n if len(str(n)) < 600 else str(n)[:60])
 
 
 class Offer(unittest.TestCase):
@@ -238,7 +432,8 @@ class Offer(unittest.TestCase):
         s = presets.suggestions(DOC, [{"name": "Essential hypertension (HTN)", "status": "active"},
                                       {"name": "Hodgkin lymphoma, in remission", "type": "Diagnosis"},
                                       {"name": "Lymphomatoid papulosis", "type": "Diagnosis"}])
-        self.assertEqual([x["id"] for x in s], ["hypertension", "cancer-treatment"], "whole words only: lymphomatoid isn't lymphoma")
+        self.assertEqual([x["id"] for x in s], ["hypertension"],   # owner OK 2026-12-18
+                         "whole words only: lymphomatoid isn't lymphoma; and a lymphoma in remission isn't during treatment (#1831)")
 
     def test_4_a_childs_profile_leaves_adult_measures_out(self):
         r = self.c["robin"].put(f"/api/profiles/{self.pid}/person", json={"birthDate": (TODAY.replace(year=TODAY.year - 9) - datetime.timedelta(days=3)).isoformat()}, headers=H)
@@ -274,6 +469,15 @@ class Offer(unittest.TestCase):
         self.assertTrue(all(v is False for k, v in got.items() if k not in measures.IDS), "the record sections as before")
         r = self.c["lee"].post(f"/api/profiles/{self.pid}/settings/reset", json={"section": "summary"}, headers=H)
         self.assertEqual(r.json()["reset"], ["summary.ticked"])
+
+
+@NEEDS_NODE
+class PageWords(unittest.TestCase):   # (#1831) www/js/presets.js's words for the problem list, in node
+    def test_the_line_and_where_each_came_from(self):
+        self.assertEqual(page_js("[presetOfferLine(1), presetOfferLine(4), presetWhy('Anemia, unspecified')]", ["presets.js"]),
+                         ["1 condition from the problem list in these records is ticked to start with.",
+                          "4 conditions from the problem list in these records are ticked to start with.",
+                          "Listed as “Anemia, unspecified”"])
 
 
 if __name__ == "__main__":

@@ -4,12 +4,6 @@
    Plain script, loaded after trends.js; all files share one global scope. */
 "use strict";
 const tvCanSave = () => !!PROFILE && (PROFILE.role === "owner" || PROFILE.role === "editor");
-const tvLabs = v => v.labs.filter(n => SERIES.some(s => !s.watch && s.name === n));   // the view's labs this profile has
-/* what Trends charts when nothing is chosen on this device: the default view's labs, else trends.defaultLabs */
-function startLabs() {
-  const v = CFG.trends.views.find(x => x.default), have = v ? tvLabs(v) : [];
-  return new Set(have.length ? have : CFG.trends.defaultLabs.filter(n => SERIES.some(s => s.name === n)));
-}
 /* the saved view that is what's charted now, if one is */
 function tvCurrent() {
   const sel = [...state.sel].filter(n => SERIES.some(s => !s.watch && s.name === n));
@@ -21,12 +15,12 @@ let tvMsg = "", tvBad = false, tvFormOpen = false, tvQuiet = false;
 async function tvStore(views, said, {quiet = false, was = CFG.trends.views, focus = null} = {}) {   // quiet: shown beside the views, said by a toast instead (#263)
   let ok = false, refused = false;
   try {
-    const r = await saveWhole(`profiles/${PROFILE.id}/settings/trends.views`, views, was);   // (util.js, #956)
+    const r = await saveWhole(`profiles/${PROFILE.id}/settings/trends.views`, views, was);   // (util-app.js, #956)
     const j = await r.json().catch(() => ({}));
     if (r.status === 409) { const now = await api(`profiles/${PROFILE.id}/settings`).then(x => x.ok ? x.json() : null).catch(() => null); if (now) applySettings(now); }
     if (!r.ok) { tvMsg = typeof j.detail === "string" ? j.detail : `Couldn't save the views (${r.status}).`; tvBad = refused = true; }
     else { applySettings(j); tvMsg = said; tvQuiet = quiet; ok = true; }
-  } catch (e) { tvMsg = "Couldn't reach the server: " + e.message; tvBad = true; }
+  } catch (e) { tvMsg = noServer(); tvBad = true; }
   if (!refused) tvFormOpen = false;   // (refused: the form stays, to fix the name)
   // drawn again, focus kept on what had it (store.js keepFocus); drawn away with no twin (Save's form, Delete, Make
   // default), never <body> (#1198: Save's fell there): on focus, else the picker, else Save view… (#361)

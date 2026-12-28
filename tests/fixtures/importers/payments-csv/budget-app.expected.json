@@ -62,5 +62,68 @@
  "warnings": [
   "payments.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments.",
   "Skipped 1 row with no date: payments.csv line 8."
- ]
+ ],
+ "choices": {
+  "total": 6,
+  "from": "2026-03-02",
+  "to": "2026-04-15",
+  "lists": [
+   {
+    "key": "categories",
+    "label": "Categories",
+    "items": [
+     {
+      "name": "Doctor",
+      "n": 2
+     },
+     {
+      "name": "Dentist",
+      "n": 1
+     },
+     {
+      "name": "Health insurance premiums",
+      "n": 1
+     },
+     {
+      "name": "Pharmacy",
+      "n": 1
+     }
+    ],
+    "more": 0
+   }
+  ],
+  "flags": [
+   {
+    "key": "all",
+    "label": "Every row is care",
+    "on": true
+   }
+  ],
+  "words": {
+   "label": "Payees with these words",
+   "of": 5,
+   "suggested": [
+    {
+     "word": "clinic",
+     "n": 2
+    },
+    {
+     "word": "dental",
+     "n": 1
+    },
+    {
+     "word": "pharmacy",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "choice": {
+  "applied": {
+   "all": true
+  },
+  "read": 6,
+  "kept": 5,
+  "left_out": []
+ }
 }

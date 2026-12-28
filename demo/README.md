@@ -23,8 +23,20 @@ Two years ending on `--end` (default: today):
 | Months 5–10 | Six 21-day treatment cycles; blood counts dip mid-cycle, liver tests rise in some cycles | Trends, Lab heatmap |
 | Cycle 3 | Five-day hospital stay for fever with low counts, daily inpatient labs | Timeline, Costs |
 | After treatment | Clear PET/CT, port removed, 8 weeks of physical therapy, follow-ups every 3 months | Timeline, Health |
-| Throughout | Claims with a coinsurance cap and one denied claim, premiums and bill payments | Costs |
+| Throughout | Claims with a coinsurance cap and one denied claim, premiums and bill payments from a payments spreadsheet, two pharmacy copays from a Firefly III export (paid with an HSA card, each matched to its claim), a pharmacy purchase from an OFX download and an eye exam from a QIF file | Costs |
 | From a month before diagnosis | Watch (steps, heart rate, HRV, sleep stages, workouts) and smart scale (weight, body fat) | Health |
+| Throughout | Journal, own medication, plan years and bills, insurance card, follow-ups, records requests, the emergency card (with a section of its own) | Timeline, Meds, Costs, Profile, Overview |
+| Throughout | Appeals of claims: the denied claim's (approved) and the last visit's (sent, its decision due this month) | Timeline (the claim's details) |
+| Throughout | A dispute of the hospital stay's bill with its billing office (decided, partly approved) | Costs (Payments and bills) |
+| The last visit and the next | Visit prep: Up next's Follow-up visit shows 2 to ask, and its drawer's Prepare for this visit holds two questions, a note, the journal's rash and a hemoglobin result that was out of range; Timeline's Office visit 40 days ago shows Visit prep: 1 asked, 1 not asked, the asked one with its follow-up, Repeat blood count | Overview, Timeline, Follow-ups |
+
+## Adding demo data for a new page
+
+1. Write it in `generate.py`'s "the profile's own" section, in the export's shape, without drawing from `R`.
+2. A new export part needs no change in `server/demo.py`: `own_parts` passes data.json whole to `export.restore`.
+3. A new profile setting goes in `demo-profile.json`.
+4. Add its check to `tests/test_demo_data.py`. `test_every_part_is_filled` already fails for a new `export.PARTS`
+   part the demo leaves empty.
 
 ## Ten years of records (`--big`)
 

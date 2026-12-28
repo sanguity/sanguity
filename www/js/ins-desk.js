@@ -37,7 +37,7 @@ async function insDesk(pid, first) {
   let plans;
   try {
     const r = await api(`profiles/${pid}/insurance`), j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`);
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : noAnswer(r));
     plans = (j.plans || []).filter(c => !(c.end && c.end < zToday()));
   } catch (e) { main.replaceChildren(el("p", {class: "msg bad", text: e.message})); return; }
   if (!plans.length) { main.replaceChildren(el("p", {text: "No insurance plan to show. Add one on its profile page, under Insurance cards."})); return; }
@@ -76,7 +76,7 @@ async function insDesk(pid, first) {
       !src && !sides.length ? el("p", {class: "muted", text: "No photo of this card."}) : null,
       big.length ? el("dl", {class: "dk-ids"}, ...big.map(([k, v]) => el("div", {}, el("dt", {text: k}), el("dd", {text: v})))) : null,
       rx.length ? el("p", {class: "dk-rx", text: rx.map(([k, v]) => `${k} ${v}`).join(" · ")}) : null,
-      ...c.phones.map(ph => el("p", {class: "dk-rx"}, ph.label ? ph.label + ": " : "", el("a", {href: "tel:" + ph.number.replace(/[^0-9+*#,]/g, ""), text: ph.number})))));
+      ...c.phones.map(ph => el("p", {class: "dk-rx"}, ph.label ? ph.label + ": " : "", el("a", {href: telHref(ph.number), text: ph.number})))));
     if (said) { announce(alt); main.querySelector(".dk-card")?.focus(); }
   }
   draw();

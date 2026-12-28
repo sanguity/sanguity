@@ -1,13 +1,13 @@
 /* Sanguity · Settings → Install → Accounts and sign-in: Sign-in provider (#1109; General's before #1119). One OpenID Connect provider for the install
    (routes_oidc.py): its issuer, client ID, client secret (never shown back: only whether one is saved, or set by
    OIDC_CLIENT_SECRET in the server's environment), each of which the environment may manage (#1158, opt-in: shown
-   locked, util.js envRow), the button's name on the sign-in page, the scopes and the acr that
+   locked, util-app.js envRow), the button's name on the sign-in page, the scopes and the acr that
    counts as two factors, kept as typed and marked "not saved" until the group's bar (settings-nav.js) saves them
    (signinSave, after the fresh check, in the card: admin.js fresh) or puts them back (signinDiscard). Beside them, the
    redirect URI to register, Test connection (the provider's discovery document and keys, read again), and Sign in with
    OIDC only, switched at once, offered once this admin's own identity there has signed in. admin.js starts it
    (adminStart: loadSignin). call(), say() and plural() are settings.js's. */
-"use strict";   // $, el, setRow, helpNodes, present, ask, toast and sayIn come from util.js
+"use strict";   // $, el, setRow, ask, toast and sayIn come from util.js, helpNodes and present from util-app.js
 
 let SIGNIN = null, SIGNIN_REAUTH = null;
 const signinReauth = () => SIGNIN_REAUTH || (SIGNIN_REAUTH = el("div", {id: "signinReauth", class: "reauth", hidden: true}));

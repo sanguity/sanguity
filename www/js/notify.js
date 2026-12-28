@@ -7,10 +7,10 @@
      (adminStart: loadNotifyServer).
    - Settings → You → Notifications (#notify, everyone): shown once the server is set; this person's own topic's
      address to subscribe to (Copy, Send a test, Make a new topic), marked when it was made new along with another
-     change until it's copied or a test reaches it (#1558), and each profile they can see, with New results and Dose
-     reminders, each turned on or off at once. account.js starts it (acctStart).
+     change until it's copied or a test reaches it (#1558), and each profile they can see, with New records, Dose
+     reminders and Running low (Say which medication under it, refill 7), each turned on or off at once. account.js starts it (acctStart).
    call() and plural() are settings.js's. */
-"use strict";   // $, el, setRow, helpNodes, present, toast and sayIn come from util.js
+"use strict";   // $, el, setRow, toast and sayIn come from util.js, helpNodes and present from util-app.js
 
 let NOTIFY = null, NOTIFY_REAUTH = null;
 const notifyReauth = () => NOTIFY_REAUTH || (NOTIFY_REAUTH = el("div", {id: "notifyReauth", class: "reauth", hidden: true}));
@@ -65,7 +65,7 @@ function drawNotifyServer(sec, d, note, at = NOTIFY?.at) {
   card.replaceChildren(...present(
     el("div", {class: "set-hd"}, el("h2", {id: "gen-notify-hd", tabindex: -1, text: sec.title})),
     helpNodes(sec.help), msg, notifyReauth(), urlRow, tokRow,
-    ro("Test", d.url ? `Sends a test notification to your own topic there now: subscribe to it under Settings, Notifications.` : "Set the notification server, and save it, first.",
+    ro("Test", d.url ? `Sends a test notification to your own topic there now: subscribe to it under Settings → You → Notifications.` : "Set the notification server, and save it, first.",
       d.url ? el("div", {class: "row"}, test, testMsg) : el("p", {text: "Not set up yet."})),   // (#1119: said, never a disabled button)
     ro("What each says", (d.click ? `Tapping one opens ${d.click}.` : "Tapping one opens nothing until a public address is set under Host.") +
       ` ${d.people ? `${plural(d.people, "person")} turned some on.` : "Nobody has turned any on yet."}`,
@@ -108,8 +108,24 @@ function notifyDiscard() {
 }
 
 /* ---------------------------------------------------------------- You → Notifications: this person's choices */
-const NOTIFY_KINDS = [["results", "New results", "when a connected portal brings new records"],
-  ["doses", "Dose reminders", "at the times of the medication schedules with Remind me on (paused ones don't)"]];
+const NOTIFY_KINDS = [["results", "New records", "when someone else's import brings new records"],
+  ["doses", "Dose reminders", "at the times of the medication schedules with Remind me on (paused ones don't)"],
+  ["refills", "Running low", "once, some days before a medication's supply count ends, for the medications with Remind me on under their Supply"]];
+
+/* (refill 7, #1667) Say which medication: under Running low, only while it's on (the server turns it off with it) */
+function notifyNamed(p, msg) {
+  const hint = el("p", {class: "hint", id: "notifyNamedHint" + p.id, text: "The medication's name then shows on your lock screen and passes through the notification server."});
+  const box = el("input", {type: "checkbox", checked: !!p.refills_named, "data-kind": "refills_named", "aria-describedby": hint.id, onchange: async () => {
+    const had = document.activeElement === box;
+    box.disabled = true;
+    try { await call("me/notify", "PUT", {profile: p.id, kind: "refills_named", on: box.checked}); p.refills_named = box.checked;
+      sayIn(msg, `Say which medication for ${p.name}: ${box.checked ? "on" : "off"}.`); }
+    catch (e) { box.checked = !box.checked; sayIn(msg, e.message, true); }
+    box.disabled = false;
+    if (had && document.activeElement === document.body) box.focus();
+  }});
+  return el("div", {class: "notify-named"}, el("label", {class: "check"}, box, " Say which medication"), hint);
+}
 
 async function loadNotify() {
   const card = $("#notify");
@@ -142,24 +158,35 @@ async function loadNotify() {
     try { await call("me/notify/topic", "POST"); await loadNotify(); sayIn($("#notifyTopicMsg"), "A new topic: subscribe to it on each device."); $("#notifyAgain").focus(); }
     catch (e) { sayIn(tmsg, e.message, true); }
   }});
-  const kinds = NOTIFY_KINDS.filter(([k]) => k !== "results" || sgConnected(ME));   // (#1442) New results only while connected sources are on
-  const rows = d.profiles.map(p => setRow([el("p", {class: "set-row-name", id: "notifyP" + p.id, text: p.name})],
-    [el("div", {class: "notify-kinds", role: "group", "aria-labelledby": "notifyP" + p.id}, ...kinds.map(([k, label]) => {
-      const box = el("input", {type: "checkbox", checked: p[k], "data-kind": k, onchange: async () => {
+  // (#1670, whats-new 4) New records on every profile, connected sources on or off (#1442's condition gone); a portal named only while they're on
+  const kinds = NOTIFY_KINDS.map(([k, label, what]) => [k, label, k === "results" && sgConnected(ME) ? "when someone else's import or a connected portal brings new records" : what]);
+  const rows = d.profiles.map(p => {
+    const group = el("div", {class: "notify-kinds", role: "group", "aria-labelledby": "notifyP" + p.id});
+    group.append(...kinds.map(([k, label]) => {
+      const box = el("input", {type: "checkbox", checked: !!p[k], "data-kind": k, onchange: async () => {
+        const had = document.activeElement === box;
         box.disabled = true;
         try {
           await call("me/notify", "PUT", {profile: p.id, kind: k, on: box.checked});
+          if (k === "refills") {
+            p.refills = box.checked; p.refills_named = false;
+            group.parentElement?.querySelector(".notify-named")?.remove();
+            if (box.checked) group.after(notifyNamed(p, msg));
+          }
           sayIn(msg, `${label} for ${p.name}: ${box.checked ? "on" : "off"}.`);
         } catch (e) { box.checked = !box.checked; sayIn(msg, e.message, true); }
         box.disabled = false;
+        if (had && document.activeElement === document.body) box.focus();
       }});
       return el("label", {class: "check"}, box, " " + label);
-    }))], {"data-profile": p.id}));
+    }));
+    return setRow([el("p", {class: "set-row-name", id: "notifyP" + p.id, text: p.name})],
+      [group, ...(p.refills ? [notifyNamed(p, msg)] : [])], {"data-profile": p.id});
+  });
   card.replaceChildren(...present(
     el("h2", {id: "notifyHd", tabindex: -1, text: "Notifications"}), mark,
     helpNodes(`To your own topic on ${d.host}, this server's own notification server, for the profiles you turn them on for.\n` +
-      "Each says only which profile and what kind, like “Sanguity: " + (sgConnected(ME) ? "new results for Ben" : "a dose is due for Ben") +
-      "”: never a result, a medication or anything else of the records. Tapping one opens Sanguity, where you sign in to see what it is. " +
+      "Each says only which profile and what kind, like “Sanguity: new records for Ben”: never a result, a medication or anything else of the records, unless you tick Say which medication under a profile's Running low. Tapping one opens Sanguity, where you sign in to see what it is. " +
       kinds.map(([, label, what]) => label + ": " + what).join(". ") + ". The topic is yours alone and can't be guessed: " +
       "keep its address to yourself, since whoever subscribes to it sees what's sent there."),
     setRow([el("p", {class: "set-row-name", text: "Your topic"}),

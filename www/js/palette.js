@@ -3,12 +3,17 @@
    a <dialog> (openDialog, util.js). It finds, in groups:
    - Actions: what the top bar's Add menu offers here (Log a dose, Journal entry, Upload files…, as that menu shows
      them, so someone who can only view a profile isn't offered them), New share link (for the profile's owners), New
-     profile (the profile menu's) and light or dark mode;
+     profile (the profile menu's), light or dark mode and Log out;
    - Records tabs: the tabs the profile shows (nav.js's links to them);
    - Pages and settings: every page with a sidebar and every group in it (groups.js, the list those sidebars are drawn
      from), and the parts of a group worth going to by name (Password, Units…): Settings' Install's for admins (#991),
-     Sharing's by the profile's role, as their sidebars list them;
+     Sharing's by the profile's role, as their sidebars list them; Getting started, Household, and Help with its
+     sections (#1689);
    - Labs: the lab names (by the name in the records, the name shown, the panel), opened as a chart on the Labs tab;
+   - Medications: the profile's, by the names the Medications tab shows, current ones before past ones, each opened in
+     the drawer on the Medications tab (where the profile shows that tab);
+   - Health record: the problems and allergies the Overview lists, each opened on its row there, and the relatives in the
+     family history, by their conditions too, each opened in the drawer;
    - Events: the Timeline's index (the words its search box finds: an event's title, what it's about, its kind, a lab
      day's results' and tests' names), those the Timeline doesn't hide, each opened in the drawer on the Timeline, most
      recent first, and a search of the Timeline for what's typed when there are more, with how many it shows (#463).
@@ -17,7 +22,7 @@
    always at the start of a word; the group with the best match comes first. Offline (offline.js) what needs the server
    (another page, New profile's too) or that Add shows disabled isn't listed, and it says so; the records page offline
    with no copy kept counts too (#423).
-   On the records page Labs and Events come from the records shown (store.js), once app.js has drawn them, the list
+   On the records page Labs, Medications and Events come from the records shown (store.js), once app.js has drawn them, the list
    drawn again then (resume(); or none coming: its empty card). On another page they come from the API:
    the profile's records (GET profiles/{pid}/data, with its watch data and cycle tracking's, the kinds the Timeline
    lists, #470) are read once, the first time the palette opens there (again after another profile is chosen), and its
@@ -32,7 +37,8 @@
    as the list is drawn again), Enter or a click opens it, Escape or Close closes the palette, and focus goes back to what had it (opened from a menu, to the
    menu's button). How many it found is said once typing stops. "/" can be turned off by the switch at its foot (a
    key on its own, WCAG 2.1.4), for this browser.
-   SgPalette: open(q, typed in it first), resume(). Plain script, after nav.js and groups.js; all files share one scope. */
+   SgPalette: open(q, typed in it first), resume(), openEvent(id), openMerge(id, other). Plain script, after nav.js and
+   groups.js; all files share one scope. */
 "use strict";
 /* a cycle tracking record's id (cycle.js's, and the palette's on another page): from its first day and kind (a span, or
    a mark's kind), apart from every record's and workout's, so it names the same record each time they're read (#530:
@@ -56,7 +62,7 @@ function watchId(x, k, used) {
 }
 const SgPalette = (() => {
   const btn = document.getElementById("barSearch");
-  if (!btn || typeof SG_PAGES === "undefined") return {open() {}, resume() {}};
+  if (!btn || typeof SG_PAGES === "undefined") return {open() {}, resume() {}, openEvent() {}, openMerge() {}};
   const onRecords = !!document.getElementById("view-overview"), page = location.pathname.split("/").pop() || "index.html";
   const KEY = "sg-palette";   // sessionStorage: what to do once another page is there ({do, v, pid})
   const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -71,6 +77,7 @@ const SgPalette = (() => {
   /* "/" is a key on its own, so it can be turned off (WCAG 2.1.4: speech input can type it), by the switch at the
      palette's foot; this browser remembers */
   const slashOn = () => { try { return localStorage.getItem("sg-palette-slash") !== "off"; } catch (e) { return true; } };
+  const footless = matchMedia("(max-width:700px) and (pointer:coarse)");   // a phone: no foot (app.css), so no "/" it couldn't turn off
   /* the keys that open it, in the Search button's tip and said with its name */
   const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform || "");
   function keys() {
@@ -120,10 +127,13 @@ const SgPalette = (() => {
   }
   /* the API's records as the palette needs them: the labs' names, and each event with the words the Timeline searches
      (its title, what it's about, its kind's name); a lab day's as the records page has them (store.js labDayWords,
-     #463): its reports' titles and the names of its own tests (util.js labDraws, #470), as the records and Labs name
+     #463): its reports' titles and the names of its own tests (util-app.js labDraws, #470), as the records and Labs name
      them (a visit's Vitals aside). And what the records page adds to the records (#470), with the ids and words it
      gives them there: the watch's workouts (store.js storeWatch) and ECGs (ecg.js ecgLoad), the journal's entries
      (journal.js journalLoad, but where on the body) and cycle tracking's (cycle.js cycleLoad) */
+  /* what people wrote in a document's Details, as Documents' own search finds it: its From, its note, its tags' names
+     (only here: the Timeline's search stays as it is) */
+  const paperWords = (doc, tags) => doc ? [doc.from, doc.note, ...(doc.tags || []).map(t => (tags || []).find(x => x.id === t)?.name)].filter(x => typeof x === "string").join(" ").toLowerCase() : "";
   function fromData(d, w, c, s) {
     const nick = s && s.labNicknames && typeof s.labNicknames === "object" ? s.labNicknames : {}, by = new Map(), ts = new Map(), title = new Map(), lab = [];
     for (const x of d.labs || []) if (x && x.name && (x.pts || []).length) {
@@ -138,9 +148,9 @@ const SgPalette = (() => {
       items: listed(e).map(i => [ts.get(i), imp.get(i)]), folded: listed(e).flatMap(i => (folded.get(i) || []).map(([x, t, n]) => [x, zParse(t), n]))}));   // (#972)
     const own = labDraws(draws, lab, p => zParse(p[0]), isoDay);
     const labDay = e => { const names = [...new Set(own.get(e.id).map(([x]) => x.name))]; return [...(d.details?.[e.id]?.ids || []).map(i => title.get(i)), ...names, ...names.map(n => labNameShown(n, nick, d.labNames)),
-      ...wordsOnly(d.labs, listed(e).map(i => ts.get(i)))]; };   // (#1436: a result in words only, util.js wordsOnly)
-    const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, _q: words.filter(Boolean).join(" ").toLowerCase()});
-    const events = (d.events || []).map(e => ev(e, [e.title, e.sub, KIND_LABEL[e.k], keyDocWords(e), ...(e.k === "lab" ? labDay(e) : [])], ts.get(e.id)));   // (a key document's kind, #1135)
+      ...wordsOnly(d.labs, listed(e).map(i => ts.get(i)))]; };   // (#1436: a result in words only, util-app.js wordsOnly)
+    const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, paper: paperWords(e.doc, d.docTags), _q: words.filter(Boolean).join(" ").toLowerCase()});
+    const events = (d.events || []).map(e => ev(e, [e.title, e.sub, KIND_LABEL[e.k], KIND_WORDS[e.k], keyDocWords(e), ...(e.k === "lab" ? labDay(e) : [])], ts.get(e.id)));   // (a key document's kind, #1135)
     const wids = new Set();
     for (const x of w?.exercise || []) { const t = x.name.replace(/_/g, " "); events.push(ev({id: watchId(x, "exercise", wids), k: "exercise", t: x.start, title: t}, [t, "workout exercise"])); }
     for (const x of w?.ecg || []) if (x && x.start && ["ecg", "irregular_rhythm"].includes(x.type)) {
@@ -159,7 +169,7 @@ const SgPalette = (() => {
       for (const x of c.spans || []) cy(x.from + "T00:00:00", x.to + "T23:59:59", x, x.text);
       for (const x of c.marks || []) cy(x.day + "T12:00:00", x.day + "T12:00:00", x, x.app);
     }
-    return {labs: [...by.values()], events, own: ownOf(d), meds: current(d.medications), steps: !!w?.metrics?.some(m => m && m.key === "steps" && m.pts?.length)};
+    return {labs: [...by.values()], events, own: ownOf(d), health: healthOf(d), meds: medsOf(d.medications), steps: !!w?.metrics?.some(m => m && m.key === "steps" && m.pts?.length)};
   }
   /* (#1201) the person's follow-ups and records requests (followups.js, requests.js), done, received and closed ones
      too: each found by its words and opened in its own drawer, where it's read, changed, reopened or removed */
@@ -170,9 +180,34 @@ const SgPalette = (() => {
     ...(Array.isArray(d?.requests) ? d.requests : []).filter(r => r && r.to).map(r => ({kind: "request", id: r.id, icon: "mail", title: `Records request to ${r.to}`,
       ctx: `Records request · ${RQ_SAID[r.status] || r.status}`, words: "records request letter"}))];
   const owned = () => onRecords ? (recs() && drawn() ? ownOf(DATA) : []) : REC && REC.own;
-  /* the names of the medications the records list as current (meds.js mrCurrent), Log a dose's words */
-  const current = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.spans?.at?.(-1)?.open).map(m => m.name);
-  const medNames = () => (onRecords ? (recs() ? current(DATA.medications) : []) : REC?.meds || []).join(" ");
+  /* the health record as the Overview lists it (overview.js ovRecord): each allergy (one ended has no row
+     there to open, so it's only said to be on file, under the results: find's also) and each problem, none entered in
+     error, with the status the record gives when it isn't Active, once however many records say it; and each relative in the family history (family.js famOf, famWho), with the conditions recorded, so it's never read as the
+     person's own */
+  const healthOf = d => {
+    const out = new Map(), add = x => { const k = norm(x.title + "\n" + x.ctx); if (!out.has(k)) out.set(k, x); };
+    const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered[ -]in[ -]error$/i.test(p.status || ""));
+    const said = (what, p) => what + (p.status && !/^active$/i.test(p.status) ? " · " + p.status : "");
+    for (const p of xs) if (p.type === "Allergy")
+      add({ended: /^(resolved|inactive|refuted)$/i.test(p.status || ""), kind: "row", v: ["Allergies", p.substance || p.name.replace(/^Allergy: /, "")], title: p.substance || p.name.replace(/^Allergy: /, ""), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
+    for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name, p.status], title: p.name, ctx: said("Condition", p), words: "problem list problems condition diagnosis"});
+    const rel = new Map();
+    for (const f of Array.isArray(d?.familyHistory) ? d.familyHistory : []) if (f && f.relation) {
+      const k = [f.relation, f.name].map(v => String(v || "").trim().toLowerCase()).join("|");
+      if (!rel.has(k)) rel.set(k, {title: f.name ? `${f.relation} (${f.name})` : f.relation, conds: new Set()});
+      for (const c of f.conditions || []) if (c?.name) rel.get(k).conds.add(c.name);
+    }
+    for (const [k, r] of rel) add({kind: "relative", v: k, title: r.title, ctx: "Family history", conds: [...r.conds], words: ["family history relative", ...r.conds].join(" ")});
+    return [...out.values()];
+  };
+  const health = () => onRecords ? (recs() && drawn() ? healthOf(DATA) : []) : REC?.health || [];
+  /* the medications, each current or not as the Medications tab has it (meds.js mrCurrent); the current ones' names are
+     Log a dose's words */
+  const today = () => typeof zToday === "function" ? zToday() : new Date().toLocaleDateString("en-CA");
+  const runs = s => !!s && (!!s.open || (s.until ? s.until > today() : !!s.still));   // (meds.js medRuns: not on every page)
+  const medsOf = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.name && m.key).map(m => ({key: m.key, name: m.name, current: Array.isArray(m.spans) && m.spans.some(runs)}));
+  const meds = () => onRecords ? (recs() ? medsOf(DATA.medications) : []) : REC?.meds || [];
+  const medNames = () => meds().filter(m => m.current).map(m => m.name).join(" ");
 
   /* ---- what it finds: {icon (a name or an element), title, ctx (where or what it is), words, go()} */
   /* Add's items wherever its list is (#412: on a phone, in its sheet: nav.js menuSheet), while Add is shown */
@@ -207,12 +242,16 @@ const SgPalette = (() => {
         server: !(onRecords && OFFLINE.copy), go: () => insDesk(pid())});   // (offline, from the copy kept: offline.js)
     const th = document.getElementById("theme");
     if (th && !th.hidden) out.push({icon: sgIcon("theme"), title: th.textContent.trim(), ctx: "Your menu", words: "theme dark light", go: () => th.click()});
+    // the menu's Log out (util-app.js logOut, which asks about what isn't saved), after what a word typed names itself:
+    // "logout" is Where you're signed in's too (#519), and "log" Log a dose's
+    const lo = document.getElementById("logout");
+    if (lo && !lo.hidden) out.push({icon: sgIcon("logout"), title: lo.textContent.trim(), ctx: "Your account", words: "logout sign out signout", later: true, server: true, go: () => lo.click()});
     return out;
   }
   /* what else the actions are known by (#403): Add's ways in, as their Sources groups (groups.js), the rest here, and
      Log a dose by the names of the profile's current medications; and whether one opens another page, which needs
      the server (New share link: Sharing) */
-  const ADD_WORDS = {doseLink: "medication meds medicine pill tablet dose took taken", journalBtn: "note diary symptom feeling",
+  const ADD_WORDS = {doseLink: "medication meds medicine pill tablet dose took taken", journalBtn: "note diary symptom how i feel feeling",
     medAddLink: "medication meds medicine pill tablet new own prescription",
     "home-reading": "blood pressure weight glucose temperature"};
   function known(xs) {
@@ -225,7 +264,8 @@ const SgPalette = (() => {
         words: [x.words, ADD_WORDS[m.id] || ADD_WORDS[hash], g && g.words, m.id === "doseLink" && medNames()].filter(Boolean).join(" ")};
     });
   }
-  const TAB_WORDS = {overview: "home dashboard summary tiles", health: "body vitals steps sleep heart weight", timeline: "events history",
+  const TAB_WORDS = {overview: "home dashboard summary tiles next upcoming appointment appointments", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart mass index workouts", timeline: "events history",
+    documents: "papers letters scans files reports pdf download text found",
     labs: "tests results charts blood work", costs: "money bills claims payments insurance", medications: "meds medicine prescriptions pills doses taking reminders"};
   /* the views with an address of their own (#452, app.js HASH_TABS), each listed as well, once something's typed: [tab,
      view, its # after the tab's, title, words]; a tab itself opens its first view, as its address does */
@@ -233,13 +273,13 @@ const SgPalette = (() => {
     ["labs", "chart", "-chart", "Chart", "charts graph lines over time values table"],
     ["labs", "heatmap", "-heatmap", "Heatmap", "grid colors colours every result table"],
     ["labs", "compare", "-compare", "Compare", "side by side within ranges milestone before after"],
-    ["timeline", "journal", "-journal", "Journal", "notes diary entries photos symptoms"],
+    ["timeline", "journal", "-journal", "Journal", "notes diary entries photos symptoms how i feel"],
     // Costs' three views (#1163): Summary its first, the tab itself
     ["costs", "claims", "-claims", "Claims", "insurance claims billed denied by month year type of care providers prescriptions"],
     ["costs", "paid", "-paid", "Payments and bills", "what you paid out of pocket spent spending payments total hsa fsa premiums"],
     // (#1127, #1128, #1136) cards of Costs' views, opened with focus on their heading (costs.js costJump)
     ["costs", "summary", "", "Plan years", "deductible oop maximum max plan year limits family met", "plan"],
-    ["costs", "paid", "-paid", "Bills", "add a bill bills provider statement owe billed due", "bill"],
+    ["costs", "paid", "-paid", "Bills", "add a bill bills provider statement what i owe billed due", "bill"],
     ["costs", "paid", "-paid", "Tax-year report", "tax report taxes year deduction itemized receipts zip csv pdf hsa", "tax"]];
   const FIRST_VIEW = {labs: "home", timeline: "timeline", costs: "summary"};   // (Labs where it opens, here as from another page: #1026)
   function tabs(all) {
@@ -253,21 +293,29 @@ const SgPalette = (() => {
       const t = a.id.slice(4), title = a.textContent.trim();
       return [{icon: sgIcon(t), title, ctx: "Records tab", words: TAB_WORDS[t], go: open(a, t, FIRST_VIEW[t] || null, "")},   // (not a.click(): a View Transition draws the tab later, focus left behind, #1198)
         ...(all ? TAB_VIEWS.filter(v => v[0] === t).map(([, view, hash, vt, words, card]) => ({icon: sgIcon(t), title: vt, ctx: `Records tab › ${title}`, words,
-          go: card && onRecords ? () => { pickTab(t, view); requestAnimationFrame(() => costJump(card)); } : open(a, t, view, hash)})) : [])];
+          go: card && onRecords ? () => tabThen("costs", () => { pickTab(t, view); requestAnimationFrame(() => costJump(card)); }) : open(a, t, view, hash)})) : [])];   // (#1321: Costs' scripts first)
     });
   }
+  /* (#1689) Help's sections: [its id, its heading, what else it's found by, whether the heading's words are everyday
+     ones, which count as what else it's found by: “Words” is Document rules' on the profile's page, #1520] */
+  const HELP_PARTS = [["about", "What is Sanguity?", "about how it works self-hosted own server"],
+    ["records", "Getting your records in", "patient portal portals mychart epic export download apple health blue button medicare va claims upload import records in"],
+    ["words", "What does this word mean?", "words glossary dictionary definition definitions meaning meanings explain explanation term terms lab labs units panels insurance abbreviation look up", true],
+    ["safe", "Is my data safe?", "safety privacy private secure security encrypted encryption key who can see share links tracking outside connections"],
+    ["ask", "Who can I ask?", "contact support admin question questions report a problem github issue"]];
   /* the pages (not the one you're on) and, when something's typed, their groups and named parts; at: what else a
      search takes as their place's name (groups.js place: You's "account", Install's "admin", #991) */
   function pages(all) {
     const out = [], role = RANK[profile()?.role] ?? -1;
     for (const P of Object.values(SG_PAGES)) {
+      if (ME?.demo && P.demo === false) continue;   // a page the demo doesn't serve
       // the profile's page by the one name it has everywhere (#1273, as sharing.js's and the menus'): "Ben's profile",
       // "Profile" with none
       const name = P.page === "sharing.html" && profile() ? `${possessive(profile().name)} profile` : P.title;
       if (P.page !== page) out.push({icon: P.icon, title: name, ctx: "Page", words: P.words, go: () => goTo(P, "")});
       if (!all) continue;
       for (const g of P.groups) {
-        if (g.rest || (g.admin && !ME?.user?.is_admin) || (g.cs && !sgConnected(ME)) || (g.needs && role < RANK[g.needs])) continue;
+        if (g.rest || (ME?.demo && g.demo === false) || (g.admin && !ME?.user?.is_admin) || (g.cs && !sgConnected(ME)) || (g.needs && role < RANK[g.needs])) continue;
         const here = P.page === page;   // (first of those found as well, #524)
         const up = {icon: g.icon, title: g.title, ctx: name, at: g.place, words: g.words, here, go: () => goTo(P, g.id)};
         out.push(up);
@@ -276,7 +324,12 @@ const SgPalette = (() => {
         for (const [title, id, words, needs, copy] of g.finds || []) if ((!needs || role >= RANK[needs]) && !(off && g.csHas.includes(id))) out.push({icon: sgIcon(P.page.replace(".html", "/") + id), title, ctx: `${name} › ${g.title}`, at: g.place, words, here, up, later: !!copy && !here, go: () => goTo(P, id, true)});
       }
     }
+    if (page !== "household.html" && (ME?.profiles || []).filter(x => !x.demo).length >= 2) out.push({icon: sgIcon("household"), title: "Household", ctx: "Page", words: "household family everyone today", go: () => { location.href = "household.html" + (pid() ? "?profile=" + encodeURIComponent(pid()) : ""); }});
     if (page !== "guide.html") out.push({icon: sgIcon("guide"), title: "Getting started", ctx: "Page", words: "guide first records", go: () => { location.href = "guide.html" + (pid() ? "?profile=" + encodeURIComponent(pid()) : ""); }});
+    // (#1689) Help, and once something's typed its sections, each opened on its heading (help.js)
+    const help = {page: "help.html", profile: true};
+    if (page !== "help.html") out.push({icon: sgIcon("help"), title: "Help", ctx: "Page", words: "questions how does it work support faq", go: () => goTo(help, "")});
+    if (all) for (const [id, title, words, everyday] of HELP_PARTS) out.push({icon: sgIcon("help"), title, ctx: "Help", words, everyday, here: page === "help.html", go: () => goTo(help, id, true)});
     return out;
   }
   /* the labs: null while another page's are still on their way */
@@ -294,13 +347,13 @@ const SgPalette = (() => {
   /* the count the Timeline shows for a search (#463), hit its events found: on the records page its list's, the
      Timeline's own (core.js visible: its period and kinds; timeline.js tlListed: workouts when listed), said as the
      line over it says them; on another page, of everything on file, which is the period it opens with from there
-     (timeline(), #470: its saved period counted no more), in the kinds it shows (its saved ones, util.js savedCats: a
+     (timeline(), #470: its saved period counted no more), in the kinds it shows (its saved ones, util-app.js savedCats: a
      lab result has none, its lab day is listed) and its workouts when it lists them (timeline.js tlWorkListed) */
   const many = n => `${n.toLocaleString("en-US")} event${n === 1 ? "" : "s"}`;
   /* (#1129) the records whose documents' text has lq: null until the server has said, then the list drawn again */
   const TEXT = new Map();
   function textHits(lq) {
-    const p = pid(), k = p + " " + lq;
+    const p = pid(), k = DOCS_GEN + " " + p + " " + lq;
     if (lq.length < 3 || !p) return null;
     if (!TEXT.has(k)) {
       TEXT.set(k, null);
@@ -365,10 +418,10 @@ const SgPalette = (() => {
   const where = x => x.at ? `${x.ctx} ${x.at}` : x.ctx;
   /* (#1335) whether a lab found says its name in the records: when the user renamed it, or when a word typed is in that
      name and not in the one it's shown by (“neutrophil cnt” finds Neutrophils (absolute), in the records Automated Abs
-     Neutrophil Cnt); never for Sanguity's name alone, nor a name that reads as it but for letter case (util.js looseSame) */
+     Neutrophil Cnt); never for Sanguity's name alone, nor a name that reads as it but for letter case (util-app.js looseSame) */
   const recordSaid = (s, words) => !looseSame(s.shown, s.name) && (s.renamed || kept(words).some(w => at(flat(s.name), w) && !at(flat(s.shown), w)));
   function scored(x, words) {
-    const s = score(x.title, x.words || "", words, where(x)), n = s >= 0 && x.later ? s + 1.5 : s, g = x.up, own = flat(x.title) + flat(x.words || "");
+    const as = score(x.title, x.words || "", words, where(x)), s = x.everyday && as >= 1 ? Math.max(as, 3) : as, n = s >= 0 && x.later ? s + 1.5 : s, g = x.up, own = flat(x.title) + flat(x.words || "");
     if (n < 0 || !g || !kept(words).some(w => !at(own, w) && at(flat(g.title) + flat(g.words || ""), w))) return n;
     const above = score(g.title, g.words || "", words, where(g));
     return above < 0 ? n : Math.max(n, above + .25);
@@ -388,6 +441,13 @@ const SgPalette = (() => {
     if (L) groups.push(["Labs", ranked(L.map(s => ({icon: "test-tube-diagonal", title: s.shown, n: s.n, s: score(s.shown, [s.name, s.panel].join(" "), words),
       ctx: [recordSaid(s, words) && "In the records: " + s.name, `${s.n} result${s.n === 1 ? "" : "s"}`].filter(Boolean).join(" · "), go: () => openLab(s.name)})),
       words, 8, (a, b) => b.n - a.n)]);
+    const M = document.getElementById("tab-medications")?.hidden || (onRecords && !drawn()) ? [] : meds();
+    if (M.length) groups.push(["Medications", ranked(M.map(m => ({icon: sgIcon("medications"), title: m.name, current: m.current, s: score(m.name, "", words),
+      ctx: m.current ? "Medication · current" : "Medication · past", go: () => openMed(m.key)})), words, 8, (a, b) => b.current - a.current)]);
+    const HR = health(), H = HR.filter(x => !x.ended), past = ranked(HR.filter(x => x.ended), words, 99).map(([, x]) => `${plainText(x.title)} (${x.ctx})`);
+    const also = past.length ? `On file, not on the Overview: ${past.slice(0, 8).join(", ")}${past.length > 8 ? ` and ${past.length - 8} more` : ""}.` : "";
+    if (H.length) groups.push(["Health record", ranked(H.map(x => ({...x, icon: sgIcon(x.kind === "relative" ? "family" : "overview"), go: () => openHealthRow(x.kind, x.v),
+      ctx: [x.ctx, ...(x.conds || []).filter(c => kept(words).some(w => at(flat(c), w))).slice(0, 2)].join(" · ")})), words, 8)]);   // (a relative's: the conditions typed)
     const O = owned();   // (#1201) follow-ups and records requests, done ones too
     if (O?.length) groups.push(["Follow-ups and requests", ranked(O.map(x => ({...x, go: () => openOwn(x.kind, x.id)})), words, 6)]);
     if (E) {
@@ -395,19 +455,21 @@ const SgPalette = (() => {
       // each word at the start of one of theirs, the most recent first; the rest through the Timeline's search
       // (#463) a record the Timeline hides isn't listed (core.js visible), and a lab result's title is its panel as Labs
       // names it, as the drawer it opens does
-      // (#1129) and those whose documents' text has it (util.js docsFound), after those found by their own words
+      // (#1129) and those whose documents' text has it (util-app.js docsFound), after those found by their own words
       const lq = typed.trim().toLowerCase(), inText = off ? null : textHits(lq), kind = k => KIND_LABEL[k];
-      const hit = E.filter(e => !e.hidden && (e._q.includes(lq) || inText?.has(e.id)));
-      const found = ranked(hit.map(e => { const title = e.k === "labitem" ? panelName(e.title) : e.title, own = e._q.includes(lq);
+      // (and those whose document's From, note or tags have it, not counted among the Timeline's: its search has none of them)
+      const paper = e => (e.paper ?? paperWords(e.doc, onRecords && DATA.docTags)).includes(lq), byText = e => e._q.includes(lq) || !!inText?.has(e.id);
+      const all = E.filter(e => !e.hidden && (byText(e) || paper(e))), hit = all.filter(byText);
+      const found = ranked(all.map(e => { const title = e.k === "labitem" ? panelName(e.title) : e.title, own = e._q.includes(lq);
         return {icon: kindIcon(e.k), title, ts: e.ts || 0, s: own ? score(title, e._q, words) : 3.5,
-          ctx: [!own && "Found in its text", kind(e.k), isFinite(e.ts) && fmtD(e.ts)].filter(Boolean).join(" · "), go: () => openEv(e.id)}; }), words, 6, (a, b) => b.ts - a.ts);
-      if (hit.length > found.length) found.push([found.length ? found.at(-1)[0] : 3, {icon: "arrow-right", title: `Search the Timeline for “${typed.trim()}”`,
+          ctx: [!own && (paper(e) ? "Found in its details" : "Found in its text"), kind(e.k), isFinite(e.ts) && fmtD(e.ts)].filter(Boolean).join(" · "), go: () => openEv(e.id)}; }), words, 6, (a, b) => b.ts - a.ts);
+      if (hit.length && all.length > found.length) found.push([found.length ? found.at(-1)[0] : 3, {icon: "arrow-right", title: `Search the Timeline for “${typed.trim()}”`,
         ctx: tlCount(lq, hit), go: () => timeline(typed.trim())}]);
       groups.push(["Events", found]);
     }
     const best = xs => xs.length ? xs[0][0] : 9;   // (the sort keeps the order above for a tie)
     groups.sort((a, b) => best(a[1]) - best(b[1]));
-    return {groups: groups.map(([h, xs]) => [h, xs.map(([, x]) => x)]), offNote, top: groups[0][1].length ? [groups[0][0], groups[0][1][0][0]] : null,
+    return {groups: groups.map(([h, xs]) => [h, xs.map(([, x]) => x)]), offNote, also, top: groups[0][1].length ? [groups[0][0], groups[0][1][0][0]] : null,
       wait: recWait() ? "Looking through the records…" : !onRecords && REC?.failed ? "The records couldn't be searched just now." : ""};
   }
 
@@ -433,7 +495,7 @@ const SgPalette = (() => {
   const keyOf = x => x.title + "\n" + x.ctx;
   function draw() {
     ask();
-    const typed = input.value, was = moved && shown[active] ? keyOf(shown[active][1]) : null, found = find(typed), {groups, wait, offNote} = found;
+    const typed = input.value, was = moved && shown[active] ? keyOf(shown[active][1]) : null, found = find(typed), {groups, wait, offNote, also} = found;
     top = found.top || null;
     shown = [];
     list.replaceChildren(...groups.filter(([, xs]) => xs.length).map(([head, xs], g) => el("div", {role: "group", "aria-labelledby": "palG" + g},
@@ -453,11 +515,11 @@ const SgPalette = (() => {
     mark(keep >= 0 ? keep : shown.length ? 0 : -1, keep >= 0);
     moved = keep >= 0;
     if (later && !loading()) { later = false; return pick(active); }
-    const nothing = typed.trim() && !shown.length && !wait ? `Nothing matches “${typed.trim()}”${offNote ? " offline" : ""}.` : "";
-    note.textContent = [wait, nothing, offNote].filter(Boolean).join(" ");
+    const nothing = typed.trim() && !shown.length && !wait && !also ? `Nothing matches “${typed.trim()}”${offNote ? " offline" : ""}.` : "";
+    note.textContent = [wait, nothing, also, offNote].filter(Boolean).join(" ");
     note.hidden = !note.textContent;
     clearTimeout(sayT);
-    if (typed.trim()) sayT = setTimeout(() => announce(nothing ? [nothing, offNote].join(" ").trim() : shown.length ? `${shown.length} found.` : wait), 700);
+    if (typed.trim()) sayT = setTimeout(() => announce(nothing ? [nothing, offNote].join(" ").trim() : [shown.length ? `${shown.length} found.` : wait, also].filter(Boolean).join(" ")), 700);
   }
   /* the option marked: the one Enter opens, and the one a screen reader says */
   function mark(i, scroll = true) {
@@ -521,7 +583,7 @@ const SgPalette = (() => {
     if (ev.defaultPrevented || ev.isComposing || ev.altKey) return;
     const k = (ev.key || "").toLowerCase();
     if (k === "k" && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey) { ev.preventDefault(); open(); }
-    else if (ev.key === "/" && slashOn() && !ev.ctrlKey && !ev.metaKey && !typing(ev.target)) { ev.preventDefault(); open(); }
+    else if (ev.key === "/" && slashOn() && !footless.matches && !ev.ctrlKey && !ev.metaKey && !typing(ev.target)) { ev.preventDefault(); open(); }
   });
 
   /* ---- going there */
@@ -534,7 +596,7 @@ const SgPalette = (() => {
       const t = part ? document.getElementById(id)?.querySelector("h2") : document.getElementById("groupTitle");
       if (!t || t.closest("[hidden]")) return;
       if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
-      focusDrawn(t, {preventScroll: !!part});   // a part: scrolled to by the sidebar already (and drawn first: util.js)
+      focusDrawn(t, {preventScroll: !!part});   // a part: scrolled to by the sidebar already (and drawn first: util-app.js)
     }, {once: true});
     if (location.hash === "#" + id) dispatchEvent(new HashChangeEvent("hashchange", {oldURL: location.href, newURL: location.href}));   // (the page's listeners read newURL: import-records.js)
     else location.hash = id;
@@ -547,6 +609,9 @@ const SgPalette = (() => {
   /* a lab: charted on the Labs tab, focus on its chart (or its table) */
   function openLab(name) {
     if (!onRecords) return arrive("lab", name, "#labs-chart");   // (its charts' own address: #labs alone is where Labs opens, #1026)
+    // (#1321) Labs' scripts first: its chart is drawn by them. Labs shown meanwhile, saying so (app.js tabWait); kept on
+    // another tab (Keep editing, words typed in the drawer), the lab isn't opened later
+    if (!tabIn("labs")) { state.sel.add(name); pickTab("labs", "chart"); return tabThen("labs", () => state.tab === "labs" && openLab(name)); }
     state.sel.add(name);
     pickTab("labs", "chart");
     const card = [...document.querySelectorAll("#charts .chart")].find(c => c.dataset.lab === name);   // in the list's order (#441)
@@ -554,6 +619,14 @@ const SgPalette = (() => {
     if (!t || t.closest("[hidden]")) return;
     if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
     t.focus();
+  }
+  /* a medication: the Medications tab, with it open in the drawer */
+  function openMed(key) {
+    if (!onRecords) return arrive("med", key, "#medications");
+    const m = MEDS.find(x => x.key === key);
+    if (!m) return;
+    keepFocus(() => pickTab("medications"));   // (as openEv)
+    openMedication(m);
   }
   /* an event: the Timeline, with it open in the drawer */
   function openEv(id) {
@@ -563,12 +636,38 @@ const SgPalette = (() => {
     keepFocus(() => pickTab("timeline"));   // what had focus before the palette opened, if it's drawn again: what the drawer gives it back to (#417)
     openEvent(e);
   }
+  /* (needs-a-look 3, #1671) Sources → Waiting for you's Merge…: the Timeline, the older of two records open in the
+     drawer with its Merge with… open and the other chosen (drawer.js openMergeWith); nothing merged until Save */
+  function openMg(v) {
+    const [id, other] = Array.isArray(v) ? v : [];
+    if (!Number.isInteger(id) || !Number.isInteger(other)) return;
+    if (!onRecords) return arrive("merge", [id, other], "#timeline");
+    const e = byId.get(id);
+    if (!e) return;
+    keepFocus(() => pickTab("timeline"));   // (as openEv)
+    openMergeWith(e, other);
+  }
   /* (#1201) a follow-up or a records request: the Overview, with it open in its own drawer */
   function openOwn(kind, id) {
     if (!onRecords) return arrive(kind, id, "#overview");
     const go = kind === "followup" ? openFollowup : openRequest;
     keepFocus(() => pickTab("overview"));
     go(id);
+  }
+  /* a problem or an allergy (kind "row", v [its card's id after "ov", its name, a problem's status]): the
+     Overview, its row in sight with focus on it, shown if it's behind the card's "3 more"; a relative: the Overview, the drawer open on them */
+  function openHealthRow(kind, v) {
+    if (!onRecords) return arrive(kind, v, "#overview");
+    if (kind === "relative") { keepFocus(() => pickTab("overview")); return openFamily(v); }
+    if (state.tab !== "overview") pickTab("overview");
+    const card = document.getElementById("ov" + v[0]);
+    const rows = card ? [...card.querySelectorAll(".ov-row")].filter(r => r.querySelector(".n")?.textContent === plainText(v[1])) : [];
+    const row = rows.find(r => (r.querySelector(".pill")?.textContent || "").toLowerCase() === (v[2] || "").toLowerCase()) || rows[0], t = row || card;   // (one name twice: the one with its status)
+    if (!t) return;
+    if (row?.hidden) card.querySelector("button[aria-expanded=false]")?.click();
+    t.tabIndex = -1;
+    t.focus({preventScroll: true});
+    t.scrollIntoView({block: "center"});
   }
   /* the Timeline's search, for what was typed; focus on the list's heading, which says how many it shows. From another
      page (all), on everything on file, as the line said (tlCount, #470) */
@@ -612,7 +711,7 @@ const SgPalette = (() => {
     if (!w || (onRecords ? w.do === "new-link" : w.do !== "new-link")) return;
     try { sessionStorage.removeItem(KEY); } catch (e) {}
     if (String(w.pid || "") !== pid()) return;   // another profile since
-    ({lab: openLab, event: openEv, followup: id => openOwn("followup", id), request: id => openOwn("request", id), timeline: q => timeline(q, true), "new-link": newLink})[w.do]?.(w.v);
+    ({lab: openLab, med: openMed, event: openEv, merge: openMg, followup: id => openOwn("followup", id), request: id => openOwn("request", id), row: v => openHealthRow("row", v), relative: v => openHealthRow("relative", v), timeline: q => timeline(q, true), "new-link": newLink})[w.do]?.(w.v);
   }
   if (page === "sharing.html") document.addEventListener("DOMContentLoaded", () => waitFor(() => pid(), resume));
   // the records page with none coming (app.js's empty card in place of the page, offline with no copy too): drawn again
@@ -620,5 +719,6 @@ const SgPalette = (() => {
     const ob = new MutationObserver(() => { if (!drawn()) return; ob.disconnect(); if (dlg.open) draw(); });
     ob.observe(document.querySelector("main"), {childList: true});
   }
-  return {open, resume};
+  // openEvent: Sources' Waiting for you's Open (needs-a-look 1); openMerge: its Merge… (needs-a-look 3)
+  return {open, resume, openEvent: openEv, openMerge: (id, other) => openMg([id, other])};
 })();

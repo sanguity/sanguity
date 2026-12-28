@@ -11,8 +11,10 @@
    providers.html, settings.html#watch: moved.js) land on theirs.
 
    window.SgSources: ready (a promise of /api/me, or null when there's nothing to show), pid(), profile(),
-   canEdit() (owner or editor of the profile chosen), show(group). Choosing another profile is a "change" on
-   #profile, as before; showing another group is a "sources:group" event on document. */
+   canEdit() (owner or editor of the profile chosen), show(group), group() (the id of the group shown, null while
+   none is), docsAdded(pid, added, focus) (Documents' Add said, #1862). Files dropped while Documents is shown go to its
+   Add documents, the veil saying so (drop.js, #1863). Choosing another profile is a "change" on #profile, as before; showing another group is a "sources:group"
+   event on document. */
 "use strict";   // $, el and api come from util.js
 const SgSources = (() => {
   const main = $("main.src"), sel = $("#profile");
@@ -39,25 +41,46 @@ const SgSources = (() => {
       : g.id === "portals" && typeof connFound === "function" ? connFound() : null});
   const show = (id, opts) => nav.show(id, opts);
   nav.start();
-  /* the way back to the getting-started guide (#199): its links here carry ?guide=records or ?guide=phone */
-  const fromGuide = new URLSearchParams(location.search).get("guide"), back = el("a", {class: "btn primary small", id: "guideBack", text: "Back to the guide"});
-  const backTo = () => { back.href = `guide.html?profile=${encodeURIComponent(sel.value || new URLSearchParams(location.search).get("profile") || "")}#${fromGuide}`; };
-  if (fromGuide === "records" || fromGuide === "phone") {
-    backTo();
-    sel.addEventListener("change", backTo);
-    nav.nav.after(el("p", {class: "guide-back", id: "guideBar"}, el("span", {text: fromGuide === "phone"
-      ? "Getting started: set up the phone here, then go back to the guide." : "Getting started: bring in the first records here, then go back to the guide."}), back));
-  }
+  /* the way back to the getting-started guide (#199): its links here carry ?guide=records or ?guide=phone (util-app.js guideBar) */
+  const toGuide = guideBar({records: "Getting started: bring in the first records here, then go back to the guide.",
+            phone: "Getting started: set up the phone here, then go back to the guide."}, nav.nav);
   // the import history's section comes from its own script (import-history.js), after this one
   document.addEventListener("DOMContentLoaded", nav.again);
   /* an import's card once it's over (saved, failed or cancelled: import-jobs.js marks it settled) goes when another
-     section is shown, so finished cards don't stay under every section, nor pile up (#283) */
-  document.addEventListener("sources:group", () => { for (const c of document.querySelectorAll(".job[data-settled]")) c.remove(); });   // (the whole card, #281)
+     section is shown, so finished cards don't stay under every section, nor pile up (#283); one whose box still has
+     a button (Add as documents, #1863) stays, so the offer isn't lost by looking at Documents first (#1888): it goes
+     at the next group shown once the button is gone */
+  document.addEventListener("sources:group", () => {
+    for (const c of document.querySelectorAll(".job[data-settled]")) if (!c.querySelector(".imp-aside button")) c.remove();   // (the whole card, #281)
+  });
   /* on a phone the sidebar gives way to All sources' cards, the way into each section (#283, app.css): above the
      others' titles, the way back to them, focus on All sources' title */
   const srcBack = $(".src-back");
   srcBack.replaceChildren(icon("chevron-down"), "All sources");   // its group's name: not "Overview", the bottom bar's records tab (#1076, #1273)
   srcBack.onclick = ev => { ev.preventDefault(); show("overview", {push: true}); const h = $("#groupTitle"); h.tabIndex = -1; h.focus(); };
+
+  /* ---------------------------------------------------------------- Documents (#1862) */
+  /* the Documents tab's Add documents (doc-add.js, loaded after this script), with Scan pages on a phone; after an Add,
+     how many were added and the way to them on the Documents tab, for the profile they went to (doc-add.js docAddDone
+     calls docsAdded here, focus: the dialog closed by the Add, so focus goes to what's said). What was said goes when
+     another group or profile is shown */
+  const docMsg = $("#srcDocMsg");
+  $("#srcDocAdd").addEventListener("click", () => {   // offline, said here, as Upload files says it (import.js)
+    if (typeof OFFLINE !== "undefined" && OFFLINE.on) { docMsg.textContent = "You're offline. Adding documents needs the server."; return; }
+    docMsg.replaceChildren();
+    docAddOpen();
+  });
+  document.addEventListener("sources:group", () => docMsg.replaceChildren());
+  sel.addEventListener("change", () => docMsg.replaceChildren());
+  function docsAdded(pid, added, focus) {
+    if (pid !== +sel.value) return;   // another profile chosen meanwhile
+    docMsg.replaceChildren(...sgAddedLine(pid, added));   // (util-app.js: the offer on an upload's card says it too, #1863)
+    if (focus) docMsg.focus();
+  }
+  /* (#1863) a drop while Documents is shown, for its owners and editors: Add documents with the files, as its button */
+  if (typeof SgDrop !== "undefined")
+    SgDrop.here({zone: $("#srcDocs"), take: items => docAddOpen(items.map(i => i.file))}, null,
+      () => nav.current()?.id === "documents" && canEdit(), p => `Drop to add documents to ${p.name}`);
 
   /* ---------------------------------------------------------------- whose records, and what you can do here */
   function hint(g = nav.current()) {   // (sideNav's intro gives the group shown, null while searching)
@@ -65,15 +88,14 @@ const SgSources = (() => {
     if (!p) return;
     main.dataset.role = canEdit() ? "editor" : "viewer";   // the sidebar lists its groups again (sidebar.js)
     // All sources says its state instead, in a sentence above (#1306: whose they are is the top bar's picker); so do
-    // Phone and watch and the portals (#1309)
-    $("#introHint").hidden = ["overview", "phone", "portals"].includes(g?.id);
+    // Phone and watch and the portals (#1309); Waiting for you has its own lead (needs-a-look 1)
+    $("#introHint").hidden = ["overview", "phone", "portals", "waiting"].includes(g?.id);
     $("#introHint").replaceChildren(el("strong", {text: p.name}), canEdit()
       ? ": what you add here goes into this profile, for everyone it's shared with."
       : ": you can view this profile, so you see what reaches it; its owners and editors add records.");
   }
 
   /* ---------------------------------------------------------------- start */
-  $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
   const ready = (async () => {
     let r;
     try { r = await api("me"); } catch (e) { return null; }
@@ -88,12 +110,14 @@ const SgSources = (() => {
     if (!me.profiles.length) { none = true; nav.hide(true); $("#noProfiles").hidden = false; return null; }   // nor in the title (#527)
     ME = me;
     if (SgNav.profiles(me.profiles) == null) { none = true; nav.hide(true); return null; }   // the top bar's picker (nav.js, #170); none when the address names a profile that isn't yours (app test a3: nav.js says so)
-    backTo();   // #199
+    toGuide?.again();   // #199: the profile picked
     sel.addEventListener("change", () => { hint(); show(nav.current()); });   // a group this role can't use: All sources, in the address too
     $("#intro").hidden = false;
+    $("#srcDocs").hidden = false;   // Documents' section (#1862), shown with its group, which sideNav lists for owners and editors only
     hint();
     nav.follow();   // the address's group, now that the role is known
     return me;
   })();
-  return {ready, pid: () => +sel.value || null, profile, canEdit, show: id => show(id, {push: true})};
+  return {ready, pid: () => +sel.value || null, profile, canEdit, show: id => show(id, {push: true}),
+    group: () => nav.current()?.id || null, docsAdded};
 })();

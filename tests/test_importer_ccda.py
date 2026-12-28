@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "ccda")
 sys.path.insert(0, ROOT)
 
+from server import problems   # noqa: E402
 from server.importers import ccda   # noqa: E402
 
 
@@ -46,6 +47,15 @@ class Detect(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             f.write("<ClinicalDocument xmlns='urn:hl7-org:v3'><templateId root='2.16.840.1.113883.3.88.11.32.1'/></ClinicalDocument>")
         self.assertTrue(0 < ccda.detect({"c32.xml": p}) < 0.9)
+
+
+class Unreadable(unittest.TestCase):
+    def test_an_unknown_text_encoding_is_said(self):
+        raw = b"<?xml version='1.0' encoding='fictional-8'?><ClinicalDocument xmlns='urn:hl7-org:v3'/>"
+        with self.assertRaises(ValueError) as e:
+            ccda.load_bytes("visit.xml", raw)
+        self.assertEqual(str(e.exception), "visit.xml can't be read: it says it's written in a text encoding Sanguity doesn't know.")
+        self.assertEqual(ccda.header_org(raw), "")
 
 
 class Parse(unittest.TestCase):
@@ -115,13 +125,13 @@ class Parse(unittest.TestCase):
             for p in s["pts"]:
                 self.assertEqual(len(p), 7)
                 self.assertIsInstance(p[1], (int, float))
-                self.assertIn(p[4], ("", "H", "L", "A"))
+                self.assertIn(p[4], ("", "H", "L", "LL", "A"))   # (owner OK 2026-12-24)
 
     def test_second_portal_style(self):
         na = self.labs["Sodium, Blood"]                # "SODIUM" as reported, under lab-aliases.json's name
         self.assertEqual(na["loinc"], "2951-2")
         self.assertEqual(na["unit"], "mmol/L")         # only in the range text
-        self.assertEqual(na["pts"][0][1:6], [128, 135.0, 145.0, "L", "128"])   # interpretation LL
+        self.assertEqual(na["pts"][0][1:6], [128, 135.0, 145.0, "LL", "128"])   # interpretation LL (owner OK 2026-12-24)
         self.assertEqual(self.labs["TROPONIN I"]["pts"][0][5], "<0.01")     # as reported kept
         self.assertEqual(self.labs["Color of Urine"]["txt"], [["2026-03-02T08:10:00-05:00", "Yellow"]])
         chem = next(e for e in self.kind("labitem") if e["title"] == "BASIC CHEMISTRY")   # panel name from the narrative
@@ -181,10 +191,156 @@ class Parse(unittest.TestCase):
         self.assertIn("3 nights", stays[0]["sub"])
         self.assertEqual(self.d["details"][stays[0]["id"]]["type"], "stay")
 
+    def test_one_problem_two_statuses_in_one_upload_are_both_kept(self):   # #1373: which file came first chose the status
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            one = f.read()
+        at = one.rindex('displayName="Essential hypertension"/>')   # (the Problems section's)
+        i = one.rindex('<statusCode code="active"/>', 0, at)
+        other = (one[:i] + '<statusCode code="completed"/>' + one[i + len('<statusCode code="active"/>'):]).replace("Maple Grove Clinic", "Lakeside Clinic")
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        for order in ((one, other), (other, one)):
+            at = {}
+            for name, text in zip(("a.xml", "b.xml"), order):
+                at[name] = os.path.join(tmp, name)
+                with open(at[name], "w", encoding="utf-8") as f:
+                    f.write(text)
+            data = ccda.parse(at)["data"]
+            rows = [p for p in data["problems"] if p["name"] == "Essential hypertension"]
+            self.assertEqual({(p["status"], p["src"]) for p in rows}, {("Active", "Maple Grove Clinic"), ("Resolved", "Lakeside Clinic")})
+            self.assertEqual(len({p["key"] for p in data["problems"]}), len(data["problems"]))
+            said, = [c for c in problems.conditions(data) if c["name"] == "Essential hypertension"]
+            self.assertEqual((said["status"], said["active"]), ("Active (Maple Grove Clinic), Resolved (Lakeside Clinic)", True))
+
     def test_same_document_twice_is_not_doubled(self):
         r = ccda.parse({"a.xml": os.path.join(FIX, "maple-grove-ccd.xml"), "b/a.xml": os.path.join(FIX, "maple-grove-ccd.xml")})
         self.assertEqual(len(r["data"]["events"]), len(ccda.parse(files("maple-grove-ccd.xml"))["data"]["events"]))
         self.assertEqual({s["name"]: s["n"] for s in r["data"]["labs"]}["Hemoglobin"], 2)
+
+
+class UnlistedCodes(unittest.TestCase):
+    """#1954, as the FHIR importer's test says (tests/test_importer_fhir.py UNLISTED): a lab whose LOINC code
+    lab-aliases.json doesn't list is never named or charted as the list's lab of its name, so a urine creatinine named
+    "Creatinine" isn't in the blood creatinine's series. The results go in the fixture's basic metabolic panel, beside
+    its glucose (104 mg/dL, 2345-7)."""
+
+    def parse(self, results):
+        """The fixture with its urine color replaced by results: (name, LOINC code, value, unit)."""
+        obs = []
+        for i, (name, code, value, unit) in enumerate(results):
+            c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
+            v = f'<value xsi:type="ST">{value}</value>' if isinstance(value, str) else f'<value xsi:type="PQ" value="{value}" unit="{unit}"/>'
+            obs.append(f'<code {c}displayName="{name}"/><effectiveTime value="2026030{1 + i % 3}080000-0500"/>{v}')
+        return {x["name"]: (sorted(p[1] for p in x["pts"]), [t[1] for t in x["txt"]], x.get("loinc")) for x in self.read(obs)}
+
+    def test_a_number_kept_as_text_is_said(self):
+        """"1,250" may be 1250 or 1.25 in a document: kept as text, and the import's notes say so. Words that are the result
+        ("Negative") aren't said, nor is a number read."""
+        value = lambda v: f'<code displayName="Vitamin B12"/><effectiveTime value="20260301080000-0500"/><value xsi:type="ST">{v}</value>'   # noqa: E731
+        for given, want in ((("1,250", "&lt;1,000", "Negative", "4,5"), "2 values couldn't be read as a number, so they were kept as text, not "
+                             "charted: Vitamin B12 ('1,250'), Vitamin B12 ('<1,000')."),
+                            (("1,250",), "1 value couldn't be read as a number, so it was kept as text, not charted: Vitamin B12 ('1,250').")):
+            self.read([value(v) for v in given])
+            self.assertEqual([w for w in self.warnings if "number" in w], ["x.xml: " + want])
+
+    def read(self, obs):
+        """The fixture's lab series, with its urine color replaced by observations (each one's code, time and value)."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        old = ('<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n'
+               '                  <statusCode code="completed"/>\n                  <value xsi:type="ST">Yellow</value>')
+        self.assertIn(old, s)
+        p = os.path.join(tmp, "x.xml")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s.replace(old, '</observation></component><component><observation classCode="OBS" moodCode="EVN">'.join(obs)))
+        out = ccda.parse({"x.xml": p})
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        self.warnings = out["warnings"]
+        return out["data"]["labs"]
+
+    def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
+        from tests.test_importer_fhir import UNLISTED, UNLISTED_SERIES
+        got = self.parse(UNLISTED)
+        want = {**UNLISTED_SERIES, "Glucose, Blood": ([92, 95, 104], [], "2345-7")}
+        self.assertEqual({n: got.get(n) for n in want}, want)
+
+    def test_spellings_of_a_listed_lab_under_one_code_are_one_series(self):
+        from tests.test_importer_fhir import SPELLINGS, SPELLINGS_SERIES
+        got = self.parse(SPELLINGS)
+        self.assertEqual({n: got[n] for n in got if "(LOINC " in n}, SPELLINGS_SERIES)
+
+    def test_a_loinc_code_in_a_translation_tells_a_name_apart_too(self):
+        """A result coded the lab's own way, its LOINC code in a <translation>: a name the list knows, whose lab that
+        code isn't, is told apart by it as by a LOINC code of its own. Any other is read as before, by its name, with
+        its key from its own code (a key that changed would add the results of a document read again a second time,
+        and a match remembered for a name is found by the code it was imported with)."""
+        def local(name, own, loinc, v, i):
+            tr = f'<translation code="{loinc}" codeSystem="2.16.840.1.113883.6.1" displayName="x"/>' if loinc else ""
+            return (f'<code code="{own}" codeSystem="1.2.3.4.5" displayName="{name}">{tr}</code>'
+                    f'<effectiveTime value="2026030{i}080000-0500"/><value xsi:type="PQ" value="{v}" unit="mg/dL"/>')
+        obs = [("Creatinine", "UCREAT", "2161-8", 120), ("Creatinine", "BCREAT", "2160-0", 0.9), ("Urine Creat", "UCR", "2160-0", 1.1),
+               ("Glucose", "UGLU", "2350-7", 100), ("Zorblatt 1954", "ZB", "2161-8", 7)]
+        got = lambda labs: {x["name"]: ([p[1] for p in x["pts"]], x.get("loinc"), x.get("key")) for x in labs if "1.2.3.4.5" in x.get("key", "")  # noqa: E731
+                            or "(LOINC" in x["name"]}
+        coded = got(self.read([local(*o, i % 3 + 1) for i, o in enumerate(obs)]))
+        self.assertEqual(coded, {
+            "Creatinine (LOINC 2161-8)": ([120], "2161-8", "loinc:2161-8"), "Glucose (LOINC 2350-7)": ([100], "2350-7", "loinc:2350-7"),
+            "Creatinine": ([0.9], None, "ccda:1.2.3.4.5|BCREAT"), "Urine Creat": ([1.1], None, "ccda:1.2.3.4.5|UCR"),
+            "Zorblatt 1954": ([7], None, "ccda:1.2.3.4.5|ZB")})
+        # those read as before are as in the document without its translations (where both creatinines were one)
+        plain = got(self.read([local(n, own, None, v, i % 3 + 1) for i, (n, own, _, v) in enumerate(obs)]))
+        self.assertEqual(plain["Creatinine"], ([120, 0.9], None, "ccda:1.2.3.4.5|UCREAT"))
+        self.assertEqual({n: plain[n] for n in ("Urine Creat", "Zorblatt 1954")}, {n: coded[n] for n in ("Urine Creat", "Zorblatt 1954")})
+        # of several translations, a code the list knows first: here Hemoglobin's own, so it's read by its name
+        code = lambda *tr: ET.fromstring('<code xmlns="urn:hl7-org:v3" code="H" codeSystem="1.2.3.4.5">' + "".join(  # noqa: E731
+            f'<translation code="{c}" codeSystem="2.16.840.1.113883.6.1"/>' for c in tr) + "</code>")
+        self.assertEqual([ccda._told_apart("Hemoglobin", code(*tr)) for tr in (("20509-6", "718-7"), ("718-7", "20509-6"), ("20509-6",), ())],
+                         [None, None, "20509-6", None])
+
+
+class Withdrawn(unittest.TestCase):
+    """Results a document marks aborted, cancelled or nullified, one or its whole organizer, aren't imported; said once."""
+
+    def parse(self, old, new):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        self.assertIn(old, s)
+        p = os.path.join(tmp, "x.xml")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s.replace(old, new, 1))
+        return ccda.parse({"x.xml": p})
+
+    def test_one_result(self):
+        color = '<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n                  <statusCode code="%s"/>'
+        for status in ("aborted", "cancelled", "nullified"):
+            out = self.parse(color % "completed", color % status)
+            self.assertNotIn("Yellow", str(out["data"]))
+            self.assertEqual([w for w in out["warnings"] if "entered in error" in w],
+                             ["Left out 1 result marked as cancelled, withdrawn or entered in error by the source."])
+        self.assertIn("Yellow", str(self.parse(color % "completed", color % "completed")["data"]))
+
+    def test_a_cancelled_result_and_a_withdrawn_medicine_in_one_document(self):
+        """Both left out, the rest read; the note counts the result."""
+        color = '<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n                  <statusCode code="%s"/>'
+        med = '<substanceAdministration classCode="SBADM" moodCode="INT"'
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        self.assertTrue(color % "completed" in s and med + ">" in s)
+        s = s.replace(color % "completed", color % "cancelled", 1).replace(med + ">", med + ' negationInd="true">', 1)
+        p = os.path.join(tempfile.mkdtemp(), "x.xml")
+        self.addCleanup(shutil.rmtree, os.path.dirname(p))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s)
+        out = ccda.parse({"x.xml": p})
+        said = str(out["data"])
+        self.assertEqual([x in said for x in ("Yellow", "Lisinopril 10 MG", "Amoxicillin 500 MG", "Hemoglobin")], [False, False, True, True])
+        self.assertEqual([w for w in out["warnings"] if "entered in error" in w],
+                         ["Left out 1 result marked as cancelled, withdrawn or entered in error by the source."])
 
 
 class Keys(unittest.TestCase):
@@ -312,7 +468,7 @@ class Keys(unittest.TestCase):
             wbc = next(x for x in d["labs"] if x["name"] == "WBC")["pts"][0]
             row = next(r for e in d["details"].values() if isinstance(e, dict) for r in e.get("rows") or [] if r[0] == "WBC")
             got.append([wbc[4], row[4]])
-        self.assertEqual(got, [["A", "A"], ["A", "A"], ["H", "H"], ["L", "L"], ["", ""]])
+        self.assertEqual(got, [["A", "A"], ["AA", "AA"], ["H", "H"], ["LL", "LL"], ["", ""]])   # (owner OK 2026-12-24)
 
     def test_positive_and_detected_are_a_text_results_text(self):
         """#842: HL7's interpretation codes POS (positive) and DET (detected) on a result with no value of its own were
@@ -630,6 +786,85 @@ class Immunizations(unittest.TestCase):
         self.assertEqual(got, {"none": [("Allergy: No known drug allergies", "No known drug allergies", "2010-01-01")], "named": []})
 
 
+def document(*sections, org="Maple Grove Clinic", made="20260401"):
+    """A fictional C-CDA of these sections, each (its LOINC code, its title, its entries' XML)."""
+    body = "".join(f'<component><section><code code="{c}" codeSystem="2.16.840.1.113883.6.1"/><title>{t}</title>{x}</section></component>' for c, t, x in sections)
+    return ('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+            f'<templateId root="2.16.840.1.113883.10.20.22.1.2"/><effectiveTime value="{made}"/><custodian><assignedCustodian>'
+            f'<representedCustodianOrganization><name>{org}</name></representedCustodianOrganization></assignedCustodian></custodian>'
+            f'<component><structuredBody>{body}</structuredBody></component></ClinicalDocument>')
+
+
+def med(name, day, text, status="active", ext=None):
+    return ('<entry><substanceAdministration classCode="SBADM" moodCode="EVN">' + (f'<id root="2.16.840.1.113883.19.5.9" extension="{ext}"/>' if ext else "")
+            + f'<text>{text}</text><statusCode code="{status}"/><effectiveTime xsi:type="IVL_TS"><low value="{day}"/></effectiveTime><consumable>'
+            f'<manufacturedProduct><manufacturedMaterial><code code="1" codeSystem="2.16.840.1.113883.6.88" displayName="{name}"/>'
+            '</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration></entry>')
+
+
+class Given(unittest.TestCase):
+    """Documents written here, read whole."""
+
+    def read(self, **docs):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        paths = {f"{n}.xml": os.path.join(tmp, f"{n}.xml") for n in docs}
+        for n, text in docs.items():
+            with open(paths[f"{n}.xml"], "w", encoding="utf-8") as f:
+                f.write(text)
+        from server import importers
+        out = ccda.parse(paths)
+        self.assertEqual(importers.check(out), [])
+        return out
+
+    def test_a_medicines_second_schedule_is_kept(self):
+        """Insulin in the morning and at bedtime, from one day, was one entry: the second schedule was dropped unsaid."""
+        name, two = "insulin glargine 100 unit/mL", ("10 units every morning", "22 units at bedtime")
+        for ids in ((None, None), ("m1", "m2"), ("m1", "m1")):
+            with self.subTest(ids=ids):
+                d = document(("10160-0", "Medications", "".join(med(name, "20260304", t, ext=i) for t, i in zip(two, ids))))
+                for docs in ({"a": d}, {"a": d, "b": d}):   # the same list in two documents is still one
+                    out = self.read(**docs)["data"]
+                    self.assertEqual([out["details"][e["id"]]["instructions"] for e in out["events"]], list(two))
+                    self.assertEqual(len({e["key"] for e in out["events"]}), 2)
+        full, bare = (document(("10160-0", "Medications", med(name, "20260304", t))) for t in (two[0], ""))
+        self.assertEqual(len(self.read(a=full, b=bare)["data"]["events"]), 1, "one without instructions says nothing more")
+
+    def test_two_tests_of_one_name_value_and_time_are_both_kept(self):
+        """Glucose in blood and in urine, both 100 at one time: told apart by their codes, the second was dropped."""
+        def result(code, name="Glucose", unit="mg/dL"):
+            c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
+            return (f'<entry><organizer classCode="BATTERY" moodCode="EVN"><code displayName="Panel"/><statusCode code="completed"/><component><observation classCode="OBS" moodCode="EVN">'
+                    f'<code {c}displayName="{name}"/><effectiveTime value="202603040800"/><value xsi:type="PQ" value="100" unit="{unit}"/></observation></component></organizer></entry>')
+        both = document(("30954-2", "Results", result("2345-7") + result("5792-7")))
+        for docs in ({"a": both}, {"a": both, "b": both}):
+            self.assertEqual([[p[1] for p in s["pts"]] for s in self.read(**docs)["data"]["labs"]], [[100], [100]])
+        # the same result in two documents, one without its code: once
+        same = self.read(a=document(("30954-2", "Results", result("2345-7"))), b=document(("30954-2", "Results", result(""))))
+        self.assertEqual([s["n"] for s in same["data"]["labs"]], [1])
+
+    def test_sections_not_read_are_named(self):
+        entries = lambda n: "<entry><act/></entry>" * n   # noqa: E731
+        d = document(("47519-4", "Procedures", entries(2)), ("18776-5", "Plan of Treatment", entries(1)), ("34109-9", "Notes", "<text>Seen today.</text>"),
+                     ("29762-2", "Social History", ""), ("10160-0", "Medications", med("Warfarin 5 mg tablet", "20260304", "1 daily")))
+        said = "Skipped sections Sanguity doesn't import yet: Notes, Plan of Treatment (1 entry), Procedures (2 entries)."
+        self.assertEqual(self.read(a=d)["warnings"], [said])
+        two = self.read(a=d, b=d)["warnings"]   # said once, however many documents
+        self.assertEqual(two, [said.replace("1 entry", "2 entries").replace("(2 entries).", "(4 entries).")])
+
+    def test_weights_and_temperatures_by_their_unit(self):
+        def vital(code, value, unit, hour):
+            return (f'<entry><observation classCode="OBS" moodCode="EVN"><code code="{code}" codeSystem="2.16.840.1.113883.6.1"/>'
+                    f'<effectiveTime value="20260304{hour}00"/><value xsi:type="PQ" value="{value}" unit="{unit}"/></observation></entry>')
+        d = document(("8716-3", "Vital Signs", vital("29463-7", 70, "kgs", "08") + vital("29463-7", 9, "firkin", "09")
+                      + vital("8310-5", 37, "degC", "08") + vital("8310-5", 98.6, "[degF]", "09") + vital("8310-5", 310, "K", "10")))
+        out = self.read(a=d)
+        self.assertEqual([w[1] for w in out["data"]["clinicWeights"]], [154.3])
+        self.assertEqual({s["name"]: (s["unit"], [p[1] for p in s["pts"]]) for s in out["data"]["labs"]},
+                         {"Temperature": ("°F", [98.6, 98.6]), "Temperature (K)": ("K", [310])}, "one in another unit is never on that chart")
+        self.assertEqual(out["warnings"], ["1 reading in a unit Sanguity doesn't know was left out: weight (firkin)."])
+
+
 class Contract(unittest.TestCase):
     def test_output_passes_the_registry_check(self):   # the shape the app stores (server/importers/__init__.py)
         from server import importers as registry
@@ -637,6 +872,12 @@ class Contract(unittest.TestCase):
             with self.subTest(name):
                 files = {name: os.path.join(FIX, name)}
                 self.assertEqual(registry.check(ccda.parse(files), files), [])
+
+
+class NonAsciiDigits(unittest.TestCase):
+    def test_cda_time_refuses_a_time_in_other_digits(self):   # #1866
+        self.assertIsNone(ccda.cda_time("\u0662\u0660\u0662\u0666\u0660\u0663\u0660\u0662"))
+        self.assertEqual(ccda.cda_time("20260302"), "2026-03-02T12:00:00")
 
 
 if __name__ == "__main__":

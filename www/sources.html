@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/sources.css">
 <script src="js/theme.js"></script>
 </head>
 <body class="acct-page">
@@ -23,7 +24,8 @@
 <!-- Sources (#166): every way records come into a profile, one section at a time (sources-page.js draws the sidebar).
      Each part keeps the ids and script it had on its own page: import.js and import-*.js (Upload files, Type records
      in, Paste a Health Link, Import history), connect.js and providers.js (Portals and health plans),
-     sources-watch.js (Phone and watch), sources-overview.js (All sources). -->
+     sources-watch.js (Phone and watch), sources-overview.js (All sources); the Documents tab's doc-add.js
+     (Documents, #1862). -->
 <main class="acct sets imp conn dir src">
   <div class="card warn" id="insecure" role="alert" hidden></div>
 
@@ -44,17 +46,52 @@
     <p class="page-lead" id="introHint"></p>
   </div>
 
+  <!-- Waiting for you (sources-waiting.js, needs-a-look 1), for owners and editors: what Sanguity can't settle on its
+       own (GET .../look), a card per section, each hidden while it has nothing: imports left at their preview (Review
+       opens one under them), portals that need you, results in a unit Sanguity can't convert (needs-a-look 4, #1648:
+       each with its choices and Save choice), possibly the same result, payment or visit, dates that can't be right;
+       then Your answers, closed, while there's one (needs-a-look 2, #1671: what was answered here, each with Ask again) -->
+  <div id="waiting" hidden>
+    <p class="hint">Imports and records Sanguity can't settle on its own. Nothing here changes until you choose.</p>
+    <p class="msg" id="lookMsg"></p>
+    <section class="card" id="lookImports" hidden>
+      <h2>Imports to review</h2>
+      <ul class="src-wait" id="srcWait"></ul>
+      <div id="srcReview"></div>
+    </section>
+    <section class="card" id="lookPortals" hidden>
+      <h2>Portals</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <section class="card" id="lookUnits" hidden>
+      <h2>Results in a unit Sanguity can't convert</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <section class="card" id="lookSame" hidden>
+      <h2>Possibly the same</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <section class="card" id="lookParts" hidden>
+      <h2>Possibly part of a claim</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <section class="card" id="lookDates" hidden>
+      <h2>Dates that can't be right</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <details class="card" id="lookSaid" hidden>
+      <summary><h2>Your answers</h2></summary>
+      <p class="hint">What was answered here. Ask again lists it again while it still needs a look.</p>
+      <ul class="src-wait"></ul>
+    </details>
+  </div>
+
   <!-- All sources, its id overview (sources-overview.js, #283, #1273): its state in a sentence under the title (#1306),
-       then what's waiting for you (an import left to review, a portal to sign in to again) and a row per way records
-       come in, each opening its section (on a phone, the way into them); beside them where there's room, the latest
+       ending with how many things are waiting for you (the link to Waiting for you), then a row per way records come
+       in, each opening its section (on a phone, the way into them); beside them where there's room, the latest
        imports. The columns' box isn't a part of the group: empty under the others -->
   <div class="src-cols" id="srcCols">
     <div class="src-cols-main">
-      <section class="card" id="waiting" hidden>
-        <h2>Waiting for you</h2>
-        <ul class="src-wait" id="srcWait"></ul>
-        <div id="srcReview"></div>
-      </section>
       <section class="card" id="srcOverview" hidden>
         <h2>Where records come from</h2>
         <p class="hint">Every way records reach this profile, and when each last brought something.</p>
@@ -72,16 +109,18 @@
        each upload's card under it, from Sending to Saved (import-jobs.js) -->
   <section class="card" id="importer" hidden>
     <h2>Upload files</h2>
-    <p class="hint">A portal's or app's export, claims files or a payments spreadsheet (CSV), as they are: a zip, a folder or single files.</p>
+    <p class="hint">A portal's or app's export, claims files or a payments file (a spreadsheet, OFX, QFX or QIF), as they are: a zip, a folder or single files.</p>
     <div class="about-words" hidden>
       <p>Most portals give you a zip (MyChart, Apple Health's export.zip, Blue Button): it's unpacked on the server, and
         Sanguity recognises the format itself; Quest's and Labcorp's lab report PDFs too, experimental: check each value against the PDF. Files go to your Sanguity server only, and are kept there encrypted as the
-        import's original files. Each upload is shown to you as a review first, and saved as one import you can undo
+        import's original files. A payments file is kept only until its import is saved, then deleted. Each upload is shown to you as a review first, and saved as one import you can undo
         from the import history.</p>
       <p>Insurance claims: UnitedHealthcare's or Blue Cross Blue Shield's claims.json, any insurer's EOB spreadsheet
         (CSV), or Blue Button (FHIR) claims from your insurer's website. Payments for care: a spreadsheet (CSV) with a
-        date, who was paid and the amount (and what it was paid with, such as an HSA card, and a memo, if it has them),
-        downloaded yourself from a bank, card, HSA provider or budgeting app. Sanguity doesn't connect to any of them.</p>
+        date, who was paid and the amount (and what it was paid with, such as an HSA card, and a memo, if it has them);
+        a Firefly III or Actual Budget transactions export; or an OFX, QFX or QIF file from your bank, card or HSA
+        provider's website. You choose which categories, accounts or payee words are care, and only those payments are
+        kept. Sanguity doesn't connect to any of them.</p>
     </div>
     <div id="upDrop"></div>
     <!-- the steps for an iPhone, under the drop target behind a disclosure named for them (#494): the help under the
@@ -92,6 +131,17 @@
         results, medications and problems beside your activity and sleep.</p></details>
     <p class="hint src-more" data-cs hidden>No export to download? <a href="#portals">Connect the portal or health plan</a>
       instead (experimental, not recommended yet), and new records come in by themselves.</p>
+  </section>
+
+  <!-- Documents (#1862): the Documents tab's Add documents (doc-add.js), its dialog with Scan pages on a phone; after an
+       Add, how many were added and the way to them on the Documents tab (sources-page.js) -->
+  <section class="card" id="srcDocs" hidden>
+    <h2>Add documents</h2>
+    <p class="hint">PDFs and photos of letters, reports and bills, each a document of its own, or photos of paper pages as one PDF.</p>
+    <div class="row">
+      <button class="btn primary" id="srcDocAdd" type="button">Add documents</button>
+    </div>
+    <p class="msg" id="srcDocMsg" role="status" tabindex="-1"></p>
   </section>
 
   <!-- Type records in (import-manual.js, import-records.js) -->
@@ -184,7 +234,7 @@
     <p class="hint" id="noSources" hidden>No portal or health plan is set up on this server yet. Your admin sets each one
       up first: ask them for the one you use.</p>
     <p class="hint" id="adminNote" hidden>As an admin, you set portals and health plans up (each vendor's app for this
-      server) under <a href="settings.html#admin">Settings → Connected sources</a>.</p>
+      server) under <a href="settings.html#admin">Settings → Install → Connected sources</a>.</p>
     <p class="hint" id="viewerNote" hidden>You can view this profile's connections; its owners and editors connect them.</p>
     <div class="row" id="sourceButtons"></div>
     <div id="sourceWaiting"></div><!-- sources waiting for the vendor's review (#165, connect.js) -->
@@ -215,29 +265,34 @@
        (import-history.js) -->
   <section id="import-status"></section>
 </main>
-<script src="js/util.js"></script>
-<script src="js/pwa.js"></script>
-<script src="js/offline-page.js"></script>
-<script src="js/groups.js"></script>
-<script src="js/nav.js"></script>
-<script src="js/palette.js"></script>
-<script src="js/drop.js"></script>
-<script src="js/dates.js"></script>
-<script src="js/ranges.js"></script>
-<script src="js/sidebar.js"></script>
-<script src="js/sources-page.js"></script>
-<script src="js/chartkit.js"></script>
-<script src="js/import-jobs.js"></script>
-<script src="js/import.js"></script>
-<script src="js/import-history.js"></script>
-<script src="js/import-records.js"></script>
-<script src="js/import-manual.js"></script>
-<script src="js/import-shl.js"></script>
-<script src="js/connect.js"></script>
-<script src="js/providers.js"></script>
-<script src="js/qr.js"></script>
-<script src="js/sources-watch.js"></script>
-<script src="js/sources-cycle.js"></script>
-<script src="js/sources-overview.js"></script>
+<script src="js/util.js" defer></script>
+<script src="js/pwa.js" defer></script>
+<script src="js/util-app.js" defer></script>
+<script src="js/offline-page.js" defer></script>
+<script src="js/groups.js" defer></script>
+<script src="js/nav.js" defer></script>
+<script src="js/palette.js" defer></script>
+<script src="js/drop.js" defer></script>
+<script src="js/dates.js" defer></script>
+<script src="js/ranges.js" defer></script>
+<script src="js/sidebar.js" defer></script>
+<script src="js/sources-page.js" defer></script>
+<script src="js/doc-add.js" defer></script>
+<script src="js/chartkit.js" defer></script>
+<script src="js/import-jobs.js" defer></script>
+<script src="js/scan-check.js" defer></script>
+<script src="js/import.js" defer></script>
+<script src="js/news.js" defer></script>
+<script src="js/import-history.js" defer></script>
+<script src="js/import-records.js" defer></script>
+<script src="js/import-manual.js" defer></script>
+<script src="js/import-shl.js" defer></script>
+<script src="js/connect.js" defer></script>
+<script src="js/providers.js" defer></script>
+<script src="js/qr.js" defer></script>
+<script src="js/sources-watch.js" defer></script>
+<script src="js/sources-cycle.js" defer></script>
+<script src="js/sources-overview.js" defer></script>
+<script src="js/sources-waiting.js" defer></script>
 </body>
 </html>

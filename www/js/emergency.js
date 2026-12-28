@@ -7,7 +7,8 @@
      or A4 (the browser's region chooses at first);
    - the lock-screen image, a PNG drawn here on a canvas from the card's lock-screen sections, sized for this screen
      and upright, "More: see the card in my wallet" only with "I carry the printed card" on (off each time). A
-     canvas's PNG holds the picture and nothing else: no text, no time, no place.
+     canvas's PNG holds the picture and nothing else: no text, no time, no place; sections of one's own (#1697), as
+     any, last in the QR code and cut first on the image.
    The QR code (off at first) holds the card's own words (the server chooses them, at most 800 bytes, and says what
    didn't fit), each file's from that file's sections alone: the printed card's (view.qr.text) and, with "On the
    lock-screen image too", the image's (view.qr.lockText). qr.js draws them here, for the preview and the lock screen,
@@ -23,6 +24,13 @@ const EC_QR_MOST = 23;   // the QR code's largest version: 857 bytes at level M,
 const EC_FROM = {records: "From the records", about: "From About this person", insurance: "From Insurance cards"};
 const EC_EXAMPLE = {alerts: "Such as: Irradiated blood products only", contacts: "Name (relationship): phone",
   careteam: "Name, clinic: phone (24-hour line)", devices: "Such as: Port, right chest"};
+const EC_OWN_MOST = 5, EC_HEAD_MOST = 40;   // (#1697) sections of one's own a card holds, and their heading's characters (server/ecard.py)
+const EC_OWN = Array.from({length: EC_OWN_MOST}, (_, n) => `custom-${n + 1}`);
+const ecIsOwn = id => EC_OWN.includes(id);
+/* (#1697) what's left out of a part, said: a built-in section by its heading in lower case ("allergies", "2 of 5
+   allergies"), one of the person's own by theirs as typed ("Pets at home", "2 of 5 lines of Pets at home") */
+const ecLeftSaid = x => ecIsOwn(x.id) ? (x.left === x.of ? x.heading : `${x.left} of ${x.of} lines of ${x.heading}`)
+  : x.left === x.of ? x.heading.toLowerCase() : `${x.left} of ${x.of} ${x.heading.toLowerCase()}`;
 async function drawEmergency(p) {
   const was = EC, box = $("#emergency");
   if (was && was.p === p && (was.loading || was.dirty)) { if (!was.loading) busyPart(box, false); return; }   // drawn again while it loads, or with changes not saved: kept
@@ -50,6 +58,7 @@ function ecTake(got, was) {
 }
 const ecDay = d => fmtD(dayTs(d));
 const ecSec = id => EC.got.sections.find(s => s.id === id);
+const ecHead = (id, card = EC.card) => ecIsOwn(id) ? card.sections[id].heading : ecSec(id).heading;   // (#1697) one's own: its heading as typed
 /* a change not saved: marked for the sidebar (data-dirty), so the group's bar offers Save and Discard for it (sharing.js),
    and switching profile or leaving the page asks first */
 function ecChanged(redraw, focus) {
@@ -62,7 +71,7 @@ function ecChanged(redraw, focus) {
 }
 async function ecPreview() {
   const p = EC.p;
-  try { const v = await call(`profiles/${p.id}/emergency/preview`, "POST", {card: EC.card}); if (EC.p === p) { EC.view = v; ecShow(); } }
+  try { const v = await call(`profiles/${p.id}/emergency/preview`, "POST", {card: EC.card}, {reads: true}); if (EC.p === p) { EC.view = v; ecShow(); } }
   catch (e) { if (EC.p === p) sayIn($("#ecMsg"), e.message, true); }
 }
 
@@ -85,6 +94,10 @@ function ecEditor(focus) {
     el("div", {class: "ec-name"}, el("label", {for: "ecName", text: "Full legal name"}), name,
       el("p", {class: "hint", id: "ecNameHint", text: `Leave it empty for the profile's name, ${EC.p.name}.`})),
     ...order,
+    // (#1697) a section of one's own, under the last section: Add a section asks for its heading (ecOwnAsk)
+    el("div", {class: "row ec-own-add"}, el("button", {class: "btn", type: "button", id: "ecOwnAdd", disabled: EC_OWN.every(i => c.sections[i]) || null,
+      "aria-describedby": "ecOwnAddHint", onclick: ecOwnAdd, text: EC_OWN.every(i => c.sections[i]) ? `Up to ${EC_OWN_MOST} sections of your own` : "Add a section"})),
+    el("p", {class: "hint", id: "ecOwnAddHint", text: "For what fits none of the sections above: a heading of your own, with lines under it."}),
     el("fieldset", {class: "ec-sec", id: "ecQrSec"}, el("legend", {text: "QR code"}),
       el("label", {class: "check switch"}, qr, "Add a QR code of the card's text"),
       el("p", {class: "hint", text: "Off at first. It holds the card's own words, read offline by any phone's camera: never a link, nothing online."}),
@@ -97,21 +110,25 @@ function ecEditor(focus) {
   if (f) f.focus({preventScroll: false});
 }
 /* one section: where it goes, moved up or down (Critical alerts stay first), its lines (reworded, moved, removed), a
-   line of one's own, and what the records suggest for it */
+   line of one's own, and what the records suggest for it; (#1697) one of one's own: its heading as its legend, Rename
+   and Remove, and nothing ever suggested into it */
 function ecSection(id, at) {
-  const c = EC.card, s = c.sections[id], meta = ecSec(id), h = meta.heading, sugs = (EC.got.suggestions || []).filter(x => x.section === id);
+  const c = EC.card, s = c.sections[id], own = ecIsOwn(id), h = ecHead(id), sugs = own ? [] : (EC.got.suggestions || []).filter(x => x.section === id);
   const box = (k, label) => el("label", {class: "check"}, el("input", {type: "checkbox", id: `ec${k}-${id}`, checked: s[k.toLowerCase()],
     onchange: ev => { s[k.toLowerCase()] = ev.target.checked; ecChanged(); }}), label);
   const moveSec = by => { const o = c.order, j = at + by; [o[at], o[j]] = [o[j], o[at]];
     sayIn($("#ecMsg"), `Moved ${h} ${by < 0 ? "up" : "down"}.`); ecChanged(true, document.getElementById(`ecSecUp-${id}`) && by < 0 && j > 1 ? `ecSecUp-${id}` : by > 0 && j < c.order.length - 1 ? `ecSecDown-${id}` : `ecSecHd-${id}`); };
   const head = el("div", {class: "ec-place"}, box("Print", "Printed card"), box("Lock", "Lock screen"),
+    own ? el("span", {class: "ec-own-acts"},
+      el("button", {class: "btn small", type: "button", id: `ecOwnRename-${id}`, text: "Rename", "aria-label": `Rename ${h}`, onclick: () => ecOwnRename(id)}),
+      el("button", {class: "btn small", type: "button", id: `ecOwnRemove-${id}`, text: "Remove", "aria-label": `Remove the section ${h}`, onclick: () => ecOwnRemove(id)})) : null,
     id === "alerts" ? null : el("span", {class: "ec-moves"},
       at > 1 ? el("button", {class: "btn small", type: "button", id: `ecSecUp-${id}`, "aria-label": `Move ${h} up`, onclick: () => moveSec(-1)}, icon("arrow-up")) : null,
       at < c.order.length - 1 ? el("button", {class: "btn small", type: "button", id: `ecSecDown-${id}`, "aria-label": `Move ${h} down`, onclick: () => moveSec(1)}, icon("arrow-down")) : null));
   const body = id === "details" ? ecDetails(sugs) : ecLines(id, h, sugs);
   const note = id === "contacts" || id === "blood" ? el("p", {class: "hint"}, `${id === "contacts" ? "Emergency contacts" : "A blood type"} typed in `,
     el("a", {href: `sharing.html?profile=${EC.p.id}#about`, text: "About this person"}), " are suggested here.") : null;
-  return el("fieldset", {class: "ec-sec" + (id === "alerts" ? " ec-alerts" : ""), id: `ecSec-${id}`},
+  return el("fieldset", {class: "ec-sec" + (id === "alerts" ? " ec-alerts" : "") + (own ? " ec-own" : ""), id: `ecSec-${id}`},
     el("legend", {id: `ecSecHd-${id}`, tabindex: -1, text: h}), head, note, ...body);
 }
 function ecLines(id, h, sugs) {
@@ -150,7 +167,8 @@ function ecSuggested(sugs, h, take) {
         el("span", {class: "hint", text: ` · ${EC_FROM[x.from] || ""}`})),
       el("button", {class: "btn small", type: "button", id: `ecSug-${x.key}`, text: x.field ? "Use" : "Add",
         "aria-label": `${x.field ? "Use" : "Add"} “${x.text}” ${x.field ? "for" : "to"} ${h}`,
-        onclick: () => { gone(x); take(x, sugs[i + 1] ? `ecSug-${sugs[i + 1].key}` : null); }})))));
+        onclick: () => { gone(x); take(x, sugs[i + 1] ? `ecSug-${sugs[i + 1].key}` : null); }})))),
+    ...[...new Set(sugs.map(x => x.note).filter(Boolean))].map(text => el("p", {class: "hint", text})));
 }
 function ecDetails(sugs) {
   const c = EC.card, d = c.details;
@@ -164,6 +182,53 @@ function ecDetails(sugs) {
   return [el("div", {class: "ec-dets"}, ...EC.got.details.map(field)),
     ecSuggested(sugs, "Personal details", (x, next) => { d[x.field] = x.text; c.detailsFrom[x.field] = x.key;
       sayIn($("#ecMsg"), `${EC.got.details.find(f => f.id === x.field).label}: ${x.text}.`); ecChanged(true, next || `ecDet-${x.field}`); })];
+}
+/* (#1697) a section's heading asked for (ask, util.js), to add one (id null) or rename one: Save is off till it has
+   words no other section's heading has (letter case and spaces aside). Cleaned as the server cleans it (ecard._text):
+   direction and control characters left out, spaces evened, so one of those alone is no heading (the server would drop
+   the section, its lines with it). -> the heading, cleaned; null if not given */
+async function ecOwnAsk(id) {
+  const clean = t => plainText(t).replace(/\s+/g, " ").replace(/[\p{Cc}\p{Cs}]/gu, "").replace(/ +/g, " ").trim(), norm = t => clean(t).toLowerCase();
+  const c = EC.card, was = id ? c.sections[id].heading : "";
+  const taken = new Set([...EC.got.sections.map(s => s.heading), ...EC_OWN.filter(i => c.sections[i] && i !== id).map(i => c.sections[i].heading)].map(norm));
+  const input = el("input", {id: "ecOwnHead", maxlength: EC_HEAD_MOST, autocomplete: "off", value: was, "aria-describedby": "ecOwnHeadHint ecOwnHeadTaken"});
+  const said = el("p", {class: "hint", id: "ecOwnHeadTaken", "aria-live": "polite"});
+  const need = () => { const t = norm(input.value), dup = !!t && taken.has(t);
+    said.textContent = dup ? `The card has a section called “${clean(input.value)}” already.` : ""; return !!t && !dup; };
+  if (!await ask({title: id ? `Rename “${was}”` : "Add a section", action: "Save", field: input, need, message: [
+    el("label", {for: "ecOwnHead", text: "Heading"}), input,
+    el("p", {class: "hint", id: "ecOwnHeadHint", text: `Up to ${EC_HEAD_MOST} characters, such as “Pets at home” or “Religious wishes”.`}), said]})) return null;
+  return clean(input.value);
+}
+async function ecOwnAdd() {
+  const at = EC, id = EC_OWN.find(i => !at.card.sections[i]);
+  if (!id) return;
+  const h = await ecOwnAsk(null);
+  if (h == null || EC !== at || at.card.sections[id]) return;   // (the card drawn again meanwhile: nothing added)
+  at.card.sections[id] = {heading: h, print: true, lock: false, lines: []};
+  at.card.order.push(id);
+  sayIn($("#ecMsg"), `Added the section “${h}”.`);
+  ecChanged(true, `ecAdd-${id}`);
+}
+/* (review M1) Rename and Remove act on the card as it is once they're answered: a save that lands meanwhile draws it
+   afresh (ecTake), so the section is found again by its id and heading, not as the object it was */
+async function ecOwnRename(id) {
+  const at = EC, was = at.card.sections[id].heading, h = await ecOwnAsk(id), s = at.card.sections[id];
+  if (h == null || EC !== at || s?.heading !== was || h === was) return;
+  s.heading = h;
+  sayIn($("#ecMsg"), `Renamed “${was}” to “${h}”.`);
+  ecChanged(true, `ecOwnRename-${id}`);
+}
+async function ecOwnRemove(id) {
+  const at = EC, was = at.card.sections[id].heading, n = at.card.sections[id].lines.length + (at.typed[id]?.trim() ? 1 : 0);   // (a line typed in its box, not added, goes too)
+  if (!await ask({title: `Remove “${was}”${n ? ` and its ${n === 1 ? "line" : `${n} lines`}` : ""}?`,
+    message: "Its heading and lines come off the card when you save it.", action: "Remove section", danger: true})) return;
+  if (EC !== at || at.card.sections[id]?.heading !== was) return;
+  delete at.card.sections[id];
+  at.card.order = at.card.order.filter(i => i !== id);
+  delete at.typed[id];   // (a line typed in its box goes with it)
+  sayIn($("#ecMsg"), `Removed the section “${was}”.`);
+  ecChanged(true, "ecOwnAdd");
 }
 async function ecSave() {
   const b = $("#ecSave");
@@ -179,7 +244,7 @@ async function ecSave() {
     const card = structuredClone(at.card), folded = [];
     for (const [id, text] of Object.entries(at.typed || {})) {
       const t = text.trim();
-      if (t && card.sections[id]?.lines) { card.sections[id].lines.push({text: t, from: ""}); folded.push(`“${t}” to ${ecSec(id).heading}`); }
+      if (t && card.sections[id]?.lines) { card.sections[id].lines.push({text: t, from: ""}); folded.push(`“${t}” to ${ecHead(id, card)}`); }
     }
     const got = await call(`profiles/${at.p.id}/emergency`, "PUT", {card, was: at.got.version});
     const said = (folded.length ? `Added ${folded.join(" and ")}, typed but not added with Add. ` : "") + `Saved. Card last updated ${ecDay(got.view.saved)}.`;
@@ -225,7 +290,7 @@ function ecQrLeft() {
   const q = EC.view.qr, m = $("#ecQrLeft");
   if (!m) return;
   const said = (where, all, left) => `${where}, ` + (!left.length ? `it holds all of ${all} (at most ${q.most} characters).`
-    : `it holds ${all}; not in it (at most ${q.most} characters, so it scans at wallet size): ` + left.map(x => x.left === x.of ? x.heading.toLowerCase() : `${x.left} of ${x.of} ${x.heading.toLowerCase()}`).join(", ") + ".");
+    : `it holds ${all}; not in it (at most ${q.most} characters, so it scans at wallet size): ` + left.map(ecLeftSaid).join(", ") + ".");
   m.textContent = !q.on ? "" : said("On the printed card", "its sections", q.left) +
     (!q.lock || EC.qrOff ? "" : " " + said("On the lock-screen image", "the lock-screen sections, nothing else", q.lockLeft || []));   // (#1580) left off it: said under the image
 }
@@ -275,20 +340,17 @@ function ecShow() {
   img.alt = "Preview of the lock-screen image: " + cv.lines.join(". ");   // (what it shows, cut short or not)
   EC.qrOff = !!(v.qr.on && v.qr.lock && v.qr.lockText) && !cv.qr;
   $("#ecCut").textContent = [EC.qrOff ? "The QR code is left off the image to make room for the sections." : "",
-    cv.cut.length ? "Cut to fit the screen: " + cv.cut.map(x => `${x.left} of ${x.of} ${x.heading.toLowerCase()}`).join(", ") + " (“and N more” says so on it)." : ""].filter(Boolean).join(" ");
+    cv.cut.length ? "Cut to fit the screen: " + cv.cut.map(ecLeftSaid).join(", ") + " (“and N more” says so on it)." : ""].filter(Boolean).join(" ");
   ecQrLeft();
   ecPdfChars();
 }
 /* (#1192) the characters the PDF's fonts show otherwise, said before it's made: "≠" prints as "!="; (#1220) and the
    lines they're in, each with its part and as it prints ("Emergency contacts: “Алексей (брат)” prints as “??????? (????)”") */
 function ecPdfChars() {
-  const m = $("#ecPdfChars"), ch = EC.view.pdfChanged || [], ls = EC.view.pdfLines || [];
+  const m = $("#ecPdfChars"), said = pdfCharsSaid(EC.view);
   if (!m) return;
-  m.hidden = !ch.length;
-  m.textContent = !ch.length ? "" : "The PDF's fonts can't show every character: " +
-    ch.map(x => `“${x.char}” prints as ${x.prints ? `“${x.prints}”` : "nothing"}`).join(", ") + "." +
-    (ls.length ? ` The line${ls.length === 1 ? "" : "s"} with them: ` + ls.map(x => `${x.part}: “${x.text}” prints as “${x.prints}”`).join("; ") + "." : "") +
-    " Reword those lines if that changes what they say.";
+  m.hidden = !said;
+  m.textContent = said && said + " Reword those lines if that changes what they say.";
 }
 
 /* a file saved from memory, as the visit summary's (summary.js) */
@@ -312,7 +374,6 @@ const ecPdf = b => ecBusy(b, "Making the PDF…", async () => {
   const v = EC.got.view;
   const qr = ecModules(v);   // (#1192) with the text it encodes and the card's version: refused if the card's changed since
   const r = await api(`profiles/${EC.p.id}/emergency/pdf`, {method: "POST", body: JSON.stringify({paper: EC.paper, form: EC.form, qr, qrText: qr ? v.qr.text : null, was: EC.got.version})});
-  if (r.status === 401) { location.replace("login.html"); return; }
   if (!r.ok) {
     const j = await r.json().catch(() => ({})), says = (typeof j.detail === "string" && j.detail) || `Not made (${r.status}).`;
     if (r.status === 409) return ecReload("ecPdf", says.replace(/ Load it again.*$/, "") + " It's shown again as saved now: check it, then download again.");
@@ -344,8 +405,10 @@ function ecImageLines(v, wallet, keep = {}) {
 /* a canvas the size of this screen in device pixels, upright: white on black, the lines in the lower two thirds (the
    clock and notifications have the top), in the largest type that fits, EC_MIN of the width at the least; the QR code
    of the lock-screen sections alone (view.qr.lockText), when the card has one for the lock screen, under them, dark on
-   a light square. When even that doesn't fit, the lines start higher (below the clock), then sections are cut short
-   ("and N more", the first line kept): the others first, then allergies, then contacts, then critical alerts, never
+   a light square. The sections of one's own give way first at each size, down to their first line, before the type
+   gets smaller (#1697). When even that doesn't fit, the lines start higher (below the clock), then sections are cut
+   short ("and N more", the first line kept): the others first (the sections of one's own before any, #1697), then
+   allergies, then contacts, then critical alerts, never
    below their first line (#1580); then the QR code is left off the image and the sections cut again in its room; then
    the type goes below EC_MIN, the largest that fits with the lines from below the clock: it never runs off the bottom.
    The canvas says what it shows: lines (their words), cut ([{heading, left, of}]), qr (the QR code on it), size (the
@@ -377,11 +440,25 @@ function ecCanvas(v, wallet) {
   const lock = v.parts.filter(x => x.lock), count = id => (lock.find(x => x.id === id) || {lines: []}).lines.length;
   let keep = {}, s, top, laid;
   const lay = () => { laid = ecImageLines(v, wallet, keep).map(l => ({...l, rows: wrap(l.t, l.k, s)})); return height(laid, s); };
-  const fit = () => {   // the largest type down to EC_MIN that fits, the lines lower down while they can be
+  const last = () => s * 0.94 < W * EC_MIN;
+  const fitsAt = () => {   // at size s: the lines lower down while they can be; at the last size (EC_MIN) higher, up to below the clock
+    const h = lay();
+    if (h <= foot - H * 0.36) { top = H * 0.36; return true; }
+    if (last()) { top = Math.max(H * 0.12, foot - h); return h <= foot - H * 0.12; }
+    return false;
+  };
+  const fit = () => {   // the largest type down to EC_MIN that fits
+    for (s = W / 15; ; s *= 0.94) { if (fitsAt()) return true; if (last()) return false; }
+  };
+  // (#1697, review I1) fit(), but at each size the sections of one's own give way first, the last first, a line at a
+  // time down to their first (#1580), before the type gets smaller: type made smaller to keep them crowds the others
+  const mine = lock.map(x => x.id).filter(ecIsOwn).reverse();
+  const fitMine = () => {
     for (s = W / 15; ; s *= 0.94) {
-      const h = lay();
-      if (h <= foot - H * 0.36) { top = H * 0.36; return true; }
-      if (s * 0.94 < W * EC_MIN) { top = Math.max(H * 0.12, foot - h); return h <= foot - H * 0.12; }
+      for (const id of mine) delete keep[id];
+      if (fitsAt()) return true;
+      for (const id of mine) while ((keep[id] ?? count(id)) > 1) { keep[id] = (keep[id] ?? count(id)) - 1; if (fitsAt()) return true; }
+      if (last()) return false;
     }
   };
   const shrink = () => {   // (#1580) below EC_MIN: the largest type whose lines fit from below the clock
@@ -391,9 +468,9 @@ function ecCanvas(v, wallet) {
     }
   };
   const trim = id => { while (!fit() && (keep[id] ?? count(id)) > 1) keep[id] = (keep[id] ?? count(id)) - 1; };
-  const others = lock.map(x => x.id).filter(id => !["alerts", "allergies", "contacts"].includes(id)).reverse();
+  const ids = lock.map(x => x.id).reverse(), others = [...ids.filter(ecIsOwn), ...ids.filter(id => !ecIsOwn(id) && !["alerts", "allergies", "contacts"].includes(id))];   // (#1697) one's own cut first
   const cut = () => { for (const id of [...others, "allergies", "contacts", "alerts"]) trim(id); return fit(); };
-  if (!fit() && !cut() && q) { q = null; foot = H * 0.95; keep = {}; fit() || cut(); }
+  if (!fitMine() && !cut() && q) { q = null; foot = H * 0.95; keep = {}; fitMine() || cut(); }
   if (!fit()) shrink();   // (#1580) smaller type before any section's first line goes
   const tok = getComputedStyle(document.documentElement);   // white on black whatever the theme (tokens.css --lock-*)
   g.fillStyle = tok.getPropertyValue("--lock-bg").trim(); g.fillRect(0, 0, W, H);
@@ -411,6 +488,6 @@ function ecCanvas(v, wallet) {
     g.fillStyle = tok.getPropertyValue("--lock-bg").trim();
     q.modules.forEach((row, rr) => row.forEach((d, cc) => { if (d) g.fillRect(x0 + (cc + 4) * m, y0 + (rr + 4) * m, Math.ceil(m), Math.ceil(m)); }));
   }
-  const short = lock.filter(x => (keep[x.id] ?? x.lines.length) < x.lines.length).map(x => ({heading: x.heading, left: x.lines.length - keep[x.id], of: x.lines.length}));
+  const short = lock.filter(x => (keep[x.id] ?? x.lines.length) < x.lines.length).map(x => ({id: x.id, heading: x.heading, left: x.lines.length - keep[x.id], of: x.lines.length}));
   return Object.assign(cv, {lines: laid.map(l => l.t), cut: short, qr: !!q, size: s, top, end: y});
 }

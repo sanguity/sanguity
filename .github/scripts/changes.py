@@ -6,10 +6,11 @@ Prints key=value lines for $GITHUB_OUTPUT:
 
   app        the tests and the browser check (the tests and browser jobs): anything but documentation, or only the
              install templates
-  image      the image jobs (docker, release-image, upgrade): what goes into the image or the compose files, so
-             not documentation, the templates, tests or tools
+  image      the image jobs (docker, release-image, upgrade, updater): what goes into the image or the compose files, so
+             not documentation, the templates, tests or tools (but tools/slim.py and tools/join.py, which the image's build runs)
   templates  the templates job: the install templates and what deploy/check.py checks them against (TEMPLATE_INPUTS:
-             the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run)
+             the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run), and the
+             templates job's own tests, which no other job runs (#1757)
 
   full       the whole check: every part of the browser check and the performance budgets, not only the quick
              smoke part (--full: the nightly, a run on demand, a release, the full-ci label; or a change to the browser
@@ -23,13 +24,15 @@ as code, so anything new is tested until a rule says otherwise.
 import ast, fnmatch, json, os, sys
 
 DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "LICENSE", "LICENSE.*",
-        "docs/*", ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", ".github/FUNDING.yml"]
+        "docs/*", "changelog.d/*", ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", ".github/FUNDING.yml"]
 CI = [".github/workflows/*", ".github/scripts/*", ".github/codeql/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
-# the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run
+# the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run; and
+# the templates job's own tests, which no other job runs (#1757)
 TEMPLATE_INPUTS = ["compose.yaml", "compose.release.yaml", "docker/*", ".env.example", "nginx.conf", "server/*.py",
-                   "CHANGELOG.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/*"]
+                   "CHANGELOG.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/*",
+                   "tests/test_deploy_check.py", "tests/test_deploy_stores.py"]
 NOT_IN_IMAGE = ["tests/*", "tools/*", "deploy/*", ".github/dependabot.yml", ".gitignore", ".gitattributes"]
 FULL = ["tests/browser_check.py"]   # the browser check itself: all of it, so a check broken by the change shows now
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -44,8 +47,10 @@ def browser_parts():
     return found["PARTS"], found["QUICK"]
 
 
-IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py",   # what the image jobs run against the image
-               "tests/test_ocr.py", "tests/fixtures/ocr/*"]   # (#1178: its RealTesseract, in the image)
+IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/offsite_recover_smoke.py",   # what the image jobs run against the image
+               "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/*",   # (#1178: its RealTesseract, in the image)
+               "tests/updater_path.py"]   # (#1598) the updater job's driver
+IMAGE_TOOLS = ["tools/slim.py", "tools/join.py"]   # (#1321) run in the image's build: the published pages' scripts and stylesheets, comments blanked
 
 
 def matches(path, patterns):
@@ -59,7 +64,7 @@ def classify(paths, everything=False):
     code = [p for p in paths if not matches(p, DOCS)]
     return {
         "app": any(not matches(p, TEMPLATES) for p in code),
-        "image": any(not matches(p, NOT_IN_IMAGE) or matches(p, IMAGE_TESTS) for p in code),
+        "image": any(not matches(p, NOT_IN_IMAGE) or matches(p, IMAGE_TESTS + IMAGE_TOOLS) for p in code),
         "templates": any(matches(p, TEMPLATES + TEMPLATE_INPUTS) for p in paths),   # documentation among them
     }
 

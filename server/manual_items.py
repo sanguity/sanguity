@@ -24,7 +24,8 @@ drawer, Trends, Health and Costs show them as they show imported records. Every 
                                                            care category given or worked out by _claims.care_category;
                                                            ded, the part of what you owe toward the deductible
                                                            (#1163), is the row's "ded" (costplan.py)
-  payment    DATE PAYEE AMOUNT group account memo hsa      an entry of outOfPocket.payments; hsa "HSA" or "FSA" tags it
+  payment    DATE PAYEE AMOUNT group account memo hsa      an entry of outOfPocket.payments, a refund a negative amount
+                                                           ("-15", "(15)"), as a payments file's; hsa "HSA" or "FSA" tags it
              upload file                                   (oop.py, #55); with a receipt (upload and file, as a
                                                            document's), also a "document" event "Receipt: <payee>"
                                                            opening it, which the payment names by key ("receipt")
@@ -71,14 +72,15 @@ they accept). There it is changed or removed (Settings → About this person); u
 leaves every setting.
 """
 import hashlib, os, re
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
+from . import clock
 from .importers import _claims, common, csv_labs
 
 NAME = "manual"
 SOURCE = "Typed in"
 SHORT, LONG = 300, 4000   # characters a field may hold: a line, a note
-DOC_TYPES = ("pdf", "png", "jpg", "jpeg", "gif")   # what the drawer shows inline
+DOC_TYPES = ("pdf", "png", "jpg", "jpeg")   # by name; the bytes are checked as a document's (routes_manual.py)
 CLAIM_CATEGORIES = ("Doctor visits", "Hospital stay (facility)", "Hospital outpatient (facility)", "Hospital physician care",
                     "Lab & pathology", "Imaging & tests", "Procedures", "Chemo, infusions & drugs", "Radiation therapy",
                     "Physical therapy", "Home health", "Equipment & supplies", "Pharmacy", "Other medical")
@@ -256,16 +258,18 @@ class Reader:
             return self.bad(f, f"has a {what or CAPTION.get(f, f)} that isn't a number ({s})")
         return x
 
-    def money(self, f):
+    def money(self, f, refund=False):   # refund: "-15" or "(15)", money that came back, is an amount too
         s = self.v.get(f, "")
         if not s:
             return None
         t = s.replace("$", "").replace("USD", "").strip()
+        if refund and (back := re.fullmatch(r"\(([^()]*)\)|[-\u2212]([^-]*)", t)):
+            t = "-" + (back[1] or back[2] or "").strip()
         try:   # a comma or space read as on Costs (common.money_text, release 0.3.0): "12,5000" was 12.5
             x = common.money_text(t) if re.search(r"[,\s]", t) else csv_labs.number(t)
         except common.MoneyCommas as e:
             return self.bad(f, f"has an {CAPTION.get(f, f)} that can't be read ({s}): {e}")
-        if x is None or x < 0:
+        if x is None or x < 0 and not refund:
             return self.bad(f, f"has an {CAPTION.get(f, f)} that isn't an amount ({s})")
         if common.too_much_money(x):   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
             return self.bad(f, f"has an {CAPTION.get(f, f)} too large to be one ({s}): at most ${common.MAX_MONEY:,.0f}")
@@ -285,7 +289,7 @@ def read(n, item, order, guessed, uploads):
     "ident"}. summary is one line of what it became; summary_parts is the same line split at its own dates, the dates
     at the odd places ("2026-05-04" or "2026-05-04 07:30", as stored), for the page to write those in the person's
     format and the rest as typed (#317). parts says what it adds (see build()); ident is what makes it the same as another typed in the same save.
-    uploads(upload_id, file) -> (the stored file, None) or (None, why it can't be used)."""
+    uploads(upload_id, file) -> ((the stored file, its ext by its bytes), None) or (None, why it can't be used)."""
     kind, values, bad = clean(item)
     if kind not in FIELDS:
         return {"n": n, "kind": kind, "ok": False, "problems": [bad["kind"]], "fields": bad, "notes": [], "parts": None}
@@ -447,7 +451,7 @@ def _claim(r):
     title = v["title"] or v["provider"]
     pharmacy = v["category"] == "Pharmacy"
     cat = v["category"] or _claims.care_category("medical", title, [], v["provider"], t[:10])
-    denied = bool(re.search(r"denied|rejected", v["status"], re.I))
+    denied = bool(re.search(r"denied|rejected|not covered", v["status"], re.I))
     det = {"type": "claim", "insurer": v["insurer"] or None, "kind": "Pharmacy" if pharmacy else "Medical",
            "provider": v["provider"] or None, "claimId": v["claim"] or None, "billed": billed, "paid": paid, "owe": owe,
            "status": v["status"], "lines": [], "src": SOURCE,
@@ -466,10 +470,10 @@ def _payment(r):
     v = r.v
     t = r.when("date")
     r.need("payee", "amount")
-    amount = r.money("amount")
+    amount = r.money("amount", refund=True)
     if v["hsa"] and v["hsa"] not in ("HSA", "FSA"):
         r.bad("hsa", f"has an account type Sanguity doesn't know ({v['hsa']}): HSA, FSA or none")
-    stored = _file(r) if v["upload"] else None
+    stored, ext = _file(r) or (None, None) if v["upload"] else (None, None)
     if r.fields or not t or (v["upload"] and not stored):
         return None, None, None
     key = _hkey("payment", t[:10], v["payee"], amount)
@@ -477,24 +481,24 @@ def _payment(r):
          "account": v["account"], "memo": v["memo"], "est": False, "key": key}
     if v["hsa"]:
         p["hsa"] = v["hsa"]
+    said = f"${amount:,.2f}" if amount >= 0 else f"${-amount:,.2f} refund"
     parts = {"payments": [p]}
     if stored:   # the receipt: a document of its own, which the payment names
-        ext = os.path.splitext(v["file"])[1].lstrip(".").lower()
         det = {"type": "file", "url": f"{int(v['upload'])}/{v['file']}", "ext": ext, "src": SOURCE}
         p["receipt"] = _hkey("receipt", t[:10], v["payee"], amount, v["file"])
-        parts.update(events=[_event(t, "document", f"Receipt: {v['payee']}", f"${amount:,.2f} · {SOURCE}", det, p["receipt"])],
+        parts.update(events=[_event(t, "document", f"Receipt: {v['payee']}", f"{said} · {SOURCE}", det, p["receipt"])],
                      files={det["url"]: stored})
-    return parts, _join(_d(t[:10]), v["payee"], f"${amount:,.2f}", p["group"], v["hsa"], "receipt " + v["file"] if stored else ""), key
+    return parts, _join(_d(t[:10]), v["payee"], said, p["group"], v["hsa"], "receipt " + v["file"] if stored else ""), key
 
 
 def _file(r):
-    """The stored file of a record's upload and file fields (a document's, a payment's receipt), or None."""
+    """(stored file, ext) of a record's upload and file fields (a document's, a payment's receipt), or None."""
     v = r.v
     ext = os.path.splitext(v["file"])[1].lstrip(".").lower()
     if not re.fullmatch(r"\d{1,18}", v["upload"]) or not v["file"]:
         return r.bad("upload", "has a file that wasn't uploaded: choose it again")
     if ext not in DOC_TYPES:
-        return r.bad("upload", f"has a file Sanguity can't show ({v['file']}): attach a PDF or a picture (PNG, JPEG or GIF)")
+        return r.bad("upload", f"has a file Sanguity can't show ({v['file']}): attach a PDF or a picture (PNG or JPEG)")
     stored, why = r.uploads(int(v["upload"]), v["file"])
     return r.bad("upload", why) if why else stored
 
@@ -589,7 +593,7 @@ def _home(r):
 def _home_when(r):
     """The reading's local time (a date alone is noon), or None; not after today (a typo, not a reading)."""
     t = r.when("date", "time")
-    if t and t[:10] > (date.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead
+    if t and t[:10] > (clock.today() + timedelta(days=1)).isoformat():   # a day's slack for a time zone ahead
         return r.bad("date", f"has a date after today ({r.v['date']})")
     return t
 
@@ -687,7 +691,7 @@ def _height(r):
         m = _FTIN.fullmatch(v["height"]) if unit == "in" else None
         x = float(m.group(1)) * 12 + float(m.group(2) or 0) if m else r.number("height", unit=unit)
         cm = None if x is None else round(x * person.IN_CM if unit == "in" else x, 2)
-    if t and t[:10] > date.today().isoformat():
+    if t and t[:10] > clock.today().isoformat():
         r.bad("date", f"has a date after today ({v['date']})")
     entry = None
     if cm is not None:
@@ -725,12 +729,11 @@ def _document(r):
     r.need("title", "upload")
     if v["doctype"] and v["doctype"] not in ("document", "letter"):
         r.bad("doctype", f"has a kind of document Sanguity doesn't know ({v['doctype']})")
-    stored = _file(r) if v["upload"] else None
+    stored, ext = _file(r) or (None, None) if v["upload"] else (None, None)
     if r.fields or not t or not stored:
         return None, None, None
     k = v["doctype"] or "document"
     key = _hkey(k, t, v["title"])
-    ext = os.path.splitext(v["file"])[1].lstrip(".").lower()
     det = {"type": "file", "url": f"{int(v['upload'])}/{v['file']}", "ext": ext, "src": SOURCE}
     return ({"events": [_event(t, k, v["title"], v["where"] or SOURCE, det, key)], "files": {det["url"]: stored}},
             _join(_dt(t), v["title"], v["file"]), key)
@@ -803,6 +806,19 @@ def build(records, base_id=0):
         watch = {"metrics": list(metrics.values()), "exercise": sorted(workouts, key=lambda w: w["start"])}
         watch.update({lst: sorted(rows, key=lambda q: q[0]) for lst, rows in readings.items()})   # typed in at home (#224)
     return {"data": data, "watch": watch, "files": files, "heights": [h for _, h in heights]}, origin
+
+
+def own_payment_keys(data, have):
+    """In place: each payment of data saved again on purpose (its key is one of have's, the profile's, or an earlier one's
+    here) gets a key of its own, ":2", ":3"..., as a payments file's second row the same does: a second copay of a day is a
+    payment of its own (oop._again), and what's said of one isn't said of the other."""
+    have = set(have)
+    for p in (data.get("outOfPocket") or {}).get("payments") or []:
+        key, n = p["key"], 1
+        while p["key"] in have:
+            n += 1
+            p["key"] = f"{key}:{n}"
+        have.add(p["key"])
 
 
 def watch_duplicates(have, origin):

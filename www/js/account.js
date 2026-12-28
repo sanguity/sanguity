@@ -25,7 +25,7 @@ const proved = (send, card, what) => pwOff() ? fresh(send, reauthIn(card), what)
 /* each with Show (util.js pwField, #492), hidden again only as it's sent: not over a mismatch. Its reply brought into
    view with Change password, clear of a phone's tabs, focus where it was (#544: under the tabs, or below the screen) */
 pwField($("#pwCur"), {name: "current password"});
-pwField($("#pwNew"), {name: "new password"});
+const pwNewCount = pwField($("#pwNew"), {name: "new password", min: 12, hint: $("#pwHint")});   // (the server's minimum: acctLock)
 pwField($("#pwNew2"), {name: "repeated password"});
 const pwSay = (text, bad) => { say("#pwMsg", text, bad); $("#pwMsg").parentElement.scrollIntoView({block: "nearest"}); };
 /* your calendar feeds, which changing your password and removing a passkey end as signing out everywhere does (#597,
@@ -74,13 +74,22 @@ $("#pwForm").onsubmit = async ev => {
   pwSent(ev.target);
   try {
     const r = await call("me/password", "POST", {current: $("#pwCur").value, new: $("#pwNew").value});
-    $("#pwForm").reset();
+    $("#pwForm").reset(); pwNewCount.count(ME.password_min);
     if (ME.user.must_change_pw) { location.replace("./"); return; }
     pwSay("Password changed." + (r.signed_out_elsewhere ? ` Signed out ${r.signed_out_elsewhere} other device${r.signed_out_elsewhere > 1 ? "s" : ""}.` : "") +
       feedsGone(r.calendar_feeds) + topicGone(r.notify_topic));   // (#597)
     ME.calendar_feeds = 0; pwFeeds();
     loadSessions();
   } catch (e) {
+    if (e.status === 400) {   // what's wrong with the new password: on its field; sent by Enter in Repeat, focus stays there (#544), and it's said
+      const from = document.activeElement;
+      say("#pwMsg", "");
+      said($("#pwNew"), e.message);
+      if (from !== $("#pwNew2")) return;
+      from.focus({preventScroll: true}); from.scrollIntoView({block: "nearest"});
+      announce(e.message, {error: true});
+      return;
+    }
     pwSay(e.message, true);
     if ($("#pwCur").closest("label").hidden && e.status === 403) { curAsked(true); $("#pwCur").focus(); }   // (#1430) the sign-in isn't fresh now
   }
@@ -109,13 +118,15 @@ const SESS_FIRST = 10;
 let SESS_ALL = false;
 async function loadSessions() {
   sessLasts();
-  const list = await call("sessions"), others = list.filter(s => !s.current);
+  let list;
+  try { list = await call("sessions"); } catch (e) { say("#sessMsg", "Your sign-ins couldn't be loaded. " + e.message, true); return; }
+  const others = list.filter(s => !s.current);
   const cut = !SESS_ALL && others.length > SESS_FIRST, body = el("tbody", {});
   const row = s => el("tr", {},
     // its address under it on a phone, where Address and Signed in go for one compact row (#1312, app.css)
     el("td", {class: "sess-dev"}, device(s.agent), s.current ? el("span", {class: "tag", text: "this device"}) : null,
       s.ip ? el("span", {class: "sess-ip", text: s.ip}) : null),
-    // each time kept with its AM or PM (keepDates, util.js; #515: "8:37 / AM" at 320 px)
+    // each time kept with its AM or PM (keepDates, util-app.js; #515: "8:37 / AM" at 320 px)
     el("td", {class: "sess-addr", text: s.ip || "–"}), el("td", {class: "sess-in"}, keepDates(when(s.created))),
     el("td", {class: "sess-last"}, keepDates(when(s.last_seen))),
     // each named for its device (#1198: every row's was "Sign out"), and its going said
@@ -184,7 +195,9 @@ function tfFocus(to) {
 /* focus: true once one of its own buttons drew it again (Cancel, Turn off, I've saved them): then on Turn on, else (on
    now) on the card's heading */
 async function loadTwoFactor(focus = false) {
-  const st = await call("me/2fa"), body = $("#tfBody");
+  const body = $("#tfBody");
+  let st;
+  try { st = await call("me/2fa"); } catch (e) { say("#tfMsg", "Two-factor sign-in couldn't be loaded. " + e.message, true); return; }
   say("#tfMsg", "");
   acctNow({app: st.on, keys: st.passkeys});   // (passkeys: how many; the list's load says it again after a change there)
   if (!st.on) {
@@ -234,7 +247,7 @@ async function startTwoFactor(password) {
   const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123 456", "aria-label": "Code from your authenticator app", "aria-describedby": "tfHint", required: true});
   tfHint(`Scan this with ${APPS}, then enter the code it shows. If you can't scan, type the key instead.`, true);
   // its QR code drawn here from the otpauth address (qr.js, #495: the server drew a second one), shown, as it's the way
-  // in; the key under it with the app's one Copy (util.js copyBtn), for typing it in instead
+  // in; the key under it with the app's one Copy (util-app.js copyBtn), for typing it in instead
   const key = el("code", {class: "tf-key", text: s.secret.match(/.{1,4}/g).join(" ")});
   $("#tfBody").replaceChildren(
     el("div", {class: "tf-setup"},
@@ -282,6 +295,7 @@ function showRecoveryCodes(codes, justTurnedOn, signedOut = 0) {
 async function adminAgain(m) {
   const had = ME.user.admin_needs_two_factor;
   ME = await call("me");
+  if (ME.user.is_admin && typeof userSolo === "function") userSolo();   // (admin.js: Create account's note)
   if (had && !ME.user.admin_needs_two_factor) $(m).append(" Install is open to you again: ", el("a", {href: "#accounts", text: "go to Accounts and sign-in",
     onclick: ev => { ev.preventDefault(); location.replace("#accounts"); location.reload(); }}), ".");
 }
@@ -405,7 +419,7 @@ function pkSay(id, text, bad = false, focus = false) {
    the one before's, else (none left, or the last can't be removed) on the card's heading */
 const pkFocus = at => focusNear([...$("#pkList").querySelectorAll("tbody tr")], at, "td.acts button:last-child", $("#passkeys h2"));
 /* removed elsewhere (#524: its row stayed, "No such passkey." under the Add form, out of sight): the list drawn again,
-   what the server said where it was (util.js goneSay), focus as after a Remove */
+   what the server said where it was (util-app.js goneSay), focus as after a Remove */
 async function pkGone(at, text) {
   await loadPasskeys();
   goneSay([...$("#pkList").querySelectorAll("tbody tr")], at, text, "td.acts button:last-child", $("#passkeys h2"), $("#pkList"));
@@ -482,7 +496,7 @@ async function oidcUnlink(i, label) {
    the top bar's menus put away (nav.js lock) and nothing else asked of the server, which refuses it until then.
    -> true if so (settings-nav.js then hides the sidebar, listing that group alone) */
 function acctLock() {
-  $("#pwHint").textContent = `At least ${ME.password_min} characters. A few unrelated words make a strong password you can remember.`;
+  pwNewCount.count(ME.password_min);
   pwFeeds();   // (#597)
   if (ME.user.must_change_pw) {   // nothing else is available until the one-time password is replaced
     $("#mustChange").hidden = $("#password").hidden = false; SgNav.lock();
@@ -501,12 +515,13 @@ function acctLock() {
 /* the rest: shown once first (this person's settings drawn) is done, so the sidebar's first group is theirs from the
    start; then the cards' content, and an address naming one of them lands on it */
 async function acctStart(first) {
-  const loads = Promise.all([loadSessions(), loadTwoFactor(), loadPasskeys()]);
+  // in the demo none of the sign-in, security or notification routes is served (a 404 each): not asked, their groups left out
+  const loads = ME.demo ? Promise.resolve() : Promise.all([loadSessions(), loadTwoFactor(), loadPasskeys()]);
   await first;
-  for (const g of SG_PAGES.settings.groups) if (g.part === "You" && g.id !== "display") for (const id of g.has) $("#" + id).hidden = false;
+  for (const g of SG_PAGES.settings.groups) if (g.part === "You" && g.id !== "display" && !(ME.demo && g.demo === false)) for (const id of g.has) $("#" + id).hidden = false;
   $("#oidc").hidden = true;   // (#1109: shown by loadOidc, where the install has a provider)
   $("#notify").hidden = true;   // (#1130: shown by loadNotify, once the install has a notification server)
-  await Promise.all([loads, loadOidc(), loadNotify()]);
+  await Promise.all(ME.demo ? [] : [loads, loadOidc(), loadNotify()]);
   const said = sessionStorage.getItem(OIDC_SAID);   // (#1109) back from the provider's fresh check (login.js): said once
   if (said) { sessionStorage.removeItem(OIDC_SAID); toast(JSON.parse(said).text); }
   SET_NAV.again();   // the cards have their content now, so a section link lands where it should

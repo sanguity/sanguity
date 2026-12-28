@@ -16,7 +16,7 @@ const PASTE = {
   types: {label: "Types it reads", get: () => scopeTypes($("#fScopes").value).join(", ")},
   sandbox: {label: "Sandbox FHIR base", get: g => g.sandbox},
 };
-/* a value to paste, and the app's one Copy (util.js copyBtn, #495: it selects the value instead where the browser keeps
+/* a value to paste, and the app's one Copy (util-app.js copyBtn, #495: it selects the value instead where the browser keeps
    the clipboard from the page, plain HTTP); its text as it is when pressed (the scopes follow what's typed) */
 function copyLine(key, g) {
   const p = PASTE[key], value = p.get(g);
@@ -161,7 +161,7 @@ async function rowsAgain(id, act, kept, gone, walk) {
   else if (open) { saved = null; fill(null); }
   if (walk && open) return;
   const r = act && rows().find(r => r.dataset.src === String(id));
-  if (gone) return goneSay(rows(), Math.max(at, 0), gone, "[data-act=test]", $("#admin h2"), $("#sourceList"));   // (util.js)
+  if (gone) return goneSay(rows(), Math.max(at, 0), gone, "[data-act=test]", $("#admin h2"), $("#sourceList"));   // (util-app.js)
   if (!r) return focusNear(rows(), Math.max(at, 0), "[data-act=test]", $("#admin h2"));
   const msg = r.querySelector(".src-msg");
   if (kept) { msg.replaceChildren(...kept); msg.scrollIntoView({block: "nearest"}); }
@@ -193,7 +193,7 @@ async function loadSetup({walk = true} = {}) {
   catch (e) {
     $("#admin").hidden = false;
     $("#admin").replaceChildren(el("h2", {text: "Set up a source"}), el("p", {class: "msg bad",
-      text: e.message === "admin_two_factor_required" ? "Turn on two-factor sign-in for your account (Settings → Sign-in and security) to set up sources." : e.message}));
+      text: e.message === "admin_two_factor_required" ? "Turn on two-factor sign-in for your account (Settings → You → Sign-in and security) to set up sources." : e.message}));
     return;
   }
   $("#admin").hidden = false;
@@ -303,10 +303,7 @@ function numberEditor(value, changed, ro, setting) {
   const input = el("input", {type: "number", step: 1, min: 1, value, disabled: ro, oninput: changed, class: "set-num", "aria-label": "Value", id: setting.key});
   return {node: input, get: () => input.value === "" ? null : +input.value};
 }
-function toggleEditor(value, changed, ro, setting) {   // a switch (#259), named by the setting's heading above it
-  const input = el("input", {type: "checkbox", role: "switch", id: setting.key, "aria-label": setting.label, checked: value ? "" : null, disabled: ro, onchange: changed});
-  return {node: el("label", {class: "check switch"}, input), get: () => input.checked};
-}
+/* (household 4, #1669) toggleEditor, a switch, is in settings.js now (SYNC_EDITORS below finds it, that being loaded first) */
 function syncChoicesEditor(value, changed, ro, setting) {
   const boxes = Object.entries(setting.choices || {}).map(([id, label]) => el("label", {class: "check"},
     el("input", {type: "checkbox", id: `${setting.key}-${id}`, value: id, checked: value.includes(id) ? "" : null, disabled: ro, onchange: changed}), label));
@@ -364,14 +361,14 @@ function drawSync(sec, note, keep = []) {
   if (back && !card.contains(document.activeElement)) document.getElementById(back)?.focus({preventScroll: true});   // (a control saved as it's changed)
 }
 const syncSec = d => d.sections.find(s => s.id === "sync");
-/* a sync default saved: the kinds ticked, a list, by util.js saveWhole with the list it was made from (read), refused if
+/* a sync default saved: the kinds ticked, a list, by util-app.js saveWhole with the list it was made from (read), refused if
    changed elsewhere since (409, #923), this page's quick second tick going on from its first (#956) */
 async function syncPut(key, value, read, label) {
   const path = `settings/install/${encodeURIComponent(key)}`, what = label ? `save “${label}”` : "save the sync defaults";
   if (!Array.isArray(value)) return syncFresh(() => call(path, "PUT", {value}), what);
   return syncFresh(async () => {
     const r = await saveWhole(path, value, read), j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status, detail: j.detail});
+    if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : noAnswer(r)), {status: r.status, detail: j.detail});
     return j;
   }, what);
 }
@@ -390,7 +387,7 @@ async function syncUndo(was) {
 }
 /* on or off, or the kinds ticked: saved at once, one at a time */
 function syncNow(e) {
-  // (#923, #956) the kinds ticked, a list: sent as it's ticked, util.js saveWhole queueing it after this page's save
+  // (#923, #956) the kinds ticked, a list: sent as it's ticked, util-app.js saveWhole queueing it after this page's save
   // before it and going on from that one; refused if changed elsewhere since, and read again
   const list = Array.isArray(e.st.value) && e.dirty() ? [e.get(), e.st.value] : null;
   const put = list && syncPut(e.st.key, list[0], list[1], e.st.label);

@@ -18,7 +18,6 @@
   const pid = () => +$("#profile").value;
   async function post(path, body) {
     const r = await api(`profiles/${pid()}/${path}`, {method: "POST", body: JSON.stringify(body)});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const d = j.detail, e = new Error((typeof d === "string" && d) || (d && d.message) || `The server answered ${r.status}.`);

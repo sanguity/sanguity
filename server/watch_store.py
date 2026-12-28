@@ -35,7 +35,7 @@ it replaces (manual_items.watch_replaces).
 import json, os, secrets
 from datetime import datetime, timezone
 
-from . import crypto, db as dbm, ecg, profiles as prof
+from . import crypto, db as dbm, ecg, kinds, profiles as prof
 
 SIDE = "apple-health.json"
 LEGACY = "legacy.json"   # imported before imports were kept apart, or with no import id: not undoable
@@ -359,6 +359,24 @@ def has_import(pid, import_id):
     return os.path.isfile(layer_path(pid, import_id))
 
 
+EMPTY_MOST = 4096   # bytes: an import's own summary larger than this holds something (one of nothing is a few hundred)
+
+
+def shows(pid, import_id):
+    """(#1670) Whether that import brought watch data a viewer of the profile can see: its own summary holds something.
+    An export of menstrual cycle records alone keeps a summary of nothing beside them (save_import), and a viewer isn't
+    told they exist. False when it can't be read."""
+    path = layer_path(pid, import_id)
+    try:
+        if os.path.getsize(path) > EMPTY_MOST:   # (years of an export's days aren't read only to say so)
+            return True
+        s = _read(path) or {}
+    except (OSError, ValueError, crypto.KeyError_):
+        return False
+    return any(m.get("pts") for m in s.get("metrics") or [] if isinstance(m, dict)) \
+        or any(isinstance(v, (list, dict)) and v for k, v in s.items() if k != "metrics")
+
+
 def import_counts(pid, import_id):
     """{"watch_days", "workouts", "readings"} of what an import brought (its own summary), for the import history of
     an import with no job to say so (records typed in, #224); {} when it brought none."""
@@ -420,6 +438,21 @@ def _migrate_profile(db, pid):
     return True
 
 
+def drop_gone(db, pid, undoing=False):
+    """Remove the summaries of profile pid's imports that no longer exist (one whose saving failed after its file was
+    written; demo mode's reset, #1176, each day's replaced import), and with undoing what an undo set aside (UNDOING:
+    only when no undo can be running, at start-up). Returns whether it removed any; the caller rebuilds then."""
+    d = imports_dir(pid)
+    if not os.path.isdir(d):
+        return False
+    live, gone = set(layers(db, pid)), False
+    for name in os.listdir(d):
+        if (undoing and name.startswith(UNDOING)) or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live):
+            _remove(os.path.join(d, name))
+            gone = True
+    return gone
+
+
 def migrate(db):
     """At start-up: move each profile's imported watch file from before #24 into its legacy layer, and drop the
     summaries of imports that no longer exist (one whose saving failed after its file was written, an undo stopped
@@ -433,12 +466,8 @@ def migrate(db):
         d = imports_dir(pid)
         if not os.path.isdir(d):
             continue
-        live, stale = set(layers(db, pid)), False
-        for name in os.listdir(d):
-            if name.startswith(UNDOING) or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live):
-                _remove(os.path.join(d, name))
-                stale = True
-        if stale or (mark and live & typed_imports(db, pid)):
+        stale = drop_gone(db, pid, undoing=True)
+        if stale or (mark and set(layers(db, pid)) & typed_imports(db, pid)):
             rebuild(db, pid)
     if mark:
         dbm.meta_set(db, TYPED_MARKED, "1")
@@ -472,13 +501,30 @@ def has(db, pid):
     return r is not None and any(p and os.path.isfile(p) for p in (r["watch_file"], side_path(pid)))
 
 
-def load(db, pid):
+def stamp(db, pid):
+    """(#1669) What says the profile's watch summary changed, without reading it: for its watch file and the import
+    kept beside it, (path, st_mtime_ns, st_size), or (path, None, None) when there's none; () for no such profile."""
+    r = db.execute("SELECT watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
+    if r is None:
+        return ()
+    out = ()
+    for p in (r["watch_file"], side_path(pid)):
+        try:
+            st = os.stat(p) if p else None
+        except OSError:
+            st = None
+        out += ((p, st.st_mtime_ns, st.st_size) if st else (p, None, None),)
+    return out
+
+
+def load(db, pid, left=None):
     """What the Health tab reads: the profile's watch file with any import kept beside it merged in (the watch
-    file winning, but over a day typed in on Sources, #822), or None when there is neither."""
+    file winning, but over a day typed in on Sources, #822), or None when there is neither. A field that holds another
+    kind of value than its readers take is left out (kinds.read, with left)."""
     r = db.execute("SELECT watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
     if r is None:
         return None
     current, side = r["watch_file"], side_path(pid)
-    base = _read(current)
-    extra = None if current and _same(current, side) else _read(side)
+    base = kinds.read("watch", _read(current), left)
+    extra = None if current and _same(current, side) else kinds.read("watch", _read(side), left)
     return merge(extra, base)

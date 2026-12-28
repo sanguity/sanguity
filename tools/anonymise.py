@@ -6,8 +6,9 @@
 
 EXPORT is a file, a folder or a zip in the formats Sanguity's importers read, or close to them: C-CDA and other
 XML, FHIR JSON bundles, resources and NDJSON, Apple Health's export.xml and clinical-records, lab and claims CSV,
-insurers' claims JSON, Epic MyChart and CareSpace exports. The copy keeps the folders, file and field names, codes,
-units, values and reference ranges, so it still imports, and changes:
+insurers' claims JSON, Epic MyChart and CareSpace exports, bank and card statements in OFX or QFX, and QIF files from
+money apps. The copy keeps the folders, file and field names, codes, units, values and reference ranges, so it still
+imports, and changes:
 
   - names of people (patients, relatives, clinicians), consistently: the same name gets the same made-up name;
   - names of clinics, hospitals, labs and insurers, keeping words such as "Clinic" or "Pharmacy" (unless
@@ -113,6 +114,7 @@ ORG_WORDS = {"hospital", "hospitals", "clinic", "clinics", "center", "centre", "
              "american", "international", "global", "premier", "advanced", "integrated", "comprehensive", "quality",
              "first", "choice", "life", "associated", "affiliated", "statewide", "area", "district", "region",
              "branch", "location", "site", "annex", "pavilion", "tower", "plaza"}
+ORG_GLUE = {"the", "of", "and", "at", "for", "main", "north", "south", "east", "west"}   # ORG_WORDS that say no kind
 STREET_WORDS = {"st", "street", "ave", "avenue", "rd", "road", "ln", "lane", "dr", "drive", "blvd", "boulevard", "ct",
                 "court", "way", "pl", "place", "apt", "apartment", "suite", "ste", "unit", "po", "box", "p.o.", "n",
                 "s", "e", "w", "ne", "nw", "se", "sw", "north", "south", "east", "west", "hwy", "highway", "pkwy",
@@ -305,6 +307,111 @@ VALUE_KEYS = {"value", "numericvalue", "resultvalue", "result", "valuenumeric", 
 NOT_VALUE_CTX = re.compile(r"(?i)range|amount|balance|billed|paid|pays|charge|cost|price|responsibility|allowed|"
                            r"deductible|copay|coinsurance|adjudication|total|benefit|owe|liability|limit|low|high")
 
+# ------------------------------------------------------------------ Sanguity's own export: a rule for every field
+# What Sanguity writes into data.json and settings.json besides the records (server/export.py), field by field. A
+# field named here is cleaned by its rule; one that isn't has no rule, its words are removed and the report names it,
+# so a part a later version adds never passes into a shared copy unread. tests/test_anonymise.py fails when the export
+# gains a section, a field or a setting that has no rule here.
+#
+#   keep      as it is: a number, a switch, a choice from a fixed list, a code of a few letters
+#   date      a day, a time of day or a Unix time, moved with every other date
+#   account   the name of an account on the install: a made-up one, the same everywhere
+#   person / org / either   a name, with every word of it replaced (either: a person or an organisation)
+#   label     words someone chose for a tag, a group or a rule: each word replaced by one made-up word, the same word
+#             the same way everywhere, so what names a tag still names it
+#   note      what someone wrote about the person (a question, an answer, a note, where a paper is kept): replaced
+#             with "Text removed." (with --keep-notes, kept cleaned of the names, numbers and dates found)
+#   term      a name of a medicine, a symptom, a condition or a record: kept, cleaned like any free text
+#   ref       a key naming a record or a document: cleaned as the same key is where it comes from
+#   id, phone, path   an identifier, a phone number, a file's name in the copy
+#   general   the rules for imported records, which these parts are too (corrections)
+# A tuple is one rule for each place of a list ([place, value]); ("each", rule) a list of those; ("map", rule) an
+# object of any keys.
+_WHO = {"id": "keep", "rev": "keep", "by": "account", "at": "date", "changed": "date", "changed_by": "account"}
+_AMOUNT = {"amount": "keep", "unit": "term"}
+OWN = {
+    "journal": {**_WHO, "kind": "keep", "t": "date", "title": "term", "severity": "keep", "note": "note", "med": "term",
+                "where": "term", "group": "label", "mood": "keep", "energy": "keep",
+                "photos": {"id": "keep", "alt": "note", "type": "keep", "bytes": "keep", "spot": "keep", "file": "path"}},
+    "reminders": {**_WHO, "med": "term", "name": "term", "times": "keep", "amounts": _AMOUNT, "days": "keep",
+                  "from": "date", "until": "date", "tz": "keep", "on": "keep", "paused": "keep", "asneeded": "keep",
+                  "dose": _AMOUNT},
+    "doses": {**_WHO, "med": "term", "name": "term", "t": "date", "status": "keep", "note": "note", "slot": "keep",
+              "amount": "keep", "unit": "term", "asneeded": "keep"},
+    "medEntries": {**_WHO, "key": "ref", "own": "keep", "hidden": "keep", "name": "term", "strength": "term",
+                   "dose": "term", "route": "term", "start": "date", "stop": "date", "status": "term",
+                   "prescriber": "either", "note": "note", "reason": "note",
+                   "again": {"from": "date", "to": "date", "reason": "note"}},
+    "supply": {**_WHO, "med": "term", "name": "term", "usual_days": "keep", "usual_qty": _AMOUNT,
+               "counts": {"day": "date", **_AMOUNT}, "lead": "keep", "remind": "keep", "off": "keep"},
+    "costPlans": {**_WHO, "start": "date", "deductible": "keep", "oop": "keep", "familyDeductible": "keep",
+                  "familyOop": "keep"},
+    "costBills": {**_WHO, "service": "date", "provider": "org", "amount": "keep", "due": "date", "claim": "ref",
+                  "file": "ref"},
+    "familyEntries": {**_WHO, "key": "ref", "own": "keep", "hidden": "keep", "relation": "term", "name": "person",
+                      "conditions": {"name": "term", "onset": "term"}, "deceased": "keep", "deathAge": "term",
+                      "note": "note"},
+    "insurance": {**_WHO, "name": "org", "member": "id", "group": "id", "phones": {"label": "term", "number": "phone"},
+                  "kind": "keep", "order": "keep", "holder": "person", "relation": "keep", "start": "date",
+                  "end": "date", "rxbin": "id", "rxpcn": "id", "rxgroup": "id", "payer": "id", "website": "note",
+                  "years": "date", "payers": "org", "card": "keep", "appeals": "keep", "front": "path", "back": "path"},
+    "followups": {**_WHO, "text": "note", "about": {"title": "term", "t": "date", "id": "keep"}, "done": "keep",
+                  "done_at": "date", "due": "date", "said": "keep", "from": "date",
+                  "show_for": {"id": "keep", "name": "account"}},
+    "requests": {**_WHO, "to": "either", "rule": "keep", "how": "keep", "format": "keep", "sent": "date",
+                 "status": "keep", "extended": "keep", "name": "person", "kinds": "note", "note": "note",
+                 "received": "date", "days": "keep", "ext_days": "keep", "from": "date", "until": "date",
+                 "due": "date", "due_first": "date", "due_ext": "date", "rule_words": "keep",
+                 "show_for": {"id": "keep", "name": "account"}},
+    "appeals": {**_WHO, "of": "keep", "claim": "ref", "bill": "keep", "rule": "keep", "level": "keep",
+                "status": "keep", "care": "keep", "days": "keep", "outcome": "keep", "denied": "date", "filed": "date",
+                "decided": "date", "prev": "keep", "amount": "keep", "ref": "id", "note": "note"},
+    "prep": {**_WHO, "appt": {"ident": "ref", "t": "date", "title": "term", "who": "either", "where": "org"},
+             "visit": {"t": "date", "title": "term"}, "done": "keep", "done_at": "date",
+             "items": {**_WHO, "kind": "keep", "text": "note", "answer": "note", "state": "keep", "followup": "keep",
+                       "carried_from": "keep",
+                       "ref": {"id": "keep", "name": "term", "unit": "keep", "d": "date"}}},
+    "docCatalog": {"key": "ref", "kind": "keep", "keyKind": "keep", "from": "either", "tags": "label", "note": "note",
+                   "kept": "note", "filed": "keep",
+                   "suggest": {"date": "date", "title": "note", "from": "either"},
+                   "ruled": {"kind": ("keep", "keep"), "from": ("keep", "either"), "tags": ("each", ("label", "keep"))}},
+    "docTags": {"name": "label", "colour": "keep"},
+    "docLinks": {"doc": "ref", "rec": {"type": "keep", "key": "ref", "id": "keep"}, "state": "keep", "gone": "keep"},
+    "docRules": {"match": "keep", "field": "keep", "words": "label", "tags": "label", "kind": "keep",
+                 "from": "either", "on": "keep"},
+    "corrections": {k: "general" for k in ("edits", "same", "marks", "labmaps", "refiled", "look", "columns", "units")},
+}
+# settings.json (profile settings, nested by their dotted name): each setting's rule. A setting not named has none.
+SETTINGS_RULES = {
+    "overview.keyLabs": "term", "trends.defaultLabs": "term", "overview.homeTiles": "keep", "summary.ticked": "keep",
+    "tabs": "keep", "ranges.overrides": "general", "labNicknames": ("map", "label"), "sources": ("map", "label"),
+    "visitWorkouts": {"match": "pattern", "regex": "keep", "name": "label", "minutes": "keep"},
+    "milestones": {"date": "date", "label": "label", "primary": "keep"},
+    "trends.views": {"name": "label", "labs": "term", "default": "keep"},
+    "person.birthDate": "general", "person.sex": "keep", "person.heights": "general", "person.maxHr": "keep",
+    "person.dueDate": "general", "person.bloodType": "keep", "person.contacts": "general", "emergency.card": "general",
+    "person.targets": "general", "costs.taxStart": "keep", "costs.paymentChoices": ("map", ("map", "label")),
+    "journal.groups": {"name": "label", "symptoms": "term"}, "meds.refillLead": "keep",
+    "keyDocs": ("map", {"kind": "keep", "kept": "note"}),
+    "ranges.birthDate": "general", "ranges.sex": "keep",   # the names an older settings.json gives person.*
+}
+# What the export writes as files (server/export.py ALLOWED): each by the rule that applies to it
+FILE_RULES = {
+    "data.json": "records and the profile's own parts: OWN's rules for the parts, the general rules for the records",
+    "settings.json": "SETTINGS_RULES",
+    "README.txt": "text removed (it names the profile and who exported it)",
+    "activity.json": "left out",
+    "prep/only-me.json": "left out: one person's own questions and notes",
+    "watch/daily.json": "the general rules (a watch's summary)",
+    "watch/ecg/*.json": "the general rules (an ECG's samples)",
+    "cycle/cycle.json": "the general rules (cycle records)",
+    "documents/*": "replaced with placeholders (HTML records: the general rules for text)",
+    "uploads/*": "each file by its own kind, as any export",
+    "journal/photos/*": "replaced with placeholders",
+    "insurance/*": "replaced with placeholders",
+}
+ONLY_ME = re.compile(r"(?:^|/)prep/only-me\.json$")   # one person's own Only me visit prep, which no copy carries
+
 # ------------------------------------------------------------------ CSV headers
 
 CSV_BIRTH = re.compile(r"(?i)(?<![a-z])dob|dob(?![a-z])|birth|geburt")
@@ -346,7 +453,7 @@ OTHER_DOC_EXT = {".tif", ".tiff", ".heic", ".heif", ".bmp", ".webp", ".doc", ".d
                  ".svg", ".eml", ".msg"}
 LOCATION_EXT = {".gpx", ".kml", ".kmz", ".geojson"}
 ARCHIVE_EXT = {".tar", ".gz", ".tgz", ".7z", ".rar", ".bz2", ".xz", ".zst"}
-RECORDS = {"xml", "json", "ndjson", "csv", "text"}   # kinds that hold records the tool can clean
+RECORDS = {"xml", "json", "ndjson", "csv", "text", "ofx", "qif"}   # kinds that hold records the tool can clean
 
 
 def _pdf(text=PLACEHOLDER_TEXT):
@@ -514,7 +621,7 @@ def walk(root, budget, report):
 # ------------------------------------------------------------------ the report
 
 KIND_ORDER = ["people's names", "organisation names", "identifiers", "phone numbers", "email addresses", "addresses",
-              "dates", "birth dates", "notes replaced", "documents replaced", "values jittered", "file names"]
+              "dates", "birth dates", "notes replaced", "tag and rule words", "documents replaced", "values jittered", "file names"]
 
 
 # What no run can promise to have found, printed after every report (the guide's "What it doesn't catch")
@@ -542,6 +649,7 @@ class Report:
         self.unread_dates = collections.Counter()   # rel -> dates it couldn't read
         self.uncleaned = collections.Counter()      # rel -> values it couldn't clean, written as null
         self.unchecked = []        # (rel, what): kept, but the tool couldn't look at all of it
+        self.no_rule = collections.Counter()   # (rel, field): a field of Sanguity's own parts no rule covers, its words removed
         self.notes = []            # other things to say
         self.files = 0
         self.offset_days = 0
@@ -553,6 +661,7 @@ class Report:
         return {"changed": dict(self.changed), "left_out": list(self.left_out), "unknown_format": list(self.unknown),
                 "kept_text": list(self.kept_text), "kept_cells": list(self.kept_cells), "unreadable_dates": dict(self.unread_dates),
                 "uncleaned": dict(self.uncleaned),
+                "no_rule": [f"{r}: {w}" for (r, w) in sorted(self.no_rule)],
                 "unchecked": list(self.unchecked),
                 "notes": list(self.notes), "files": self.files, "offset_days": self.offset_days}
 
@@ -604,6 +713,11 @@ class Report:
                              "comments and inline pictures were dropped, but their tags and attributes were only "
                              "cleaned by the general rules, like free text: " + ", ".join(
                                  f"{r} ({c})" for r, c in n.most_common(8)))
+        if self.no_rule:
+            check.append(f"{len(self.no_rule)} field(s) of Sanguity's own parts have no rule in this tool (they are "
+                         "new, or from a newer version), so their words were removed, not kept. Tell the tool's "
+                         "maintainers, and look at the copy: " + ", ".join(f"{r}: {w}" for r, w in sorted(self.no_rule)[:12])
+                         + (" ..." if len(self.no_rule) > 12 else ""))
         if self.unread_dates:
             check.append("Dates it couldn't read were left as they are: " +
                          ", ".join(f"{r} ({n})" for r, n in self.unread_dates.most_common(8)))
@@ -660,6 +774,8 @@ class Anonymiser:
         self.fakes = {}            # normalised word -> made-up word
         self.fakes_used = set()
         self.ids, self.used_ids = {}, set()
+        self.known_ids = frozenset()   # the identifiers pass 1 found (finish_collecting)
+        self.payee_numbers = {}    # a statement payee's number -> made-up one, kept out of ids (ofx_payee)
         self.phones, self.emails, self.ips = {}, {}, {}
         self.phrases = {}          # casefolded address line or city -> made-up one
         self.births = set()        # (y, m, d) of birth dates
@@ -685,6 +801,7 @@ class Anonymiser:
         self.collecting = False
         self.dayfirst = self.dayfirst_votes[0] > self.dayfirst_votes[1]
         self.births.update((y, b, a) if self.dayfirst else (y, a, b) for y, a, b in self.births_open)
+        self.known_ids = frozenset(self.ids)
         self.originals = set(self.person_tokens) | self.org_tokens | self.place_tokens
         self.text_rx = self._compile(known=True)
         self.cache = {}
@@ -783,23 +900,28 @@ class Anonymiser:
             self.count("people's names")
         return "".join(out)
 
-    def org(self, s, count=True):
+    def org(self, s, count=True, every=False):
+        """An organisation's name with its own words replaced and words such as "Clinic" kept. every: a bank statement's
+        payee, with every word of its own replaced, lowercase, short ("WU", "J") or in any script ("Åsa" whole, not "Å"
+        and "sa"); a title ("Dr") is kept."""
         if not isinstance(s, str) or not s.strip():
             return s
         if self.keep_orgs:
             return self.text(s, flag=False)
-        words = [m for m in re.finditer(r"[A-Za-z][A-Za-z'’]*", s)
-                 if _norm(m.group()) not in ORG_WORDS and _norm(m.group()) not in STOP and len(m.group()) > 2
-                 and not m.group().islower()]
+        own = (lambda w: _norm(w) not in PREFIXES) if every else (lambda w: len(w) > 2 and not w.islower())
+        words = [m for m in re.finditer(r"[^\W\d_][^\W\d_'’]*" if every else r"[A-Za-z][A-Za-z'’]*", s)
+                 if _norm(m.group()) not in ORG_WORDS and _norm(m.group()) not in STOP and own(m.group())]
         if self.collecting:
             for m in words:
-                self.org_tokens.add(_norm(m.group()))
+                if len(m.group()) > 2:   # a shorter one is replaced where it is, not looked for in every text
+                    self.org_tokens.add(_norm(m.group()))
             self.text(s, flag=False)   # a person's name inside ("Dr. Lin's practice")
             return s
         out, at = [], 0
         for m in words:
             out.append(s[at:m.start()])
-            out.append(_case_like(m.group(), self._fake_word(_norm(m.group()), "place")))
+            w = m.group()
+            out.append(self._letter(w) if len(w) == 1 else _case_like(w, self._fake_word(_norm(w), "place")))
             at = m.end()
         out.append(s[at:])
         if words and count:
@@ -811,8 +933,7 @@ class Anonymiser:
         words = WORD.findall(s or "")
         if not words:
             return False
-        if any(_norm(w) in ORG_WORDS - {"the", "of", "and", "at", "for", "main", "north", "south", "east", "west"}
-               for w in words):
+        if any(_norm(w) in ORG_WORDS - ORG_GLUE for w in words):
             return True
         return bool(re.search(r"\d|#|&|@", s)) or len(words) > 4
 
@@ -871,7 +992,8 @@ class Anonymiser:
     # -------------------------------------------------------------- identifiers, phones, emails, addresses
     def ident(self, s, kind="id"):
         """A made-up identifier of the same shape, the same for the same original everywhere in the run. Codes too
-        short to identify anyone (under four letters and digits) are kept, so keys like "e1" still match up."""
+        short to identify anyone (under four letters and digits) are kept, so keys like "e1" still match up. kind
+        "account": a bank's number, whose digits stay digits (never read as hex) and whose mask ("XXXX0921") is kept."""
         if isinstance(s, (int, float)) and not isinstance(s, bool):
             if isinstance(s, float) and not s.is_integer():
                 return s
@@ -889,7 +1011,8 @@ class Anonymiser:
         if fake is None:
             r = self.rng("id", core)
             for attempt in range(100):
-                fake = self._npi(r) if kind == "npi" and re.fullmatch(r"\d{10}", core) else self._shape(core, r, attempt)
+                fake = self._npi(r) if kind == "npi" and re.fullmatch(r"\d{10}", core) else \
+                    self._shape(core, r, attempt, account=kind == "account")
                 if fake != core and fake not in self.used_ids and fake not in self.ids:
                     break
             self.ids[core] = fake
@@ -898,8 +1021,8 @@ class Anonymiser:
         return s.replace(core, fake)
 
     @staticmethod
-    def _shape(s, r, attempt):
-        if any(c.isdigit() for c in s) and (re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", s, re.I)
+    def _shape(s, r, attempt, account=False):
+        if not account and any(c.isdigit() for c in s) and (re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", s, re.I)
                                              or re.fullmatch(r"[0-9a-f]{8,}", s) and sum(c.isalpha() for c in s) >= 2
                                              or re.fullmatch(r"[0-9A-Fa-f]{16}|[0-9A-Fa-f]{24}|[0-9A-Fa-f]{32,}", s)):
             upper = s == s.upper() and any(c.isalpha() for c in s)
@@ -914,7 +1037,9 @@ class Anonymiser:
                     d[0] = r.choice("123456789")
                 out.append("".join(d))
             elif run.isalpha():
-                if i == 0 and len(run) <= 4 and len(runs) > 1 and (run.isupper() or run.islower()) and attempt < 50:
+                if account and run.upper() == "X" * len(run):
+                    out.append(run)   # a card's mask
+                elif i == 0 and len(run) <= 4 and len(runs) > 1 and (run.isupper() or run.islower()) and attempt < 50:
                     out.append(run)   # a prefix such as "MRN", "PX" or "BC" says what kind of number it is
                 else:
                     out.append("".join(r.choice("ABCDEFGHJKLMNPQRSTUVWXYZ") if c.isupper()
@@ -1579,12 +1704,170 @@ class Anonymiser:
             self.text(s)   # names in a note still count as names to find elsewhere
             return s
         self.count("notes replaced")
-        lead, trail = re.match(r"\s*", s).group(), re.search(r"\s*$", s).group()
+        lead, trail = s[:len(s) - len(s.lstrip())], s[len(s.rstrip()):]   # "\s*$" searched backtracks on spaces
         one = re.fullmatch(r"<([A-Za-z][\w.-]*)(\s[^<>]*)?>.*</\1\s*>", s.strip(), re.S) if markup else None
         if one:
             ns = f' xmlns="{XHTML}"' if re.search(rf"\sxmlns\s*=\s*[\"']{re.escape(XHTML)}[\"']", one.group(2) or "") else ""
             return f"{lead}<{one.group(1)}{ns}>{REMOVED}</{one.group(1)}>{trail}"
         return lead + REMOVED + trail
+
+    # ============================================================== Sanguity's own parts (OWN, SETTINGS_RULES)
+    def label(self, s, pattern=False):
+        """Words someone chose (a tag, a group, a rule's words): each word replaced by a made-up one, the same word
+        the same way wherever it is, whatever its case; digits by other digits; punctuation and spacing as they were
+        (a trailing 's stays: "Ana's" is Ana plus 's). In a pattern, its escapes (\\b, \\d, \\u00e9), flags
+        ((?i) and (?i:...)), counts ({1,2}) and sets ([0-9]) are left as they are."""
+        if not isinstance(s, str) or not s.strip() or self.collecting:
+            return s
+
+        def word(m):
+            w, tail = m.group(1), m.group(2) or ""
+            fake = self._letter(w) if len(w) == 1 else _case_like(w, self._fake_word(_norm(w), "place"))
+            return fake + tail
+
+        def digits(m):
+            r = self.rng("label-digits", m.group())
+            d = [r.choice("0123456789") for _ in m.group()]
+            if m.group()[0] != "0" and d[0] == "0":
+                d[0] = r.choice("123456789")
+            return "".join(d)
+        self.count("tag and rule words")
+        syntax = r"\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)|\(\?(?:P?<\w+>|[a-zA-Z]+[:)]|[a-zA-Z]*-[a-zA-Z]+:)|\{\d{0,3}(?:,\d{0,3})?\}|" if pattern else ""
+        sets, words = r"\[\^?\]?(?:\\.|[^\]\\])*\]|" if pattern else "", r"([^\W\d_]+)((?:['\u2019](?:s|t|re|ll|ve|d|m)(?![^\W\d_]))?)|\d+"
+
+        def said(m):
+            g = m.group()
+            if g[0] == "[" and re.search(r"[^\W_]{2}", re.sub(r"\\.|[^\W_]-[^\W_]", " ", g)):   # (words in brackets: no set)
+                return re.sub(syntax + words, said, g)
+            return g if m.lastindex is None and not g.isdigit() else digits(m) if g.isdigit() else word(m)
+        return re.sub(syntax + sets + words, said, s)
+
+    def _no_rule(self, path):
+        self.report.no_rule[(self.rel, re.sub(r"\[\d+\]", "[]", self._where(path)))] += 1
+
+    def _unruled(self, x, path, top=True):
+        """A field that has no rule: its words removed, its numbers kept, and the report names it."""
+        if top and not self.collecting:
+            self._no_rule(path)
+        if isinstance(x, dict):
+            return {self.label(k): self._unruled(v, path + (k,), False) for k, v in x.items()}
+        if isinstance(x, list):
+            return [self._unruled(v, path + (i,), False) for i, v in enumerate(x)]
+        if isinstance(x, str) and x.strip():
+            return x if self.collecting else REMOVED
+        return x
+
+    def _odd(self, x, path):
+        """x where its rule expected another shape: numbers and switches stay, anything with words is unruled."""
+        return x if x is None or isinstance(x, (bool, int, float)) else self._unruled(x, path)
+
+    def _own_leaf(self, rule, x, path):
+        if x is None or isinstance(x, bool):
+            return x
+        if isinstance(x, list):
+            return [self._own_leaf(rule, v, path + (i,)) for i, v in enumerate(x)]
+        if isinstance(x, dict):
+            return self._unruled(x, path)
+        if not isinstance(x, str):
+            if rule == "date":
+                return self._value("at", x, {}, path, None)
+            return self.ident(x) if rule == "id" else x
+        if not x.strip() or rule == "keep":
+            return x
+        where = self._where(path)
+        if rule == "date":
+            dv = self.date_value(x, compact=True)
+            if dv is None:
+                dv = self.epoch(x, keyed=True)
+            return dv if dv is not None else (x if self.collecting else REMOVED)
+        if rule == "account":
+            return self.username(x)
+        if rule == "person":
+            return self.person(x, field=True)
+        if rule == "org":
+            return self.org(x, every=True)
+        if rule == "either":
+            return self.org(x, every=True) if self.looks_like_org(x) else self.person(x, field=True)
+        if rule == "note":
+            return self.note(x, where)
+        if rule == "term":
+            return self.text(x, where)
+        if rule == "label":
+            return self.label(x)
+        if rule == "pattern":
+            return self.label(x, pattern=True)
+        if rule == "ref":
+            return self.text(x, flag=False)
+        if rule == "id":
+            return self.ident(x)
+        if rule == "phone":
+            return self.phone(x)
+        if rule == "path":
+            return self.path(x)
+        raise ValueError(f"no rule called {rule!r}")
+
+    def _own(self, spec, x, path):
+        """x cleaned by spec: a rule, an object of rules by field (a list of such objects too), a tuple of rules by
+        place, ("each", spec) for a list or ("map", spec) for an object of any keys."""
+        if isinstance(spec, str):
+            if spec == "general":
+                return self._field(next((p for p in reversed(path) if isinstance(p, str)), ""), x, {}, path, None)
+            return self._own_leaf(spec, x, path)
+        if isinstance(spec, tuple) and spec[0] == "map":
+            if not isinstance(x, dict):
+                return self._odd(x, path)
+            return {self.text(k, flag=False): self._own(spec[1], v, path + (k,)) for k, v in x.items()}
+        if isinstance(spec, tuple) and spec[0] == "each":
+            if not isinstance(x, list):
+                return self._odd(x, path)
+            return [self._own(spec[1], v, path + (i,)) for i, v in enumerate(x)]
+        if isinstance(spec, tuple):
+            if not isinstance(x, list):
+                return self._odd(x, path)
+            return [self._own(spec[i], v, path + (i,)) if i < len(spec) else self._unruled(v, path + (i,))
+                    for i, v in enumerate(x)]
+        if isinstance(x, list):
+            return [self._own(spec, v, path + (i,)) for i, v in enumerate(x)]
+        if not isinstance(x, dict):
+            return self._odd(x, path)
+        out = {}
+        for k, v in x.items():
+            try:
+                rule = "label" if spec.get(k) == "pattern" and x.get("regex") is False else spec.get(k)   # (plain text: every word)
+                out[self._key(k)] = self._own(rule, v, path + (k,)) if k in spec else self._unruled(v, path + (k,))
+            except RecursionError:
+                raise
+            except Exception:   # one odd value never stops the run: it is left out (null) and the report names its file
+                if self.collecting:
+                    out[k] = v
+                else:
+                    self.report.uncleaned[self.rel] += 1
+                    out[k] = None
+        return out
+
+    def own_doc(self, data):
+        """data.json of a Sanguity export: each part Sanguity writes by OWN's rules, the records by the general ones."""
+        out = {}
+        for k, v in data.items():
+            out[self._key(k)] = (self._own(OWN[k], v, (k,)) if k in OWN else self._field(k, v, data, (k,), None))
+        return out
+
+    def settings_doc(self, data):
+        """settings.json of a Sanguity export: each setting by SETTINGS_RULES, the file's own _format kept."""
+        def go(d, prefix, path):
+            out = {}
+            for k, v in d.items():
+                name = prefix + k
+                if name in SETTINGS_RULES:
+                    out[k] = self._own(SETTINGS_RULES[name], v, path + (k,))
+                elif isinstance(v, dict) and any(r.startswith(name + ".") for r in SETTINGS_RULES):
+                    out[k] = go(v, name + ".", path + (k,))
+                elif not prefix and k == "_format":
+                    out[k] = v
+                else:
+                    out[k] = self._unruled(v, path + (k,))
+            return out
+        return go(data, "", ())
 
     def path(self, rel):
         """A path in the export with the names, numbers and dates in it changed the same way as in the records."""
@@ -1886,6 +2169,8 @@ class Anonymiser:
             return self.username(x)
         if kn in IP_KEYS:
             return self.ip(x)
+        if kn == "ref" and self._near(path) == "appeals":   # (#1673) the plan's reference for an appeal of a claim
+            return self.ident(x)
         if kn in ID_IF_DIGIT and any(c.isdigit() for c in x):
             return self.ident(x)
         if kn == "npi" or self._id_key(k):
@@ -1986,7 +2271,8 @@ APPLE_DATES = {"startDate", "endDate", "creationDate", "dateComponents", "date"}
 APPLE_RECORD = {"Record", "Workout", "Correlation", "ActivitySummary", "WorkoutEvent", "WorkoutStatistics", "MetadataEntry",
                 "InstantaneousBeatsPerMinute", "HeartRateVariabilityMetadataList", "WorkoutRoute", "FileReference",
                 "ClinicalRecord", "Audiogram", "SensitivityPoint", "VisionPrescription", "Me", "ExportDate"}
-KNOWN_XML = {"ClinicalDocument", "HealthData", "SubmitObjectsRequest"}   # C-CDA, Apple Health, an XDM package's list
+# C-CDA, Apple Health, an XDM package's list, an OFX 2 bank or card statement (#1164)
+KNOWN_XML = {"ClinicalDocument", "HealthData", "SubmitObjectsRequest", "OFX"}
 DOCTYPE = re.compile(r"<!DOCTYPE\s+[A-Za-z_][\w.:-]*(?:\s+(?:SYSTEM|PUBLIC)\s+(?:\"[^\"]*\"|'[^']*')(?:\s+(?:\"[^\"]*\"|'[^']*'))?)?"
                      r"\s*(?:\[(?P<subset>.*?)\]\s*)?>", re.S)
 
@@ -2214,7 +2500,9 @@ class XmlFile:
             heads[cell["col"]] = heads.get(cell["col"], "") + " " + core
         head = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None and cell["l"] == "td" else None
         head_all = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None else None
-        if l in ("given", "family", "prefix", "suffix") and self._parent(1) == "name":
+        if self.root == "OFX":   # (#1164) a bank or card statement: each leaf by its tag, as in OFX 1
+            new = ofx_leaf(an, l, core, self.where())
+        elif l in ("given", "family", "prefix", "suffix") and self._parent(1) == "name":
             new = core if l in ("prefix", "suffix") else an.person(core, role=l)
         elif l == "name":
             kind = self._name_kind()
@@ -2493,6 +2781,399 @@ def text_file(an, dst, text, enc, bom):
         write_text(dst, new, enc, bom)
 
 
+# ------------------------------------------------------------------ OFX and QFX bank and card statements (#1164)
+# OFX 1 is SGML (a header of NAME:VALUE lines, then leaves never closed: <TRNAMT>-40.00) and is cleaned here; OFX 2 is
+# XML, read by XmlFile, whose leaves go through ofx_leaf too. Each leaf is cleaned by its tag's name.
+
+OFX_EXT = {".ofx", ".qfx", ".qbo"}
+OFX_PAYEES = {"NAME", "PAYEE", "EXTDNAME"}   # a business or a person
+# What says a payee is a business: a care or business word that is no one's name, not a word a bank's line uses for how
+# the money moved ("POS DEBIT JANE DOE", "BANK TRANSFER TO KIM PARK", "MONEY ORDER"), nor a digit, "#", "&" or the
+# number of words, which a check, transfer or Zelle line has whoever is paid (#1164 review I1). Not a word that is also
+# a given name or a surname ("RITA CROSS", "AMY WING", "JO SENIOR", "THE NGUYEN FAMILY", "MARY ST JOHN", "FLOOR
+# JANSEN", "ANA PLAZA") or a person's initials ("PC", "CT"), which would keep that person whole with
+# --keep-organisations (review round 2); "FAMILY DENTAL" and "FAMILY PRACTICE" still have a care word.
+OFX_BUSINESS = ORG_WORDS - ORG_GLUE - {"pos", "bank", "branch", "order", "express"} - {
+    "ward", "wing", "cross", "blue", "senior", "st", "saint", "mount", "tower", "city", "new", "old", "first", "life",
+    "choice", "family", "home", "floor", "plaza", "pc", "ct"}
+# The words a bank's line starts with to say how the money moved, kept only there: in the payee's leading run of these
+# words, digits, "TO" and "*" ("POS DEBIT", "ONLINE TRANSFER TO", "CHECK 1042 TO"). After it each is a word of the
+# payee's name like any other ("ZELLE TO MICHELLE BRANCH", "EDDIE MONEY", "JOHN BANK"), replaced and sought in every
+# text (review round 2). A service's name, Zelle or Venmo, is replaced as the payee's other words are.
+OFX_LINE = {"pos", "debit", "credit", "check", "cheque", "transfer", "xfer", "online", "payment", "pmt", "bank",
+            "branch", "ach", "atm", "withdrawal", "deposit", "purchase", "recurring", "mobile", "web", "conf", "ref",
+            "money", "order", "express"}
+OFX_RUN = OFX_LINE | {"to"}
+OFX_WORD = re.compile(r"[^\W\d_][^\W\d_'’]*")
+# Where a business's line names the person paid: "ZELLE TO", "PAYMENT TO", "VENMO *" (and "SQ *": a person, to be safe)
+OFX_TO = re.compile(r"\*|(?<![^\W\d_])(?i:to)(?![^\W\d_])")
+OFX_DIGITS = re.compile(r"\d{4,}")   # in any script
+OFX_MASKS = ((0xE000, 0xF900), (0xF0000, 0xFFFFE))   # private-use characters, no rule's word, digit or separator
+OFX_NOTES = {"MEMO", "MESSAGE", "DESC", "MKTGINFO"}
+OFX_IDS = {"ACCTID", "BANKID", "BRANCHID", "FITID", "CORRECTFITID", "SRVRTID", "CHECKNUM", "REFNUM", "PAYEEID",
+           "PAYEELSTID", "FID", "TRNUID", "USERID", "ACCTKEY", "CLTCOOKIE", "SESSCOOKIE", "INTU.BID", "INTU.USERID"}
+OFX_ADDRESS = {"ADDR1": "street", "ADDR2": "street", "ADDR3": "street", "CITY": "city", "POSTALCODE": "postal",
+               "PHONE": "phone"}
+OFX_KEEP = {"TRNTYPE", "CURDEF", "CURSYM", "CURRATE", "ACCTTYPE", "SIC", "CODE", "SEVERITY", "LANGUAGE", "STATE",
+            "COUNTRY"}   # and every amount (a tag ending AMT)
+OFX_TAG = re.compile(r"/?[A-Za-z][A-Za-z0-9._]{0,31}")   # as the importer's: any other "<...>" is no tag
+OFX_HEADER = re.compile(r"(\s*)([A-Z]+)(:)([^\s<]*)(\s*)")
+OFX_ENTITY = re.compile(r"&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|amp|lt|gt|quot|apos);")
+OFX_DT = re.compile(r"([0-9]{8}(?:[0-9]{2}){0,3}(?:\.[0-9]+)?)(.*)", re.S)
+_OFX_NAMED = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
+
+
+def _ofx_entity(m):
+    name = m[1]
+    if name in _OFX_NAMED:
+        return _OFX_NAMED[name]
+    n = int(name[2:], 16) if name[1] in "xX" else int(name[1:])
+    return chr(n) if 0 < n <= 0x10FFFF and not 0xD800 <= n <= 0xDFFF else ""
+
+
+def _ofx_person(an, s):
+    return an.text(an.person(s, field=True), flag=False, names=False) if s.strip() else s
+
+
+def _ofx_people(an, s):
+    """Each word of s that names a person elsewhere in the export (pass 1 found it) replaced as it is there: "MARY
+    SMITH DENTAL", "MARY'S DENTAL" kept with --keep-organisations, but not Mary Smith (review round 3)."""
+    def one(m):
+        w, tail = m.group(), ""
+        if (p := POSSESSIVE.fullmatch(w)) and _norm(p[1]) in an.person_tokens:
+            w, tail = p[1], p[2]
+        k = _norm(w)
+        return _case_like(w, an._fake_word(k, an.person_tokens[k])) + tail if k in an.person_tokens else m.group()
+    return OFX_WORD.sub(one, s)
+
+
+def _ofx_words(an, s):
+    """A payee's words cleaned (ofx_payee), its long numbers already masked."""
+    at = next((m.start() for m in OFX_WORD.finditer(s) if _norm(m.group()) not in OFX_RUN), len(s))
+    head, rest = s[:at], s[at:]
+    if not any(_norm(w) in OFX_BUSINESS for w in OFX_WORD.findall(rest)):
+        return head + _ofx_person(an, rest)
+    to = OFX_TO.search(s)
+    cut = len(s) if to is None else max(to.start(), at)
+    own = s[at:cut]
+    if an.keep_orgs and not an.collecting:
+        own = _ofx_people(an, own)
+    return head + an.org(own, every=True) + _ofx_person(an, s[cut:])
+
+
+def _ofx_number(an, d):
+    """A payee's number made up: as the identifier it is, if pass 1 found it as one (a check's CHECKNUM), or else in the
+    payee only, kept out of the identifiers so that the same number elsewhere (an amount, a year) is kept, in a file
+    read before the statement or after it (review round 4)."""
+    if d in an.known_ids:
+        return an.ident(d, kind="account")
+    fake = an.payee_numbers.get(d)
+    if fake is None:
+        r = an.rng("payee number", d)
+        for attempt in range(100):
+            fake = an._shape(d, r, attempt, account=True)
+            if fake != d and fake not in an.used_ids and fake not in an.ids:
+                break
+        an.payee_numbers[d] = fake
+        an.used_ids.add(fake)
+    an.count("identifiers")
+    return fake
+
+
+def ofx_payee(an, s):
+    """A payee (NAME, PAYEE, EXTDNAME), its name cleaned as a person's (every word, however short, in any script, with
+    --keep-organisations too), unless it has a care or business word (OFX_BUSINESS) after its leading run, when it is
+    cleaned as a business's: its own words replaced, however short, and with --keep-organisations it's kept but for
+    a word that names a person elsewhere in the export, and its words after "TO" or "*" still cleaned as a person's
+    ("PAYMENT TO IRIS CLINIC"). Its leading run of words that say how the money moved ("CHECK 1042 TO") is kept. Every
+    run of four digits or more in it is replaced as an identifier, there and only there (a store number, a ZIP code;
+    the importer reads none of them), but one that is an identifier elsewhere too as that is: a check number as its
+    CHECKNUM. A shorter one is kept ("#42"). Its numbers stand masked while its words are cleaned, so that no rule for
+    free text reads them, and are kept out of the identifiers sought in every file (_ofx_number; review rounds 3, 4)."""
+    numbers = OFX_DIGITS.findall(s)
+    if not numbers:
+        return _ofx_words(an, s)
+    if an.collecting:
+        an.used_ids.update(numbers)   # so that no made-up number is one of them
+    have = set(s)
+    mask = next((chr(c) for a, b in OFX_MASKS for c in range(a, b) if chr(c) not in have), None)
+    if mask is not None:
+        out = _ofx_words(an, OFX_DIGITS.sub(mask, s))
+        if an.collecting:
+            return s
+        parts = out.split(mask)
+        if len(parts) == len(numbers) + 1:
+            return parts[0] + "".join(_ofx_number(an, d) + part for d, part in zip(numbers, parts[1:]))
+    # a payee with every private-use character in it, or one whose mask a rule took: its numbers made up first
+    return _ofx_words(an, s if an.collecting else OFX_DIGITS.sub(lambda d: _ofx_number(an, d.group()), s))
+
+
+def ofx_leaf(an, tag, s, where=None):
+    """One OFX leaf's text cleaned by its tag: a payee's name as ofx_payee says; the bank's own name (ORG) as an
+    organisation's; a memo or message as a note; account, bank, transaction, check and user numbers as
+    identifiers (the same original, the same made-up one, so a transaction listed twice still is); a payee's address
+    and phone; each date (DT...: 20260302, 20260302120000.000[-5:EST]) moved by the run's weeks, its time and zone
+    kept; types, codes, currencies and amounts kept; anything else as free text."""
+    tag = tag.upper()
+    if tag in OFX_PAYEES:
+        return ofx_payee(an, s)
+    if tag == "ORG":
+        return an.org(s)
+    if tag in OFX_NOTES:
+        return an.note(s, where)
+    if tag in OFX_IDS:
+        return an.ident(s, kind="account")
+    if tag in OFX_ADDRESS:
+        return getattr(an, OFX_ADDRESS[tag])(s)
+    if tag.startswith("DT"):
+        m = OFX_DT.fullmatch(s.strip())
+        if m and HL7_TS.match(m[1]):
+            return s.replace(m[0], an.hl7(m[1]) + an.text(m[2], flag=False), 1)
+    elif tag in OFX_KEEP or tag.endswith("AMT"):
+        return s
+    return an.date_value(s) or an.text(s, where)
+
+
+def _ofx_text(an, tag, run):
+    """The text after a tag, up to the next "<": a leaf's (tag), unescaped, cleaned and escaped again, or written as it
+    was when nothing in it changed; after an end tag or a declaration, which nothing reads, cleaned as a note."""
+    if not run.strip():
+        return run
+    end = len(run.rstrip())   # (not a pattern: one backtracks over a long run of spaces inside the text)
+    lead, core, trail = run[:len(run) - len(run.lstrip())], run[len(run) - len(run.lstrip()):end], run[end:]
+    if tag is None:
+        return lead + an.note(core) + trail
+    plain = OFX_ENTITY.sub(_ofx_entity, core) if "&" in core else core
+    new = ofx_leaf(an, tag, plain, tag)
+    if new == plain:
+        return run
+    return lead + new.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + trail
+
+
+def _ofx_uncommented(text):
+    """text with its comments left out, in one pass; from a "<!--" never closed on, it is kept (the importer reads on)."""
+    out, at = [], 0
+    while (a := text.find("<!--", at)) >= 0 and (b := text.find("-->", a + 4)) >= 0:
+        out.append(text[at:a])
+        at = b + 3
+    out.append(text[at:])
+    return "".join(out)
+
+
+def ofx_file(an, dst, text, enc, bom):
+    """An OFX 1 (SGML) statement, read as the importer reads it: from each "<" the next ">" ends a tag, and a leaf's
+    text runs to the next "<". The header's lines are kept (a file id cleaned as an identifier) and any other line
+    above the first tag cleaned as a note; comments are left out; a "<...>" that is no tag is cleaned as free text."""
+    text = _ofx_uncommented(text)
+    out, n, i = [], len(text), text.find("<")
+    for line in (text if i < 0 else text[:i]).splitlines(keepends=True):
+        m = OFX_HEADER.fullmatch(line)
+        if m is None:
+            out.append(_ofx_text(an, None, line))
+        elif m[2].endswith("UID") and m[4].upper() != "NONE":
+            out.append(m[1] + m[2] + m[3] + an.ident(m[4]) + m[5])
+        else:
+            out.append(line)
+    while i >= 0:
+        j = text.find(">", i + 1)
+        if j < 0:
+            out.append(_ofx_text(an, None, text[i:]))
+            break
+        k = text.find("<", j + 1)
+        body, run = text[i + 1:j], text[j + 1:n if k < 0 else k]
+        if OFX_TAG.fullmatch(body):
+            out.append(text[i:j + 1])
+            out.append(_ofx_text(an, None if body.startswith("/") else body, run))
+        else:
+            out.append("<" + an.text(body, flag=False) + ">")
+            out.append(_ofx_text(an, None, run))
+        i = k
+    if not an.collecting:
+        write_text(dst, "".join(out), enc, bom)
+
+
+# ------------------------------------------------------------------ QIF files (#1164)
+# Quicken Interchange Format: lines of a field's letter and its value, records ended by "^", sections started by
+# header lines ("!Type:Bank", "!Account"). Each line is cleaned by its letter and its section, as the importer reads it
+# (server/importers/payments_qif.py); headers, record ends and blank lines are kept as written.
+
+# words of an account's name that say what kind it is, kept; its other words are replaced and its numbers made up
+QIF_KINDS = {"checking", "chequing", "savings", "saving", "card", "credit", "debit", "cash", "hsa", "fsa", "hra", "visa",
+             "mastercard", "amex", "discover", "joint", "personal", "account", "wallet", "money", "market",
+             "brokerage", "loan", "mortgage", "line", "current", "giro", "cd"}
+QIF_TRANSACTIONS = {"bank", "cash", "ccard", "otha", "othl", "invst", "memorized"}   # the rest are lists
+QIF_DATE = re.compile(r"(\s*)([0-9]{1,2})([/.-])(\s*)([0-9]{1,2})(\s*)(['/.-])(\s*)([0-9]{1,4})(\s*)")
+# a number (in any script, 4 digits or more, up to 3 other marks between them) or a word of an account's name
+QIF_PIECE = re.compile(r"\d(?:[\W_]{0,3}\d){3,}|[^\W\d_][^\W\d_'’]*")
+QIF_AMOUNT = re.compile(r"[-+$0-9.,' ]*")
+QIF_CHECK = re.compile(r"[A-Za-z]{0,12}")   # a check number's word for what it is (ATM, EFT, Print, Buy)
+
+
+def qif_head(line):
+    """Whether a line is a QIF header, as the importer reads one: lower-cased, its whitespace out, it starts "!type",
+    "!option:" or "!clear:", or is "!account"."""
+    h = re.sub(r"\s+", "", line.lower())
+    return h.startswith(("!type", "!option:", "!clear:")) or h == "!account"
+
+
+def _qif_section(line, kind):
+    """The section a header line starts: a "!Type:" kind ("bank", "cat"...), "account", or the one it was in."""
+    h = re.sub(r"\s+", "", line.lower())
+    if h.startswith("!type"):
+        return h[5:].lstrip(":")
+    return "account" if h == "!account" else kind
+
+
+def qif_account(an, s):
+    """An account's name: its words that say its kind (QIF_KINDS: Checking, Savings, Card, Visa, HSA...) kept, every
+    other word replaced as a place's, and every number of 4 digits or more, in groups or not ("12.34.56.789"), made up
+    as a statement payee's number is (_ofx_number), the same in an "!Account" record and in a transfer's "[account]"."""
+    if an.collecting:
+        for m in QIF_PIECE.finditer(s):
+            w = m.group()
+            if w[0].isdigit():
+                an.used_ids.add(w)   # so that no made-up number is one of them
+            elif _norm(w) not in QIF_KINDS and len(w) > 2:
+                an.place_tokens.add(_norm(w))   # sought in every text, as an address's words are
+        return s
+
+    def one(m):
+        w = m.group()
+        if w[0].isdigit():
+            return _ofx_number(an, w)
+        return w if _norm(w) in QIF_KINDS else _case_like(w, an._fake_word(_norm(w), "place"))
+    return QIF_PIECE.sub(one, s)
+
+
+def qif_category(an, s):
+    """A category: a transfer's "[account]" as an account's name (and a class after it as free text); otherwise each
+    level between ":" and the class after "/" as free text, so a name found elsewhere in the run is replaced."""
+    lead = s[:len(s) - len(s.lstrip())]
+    core = s[len(lead):]
+    if core.startswith("["):
+        inner, close, rest = core[1:].partition("]")
+        if not close:
+            return lead + "[" + qif_account(an, inner)
+        head, slash, cls = rest.partition("/")
+        return lead + "[" + qif_account(an, inner) + "]" + an.text(head, flag=False) + slash + an.text(cls, flag=False)
+    head, slash, cls = core.partition("/")
+    return lead + ":".join(an.text(x, flag=False) for x in head.split(":")) + slash + an.text(cls, flag=False)
+
+
+def _qif_number(an, spaces, digits, n):
+    """A date's number written as it was: with the spaces before it, in their combined width ("1/ 2'26"); else padded
+    with zeros as it was (an._pad)."""
+    return str(n).rjust(len(spaces) + len(digits)) if spaces else an._pad(digits, n)
+
+
+def _qif_year(ysep, y):
+    """A QIF date's year: after an apostrophe, one or two digits in the 2000s, or four as written; after a slash, dot
+    or dash, four as written or two by the importers' pivot (00-69 in the 2000s); else None."""
+    if len(y) == 4:
+        return int(y)
+    if ysep == "'" and len(y) <= 2:
+        return 2000 + int(y)
+    if len(y) == 2:
+        return 2000 + int(y) if int(y) < 70 else 1900 + int(y)
+    return None
+
+
+def qif_date(an, s, dayfirst):
+    """A QIF date ("1/ 2'26", "12/21' 7", "02.03.2026", "04/01/2026") moved by the run's weeks and written the way it
+    was: its numbers in their places (the day where the file writes the day: a number over 12 says which, else
+    `dayfirst`), their padding, its separators and apostrophe, and its year's digits; a moved apostrophe year before
+    2000 is written as Quicken writes the 1900s, "/" and two digits. Anything else as a date or as free text."""
+    m = QIF_DATE.fullmatch(s)
+    year = _qif_year(m[7], m[9]) if m else None
+    if year is not None:
+        lead, a, sep, sp_b, b, mid, ysep, sp_y, y, trail = m.groups()
+        ai, bi = int(a), int(b)
+        first = ai > 12 or (bi <= 12 and bool(dayfirst))   # the first number is the day
+        new = an._move(year, bi if first else ai, ai if first else bi)
+        if new is not None:
+            ny, nmo, nd = new
+            x, z = (nd, nmo) if first else (nmo, nd)
+            if ysep == "'" and len(y) <= 2 and ny < 2000:
+                ysep, ytext = "/", f"{ny % 100:02d}".rjust(len(sp_y) + len(y))
+            elif len(y) == 4:
+                ytext = sp_y + f"{ny:04d}"
+            else:
+                ytext = _qif_number(an, sp_y, y, ny % 100) if sp_y or len(y) == 1 else f"{ny % 100:02d}"
+            return _qif_number(an, lead, a, x) + sep + _qif_number(an, sp_b, b, z) + mid + ysep + ytext + trail
+    return an.date_value(s) or an.text(s, flag=False)
+
+
+def _qif_dayfirst(an, lines):
+    """Whether the file's transaction dates are written day first: by its dates (dayfirst_of), else the run's."""
+    kind, values = None, []
+    for line in lines:
+        core = line.strip()
+        if core.startswith("!"):
+            kind = _qif_section(core, kind)
+        elif kind in QIF_TRANSACTIONS and core[:1] == "D" and (m := QIF_DATE.fullmatch(core[1:])):
+            values.append(f"{m[2]}{m[3]}{m[5]}{m[3]}{m[9]}")
+    found = dayfirst_of(values)
+    return an.dayfirst if found is None else found
+
+
+def _qif_value(an, kind, code, v, dayfirst):
+    """One field's value cleaned by its letter and its section."""
+    if kind == "account":
+        if code == "N":
+            return qif_account(an, v)
+        if code == "D":
+            return an.note(v, "a QIF account's description")
+        if code == "/":
+            return qif_date(an, v, dayfirst)
+        return v if code in "TL$" else an.text(v, flag=False)   # its type, credit limit and balance
+    if kind not in QIF_TRANSACTIONS:   # a list: categories, classes, tags, securities...
+        if code == "N":
+            return an.text(v, flag=False)
+        return an.note(v, "a QIF list's description") if code == "D" else v
+    if code == "D":
+        return qif_date(an, v, dayfirst)
+    if code == "P":
+        return ofx_payee(an, v)
+    if code in "ME":
+        return an.note(v, "a QIF memo")
+    if code == "A":
+        return an.address_text(v)
+    if code == "N":   # a check's number, or what kind of payment it was
+        if re.search(r"\d{4}", v):
+            return an.ident(v, kind="account")
+        return v if QIF_CHECK.fullmatch(v.strip()) else an.text(v, flag=False)
+    if code in "LS":
+        return qif_category(an, v)
+    if code in "TU$%QIO":
+        return v if QIF_AMOUNT.fullmatch(v) else an.text(v, flag=False)
+    return v if code == "C" else an.text(v, flag=False)
+
+
+def qif_file(an, dst, text, enc, bom):
+    """A QIF file, a line at a time: header lines ("!..."), record ends ("^") and blank lines kept as written; a line
+    above the first header cleaned as a note; each field by its letter and section (_qif_value): payees as in OFX,
+    memos as notes, an address, account names, check numbers, categories, and dates moved and written the way they
+    were (in the order the file's dates show, else the run's); amounts and cleared marks kept."""
+    lines = text.splitlines(keepends=True)
+    dayfirst, kind, out = _qif_dayfirst(an, lines), None, []
+    for line in lines:
+        body = line.rstrip("\r\n")
+        end = line[len(body):]
+        core = body.lstrip()
+        lead = body[:len(body) - len(core)]
+        if not core.strip() or core[0] == "^":
+            out.append(line)
+        elif core[0] == "!":
+            kind = _qif_section(core, kind)
+            out.append(line)
+        elif kind is None:
+            out.append(lead + an.note(core, "a line above a QIF file's first header") + end)
+        else:
+            out.append(lead + core[0] + _qif_value(an, kind, core[0].upper(), core[1:], dayfirst) + end)
+    if not an.collecting:
+        write_text(dst, "".join(out), enc, bom)
+
+
 # ------------------------------------------------------------------ files and folders
 
 def file_kind(rel, path):
@@ -2502,6 +3183,8 @@ def file_kind(rel, path):
         return "junk"
     if ext == ".zip":
         return "zip" if zipfile.is_zipfile(path) else "unknown"
+    if ext == ".qif":
+        return "qif"
     if ext in XML_EXT:
         return "xml"
     if ext in JSON_EXT:
@@ -2527,6 +3210,11 @@ def file_kind(rel, path):
     if b"\0" in head:
         return "unknown"
     stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if qif_head(stripped.split(b"\n", 1)[0].decode("utf-8", "replace")):
+        return "qif"   # a QIF file of payments, whatever its name (#1164)
+    ofx = ext in OFX_EXT or stripped.startswith((b"OFXHEADER:", b"<OFX>"))
+    if ofx and not stripped.startswith((b"<?xml", b"<?OFX")):
+        return "ofx"   # an OFX 1 (SGML) bank or card statement; OFX 2 is XML
     html = ext in (".html", ".htm", ".xhtml") or stripped[:15].lower().startswith((b"<!doctype html", b"<html"))
     if stripped.startswith(b"<?xml") or (stripped.startswith(b"<") and not html):
         return "xml"
@@ -2651,6 +3339,12 @@ class Run:
                 tree.unknown.add(rel)
         elif kind in ("json", "ndjson"):
             self._json(tree, rel, path, kind, dst)
+        elif kind == "ofx":
+            text, enc, bom, _ = read_text(path)
+            ofx_file(an, dst, text, enc, bom)
+        elif kind == "qif":
+            text, enc, bom, _ = read_text(path)
+            qif_file(an, dst, text, enc, bom)
         elif kind in ("csv", "text"):
             text, enc, bom, newline = read_text(path)
             delim = "\t" if rel.lower().endswith((".tsv", ".tab")) else sniff_delimiter(text)
@@ -2678,6 +3372,8 @@ class Run:
 
     def _json(self, tree, rel, path, kind, dst):
         an = self.an
+        if ONLY_ME.search(rel):
+            raise Skip("one person's own Only me questions and notes for visits, which no shared copy carries")
         text, enc, bom, _ = read_text(path)
         if kind == "ndjson":
             out_lines = []
@@ -2707,7 +3403,12 @@ class Run:
                        "write an importer")
         if an.collecting and not self._known_json(obj):
             tree.unknown.add(rel)
-        new = an.json_doc(obj)
+        if isinstance(obj, dict) and str(obj.get("_format", "")).startswith("sanguity-settings"):
+            new = an.settings_doc(obj)
+        elif isinstance(obj, dict) and any(isinstance(obj.get(k), list) for k in OWN):   # Sanguity's own parts: a rule each
+            new = an.own_doc(obj)
+        else:
+            new = an.json_doc(obj)
         if an.collecting:
             return
         indent = None

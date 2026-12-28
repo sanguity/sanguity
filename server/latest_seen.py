@@ -13,7 +13,7 @@ too. So:
 With no marker yet (the account hasn't left Latest on the profile), nothing is new. The marker goes when the account's
 access to the profile ends (drop_without_access): given access again, it starts with nothing new, as at a first look.
 """
-from . import db as dbm
+from . import clock, db as dbm
 
 
 def state(db, uid, pid):
@@ -24,7 +24,7 @@ def state(db, uid, pid):
     new = [x[0] for x in db.execute(
         """SELECT i.id FROM imports i WHERE i.profile_id=? AND i.id>? AND i.created_by IS NOT ?
            AND EXISTS(SELECT 1 FROM results WHERE import_id=i.id) ORDER BY i.id""", (pid, r["import_id"], uid))]
-    return {"seen": {"import": r["import_id"], "at": r["at"]}, "new": new}
+    return {"seen": {"import": r["import_id"], "at": clock.shown(r["at"])}, "new": new}   # (#1751: the day on the page's clock)
 
 
 def leave(db, uid, pid, upto):

@@ -9,7 +9,9 @@ _real_importers = reg.importers
 
 class _Gate:
     """Held shut until set: a file, since the importers run in a child process the test can't signal otherwise."""
-    path = os.path.join(os.environ["SANGUITY_DATA"], "gate-open")
+    @property
+    def path(self):   # at use, so a test file that runs in a process of its own data folder's finds it
+        return os.path.join(os.environ["SANGUITY_DATA"], "gate-open")
 
     def set(self):
         open(self.path, "w").close()
@@ -63,6 +65,57 @@ def _boom(files):
     raise RuntimeError(f"an importer bug, halfway through {', '.join(sorted(files))}")   # a message quoting a file's name
 
 
+def _choosing_detect(files):
+    """(#1164) A .csv that begins as Actual Budget's exportToCSV does."""
+    for rel, p in files.items():
+        if rel.lower().endswith(".csv"):
+            try:
+                with open(p, encoding="utf-8-sig", newline="") as f:
+                    head = f.readline().strip()
+            except (OSError, UnicodeDecodeError):
+                continue
+            if head.startswith("Account,Date,Payee,Notes") and all(w in head.split(",") for w in ("Category", "Amount", "Cleared")):
+                return 0.95
+    return 0.0
+
+
+def _choosing_parse(files, choose=None, hints=()):
+    """(#1164) A payments file chosen from, Actual Budget's exportToCSV shape (tests/fixtures/payments-choose/):
+    categories and accounts to tick, money in as refunds, payee words. Rows with no category are transfers."""
+    import collections, csv
+    from server.importers import _payments as pay
+    rows = []
+    for rel, p in sorted(files.items()):
+        with open(p, encoding="utf-8-sig", newline="") as f:
+            rows += list(csv.DictReader(f))
+    rows = rows[:pay.MAX_ROWS]
+    texts = [f"{r['Payee']} {r['Notes']}" for r in rows]
+    choices = pay.choices(len(rows), [r["Date"] for r in rows],
+                          lists=[pay.offer("categories", "Categories", collections.Counter(r["Category"] for r in rows if r["Category"])),
+                                 pay.offer("accounts", "Accounts", collections.Counter(r["Account"] for r in rows if r["Account"]))],
+                          flags=[{"key": "deposits", "label": "Count money in under these as refunds", "on": True}],
+                          words=pay.suggest(texts, hints))
+    data = {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": []}}
+    if choose is None:
+        return {"data": data, "warnings": [], "choices": choices}
+    keys, transfers = pay.Keys("choosing-test"), 0
+    for r, text in zip(rows, texts):
+        if not r["Category"]:
+            transfers += 1
+            continue
+        amount = float(r["Amount"])
+        if not pay.picked(choose, {"categories": r["Category"], "accounts": r["Account"]}, text) or (amount > 0 and not choose.get("deposits", True)):
+            continue
+        p = pay.payment(r["Date"], r["Payee"], -amount, r["Account"], r["Notes"], r["Category"], keys)
+        if p:
+            data["outOfPocket"]["payments"].append(p)
+    return {"data": data, "warnings": [], "choices": choices,
+            "choice": pay.applied(choose, len(rows), len(data["outOfPocket"]["payments"]), [(transfers, "transfers")])}
+
+
+CHOOSER = types.SimpleNamespace(NAME="choosing-test", LABEL="Choosing test format", CHOOSES="actual",
+                                detect=_choosing_detect, parse=_choosing_parse)
+
 FAKES = [types.SimpleNamespace(NAME="slow", LABEL="Slow test format", detect=_marker("slow"), parse=_slow),
          types.SimpleNamespace(NAME="hog", LABEL="Hog test format", detect=_marker("hog"), parse=_hog),
          types.SimpleNamespace(NAME="boom", LABEL="Broken test format", detect=_marker("boom"), parse=_boom),
@@ -74,12 +127,24 @@ FAKES = [types.SimpleNamespace(NAME="slow", LABEL="Slow test format", detect=_ma
                                    {"name": "Fictional test", "unit": "%", "pts": [["2025-04-01T10:00:00", float("inf"), None, None, ""]],
                                     "txt": []}]}, "warnings": []}),
          types.SimpleNamespace(NAME="withdoc", LABEL="Document test format", detect=_marker("withdoc"),
-                               parse=lambda files: {"data": _data(_note_title(files), "notes/visit.txt"), "warnings": ["one warning"]})]
+                               parse=lambda files: {"data": _data(_note_title(files), "notes/visit.txt"), "warnings": ["one warning"]}),
+         CHOOSER]
 
 
 def big(send, n):
     """sandbox.run's stand-in for a child that sends back more than MAX_RESULT."""
     return "a" * n
+
+
+def today(send):
+    """sandbox.run's stand-in for an import that reads today (#1751): the child's clock's today, and what the importers'
+    "after today" note says of a result dated that day and of one two days later (importers.ahead_of_today)."""
+    import datetime
+    from server import clock
+    day = clock.today()
+    later = (day + datetime.timedelta(days=2)).isoformat()
+    lab = lambda d: {"labs": [{"pts": [[d, 1.0]]}]}
+    return [day.isoformat(), bool(reg.ahead_of_today(lab(day.isoformat()))), bool(reg.ahead_of_today(lab(later)))]
 
 
 def starts(send, pidfile):

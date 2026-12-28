@@ -8,8 +8,12 @@
   DELETE /api/settings/install/ocr/languages/{code}     admin, after the fresh check: remove one added
   GET    /api/profiles/{pid}/document-text/{doc}        viewers and up: a document's text and state, for its drawer
                                                         (its text logged as opening the document is)
-  POST   /api/profiles/{pid}/documents/search           viewers and up, {q}: the records whose documents' text has q
-                                                        (in the body, so what's searched is in no address)
+  POST   /api/profiles/{pid}/documents/search           viewers and up, {q}: the records whose documents' text has q,
+                                                        "reading": true while one's text is still to be read
+                                                        (in the body, so what's searched is in no address); with
+                                                        "snippets": true also each document's whose text has any
+                                                        of q's words: which ("words"), and those around the match
+                                                        (the Documents page, #1399), never logged
 
 The languages in use and the download switch are the install settings ocr.languages and ocr.downloads, changed as
 any install setting is (PUT /api/settings/install/{key}). Each language added or removed is in the install's
@@ -74,9 +78,11 @@ def ocr_download(body: Code, request: Request, s=Depends(admin), db=Depends(get_
 def ocr_remove(code: str, request: Request, s=Depends(admin), db=Depends(get_db)):
     fresh(request, s, "remove a text recognition language")
     name = next((x["name"] for x in ocr.languages() if x["code"] == code and not x["built_in"]), None)
-    if name is None or not ocr.remove_language(code):
+    if name is None:
         raise HTTPException(404, "There's no such language file here.")
-    with dbm.transaction(db):
+    with dbm.transaction(db):   # the admin asked again before the file goes
+        if not ocr.remove_language(code):
+            raise HTTPException(404, "There's no such language file here.")
         wanted = settings.stored(db, "install").get("ocr.languages")
         if wanted and code in wanted:
             settings.put(db, "ocr.languages", [c for c in wanted if c != code], by=s["id"])
@@ -100,9 +106,12 @@ def document_text(pid: int, doc: str, request: Request, s=Depends(user), db=Depe
 
 class Query(BaseModel):
     q: str = ""
+    snippets: bool = False      # the Documents page's: the words around each match too (documents 1)
 
 
 @router.post("/api/profiles/{pid}/documents/search")
 def documents_search(pid: int, body: Query, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
-    return {"events": ocr.search(db, pid, body.q)}
+    if body.snippets:   # not logged either way: a search isn't an open (documents design §5.3)
+        return ocr.words_found(db, pid, body.q)
+    return {"events": ocr.search(db, pid, body.q), **({"reading": True} if ocr.still_reading(db, pid) else {})}

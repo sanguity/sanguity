@@ -11,17 +11,21 @@
    with its day's badge (Up next's .up-date), its name and where it came from, what it brought by kind, each with its
    kind's icon in its colour (import-jobs.js importParts), and its Undo, quiet, on the right; an undone one greyed, with
    its tag. The category rules are rows of the same ledger.
-   Plain script in its own scope; $, el and api come from util.js, the counts' words and the Undo's question from import-jobs.js (importCounts, undoAsks). */
+   Each import still here that brought lab results has What it brought, a side panel (a sheet on a phone) with What's
+   new's summary of it: the results its report flags, or a range from settings, in the server's words (news.js, #1670).
+   Plain script in its own scope; $, el and api come from util.js, the counts' words and the Undo's question from import-jobs.js (importCounts, undoAsks),
+   news.js's words and rows (newsCountsLine, newsFlagHead, newsMoreLine, newsSaidRow), nav.js's phoneSheet and PHONE. */
 "use strict";
 (function () {
   const ORIGIN = {upload: "Uploaded", manual: "Typed in", sync: "Synced", dataset: "Loaded from the command line", build: "From the setup build"};
   const when = t => fmtDT(t * 1000);   // dates.js
+  const whoWhen = e => `${ORIGIN[e.origin] || e.origin} ${when(e.at)}` + (e.by ? ` · ${e.by}` : "");   // the row's, and What it brought's
   let ME = null, PID = null, seq = 0;
 
   const section = el("section", {class: "card", id: "history", hidden: true, "aria-labelledby": "historyTitle"},
     el("h2", {id: "historyTitle", text: "Import history"}),
-    el("p", {class: "hint", text: "Everything imported into this profile, newest first. Undoing an import removes the records, " +
-      "files and watch data it brought, and nothing else."}),
+    el("p", {class: "hint", text: "Imports into this profile, newest first. Undoing an import removes the records, " +
+      "files and watch data it brought. Undo says what else goes."}),
     el("div", {class: "form inline", id: "historyPick", hidden: true}, el("label", {}, "Profile ", el("select", {id: "historyProfile"}))),
     el("div", {class: "row"}, el("span", {class: "msg", id: "historyMsg", role: "status"})),
     el("ul", {class: "hist", id: "historyList", "aria-label": "Imports"}),
@@ -30,7 +34,7 @@
       el("p", {class: "hint", text: "Entries from a source that always go to another category, in every import from it, made with " +
         "Change category on an entry. An entry moved on its own stays where it was put."}),
       el("ul", {class: "hist", id: "kindRuleList", "aria-label": "Category rules"})));
-  const CATEGORY = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
+  const CATEGORY = {visit: "Visits", contact: "Calls and chart notes", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
                     message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};
   ($("main") || document.body).append(section);
   const say = (text, bad = false) => sayIn($("#historyMsg"), text, bad);   // shown and said (util.js, #209)
@@ -60,13 +64,12 @@
   function badge(t) {
     const d = zdate(t * 1000), other = d.getFullYear() !== zdate(Date.now()).getFullYear();
     const mon = d.toLocaleDateString(undefined, {month: "short"});
-    return el("span", {class: "up-date", "aria-hidden": "true"}, el("b", {text: d.getDate()}),
-      el("small", {text: other ? `${mon} '${String(d.getFullYear()).slice(-2)}` : mon}));
+    return el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(d, other ? `${mon} '${String(d.getFullYear()).slice(-2)}` : mon));
   }
 
   async function call(path, method = "GET") {
     const r = await api(path, {method});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || `The server answered ${r.status}.`);
     return j;
@@ -94,18 +97,29 @@
       el("div", {class: "hist-body"},
         el("div", {class: "hd"}, el("b", {class: "n", text: e.name || e.label}), e.name ? el("span", {class: "orig", text: `(${e.label})`}) : null,   // its own name (#38)
           undone ? el("span", {class: "tag", text: "undone"}) : null),
-        el("p", {class: "r", text: `${ORIGIN[e.origin] || e.origin} ${when(e.at)}` + (e.by ? ` · ${e.by}` : "")}),   // no name: typed in before it was kept (#325)
+        el("p", {class: "r", text: whoWhen(e)}),   // no name: typed in before it was kept (#325)
         el("p", {class: "what s"}, ...brought(e),
           e.range ? el("span", {class: "hist-range", text: ` (${e.range.from === e.range.to ? recordDate(e.range.from) : recordDate(e.range.from) + " to " + recordDate(e.range.to)})`}) : null),   // dates.js (#317)
         e.files && e.files.length ? el("p", {class: "files s", text: "Files: " + e.files.join(", ") +
           (e.file_count > e.files.length ? ` and ${(e.file_count - e.files.length).toLocaleString("en-US")} more` : "")}) : null,
+        e.not_read ? el("p", {class: "files s", text: "Not read: " + e.not_read.join(", ") +
+          (e.not_read_count > e.not_read.length ? ` and ${(e.not_read_count - e.not_read.length).toLocaleString("en-US")} more` : "")}) : null,
         undone ? el("p", {class: "s", text: `Undone ${when(e.undone_at)} by ${e.undone_by}.`}) : null,
         !undone && e.note ? el("p", {class: "hint note", text: e.note}) : null));
+    const acts = [];
+    // (#1670, whats-new 3) what it brought, its flagged results among it, for one still here that brought lab results
+    if (brings(e)) {
+      const b = el("button", {class: "btn small quiet news-open", type: "button", text: "What it brought",
+        "aria-label": `What it brought: ${e.name || e.label}, ${when(e.at)}`, "aria-haspopup": "dialog"});
+      b.onclick = () => openNews(e);
+      acts.push(b);
+    }
     if (!undone && canUndo && e.can_undo) {
       const go = el("button", {class: "btn small quiet undo", type: "button", text: "Undo this import…"});
       go.onclick = () => confirmUndo(e, go);
-      li.append(el("div", {class: "hist-act"}, go));
+      acts.push(go);
     }
+    if (acts.length) li.append(el("div", {class: "hist-act"}, ...acts));
     return li;
   }
 
@@ -118,7 +132,7 @@
     if (cur?.state === "undone") return refused(e, opener, "This import was undone already.", true);
     if (!await ask({title: e.removal ? "Put back what this took out?" : "Undo this import?",
       message: e.removal ? `What comes back: ${counts(e).toLowerCase()}.` :
-        sanguityImport.undoAsks({...e, lab_matches: cur?.lab_matches ?? e.lab_matches}) + (e.origin === "dataset" ? " What it replaced when it was loaded won't come back." : ""),
+        sanguityImport.undoAsks({...e, lab_matches: cur?.lab_matches ?? e.lab_matches, also: cur ? cur.also : e.also, requests: cur ? cur.requests : e.requests}) + (e.origin === "dataset" ? " What it replaced when it was loaded won't come back." : ""),
       action: e.removal ? "Put them back" : "Undo import", cancel: "Keep it", danger: true})) return;
     opener.disabled = true;
     say("Undoing…");
@@ -140,6 +154,45 @@
     say(why, true);
     const li = document.getElementById("import-" + e.id);
     (opener.isConnected ? opener : li?.querySelector("button.undo") || li)?.focus();
+  }
+
+  /* (#1670, whats-new 3) What it brought: an import's summary as What's new says it (GET …/news/import/{iid}): what it
+     brought and the days it covers, then the results its report flags, or a range from settings, each in the
+     server's words (news.js newsSaidRow: Sources hasn't the records, so the name and unit as charted, what was
+     reported beside a converted one), the range note under them and the way to Labs' Latest. A side panel, a sheet
+     on a phone (nav.js PHONE, phoneSheet), focus on its heading; closed, back on the button pressed, or on the
+     import's row if the list was drawn again meanwhile. Only for an import still here that brought lab results */
+  const brings = e => e.state !== "undone" && !e.removal && (e.counts?.results || 0) > 0;
+  let panel = null, panelSeq = 0;
+  async function openNews(e) {
+    if (!panel) {
+      panel = phoneSheet("What it brought", el("div", {class: "sheet-body"}));
+      panel.id = "histNews";
+      // (not while it's shown again the other way, a phone turned: openDialog closes and opens it at once)
+      panel.addEventListener("close", () => { if (!panel.open && !panel.sgBack?.isConnected) document.getElementById("import-" + panel.dataset.import)?.focus(); });
+      PHONE.addEventListener("change", () => { if (panel.open) openDialog(panel, {as: PHONE.matches ? "sheet" : "side"}); });
+    }
+    const mine = ++panelSeq, pid = PID, body = panel.querySelector(".sheet-body"), h = panel.querySelector(".sheet-hd h2");
+    panel.dataset.import = e.id;
+    const head = el("p", {class: "news-line"}, el("b", {text: e.name || e.label}), " · " + whoWhen(e));
+    body.replaceChildren(head, el("p", {class: "news-msg", id: "histNewsMsg", role: "status", text: "Reading…"}));
+    openDialog(panel, {as: PHONE.matches ? "sheet" : "side"});
+    h.tabIndex = -1;
+    h.focus();
+    let j;
+    try { j = await call(`profiles/${pid}/news/import/${e.id}`); }
+    catch (err) {
+      if (mine === panelSeq && panel.open) sayIn(document.getElementById("histNewsMsg"), "Couldn't read what it brought: " + err.message, true);
+      return;
+    }
+    if (mine !== panelSeq || !panel.open) return;   // another opened since, or closed
+    const flagged = j.flagged || [], more = j.flagged_more || 0, counts = newsCountsLine(j, d => recordDate(d));
+    body.replaceChildren(...[head, counts ? el("p", {class: "news-line", text: counts}) : null,   // (replaceChildren would write a null as "null")
+      ...(flagged.length ? [el("h3", {id: "histNewsFlagsH", text: newsFlagHead(flagged.map(newsFlag), more)}),
+        el("ul", {class: "news-flags", "aria-labelledby": "histNewsFlagsH"}, ...flagged.map(x => newsSaidRow(x, n => n, t => fmtD(t)))),
+        more ? el("p", {class: "hint", text: newsMoreLine(more)}) : null,
+        el("p", {class: "news-go"}, el("a", {class: "news-labs", href: `index.html?profile=${pid}#labs-latest`, text: "See them on Labs"})),
+        el("p", {class: "hint news-note", text: RANGE_NOTE + (flagged.some(x => x.source === "settings") ? RANGE_NOTE_SETTINGS : "")})] : [])].filter(Boolean));
   }
 
   async function load() {
@@ -231,4 +284,13 @@
   // an import of this profile saved or undone, wherever it was (import-jobs.js told, #508: an upload's card, Waiting
   // for you's review, a toast's Undo, this list's own): the list read again
   document.addEventListener("sg:imports", ev => { if (ev.detail.pid === PID) ev.detail.wait(load()); });
+  // (#1670) the import shown undone meanwhile (a toast's Undo follows into the panel, liveFollow): what it brought is gone
+  document.addEventListener("sg:imports", ev => {
+    const d = ev.detail;
+    if (!panel?.open || !d.undone || String(d.id) !== panel.dataset.import) return;
+    panelSeq++;   // a read still out isn't drawn over it
+    const body = panel.querySelector(".sheet-body");
+    body.replaceChildren(body.firstElementChild, el("p", {class: "news-line", text: "Undone: the import's records are gone from the profile."}));
+    if (!panel.contains(document.activeElement)) panel.querySelector(".sheet-hd h2").focus();   // (its link had it: gone with it)
+  });
 })();

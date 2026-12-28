@@ -48,6 +48,8 @@ brought (from_phone(), #223: the watch summary's "heights"), shown with them, ma
 """
 import datetime, math, re
 
+from . import clock
+
 SEXES = {"": "Not set", "female": "Female", "male": "Male"}
 UNITS = ("cm", "ftin")
 CM_MIN, CM_MAX = 20, 272
@@ -80,7 +82,7 @@ def check_birth(v):
     d = _day(v) if isinstance(v, str) and len(v) == 10 else None
     if d is None:
         raise PersonError("The birth date must be a day, like 1980-04-30.")
-    if not datetime.date(1900, 1, 1) <= d <= datetime.date.today():
+    if not datetime.date(1900, 1, 1) <= d <= clock.today():
         raise PersonError("The birth date must be from 1900 to today.")
     return d.isoformat()
 
@@ -88,7 +90,7 @@ def check_birth(v):
 def check_sex(v):
     if v is None:
         return ""
-    if v not in SEXES:
+    if not isinstance(v, str) or v not in SEXES:
         raise PersonError("Sex used for reference ranges must be female, male, or not set.")
     return v
 
@@ -100,7 +102,7 @@ def check_height(h):
     d = _day(h.get("date")) if isinstance(h.get("date"), str) and len(h["date"]) == 10 else None
     if d is None:
         raise PersonError("A height's date must be a day, like 2024-05-01.")
-    if not datetime.date(1900, 1, 1) <= d <= datetime.date.today():
+    if not datetime.date(1900, 1, 1) <= d <= clock.today():
         raise PersonError("A height's date must be from 1900 to today.")
     cm = h.get("cm")
     if isinstance(cm, bool) or not isinstance(cm, (int, float)) or cm != cm:
@@ -108,7 +110,7 @@ def check_height(h):
     if not CM_MIN <= cm <= CM_MAX:
         raise PersonError(f"A height must be from {CM_MIN} to {CM_MAX} cm (8 in to 8 ft 11 in).")
     unit = h.get("unit") or "cm"
-    if unit not in UNITS:
+    if not isinstance(unit, str) or unit not in UNITS:
         raise PersonError("A height is typed in cm, or in feet and inches.")
     cm = round(float(cm), 2)
     return {"date": d.isoformat(), "cm": int(cm) if cm.is_integer() else cm, "unit": unit}
@@ -135,7 +137,7 @@ def check_due(v):
     d = _day(v) if isinstance(v, str) and len(v) == 10 else None
     if d is None:
         raise PersonError("The due date must be a day, like 2024-05-01.")
-    if not datetime.date(1900, 1, 1) <= d <= datetime.date.today() + datetime.timedelta(days=DUE_MOST):
+    if not datetime.date(1900, 1, 1) <= d <= clock.today() + datetime.timedelta(days=DUE_MOST):
         raise PersonError("The due date must be from 1900 to a few months from today.")
     return d.isoformat()
 
@@ -144,7 +146,7 @@ def check_blood(v):
     """"" (not set) or one of BLOOD_TYPES (#1126)."""
     if v in ("", None):
         return ""
-    if v not in BLOOD_TYPES:
+    if not isinstance(v, str) or v not in BLOOD_TYPES:
         raise PersonError("The blood type must be A, B, AB or O, positive or negative, or not set.")
     return v
 

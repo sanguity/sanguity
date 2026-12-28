@@ -2,7 +2,7 @@
 data/server-settings.json (mode 0600, the app's own user, written whole and atomically), and read once, as the server
 starts: the upload limits, connected sources' and Health Links' limits, the password checks at once (HASH_PARALLEL),
 the trusted proxies (uvicorn's forwarded_allow_ips), the phone receiver's time zone and unclaimed data's days, and
-how long what a restore replaced is kept. Ports and the bind address stay Docker's. The file is their one source of
+how long what a restore replaced is kept, and the sharing port's four (#1339). Ports and the bind address stay Docker's. The file is their one source of
 truth (#1158): on the first start of this version each the environment set was copied into it once (take_environment,
 said in Install activity and once on General), and from then on one the environment sets is ignored, with a warning in
 the log naming it when it's changed since.
@@ -26,9 +26,9 @@ mounts only the data folder's web/ (#1548), not the rest of it: each start write
 (write_web), which nginx reads every few seconds. python -m server.manage config show and config reset (manage.py) show
 these and put them back to their defaults from the command line.
 
-Only the standard library and config: security.py reads HASH_PARALLEL as it's imported, so start() runs before it
-(server/__main__.py), and nothing here may import it first."""
-import ipaddress, json, math, os, re, signal, tempfile, threading, time
+Only the standard library, config and (lazily) net, which imports nothing else of the app: security.py reads
+HASH_PARALLEL as it's imported, so start() runs before it (server/__main__.py), and nothing here may import it first."""
+import ipaddress, json, os, re, signal, tempfile, threading, time, urllib.parse
 
 from . import config
 
@@ -66,13 +66,14 @@ DEFS = {}   # name (the variable's) -> Def, in the page's order
 
 # (#1173, the owner's decision) no section of its own: each setting is in the Settings → Install section an admin looks
 # in, by its group (define's section= for another), drawn there by www/js/restart.js. Section id -> its place's name
-SECTIONS = {"gen-host": "General → Host", "gen-phone": "General → Phone receiver", "gen-notify": "General → Notifications",
+SECTIONS = {"gen-host": "General → Host", "gen-sharing": "General → Sharing port", "gen-phone": "General → Phone receiver", "gen-notify": "General → Notifications",
             "gen-uploads": "General → Uploads and Health Links", "gen-ocr": "General → Text recognition",
             "signin-rules": "Accounts and sign-in → Sign-in rules", "signin-provider": "Accounts and sign-in → Sign-in provider",
             "backups": "Backups", "logging": "Logs and activity → Logging",
             "sec-sync": "Connected sources → Sync defaults", "directory": "Connected sources → Provider directory",
             "outside": "Outside connections"}
-GROUP_SECTION = {"Host": "gen-host", "Address": "gen-host", "Built-in HTTPS": "gen-host", "Phone receiver": "gen-phone",
+GROUP_SECTION = {"Host": "gen-host", "Address": "gen-host", "Built-in HTTPS": "gen-host", "Sharing port": "gen-sharing",
+                 "Phone receiver": "gen-phone",
                  "Notifications": "gen-notify", "Uploads": "gen-uploads", "Health Links": "gen-uploads",
                  "Text recognition": "gen-ocr", "Sign-in rules": "signin-rules", "Sign-in provider": "signin-provider",
                  "Backups": "backups", "Logging": "logging", "Connected sources": "sec-sync",
@@ -103,9 +104,9 @@ def define(name, group, label, check, unit="", help="", kind="number", default=N
 
 def whole(lo, hi, what):
     def check(v):
-        if isinstance(v, str) and re.fullmatch(r"\s*\d+\s*", v):
+        if isinstance(v, str) and re.fullmatch(r"\s*\d{1,20}\s*", v):
             v = int(v)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= hi:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()) or not lo <= v <= hi:
             raise Refused(f"{what} must be a whole number from {lo:,} to {hi:,}.")
         return int(v)
     check.lo, check.hi = lo, hi
@@ -171,6 +172,79 @@ def proxies_cover(value, address):
         except ValueError:
             continue
     return False
+
+
+# (#1554, #1339) the local network by how a host is written: one rule, for notify's http:// (settings.notify_url takes
+# these from here) and the sharing address's
+LOCAL_SUFFIXES = (".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
+
+
+def local_host(host):
+    """Whether a host (a name or an address, no port) is on the local network, by how it's written."""
+    from .net import local_address   # (net imports only the standard library and config: never security before start())
+    host = (host or "").strip("[]").lower().rstrip(".")
+    try:
+        return local_address(ipaddress.ip_address(host.split("%")[0]))
+    except ValueError:
+        return bool(host) and ("." not in host or host == "localhost" or host.endswith(LOCAL_SUFFIXES))
+
+
+def port_or_off(what, lo=1024, hi=65535):
+    """(#1339) A port, or "" for off. Never moved to a nearest bound (salvage): a port isn't a limit."""
+    inner = whole(lo, hi, what)
+
+    def check(v):
+        if v is None or isinstance(v, str) and not v.strip():
+            return ""
+        try:
+            return inner(v)
+        except Refused:
+            raise Refused(f"{what} must be a whole number from {lo:,} to {hi:,}, or empty for off.") from None
+    check.lo, check.hi, check.nearest = lo, hi, False
+    return check
+
+
+_HOST_NAME = re.compile(r"[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*")
+# (#1339's review) a last label a browser reads as a number (the URL standard's IPv4 parser: digits, octal by a leading
+# 0, or 0x and hex), so the whole host as an IPv4 address its own way: http://134744072 is 8.8.8.8 to it
+_NUMBER_LABEL = re.compile(r"\d+|0x[0-9a-f]*")
+
+
+def sharing_address(v):
+    """(#1339) The address people open shared links at: "" (none), or an origin, https://name[:port], with no path,
+    query or user info; http:// only for a host on the local network (local_host, notify's rule). The host a name
+    (letters, digits, - and _ between dots, its last label not a number) or an address, an IPv6 one in [] (and
+    nothing else in []), never anything a browser would read otherwise; given back as the origin it is (lower case,
+    an address as written by ipaddress, its brackets kept, no empty port and not the scheme's own, 443 or 80, as a
+    browser's origin and Host header leave it out)."""
+    if v is None or isinstance(v, str) and not v.strip():
+        return ""
+    says = ("The sharing address is an address like https://share.example.org: https://, then a name (and a port, if it "
+            "isn't 443), with nothing after it.")
+    if not isinstance(v, str) or len(v) > 300:
+        raise Refused(says)
+    v = v.strip()
+    try:
+        u = urllib.parse.urlsplit(v)
+        port = u.port
+    except ValueError:   # (a port that isn't one; an address in [] unclosed or not an address)
+        raise Refused(says) from None
+    if "@" in u.netloc:
+        raise Refused("Give the sharing address without a username or password in it.")
+    scheme, host = u.scheme.lower(), u.hostname or ""
+    try:
+        ip = ipaddress.ip_address(host) if "%" not in host else None   # (never a zone: an origin has none)
+    except ValueError:
+        ip = None
+    name = not ip and len(host) <= 253 and _HOST_NAME.fullmatch(host) and not _NUMBER_LABEL.fullmatch(host.rsplit(".", 1)[-1])
+    if (scheme not in ("http", "https") or not (ip or name) or u.netloc.startswith("[") != bool(ip and ip.version == 6)
+            or port == 0 or u.path not in ("", "/") or "?" in v or "#" in v or any(c.isspace() for c in v)):
+        raise Refused(says)
+    if scheme == "http" and not local_host(host):
+        raise Refused(f"“{v[:60]}” would open shared links unencrypted over the internet: use https://. http:// is only "
+                      "for an address on your own network (like 192.168.1.20, or a name like share.lan).")
+    port = None if port == {"https": 443, "http": 80}[scheme] else port
+    return f"{scheme}://{f'[{ip}]' if ip and ip.version == 6 else ip or host}{'' if port is None else f':{port}'}"
 
 
 def _zones():
@@ -254,24 +328,79 @@ define("SLOT_GRACE_DAYS", "Phone receiver", "Unclaimed data, kept", whole(1, 365
        default=7, read=_days, receiver=True, app=False)
 
 
-def receiver_proxies(v):
-    """(#1221.3) The reverse proxies in front of the phone receiver, whose X-Forwarded-For it believes: "" (none: every
-    upload counted by the address it comes from, as before), or addresses and networks, comma-separated, as proxies()
-    takes them, never every address: the receiver's port is published, so anyone could then claim any address."""
+# (request body limits) the widest network a published port's trusted proxies take, by its prefix: an IPv4 /8, an IPv6
+# /29 (the widest of Cloudflare's published ranges), but a private IPv6 network (inside fc00::/7) at any width, as the
+# widest private IPv4 one, 10.0.0.0/8, is taken. An IPv6 network of IPv4 addresses, IPv4-mapped (::ffff:0:0/96) or
+# NAT64's (64:ff9b::/96), counts as its IPv4 one, and one holding all of either as every IPv4 address.
+PROXY_PREFIX = {4: 8, 6: 29}
+PRIVATE6 = ipaddress.ip_network("fc00::/7")
+AS_IPV4 = (ipaddress.ip_network("::ffff:0:0/96"), ipaddress.ip_network("64:ff9b::/96"))
+
+
+def _as_ipv4(n):
+    """n, or for an IPv6 network of IPv4 addresses (::ffff:a.b.c.d/N, 64:ff9b::a.b.c.d/N) its IPv4 one (a.b.c.d/N-96);
+    one holding all of either, every IPv4 address."""
+    for whole in AS_IPV4 if n.version == 6 else ():
+        if n.subnet_of(whole):
+            return ipaddress.ip_network((int(n.network_address) & 0xFFFFFFFF, n.prefixlen - 96))
+        if n.supernet_of(whole):
+            return ipaddress.ip_network("0.0.0.0/0")
+    return n
+
+
+def _too_wide(n):
+    """Whether n is wider than a proxy's network: than PROXY_PREFIX's, unless it's a private IPv6 one."""
+    return n.prefixlen < PROXY_PREFIX[n.version] and not (n.version == 6 and n.subnet_of(PRIVATE6))
+
+
+def _published_proxies(v, whose, every):
+    """(#1221.3, #1339) The reverse proxies in front of a port anyone can reach: "" (none), or addresses and networks
+    as proxies() takes them, never every address (every: the Refused saying why, for whose port) and (request body
+    limits) no network wider than a proxy's (_too_wide), alone or as networks that together make one."""
     if v is None or isinstance(v, str) and not v.strip() or isinstance(v, list) and not v:
         return ""
-    every = Refused("The receiver's trusted proxies can't be every address: its port is reachable by anyone, who could "
-                    "then claim any address as theirs. Give the reverse proxy's own address or network.")
+    items = v if isinstance(v, list) else str(v).split(",")
     nets = []
-    for item in v if isinstance(v, list) else str(v).split(","):
+    for item in items:
         try:
             nets.append(ipaddress.ip_network(str(item).strip(), strict=False))
         except ValueError:
             pass   # (said by proxies(), below)
-    if any(str(i).strip() == "*" for i in (v if isinstance(v, list) else str(v).split(","))) or any(
+    if any(str(i).strip() == "*" for i in items) or any(
             c.prefixlen == 0 for version in (4, 6) for c in ipaddress.collapse_addresses(n for n in nets if n.version == version)):
         raise every
+    narrower = (f"a network no wider than /{PROXY_PREFIX[4]} for IPv4 or /{PROXY_PREFIX[6]} for IPv6 (a private IPv6 "
+                f"one, inside {PRIVATE6}, at any width).")
+    held = [(n, _as_ipv4(n)) for n in nets]
+    for n, h in held:
+        if _too_wide(h):
+            raise Refused(f"{whose} trusted proxies can't include {n}: that's wider than a proxy's network. Give the "
+                          f"reverse proxy's own address, or {narrower}")
+    for version in (4, 6):
+        for c in ipaddress.collapse_addresses(h for _, h in held if h.version == version):
+            if _too_wide(c):
+                raise Refused(f"{whose} trusted proxies can't include networks that together make {c}: that's wider "
+                              f"than a proxy's network. Give the reverse proxy's own address, or {narrower}")
     return proxies(v)
+
+
+def receiver_proxies(v):
+    """(#1221.3) The reverse proxies in front of the phone receiver, whose X-Forwarded-For it believes: "" (none: every
+    upload counted by the address it comes from, as before), or addresses and networks, comma-separated, as proxies()
+    takes them, never every address: the receiver's port is published, so anyone could then claim any address. (request
+    body limits) Nor a network wider than a proxy's (_too_wide)."""
+    return _published_proxies(v, "The receiver's", Refused(
+        "The receiver's trusted proxies can't be every address: its port is reachable by anyone, who could then claim "
+        "any address as theirs. Give the reverse proxy's own address or network."))
+
+
+def sharing_proxies(v):
+    """(#1339) The reverse proxies or tunnel connectors in front of the sharing port, whose X-Forwarded-For it believes
+    (sharing-port 3): as the receiver's, never every address, nor (request body limits) a network wider than a
+    proxy's (_too_wide)."""
+    return _published_proxies(v, "The sharing port's", Refused(
+        "The sharing port's trusted proxies can't be every address: anyone can reach that port, and could then claim "
+        "any address as theirs. Give the reverse proxy's own address or network."))
 
 
 define("RECEIVER_TRUSTED_PROXIES", "Phone receiver", "Receiver's trusted proxies", receiver_proxies, kind="text", default="",
@@ -313,7 +442,7 @@ def data_file(what):
         if not v:
             return ""
         root = os.path.realpath(config.DATA_DIR)
-        full = os.path.realpath(os.path.join(root, v))
+        full = root if "\0" in v else os.path.realpath(os.path.join(root, v))   # (no file's name holds a null)
         if os.path.commonpath([root, full]) != root or full == root:
             raise Refused(f"{what} must be a file in the data folder ({config.DATA_DIR}), such as tls/cert.pem.")
         return os.path.relpath(full, root)
@@ -325,11 +454,12 @@ def full_path(rel):
 
 
 def one_of(choices, what):
+    """One of choices ({word: label}): a string, whatever its case and spaces around it. (#1339's review) Anything
+    else (a list, a dict, a number) is refused in the same words, never tried as a key (a list can't be one)."""
     def check(v):
-        v = v.strip().lower() if isinstance(v, str) else v
-        if v not in choices:
+        if not isinstance(v, str) or v.strip().lower() not in choices:
             raise Refused(f"{what} is one of: {', '.join(choices.values())}.")
-        return v
+        return v.strip().lower()
     check.choices = choices
     return check
 
@@ -426,7 +556,33 @@ define("OUTBOUND_PROXY_USER", "Outbound proxy", "Proxy username", proxy_user, ki
 define("OUTBOUND_PROXY_BYPASS", "Outbound proxy", "Reached without the proxy", proxy_bypass, kind="text", default="",
        read=proxy_bypass, help="Names (.example.org for every name under it), addresses and networks, comma-separated. "
                                "Local addresses (this network's, localhost, .local, .lan, .internal) always are.")
-RISKY = {"Address": "URL_BASE", "Built-in HTTPS": "HTTPS_CERT", "Outbound proxy": "OUTBOUND_PROXY"}   # confirmed first
+# ---------------------------------------------------------------- (#1339) the sharing port
+# A port of its own that answers only share links and calendar feeds marked for the internet (route_policy's "sharing"
+# mode; its listener is sharing-port 3). Off until a port is set; tried at the next start and kept once healthy, and
+# asked first (RISKY), as built-in HTTPS is. The rules between them (sharing_check) are checked where they're saved.
+SHARING_HTTPS = {"off": "Off", "builtin": "Built-in certificate"}
+define("SHARING_PORT", "Sharing port", "Sharing port", port_or_off("The sharing port"), default="",
+       read=port_or_off("The sharing port"),
+       help="Only share links and calendar feeds you mark for the internet answer on this port; the sign-in page, "
+            "Settings and the rest of the app don't. Publish it from the app's container, then point your tunnel or "
+            "reverse proxy at it. Use 8444 in a container: it's the port every template can publish. Empty: off.")
+define("SHARING_ADDRESS", "Sharing port", "Sharing address", sharing_address, kind="text", default="", read=sharing_address,
+       help="The address people open those links at, such as https://share.example.org: your tunnel's or reverse "
+            "proxy's, which passes requests on to the sharing port. https:// only, unless it's on your own network. "
+            "Needed while the port is set.")
+define("SHARING_TLS", "Sharing port", "Sharing port's HTTPS", one_of(SHARING_HTTPS, "The sharing port's HTTPS"), kind="choice",
+       default="off", read=one_of(SHARING_HTTPS, "The sharing port's HTTPS"),
+       help="Off: the tunnel or reverse proxy in front serves HTTPS and passes plain HTTP on to the port. Built-in "
+            "certificate: the port serves HTTPS itself, with built-in HTTPS's certificate (under Host), which has to "
+            "name the sharing address.")
+define("SHARING_TRUSTED_PROXIES", "Sharing port", "Sharing port's trusted proxies", sharing_proxies, kind="text", default="",
+       read=sharing_proxies,
+       help="Only if a reverse proxy or tunnel passes requests on to the sharing port: its address or network as the "
+            "app sees it, comma-separated. A visitor is then counted by the address the proxy names, so a stranger's "
+            "tries hold up only the stranger. Never every address, nor a network wider than /8 for IPv4 or /29 for "
+            "IPv6 (a private IPv6 one, inside fc00::/7, at any width). None: by the address each request comes from.")
+RISKY = {"Address": "URL_BASE", "Built-in HTTPS": "HTTPS_CERT", "Outbound proxy": "OUTBOUND_PROXY",
+         "Sharing port": "SHARING_PORT"}   # confirmed first
 
 
 def value(name):
@@ -470,6 +626,108 @@ def certificate(cert, key, now=None):
         raise Refused("That certificate has expired: renew it first.")
     left = (ends - now) // 86400
     return {"names": names[:20], "expires": ends, "days_left": left, "warn": left <= WARN_DAYS}
+
+
+# (#1339) the sharing port's rules between settings
+NEEDS_ADDRESS = ("The sharing port needs a sharing address: the https:// address people will open links at, such as "
+                 "https://share.example.org.")
+NEEDS_CERT = ("The sharing port's Built-in certificate is built-in HTTPS's own: it needs that certificate and key, under "
+              "Host. Set them, or choose Off for the sharing port's HTTPS.")
+APP_PORT = 8000   # python -m server's own when PORT isn't set (uvicorn_options)
+
+
+def app_port():
+    """The port the app itself listens on: PORT (Docker's, as uvicorn_options reads it), else APP_PORT."""
+    try:
+        return int(os.environ.get("PORT", str(APP_PORT)))
+    except ValueError:
+        return APP_PORT
+
+
+def sharing_check(values, touched):
+    """(#1339) The sharing port's rules between settings, for values ({name: value}: the next start's, a default left
+    out) where touched (the names being saved) holds one of a rule's settings: the port needs its address; it isn't
+    the app's own port or built-in HTTPS's; Built-in certificate needs built-in HTTPS's certificate and key. Refused in
+    plain words. A reset or the environment is never refused: sharing_warning says what's left."""
+    get, touched = (lambda n: values.get(n, DEFS[n].default)), set(touched)
+    port = get("SHARING_PORT")
+    if port != "" and touched & {"SHARING_PORT", "SHARING_ADDRESS"} and not get("SHARING_ADDRESS"):
+        raise Refused(NEEDS_ADDRESS)
+    if port != "" and touched & {"SHARING_PORT", "HTTPS_PORT"}:
+        if port in (APP_PORT, app_port()):
+            raise Refused(f"The sharing port can't be {port}: the app itself listens there. Pick another, such as 8444.")
+        if port == get("HTTPS_PORT"):
+            raise Refused(f"The sharing port and built-in HTTPS's port can't both be {port}: pick another for one of them.")
+    if get("SHARING_TLS") == "builtin" and touched & {"SHARING_TLS", "HTTPS_CERT", "HTTPS_KEY"} and not https_files(values):
+        raise Refused(NEEDS_CERT)
+
+
+def names_cover(names, host):
+    """Whether a certificate's names (certificate()'s) cover host: the same name or address, or a wildcard's one label
+    (*.example.org covers share.example.org, not a.share.example.org nor example.org)."""
+    def norm(h):
+        h = (h or "").strip().strip("[]").lower().rstrip(".")
+        try:
+            return str(ipaddress.ip_address(h))
+        except ValueError:
+            return h
+    host = norm(host)
+    return any(n == host or n.startswith("*.") and "." in host and host.split(".", 1)[1] == n[2:] for n in map(norm, names))
+
+
+def sharing_warning(values):
+    """(#1339) What the sharing port's settings for the next start leave to put right, in a sentence (General → Sharing
+    port shows it), or None: a port without its address (a reset or the environment can leave one), Built-in
+    certificate without built-in HTTPS's certificate, or a certificate that doesn't name the address's host."""
+    get = lambda n: values.get(n, DEFS[n].default)   # noqa: E731
+    if get("SHARING_PORT") == "":
+        return None
+    address = get("SHARING_ADDRESS")
+    if not address:
+        return "The sharing port is set without a sharing address: give the address people will open links at, or empty the port."
+    if get("SHARING_TLS") != "builtin":
+        return None
+    files = https_files(values)
+    if not files:
+        return ("The sharing port's HTTPS is Built-in certificate, but built-in HTTPS has no certificate and key: set them "
+                "under Host, or choose Off.")
+    try:
+        names = certificate(*files)["names"]
+    except Refused:
+        return None   # (said under Host's Built-in HTTPS)
+    host = urllib.parse.urlsplit(address).hostname
+    if names_cover(names, host):
+        return None
+    return (f"The built-in certificate is for {', '.join(names[:5])}, not {host}: browsers will warn on the sharing address "
+            f"until it names {host}.")
+
+
+NO_SHARING = ("No sharing port is on, so nothing can be opened from the internet yet. An admin sets one on Settings → "
+              "Install → General → Sharing port; it's on after the next restart.")
+
+
+def sharing_address_in_force():
+    """(#1339, sharing-port 4) The sharing address while the sharing port is in force and opens, by
+    __main__.sharing_listener's rule (its port and its address, and with Built-in certificate built-in HTTPS's
+    certificate and key); else None. Only then may a share link or calendar feed be marked for the internet."""
+    if value("SHARING_PORT") == "" or not (address := value("SHARING_ADDRESS")):
+        return None
+    if value("SHARING_TLS") == "builtin" and https_files() is None:
+        return None
+    return address
+
+
+def sharing_state():
+    """(#1339) What the links' and feeds' listings say of the sharing port: {"address"} while it opens, else None."""
+    a = sharing_address_in_force()
+    return {"address": a} if a else None
+
+
+def sharing_base(internet):
+    """(#1339) {"base": …} for an answer giving out a link's or feed's address: the sharing address's for one marked for
+    the internet while it's in force, else config.given_base()'s (the public address, or none), as before."""
+    a = sharing_address_in_force() if internet else None
+    return {"base": a + "/"} if a else config.given_base()
 
 
 # ---------------------------------------------------------------- the file
@@ -565,8 +823,46 @@ def write_doc(doc):
     _write(path(), doc)
 
 
+# (request body limits) a saved list of these that their check refuses keeps the entries that pass (passing)
+IN_PART = ("RECEIVER_TRUSTED_PROXIES", "SHARING_TRUSTED_PROXIES")
+
+
+def passing(d, v):
+    """(request body limits) (kept, left) of a list v of IN_PART's that d's check refuses: the entries that pass, one
+    by one in its order, each with those kept before it (so never more than v held), and those left out."""
+    kept, left = [], []
+    for item in v if isinstance(v, list) else str(v).split(",") if isinstance(v, str) else ():
+        if not (item := str(item).strip()):
+            continue
+        try:
+            d.check(kept + [item])
+        except (Refused, TypeError, ValueError):
+            left.append(item)
+        else:
+            kept.append(item)
+    return kept, left
+
+
+def left_out(values):
+    """(request body limits) [(name, why, used, left)] of values ({name: value}, as saved) that their checks refuse: a
+    rule made stricter since one was saved. clean leaves each at its default, or one of IN_PART at the entries that
+    pass (used, as clean has it; left, the entries left out); start says so in the log."""
+    out = []
+    for name, v in (values.items() if isinstance(values, dict) else ()):
+        if (d := DEFS.get(name)) is None:
+            continue
+        try:
+            d.check(v)
+        except (Refused, TypeError, ValueError) as e:
+            why = str(e) if isinstance(e, Refused) else "It isn't a value it takes."
+            kept, left = passing(d, v) if name in IN_PART else ([], [])
+            out.append((name, why, d.check(kept) if kept else d.default, left if kept else []))
+    return out
+
+
 def clean(values):
-    """{name: value} of those that pass their check; the rest are left out (their default), never an error."""
+    """{name: value} of those that pass their check; the rest are left out (their default), never an error. (request
+    body limits) Of one of IN_PART, the entries that pass are kept (passing): never more than it held."""
     out = {}
     for name, v in (values.items() if isinstance(values, dict) else ()):
         d = DEFS.get(name)
@@ -575,7 +871,10 @@ def clean(values):
         try:
             v = d.check(v)
         except (Refused, TypeError, ValueError):
-            continue
+            kept = passing(d, v)[0] if name in IN_PART else []
+            if not kept:
+                continue
+            v = d.check(kept)
         if v != d.default:
             out[name] = v
     return out
@@ -603,8 +902,15 @@ def start(now=None, say=_say):
             say(f"[settings] {err}: the values in force are kept until it can be read")
             _started = dict(_last_good)
             return dict(_started)
-        if take_environment(doc, now, say):
+        took = take_environment(doc, now, say)
+        if config.DEMO:   # (#1176) before anything is written: a refused demo start takes nothing in, so setting it right works
+            from . import demo
+            will = clean(doc.get("good")) if doc.get("trying") or "pending" not in doc else clean(doc.get("pending"))
+            demo.check_proxies(will.get("FORWARDED_ALLOW_IPS", DEFS["FORWARDED_ALLOW_IPS"].default))
+            demo.check_sharing(will.get("SHARING_PORT", DEFS["SHARING_PORT"].default))   # (#1339)
+        if took:
             try:
+                os.makedirs(os.path.dirname(path()), exist_ok=True)   # (a first start by hand: the database's start makes it later)
                 write_doc(doc)
             except OSError as e:
                 say(f"[settings] couldn't write {path()} ({type(e).__name__}): what the environment set is used this time only")
@@ -639,6 +945,13 @@ def start(now=None, say=_say):
                 _started = pending
         else:
             _started = good
+        # (request body limits) a saved value its check refuses now never stops a start: at its default, or with the
+        # entries that pass kept, and said
+        for name, why, used, left in left_out(doc.get("pending") if _state["tried"] else doc.get("good")):
+            shown = used if used != "" else "empty (its default)"
+            taken = f"isn't all taken any more: {', '.join(left)} {'is' if len(left) == 1 else 'are'} left out" if left \
+                else "isn't taken any more"
+            say(f"[settings] {name}'s saved value {taken}, so it's {shown} until it's set again on {where(name)}. {why}")
         if not _state["fell_back"]:   # (#1158) the receiver reads only its copy: the values this start uses
             write_receiver(_started, say)
         write_web(_started, say)
@@ -805,13 +1118,14 @@ def salvage(d, text):
     as given; (value, note) where it had to be adjusted: a number past its bounds is the nearest bound; the trusted
     proxies keep the entries that pass, one by one (a network with host bits set, which uvicorn trusted nobody for, or
     * among others, is left out: never widened), and with none, this machine's own (127.0.0.1, never *); (None, note)
-    where nothing of it can be taken (then the default: the unreadable text never was in force)."""
+    where nothing of it can be taken (then the default: the unreadable text never was in force). (#1339) A port is
+    never moved to its nearest bound (its check's nearest is False): not taken, so it's off."""
     try:
         return d.check(d.read(text) if d.read else config.VARS[d.name].read(text)), None
     except (Refused, TypeError, ValueError):
         pass
     lo, hi = getattr(d.check, "lo", None), getattr(d.check, "hi", None)
-    if d.kind == "number" and lo is not None:
+    if d.kind == "number" and lo is not None and getattr(d.check, "nearest", True):
         try:
             n = float(text.strip())
         except ValueError:
@@ -832,7 +1146,7 @@ def salvage(d, text):
             kept.append(p)
         v = proxies(kept) if kept else "127.0.0.1"
         return v, f"{v} is used: what it didn't take of {text[:60]!r} is left out, never widened"
-    return None, f"not taken: {text[:40]!r} isn't a value it takes, so it's {d.default}"
+    return None, f"not taken: {text[:40]!r} isn't a value it takes, so it's {d.default if d.default != '' else 'empty (its default)'}"
 
 
 def take_environment(doc, now, say=_say):
@@ -954,6 +1268,7 @@ def change(values, by=None, now=None):
                 new.pop(name, None)
             else:
                 new[name] = v
+        sharing_check(new, values)   # (#1339) the rules between them, here for config set too (the page checks first)
         changed = [(n, base.get(n, DEFS[n].default), new.get(n, DEFS[n].default)) for n in DEFS if base.get(n) != new.get(n)]
         if not changed:
             return []

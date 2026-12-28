@@ -3,7 +3,7 @@ server.manage reencrypt after a key rotation (see crypto.py). Also the pepper fo
 hashes (load_pepper), and the files kept readable only by the app's own user (keep_private, #935)."""
 import base64, glob, os, secrets, stat
 
-from . import config, crypto, db as dbm, security as sec
+from . import config, crypto, db as dbm, offsite, security as sec
 
 
 def keep_private(walk=True):
@@ -51,7 +51,6 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
           ("journal", "id", "body"), ("imports", "id", "name"),
           ("share_links", "id", "label"), ("share_links", "id", "scope"),
           ("cost_marks", "id", "target_key"), ("cost_marks", "id", "value"),
-          ("summary_drafts", "id", "sealed"),   # (#219)
           ("med_reminders", "id", "body"), ("med_doses", "id", "body"),   # (#162, #235)
           ("med_entries", "id", "body"),   # (#1091)
           ("family_entries", "id", "body"),   # (#1134)
@@ -63,7 +62,16 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
           ("insurance_plans", "id", "body"),   # (#1137)
           ("followups", "id", "body"),   # (#1138)
           ("records_requests", "id", "body"),   # (#1133)
-          ("document_text", "doc_id", "body"))   # (#1129)
+          ("document_text", "doc_id", "body"),   # (#1129)
+          ("doc_catalog", "id", "key"), ("doc_catalog", "id", "body"), ("doc_tags", "id", "name"),
+          ("doc_links", "id", "body"),   # (#1401, DOC-2)
+          ("doc_rules", "id", "body"),   # (#1402, DOC-3)
+          ("visit_preps", "id", "body"), ("visit_prep_items", "id", "body"),   # (#1668, PREP-1)
+          ("med_supply", "id", "body"),   # (#1667, SUP)
+          ("look_marks", "id", "value"), ("csv_maps", "id", "mapping"),   # (#1671, LOOK-1)
+          ("unit_choices", "id", "value"),   # (#1648, LOOK-2)
+          ("jobs", "id", "units"),   # (#1648, LOOK-3) the unit picks a review's confirm sent
+          ("claim_appeals", "id", "body"))   # (#1673)
 
 
 def anything_encrypted(db):
@@ -86,14 +94,15 @@ def check_key(db):
             raise SystemExit(f"{e} This install's records are encrypted, and can't be read without the key they were "
                              f"written with. Put that key file back at {config.KEY_FILE} (or set SANGUITY_KEY_FILE).")
         try:
-            crypto.make_key_file(config.KEY_FILE)
+            made = crypto.make_key_file(config.KEY_FILE)
         except OSError:
             raise SystemExit(f"{e} In Docker the setup service makes it (docker compose up); otherwise set "
                              "SANGUITY_KEY_FILE to a file outside the data folder and start again.") from None
         crypto.keyring.reset()
         crypto.keyring.load()
-        print(f"Made a new encryption key at {config.KEY_FILE}. Back it up somewhere other than the data: "
-              "without it, the records and backups can't be read.", flush=True)
+        if made:
+            print(f"Made a new encryption key at {config.KEY_FILE}. Back it up somewhere other than the data: "
+                  "without it, the records and backups can't be read.", flush=True)
     sample = db.execute("SELECT path FROM documents WHERE path LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone()
     sample = sample["path"] if sample else dbm.meta_get(db, "pepper")
     try:
@@ -106,7 +115,8 @@ def check_key(db):
 def load_pepper(db):
     """Load the pepper (security.py), making it on the first start: 32 random bytes kept in the meta table,
     encrypted with the data key like any secret field. It never changes, so password hashes don't either; a key
-    rotation only re-encrypts it (seal_everything). Call after check_key."""
+    rotation only re-encrypts it (seal_everything). Call after check_key. (#1598, R2-3) Keep its sealing readable by
+    the release before: a one-click rollback runs that release's code on this database (backup._judge_today)."""
     stored = dbm.meta_get(db, "pepper")
     if stored is None:
         peppered = db.execute("""SELECT 1 FROM users WHERE pw_hash LIKE ? UNION ALL
@@ -158,9 +168,11 @@ def seal_everything(db):
         fields += 1
     # the sign-in provider's client secret (#1109, oidc.SECRET_META); the notification server's access token, and where
     # the environment's was first sent (#1130, notify.TOKEN_META, notify.ENV_META); the outbound proxy's password (#1177,
-    # outside.PROXY_PASSWORD_META); where the environment's client secret and proxy password were first sent (#1553)
+    # outside.PROXY_PASSWORD_META); where the environment's client secret and proxy password were first sent (#1553);
+    # off-site copies' sign-in, recovery phrase, older keys and SFTP host key, and whatever sealed key that list gets later
+    # (#156, offsite.SEALED_META, read here at each call)
     for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
-              "outside.proxy_password_env"):
+              "outside.proxy_password_env") + offsite.SEALED_META:
         v = dbm.meta_get(db, k)
         if v is not None and crypto.field_needs_resealing(v):
             dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))

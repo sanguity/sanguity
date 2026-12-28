@@ -86,6 +86,14 @@ ICONS = [
     "list-todo",             # Add's Follow-up (#1138)
     "wallet-cards",          # Settings: Insurance cards (#1137)
     "bell",                  # Settings: Notifications (#1130)
+    "inbox",                 # Sources' Waiting for you (needs-a-look)
+    "bug",                   # Settings: Report a problem (#1118)
+    "files",                 # the Documents tab (documents 1)
+    "file-plus",             # Add's Document (documents 2)
+    "house",                 # Household (household 3, #1669)
+    "file-up",               # Sources' Documents (#1862)
+    "tags",                  # Document tags (documents 3)
+    "list-filter",           # Document rules (documents 4)
 ]
 
 

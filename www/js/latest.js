@@ -24,8 +24,8 @@ function ltAge(t) {
     : years < 1 ? `${Math.floor(n / 30.44)} months ago` : `${years} year${years === 1 ? "" : "s"} ago`};
 }
 /* the change to each result at the latest time from the result before that time (#995), in its unit and to the places
-   they're printed with, as a key lab's tile says it (overview.js ovPrev, util.js chgWords: "↑ 0.4", "↓ 12", "no
-   change") and as the lab panel works out its change (lab-panel.js labDec, labSure: never from a value given as "<5",
+   they're printed with, as a key lab's tile says it (overview.js ovPrev, util-app.js chgWords: "↑ 0.4", "↓ 12", "no
+   change") and as the lab panel works out its change (lab-ledger.js labDec, labSure: never from a value given as "<5",
    "not worked out"); "–" with no result before it in the period. Two at the latest time each have theirs, in the order
    they're said (#982's rule for the lab panel's First to latest: the change to each) */
 function ltChange(pts, last) {
@@ -45,13 +45,8 @@ function ltChange(pts, last) {
    phone, which may freeze or close it without a pagehide) sends the marker too, but the page keeps what it shows, so
    coming back to it they're still marked. Nothing is new before the first look; with the server out of reach
    (offline), nothing is marked. Marked "New" in Everything and the latest draw day */
-let ltSeen = null;   // {seen: {import, at} | null, new: Set of import ids}; null till read, or not read
 let ltLooked = false;   // Latest shown since the page loaded, or since it was last left
 let ltAway = false;   // a row's chart opened from Latest, not yet back
-async function ltSeenLoad() {
-  ltSeen = null;
-  try { const r = await api(`profiles/${PROFILE.id}/latest/seen`); if (r.ok) { const j = await r.json(); ltSeen = {seen: j.seen, new: new Set(j.new)}; } } catch (e) {}
-}
 const ltIsNew = p => !!ltSeen?.new.has(p.imp);
 const ltNewest = () => Math.max(0, ...Object.keys(DATA?.imports || {}).map(Number).filter(Number.isInteger));
 const ltShowing = () => state.tab === "labs" && !$("#view-labs").hidden && !$("#labsLatest").hidden;
@@ -106,7 +101,7 @@ function ltRow({s, pts, last}, id, newIn) {
   const vals = last.map((p, i) => { const f = FLAG_OF(p[4]), v = cells[i].val;
     v.insertBefore(document.createTextNode(" "), v.lastChild);
     return el("span", {class: "lt-v" + (f ? " out" : "")}, i ? el("span", {class: "vh", text: "; "}) : null, v,
-      f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null); });
+      f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null, p.crit ? el("span", {class: "lt-crit"}, el("span", {class: "vh", text: ", "}), CRITICAL_SAID) : null); });
   const origs = cells.map(c => c.orig).filter(Boolean);
   // at its charts' own address (#1026); opened in a new tab or window (the browser's), the lab is among those charted there
   const elsewhere = () => { state.sel.add(s.name); save(); };
@@ -133,7 +128,7 @@ function ltKept() { try { const v = JSON.parse(localStorage.getItem(LT_KEY()) ||
 function ltKeep(part) { try { localStorage.setItem(LT_KEY(), JSON.stringify({...ltKept(), ...part})); } catch (e) {} }
 let ltF = null;   // {q: the name typed, flagged: Flagged only}, read once a profile's records are shown
 const ltMatch = (s, q) => !q || [s.name, nice(s.name), s.panel || ""].some(t => t.toLowerCase().includes(q));   // as Labs' filter (trends.js labMatch)
-const ltFlagged = r => r.last.some(p => FLAG_OF(p[4]));   // its latest flagged by the one rule (▲ ▼ ◆), either of two at that time
+const ltFlagged = r => !!r.words?.f || r.last.some(p => FLAG_OF(p[4]));   // its latest flagged by the one rule (▲ ▼ ◆), either of two at that time, or a later one in words that its report flags (#1236)
 function ltFilters() {
   if (!ltF) {
     const k = ltKept();
@@ -168,15 +163,15 @@ function renderLatest() {
   let none = 0, out = 0, day = "";
   if (show === "day") for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (p.ts >= state.from && p.ts <= state.to && isoDay(p.ts) > day) day = isoDay(p.ts);
   // (#1236) a result given in words ("Negative", "No growth": a series' txt), listed under the rows for a test with no
-  // result in numbers in the period: its latest, its words and day. None for New (which import brought it isn't kept);
+  // result in numbers in the period: its latest, its words and day. For New, those an import since brought;
   // for the latest draw day, that day's (the day of words where no result in numbers is in the period)
-  const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim()})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
+  const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim(), f: FLAG_OF(x.flag), unknown: !!x.unknown, other: !!x.other, imp: x.imp})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
   if (show === "day" && !day) for (const s of SERIES) if (!s.watch) for (const w of said(s)) if (isoDay(w.ts) > day) day = isoDay(w.ts);
   const words = [];
   for (const s of SERIES) {
-    if (s.watch || show === "new" || s.pts.some(p => p.ts >= state.from && p.ts <= state.to)) continue;
-    const ws = said(s).filter(w => show !== "day" || isoDay(w.ts) === day);
-    if (ws.length) words.push({s, last: ws.reduce((a, w) => w.ts > a.ts ? w : a)});
+    if (s.watch || s.pts.some(p => p.ts >= state.from && p.ts <= state.to && (show !== "new" || ltIsNew(p)))) continue;
+    const ws = said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day);
+    if (ws.length) words.push({s, last: ws.reduce((a, w) => w.ts > a.ts || w.ts === a.ts && w.f && !a.f ? w : a)});
   }
   for (const s of SERIES) {
     if (s.watch || !s.pts.length) continue;
@@ -186,13 +181,20 @@ function renderLatest() {
     ids.set(s, id);
     const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to);
     const of = show === "new" ? pts.filter(ltIsNew) : show === "day" ? pts.filter(p => isoDay(p.ts) === day) : pts;
-    if (of.length) rows.push({s, pts, last: ckLast(of)});
-    else if (show === "new") { if (s.pts.some(ltIsNew)) out++; }
+    if (of.length) {
+      const last = ckLast(of), w = said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day).reduce((a, w) => !a || w.ts > a.ts || w.ts === a.ts && w.f ? w : a, null);
+      if (w && w.ts > last[0].ts) words.push({s, last: w, before: last});   // its latest is the words: listed by them, the number before it beside them
+      else rows.push({s, pts, last, words: w && (w.f || w.unknown) && w.ts === last[0].ts ? w : null});   // (#1236: listed with the words, as well as its row)
+    }
+    else if (show === "new") { if (s.pts.some(ltIsNew) && !words.some(w => w.s === s)) out++; }
     else if ((show === "all" || !pts.length) && !words.some(w => w.s === s)) none++;
   }
-  const wordsShown = f.flagged ? [] : words.filter(w => ltMatch(w.s, f.q));
+  // the number before a latest result in words, flagged, said whatever the period or Show leaves out, in the view's line too
+  const flaggedB = flaggedBeforeWords(state.to).filter(x => words.some(w => testOf(w.s) === x.test) && !rows.some(r => testOf(r.s) === x.test && ltFlagged(r)));
+  for (const w of words) { const x = flaggedB.find(x => x.test === testOf(w.s) && x.ts === w.last.ts); if (x) [w.before, w.unit, w.flagged] = [ckLast(x.s.pts.filter(p => p.ts <= x.p.ts)), x.s.unit, true]; }
+  const wordsShown = words.filter(w => ltMatch(w.s, f.q) && (!f.flagged || w.last.f || w.flagged));   // (#1236: Flagged only keeps those their report flags)
   const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length + words.length, k = shown.length + wordsShown.length;
-  const fresh = show === "new" ? 0 : shown.filter(r => (show === "day" ? r.last : r.pts).some(ltIsNew)).length;   // as New alone counts them
+  const fresh = show === "new" ? 0 : shown.filter(r => (show === "day" ? r.last : r.pts).some(ltIsNew)).length + wordsShown.filter(w => ltIsNew(w.last)).length;   // as New alone counts them
   $("#ltQn").textContent = (k < n ? `${k || "None"} of ${n} lab${n === 1 ? "" : "s"}` : `${n} lab${n === 1 ? "" : "s"}`) + (f.flagged ? ", flagged only" : "");
   $("#ltNew").textContent = fresh ? ` · ${fresh} new` : "";   // in the heading (#1027)
   filterLine([f.flagged && "Showing flagged labs only", f.q && `${f.flagged ? "" : "Showing labs "}matching “${ltF.q.trim()}”`], ltReset, () => $("#ltQ"), $("#ltSum"));
@@ -209,23 +211,34 @@ function renderLatest() {
     : [!n ? `No lab has a result ${ltPeriod()}.` + longer(none)
       : `Each lab's latest result ${ltPeriod()}.` + (none ? ` ${none} more ${none === 1 ? "has" : "have"} none in it.` : "")];   // (with none in the period, said once: #1027)
   $("#ltSays").replaceChildren(...says);
+  const ltRowBox = $("#ltSays").parentElement;
+  if (ltRowBox?.classList.contains("lt-says-row")) {
+    ltRowBox.querySelector(".ex-info")?.remove();
+    const ltInfo = explainTermsButton("latest");
+    if (ltInfo) { ltInfo.dataset.place = "latest"; ltRowBox.append(ltInfo); }
+  }
   // the heading's hint (#1298): how many of the labs Show lists are outside their range at their latest, whatever the
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
-  const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR;
-  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`);
+  const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR + words.filter(w => w.last.f).length;
+  const unsure = expectedFirst([...words.filter(w => w.last.unknown), ...rows.filter(r => r.words?.unknown)], x => (x.words || x.last).other).map(x => nice(x.s.name));
+  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure, rows.filter(r => !r.last.some(labHasRange)).length, rows.filter(r => r.last.some(rangeUnplaced)).length, flaggedBeforeSaid(flaggedB));
   $("#ltFind").textContent = find ? find + "." : "";
   $("#ltFind").hidden = !find;
   ltSaid = says.filter(x => typeof x === "string" && !/^\s*·?\s*$/.test(x)).join("").trim(); ltN = n;
   const by = new Map(shown.map(r => [r.s, r])), groups = labGroups(byFrequency(shown.map(r => r.s)));
+  const panelH = panel => { const h = el("h3", {class: "ov-panel lab-panel", text: panel}), b = explainPanelButton(panel); return b ? el("div", {class: "panel-h"}, h, b) : h; };
   $("#ltRows").replaceChildren(...!n ? []
-    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"} in this period is flagged.` : "No lab matches these filters."})]
-    : groups.flatMap(({panel, labs}) => [groups.length > 1 ? el("h3", {class: "ov-panel lab-panel", text: panel}) : null,
+    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? RANGES_LOST ? rangesUnsaid(`any lab's ${show === "new" ? "new" : "latest"} result in this period`) + "." : `No lab's ${show === "new" ? "new result" : "latest result"}${unsure.length ? " given in numbers" : ""} in this period is flagged${unsure.length ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
+    : groups.flatMap(({panel, labs}) => [groups.length > 1 ? panelH(panel) : null,
       // each panel's columns named over its rows, as Key labs' (#1297)
-      el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "6 months", "Change"].map(t => el("span", {text: t}))),
+      el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Place in its range", "6 months", "Change"].map(t => el("span", {text: t})),
+        el("span", {class: "lt-key", text: "Under each lab: its place in its range, then 6 months"})),   // (in their place where the rows are stacked)
       el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltRow(by.get(s), ids.get(s), show === "new" ? null : show === "day" ? by.get(s).last : by.get(s).pts))))].filter(Boolean)));
+  wordsShown.push(...shown.filter(r => r.words?.f).map(r => ({s: r.s, last: r.words})));
   $("#ltWordsBox").replaceChildren(...wordsShown.length ? [el("h3", {class: "ov-panel lab-panel", text: "Results given in words"}),
-    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last}) =>
-      el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), ", ", el("span", {class: "s", text: fmtD(last.ts)}))))] : []);
+    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last, before, unit}) =>
+      el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), last.f ? [" ", el("span", {class: "st " + last.f.cls, text: `${last.f.mark} ${last.f.word}`})] : "", ", ", el("span", {class: "s", text: fmtD(last.ts)
+      + (before ? ` (before it: ${before.map(p => flaggedNumber(p[5] || fmtNum(p[1]), unit ?? s.unit, p[4], p.crit).trim()).join("; ")}, ${fmtD(before[0].ts)})` : "")}))))] : []);
 }
 /* the latest draw day's line (#1259): its date, and a link to its drawer, each lab day of it (a day of two imports has
    two, each named by where it came from, numbered where that's the same), where its results are and its PDF (#1258) */
@@ -252,6 +265,6 @@ addEventListener("hashchange", () => requestAnimationFrame(() => {   // (after a
   if (state.labsView === "latest" && h.ltRow) document.getElementById(h.ltRow)?.focus();
   else if (state.labsView === "chart" && h.ltChart) {
     const c = [...$("#charts").querySelectorAll(".chart")].find(c => c._s?.name === h.ltChart[0] && c._s.unit === h.ltChart[1]);
-    c?.querySelector(state.tables.has(h.ltChart[0]) ? ".hd .lab-open" : "svg.ck")?.focus();
+    c?.querySelector(tableShown(h.ltChart[0]) ? ".hd .lab-open" : "svg.ck")?.focus();
   }
 }));

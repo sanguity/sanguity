@@ -43,7 +43,7 @@ was for, and refuses any host the source's setup doesn't name (#97).
 """
 import hashlib, ipaddress, json, re, secrets, time, urllib.parse
 
-from . import activity, config, crypto, db as dbm, outside, settings, smart
+from . import activity, clock, config, crypto, db as dbm, nesting, outside, settings, smart
 
 PENDING_SECONDS = 600          # a sign-in must come back within this
 EARLY = 60                     # renew an access token this long before it runs out
@@ -75,7 +75,7 @@ KINDS = {
     # #228: appointments, allergies, pharmacy fills and immunizations, each a kind of its own, so a connection made
     # before asks to sign in again only when one is turned on (their scopes are new)
     "appointments": ("Appointments", "Upcoming appointments booked with the practice.", ("Appointment",)),
-    "problems": ("Problems", "The problem list: diagnoses and health concerns.", ("Condition",)),
+    "problems": ("Conditions", "The problem list: diagnoses and health concerns.", ("Condition",)),
     "allergies": ("Allergies", "Allergies and intolerances, with the reactions and severity recorded.",
                   ("AllergyIntolerance",)),
     "medications": ("Medications", "Prescriptions, with their instructions and status.", ("MedicationRequest",)),
@@ -142,7 +142,7 @@ def clean_since(since):
         time.strptime(since, "%Y-%m-%d")
     except ValueError:
         raise Problem("That start date isn't a real date.", 400) from None
-    if since > time.strftime("%Y-%m-%d"):
+    if since > clock.today().isoformat():
         raise Problem("The start date can't be in the future.", 400)
     return since
 
@@ -308,7 +308,7 @@ GUIDES = {
                      "URL), copy the client ID and secret, and use this sandbox FHIR base with Blue Button's synthetic "
                      "beneficiaries.", "paste": ["sandbox"]},
             {"title": "Wait for the plan's review, if it has one",
-             "text": "Many plans approve an app before it works with real members, and some take only organisations. "
+             "text": "Many plans approve an app before it works with real members, and some take only organizations. "
                      "Meanwhile, add the plan below with Waiting for the vendor's review ticked, so people know it's "
                      "coming and upload their plan's export instead."},
         ],
@@ -694,7 +694,7 @@ def _claims(token):
         return {}
     try:
         import base64
-        c = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+        c = nesting.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
         return c if isinstance(c, dict) else {}
     except ValueError:
         return {}
@@ -924,7 +924,8 @@ def sync_now(db, pid, cid):
 
 def disconnect(db, who, pid, cid, remove_records=False, ip=None):
     """Revoke where the vendor can, delete the credentials, and keep or remove the records. Returns
-    {"revoked": True/False/None (no revocation endpoint), "removed": imports undone}."""
+    {"revoked": True/False/None (no revocation endpoint), "removed": imports undone}, with remove_records "kept" too:
+    imports that couldn't be undone because something else still uses one of their documents (#1872)."""
     from . import history
     c = get(db, pid, cid)
     revoked = None
@@ -952,22 +953,27 @@ def disconnect(db, who, pid, cid, remove_records=False, ip=None):
         # here, under the write lock: a pull either made its job before this (found now) or finds this connection
         # disconnected and makes none (sync._first); a save after this finds it too (sync.first_saved)
         first = db.execute("SELECT first_job FROM connections WHERE id=? AND cursor IS NULL", (cid,)).fetchone()
-        first = jobs.cancel_first_pull(db, pid, first[0], who, ip) if first and first[0] else None
-    if first:
-        jobs._cancel_files(db, pid, first[0], first[1])
+        if first and first[0]:   # its preview and upload's files go once this commits (#1826)
+            jobs.cancel_first_pull(db, pid, first[0], who, ip)
     # the resources it read, kept for rebuilding lab days: after the commit, so a pull that wrote them before it is
     # undone, and one after it finds it disconnected and writes nothing (sync._keep_store, #591)
     sync.forget_store(pid, cid)
-    removed = 0
+    removed = kept = 0
     if remove_records:
         for (iid,) in db.execute("SELECT id FROM imports WHERE connection_id=? ORDER BY id DESC", (cid,)).fetchall():
             try:
                 history.undo(db, pid, iid, who, ip)
                 removed += 1
-            except history.Refused:
-                pass
-    activity.log(db, "disconnect", who, pid, {"source": c["source"], "revoked": revoked, "removed": removed}, ip)
-    return {"revoked": revoked, "removed": removed}
+            except history.Refused as e:
+                # (#1872) one that can't be undone (409: a bill or another record still uses one of its documents,
+                # #1861) stays, and the reply says how many; one gone already (404) isn't counted
+                kept += 1 if e.status == 409 else 0
+    detail = {"source": c["source"], "revoked": revoked, "removed": removed}
+    out = {"revoked": revoked, "removed": removed}
+    if remove_records:
+        detail["kept"] = out["kept"] = kept
+    activity.log(db, "disconnect", who, pid, detail, ip)
+    return out
 
 
 # ---------------------------------------------------------------- what a connection pulls, and its attachments (#99, #101)

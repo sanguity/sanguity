@@ -14,7 +14,7 @@ activity log says it was exported, in which format and with which parts.
 | File | |
 |---|---|
 | `bundle.json` | A FHIR R4 (4.0.1) `Bundle` of type `collection`: the `Patient` first, then every record as a resource, then the `Practitioner`s, `Organization`s, `Location`s, `Device`s and `Coverage`s the records name |
-| `documents/<id>/<name>` | Each document's file, as it was uploaded, with an HTML record's pictures and stylesheets beside it. Its `DocumentReference` points at it by a path relative to `bundle.json` (percent-encoded, as a `url` must be) |
+| `documents/<id>/<name>` | Each document's file, as it was uploaded, named by its date and title ("2026-10-26 Letter from Dr. Lin.pdf"; an HTML record keeps its own name, its pictures and stylesheets beside it). Its `DocumentReference` points at it by a path relative to `bundle.json` (percent-encoded, as a `url` must be) |
 | `letters/<n>.html` | A letter written in the records themselves (a portal's letters), as the file its `DocumentReference` points at |
 | `README.txt` | What's in it, by resource type, and what was left out |
 
@@ -48,9 +48,11 @@ order they come.
 
 ## What becomes what
 
-US Core's conventions are followed where they apply: LOINC codes for vital signs and, where Sanguity knows them
-([lab-aliases.json](../lab-aliases.json)), for lab results; UCUM units (`mm[Hg]`, `Cel`, `[lb_av]`, `10*3/uL`...)
-beside the unit as reported; CVX vaccine codes; RxNorm and NDC drug codes; HL7's category and status code systems.
+US Core's conventions are followed where they apply: LOINC codes for vital signs and for lab results, the code a
+result was imported with (its series', a text result's too) or, where it came without one, the one Sanguity knows for
+its name ([lab-aliases.json](../lab-aliases.json)); never the list's code for a result an import told apart by its own
+("Creatinine (LOINC 2161-8)", #1954); UCUM units (`mm[Hg]`, `Cel`, `[lb_av]`, `10*3/uL`...) beside the unit as
+reported; CVX vaccine codes; RxNorm and NDC drug codes; HL7's category and status code systems.
 Vital signs whose unit is a UCUM unit claim FHIR's own vital-signs profiles (`meta.profile`: `bp`, `heartrate`,
 `bodyweight`, `bodyheight`, `bodytemp`, `oxygensat`, `resprate`). Resources don't claim US Core profiles: US Core's
 Patient needs an identifier from a health system and an administrative gender, which Sanguity doesn't hold.
@@ -120,9 +122,12 @@ and activity (`Activity`, `Heart`, `Sleep`, `Body`, `Glucose`...), as a second `
 ## What isn't in it
 
 A FHIR bundle has no place for these, so they stay out, and the page and README.txt say so: **the journal**, the
-profile's **settings** (other than About this person), **workouts**, **out-of-pocket payments**, the **activity log**
-and the **original uploads**. Whatever is unticked stays out too, and cycle records unless ticked for this export.
-README.txt also counts anything else left out, such as a document whose file is no longer on the server. For
+profile's **settings** (other than About this person), **workouts**, **out-of-pocket payments**, **logged doses**,
+**dose schedules**, **medications' supply settings**, **visit questions and notes**, **follow-ups**, **records requests**,
+**appeals of claims and disputes of bills**, **bills and plan years typed in**, **insurance plans and cards**,
+**documents' tags, notes, links and rules**, **the activity log** and **the original uploads**. Whatever is unticked stays out too, and cycle records unless ticked for this export.
+README.txt says how many of most of them were left out (your own Only me questions for a visit aren't counted), and anything else
+that was, such as a document whose file is no longer on the server. For
 everything, settings and the journal included, use Sanguity's own format.
 
 ## Reading it back

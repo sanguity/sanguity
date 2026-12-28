@@ -1,9 +1,10 @@
 /* Sanguity · import page, "Type them in" tab: records other than lab results (visits, stays, medications, claims,
-   documents...), one form each, added by a chip per kind (in groups, #285) and saved with the typed lab results as one import
+   payments...), one form each, added by a chip per kind (in groups, #285) and saved with the typed lab results as one import
    (server/routes_manual.py, server/manual_items.py). The page sends what's typed as {"kind", field: text}; the server
    reads it and says, per form and per field, what it became or what's wrong, and import-manual.js shows it here
-   through window.sanguityRecords. A document's file goes first through the upload routes (one upload per file, so
-   through nginx's upload route and its limits); the form then names the upload and the file.
+   through window.sanguityRecords. A payment's receipt goes first through the upload routes (one upload per file, so
+   through nginx's upload route and its limits); the form then names the upload and the file. Letters and other
+   documents are added with Add → Document (doc-add.js), not here.
    Plain script after util.js and before import-manual.js; its own names stay inside this function. */
 "use strict";
 (function () {
@@ -29,17 +30,17 @@
       ["start", "Started", "date"], ["stop", "Stopped", "date", OPT], ["prescriber", "Prescribed by"],
       ["status", "Status", "select", [["", "–"], ["Active", "Active"], ["Stopped", "Stopped"], ["On hold", "On hold"], ["Completed", "Completed"]]]]],
     rx: ["Pharmacy fill", [["date", "Filled", "date"], ["drug", "Drug"], ["pharmacy", "Pharmacy"], ["supply", "Days' supply", "number", OPT],
-      ["billed", "Billed", "money", OPT], ["paid", "Insurance paid", "money", OPT], ["owe", "You paid", "money", OPT], ["insurer", "Insurer", "text", OPT]]],
+      ["billed", "Billed", "money", OPT], ["paid", "Paid by insurance", "money", OPT], ["owe", "You paid", "money", OPT], ["insurer", "Insurer", "text", OPT]]],
     problem: ["Problem or diagnosis", [["name", "Problem or diagnosis"], ["status", "Status", "select", [["Active", "Active"], ["Resolved", "Resolved"], ["Inactive", "Inactive"]]],
       ["since", "Since", "date", OPT], ["type", "Type", "select", [["Diagnosis", "Diagnosis"], ["Problem", "Problem"], ["Allergy", "Allergy"]]]]],
     immunization: ["Immunization", [["date", "Date given", "date"], ["vaccine", "Vaccine", "text", "Flu shot, Tdap…"],   // #179
       ["dose", "Dose number", "text", OPT], ["site", "Site", "text", "Left arm"], ["lot", "Lot number", "text", OPT],
       ["who", "Given by", "text", OPT], ["where", "Where", "text", "Clinic or pharmacy"]]],
     claim: ["Insurance claim", [["date", "Date of service", "date"], ["provider", "Provider"], ["title", "Service", "text", "Office visit"],
-      ["billed", "Billed", "money"], ["paid", "Plan paid", "money"], ["owe", "You owe", "money"], ["ded", "Toward the deductible", "money", OPT],
+      ["billed", "Billed", "money"], ["paid", "Paid by insurance", "money"], ["owe", "You owe", "money"], ["ded", "Toward the deductible", "money", OPT],
       ["status", "Status", "select", [["", "–"], ["Paid", "Paid"], ["Processed", "Processed"], ["Pending", "Pending"], ["Denied", "Denied"]]],
       ["insurer", "Insurer"], ["claim", "Claim #", "text", OPT], ["category", "Type of care", "select", [["", "Work it out"], ...CATS.map(c => [c, c])]]]],
-    payment: ["Out-of-pocket payment", [["date", "Date", "date"], ["payee", "Paid to"], ["amount", "Amount", "money"],
+    payment: ["Out-of-pocket payment", [["date", "Date", "date"], ["payee", "Paid to"], ["amount", "Amount", "text", "-15.00 for a refund"],   // (text: a phone's number keys have no minus)
       ["group", "For", "select", ["Medical bills", "Pharmacy", "Health insurance premiums", "Dental", "Vision", "Equipment & supplies", "Other medical"].map(g => [g, g])],
       ["account", "Paid with", "text", "HSA card, check… (optional)"], ["hsa", "HSA or FSA", "select", [["", "Neither"], ["HSA", "HSA"], ["FSA", "FSA"]]],
       ["memo", "Memo", "text", OPT], ["file", "Receipt (optional)", "file"]]],   // #55: the receipt is kept as a document
@@ -61,8 +62,8 @@
     home: ["Weight or steps at home", [["date", "Date", "date"], ["weight", "Weight", "number"], ["weight_unit", "Unit", "select", UNITS.weight_unit],
       ["steps", "Steps", "number"]]],
     workout: ["Workout", [["date", "Date", "date"], ["time", "Start", "time"], ["minutes", "Minutes", "number"], ["activity", "Activity", "text", "Walk, swim…"]]],
-    document: ["Letter or document", [["date", "Date", "date"], ["time", "Time", "time"], ["title", "Title"],
-      ["doctype", "Kind", "select", [["document", "Document"], ["letter", "Letter"]]], ["where", "From", "text", OPT], ["file", "File", "file"]]],
+    // (documents 2, #1400: a letter or document is added with Add → Document, on the Documents tab; the server's
+    // document kind stays, for Costs' bill)
   };
   // #224: what a home reading's form is for, under its name; and its units as this person chose them (Settings → Units)
   const HOME = "Shown on Body and activity beside the phone's readings, as typed in. To correct one, type it again for the same date and time.";
@@ -85,12 +86,12 @@
     }
   }
   const MAX_LEN = {long: 4000};
-  const ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,application/pdf,image/png,image/jpeg,image/gif";
+  const ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
   /* #285: the kinds as chips in groups, each adding its form at the end of the list. A height is typed in About this
      person, where its history is (the server still reads one sent here) */
   const GROUPS = [["Results and visits", ["labs", "visit", "vitals", "stay", "procedure", "imaging", "study", "immunization", "problem", "upcoming"]],
     ["Medications", ["med", "rx"]], ["Home readings", ["home_bp", "home_glucose", "home_temp", "home_spo2", "home", "workout"]],
-    ["Money", ["claim", "payment"]], ["Documents", ["document"]]];
+    ["Money", ["claim", "payment"]]];
   const CHIP = {labs: "Lab results", home_bp: "Blood pressure", home_glucose: "Blood glucose", home_temp: "Temperature", home_spo2: "Blood oxygen",
     home: "Weight or steps"};   // a home reading's chip under Home readings; its form says "at home"
   const box = $("#manItems"), kindsBox = $("#manKinds");
@@ -102,7 +103,7 @@
   const size = n => n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " bytes";
 
   /* #1310: each chip with its kind's icon in its colour, as the import review and the Overview show the same kinds
-     (util.js kindIcon and CATS' colours; a kind with no category of its own takes the review's icon and colour for it,
+     (util-app.js kindIcon and CATS' colours; a kind with no category of its own takes the review's icon and colour for it,
      import-jobs.js EXTRA, copied here: keep the two in step). The chip stays a neutral ink control: only the icon is
      coloured, by its colour attribute. Procedures' and reports' colours are under 3:1 on a white chip, so their icons
      are drawn in the data's neutral grey, as the uncategorised kinds' are (--other, #1265) */
@@ -223,7 +224,7 @@
   /* ---------------------------------------------------------------- a document's file: sent as an upload of its own */
   async function call(path, opts) {
     const r = await api(path, opts);
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && (opts?.method || "GET") === "GET") { location.replace("login.html"); throw new Error("signed out"); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || "The server answered " + r.status + ".");
     return j;
@@ -237,7 +238,7 @@
     const note = card.querySelector(".man-file"), p = pid(), mine = String(++seq);
     forget(card);
     card.dataset.sending = mine;
-    if (!/\.(pdf|png|jpe?g|gif)$/i.test(file.name)) { note.textContent = "Attach a PDF or a picture (PNG, JPEG or GIF)."; delete card.dataset.sending; changed(); return; }
+    if (!/\.(pdf|png|jpe?g)$/i.test(file.name)) { note.textContent = "Attach a PDF or a picture (PNG or JPEG)."; delete card.dataset.sending; changed(); return; }
     note.textContent = `Uploading ${file.name}…`;
     try {
       const up = await call(`profiles/${p}/uploads`, {method: "POST"});
@@ -303,7 +304,7 @@
     busy: () => cards().some(c => c.dataset.sending),
     count: () => cards().length,
     onchange: f => { changed = f; },
-    saved() { cards().forEach(c => { c.dataset.saved = "1"; c.remove(); }); },
+    saved(again) { cards().forEach(c => { c.dataset.saved = "1"; c.remove(); }); if (again) add(again, false); },   // (again: that kind's form, new)
     reset() {   // another profile: what's typed stays, but a file was uploaded to the one before, so it's chosen again
       for (const c of cards()) {
         if (!c.dataset.upload && !c.dataset.sending) continue;

@@ -2,9 +2,19 @@
 /* in app.css's pages layer, after app.css's own rules (#251): it wins over them as it did before the layers */
 @layer pages {
 .sum textarea{width:100%;resize:vertical}
+/* (#1668, visit-prep 5) the visit's questions and notes: prep.js's section (app.css .prep-*) in its card, its line under
+   the heading; in the preview each as typed, its lines kept */
+#sumPrep .prep-list{margin:var(--sp-2) 0}
+#sumPrep .prep-line{margin:0 0 var(--sp-2)}
+#sumPrep .prep-adds{display:flex;flex-wrap:wrap;gap:var(--sp-2)}   /* (.acct .btn has no margin of its own) */
+.sum-prep li{white-space:pre-line;overflow-wrap:anywhere}
 .sum .form.inline select{max-width:100%}
 .sum .form.inline label{min-width:0;max-width:100%}
 .sum-sections{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);margin:var(--sp-2) 0 var(--sp-3)}
+/* (#1373) the conditions to include, under the sections: a name long or short wraps, never past a phone's width */
+.sum-conds{border:0;padding:0;margin:0 0 var(--sp-3);min-width:0}
+.sum-conds legend{padding:0;font-weight:var(--fw-semibold)}
+.sum-conds .check{display:flex;gap:var(--sp-1);overflow-wrap:anywhere}
 .sum-notice{margin:var(--sp-3) 0 0}
 /* the options and the preview (#288): side by side where there's room (#1275, below); dimmed while it's drawn again.
    The preview's cells wrap in its pane above a phone's width too (#523: at 768-1100 px, beside the sidebar, its tables ran past it) */
@@ -54,7 +64,7 @@
 /* on a phone each row is a card (app.css, #320): its cells wrap, so a long name and a date fit inside it (#324) */
 @media (max-width:640px){ .sum-preview .tbl td{white-space:normal;overflow-wrap:anywhere} }
 /* #523: and so where the pane is too narrow for a table's columns (beside the sidebar at 768-800 px, the trends' seven
-   ran 50 px past it): a row a card there too, its cells named (labelCells, util.js); a measure's table stays one (#225) */
+   ran 50 px past it): a row a card there too, its cells named (labelCells, util-app.js); a measure's table stays one (#225) */
 #prevBody{container-type:inline-size}
 @container (width < 31rem){   /* (496 px at the usual size, 31rem: the trends' fit) */
   .sum-preview .tbl:not(.measures) thead{display:none}

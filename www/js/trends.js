@@ -2,7 +2,6 @@
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
 /* ---------------------------------------------------------------- labs */
-function latest(s) { return s.pts[s.pts.length - 1]; }
 /* ---- the Labs filter (#192): lab names, typed in the lab list's header (charts) or the heatmap's (#labQ, #hmQ: one
    filter for both views, not kept after a reload). state.labQ is what's typed, in lower case ("" for none); the
    Timeline's search is state.q. labMatch(s): a lab the filter lets through, by its name in the records, the name it's
@@ -28,7 +27,7 @@ function clearLabFilter() { state.labQ = ""; $("#labQ").value = $("#hmQ").value 
 }
 /* a lab's row given focus scrolls clear of the list's sticky header (#202, 2.4.11) */
 new ResizeObserver(([e]) => { const list = e.target.parentElement; if (list) list.style.scrollPaddingTop = e.target.offsetHeight + 4 + "px"; }).observe($("#series .series-hd"));
-/* the list's labs by panel (#279, labGroups in util.js), the most measured first in each and the panels in that order;
+/* the list's labs by panel (#279, labGroups in util-app.js), the most measured first in each and the panels in that order;
    the labs with no panel in a collapsed Other (open while filtering, or once opened). Series, not names: a lab kept in
    two units is two rows (#438) */
 const byFrequency = list => [...list].sort((a, b) => b.n - a.n || nice(a.name).localeCompare(nice(b.name)));
@@ -53,9 +52,18 @@ function renderSeriesList() {
       box = el("details", {class: "grp-other", open: labOtherOpen || !!state.labQ || null, ontoggle: ev => { if (!state.labQ) labOtherOpen = ev.target.open; }},
         el("summary", {class: "grp lab-panel"}, el("h3", {text: panel}), el("span", {class: "grp-n"})));
       wrap.append(el("div", {class: "grp-other-w"}, el("label", {class: "grp-all-o"}, panelAll(panel, labs, wrap)), box));   // its checkbox beside the summary, not in it (a control in a control)
-    } else wrap.append(el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l"}, panelAll(panel, labs, wrap), el("span", {text: panel}))));   // the panels as headings, under the list's h2 (#441), each with its checkbox for all its labs (#1696)
+    } else {   // the panels as headings, under the list's h2 (#441), each with its checkbox for all its labs (#1696) beside it, not in
+      // it: in it, its name was in the heading's, "<panel>, all <panel>" (#1738). The name, a label for it, still ticks it
+      const all = panelAll(panel, labs, wrap);
+      const base = "grpall_" + panel.replace(/\W/g, "_");   // "A-B" and "A_B" apart, as the rows' ids
+      all.id = base;
+      for (let k = 2; ids.has(all.id); k++) all.id = base + "_" + k;
+      ids.add(all.id);
+      // in a label of its own, without words (its name its aria-label): on a phone its 44 px target (app.css .grp-all-b)
+      wrap.append(el("div", {class: "grp-h"}, el("label", {class: "grp-all-b"}, all), el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l", for: all.id, text: panel})), explainPanelButton(panel)));
+    }
     for (const s of labs) {
-      const L = latest(s), tq = testLink(s.name, true), fl = FLAG_OF(L?.[4]), lv = L ? `${L[5] || fmtNum(L[1])} ${s.unit}` : "";   // #163
+      const L = latest(s), tq = explainButton(s.name, true), fl = FLAG_OF(L?.[4]), lv = L ? `${L[5] || fmtNum(L[1])} ${s.unit}` : "";   // #163
       const base = "s_" + s.name.replace(/\W/g, "_");   // a lab's second unit: s_Hemoglobin_2 (#438)
       let id = base;
       for (let k = 2; ids.has(id); k++) id = base + "_" + k;
@@ -104,13 +112,6 @@ function otherSays() {
   d.querySelector(".grp-n").textContent = ` · ${n} lab${n === 1 ? "" : "s"}${on ? `, ${on} charted` : ""}`;
 }
 let hoverT = null;
-/* the rows of the event track over the charts (event-track.js, #294), one per layer: {name, short (its name on the
-   track, which draws it), space(L, R) -> its height in px for a plot from L to R (none given: any; 0: nothing to show;
-   growing with larger text, ckK, #633, and a medication's name with its lines, #978),
-   draw(g, x, top, R, L) draws it from y = top, x(t) being the charts' time scale from L to R, and rows() -> [[t, kind,
-   words, open(), its kind's key for an icon]] gives its table's. meds.js, medlog.js, journal.js and cycle.js add
-   theirs. */
-const CHART_LAYERS = [];
 function renderCharts() {
   const box = $("#charts"); box.replaceChildren();
   legendSync();   // the Legend's keys for what the charts draw (#250, #301)
@@ -153,29 +154,30 @@ function labAxisDraw(svg = $("#charts .ck-axis")) {
   svg.replaceChildren(...g);
   if (svg._h !== h) { svg._h = h; footH(svg.parentElement); }   // (not again each frame of a drag)
 }
-const MARK_KINDS = new Set(["procedure", "imaging"]);
-/* a procedure's or an imaging's mark on the event track over the charts (#294), in its kind's colour and shape (util.js KIND_SHAPE,
+/* a procedure's or an imaging's mark on the event track over the charts (#294), in its kind's colour and shape (util-app.js KIND_SHAPE,
    #301): a plus and a square, never a ● like a result or a ▲ or ▼, which on the same chart say above or below range
    (#250). The Legend draws the same. */
 const evHead = (k, cx, cy) => shapeMark(KIND_SHAPE[k], cx, cy, 3.7, {class: "evhead", "data-k": k, fill: CAT_OF[k].color});
-/* the Legend's keys for what's drawn over or under the charts: each only while its kind is on them in these dates
-   (#301), LEGEND_HAS[its data-legend]() saying so; journal.js and cycle.js add theirs */
-const LEGEND_HAS = {procedure: () => markEvents().some(e => e.k === "procedure"), imaging: () => markEvents().some(e => e.k === "imaging"),
-  // a ◆ on a chart shown, a result its report flags without saying which way (#819), named beside ▲ and ▼
-  flagged: () => SERIES.some(s => !s.watch && state.sel.has(s.name) && s.pts.some(p => p.ts >= state.from && p.ts <= state.to && flagSaysNeither(p[4])))};
-function legendSync() { for (const k of document.querySelectorAll("#view-labs .chart-legend [data-legend]")) k.hidden = !LEGEND_HAS[k.dataset.legend]?.(); }
+function legendTermsWire() {   // at the end of the caption on ranges: in the header's row it pushed the Legend to a second line at 1400 px
+  const note = document.querySelector("#view-labs .labs-head .range-note");
+  if (!note || note.querySelector(".ex-info")) return;
+  const b = explainTermsButton("labs-legend");
+  if (b) { b.dataset.place = "labs-legend"; b.classList.add("chart-only"); note.append(" ", b); }
+}
+function legendSync() { for (const k of document.querySelectorAll("#view-labs .chart-legend [data-legend]")) k.hidden = !LEGEND_HAS[k.dataset.legend]?.(); legendTermsWire(); }
 {
   const legend = document.querySelector("#view-labs .chart-legend");
   const key = (k, words) => el("span", {class: "jlegend marks-key", "data-legend": k, hidden: true}, shapeKey(KIND_SHAPE[k], {fill: CAT_OF[k].color}), words);
-  if (legend) legend.append(key("procedure", "Procedure"), key("imaging", "Imaging"));
+  // after the markup's Hospital stay, before the keys journal.js, cycle.js and medlog.js add, which may be in first
+  // (#1321: this script loads when Labs is first opened, or once the page is ready)
+  legend?.querySelector(".stay-key")?.parentElement.after(key("procedure", "Procedure"), key("imaging", "Imaging"));
   legend?.querySelector(".abn-key")?.parentElement.after(el("span", {"data-legend": "flagged", hidden: true},
     el("b", {class: "abn-key", "aria-hidden": "true", text: "◆"}), "Flagged on its report"));
   // the header's Legend and ⓘ (#279, index.html): each opens under its button as a menu does (nav.js), words, not items
   if ($("#legendBtn")) menuWire({btn: $("#legendBtn"), list: $("#legendList"), text: true});   // (the ⓘ: util.js aboutWire, #280)
+  legendTermsWire();
+  if (!EXPLAIN && typeof explainLoad === "function") explainLoad().then(legendTermsWire);
 }
-// the name a lab is shown by: the user's (Settings > Names, or renamed where shown: rename.js), else Sanguity's (the
-// records' labNames, #1332), else the records' own (util.js labNameShown)
-const nice = n => labNameShown(n, CFG.labNicknames, DATA && DATA.labNames);
 /* under a lab's table: the source tags its results carry, each as shown, with the tag in the records and ✎ */
 function tagLine(pts) {
   const tags = [...new Set(pts.map(p => p[6]).filter(t => t && t !== "Clinic"))];
@@ -184,7 +186,6 @@ function tagLine(pts) {
     ...tags.flatMap((t, i) => [i ? "; " : null, el("span", {text: srcName(t)}),
       srcName(t) !== t ? el("span", {class: "muted", text: ` (${t})`}) : null, renameButton("tag", t)]));
 }
-function markEvents() { return state.marks ? EV.filter(e => MARK_KINDS.has(e.k) && e.ts >= state.from && e.ts <= state.to) : []; }
 function smooth7(pts, key = 1) {   // centered 7-day mean, by time
   const out = []; let a = 0, b = 0, sum = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -216,11 +217,11 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to);
   const nAbn = pts.filter(p => p[4]).length;
   const read = el("span", {class: "read"});
-  const showTable = state.tables.has(s.name);
+  const showTable = tableShown(s.name);
   const hasStages = s.kind === "stack" && pts.some(p => p.parts && (p.parts.deep || p.parts.rem || p.parts.light));
   const legend = hasStages ? ckLegend([["var(--seq1)", "Deep"], ["var(--seq2)", "REM"], ["var(--seq3)", "Light"]], "span")
     : s.kind === "band" ? ckLegend([["var(--c-lab)", "Daily average", "line"], ["var(--c-lab)", "Low–high", "band"]], "span") : null;
-  // its header in two lines, as an Overview card's (.ov-card-h, #1299): its name and ✎ as a heading, the readout,
+  // its header in two lines, as an Overview card's (.ov-card-h, #1299): its name as a heading, its ✎ beside it (in it, the heading was read "Hemoglobin Rename Hemoglobin"), the readout,
   // Chart | Table and ✕ on the right; then a hint: its unit and counts, its name in the records when renamed (on the
   // screen, not in a tip only a mouse finds, #358; only for the user's rename, not Sanguity's name for it, #1335:
   // rename.js renamedOf) and What is this test?. The unit is said there only, not over the
@@ -229,7 +230,7 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   // those have nothing to focus
   const rec = !s.watch && renamedOf("lab", s.name) ? renamedTitle("lab", s.name) : null;
   const hint = el("span", {class: "hd-sub hint"}, el("span", {class: "unit"}, s.unit, rec ? el("span", {class: "rec", text: " · " + rec.replace(/^In/, "in")}) : null, `${s.uc ? ` (converted from ${s.uc.from})` : ""}${s.watch ? (s.key === "weight" ? " · scale + clinic visits" : s.panel.startsWith("Body") ? " · smart scale" : " · watch, daily") : ""} · ${pts.length} ${s.watch ? "day" : "result"}${pts.length === 1 ? "" : "s"}${nAbn ? ` · ${nAbn} ${flaggedWords(pts.map(p => p[4]))}` : ""}${pts.some(p => p.rs === "settings") ? " · " + RANGE_FROM_SETTINGS + " for results without one" : ""}`),
-    testLink(s.name), legend);   // "What is this test?" (#163, test-pages.js)
+    explainButton(s.name), legend);   // "What is this test?" (#163, #1520, explain.js)
   const acts = [viewSeg(s.name, nice(s.name), renderCharts),   // Chart | Table (#60)
     el("button", {class: "btn quiet small", type: "button", "data-tip": `Remove ${nice(s.name)}`, "aria-label": `Remove ${nice(s.name)}`, onclick: () => {
       // focus to the next chart's ×, else to this lab's box in the list (or Other, closed, it's in), else to the
@@ -238,12 +239,12 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
       state.sel.delete(s.name); renderLabs();
       const box = [...$("#seriesRows").querySelectorAll("input[data-lab]")].find(c => c.dataset.lab === s.name);
       ([...$("#charts").querySelectorAll(".chart")].find(c => c.dataset.lab === next)?.querySelector(".hd > [aria-label^=Remove]") || [box, box?.closest("details")?.querySelector("summary"), $("#labQ"), $("#labsPick")].find(x => x?.checkVisibility()))?.focus(); }}, icon("x"))];   // (on a phone, the list folded: Choose labs, #615)
-  card.append(el("div", {class: "hd"}, el(level, {class: "lab-name"}, s.watch ? el("span", {class: "name", text: nice(s.name)}) : labOpener(s, "name"), s.watch ? null : renameButton("lab", s.name)),
+  card.append(el("div", {class: "hd"}, el("div", {class: "lab-name"}, el(level, {}, s.watch ? el("span", {class: "name", text: nice(s.name)}) : labOpener(s, "name")), s.watch ? null : renameButton("lab", s.name)),
     read, ...acts, hint, rangeNote(s, pts, showTable), rec ? el("span", {class: "rec-line", text: rec}) : null));
   // what its results in the period say, as the featured trend says it for the same lab and period (lab-ledger.js
   // labFinding, #1299): its latest is the latest up to the period's end
   const shown = pts.filter(p => Number.isFinite(p[1]));
-  if (!s.watch && shown.length) card.append(el("p", {class: "ov-feat-find chart-find", text: labFinding({...s, pts: s.pts.filter(p => p.ts <= state.to && Number.isFinite(p[1]))}, shown) + "."}));
+  if (!s.watch && shown.length) card.append(el("p", {class: "ov-feat-find chart-find", text: labFinding({...s, pts: s.pts.filter(p => p.ts <= state.to && Number.isFinite(p[1]))}, shown, state.to) + "."}));
   { const v = vitalLink(s); if (v) card.append(v); }   // a vital's readings at home, on Body and activity (#180, health.js)
   if (showTable) {
     card.append(scrollBox({class: "tablewrap", "aria-label": `${nice(s.name)}, as a table`}, el("table", {class: "data"}, el("thead", {}, el("tr", {}, ["Date", "Value", s.watch ? "Detail" : "Ref range"].map(h => el("th", {scope: "col", text: h})), el("th", {scope: "col"}, el("span", {class: "vh", text: "Flag"})))),
@@ -337,7 +338,7 @@ function drawChart(svg, s, pts, read, live) {   // live: a frame of a drag, at t
     const dense = pts.length > 120 || s.watch;
     for (const p of ckOnTop(pts)) if (!dense || p[4]) g.push(p[4] ? abnMark(x(p.ts), y(p[1]), p[4]) : el("svg:circle", {class: "pt", cx: x(p.ts), cy: y(p[1]), r: 3}));   // ▲ above, ▼ below its range (#60), never under a dot (#825)
   }
-  if (!pts.length) g.push(el("svg:text", {x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", text: "No values in this date range"}));
+  if (!pts.length) g.push(el("svg:text", {x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", text: "No values in this period"}));
   const cross = ckCross(T, B);
   const dot = ckRing(5.5);
   const hit = el("svg:rect", {x: L, y: T - 12, width: R - L, height: B - T + 12, fill: "transparent"});

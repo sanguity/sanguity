@@ -43,18 +43,20 @@ const KINDS_OFF_AT_START = new Set(["claim"]);   // as state.cats starts (core.j
 function timelineFilters() {
   const kinds = CATS.filter(hasLane), on = kinds.filter(c => state.cats.has(c.k));
   const narrowed = kinds.some(c => !state.cats.has(c.k) && !KINDS_OFF_AT_START.has(c.k)), q = state.q ? $("#q").value.trim() : "";
-  return {kinds, on, narrowed, q, n: (narrowed ? 1 : 0) + (q ? 1 : 0)};
+  const tags = (DATA?.docTags || []).filter(t => state.tags.has(t.id)).map(t => t.name).sort((a, b) => a.localeCompare(b));   // (documents 3, #1401)
+  return {kinds, on, narrowed, q, tags, n: (narrowed ? 1 : 0) + (q ? 1 : 0) + (tags.length ? 1 : 0)};
 }
-/* every kind shown (Insurance claims as they were) and no search */
+/* every kind shown (Insurance claims as they were), no tag pressed and no search */
 function resetTimelineFilters() {
   for (const c of CATS.filter(hasLane)) if (!KINDS_OFF_AT_START.has(c.k)) state.cats.add(c.k);
+  state.tags.clear();
   clearTimeout(qT); state.q = ""; $("#q").value = "";
   renderAll();
 }
 /* from renderAll (app.js): the line and the Filters button's count */
 function renderFilterSum() {
   const tl = state.tab === "timeline", f = timelineFilters();
-  filterLine(tl ? showingParts(f.narrowed && kindsShown(f.on.map(c => c.label), f.kinds.length), "events", [f.q && `matching “${f.q}”`]) : [],
+  filterLine(tl ? showingParts(f.narrowed && kindsShown(f.on.map(c => c.label), f.kinds.length), "events", [f.q && `matching “${f.q}”`, f.tags.length && `tagged ${new Intl.ListFormat("en", {type: "disjunction"}).format(f.tags)}`]) : [],
     resetTimelineFilters, () => visibleIn(...document.querySelectorAll("#chips .toggle"), $("#ftoggle"), $("#q")), $("#fsum"));
   $("#ftoggle").textContent = f.n ? `Filters (${f.n})` : "Filters";   // its sheet, on a phone's Timeline (#269, core.js)
 }

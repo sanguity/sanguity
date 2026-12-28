@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: The release, or the commit you're on (`git rev-parse --short HEAD` in the Sanguity folder).
+      description: The release, or the commit you're on (`git rev-parse --short HEAD` in the Sanguity folder). Filled in for you when you come from Sanguity's **Settings → You → Report a problem**, whose diagnostic report you can attach below.
       placeholder: v1.2.0, or 2cd5ceb
     validations:
       required: true
@@ -52,3 +52,8 @@ body:
       description: What you saw, and what you expected instead. Error messages and log lines (`docker compose logs app`) help; take out anything personal first.
     validations:
       required: true
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Diagnostic report
+      description: Drag the diagnostic report file here. Sanguity makes it under **Settings → You → Report a problem**, with versions, switches and counts only, no names, records or values. Read it before you attach it.

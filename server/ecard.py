@@ -10,7 +10,9 @@ and editors change it (routes_emergency.py); everyone the profile is shared with
   detailsFrom  {field: the suggestion's key} for a detail that came from a suggestion (so it isn't suggested again)
   order        the sections' ids in the card's order; Critical alerts always first
   sections     {id: {print, lock, lines: [{text, from}]}}: print and lock say whether it's on the printed card and
-               the lock screen; lines in order, from the suggestion's key a line was added from ("" when typed)
+               the lock screen; lines in order, from the suggestion's key a line was added from ("" when typed);
+               custom-1 … custom-5 (#1697): a section of one's own, {heading, print, lock, lines} as the others with
+               its heading, its lines never from a suggestion, placed anywhere after Critical alerts
   qr           {on, lock}: a QR code of the card's text on the printed card (on) and the lock screen too (lock)
   seen         the keys of the suggestions there were when it was saved: those since are "new"
   saved        YYYY-MM-DD, the day it was last saved ("" never): "Card last updated" on both files
@@ -20,6 +22,8 @@ the saved card's version, which a page sends back with a save or a file made fro
 409 when the card saved is another by then.
 """
 import hashlib, json, re, unicodedata
+
+from . import bidi
 
 # id, heading, on the printed card and the lock screen at first (the owner's decision: the lock screen has the name,
 # critical alerts, allergies, blood type and contacts), and what its lines are ("and 2 more allergies")
@@ -39,7 +43,9 @@ HEADING = {s[0]: s[1] for s in SECTIONS}
 DETAILS = (("dob", "Date of birth"), ("language", "Preferred language"), ("hospital", "Preferred hospital"),
            ("donor", "Organ donor"), ("weight", "Weight"))
 MOST_LINES, MOST_TEXT, MOST_NAME, MOST_SEEN = 40, 300, 120, 600
-_BIDI = frozenset("\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+MOST_CUSTOM, MOST_HEADING = 5, 40   # (#1697) sections of one's own: at most 5 a card, a heading of 1 to 40 characters
+CUSTOM = tuple(f"custom-{n}" for n in range(1, MOST_CUSTOM + 1))
+OWN_NOUNS = ("line", "lines")   # what a section of one's own's lines are ("and 2 more lines")
 _DAY = re.compile(r"^(\d{4}-\d{2}-\d{2})?$")
 
 
@@ -49,13 +55,18 @@ def empty():
             "qr": {"on": False, "lock": False}, "seen": [], "saved": ""}
 
 
+def heading(card, i):
+    """A section's heading: a built-in one's, else the person's own (#1697)."""
+    return HEADING.get(i) or card["sections"][i]["heading"]
+
+
 def _text(v, most, what):
     if v is None:
         return ""
     if not isinstance(v, str):
         raise ValueError(f"The card's {what} must be text.")
     v = " ".join(v.split())
-    v = "".join(c for c in v if unicodedata.category(c) not in ("Cc", "Cs") and c not in _BIDI)   # (#1561) ZWJ/ZWNJ kept
+    v = "".join(c for c in bidi.strip(v) if unicodedata.category(c) not in ("Cc", "Cs"))   # (#1561, #1747) ZWJ/ZWNJ kept
     if len(v) > most:
         raise ValueError(f"The card's {what} is at most {most} characters.")
     return v
@@ -76,26 +87,31 @@ def check(v):
         out["details"][k] = _text(d.get(k), MOST_NAME, label.lower())
     f = v.get("detailsFrom") if isinstance(v.get("detailsFrom"), dict) else {}
     out["detailsFrom"] = {k: _key(f[k]) for k, _ in DETAILS if _key(f.get(k)) and out["details"][k]}
-    order = [i for i in (v.get("order") or []) if i in IDS] if isinstance(v.get("order"), list) else []
-    order = list(dict.fromkeys(order)) + [i for i in IDS if i not in order]
-    out["order"] = ["alerts"] + [i for i in order if i != "alerts"]
     secs = v.get("sections") if isinstance(v.get("sections"), dict) else {}
-    for i in IDS:
+    for i in CUSTOM:   # (#1697) a section of one's own is kept only with a heading; any other id is dropped
+        s = secs.get(i)
+        if isinstance(s, dict) and (h := _text(s.get("heading"), MOST_HEADING, "section heading")):
+            out["sections"][i] = {"heading": h, "print": True, "lock": False, "lines": []}
+    ids = IDS + tuple(i for i in CUSTOM if i in out["sections"])
+    order = [i for i in (v.get("order") or []) if i in ids] if isinstance(v.get("order"), list) else []
+    order = list(dict.fromkeys(order)) + [i for i in ids if i not in order]
+    out["order"] = ["alerts"] + [i for i in order if i != "alerts"]
+    for i in ids:
         s = secs.get(i)
         if not isinstance(s, dict):
             continue
-        o = out["sections"][i]
+        o, name = out["sections"][i], heading(out, i)
         o["print"], o["lock"] = bool(s.get("print", o["print"])), bool(s.get("lock", o["lock"]))
         lines = s.get("lines") or []
         if not isinstance(lines, list):
-            raise ValueError(f"{HEADING[i]}: its lines must be a list.")
+            raise ValueError(f"{name}: its lines must be a list.")
         if len(lines) > MOST_LINES:
-            raise ValueError(f"{HEADING[i]}: at most {MOST_LINES} lines.")
+            raise ValueError(f"{name}: at most {MOST_LINES} lines.")
         for x in lines:
             x = x if isinstance(x, dict) else {"text": x}
-            t = _text(x.get("text"), MOST_TEXT, f"line under {HEADING[i]}")
+            t = _text(x.get("text"), MOST_TEXT, f"line under {name}")
             if t:
-                o["lines"].append({"text": t, "from": _key(x.get("from"))})
+                o["lines"].append({"text": t, "from": _key(x.get("from")) if i in IDS else ""})
     q = v.get("qr") if isinstance(v.get("qr"), dict) else {}
     out["qr"] = {"on": bool(q.get("on")), "lock": bool(q.get("on")) and bool(q.get("lock"))}
     seen = v.get("seen") if isinstance(v.get("seen"), list) else []

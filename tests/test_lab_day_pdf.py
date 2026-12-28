@@ -357,6 +357,24 @@ class LabDayPdf(unittest.TestCase):
         self.assertEqual(r.status_code, 401)
         self.assertNotEqual(r.headers.get("content-type"), "application/pdf")
 
+    def test_what_the_pdf_cannot_print_is_said(self):
+        """check: which lines the PDF's fonts can't show, for the page to say with the download; no PDF made, none logged."""
+        pid = prof.create_profile(db := dbm.connect(), "Oda (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "problems": [], "labs": [
+                {"name": "Витамин D", "unit": "ng/mL", "pts": [[at(DAY), 18, 30, 100, "L"]]}, {"name": "Sodium", "unit": "mmol/L", "pts": [[at(DAY), 140, 135, 145, ""]]}]},
+                "upload", fmt="fhir")
+        logged = db.execute("SELECT COUNT(*) FROM activity").fetchone()[0]
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/lab-day", json={"day": DAY, "check": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        (line,) = r.json()["pdfLines"]
+        self.assertEqual((line["text"], line["prints"]), ("Витамин D", "??????? D"))
+        self.assertEqual(self.post(check=True).json(), {"pdfChanged": [], "pdfLines": [], "pdfMore": 0})
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM activity").fetchone()[0], logged)
+        self.assertEqual(client().post(f"/api/profiles/{pid}/summary/lab-day", json={"day": DAY, "check": True}, headers=H).status_code, 401)
+        self.assertEqual(self.c["zed"].post(f"/api/profiles/{pid}/summary/lab-day", json={"day": DAY, "check": True}, headers=H).status_code, 404)
+        db.close()
+
     def test_nothing_kept(self):
         db = dbm.connect()
         logged = db.execute("SELECT COUNT(*) FROM activity").fetchone()[0]

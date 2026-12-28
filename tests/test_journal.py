@@ -8,7 +8,7 @@ or not at all, in the export, and in a share link only when ticked). Fictional d
 
   python3 tests/test_journal.py
 """
-import base64, io, json, os, re, shutil, struct, sys, tempfile, unittest, unittest.mock, zipfile
+import base64, io, json, os, re, shutil, struct, sys, tempfile, unittest, unittest.mock, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-journal-test-")
@@ -353,6 +353,87 @@ class Journal(unittest.TestCase):
         db.close()
         self.assertEqual(len(self.data()["journal"]), 1)
 
+    def test_direction_controls_are_left_out(self):   # #1818
+        """Journal text typed with a right-to-left override (or another direction control) is kept without it, so the
+        page shows it as typed: an entry's title, note, medication and group, an entry changed, a group logged in one go,
+        the symptom groups setting, a photo's description and its spot's name (named on an entry, or renamed), and an
+        entry put back from Export everything. Right-to-left letters themselves are kept."""
+        o = "\u202e"
+        self.put_groups([{"name": f"Mig{o}raine 1818", "symptoms": [f"Head{o}ache", "\u2066Nausea\u2069"]}])
+        self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/settings").json()["journal"]["groups"],
+                         [{"name": "Migraine 1818", "symptoms": ["Headache", "Nausea"]}])
+        sent = self.photo(JPEG)
+        jid = self.add(kind="side_effect", t="2026-04-03", title=f"Rash{o} hsar", severity=4, note=f"Itchy{o} \u200fyhcti",
+                       med=f"Fictorin{o} 5 mg tablet", group=f"Mig{o}raine 1818",
+                       photos=[{"id": sent["id"], "alt": f"Patch{o} 1818", "spot": f"Left{o} forearm"}])["id"]
+        nid = self.add(kind="note", t="2026-04-04", note="ملاحظة\u061c 1818 \u05d4\u05e2\u05e8\u05d4")["id"]
+        self.add(status=400, kind="note", t="2026-04-05", note=o + "\u2066")   # only controls: nothing written
+        got = {e["id"]: e for e in self.robin.get(self.url()).json()["entries"]}
+        self.assertEqual({k: got[jid][k] for k in ("title", "note", "med", "group")},
+                         {"title": "Rash hsar", "note": "Itchy yhcti", "med": "Fictorin 5 mg tablet", "group": "Migraine 1818"})
+        self.assertEqual((got[jid]["photos"][0]["alt"], got[jid]["photos"][0]["spot"]["name"]), ("Patch 1818", "Left forearm"))
+        self.assertEqual(got[nid]["note"], "ملاحظة 1818 \u05d4\u05e2\u05e8\u05d4", "right-to-left letters kept")
+        # changed, and a group logged in one go
+        r = self.lee.put(self.url(f"/{nid}"), json={"kind": "note", "t": "2026-04-04", "title": f"Day{o} 1818", "note": f"Better{o} now"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.lee.post(f"/api/profiles/{self.pid}/journal/group", headers=H,
+                          json={"group": f"Mig{o}raine 1818", "t": "2026-04-06", "note": f"Dark{o} room", "items": [{"title": f"Head{o}ache", "severity": 5}]})
+        self.assertEqual(r.status_code, 201, r.text)
+        sid = got[jid]["photos"][0]["spot"]["id"]
+        r = self.lee.put(f"/api/profiles/{self.pid}/journal/spots/{sid}", json={"name": f"Fore{o}arm 1818"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        got = self.robin.get(self.url()).json()["entries"]
+        said = json.dumps(got, ensure_ascii=False)
+        self.assertNotRegex(said, "[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+        self.assertEqual([(e["title"], e["note"]) for e in got if e["t"] >= "2026-04-04"],
+                         [("Day 1818", "Better now"), ("Headache", "Dark room")])
+        self.assertIn("Forearm 1818", said)
+        # put back from Export everything: one written with the controls (a hand-made or older data.json) is kept without them
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                n = export.restore(db, self.pid, {"journal": [
+                    {"kind": "symptom", "t": "2026-04-07", "title": f"Cough{o} 1818", "severity": 2, "note": f"Dry{o} hguoc", "med": f"Example{o}mab",
+                     "by": "robin", "at": "2026-04-07T08:00:00",
+                     "photos": [{"file": "journal/photos/1.jpg", "alt": f"Throat{o} 1818", "spot": {"name": f"Thr{o}oat"}}]}]},
+                    lambda f: JPEG, [])
+        finally:
+            db.close()
+        self.assertEqual(n["journal"], 1)
+        back = next(e for e in self.robin.get(self.url()).json()["entries"] if e["t"] == "2026-04-07")
+        self.assertEqual((back["title"], back["note"], back["med"], back["photos"][0]["alt"], back["photos"][0]["spot"]["name"]),
+                         ("Cough 1818", "Dry hguoc", "Examplemab", "Throat 1818", "Throat"))
+
+    def test_a_medication_whose_title_has_a_direction_control(self):   # #1818, review
+        """An imported medication whose title holds a direction control (U+200F) is still picked for a side effect: the
+        entry keeps the title without it. One linked to it before #1818 (stored with the control) saves again, and a
+        group of only direction controls is no group."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            iid = records.store(db, self.pid, {"events": [{"id": "m", "t": "2026-03-05T08:00:00", "k": "med", "title": "Rtlomab\u200f 1818",
+                                                           "key": "fhir:MedicationRequest/fict-1818"}], "details": {}, "labs": [], "costs": []},
+                                "upload", fmt="fhir")
+        db.close()
+        self.addCleanup(lambda: (lambda d: (records.drop(d, self.pid, [iid]), d.close()))(dbm.connect()))
+        self.assertIn("Rtlomab\u200f 1818", self.robin.get(self.url()).json()["medications"])
+        for sent in ("Rtlomab\u200f 1818", "Rtlomab 1818"):
+            j = self.add(kind="side_effect", t="2026-04-03", title="Nausea", severity=2, med=sent)
+            self.assertEqual(j["journal"][0]["med"], "Rtlomab 1818", sent)
+        self.add(status=400, kind="side_effect", t="2026-04-03", title="Nausea", severity=2, med="Rtlomab 18")
+        # linked before #1818, the control kept: saved again as it is
+        db = dbm.connect()
+        with dbm.transaction(db):
+            old = journal.add(db, self.pid, {"id": None, "username": "robin"}, {"kind": "side_effect", "t": "2026-04-04", "title": "Rash",
+                                                                                "severity": 1, "note": "", "med": "Rtlomab\u200f 1818"})
+        db.close()
+        r = self.lee.put(self.url(f"/{old}"), json={"kind": "side_effect", "t": "2026-04-04", "title": "Rash", "severity": 3,
+                                                    "med": "Rtlomab\u200f 1818"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["journal"][0]["med"], "Rtlomab 1818")
+        g = f"/api/profiles/{self.pid}/journal/group"
+        r = self.robin.post(g, json={"group": "\u202e\u2066", "t": "2026-04-05", "items": [{"title": "Headache", "severity": 2}]}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "Say which group this is."))
+
     def test_in_export(self):
         self.add(kind="symptom", t="2026-04-03", title="Headache", severity=6, note=SECRET)
         self.add(kind="note", t="2026-04-04", note="Fictional note for the export")
@@ -571,6 +652,38 @@ class Journal(unittest.TestCase):
                 journal_photos.strip(bad)
             self.assertIn(word, str(x.exception), bad[:12])
 
+    def test_a_picture_in_more_blocks_than_a_picture_has_is_refused(self):
+        """Blocks are held while a picture is taken apart: a picture made of very many empty blocks is refused; ones as
+        real writers make them pass."""
+        sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, 9, 9, 1) + b"\x01\x11\x00"
+        scan = b"\xff\xda" + struct.pack(">HB", 8, 1) + b"\x01\x00\x00\x3f\x00\x12\x34\xff\xd9"
+        crc = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+        ihdr = crc(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+        real_idat = zlib.compress(b"\x00\x80")
+        empty = {"jpeg": b"\xff\xd8" + sof + b"\xff\xdb\x00\x02" * 1_000_000 + scan,
+                 "png": b"\x89PNG\r\n\x1a\n" + ihdr + crc(b"IDAT", b"") * 1_000_000 + crc(b"IDAT", real_idat) + crc(b"IEND", b""),
+                 "webp": None}
+        chunks = b"".join(b"JUNK" + struct.pack("<I", 0) for _ in range(1_000_000))
+        vp8l = b"VP8L" + struct.pack("<I", 5) + b"\x2f\x00\x00\x00\x00" + b"\x00"
+        body = b"WEBP" + chunks + vp8l
+        empty["webp"] = b"RIFF" + struct.pack("<I", len(body)) + body
+        for kind, data in empty.items():
+            with self.assertRaises(journal_photos.PhotoError, msg=kind):
+                journal_photos.strip(data)
+        many_real = b"\x89PNG\r\n\x1a\n" + ihdr + b"".join(crc(b"IDAT", b"") for _ in range(20000)) + crc(b"IDAT", real_idat) + crc(b"IEND", b"")
+        self.assertEqual(journal_photos.strip(many_real)[1], "png", "a PNG written in thousands of chunks")
+        self.assertEqual(journal_photos.strip(JPEG)[1], "jpeg")
+
+    def test_a_scan_of_nothing_but_fill_bytes_is_refused_without_a_long_wait(self):
+        import time
+        sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, 9, 9, 1) + b"\x01\x11\x00"
+        scan = b"\xff\xda" + struct.pack(">HB", 8, 1) + b"\x01\x00\x00\x3f\x00"
+        data = b"\xff\xd8" + sof + scan + b"\xff" * (25 * 1024 ** 2)
+        began = time.monotonic()
+        with self.assertRaises(journal_photos.PhotoError):
+            journal_photos.strip(data)
+        self.assertLess(time.monotonic() - began, 1.5)
+
     def test_photo_jfif_jfxx_thumbnails_taken_out(self):
         # (#1559) a thumbnail in the JFIF header, or a JFXX block (which holds one), is the picture before a crop: the
         # JFIF header is written back with a 0 x 0 thumbnail, a JFXX block dropped, and "other" says so
@@ -787,6 +900,21 @@ class Journal(unittest.TestCase):
         self.assertTrue({"spot.rename", "spot.merge", "spot.untag"} <= set(acts), acts)
         self.assertNotIn("forearm", json.dumps(log))
 
+    def test_a_delete_from_a_page_read_before_is_refused(self):
+        """A delete carries the entry's version as the page read it: one changed since is kept, and said so"""
+        jid = self.add(kind="note", t="2026-11-20T09:00", note="Before")["id"]
+        entry = lambda: {e["id"]: e for e in self.robin.get(self.url()).json()["entries"]}.get(jid)   # noqa: E731
+        was = entry()["rev"]
+        r = self.robin.put(self.url(f"/{jid}"), json={"kind": "note", "t": "2026-11-20T09:00", "note": "Before, and what was added", "was": was}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.lee.delete(self.url(f"/{jid}?was={was}"), headers=H)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("isn't deleted", r.json()["detail"])
+        self.assertEqual(entry()["note"], "Before, and what was added")
+        r = self.lee.delete(self.url(f"/{jid}?was={entry()['rev']}"), headers=H)
+        self.assertEqual((r.status_code, entry()), (200, None), r.text)
+        self.assertEqual(self.lee.delete(self.url(f"/{jid}?was={was}"), headers=H).status_code, 404, "gone already")
+
     def test_a_page_read_before_never_deletes_a_photo_added_since(self):   # #1206
         """A change carries the entry's version as the page read it (was); one from a page read before a photo was added,
         a spot named or the words changed elsewhere is refused (409) and deletes nothing, photo, file or spot"""
@@ -948,6 +1076,188 @@ class Journal(unittest.TestCase):
         out = self.robin.post(links, json={"sections": ["journal", "journal_photos"], "hours": 2, "from": "2026-05-01"}, headers=H).json()
         r = client().post("/api/share/view", json={"token": out["path"].split("#")[1], "photo": sent["id"]}, headers=H)
         self.assertEqual(r.status_code, 404, "outside the link's dates")
+
+
+# the page's globals journal.js's form reaches, stubbed over pagejs's NODES: api answers the journal's list with NOW and keeps what's sent (SENT)
+FORM_PAGE = """
+  var BODY = null, SAID = null, SENT = [], NOW = null, N = 0, DAY = 864e5, ME = null, EV = [], MEDS = [], CFG = {}, byId = new Map(),
+    LEGEND_HAS = {}, sgLeaving = false, $ = () => ({closest: () => null}), PROFILE = {id: 1, name: "Robin"}, plainText = s => String(s), uidNext = () => "u" + ++N, isoDay = () => "2026-05-02", zParse = t => Date.parse(t), fmtD = t => new Date(t).toISOString().slice(0, 10),
+    fmtDT = t => new Date(t).toISOString().slice(0, 16), medKeyOf = s => s, jSpotNames = () => [], jBodyPicker = v => ({node: node("div", {}, []), get: () => v}), jbSay = v => v.join(", "), jbLabel = v => v,
+    drawerHeld = () => false, drawerHead = () => (BODY = node("div", {}, [])), showDrawer = () => {}, drawerForget = () => {}, drawerChangedNow = () => {}, drawerBusy = () => () => {}, drawerNow = () => 0,
+    drawerSaved = () => false, recordless = () => false, announce = () => {}, storePut = () => {}, sayIn = (m, t) => { SAID = t; },
+    api = async (p, o) => { if (o) SENT.push(JSON.parse(o.body)); return {ok: true, status: 200, json: async () => ({entries: [NOW]})}; };
+  document.querySelector = () => null;"""
+FORM = """
+  const field = n => BODY.all(c => typeof c.id === "string" && c.id.startsWith("j-" + n + "-u"))[0], form = () => BODY.querySelector("form"),
+    button = t => BODY.all(c => c.tag === "button" && c.textContent === t)[0], said = x => typeof x === "string" ? x : x.textContent + x.children.map(said).join(" "),
+    settle = async () => { for (let i = 0; i < 50; i++) await null; }, type = (n, v) => { field(n).value = v; field(n).fire("input"); };
+  const again = async (was, now, change) => { NOW = now; journalForm(was, {}, () => {}); change();   // (its Save answered 409)
+    const read = api; api = async (p, o) => o ? {ok: false, status: 409, json: async () => ({detail: "Changed since."})} : read(p);
+    form().fire("submit"); await settle(); await SAID[1].on.click[0](); await settle(); };
+  const more = async now => { NOW = now;   // (a third change meanwhile: Save refused again, loaded again)
+    api = async (p, o) => o ? {ok: false, status: 409, json: async () => ({detail: "Changed since."})} : {ok: true, status: 200, json: async () => ({entries: [NOW]})};
+    form().fire("submit"); await settle(); await SAID[1].on.click[0](); await settle(); };
+  const save = async () => { SENT = []; api = async (p, o) => { SENT.push(JSON.parse(o.body)); return {ok: true, status: 200, json: async () => ({})}; }; form().fire("submit"); await settle(); return SENT[0]; };
+  const top = () => BODY.all(c => c.attrs.class === "jboth").map(said).join(" "), labelled = t => BODY.all(c => c.attrs["aria-label"] === t)[0],
+    kindNow = () => BODY.all(c => c.attrs["aria-checked"] === "true")[0].dataset.kind, pickKind = k => BODY.all(c => c.dataset.kind === k)[0].fire("click"),
+    alt = (i, v) => { const x = BODY.all(c => typeof c.id === "string" && c.id.startsWith("j-alt-"))[i]; x.value = v; x.fire("input"); };
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class Form(unittest.TestCase):
+    """www/js/journal.js journalForm and jStale, in node: what a form changed by one person holds once the entry someone
+    else changed meanwhile is loaded again, and what a new mood sends"""
+    WAS = {"id": 5, "kind": "symptom", "t": "2026-05-01T09:00", "title": "Headache", "severity": 3, "note": "Original note", "med": None,
+           "where": ["head"], "photos": [{"id": 1, "alt": "Before", "spot": "Arm"}, {"id": 2, "alt": "", "spot": ""}], "rev": "a"}
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import NODES, page_js
+        return page_js("(async () => {" + FORM + body + "})()", ["journal.js"], NODES + FORM_PAGE)
+
+    def test_loaded_again_keeps_what_the_other_person_changed(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "severity": 7, "where": ["head", "neck"], "t": "2026-05-01T09:30", "rev": "b",
+               "photos": [{"id": 1, "alt": "After", "spot": "Arm"}, {"id": 3, "alt": "New", "spot": ""}]}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => type("title", "Headache, left side"));
+          api = async (p, o) => {{ SENT.push(JSON.parse(o.body)); return {{ok: true, status: 200, json: async () => ({{}})}}; }};
+          form().fire("submit"); await settle(); return [SENT[0], !!button("Use the saved one")];""")
+        self.assertEqual(got, [{"kind": "symptom", "t": "2026-05-01T09:30", "title": "Headache, left side", "severity": 7, "note": "Took 2 at 9:30",
+                                "med": None, "where": ["head", "neck"], "group": None, "was": "b",
+                                "photos": [{"id": 1, "alt": "After", "spot": "Arm"}, {"id": 3, "alt": "New", "spot": ""}]}, False])
+
+    def test_loaded_again_offers_both_where_both_changed_it(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => type("note", "Worse after lunch"));
+          const out = [], look = () => out.push([field("note").value, said(BODY.all(c => c.attrs.class === "jboth")[0])]);
+          look(); button("Use the saved one").fire("click"); look(); type("note", "Took 2 at 9:30, slept");
+          button("Use what you typed").fire("click"); look(); button("Use the saved one").fire("click"); look(); return out;""")
+        self.assertEqual([x[0] for x in got], ["Worse after lunch", "Took 2 at 9:30", "Worse after lunch", "Took 2 at 9:30"])
+        for words in ("Worse after lunch", "Took 2 at 9:30, slept"):
+            self.assertIn(words, got[3][1], "what was typed over the saved one is kept as well")
+        self.assertIn("Took 2 at 9:30", got[0][1])
+        self.assertIn("Worse after lunch", got[1][1])
+
+    def test_loaded_again_twice_still_offers_a_choice_not_made(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => type("note", "Worse after lunch"));
+          NOW = {json.dumps({**now, "title": "Migraine", "rev": "c"})}; form().fire("submit"); await settle(); await SAID[1].on.click[0](); await settle();
+          return [field("title").value, field("note").value, !!button("Use the saved one")];""")
+        self.assertEqual(got, ["Migraine", "Worse after lunch", True])
+
+    def test_a_third_change_keeps_what_was_typed_and_not_chosen(self):
+        mine, b = "Worse after lunch", {**self.WAS, "note": "Took 2 at 9:30", "rev": "b"}
+        start = f"""await again({json.dumps(self.WAS)}, {json.dumps(b)}, () => type("note", {json.dumps(mine)})); button("Use the saved one").fire("click"); """
+        look = f"""const out = [field("note").value, top().includes({json.dumps(mine)})]; labelled("Use what you typed: Note").fire("click"); return [out, field("note").value];"""
+        for name, typed, now, want in (("another field", "", {**b, "title": "Migraine", "rev": "c"}, b["note"]),
+                                       ("the same field", "", {**b, "note": "Took 2, vomited", "rev": "c"}, "Took 2, vomited"),
+                                       ("typed on", 'type("note", "Took 2 at 9:30, slept"); ', {**b, "title": "Migraine", "rev": "c"}, "Took 2 at 9:30, slept")):
+            with self.subTest(name):
+                self.assertEqual(self.page(start + typed + f"await more({json.dumps(now)}); " + look), [[want, True], mine])
+        # typed on, then changed by them again: the one on screen, theirs and the one typed first, all three there
+        got = self.page(start + f"""type("note", "Took 2 at 9:30, slept"); await more({json.dumps({**b, "note": "Took 2, vomited", "rev": "c"})}); return [field("note").value, top()];""")
+        self.assertEqual(got[0], "Took 2 at 9:30, slept")
+        self.assertIn("Took 2, vomited", got[1])
+        self.assertIn(mine, got[1])
+        # and with one of two chosen
+        b2 = {**b, "title": "Migraine"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(b2)}, () => {{ type("note", {json.dumps(mine)}); type("title", "My title"); }});
+          labelled("Use the saved one: Note").fire("click"); await more({json.dumps({**b2, "severity": 9, "rev": "c"})}); return [field("title").value, field("note").value, top()];""")
+        self.assertEqual(got[:2], ["My title", "Took 2 at 9:30"])
+        self.assertIn(mine, got[2])
+        self.assertIn("Migraine", got[2])
+
+    def test_words_typed_for_a_photo_someone_removed_are_shown(self):
+        gone = {**self.WAS, "photos": self.WAS["photos"][1:], "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(gone)}, () => alt(0, "Red, 5 cm, spreading")); const first = top();
+          await more({json.dumps({**gone, "title": "Migraine", "rev": "c"})}); return [first, top(), (await save()).photos.map(p => p.id)];""")
+        for x in got[:2]:
+            self.assertIn("removed", x)
+            self.assertIn("Red, 5 cm, spreading", x)
+        self.assertEqual(got[2], [2])
+        # words set aside for theirs, the photo removed after
+        theirs = {**self.WAS, "photos": [{"id": 1, "alt": "After", "spot": "Arm"}, self.WAS["photos"][1]], "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(theirs)}, () => alt(0, "Red, 5 cm")); button("Use the saved one").fire("click"); await more({json.dumps({**gone, "rev": "c"})}); return top();""")
+        self.assertIn("Red, 5 cm", got)
+        # none typed: only named among what changed
+        self.assertEqual(self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(gone)}, () => type("note", "x")); return [top(), SAID.includes("a photo removed")];"""), ["", True])
+
+    def test_a_photo_removed_here_and_changed_by_someone_comes_back(self):
+        now = {**self.WAS, "photos": [{"id": 1, "alt": "Red, 5 cm, spreading", "spot": "Arm"}, self.WAS["photos"][1]], "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => labelled("Remove photo 1").fire("click")); const first = top();
+          const sent = (await save()).photos; await more({json.dumps({**now, "note": "More", "rev": "c"})}); return [first, sent, top()];""")
+        self.assertIn("Red, 5 cm, spreading", got[0])
+        self.assertIn("back here", got[0])
+        self.assertEqual(sorted(p["id"] for p in got[1]), [1, 2])
+        self.assertIn({"id": 1, "alt": "Red, 5 cm, spreading", "spot": "Arm"}, got[1])
+        self.assertEqual(got[2], "", "said once")
+        # removed here and not changed: removed
+        same = {**self.WAS, "note": "More", "rev": "b"}
+        self.assertEqual(self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(same)}, () => labelled("Remove photo 1").fire("click")); return [top(), (await save()).photos.map(p => p.id)];"""), ["", [2]])
+
+    def test_a_photo_added_here_stays_when_someone_made_it_a_mood(self):
+        was = {k: v for k, v in self.WAS.items() if k not in ("photos", "where")}
+        now = {"id": 5, "kind": "mood", "t": "2026-05-01", "title": "", "severity": None, "note": "Original note", "med": None, "mood": 4, "energy": None, "rev": "b"}
+        got = self.page(f"""FileReader = class {{ readAsDataURL() {{ this.result = "data:x"; this.onload(); }} }}; NOW = {json.dumps(now)}; journalForm({json.dumps(was)}, {{}}, () => {{}});
+          api = async () => ({{ok: true, status: 200, json: async () => ({{id: 9}})}}); const pick = BODY.all(c => c.attrs.type === "file")[0]; pick.files = [{{name: "a.jpg", type: "image/jpeg", size: 5}}];
+          await pick.onchange(); await more(NOW); const first = [kindNow(), top(), field("title").value, +field("sev").value, field("time").value, SAID]; labelled("Use the saved one: Kind").fire("click"); const mood = [kindNow(), top()];
+          await more({json.dumps({**now, "note": "More", "rev": "c"})}); labelled("Use what you typed: Kind").fire("click"); const sent = await save();
+          return [first, mood, [sent.photos.map(p => p.id), sent.title, sent.severity, sent.note]];""")
+        self.assertEqual((got[0][0], got[1][0], got[2]), ("symptom", "mood", [[9], "Headache", 3, "More"]))
+        self.assertIn("Mood", got[0][1])
+        self.assertEqual(got[0][2:5], ["Headache", 3, "09:00"], "what a mood has no place for isn't emptied")
+        self.assertNotIn("Severity", got[0][5])
+        self.assertIn("1 photo", got[1][1], "what goes with the kind left is said")
+
+    def test_a_kind_to_choose_says_what_goes_with_it(self):
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps({**self.WAS, "severity": 8, "rev": "b"})}, () => pickKind("note")); const first = [kindNow(), top()];
+          button("Use the saved one").fire("click"); return [first, kindNow(), field("sev").value];""")
+        self.assertEqual(got[0][0], "note")
+        self.assertIn("Severity 8/10", got[0][1])
+        self.assertEqual((got[1], int(got[2])), ("symptom", 8))
+
+    def test_a_part_the_forms_kind_has_no_place_for_is_not_said_to_be_in_it(self):
+        now = {**self.WAS, "severity": 8, "note": "More", "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => pickKind("note")); return [SAID, top()];""")
+        self.assertIn("now in the form: Note.", got[0])
+        self.assertIn("Severity 8/10", got[1], "said with the kind it goes with")
+        # a mood has no photos and no time
+        was = {k: v for k, v in self.WAS.items() if k != "photos"}
+        now = {**was, "t": "2026-05-01T10:15", "photos": [{"id": 3, "alt": "New", "spot": ""}], "rev": "b"}
+        got = self.page(f"""await again({json.dumps(was)}, {json.dumps(now)}, () => {{ pickKind("mood"); field("mood-on").checked = true; type("mood", "4"); }}); return [SAID, top()];""")
+        self.assertNotIn("now in the form", got[0])
+        self.assertIn("Time 10:15; 1 photo", got[1])
+
+    def test_what_only_the_other_changed_is_named(self):
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps({**self.WAS, "severity": 8, "photos": [*self.WAS["photos"], {"id": 3, "alt": "New", "spot": ""}], "rev": "b"})}, () => type("note", "Mine")); return [top(), SAID];""")
+        self.assertEqual(got[0], "")
+        for x in ("Loaded again", "Severity", "a photo added"):
+            self.assertIn(x, got[1])
+        self.assertNotIn("Note", got[1])
+
+    def test_delete_of_an_entry_changed_since_offers_it_again(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "rev": "b"}
+        got = self.page(f"""const CALLS = [], OPENED = []; let DEL = null; NOW = {json.dumps(now)}; ask = async () => true; state = {{}}; jbOutline = () => node("svg", {{}}, []); PROFILE.role = "owner";
+          recDocsPart = () => null; present = (...a) => a.flat(9).filter(Boolean); renderTimeline = () => {{}}; byId.set(-5, {{id: -5}}); openEvent = e => OPENED.push(e.id);
+          drawerMenu = items => {{ DEL = items.find(x => x.text === "Delete").run; }};
+          api = async (p, o) => {{ CALLS.push([o?.method || "GET", p]); return o ? {{ok: false, status: 409, json: async () => ({{detail: "Changed since."}})}} : {{ok: true, status: 200, json: async () => ({{entries: NOW ? [NOW] : []}})}}; }};
+          openJournal({{id: -5, k: "journal", ts: 0, j: {json.dumps({**self.WAS, "at": 0})}}}); await DEL(); await settle(); const first = SAID;
+          await first[1].on.click[0](); const opened = [...OPENED]; NOW = null; await first[1].on.click[0]();
+          return [CALLS[0], first[0], first[1].textContent, opened, SAID];""")
+        self.assertEqual(got, [["DELETE", "profiles/1/journal/5?was=a"], "Changed since. ", "Load it again", [-5], "This entry was deleted already."])
+
+    def test_loaded_again_with_another_kind_loses_nothing_typed(self):
+        now = {"id": 5, "kind": "note", "t": "2026-05-01T09:00", "title": "Headache", "severity": None, "note": "Original note", "med": None, "rev": "b"}
+        got = self.page(f"""await again({json.dumps({k: v for k, v in self.WAS.items() if k != "photos"})}, {json.dumps(now)}, () => type("sev", "9"));
+          const kind = () => BODY.all(c => c.attrs["aria-checked"] === "true")[0].dataset.kind, a = [kind(), +field("sev").value];
+          button("Use the saved one").fire("click"); return [a, kind()];""")
+        self.assertEqual(got, [["symptom", 9], "note"])
+
+    def test_a_new_mood_sends_only_what_was_rated(self):
+        got = self.page("""api = async (p, o) => { SENT.push(JSON.parse(o.body)); return {ok: true, status: 200, json: async () => ({})}; };
+          journalForm(null, {kind: "mood"}, () => {}); form().fire("submit"); await settle(); const none = [SENT.length, SAID];
+          type("mood", "7"); form().fire("submit"); await settle(); return [none, SENT];""")
+        self.assertEqual(got, [[0, "Rate Mood, Energy or both: move its slider."], [{"kind": "mood", "t": "2026-05-02", "mood": 7, "energy": None, "note": ""}]])
 
 
 if __name__ == "__main__":

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """The visit summary PDF (server/summary.py, server/pdfdoc.py, server/routes_summary.py, issue #48): the PDF opens
 and its text (read back with pypdf) holds every section, out-of-range results are judged against their own
-report's range (two sources of one test with different ranges), the questions draft is kept (encrypted, each
-person's own, #219) and saved when a PDF is made, who may make one (viewers too; not someone the profile isn't shared with), each one is logged,
+report's range (two sources of one test with different ranges), the visit's questions and notes (visit prep, #1668:
+the chosen appointment's, or those for none, as the person making it sees them, never another's private ones; boxes
+and lines for the answers; the old section id read as the new; the drafts' route gone), who may make one (viewers too; not someone the profile isn't shared with), each one is logged,
 the download's headers, nothing is written to disk, and it stays within two pages. Fictional data only, dated from
 today so the "upcoming" appointments stay upcoming.
 
   python3 tests/test_summary.py
 """
 import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zlib
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-summary-test-")
@@ -24,7 +26,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
+from server import accounts, clock, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -122,6 +124,20 @@ MEASURED = {"built": day(0), "source": "fictional", "labs": [], "costs": [], "up
                        {"id": 3, "t": day(-60), "k": "immunization", "title": "Influenza vaccine (fictional)"}],
             "details": {"3": {"dose": "0.5 mL", "where": "Maple Street Clinic"}}}
 
+COND = {"type": "Diagnosis"}
+# #1373: a profile with problems, and one result so the out-of-range section has a row
+PROBLEMS = {"built": day(0), "source": "fictional", "events": [], "details": {}, "costs": [], "upcoming": [],
+            "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "Iron", "n": 1, "txt": [], "pts": [[day(-5), 250, 20, 200, "H", "250"]]}],
+            "problems": [
+                {**COND, "name": "Hodgkin lymphoma", "status": "In remission", "date": "2015-04-02", "src": "Maple Street Clinic"},   # (owner OK 2026-12-23: was Active; records that disagree have their own test)
+                {**COND, "name": "hodgkin lymphoma", "status": "In remission", "date": "2019-06-01", "src": "Riverside Oncology"},
+                {**COND, "name": "Hypothyroidism", "status": "Active", "date": "2018", "src": "Maple Street Clinic"},
+                {**COND, "name": "Psoriasis", "status": "", "src": "Maple Street Clinic"},
+                {**COND, "name": "Gout", "status": "Entered in error", "src": "Maple Street Clinic"},
+                {"type": "Allergy", "name": "Allergy: Penicillin (Hives)", "substance": "Penicillin", "reactions": ["Hives"], "severity": "Severe",
+                 "criticality": "High", "status": "Active", "date": "2016-01-01", "src": "Maple Street Clinic"},
+                {"type": "Allergy", "name": "Allergy: Latex", "substance": "Latex", "status": "Resolved", "src": "Maple Street Clinic"}]}
+
 
 def client():
     return TestClient(main.app, base_url="http://testserver")
@@ -164,6 +180,14 @@ class Summary(unittest.TestCase):
             r = c.post("/api/login", json={"username": n, "password": PW[n]}, headers=H)
             assert r.status_code == 200, r.text
             cls.c[n] = c
+        # (visit-prep 5, #1668; owner OK 2026-12-17) the questions are appointment 0's visit prep's, shared, as robin wrote them
+        ident = cls.c["robin"].get(f"/api/profiles/{cls.pid}/summary").json()["upcoming"][0]["ident"]
+        r = cls.c["robin"].post(f"/api/profiles/{cls.pid}/prep", json={"appt_ident": ident}, headers=H)
+        assert r.status_code == 201, r.text
+        cls.prep = r.json()["id"]
+        for q in summary.question_list(QUESTIONS):
+            r = cls.c["robin"].post(f"/api/profiles/{cls.pid}/prep/{cls.prep}/items", json={"kind": "question", "text": q, "private": False}, headers=H)
+            assert r.status_code == 201, r.text
 
     @classmethod
     def tearDownClass(cls):
@@ -171,7 +195,7 @@ class Summary(unittest.TestCase):
         shutil.rmtree(TMP, True)
 
     def opts(self, **kw):
-        return {"appointment": 0, "since": None, "sections": ALL, "labs": [], "questions": QUESTIONS, **kw}
+        return {"appointment": 0, "since": None, "sections": ALL, "labs": [], **kw}   # (visit-prep 5: no questions sent; owner OK 2026-12-17)
 
     def pdf(self, who="robin", status=200, **kw):
         r = self.c[who].post(f"/api/profiles/{self.pid}/summary/pdf", json=self.opts(**kw), headers=H)
@@ -206,7 +230,7 @@ class Summary(unittest.TestCase):
                      "Out of range since", "Ferritin", "Glucose", "High", "Low",
                      "Trends since", "Hemoglobin", "Current medications", "Lisinopril 10 mg tablet",
                      "Take 1 tablet every morning", "Vitamin D3", "Upcoming appointments", "Annual physical", "(this visit)",
-                     "My questions", "Should I keep taking lisinopril in the morning?", "Is the ferritin (high) result worth rechecking?",
+                     "Questions and notes", "Should I keep taking lisinopril in the morning?", "Is the ferritin (high) result worth rechecking?",
                      "isn't medical advice", "Page 1 of"):
             self.assertIn(want, text)
         for gone in ("Amoxicillin", "Cetirizine", "A past appointment"):
@@ -220,7 +244,7 @@ class Summary(unittest.TestCase):
 
     def test_dates_are_the_persons_own(self):
         """#42: "today" is the person's own day (here UTC+14, which is tomorrow for most of the world) and dates are
-        written in their format; the questions draft and sections are unchanged."""
+        written in their format; the questions and notes and sections are unchanged."""
         import datetime, zoneinfo
         c = self.c["lee"]
         for k, v in (("dates.timeZone", "Pacific/Kiritimati"), ("dates.format", "ymd")):
@@ -402,59 +426,94 @@ class Summary(unittest.TestCase):
             db.close()
         self.assertNotIn("Change: not worked out", " ".join(text_of(self.pdf().content)[1].split()), "said only where a change isn't given")
 
-    def test_questions_draft(self):
-        url = f"/api/profiles/{self.pid}/summary/questions"
-        r = self.c["kim"].put(url, json={"text": "What do the numbers mean for me?"}, headers=H)   # a viewer may keep one
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self.c["kim"].get(f"/api/profiles/{self.pid}/summary").json()["questions"], "What do the numbers mean for me?")
-        self.assertEqual(self.c["zed"].put(url, json={"text": "x"}, headers=H).status_code, 404)
-        self.assertEqual(self.c["robin"].put(url, json={"text": "x"}).status_code, 403, "the CSRF header is needed")
-        self.assertEqual(self.c["robin"].put(url, json={"text": "x" * 5000}, headers=H).status_code, 422)
-        # making a PDF keeps its questions as the draft of whoever made it
-        self.pdf("lee", questions="Ask about the lisinopril dose")
-        self.assertEqual(self.c["lee"].get(f"/api/profiles/{self.pid}/summary").json()["questions"], "Ask about the lisinopril dose")
-        # encrypted at rest; not a setting the Settings screen or an export shows
-        for f in os.listdir(TMP):
-            if f.startswith("sanguity.db"):
-                with open(os.path.join(TMP, f), "rb") as fh:
-                    self.assertNotIn(b"lisinopril dose", fh.read())
-        sections = self.c["robin"].get(f"/api/profiles/{self.pid}/settings/sections").json()["sections"]
-        self.assertNotIn(summary.QUESTIONS_KEY, [x["key"] for s in sections for x in s["settings"]])
-        db = dbm.connect()
-        try:
-            self.assertNotIn("summary", settings.to_file(db, self.pid))
-        finally:
-            db.close()
-        r = self.c["lee"].put(url, json={"text": "  \n"}, headers=H)
-        self.assertEqual((r.status_code, r.json()["questions"]), (200, ""))
-        self.assertEqual(self.c["lee"].get(f"/api/profiles/{self.pid}/summary").json()["questions"], "")
-        self.c["kim"].put(url, json={"text": ""}, headers=H)
+    def items(self, who, prep=None):
+        """(id, text, rev) of each item of the prep (appointment 0's; "general") as this person sees it."""
+        v = self.c[who].get(f"/api/profiles/{self.pid}/prep", headers=H).json()
+        its = v["general"]["items"] if prep == "general" else next(p for p in v["preps"] if p["id"] == (prep or self.prep))["items"]
+        return [(i["id"], i["text"], i["rev"]) for i in its]
 
-    def test_a_draft_per_person(self):
-        """(#219) Two accounts on one profile keep separate drafts; a viewer's never replaces an owner's."""
-        url = f"/api/profiles/{self.pid}/summary/questions"
-        draft = lambda who: self.c[who].get(f"/api/profiles/{self.pid}/summary").json()["questions"]   # noqa: E731
-        self.assertEqual(self.c["robin"].put(url, json={"text": "Robin's question"}, headers=H).status_code, 200)
-        self.assertEqual(self.c["lee"].put(url, json={"text": "Lee's question"}, headers=H).status_code, 200)
-        self.assertEqual(self.c["kim"].put(url, json={"text": "Kim's question"}, headers=H).status_code, 200)
-        self.assertEqual((draft("robin"), draft("lee"), draft("kim")), ("Robin's question", "Lee's question", "Kim's question"))
-        self.pdf("kim", questions="Kim, again")   # a viewer's PDF keeps the viewer's own
-        self.assertEqual((draft("robin"), draft("kim")), ("Robin's question", "Kim, again"), "the owner's draft is unchanged")
-        self.c["kim"].put(url, json={"text": ""}, headers=H)
-        self.assertEqual(draft("robin"), "Robin's question", "a viewer emptying theirs leaves the owner's")
-        # the draft goes with the account's access: leaving the profile and coming back starts from nothing
-        db = dbm.connect()
+    def add(self, who, body, prep=None):
+        r = self.c[who].post(f"/api/profiles/{self.pid}/prep/{prep or self.prep}/items", json=body, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def drop(self, who, iid, prep=None):
+        self.assertEqual(self.c[who].delete(f"/api/profiles/{self.pid}/prep/{prep or self.prep}/items/{iid}", headers=H).status_code, 200)
+
+    @staticmethod
+    def ops(pdf):
+        return b"".join(zlib.decompress(re.search(rb"stream\n(.*?)\nendstream", o, re.S)[1]) for o in pdf.split(b" obj")
+                        if b"/FlateDecode" in o)
+
+    def test_options_give_each_appointment_its_identity_and_the_prep(self):   # visit-prep 5 (#1668)
+        o = self.c["robin"].get(f"/api/profiles/{self.pid}/summary").json()
+        self.assertEqual(o["upcoming"][0]["ident"], "upcoming|" + f"{d(10)}|Follow-up visit|Maple Street Clinic")
+        self.assertEqual(o["prep"]["role"], "owner")
+        self.assertEqual([i["text"] for i in o["prep"]["preps"][0]["items"]], summary.question_list(QUESTIONS))
+        self.assertNotIn("questions", o, "no draft any more")
+
+    def test_the_prep_section_prints_questions_with_boxes_notes_and_mentions(self):
+        note = self.add("robin", {"kind": "note", "text": "Bring the home readings (fictional)", "private": False})
+        ref = self.add("robin", {"kind": "result", "ref": {"name": "Ferritin", "unit": "ng/mL", "d": d(-10)}, "private": False})
         try:
-            n = lambda: db.execute("SELECT COUNT(*) FROM summary_drafts WHERE profile_id=? AND user_id=?",   # noqa: E731
-                                   (self.pid, self.uid["lee"])).fetchone()[0]
-            self.assertEqual(n(), 1)
-            self.assertEqual(self.c["lee"].delete(f"/api/profiles/{self.pid}/members/{self.uid['lee']}", headers=H).status_code, 200)
-            self.assertEqual(n(), 0, "gone with the membership")
-            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uid["lee"], self.pid))
-            self.assertEqual(draft("lee"), "")
+            pdf = self.pdf(sections=["prep"]).content
+            text = text_of(pdf)[1]
+            for want in ("Questions and notes (4)", "1.", "2.", "Should I keep taking lisinopril in the morning?",
+                         "Is the ferritin (high) result worth rechecking?", "Notes", "Bring the home readings (fictional)",
+                         "To mention", "Result · "):
+                self.assertIn(want, text)
+            self.assertEqual(self.ops(pdf).count(b" re S"), 2, "a box to tick for each question")
+            ruled = rf" 0.4 w {summary.MARGIN + 28:.2f} [\d.]+ m {pdfdoc.WIDTH - summary.MARGIN:.2f} [\d.]+ l S".encode()
+            self.assertEqual(len(re.findall(ruled, self.ops(pdf))), 2, "a ruled line under each question for what's said")
+            s = self.preview(sections=["prep"])
+            self.assertEqual((s["sections"], len(s["prep"]["questions"]), s["prep"]["notes"]),
+                             (["prep"], 2, [{"text": "Bring the home readings (fictional)"}]))
+            self.assertEqual([(m["kind"], m["target"]["value"], m["target"]["flag"]) for m in s["prep"]["mention"]], [("result", "250", None)],
+                             "the result as its report has it")
         finally:
-            db.close()
-        self.c["robin"].put(url, json={"text": ""}, headers=H)
+            self.drop("robin", note)
+            self.drop("robin", ref)
+
+    def test_an_asked_questions_answer_prints(self):
+        iid, _, rev = self.items("robin")[0]
+        url = f"/api/profiles/{self.pid}/prep/{self.prep}/items/{iid}"
+        r = self.c["robin"].put(url, json={"state": "asked", "answer": "Recheck in 3 months (fictional)", "was": rev}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        try:
+            self.assertIn("Answer: Recheck in 3 months (fictional)", text_of(self.pdf(sections=["prep"]).content)[1])
+            self.assertEqual(self.preview(sections=["prep"])["prep"]["questions"][0],
+                             {"text": "Should I keep taking lisinopril in the morning?", "answer": "Recheck in 3 months (fictional)"})
+        finally:
+            rev = self.items("robin")[0][2]
+            self.assertEqual(self.c["robin"].put(url, json={"state": "open", "answer": "", "was": rev}, headers=H).status_code, 200)
+
+    def test_the_old_questions_id_is_the_prep_section(self):   # §5.5: a page from before sends it, for one release
+        s = self.preview(sections=["questions"])
+        self.assertEqual((s["sections"], [q["text"] for q in s["prep"]["questions"]]), (["prep"], summary.question_list(QUESTIONS)))
+
+    def test_another_persons_private_items_never_print(self):
+        mine = self.add("lee", {"kind": "question", "text": "Lee's own (fictional)", "private": True})
+        try:
+            for who in ("robin", "kim"):
+                self.assertNotIn("Lee's own", json.dumps(self.preview(who)), who)
+                self.assertNotIn("Lee's own", text_of(self.pdf(who).content)[1], who)
+                self.assertNotIn("Lee's own", self.c[who].get(f"/api/profiles/{self.pid}/summary").text, who)
+            self.assertIn({"text": "Lee's own (fictional)"}, self.preview("lee")["prep"]["questions"])
+            self.assertIn("Lee's own (fictional)", text_of(self.pdf("lee").content)[1])
+        finally:
+            self.drop("lee", mine)
+
+    def test_no_appointment_prints_the_general_prep(self):
+        iid = self.add("robin", {"kind": "note", "text": "Any visit (fictional)", "private": False}, prep="general")
+        try:
+            self.assertEqual(self.preview(appointment=None)["prep"], {"questions": [], "notes": [{"text": "Any visit (fictional)"}], "mention": []})
+            self.assertEqual(len(self.preview()["prep"]["questions"]), 2, "appointment 0's: not the general one")
+        finally:
+            self.drop("robin", iid, prep="general")
+
+    def test_the_draft_route_is_gone(self):   # (visit-prep 5: the drafts moved into visit prep)
+        r = self.c["robin"].put(f"/api/profiles/{self.pid}/summary/questions", json={"text": "x"}, headers=H)
+        self.assertEqual((r.status_code, r.json()), (404, {"detail": "Not Found"}))
 
     def test_roles_and_log(self):
         for who in ("robin", "lee", "kim"):   # owners, editors and viewers
@@ -469,7 +528,8 @@ class Summary(unittest.TestCase):
         self.assertGreaterEqual(len(log), 3)
         self.assertEqual({e["actor"] for e in log} >= {"robin", "lee", "kim"}, True)
         e = log[0]["detail"]
-        self.assertEqual((e["since"], e["for"], e["sections"], e["questions"]), (SINCE, d(10), ALL, 2))
+        self.assertEqual((e["since"], e["for"], e["sections"], e["prep"]), (SINCE, d(10), ALL, 2))   # (visit-prep 5; owner OK 2026-12-17)
+        self.assertNotIn("questions", e)
         self.assertNotIn("lisinopril", json.dumps(log).lower(), "the questions are never logged")
         # previews are not logged
         n = len(log)
@@ -503,20 +563,38 @@ class Summary(unittest.TestCase):
         self.assertIn("Notes from the visit", text, "room left on the page: lines for notes")
 
     def test_two_pages_at_most(self):
-        qs = "\n".join(f"Question {i}: a fairly long fictional question about the results, the plan and what comes next?" for i in range(30))
-        s = self.preview(questions=qs, labs=["Ferritin", "Glucose"])
+        qs = [{"text": f"Question {i}: a fairly long fictional question about the results, the plan and what comes next?"} for i in range(30)]
+        s = self.preview(labs=["Ferritin", "Glucose"])
         self.assertLessEqual(s["pages"], 2)
-        # far more than two pages hold: the rest is left out, and the page is told what
-        big = {**s, "medications": [{"name": f"Fictional medication {i}", "instructions": "Take 1 daily", "since": d(-i),
+        # far more than two pages hold: the rest is left out, and the page is told what (visit-prep 5: the 30 questions
+        # in the prep section, as the preview no longer reads them from the request; owner OK 2026-12-17)
+        big = {**s, "prep": {"questions": qs, "notes": [], "mention": []}, "medications": [{"name": f"Fictional medication {i}", "instructions": "Take 1 daily", "since": d(-i),
                                      "source": "Maple Street Clinic"} for i in range(120)]}
         pdf, fit = summary.render(big)
         self.assertEqual((fit["pages"], fit["fits"]), (2, False))
         self.assertGreater(fit["left_out"]["medications"], 0)
-        self.assertEqual(fit["left_out"]["questions"], 30, "the sections after it are left out whole")
+        self.assertEqual(fit["left_out"]["prep"], 30, "the sections after it are left out whole")
         reader, text = text_of(pdf)
         self.assertEqual(len(reader.pages), 2)
         self.assertIn("Page 2 of 2", text)
         self.assertIn("isn't medical advice", reader.pages[1].extract_text(), "the notice is on every page")
+
+    def test_two_pages_cut_inside_questions_and_notes(self):   # visit-prep 5 (#1668, review)
+        """The prep section begun with room left, its notes running past page 2: what's printed is the questions in full,
+        the Notes sub-heading with the notes that fit, and the page told how many rows (of the section's) are left out."""
+        s = self.preview(labs=["Ferritin"])
+        qs = [{"text": f"Question {i}: a fictional question?"} for i in range(10)]
+        ns = [{"text": f"Fictional note {i} for the visit"} for i in range(80)]
+        big = {**s, "prep": {"questions": qs, "notes": ns, "mention": [{"kind": "result", "text": "", "gone": False,
+                                                                         "target": {"name": "Ferritin", "value": "250", "unit": "ng/mL", "d": d(-10), "flag": None}}]}}
+        pdf, fit = summary.render(big)
+        self.assertEqual((fit["pages"], fit["fits"]), (2, False))
+        out = fit["left_out"]["prep"]
+        self.assertTrue(2 <= out <= 80, out)   # (the mention and some notes; never a question)
+        text = text_of(pdf)[1]
+        printed = sum(f"Fictional note {i} for the visit" in text for i in range(80))
+        self.assertEqual((printed + out, "Question 9: a fictional question?" in text, "Notes" in text, "To mention" in text),
+                         (81, True, True, False), "the notes printed and those left out are the section's rows after the questions")
 
     def test_a_name_that_ends_with_its_unit_says_it_once(self):   # #1695
         """a trend whose name ends with its unit in brackets ("Band neutrophils (%)" in %) is named so once in the PDF's
@@ -654,6 +732,11 @@ class Summary(unittest.TestCase):
         s = self.preview()
         self.assertGreater(s["results"]["since"], 0)
         self.assertNotIn("No results", text_of(self.pdf().content)[1])
+
+    def test_no_key_labs_says_where_theyre_set(self):   # Settings until #1166, the profile's own page since
+        with mock.patch.object(summary, "picked", lambda series, names: []):   # weakened: none of the key labs has a result; the summary itself runs unmocked
+            text = " ".join(text_of(self.pdf().content)[1].split())
+        self.assertIn("Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard.", text)
 
     # ---------------------------------------------------------------- the phone's and watch's measures (#225)
 
@@ -983,6 +1066,279 @@ class Summary(unittest.TestCase):
         self.assertEqual(next(r for r in b["targets"]["rows"] if r[0] == "Weight")[4], "1 of 59 weights above it; 1 left out", "205 lb typed in, above it")
         self.assertIn("weight, the smart scale's and those typed in;", b["targets"]["note"])
 
+    def problems_profile(self, name, problems):
+        db = dbm.connect()
+        pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {**PROBLEMS, "problems": problems}, "upload", fmt="fhir")
+        db.close()
+        return pid
+
+    def preview_of(self, pid, **kw):
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json=self.opts(appointment=None, **kw), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_impossible_lab_day_is_left_out(self):   # #1930: "2026-11-99" fits the pattern, no calendar has it; never a 500
+        data = json.loads(json.dumps(CLINIC))
+        hb = next(x for x in data["labs"] if x["name"] == "Hemoglobin")
+        hb["pts"].insert(1, ["2026-11-99T09:00:00", 13.0, 12.0, 15.5, "", "13.0"])
+        hb["n"] = len(hb["pts"])
+        folder = os.path.join(TMP, "bad-day")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Bad day (fictional)", owner_id=self.uid["robin"])
+        prof.import_dataset(db, pid, folder)
+        db.close()
+        o = self.opts(appointment=None, labs=["Hemoglobin"])
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json=o, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        hb = next(t for t in r.json()["trends"] if t["name"] == "Hemoglobin")
+        self.assertEqual(len(hb["spark"]), 3, "the impossible day's point is left out of the trend")
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=o, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        self.assertIsNone(summary._day("2026-11-99"))
+        self.assertEqual(summary._day("2026-02-28T10:00"), "2026-02-28")
+
+    def test_allergies_and_conditions_first_and_ticked(self):   # #1373
+        self.assertEqual(ALL[:2], ["allergies", "conditions"])
+        o = self.c["robin"].get(f"/api/profiles/{self.pid}/summary").json()
+        self.assertEqual([(x["id"], x.get("off")) for x in o["sections"][:2]], [("allergies", None), ("conditions", None)])
+        self.assertEqual(o["conditions"], [], "the main fixture lists none")
+        pid = self.problems_profile("Problems (fictional)", PROBLEMS["problems"])
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/summary").json()["conditions"],
+                         [{"name": "Hypothyroidism", "status": "Active"}, {"name": "Psoriasis", "status": ""},
+                          {"name": "Hodgkin lymphoma", "status": "In remission"}])
+
+    def test_allergies_and_conditions_built(self):   # #1373
+        pid = self.problems_profile("Problems built (fictional)", PROBLEMS["problems"])
+        s = self.preview_of(pid, sections=["allergies", "conditions"])
+        a, c = s["allergies"], s["conditions"]
+        self.assertEqual([(r["name"], r["reactions"], r["level"], r["src"]) for r in a["rows"]],
+                         [("Penicillin", ["Hives"], "Severe · Criticality: High", "Maple Street Clinic")], "a resolved one left out")
+        self.assertEqual((a["nka"], a["empty"]), ("", ""))
+        self.assertEqual([(x["name"], x["status"], x["since"]) for x in c["current"]], [("Hypothyroidism", "Active", "2018"), ("Psoriasis", "", "")])
+        self.assertEqual([(x["name"], x["status"], x["since"], x["source"]) for x in c["other"]],
+                         [("Hodgkin lymphoma", "In remission", "2015-04-02", "Maple Street Clinic, Riverside Oncology")])
+        self.assertEqual((c["more"], c["unticked"]), (0, 0))
+        self.assertEqual(s["notes"]["conditions"], "As the records list them, with the status each gives.")
+        self.assertNotIn("allergies", s["notes"])
+        self.assertNotIn("Gout", json.dumps(s), "entered in error: nowhere")
+
+    def test_a_condition_left_out(self):   # #1373: case and spacing aside; an unknown name ignored
+        pid = self.problems_profile("Left out (fictional)", PROBLEMS["problems"])
+        s = self.preview_of(pid, sections=["allergies", "conditions"], leave_out=["  HODGKIN   lymphoma ", "psoriasis", "Not a condition here"])
+        self.assertEqual([x["name"] for x in s["conditions"]["current"] + s["conditions"]["other"]], ["Hypothyroidism"])
+        self.assertEqual(s["conditions"]["unticked"], 2)
+        self.assertNotIn("odgkin", json.dumps(s))
+        self.assertNotIn("soriasis", json.dumps(s))
+
+    def test_no_allergies_and_none_known(self):   # #1373
+        s = self.preview_of(self.problems_profile("No problems (fictional)", []), sections=["allergies", "conditions"])
+        self.assertEqual(s["allergies"], {"rows": [], "nka": "", "nka_src": "", "empty": "No allergies in the records."})
+        self.assertEqual(s["notes"]["allergies"], "As recorded; none listed doesn't mean none.")
+        self.assertEqual((s["conditions"]["current"], s["conditions"]["other"]), ([], []))
+        nka = [{"type": "Allergy", "name": "Allergy: NKDA", "substance": "NKDA", "src": "Maple Street Clinic"}]
+        s = self.preview_of(self.problems_profile("None known (fictional)", nka), sections=["allergies"])
+        self.assertEqual((s["allergies"]["nka"], s["allergies"]["empty"]), ("NKDA", "NKDA (as recorded by Maple Street Clinic)"))
+        self.assertNotIn("allergies", s["notes"])
+
+    def test_other_conditions_capped(self):   # #1373: 16 not active, 15 listed and a count
+        rows = [{**COND, "name": f"Fictional condition {i:02d}", "status": "Resolved", "src": "Maple Street Clinic"} for i in range(1, 17)]
+        c = self.preview_of(self.problems_profile("Many (fictional)", rows), sections=["conditions"])["conditions"]
+        self.assertEqual((len(c["other"]), c["more"], c["other"][-1]["name"]), (15, 1, "Fictional condition 15"))
+
+
+    def test_allergies_and_conditions_in_the_pdf(self):   # #1373
+        pid = self.problems_profile("Problems PDF (fictional)", PROBLEMS["problems"])
+        url = f"/api/profiles/{pid}/summary/pdf"
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=["out_of_range", "allergies", "conditions", "medications"]), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        text = text_of(r.content)[1]
+        for want in ("Allergies (1)", "Penicillin", "Hives", "Severe", "Criticality: High", "Conditions (3)", "Hypothyroidism",
+                     "not given", "Not active, as recorded", "In remission", "Riverside Oncology",
+                     "As the records list them, with the status each gives."):
+            self.assertIn(want, text)
+        self.assertLess(text.index("Allergies (1)"), text.index("Conditions (3)"))
+        self.assertLess(text.index("Conditions (3)"), text.index("Out of range since"), "the order the sections are given in: first by default")
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=ALL, leave_out=["Psoriasis"]), headers=H)
+        text = text_of(r.content)[1]
+        self.assertIn("Conditions (2)", text)
+        self.assertNotIn("Psoriasis", text)
+
+    def test_a_condition_whose_records_disagree(self):   # #1373: each status with its source, under the current ones, on the page and the PDF
+        rows = [{**COND, "name": "Asthma", "status": "Resolved", "date": "2021-05-01", "src": "Riverside Oncology"},
+                {**COND, "name": "asthma", "status": "Active", "date": "2010-06-01", "src": "Maple Street Clinic"}]
+        pid, said = self.problems_profile("Two statuses (fictional)", rows), "Active (Maple Street Clinic), Resolved (Riverside Oncology)"
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/summary").json()["conditions"], [{"name": "Asthma", "status": said}])
+        c = self.preview_of(pid, sections=["conditions"])["conditions"]
+        self.assertEqual(([(x["name"], x["status"], x["since"]) for x in c["current"]], c["other"]), ([("Asthma", said, "2010-06-01")], []))
+        text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=self.opts(appointment=None, sections=["conditions"]), headers=H).content)[1]
+        for want in (said, "Conditions (1)"):
+            self.assertIn(want, " ".join(text.split()))
+        self.assertNotIn("Not active, as recorded", text)
+
+    def test_allergies_none_and_none_known_in_the_pdf(self):   # #1373
+        text = text_of(self.c["robin"].post(f"/api/profiles/{self.problems_profile('No problems PDF (fictional)', [])}/summary/pdf",
+                                            json=self.opts(appointment=None, sections=["allergies", "conditions"]), headers=H).content)[1]
+        for want in ("Allergies (0)", "No allergies in the records.", "As recorded; none listed doesn't mean none.",
+                     "Conditions (0)", "No conditions in the records."):
+            self.assertIn(want, text)
+        self.assertEqual(summary.allergy_none({"rows": [], "nka": "No known allergies", "nka_src": ""}), "No known allergies (as recorded)")
+        self.assertEqual([summary.allergy_level({"severity": s, "criticality": c}) for s, c in (("", ""), ("Mild", ""), ("", "High"))],
+                         ["", "Mild", "Criticality: High"], "never a dangling label")
+
+    def labs_profile(self, name, *labs):
+        db = dbm.connect()
+        pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {**PROBLEMS, "problems": [], "labs": [{"unit": "", "src": "Lab", **x} for x in labs]}, "upload", fmt="fhir")
+        db.close()
+        return pid
+
+    def test_what_the_pdf_cannot_print_is_said(self):
+        """A name in a script the PDF's fonts lack prints as "?": the preview gives each such line, with its part and as it
+        prints, and the page says them; nothing to say, nothing said."""
+        peanut, name = "حساسية الفول السوداني", "Łukasz (fictional)"
+        pid = self.problems_profile(name, [{"type": "Allergy", "status": "Active", "name": "Allergy: " + peanut, "substance": peanut, "severity": "Severe", "src": "Clinic A"},
+                                           {**COND, "name": "Asthma ≥ mild", "status": "Active", "src": "Clinic A"}])
+        s = self.preview_of(pid, sections=["allergies", "conditions"])
+        self.assertEqual(s["pdfLines"], [{"part": "Name", "text": name, "prints": "?ukasz (fictional)"},
+                                         {"part": "Allergies", "text": peanut, "prints": pdfdoc.plain(peanut)}])
+        self.assertIn({"char": "Ł", "prints": "?"}, s["pdfChanged"])
+        self.assertNotIn("≥", [x["char"] for x in s["pdfChanged"]], "said the same way: not listed")
+        clean = self.preview()
+        self.assertEqual((clean["pdfChanged"], clean["pdfLines"], clean["pdfMore"]), ([], [], 0))
+        many = self.preview_of(self.problems_profile("Many (fictional)", [{**COND, "name": f"Болезнь {i:02d}", "status": "Active"} for i in range(30)]), sections=["conditions"])
+        self.assertEqual((len(many["pdfLines"]), many["pdfMore"]), (20, 10))
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            said = page_js(f"[{json.dumps(s)}, {json.dumps(clean)}, {json.dumps(many)}].map(pdfCharsSaid)", ["util-app.js"], "document.querySelector = () => null;")
+            self.assertIn(f"Allergies: “{peanut}” prints as “{pdfdoc.plain(peanut)}”", said[0])
+            self.assertEqual(said[1], "")
+            self.assertIn("and 10 more", said[2])
+
+    def test_results_with_no_range_are_said(self):
+        """With nothing out of range, how many of the results came with no range to be judged by, in the preview, its headline
+        and the PDF: results typed without one never read as within it."""
+        bare = [{"name": n, "pts": [[day(-3), v, None, None, None]]} for n, v in (("Hemoglobin", 6.1), ("Potassium", 7.4))]
+        ranged = {"name": "Sodium", "pts": [[day(-40), 140, None, None, None], [day(-3), 140, 135, 145, None]]}
+        for labs, note, find in ((bare, "2 results since then, none with a reference range.", "2 results since Sep 11, 2026, none with a reference range."),
+                                 (bare[:1], "1 result since then, with no reference range.", "1 result since Sep 11, 2026, with no reference range."),
+                                 ([*bare, ranged], "No results since then are outside the reference range on their own report. 2 of 3 results came with no reference range.",
+                                  "Nothing since Sep 11, 2026 is outside its reference range or flagged on its report; 2 of 3 results came with no reference range."),
+                                 ([ranged], "No results since then are outside the reference range on their own report.",
+                                  "Nothing since Sep 11, 2026 is outside its reference range or flagged on its report.")):
+            pid = self.labs_profile("No range (fictional)", *labs)
+            s = self.preview_of(pid, sections=["out_of_range"], since=d(-30))
+            self.assertEqual(s["none_out"], note)
+            self.assertEqual(PreviewHeadline.find(self, s)[0], find)
+            text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", headers=H,
+                                                json=self.opts(appointment=None, sections=["out_of_range"], since=d(-30))).content)[1]
+            self.assertIn(note, " ".join(text.split()))
+
+    def test_ranges_are_printed_with_their_own_digits(self):
+        """A range's limits as the report gives them, not rounded: a value a little outside one never sits beside a range that
+        holds it. A small change isn't "+0"."""
+        pid = self.labs_profile("Digits (fictional)", *({"name": n, "pts": [[day(-40), a, lo, hi, None], [day(-3), b, lo, hi, None]]} for n, a, b, lo, hi in (
+            ("BCR-ABL1", 0.0032, 0.0041, None, 0.0032), ("Osmolality", 280, 299.6, 275.5, 299.5), ("Specific gravity", 1.01, 1.003, 1.005, 1.03),
+            ("TSH", 1.5, 3.745, 0.358, 3.74), ("Sodium", 140, 150, 135.0, 145.0))))
+        s = self.preview_of(pid, sections=["out_of_range", "trends"], since=d(-30), labs=["BCR-ABL1"])
+        want = {"BCR-ABL1": "≤ 0.0032", "Osmolality": "275.5–299.5", "Specific gravity": "1.005–1.03", "TSH": "0.358–3.74", "Sodium": "135–145"}
+        self.assertEqual({r["name"]: r["range"] for r in s["out_of_range"]}, want)
+        self.assertEqual({r["name"]: r["value"] for r in s["out_of_range"] if r["name"] in ("BCR-ABL1", "Sodium")}, {"BCR-ABL1": "0.0041", "Sodium": "150"})
+        (t,) = s["trends"]
+        self.assertEqual((t["then"]["value"], t["now"]["range"], t["change"]), ("0.0032", "≤ 0.0032", "+0.0009"))
+        text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", headers=H,
+                                            json=self.opts(appointment=None, sections=["out_of_range", "trends"], since=d(-30), labs=["BCR-ABL1"])).content)[1]
+        for x in ("275.5–299.5", "1.005–1.03", "0.358–3.74", "<= 0.0032 on report"):
+            self.assertIn(x, text)
+        self.assertEqual([summary.fmt_num(v) for v in (0, 0.0, 0.0041, -0.0009, 0.00001234, 0.01, 0.126, 5)], ["0", "0", "0.0041", "-0.0009", "0.000012", "0.01", "0.13", "5"])
+
+    def test_conditions_capped_and_never_dropped_silently(self):   # #1373
+        rows = [{**COND, "name": f"Fictional condition {i:02d}", "status": "Resolved", "src": "Maple Street Clinic"} for i in range(1, 17)]
+        pid = self.problems_profile("Many PDF (fictional)", rows)
+        self.assertIn("and 1 more in the records", text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf",
+                      json=self.opts(appointment=None, sections=["conditions"]), headers=H).content)[1])
+        s = self.preview_of(pid, sections=["allergies", "conditions", "medications"])
+        big = {**s, "conditions": {**s["conditions"], "current": [{"name": f"Fictional current {i}", "status": "Active", "since": "",
+                                                                    "source": "Maple Street Clinic", "active": True} for i in range(200)]}}
+        _, fit = summary.render(big)
+        self.assertFalse(fit["fits"])
+        self.assertGreater(fit["left_out"]["conditions"], 0)
+        self.assertEqual(fit["left_out"]["medications"], 0)
+        self.assertNotIn("allergies", fit["left_out"], "first, so never the one cut")
+
+    def test_leave_out_bounded_and_logged_as_a_count(self):   # #1373
+        pid = self.problems_profile("Logged (fictional)", PROBLEMS["problems"])
+        url = f"/api/profiles/{pid}/summary/pdf"
+        for bad in (["x"] * 201, ["x" * 301]):
+            self.assertEqual(self.c["robin"].post(url, json=self.opts(appointment=None, leave_out=bad), headers=H).status_code, 422)
+        self.assertEqual(self.c["robin"].post(url, json=self.opts(appointment=None, leave_out=["x" * 300] * 200), headers=H).status_code, 200)
+        self.assertEqual(self.c["kim"].post(url, json=self.opts(appointment=None, leave_out=["Psoriasis"]), headers=H).status_code, 404,
+                         "kim isn't on this profile")
+        self.c["robin"].post(url, json=self.opts(appointment=None, sections=["medications"], leave_out=["Psoriasis"]), headers=H)
+        self.c["robin"].post(url, json=self.opts(appointment=None, leave_out=["Psoriasis", "hypothyroidism", "Not here"]), headers=H)
+        log = self.c["robin"].get(f"/api/profiles/{pid}/activity?action=summary").json()
+        self.assertEqual([e["detail"]["left_out_conditions"] for e in log[:2]], [2, 0], "newest first; unticked Conditions counts none")
+        self.assertFalse(re.search(r"(?i)psoriasis|hypothyroid|not here", json.dumps(log)), "never a name")
+
+    def test_every_condition_left_out_leaves_the_section_out(self):   # #1373 fix round: never "No conditions in the records."
+        pid = self.problems_profile("All left out (fictional)", PROBLEMS["problems"])
+        every = ["Hypothyroidism", "psoriasis", "HODGKIN LYMPHOMA"]
+        s = self.preview_of(pid, sections=["allergies", "conditions"], leave_out=every)
+        self.assertEqual(s["sections"], ["allergies"], "as if its box were unticked")
+        self.assertNotIn("conditions", s)
+        self.assertNotIn("conditions", s["notes"])
+        self.assertNotIn("No conditions in the records.", json.dumps(s))
+        url = f"/api/profiles/{pid}/summary/pdf"
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=["allergies", "conditions"], leave_out=every), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        text = text_of(r.content)[1]
+        self.assertIn("Allergies (1)", text)
+        for gone in ("Conditions", "No conditions in the records.", "Hypothyroidism", "Psoriasis", "odgkin"):
+            self.assertNotIn(gone, text)
+        e = self.c["robin"].get(f"/api/profiles/{pid}/activity?action=summary").json()[0]["detail"]
+        self.assertEqual((e["sections"], e["left_out_conditions"]), (["allergies"], 3), "the count only")
+        r = self.c["robin"].post(url, json=self.opts(appointment=None, sections=["conditions"], leave_out=every), headers=H)
+        self.assertEqual((r.status_code, r.json().get("detail")), (400, "Every condition is unticked. Tick one, or pick another section."),
+                         "nothing else ticked: said as it is, not 'Pick at least one section.' beside a ticked box")
+        # a profile that really has none still says so
+        self.assertIn("No conditions in the records.", text_of(self.c["robin"].post(
+            f"/api/profiles/{self.problems_profile('Really none (fictional)', [])}/summary/pdf",
+            json=self.opts(appointment=None, sections=["conditions"]), headers=H).content)[1])
+
+    def test_a_left_out_name_with_a_comma(self):   # #1373 fix round
+        rows = PROBLEMS["problems"] + [{**COND, "name": "Asthma, mild intermittent", "status": "Active", "src": "Maple Street Clinic"}]
+        s = self.preview_of(self.problems_profile("Comma (fictional)", rows), sections=["conditions"], leave_out=["  asthma,  MILD intermittent "])
+        self.assertEqual((s["conditions"]["unticked"], [x["name"] for x in s["conditions"]["current"]]), (1, ["Hypothyroidism", "Psoriasis"]))
+        self.assertNotIn("sthma", json.dumps(s))
+
+    def test_conditions_left_out_counted_whole(self):   # #1373 fix round: current, not active and "more" alike
+        cond = lambda name, active: {"name": name, "status": "Active" if active else "Resolved", "since": "", "source": "Maple Street Clinic", "active": active}   # noqa: E731
+        s = self.preview_of(self.problems_profile("Counted (fictional)", []), sections=["conditions", "medications"])
+        big = {**s, "conditions": {"current": [cond(f"Fictional current {i:03d}", True) for i in range(200)],
+                                   "other": [cond(f"Fictional other {i:02d}", False) for i in range(15)], "more": 5, "unticked": 0}}
+        pdf, fit = summary.render(big)
+        text = text_of(pdf)[1]
+        drawn = sum(f"Fictional current {i:03d}" in text for i in range(200))
+        self.assertTrue(0 < drawn < 200, drawn)
+        self.assertEqual(fit["left_out"]["conditions"], 200 - drawn + 15 + 5, "every row not drawn")
+        # with every row drawn and only the "and N more" line or the note out of room: the rows drawn aren't counted
+        small = {"current": [cond(f"Fictional current {i}", True) for i in range(3)], "other": [], "more": 4, "unticked": 0}
+        meds = lambda n: [{"name": f"Fictional medication {i:03d}", "instructions": "Take 1 daily", "since": "", "source": "Maple Street Clinic"} for i in range(n)]   # noqa: E731
+        seen = set()
+        for n in range(0, 90):
+            pdf, fit = summary.render({**s, "sections": ["medications", "conditions"], "medications": meds(n), "conditions": small})
+            text = text_of(pdf)[1]
+            if "conditions" in fit["left_out"] and all(f"Fictional current {i}" in text for i in range(3)):
+                more = "and 4 more in the records" in text
+                self.assertEqual(fit["left_out"]["conditions"], 0 if more else 4, (n, more))
+                seen.add(more)
+        self.assertTrue(seen, "some length leaves only the line or the note out")
+
 
 class PreviewHeadline(unittest.TestCase):
     """(#1567) The preview's headline (www/js/summary.js sumFind) with no results since the "since" day says so, as the
@@ -1001,6 +1357,22 @@ class PreviewHeadline(unittest.TestCase):
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
 
+    def test_a_trends_count_is_headed_as_one(self):
+        """The preview's trends: how many results a lab has since the day is under "How many since", not "Since" over a 1."""
+        from pagejs import page_js
+        page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+                "document = stub; var window = stub, MutationObserver = stub, ResizeObserver = stub, CFG = {units: {}}, BOX = null;"
+                "var el = (tag, attrs, ...kids) => ({tag, text: (attrs || {}).text, kids: kids.flat(Infinity).filter(Boolean)}), scrollBox = (a, t) => t, thHidden = t => el('th', {text: t}),"
+                " keepDates = t => [t], fmtD = d => d, dayTs = d => d, unitsSaid = x => x, unitAfter = (l, u) => u, sayIn = () => {}, pdfCharsSaid = () => '', labelCells = () => {}, ckSpark = () => null, ckPosStrip = () => null, ckPt = (...a) => a, zParse = d => d;"
+                "$ = q => q === '#prevBody' ? {replaceChildren: (...k) => { BOX = k; }, querySelectorAll: () => []} : stub; var present = (...a) => a.filter(Boolean);")
+        side = {"value": "4.1", "flag": "", "date": "2026-09-20", "range": "3.5\u20135.1"}
+        s = {"profile": "Robin (fictional)", "prepared": "2026-10-01", "since": {"date": "2026-09-11", "label": ""}, "pages": 1, "fits": True, "for": None, "sections": ["trends"], "charts": False,
+             "results": {"since": 1, "all": 2}, "notice": "", "notes": {},
+             "trends": [{"label": "Potassium", "unit": "mmol/L", "then": side, "now": side, "change": "0", "since": 1, "spark": []}]}
+        got = page_js("(OPTS = {sections: [{id: 'trends', label: 'Trends'}]}, renderPreview(%s), (go => go(BOX))(function go(x) { return !x || typeof x !== 'object' ? [] : Array.isArray(x) ? x.flatMap(go)"
+                      " : [...(x.tag === 'th' ? [x.text] : []), ...go(x.kids)]; }))" % json.dumps(s), ["ranges.js", "summary.js"], page)
+        self.assertEqual(got, ["Test", "Then", "Now", "Change", "How many since", "Chart", "Now's range"])
+
     def test_no_results_said_first(self):
         s = {"out_of_range": [], "trends": [], "medications": [], "sections": ["out_of_range", "trends", "medications"]}
         # the empty trends section isn't shown then, so the line under the headline doesn't name it
@@ -1008,6 +1380,15 @@ class PreviewHeadline(unittest.TestCase):
         self.assertEqual(self.find({**s, "results": {"since": 0, "all": 4}}), ["No results since Sep 11, 2026.", "With no current medications."])
         self.assertEqual(self.find({**s, "results": {"since": 2, "all": 4}}),
                          ["Nothing since Sep 11, 2026 is outside its reference range or flagged on its report.", "With no trends and no current medications."])
+
+    def test_allergies_and_conditions_counted(self):   # #1373
+        s = {"sections": ["allergies", "conditions", "medications"], "medications": [], "results": {"since": 2, "all": 4},
+             "allergies": {"rows": [{"name": "Penicillin"}], "nka": "", "nka_src": "", "empty": ""},
+             "conditions": {"current": [{"name": "A"}], "other": [{"name": "B"}, {"name": "C"}], "more": 4, "unticked": 0}}
+        self.assertEqual(self.find(s)[1], "With 1 allergy listed, 7 conditions and no current medications.")
+        s = {**s, "allergies": {"rows": [], "nka": "", "nka_src": "", "empty": "No allergies in the records."},
+             "conditions": {"current": [], "other": [], "more": 0, "unticked": 0}}
+        self.assertEqual(self.find(s)[1], "With no allergies listed, no conditions and no current medications.")
 
 
 class SharedDraftMoves(unittest.TestCase):
@@ -1164,6 +1545,559 @@ class TypedOnce(unittest.TestCase):
         rows = measures.blocks(measures.Ctx(w, {}, {}), ["home_bp"], lambda x: True)["home_bp"]["rows"]
         self.assertEqual([r[0] for r in rows], ["2026-11-02T21:40", "2026-11-02T07:10"])
         self.assertEqual(rows[1][3], "Fictional Cuff (Health Connect)")
+
+
+class SayTrue(unittest.TestCase):
+    """What the summary says of a test in two units, of days in the person's own time zone and of results in words."""
+    NG = {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "panel": "Vitamins", "loinc": "1989-3", "txt": [],
+          "pts": [["2026-08-01T08:00:00", 41, 30, 100, ""], ["2026-10-01T08:00:00", 38, 30, 100, ""]]}
+    NMOL = {**NG, "unit": "nmol/L", "pts": [["2026-12-15T08:00:00", 31, 75, 250, "L"]]}
+    K = {"name": "Potassium", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [["2026-12-15T08:00:00", 4.1, 3.5, 5.1, ""]]}
+    VISIT = {"id": 1, "t": "2026-11-12T09:00:00", "k": "visit", "title": "Office visit (fictional)", "sub": ""}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        cls.db = dbm.connect()
+        n = cls.db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        cls.uid = accounts.create(cls.db, f"sayer{n}", password="harbour lantern pebble crow")[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        clock.start("2026-12-17T12:00:00+00:00")
+        self.addCleanup(clock.start, None)
+        self.zone("UTC")
+
+    def zone(self, z):
+        with dbm.transaction(self.db):
+            settings.put(self.db, "dates.timeZone", z, uid=self.uid)
+
+    def profile(self, *files):
+        pid = prof.create_profile(self.db, "Sam (fictional)", owner_id=self.uid)
+        with dbm.transaction(self.db):
+            for f in files:
+                records.store(self.db, pid, {"events": [], "details": {}, "costs": [], "labs": [], **f}, "upload", fmt="fhir")
+        return pid
+
+    def build(self, pid, sections=("out_of_range", "trends", "appointments"), **opts):
+        s = summary.build(self.db, pid, self.uid, "Sam (fictional)", {"sections": list(sections), **opts})
+        return s, " ".join(text_of(summary.render(s)[0])[1].split())
+
+    # ---- a pick is its test (#1648)
+    def test_a_picked_lab_and_a_key_lab_bring_each_units_series(self):
+        pid = self.profile({"events": [self.VISIT], "labs": [self.NG, self.K]}, {"labs": [self.NMOL]})
+        want = [("Vitamin D, 25-OH", "ng/mL", "38", None), ("Vitamin D, 25-OH (nmol/L)", "nmol/L", None, "31")]
+        rows = lambda s: [(r["name"], r["unit"], (r["then"] or {}).get("value"), (r["now"] or {}).get("value")) for r in s["trends"]]   # noqa: E731
+        self.assertEqual(rows(self.build(pid, labs=["Vitamin D, 25-OH"])[0]), want)
+        self.assertEqual(rows(self.build(pid, labs=["Vitamin D, 25-OH (nmol/L)"])[0]), want[1:], "the unit's own series alone")
+        with dbm.transaction(self.db):
+            settings.put(self.db, "overview.keyLabs", ["Vitamin D, 25-OH"], pid=pid)
+        s, _ = self.build(pid)
+        self.assertEqual(rows(s), want)
+        self.assertEqual([(r["name"], r["key"]) for r in s["out_of_range"]], [("Vitamin D, 25-OH (nmol/L)", True)])
+        self.assertEqual(summary.options(self.db, pid, self.uid)["keyLabs"], [w[0] for w in want])
+
+    # ---- the person's own days
+    def test_appointments_and_results_are_on_the_persons_day(self):
+        up = lambda t: {"t": t, "title": "Cardiology visit (fictional)", "who": "", "where": ""}   # noqa: E731
+        lab = lambda t: {**self.K, "pts": [[t, 5.9, 3.5, 5.1, "H"]]}   # noqa: E731
+        #    zone, now, the appointment, its day, the draw, its day
+        for zone, now, t, on, drawn, day_ in (
+                ("Australia/Sydney", "2026-12-22T21:00:00+00:00", "2026-12-22T23:00:00Z", "2026-12-23", "2026-12-20T22:00:00Z", "2026-12-21"),
+                ("America/Los_Angeles", "2026-12-23T18:00:00+00:00", "2026-12-24T00:30:00Z", "2026-12-23", "2026-12-19T01:00:00Z", "2026-12-18"),
+                # both ends of a day
+                ("Australia/Sydney", "2026-12-22T13:00:00+00:00", "2026-12-23T12:59:00Z", "2026-12-23", "2026-12-21T13:00:00Z", "2026-12-22"),
+                ("America/Los_Angeles", "2026-12-23T08:00:00+00:00", "2026-12-24T07:59:00Z", "2026-12-23", "2026-12-23T07:59:00Z", "2026-12-22"),
+                # the day the clocks change: 23:30 is UTC-7 on Oct 31, UTC-8 on Nov 1
+                ("America/Los_Angeles", "2026-11-01T20:00:00+00:00", "2026-11-02T07:30:00Z", "2026-11-01", "2026-11-01T06:30:00Z", "2026-10-31"),
+                ("Australia/Sydney", "2026-10-03T20:00:00+00:00", "2026-10-04T12:30:00Z", "2026-10-04", "2026-10-03T13:30:00Z", "2026-10-03"),
+                # a day without a time is that day everywhere
+                ("Australia/Sydney", "2026-12-22T21:00:00+00:00", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-20"),
+                ("America/Los_Angeles", "2026-12-23T18:00:00+00:00", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-20")):
+            with self.subTest(zone=zone, t=t):
+                clock.start(now)
+                self.zone(zone)
+                pid = self.profile({"labs": [lab(drawn)], "upcoming": [up(t)]})
+                self.assertEqual([u["date"] for u in summary.options(self.db, pid, self.uid)["upcoming"]], [on])
+                s, text = self.build(pid, appointment=0)
+                self.assertEqual((s["for"]["date"], s["appointments"][0]["date"], s["out_of_range"][0]["date"]), (on, on, day_))
+                self.assertIn(f"For: Cardiology visit (fictional) on {summary.fmt_date(on)}", text)
+
+    def test_an_appointment_past_on_the_persons_day_isnt_upcoming(self):
+        clock.start("2026-12-24T09:00:00+00:00")   # 01:00 on Dec 24 in Los Angeles
+        self.zone("America/Los_Angeles")
+        pid = self.profile({"upcoming": [{"t": "2026-12-24T07:00:00Z", "title": "Late visit (fictional)", "who": "", "where": ""}]})
+        self.assertEqual(self.build(pid)[0]["appointments"], [], "it was at 23:00 on Dec 23")
+
+    def test_the_last_visit_is_on_the_persons_day(self):
+        self.zone("America/Los_Angeles")
+        pid = self.profile({"events": [{**self.VISIT, "t": "2026-11-13T00:30:00Z"}], "labs": [self.K]})
+        self.assertEqual(self.build(pid)[0]["since"]["date"], "2026-11-12")
+
+    # ---- results given in words
+    def words(self, value, flag, name="C. difficile toxin", t="2026-12-15T08:00:00", rng="Not detected"):
+        """A result in words as an import brings it: its series, and its report's row in a lab event."""
+        return {"events": [{"id": 1, "t": t, "k": "labitem", "title": name, "sub": "", "hidden": 1}],
+                "details": {"1": {"type": "result", "name": name, "rows": [[name, value, "", rng, flag]]}},
+                "labs": [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value]]}]}
+
+    def test_a_result_dated_ahead_is_never_now(self):   # release app test a4: a year typed wrong was the trend's "Now"
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-10-01", 4.1, 3.5, 5.1, ""], ["2026-11-20", 5.6, 3.5, 5.1, "H"],
+                                                                          ["2099-05-01", 4.4, 3.5, 5.1, ""]]}
+        pid = self.profile({"events": [self.VISIT], "labs": [k]})
+        s, text = self.build(pid, labs=["Potassium"])
+        r = s["trends"][0]
+        self.assertEqual((r["then"]["value"], r["now"]["value"], r["change"], r["since"]), ("4.1", "5.6", "+1.5", 1))
+        self.assertEqual([p[0] for p in r["spark"]], ["2026-10-01", "2026-11-20"])
+        said = "Dated ahead of today, so not in Then, Now or Change: Potassium (1 result)."
+        self.assertIn(said, s["notes"]["trends"])
+        self.assertIn(said, text)
+        self.assertNotIn("May 1, 2099", text)
+
+    def test_a_flagged_result_dated_ahead_isnt_the_rows_latest(self):
+        na = {"name": "Sodium", "unit": "mmol/L", "panel": "", "pts": [["2099-05-01", 160, 135, 145, "H"]]}
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-11-20", 5.6, 3.5, 5.1, "H"], ["2099-05-01", 6.4, 3.5, 5.1, "H"]]}
+        pid = self.profile({"events": [self.VISIT], "labs": [k, na]})
+        s, text = self.build(pid, labs=["Potassium", "Sodium"])
+        rows = {r["name"]: (r["value"], r["date"], r["out"]) for r in s["out_of_range"]}
+        self.assertEqual(rows, {"Potassium": ("5.6", "2026-11-20", 2), "Sodium": ("160", "2099-05-01", 1)})
+        said = "Dated ahead of today: Potassium (1 result), Sodium (1 result)."
+        self.assertIn(said, s["notes"]["out_of_range"])
+        self.assertIn(said, text)
+        na_row = next(r for r in s["trends"] if r["name"] == "Sodium")   # all of it ahead: no Then, Now or line
+        self.assertEqual((na_row["then"], na_row["now"], na_row["since"], na_row["spark"]), (None, None, 0, []))
+
+    def test_a_result_in_words_dated_ahead_is_never_now(self):
+        w = self.words("Detected", "A", name="Urine nitrite", t="2099-05-01T08:00:00")
+        w["labs"][0]["pts"] = [["2026-11-20", 1, None, None, ""]]
+        pid = self.profile({"events": [self.VISIT]}, w)
+        s, text = self.build(pid, labs=["Urine nitrite"])
+        r = s["trends"][0]
+        self.assertEqual((r["now"]["value"], r["since"]), ("1", 1))
+        self.assertIn("Urine nitrite (1 result)", s["notes"]["trends"])
+        self.assertIn("Dated ahead of today: Urine nitrite (1 result).", s["notes"]["out_of_range"])
+
+    def test_a_result_in_words_beside_another_expected_value_is_named(self):   # release app test a5
+        for name, value, rng in (("SARS-CoV-2 RNA", "Detected", "Not detected"), ("Urine nitrite", "Positive", "Negative")):
+            pid = self.profile({"events": [self.VISIT]}, self.words(value, "", name=name, rng=rng))
+            s, text = self.build(pid)
+            self.assertEqual((s["out_of_range"], s.get("not_judged")), ([], [name]))
+            self.assertIn(f"Given in words, not judged here: {name}: {value}.", text)
+        pid = self.profile({"events": [self.VISIT]}, self.words("Yellow", "", name="Urine color", rng="Yellow, Straw"))
+        s, text = self.build(pid)
+        self.assertIsNone(s.get("not_judged"))
+        self.assertNotIn("judged here", text)
+
+    def reports(self, *tests, **extra):
+        """Results in words with no flag, each [(name, time, words, its report's range)], as one import's records."""
+        events = [{"id": n, "t": t, "k": "labitem", "title": name, "sub": "", "hidden": 1} for n, (name, t, _, _) in enumerate(tests, 2)]
+        details = {str(n): {"type": "result", "name": name, "rows": [[name, value, "", rng, ""]]} for n, (name, _, value, rng) in enumerate(tests, 2)}
+        labs = [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value] for x, t, value, _ in tests if x == name]}
+                for name in dict.fromkeys(t[0] for t in tests)]
+        return {"events": [self.VISIT, *events], "details": details, "labs": labs, **extra}
+
+    URINE = (("Bacteria", "Many", "None seen"), ("Clarity", "Cloudy", "Clear"), ("Leukocyte esterase", "Large", "Negative"),
+             ("Nitrite", "Positive", "Negative"), ("Protein", "Trace", "Negative"))
+
+    def test_every_mismatch_is_named_with_its_words(self):   # fix round: three names cut "Nitrite" from the PDF
+        d = "2026-12-01T08:00:00"
+        pid = self.profile(self.reports(*((n, d, v, r) for n, v, r in self.URINE)))
+        for sections in (("out_of_range",), ("trends",), ("out_of_range", "trends")):
+            s, text = self.build(pid, sections=sections)
+            said = "Given in words, not judged here: " + "; ".join(f"{n}: {v}" for n, v, _ in self.URINE) + "."
+            self.assertEqual(s["not_judged_said"], said, sections)
+            self.assertEqual(text.count(said), 1, (sections, text))
+
+    def test_a_mismatch_later_followed_says_its_day(self):
+        pid = self.profile(self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", "Negative"),
+                                        ("Nitrite", "2026-12-05T08:00:00", "Negative", "Negative")))
+        s, _ = self.build(pid)
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive on Dec 1, 2026.")
+
+    def test_the_only_result_dated_ahead_doesnt_read_as_clean(self):   # fix round
+        for flag, sections in (("", ("out_of_range",)), ("", ("out_of_range", "trends")), ("H", ("out_of_range",))):
+            pid = self.profile({"events": [self.VISIT], "labs": [{"name": "Sodium", "unit": "mmol/L", "panel": "",
+                                                                  "pts": [["2099-05-01", 160, 135, 145, flag]]}]})
+            s, text = self.build(pid, sections=sections)
+            self.assertEqual(s["results"]["since"], 0, (flag, sections))
+            self.assertIn("No results since Nov 12, 2026.", text)
+            self.assertNotIn("No results since then are outside", text)
+            self.assertIn("Dated ahead of today: Sodium (1 result).", text, (flag, sections))
+            self.assertIn("dated ahead of today", s["lead_ahead"].lower())
+
+    def test_every_test_dated_ahead_is_named(self):   # fix round: not three, and one that isn't a trend or flagged
+        names = ["Calcium", "Chloride", "Magnesium", "Potassium", "Sodium"]
+        labs = [{"name": n, "unit": "mmol/L", "panel": "", "pts": [["2026-12-01", 1, None, None, ""], ["2099-05-01", 2, None, None, ""]]} for n in names]
+        pid = self.profile({"events": [self.VISIT], "labs": labs})
+        said = "Dated ahead of today: " + ", ".join(f"{n} (1 result)" for n in names) + "."
+        s, text = self.build(pid, sections=("out_of_range",))
+        self.assertIn(said, text)
+        s, text = self.build(pid, sections=("trends",))   # (a key lab among them is a trend: said with those, the rest after)
+        for n in names:
+            self.assertEqual(text.count(f"{n} (1 result)"), 1, n)
+        s, text = self.build(pid, sections=("trends",), labs=["Sodium"])
+        self.assertIn("so not in Then, Now or Change: Magnesium (1 result), Sodium (1 result).", text)   # (Magnesium: a key lab)
+        self.assertIn("Dated ahead of today: Calcium (1 result), Chloride (1 result), Potassium (1 result).", text)
+
+    def test_a_csvs_expected_words_with_a_hyphen(self):   # fix round 2: end to end
+        from server.importers import csv_labs
+        path = os.path.join(TMP, "hyphen.csv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("Date,Test,Value,Unit,Range\n2026-12-01,SARS-CoV-2 RNA,Detected,,Not-Detected\n")
+        _, text = self.build(self.profile({"events": [self.VISIT]}, csv_labs.parse({"hyphen.csv": path})["data"]))
+        self.assertIn("Given in words, not judged here: SARS-CoV-2 RNA: Detected.", text)
+        self.assertNotIn("No results since then are outside the reference range on their own report. Made", text)
+
+    def test_a_copy_with_no_range_doesnt_hide_the_other_copys_expected_words(self):   # fix round 2
+        one = lambda rng, flag="": self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", rng))   # noqa: E731
+        flagged = self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", ""))
+        flagged["details"]["2"]["rows"][0][4] = "A"
+        for turn in (1, -1):
+            pid = self.profile(*(one("Negative"), one(""))[::turn])
+            s, _ = self.build(pid)
+            self.assertEqual(s.get("not_judged_said"), "Given in words, not judged here: Nitrite: Positive.", turn)
+            pid = self.profile(*(one("Negative"), flagged)[::turn])
+            s, _ = self.build(pid)
+            self.assertEqual(([r["flag"] for r in s["out_of_range"]], s.get("not_judged")), (["Flagged"], None), turn)
+
+    def test_each_mismatch_since_is_said(self):   # fix round 2: only the newest was
+        t = lambda d, v: ("Nitrite", f"2026-{d}T08:00:00", v, "Negative")   # noqa: E731
+        two = [t("11-20", "Positive"), t("12-05", "Trace")]
+        s, _ = self.build(self.profile(self.reports(*two)))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive on Nov 20, 2026, Trace on Dec 5, 2026.")
+        five = [t(f"12-0{n}", f"Positive {n}") for n in range(1, 6)]
+        s, _ = self.build(self.profile(self.reports(*five)))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive 3 on Dec 3, 2026, "
+                         "Positive 4 on Dec 4, 2026, Positive 5 on Dec 5, 2026 and 2 more.")
+
+    def test_a_later_number_says_the_mismatchs_day(self):   # fix round 2
+        data = self.reports(("HCV RNA", "2026-12-01T08:00:00", "Detected", "Not detected"))
+        data["labs"].append({"name": "HCV RNA", "unit": "IU/mL", "panel": "", "pts": [["2026-12-08T08:00:00", 15, None, None, ""]]})
+        s, _ = self.build(self.profile(data))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: HCV RNA: Detected on Dec 1, 2026.")
+
+    def test_long_words_are_cut_at_200(self):   # fix round 2
+        culture = "No Salmonella, Shigella or Campylobacter isolated. Many Clostridioides difficile isolated; toxin B gene detected."
+        for words, said in ((culture, culture), ("x" * 250, "x" * 199 + "…")):
+            s, _ = self.build(self.profile(self.reports(("Stool culture", "2026-12-01T08:00:00", words, "No growth"))))
+            self.assertEqual(s["not_expected"][0][1][-1][0], said)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, as test_share_links' (in CI a missing node fails)
+    def test_the_pages_copies_keep_the_expected_words(self):   # fix round 2
+        from pagejs import page_js
+        series = lambda imp, mark: f"{{name: 'Nitrite', unit: '', imp: {imp}, pts: [], txt: [['2026-12-01', 'Positive']], txtFlags: {mark}}}"   # noqa: E731
+        other, none, flag = "{0: {unknown: 1, other: 1}}", "{}", "{0: {flag: 'A'}}"
+        said = "joinSeries([%s, %s])[0].txt.map(p => [p.flag, p.unknown, p.other])"
+        for a, b, want in ((other, none, [["", True, True]] * 2), (none, other, [["", True, True]] * 2),
+                           (other, flag, [["", False, False], ["A", False, False]]), (none, none, [["", False, False]] * 2)):
+            self.assertEqual(page_js(said % (series(1, a), series(2, b)), ["same.js"]), want, (a, b))
+
+    def test_a_result_in_words_its_report_flags_is_listed(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
+        s, text = self.build(pid)
+        self.assertEqual(s["results"], {"since": 1, "all": 1})
+        self.assertEqual([(r["name"], r["value"], r["unit"], r["flag"], r["range"], r["date"], r["out"], r["of"]) for r in s["out_of_range"]],
+                         [("C. difficile toxin", "Detected", "", "Flagged", "Not detected", "2026-12-15", 1, 1)])
+        self.assertNotIn("No results since", text)
+        self.assertNotIn("No results since then are outside", text)
+        self.assertIn("Out of range or flagged since Nov 12, 2026 (1)", text)
+        self.assertIn("A result given in words is listed where its own report flags it.", text)
+
+    def test_a_word_result_flagged_high_isnt_said_to_be_outside_a_range(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Large", "H"))
+        s, text = self.build(pid)
+        self.assertEqual((s["out_of_range"][0]["value"], s["out_of_range"][0]["flag"]), ("Large", "High"), "its words, its flag")
+        self.assertIn("Out of range or flagged since", text)
+
+    def test_a_result_in_words_not_flagged_is_counted_and_never_judged(self):
+        for flag in ("", "N"):
+            pid = self.profile({"events": [self.VISIT]}, self.words("Detected", flag))
+            s, text = self.build(pid)
+            self.assertEqual((s["results"], s["out_of_range"]), ({"since": 1, "all": 1}, []), flag)
+            self.assertNotIn("No results since Nov", text)
+
+    def test_one_word_result_from_two_imports_counts_once(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Detected", ""), self.words("Detected", "A"))
+        s, _ = self.build(pid)
+        self.assertEqual((s["results"], [(r["flag"], r["of"]) for r in s["out_of_range"]]), ({"since": 1, "all": 1}, [("Flagged", 1)]))
+
+    def test_a_flagged_word_result_whose_report_is_hidden_is_listed(self):
+        """Hidden by hand from the Timeline, a result stays in summaries (the drawer says so): its report's flag too."""
+        from server import crossmatch
+        w = self.words("Detected", "A")
+        data = {"events": [], "details": {}, "labs": [{**w["labs"][0], "imp": 1}]}
+        crossmatch.word_flags(data, {"events": [{**w["events"][0], "imp": 1}], "details": w["details"]})
+        self.assertEqual(data["labs"][0]["txtFlags"], {"0": {"flag": "A", "range": "Not detected"}})
+
+    def report(self, eid, t, *rows):
+        """A result event dated t with these report rows, and its details."""
+        return ({"id": eid, "t": t, "k": "labitem", "title": rows[0][0], "sub": "", "hidden": 1}, {"type": "result", "name": rows[0][0], "rows": list(rows)})
+
+    def said_by(self, texts, *reports):
+        """The summary over results in words [(name, time, words)] and report events, its flagged ones and its text."""
+        pid = self.profile({"events": [self.VISIT]}, {
+            "events": [e for e, _ in reports], "details": {str(e["id"]): d for e, d in reports},
+            "labs": [{"name": n, "unit": "", "panel": "", "pts": [], "txt": [[t, w]]} for n, t, w in texts]})
+        s, text = self.build(pid)
+        return [(r["name"], r["flag"]) for r in s["out_of_range"]], text
+
+    def test_a_word_results_flag_is_its_own_reports_whatever_its_day(self):
+        d14, d15 = "2026-12-14T08:00:00", "2026-12-15T08:00:00"
+        got, text = self.said_by([("Blood culture", d14, "Detected")], self.report(1, d15, ["Blood culture", "Detected", "", "", "A"]))
+        self.assertEqual(got, [("Blood culture", "Flagged")], "its report is dated the day after it was drawn")
+        # never another test's: Rh Factor's own row, on its report's day, has none
+        got, text = self.said_by([("Rh Factor", d14, "Positive"), ("Influenza A", d14, "Positive")],
+                                 self.report(1, d15, ["Rh Factor", "Positive", "", "", ""]), self.report(2, d14, ["Influenza A", "Positive", "", "", "A"]))
+        self.assertEqual(got, [("Influenza A", "Flagged")])
+        self.assertNotIn("judged here", text)
+
+    def test_a_word_result_charted_by_its_code_takes_the_only_row_it_can_be(self):
+        """FHIR's "HEP C AB" is charted as Hepatitis C Virus Antibody by its code: its report's row has the other name."""
+        from server.importers import fhir
+        obs = {"resourceType": "Observation", "id": "a", "status": "final", "effectiveDateTime": "2026-12-14T08:00:00Z", "valueString": "Reactive",
+               "code": {"text": "HEP C AB", "coding": [{"system": "http://loinc.org", "code": "16128-1"}]},
+               "category": [{"coding": [{"code": "laboratory"}]}], "interpretation": [{"coding": [{"code": "A"}]}]}
+        path = os.path.join(TMP, "hcv.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": obs}]}, f)
+        s, text = self.build(self.profile({"events": [self.VISIT]}, fhir.parse({"hcv.json": path})["data"]))
+        self.assertEqual([(r["name"], r["value"], r["flag"]) for r in s["out_of_range"]], [("Hepatitis C Virus Antibody", "Reactive", "Flagged")])
+        self.assertNotIn("not judged here", text)
+
+    def fhir(self, *results):
+        """The importer's reading of results in words [((test, LOINC code), day drawn, day reported, flag, range)], each in a report
+        of its own, or in none (None: not in a DiagnosticReport); a day alone is at 08:00, "14T09" at 09:00."""
+        from server.importers import fhir
+        out, path = [], os.path.join(TMP, "late.json")
+        at = lambda d: f"2026-12-{d if 'T' in str(d) else f'{d}T08'}:00:00Z"   # noqa: E731
+        for i, ((name, code), day, reported, flag, *rng) in enumerate(results):
+            o = {"resourceType": "Observation", "id": f"o{i}", "status": "final", "effectiveDateTime": at(day),
+                 "valueString": "Reactive", "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]},
+                 "category": [{"coding": [{"code": "laboratory"}]}], **({"referenceRange": [{"text": rng[0]}]} if rng and rng[0] else {})}
+            out += [{**o, "interpretation": [{"coding": [{"code": flag}]}]} if flag else o]
+            if reported is not None:
+                out += [{"resourceType": "DiagnosticReport", "id": f"r{i}", "status": "final", "code": {"text": name},
+                         "effectiveDateTime": at(reported), "result": [{"reference": f"Observation/o{i}"}]}]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in out]}, f)
+        return fhir.parse({"late.json": path})["data"]
+
+    def test_a_report_dated_a_day_late_gives_no_other_result_its_flag(self):
+        """Charted by their codes, as FHIR reads them: each result's row is on its report's day, the next one's drawn."""
+        hbv, hcv, late = ("HBSAG SCR", "5196-1"), ("HEP C AB", "16128-1"), {13: 14, 14: 15}
+        for why, results, listed, named in (
+                ("another test's, flagged", [(hbv, 13, late[13], "A"), (hcv, 14, late[14], "")], [], ["Hepatitis B", "Hepatitis C"]),
+                ("its own of the day before, not flagged", [(hcv, 13, late[13], ""), (hcv, 14, late[14], "A")], [], ["Hepatitis C"]),
+                ("its own of the day before, flagged", [(hcv, 13, late[13], "A"), (hcv, 14, late[14], "")], [], ["Hepatitis C"]),
+                ("the row of the day before's own day is a third test's", [(("RPR", ""), 13, 13, ""), (hbv, 13, late[13], "A"), (hcv, 14, late[14], "")],
+                 [], ["Hepatitis B", "Hepatitis C"]),
+                ("each on its own day", [(hbv, 13, 13, ""), (hcv, 14, 14, "A")], ["Hepatitis C Virus Antibody"], [])):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, self.fhir(*results[::turn]))
+                    s, text = self.build(pid)
+                    self.assertEqual([r["name"] for r in s["out_of_range"]], listed)
+                    self.assertEqual([" ".join(n.split()[:2]) for n in s.get("not_judged") or []], named)
+                    for x in records.assemble(self.db, pid)["labs"]:
+                        if any(x["name"].startswith(n) for n in named):
+                            self.assertEqual(x.get("txtFlags"), {str(n): {"unknown": 1} for n in range(len(x["txt"]))}, x["name"])
+                    self.assertEqual("not judged here" in text, bool(named))
+                    self.assertNotIn("No results since then are outside", text)
+
+    def test_a_late_report_with_the_tests_own_name_gives_no_other_result_its_flag(self):
+        """The same where the rows have the test's name: a row on a result's day may be the one of the result before."""
+        name, code = "Hepatitis C Virus Antibody", "16128-1"
+        hcv, coded, unknown, a = (name, code), ("HEP C AB", code), {"unknown": 1}, {"flag": "A", "range": ""}
+        early, late = [(hcv, 10, 10, ""), (hcv, 11, 11, "A")], [(hcv, 13, 14, "A"), (hcv, 14, 15, "")]
+        for why, files, want in (   # want: each import's flags, by day drawn (none: not flagged)
+                ("the first flagged", [late], [{13: unknown, 14: unknown}]),
+                ("the second flagged", [[(hcv, 13, 14, ""), (hcv, 14, 15, "A")]], [{13: unknown, 14: unknown}]),
+                ("both flagged", [[(hcv, 13, 14, "A"), (hcv, 14, 15, "A")]], [{13: a, 14: a}]),
+                ("neither flagged", [[(hcv, 13, 14, ""), (hcv, 14, 15, "")]], [{}]),
+                ("the day's row is the one before's, its own has another name", [[(hcv, 13, 14, "A"), (coded, 14, 15, "")]], [{13: unknown, 14: unknown}]),
+                ("each on its own day", [early], [{11: a}]),
+                ("one, reported late", [[(hcv, 13, 14, "A")]], [{13: a}]),
+                ("two imports, one late", [late, early], [{13: unknown, 14: unknown}, {11: a}]),
+                ("two imports, a day apart", [[(hcv, 13, 14, "A")], [(hcv, 14, 15, "")]], [{13: a}, {}])):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, *(self.fhir(*f[::turn]) for f in files))
+                    got = [{int(x["txt"][int(n)][0][8:10]): m for n, m in (x.get("txtFlags") or {}).items()}
+                           for x in sorted(records.assemble(self.db, pid)["labs"], key=lambda x: x["imp"])]
+                    self.assertEqual(got, want)
+                    s, text = self.build(pid)
+                    marks = [m for w in want for m in w.values()]
+                    self.assertEqual([r["name"] for r in s["out_of_range"]], [name] if a in marks else [])
+                    self.assertEqual("not judged here" in text, unknown in marks)
+                    self.assertEqual("No results since then are outside" in text, not marks)
+        # a result whose report has no row, beside one that may be the other's
+        d = "2026-12-{}T08:00:00".format
+        for flag in ("A", ""):
+            got, text = self.said_by([(name, d(13), "Reactive"), (name, d(14), "Reactive")], self.report(1, d(14), [name, "Reactive", "", "", flag]))
+            self.assertEqual(got, [])
+            self.assertIn("not judged here", text)
+
+    def test_results_of_one_day_keep_only_their_own_reports_flag(self):
+        """Two results of a test with the same words on one day: whose row is whose is told by their times, where those are
+        the same, each once. Else they're told only by what all the day's rows say."""
+        bc, a, unknown = ("Blood culture", "600-7"), {"flag": "A", "range": ""}, {"unknown": 1}
+        lost = {"flag": "A", "range": "", "rangeUnknown": 1}
+        for why, results, want in (
+                ("in no report: both rows at the first's time", [(bc, "14T08", None, "A"), (bc, "14T09", None, "")], {8: unknown, 9: unknown}),
+                ("the second flagged", [(bc, "14T08", None, ""), (bc, "14T09", None, "A")], {8: unknown, 9: unknown}),
+                ("reported at the next one's time", [(bc, "14T08", "14T10", ""), (bc, "14T10", "14T12", "A")], {8: unknown, 10: unknown}),
+                ("the same, the first flagged", [(bc, "14T08", "14T10", "A"), (bc, "14T10", "14T12", "")], {8: unknown, 10: unknown}),
+                ("each at its report's time", [(bc, "14T08", "14T08", "", "Reactive"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
+                ("the same, the first beside other words than it expects", [(bc, "14T08", "14T08", "", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
+                 {8: {**unknown, "other": 1}, 10: {"flag": "A", "range": "No growth"}}),
+                ("each at its own, both flagged", [(bc, "14T08", "14T08", "H", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
+                 {8: {"flag": "H", "range": "None seen"}, 10: {"flag": "A", "range": "No growth"}}),
+                ("both flagged", [(bc, "14T08", None, "A"), (bc, "14T09", None, "A")], {8: a, 9: a}),
+                ("both flagged, one range", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "A", "No growth")],
+                 {h: {"flag": "A", "range": "No growth"} for h in (8, 9)}),
+                ("both flagged, two ranges", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "A", "None seen")], {8: lost, 9: lost}),
+                ("two flags", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "H", "No growth")], {8: lost, 9: lost}),
+                ("two flags, no range printed", [(bc, "14T08", None, "A"), (bc, "14T09", None, "H")], {8: a, 9: a}),
+                ("two flags, reported a day late", [(bc, 13, 14, "A", "No growth"), (bc, "14T09", "15T09", "H", "None seen")], {8: lost, 9: lost}),
+                ("neither flagged", [(bc, "14T08", None, ""), (bc, "14T09", None, "")], {})):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, self.fhir(*results[::turn]))
+                    x, = records.assemble(self.db, pid)["labs"]
+                    self.assertEqual({int(x["txt"][int(n)][0][11:13]): m for n, m in (x.get("txtFlags") or {}).items()}, want)
+                    s, text = self.build(pid)
+                    flagged = [m for m in want.values() if "unknown" not in m]
+                    self.assertEqual([r["flag"] for r in s["out_of_range"]], ["Flagged"] if flagged else [])
+                    self.assertEqual("not judged here" in text, any("unknown" in m for m in want.values()))
+                    self.assertEqual("No results since then are outside" in text, not want)
+                    if flagged:   # a range that can't be told is said so, never as one its report didn't give
+                        rng = max(want.items())[1]
+                        self.assertEqual(("not known" in text, "not given" in text), (rng == lost, rng == a), text)
+                        self.assertEqual(bool(s["out_of_range"][0].get("range_unknown")), rng == lost)
+        # one result with two rows on its day: as both flag it, else not known (a row may be another's, brought again without its result)
+        for flags, want in (("AA", [("Culture", "Flagged")]), (("", "A"), [])):
+            got, text = self.said_by([("Culture", "2026-12-14T08:00:00", "Growth")], *(self.report(n, f"2026-12-14T{n + 7:02}:00:00", ["Culture", "Growth", "", "", f])
+                                                                                     for n, f in enumerate(flags, 1)))
+            self.assertEqual((got, "not judged here" in text), (want, not want))
+
+    def test_a_row_brought_again_in_a_second_upload_gives_no_new_result_its_flag(self):
+        """The second file's report holds a result already here and a new one: the first isn't saved twice, its row comes with the report."""
+        from server import preview
+        from server.importers import ccda, fhir
+
+        def fhir_file(obs, reports):   # obs: [(id, day and hour, flag)]; reports: [(id, day and hour, ids)]
+            at = "2026-12-{}:00:00Z".format
+            rs = [{"resourceType": "Observation", "id": i, "status": "final", "effectiveDateTime": at(t), "valueString": "Growth",
+                   "code": {"text": "Blood culture", "coding": [{"system": "http://loinc.org", "code": "600-7"}]}, "category": [{"coding": [{"code": "laboratory"}]}],
+                   **({"interpretation": [{"coding": [{"code": f}]}]} if f else {})} for i, t, f in obs]
+            rs += [{"resourceType": "DiagnosticReport", "id": i, "status": "final", "code": {"text": "Blood culture"}, "effectiveDateTime": at(t),
+                    "result": [{"reference": f"Observation/{x}"} for x in ids]} for i, t, ids in reports]
+            return fhir, "again.json", json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": x} for x in rs]})
+
+        def ccda_file(*organizers):   # each (id, [(hour, flag)])
+            one = lambda h, f: (f'<component><observation classCode="OBS" moodCode="EVN"><code code="600-7" codeSystem="2.16.840.1.113883.6.1" displayName="Blood culture"/>'   # noqa: E731
+                                f'<statusCode code="completed"/><effectiveTime value="20261214{h}0000"/><value xsi:type="ST">Growth</value>'
+                                + (f'<interpretationCode code="{f}" codeSystem="2.16.840.1.113883.5.83"/>' if f else "") + "</observation></component>")
+            orgs = "".join(f'<entry><organizer classCode="BATTERY" moodCode="EVN"><id root="2.16.840.1.113883.19.5.7" extension="{i}"/>'
+                           f'<code code="600-7" codeSystem="2.16.840.1.113883.6.1" displayName="Blood culture"/><statusCode code="completed"/>'
+                           f'<effectiveTime value="20261214{obs[0][0]}0000"/>{"".join(one(*o) for o in obs)}</organizer></entry>' for i, obs in organizers)
+            return ccda, "again.xml", ('<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                                       '<typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/><id root="2.16.840.1.113883.19.5" extension="doc-1"/>'
+                                       '<code code="34133-9" codeSystem="2.16.840.1.113883.6.1"/><effectiveTime value="20261214"/><component><structuredBody><component>'
+                                       '<section><code code="30954-2" codeSystem="2.16.840.1.113883.6.1"/><title>Results</title>'
+                                       f'{orgs}</section></component></structuredBody></component></ClinicalDocument>')
+        a, unknown = {"flag": "A", "range": ""}, {"unknown": 1}
+        p = ("p", "14T08", ["a"])
+        for name, build, later in (
+                ("FHIR, one day", lambda x, y, t: (fhir_file([("a", "14T08", x)], [p]), fhir_file([("a", "14T08", x), ("b", t, y)], [p, ("r", t, ["a", "b"])])), "14T10"),
+                ("FHIR, a day later", lambda x, y, t: (fhir_file([("a", "14T08", x)], [p]), fhir_file([("a", "14T08", x), ("b", t, y)], [p, ("r", t, ["a", "b"])])), "15T10"),
+                ("FHIR, first in no report", lambda x, y, t: (fhir_file([("a", "14T08", x)], []), fhir_file([("a", "14T08", x), ("b", t, y)], [("r", t, ["a", "b"])])), "14T10"),
+                ("C-CDA", lambda x, y, t: (ccda_file(("p", [("08", x)])), ccda_file(("r", [("08", x), ("10", y)]))), "14T10")):
+            for x, y, want in (("A", "", unknown), ("", "A", unknown), ("A", "A", a), ("", "", None)):
+                with self.subTest(name, first=x, new=y):
+                    pid = self.profile({"events": [self.VISIT]})
+                    for mod, path, body in build(x, y, later):
+                        full = os.path.join(TMP, path)
+                        with open(full, "w", encoding="utf-8") as f:
+                            f.write(body)
+                        data = mod.parse({path: full})["data"]
+                        with dbm.transaction(self.db):
+                            records.store(self.db, pid, preview.trim(data, preview.find(self.db, pid, mod.NAME, data)), "upload", fmt=mod.NAME)
+                    got = {(s["imp"], t[8:13]): (s.get("txtFlags") or {}).get(str(n)) for s in records.assemble(self.db, pid)["labs"] for n, (t, _) in enumerate(s["txt"])}
+                    self.assertEqual([m for _, m in sorted(got.items(), key=lambda q: q[0])], [a if x else None, want], got)
+                    s, text = self.build(pid)
+                    self.assertEqual((len(s["out_of_range"]), "not judged here" in text), (1 if x or want == a else 0, want == unknown))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, as test_share_links' (in CI a missing node fails)
+    def test_the_page_says_a_range_not_known_apart_from_one_not_given(self):
+        from pagejs import page_js
+        page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+                "$ = () => stub; document = stub; var window = stub, MutationObserver = stub, ResizeObserver = stub, CFG = {units: {}};")
+        self.assertEqual(page_js("[{range: 'No growth'}, {range: ''}, {range: '', range_unknown: true}].map(sumRange)", ["ranges.js", "summary.js"], page),
+                         ["No growth", "not given", "not known"])
+
+    def test_a_word_result_never_takes_another_tests_row(self):
+        d, hcv, shown = "2026-12-14T08:00:00", "Hepatitis C Virus Antibody", "Hepatitis C antibody"   # (its name in the records, and as Sanguity says it)
+        row = self.report(1, d, ["HEP C AB", "Reactive", "", "", "A"])
+        for why, texts, reports in (
+                ("a series has the row's name", [(hcv, d, "Reactive"), ("HEP C AB", "2026-12-01T08:00:00", "Nonreactive")], [row]),
+                ("another result could be the row's", [(hcv, d, "Reactive"), ("Syphilis screen", d, "Reactive")], [row]),
+                ("two rows it could be", [(hcv, d, "Reactive")], [row, self.report(2, d, ["RPR", "Reactive", "", "", ""])]),
+                ("a result of the day before has no row left that day", [("RPR", "2026-12-13T08:00:00", "Reactive"), ("RPR", "2026-12-13T09:00:00", "Reactive"),
+                                                                         (hcv, d, "Reactive")], [row, self.report(2, "2026-12-13", ["RPR", "Reactive", "", "", ""])]),
+                ("another day's row", [(hcv, "2026-12-13T08:00:00", "Reactive")], [row])):
+            with self.subTest(why):
+                got, text = self.said_by(texts, *reports)
+                self.assertEqual(got, [])
+                self.assertIn(shown, text[text.index("on their own report."):text.index("given in words, not judged here")])
+        # the row's test is known from another import
+        pid = self.profile({"events": [self.VISIT], "labs": [{"name": "HEP C AB", "unit": "", "panel": "", "pts": [], "txt": [["2026-10-01T08:00:00", "Nonreactive"]]}]},
+                           {"events": [row[0]], "details": {"1": row[1]}, "labs": [{"name": hcv, "unit": "", "panel": "", "pts": [], "txt": [[d, "Reactive"]]}]})
+        s, _ = self.build(pid)
+        self.assertEqual((s["out_of_range"], s["not_judged"]), ([], [shown]))
+
+    def test_word_results_whose_flag_cant_be_told_are_named(self):
+        d = "2026-12-14T08:00:00"
+        flu = self.report(1, d, ["Influenza A", "Positive", "", "", "A"])
+        got, text = self.said_by([("Rh Factor", d, "Positive"), ("Influenza A", d, "Positive")], flu)
+        self.assertEqual(got, [("Influenza A", "Flagged")])
+        self.assertIn("Rh Factor: given in words, not judged here.", text)
+        got, text = self.said_by([("Rh Factor", d, "Positive")])
+        self.assertEqual(got, [])
+        self.assertIn("No results given in numbers since then are outside the reference range on their own report. Rh Factor: given in words, not judged here.", text)
+        self.assertNotIn("No results since then are outside", text)
+        two = self.report(1, "2026-12-13", ["Culture", "Growth", "", "", "A"]), self.report(2, "2026-12-12", ["Culture", "Growth", "", "", ""])
+        self.assertIn("Culture: given in words, not judged here", self.said_by([("Culture", d, "Growth")], *two)[1], "two reports of it, which one unknown")
+        _, text = self.said_by([(f"Marker {x}", d, "Seen") for x in "EDCBA"])
+        self.assertIn("Marker A, Marker B, Marker C and 2 more: given in words, not judged here.", text)
+
+    def test_a_newer_result_in_words_is_a_trends_now(self):
+        """Never an older number, whichever side of the last visit's day it's on."""
+        w = self.words("Detected", "A", name="Hepatitis C RNA")
+        w["labs"][0].update(unit="IU/mL", pts=[["2026-11-20T08:00:00", 12, 0, 15, ""]])
+        s, text = self.build(self.profile({"events": [self.VISIT]}, w), labs=["Hepatitis C RNA"])
+        r = s["trends"][0]
+        self.assertEqual((r["now"]["value"], r["now"]["date"], r["now"]["flag"], r["change"], r["since"]), ("Detected", "2026-12-15", "Flagged", None, 2))
+        w["labs"][0]["pts"] = [["2026-12-16T08:00:00", 12, 0, 15, ""]]
+        s, _ = self.build(self.profile({"events": [self.VISIT]}, w), labs=["Hepatitis C RNA"])
+        self.assertEqual((s["trends"][0]["now"]["value"], s["trends"][0]["now"]["date"]), ("12", "2026-12-16"), "a newer number is")
+
+    def test_results_of_one_day_are_in_the_persons_own_time(self):
+        self.zone("America/Los_Angeles")
+        for a in ("2026-12-15T20:00:00", "2026-12-15T20:00:00-08:00"):   # after 17:00 there, written 01:00Z the next day
+            pid = self.profile({"events": [self.VISIT], "labs": [{**self.K, "pts": [[a, 5.9, 3.5, 5.1, "H"], ["2026-12-16T01:00:00Z", 4.0, 3.5, 5.1, ""]]}]})
+            self.assertEqual(self.build(pid, labs=["Potassium"])[0]["trends"][0]["now"]["value"], "5.9", a)
+
+    def test_a_trend_with_only_words_since_says_them(self):
+        pid = self.profile({"events": [self.VISIT], "labs": [{**self.K, "pts": [["2026-11-01T08:00:00", 4.1, 3.5, 5.1, ""]]}]},
+                           self.words("Hemolyzed", "", name="Potassium", rng=""))
+        s, text = self.build(pid, labs=["Potassium"])
+        self.assertEqual((s["trends"][0]["now"]["value"], s["trends"][0]["since"], s["trends"][0]["change"]), ("Hemolyzed", 1, None))
+        self.assertNotIn("no new result", text)
 
 
 if __name__ == "__main__":

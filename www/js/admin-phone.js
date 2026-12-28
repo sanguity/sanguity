@@ -2,8 +2,8 @@
    receiver behind a reverse proxy: the bar's Save asks the server what it changes first (routes_host.py: the address
    phones are given, and how many profiles' phones need the new one), asks when any do, then the fresh check. Beside it,
    read-only (#998: the receiver's settings are its own): its published port, time zone, how long unclaimed data is
-   kept and what a restore replaced, each with where it's set (util.js factRow; #1173: the time zone and days are this card's rows,
-   #1121); the published port is the container's (util.js factRow with its variable, #1158). admin.js starts it (adminStart: loadPhone);
+   kept and what a restore replaced, each with where it's set (util-app.js factRow; #1173: the time zone and days are this card's rows,
+   #1121); the published port is the container's (util-app.js factRow with its variable, #1158). admin.js starts it (adminStart: loadPhone);
    settings-nav.js's bar saves it (ADM: phoneSave, phoneDiscard). */
 "use strict";
 

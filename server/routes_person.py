@@ -52,6 +52,7 @@ def _save(db, s, pid, update, request, detail=None):
     people adding heights at once both keep theirs). Each is checked, then that they agree; then stored, with one
     activity entry per setting changed."""
     with dbm.transaction(db):
+        need(db, s, pid, "editor")   # again, inside the write lock
         apply(db, s, pid, update, request, detail)
 
 

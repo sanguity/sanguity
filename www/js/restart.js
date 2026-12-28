@@ -1,10 +1,11 @@
 /* Sanguity · the server settings that need a restart (#1121; server/server_settings.py: the upload and Health Link
    limits, the timeouts, the password checks at once, the trusted proxies, the URL base, built-in HTTPS, the log level,
-   the receiver's time zone and unclaimed data's days, what a restore replaced). (#1173, the owner's decision) no
-   section of their own: each is drawn in the Install section its server definition names (its "section", the card's
-   id), in a box of rows of its own (rsPlace keeps it there when that card's own script draws it again), each row marked
-   "Applies after a restart". The outbound proxy's are Outside connections' own (outside.js), saved there.
-   - A value typed is marked "not saved" and counted in its card's data-dirty (util.js cardDirty, beside the card's own
+   the receiver's time zone and unclaimed data's days, what a restore replaced, the sharing port's four (#1339), and its Check now once it's on).
+   (#1173, the owner's decision) no section of their own: each is drawn in the Install section its server definition
+   names (its "section", the card's id), in a box of rows of its own (rsPlace keeps it there when that card's own script
+   draws it again), each row marked "Applies after a restart". The outbound proxy's are Outside connections' own
+   (outside.js), saved there.
+   - A value typed is marked "not saved" and counted in its card's data-dirty (util-app.js cardDirty, beside the card's own
      changes) until the group's bar saves them (settings-nav.js: rsSave, every one typed in the parts shown, in one
      change, the fresh check in the first one's box) or puts them back (rsDiscard).
    - Saved, and waiting for a restart (rsSaved): "Saved. <setting> applies after a restart. Restart now?", Restart now
@@ -16,10 +17,10 @@
      said in the bar, with why (#1121).
    call(), sayIn(), ask(), fresh(), confirmed() and plural() are the page's. */
 "use strict";
-let RS = null;   // the server's answer: {settings: [...], restart_needed, trying, fell_back, unreadable, restart_says, https}
+let RS = null;   // the server's answer: {settings: [...], restart_needed, trying, fell_back, unreadable, restart_says, https, sharing}
 const RS_BOX = {};   // section (a card's id) -> the box of its rows
 const rsId = name => "rs-" + name.toLowerCase().replace(/_/g, "-");
-const rsShown = (st, v) => st.kind === "number" ? (st.unit ? `${Number(v).toLocaleString("en-US")} ${st.unit}` : String(v)) : st.choices ? st.choices[v] : v === "" ? "none" : String(v);
+const rsShown = (st, v) => st.kind === "number" ? (v === "" ? "off" : st.unit ? `${Number(v).toLocaleString("en-US")} ${st.unit}` : String(v)) : st.choices ? st.choices[v] : v === "" ? "none" : String(v);   // (#1339: an empty port is off)
 const rsTag = () => el("span", {class: "tag rs-tag", text: "Applies after a restart"});
 const rsHere = st => st.section !== "outside";   // (#1167) the proxy's are on Outside connections (outside.js)
 const rsOf = sec => RS ? RS.settings.filter(st => rsHere(st) && st.section === sec) : [];
@@ -49,6 +50,7 @@ function rsDrawIn(sec, typed = {}) {
     if (groups.length > 1 && group !== title) rows.push(el("h3", {class: "sub", text: group}));
     rows.push(...rsGroupNote(group));
     for (const st of list.filter(s => s.group === group)) rows.push(rsRow(sec, st, typed));
+    rows.push(...rsGroupEnd(group));
   }
   box.lastChild.replaceChildren(...rows);
   box.onkeydown = ev => { if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); $("#setBar .btn.primary")?.click(); } };   // Enter: the bar's Save
@@ -60,6 +62,8 @@ function rsDrawIn(sec, typed = {}) {
 /* in its card, after the card's own rows (before a message last in it): there again once the card's own script has drawn it */
 function rsPlace(card, box) {
   if (!RS_BOX[card.id]?.lastChild.childElementCount) { box.remove(); return; }
+  const fold = card.querySelector(".gs-more");   // Sign-in rules': with its rarer ones
+  if (fold) { if (box.parentElement !== fold) fold.append(box); return; }
   const last = card.lastElementChild;
   if (box.parentElement === card && (last === box || box.nextElementSibling === last && last.matches(".msg"))) return;
   if (last && last !== box && last.matches(".msg")) last.before(box); else card.append(box);
@@ -82,7 +86,7 @@ function rsRow(sec, st, typed) {
   return row;
 }
 /* (#1159) under Built-in HTTPS's heading: its certificate as the next start loads it (its names and expiry, warned 30
-   days before) */
+   days before); (#1339) under the Sharing port's, the server's note on what its settings leave to put right */
 function rsGroupNote(group) {
   if (group === "Built-in HTTPS" && RS.https) {
     const h = RS.https;
@@ -90,7 +94,20 @@ function rsGroupNote(group) {
     return [el("p", {class: h.warn ? "warn" : "hint"}, `Certificate for ${h.names.join(", ")}; it expires ${fmtD(h.expires * 1000)}`,
       h.warn ? `, in ${plural(h.days_left, "day")}: renew it soon.` : ".")];
   }
+  if (group === "Sharing port" && RS.sharing) return [el("p", {class: "warn", text: RS.sharing.warn})];   // (#1339) what the next start's settings leave to put right
   return [];
+}
+/* (#1339, sharing-port 5) after the Sharing port's rows, while it's on (the address in force, RS.sharing_open): Check now,
+   a link the admin opens in a new tab to the address's robots.txt. The page fetches nothing (the CSP refuses another
+   origin) and the server contacts nothing. */
+function rsGroupEnd(group) {
+  const at = group === "Sharing port" && RS.sharing_open?.address;
+  if (!at) return [];
+  return [setRow([el("p", {class: "set-row-name", id: "rsSharingCheckLbl", text: "Check it from outside"}),
+                  el("p", {class: "hint", id: "rsSharingCheckH", text: `Opens ${at}/robots.txt in a new tab. If it shows “User-agent: *” and ` +
+                    "“Disallow: /”, that address reaches this sharing port. Open it on a phone off your Wi-Fi to check from outside."})],
+    el("a", {class: "btn", id: "rsSharingCheck", href: at + "/robots.txt", target: "_blank", rel: "noopener noreferrer",
+             "aria-describedby": "rsSharingCheckLbl rsSharingCheckH", text: "Check now"}), {class: "rs-check"})];
 }
 function rsCount(sec) {
   const card = document.getElementById(sec);

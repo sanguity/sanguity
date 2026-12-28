@@ -30,6 +30,8 @@ share links only when their "Your targets for home readings" section is ticked (
 """
 import datetime, math
 
+from . import clock
+
 from .importers import common
 
 MEASURES = {   # id: (name, the unit it's kept in, typed units -> factor to it, (lowest, highest) in it, places shown)
@@ -135,7 +137,7 @@ def check_one(measure, t):
             d = datetime.date.fromisoformat(on) if isinstance(on, str) and len(on) == 10 else None
         except ValueError:
             d = None
-        if d is None or not datetime.date(1900, 1, 1) <= d <= datetime.date.today():
+        if d is None or not datetime.date(1900, 1, 1) <= d <= clock.today():
             raise TargetError("When it was set must be a day, from 1900 to today.")
         on = d.isoformat()
     return {**out, "by": by, "on": on}

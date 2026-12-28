@@ -3,7 +3,7 @@
    simple preference saved as it's changed, with an Undo; lists and values saved by the group's bar (#272), and a
    section's "Reset to defaults" when it isn't at them (#174). Viewers see the profile's settings without
    editors; their own (per-user) settings they can change, and someone with no profile yet still has those (#169).
-   A new kind of setting adds an editor to EDITORS. About this person and Targets (#267) are about.js's, the profile's
+   A new kind of setting adds an editor to EDITORS ("paymentChoices" for #1164). About this person and Targets (#267) are about.js's, the profile's
    name and deleting it (#402) profile-card.js's. The person's sign-in and this device (You) are account.js's, and
    the server's (Install, for admins) admin.js's and the scripts after it (#991), with the helpers here (call, say,
    when, plural, same, ME). What used to be here and isn't about how things look has its own page now, its old
@@ -22,12 +22,12 @@ const nameOf = pid => ME.profiles.find(x => x.id === pid)?.name || "The other pr
    detail that isn't words: Install's "reauth_required", {sole_owner_of}, admin.js). opts: fetch's own (keepalive, #419) */
 async function call(path, method = "GET", body, opts = {}) {
   const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body), ...opts});
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+  if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
   const j = r.status === 204 ? null : await r.json().catch(() => ({}));
   if (!r.ok) {
     const d = j?.detail;
-    throw Object.assign(new Error((typeof d === "string" && d) || (Array.isArray(d) ? "Please check the fields." : d && d.message) || r.status + " " + r.statusText),
-      {status: r.status, detail: d});
+    throw Object.assign(new Error((typeof d === "string" && d) || (Array.isArray(d) ? "Please check the fields." : d && d.message) || noAnswer(r)),
+      {status: r.status, detail: d, code: j?.code});
   }
   return j;
 }
@@ -35,7 +35,108 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const say = (id, text, bad = false) => sayIn($(id), text, bad);   // shown and said (util.js, #209)
 const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and date format
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-$("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
+
+/* ---------------------------------------------------------------- the fresh check: Settings' and the Profile page's */
+/* (#1583) only one "Confirm it's you" check may wait at a time: starting another action or switching Settings groups
+   cancels and closes any pending one so typing a password later can never complete an earlier action */
+let REAUTH = null, REAUTH_SEQ = 0;
+const supersededReauth = () => Object.assign(new Error("Not done: another action was started."), {why: "another action was started.", superseded: true});
+function cancelReauth() {
+  REAUTH_SEQ++;
+  const cur = REAUTH;
+  REAUTH = null;
+  if (cur) cur.cancel();
+}
+/* resetting a password, turning off someone's 2FA, making an admin, and (#590) giving a profile an owner, disabling
+   its only owner or handing its profiles over, and deleting a profile, needs a fresh check (the password, a code or a
+   passkey within a few minutes): when the server asks, ask the person, naming what it's for (#1583), then try again.
+   box: where to ask (Backups has its own, #200); what: the action ("reset alex's password") */
+async function fresh(action, box = $("#reauth"), what = "") {
+  cancelReauth();
+  const mine = REAUTH_SEQ;
+  try { return await action(); }
+  catch (e) { if (e.detail !== "reauth_required") throw e; }
+  if (mine !== REAUTH_SEQ) throw supersededReauth();
+  await confirmIdentity(box, what, mine);
+  if (mine !== REAUTH_SEQ) throw supersededReauth();
+  return action();
+}
+/* its Use a passkey only where one can work (#528: at an IP address, or with none made here, it could only say so once
+   pressed): a browser that has them, at a name with HTTPS (util.js passkeysWork), and a passkey of yours made here; a
+   code asked for only from someone with an authenticator app (#532: an admin whose second factor is a passkey has none).
+   what: the action being confirmed (#1583), shown in bold and announced; seq: fresh()'s turn token */
+async function confirmIdentity(box = $("#reauth"), what = "", seq = null) {
+  if (seq === null) { cancelReauth(); seq = REAUTH_SEQ; }
+  const [passkey, app] = await Promise.all([passkeysWork() && call("me/passkeys?origin=" + encodeURIComponent(location.origin))
+    .then(st => !st.problem && st.passkeys.some(k => k.here), () => false), call("me/2fa").then(st => st.on, () => true)]);
+  if (seq !== REAUTH_SEQ) throw supersededReauth();
+  // (#1109's review) with Sign in with OIDC only on, no password: a code, a passkey, or signing in again at the provider
+  const only = ME.sign_in_provider?.only ? ME.sign_in_provider.label : null;
+  const ways = [!only && "your password", app && "a code from your authenticator app", passkey && "a passkey", only && `signing in again with ${only}`].filter(Boolean);
+  return new Promise((resolve, reject) => {
+    if (seq !== REAUTH_SEQ) return reject(supersededReauth());
+    let settled = false;
+    const lead = what ? `Confirm it's you to ${what}. ` : "Confirm it's you. ";
+    const tid = "reauthTitle" + seq, pid = "reauthDesc" + seq;
+    const msg = el("span", {class: "msg", role: "status"});
+    const secret = only ? el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "Code", "aria-label": "Code from your authenticator app", "aria-describedby": pid, required: true})
+      : el("input", {type: "password", autocomplete: "current-password", placeholder: app ? "Password or code" : "Password",
+        "aria-label": app ? "Your password, or a code from your authenticator app" : "Your password", "aria-describedby": pid, required: true});
+    const viaProvider = async () => {   // to the provider and back (login.js), here again with it said; then do it again
+      try {
+        const r = await call("me/reauth/oidc/start", "POST");
+        if (settled) return;
+        sessionStorage.setItem("sgOidcBack", location.pathname.split("/").pop() + location.search + location.hash);
+        location.assign(r.url);
+      } catch (e) { if (!settled) failed(e); }
+    };
+    const done = (ok, err = null) => {
+      if (settled) return;
+      settled = true;
+      sayIn(msg, "");
+      if (REAUTH?.seq === seq) REAUTH = null;
+      box.hidden = true;
+      box.removeAttribute("role");
+      box.removeAttribute("aria-labelledby");
+      box.replaceChildren();
+      announce.unsay(lead.trim());   // (its why, for a line saying "Not saved" itself: #536)
+      if (ok && seq === REAUTH_SEQ) resolve();
+      else reject(err || (ok ? supersededReauth() : Object.assign(new Error("Not done: you didn't confirm it's you."), {why: "you didn't confirm it's you."})));
+    };
+    REAUTH = {seq, cancel: () => done(false, supersededReauth())};
+    const failed = e => sayIn(msg, e.message, true);
+    const viaPasskey = async () => {
+      try {
+        const o = await call("me/reauth/passkey/options", "POST");
+        if (settled) return;
+        let credential;
+        try { credential = await passkeyGet(o.options); } catch (e) { throw new Error(passkeyProblem(e)); }
+        if (settled) return;
+        await call("me/reauth/passkey", "POST", {state: o.state, credential});
+        done(true);
+      } catch (e) { if (!settled) failed(e); }
+    };
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-labelledby", tid);
+    box.replaceChildren(
+      el("p", {id: pid}, el("b", {id: tid, text: lead}), `This needs ${ways.slice(0, -1).join(", ")}${ways.length > 1 ? " or " : ""}${ways.at(-1)} ` +
+        `(it then isn't asked again for ${ME.reauth_minutes} minutes).`),
+      el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
+        pwSent(ev.target);
+        sayIn(msg, "");   // (#1744: the last try's refusal, not left said beside what follows)
+        try { await call("me/reauth", "POST", {secret: secret.value}); done(true); } catch (e) { if (!settled) failed(e); } }},
+        ...(!only ? [pwField(secret, {name: app ? "password or code" : "password"}).box, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})]
+          : app ? [secret, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})] : []),
+        passkey ? el("button", {class: "btn small", type: "button", text: "Use a passkey", onclick: viaPasskey}) : null,
+        only ? el("button", {class: "btn small", type: "button", text: `Sign in again with ${only}`, onclick: viaProvider}) : null,
+        el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => done(false)})),
+      msg);
+    box.hidden = false;
+    announce(lead.trim());
+    box.scrollIntoView({block: "nearest"});
+    (secret.isConnected ? secret : box.querySelector("button")).focus();
+  });
+}
 
 /* ---------------------------------------------------------------- editors: each builds its controls from a value
    and reads the value back (get), calling changed() on every edit */
@@ -43,7 +144,7 @@ const small = (text, label, onclick) => el("button", {class: "btn small", type: 
 const beside = (text, label, onclick) => el("button", {class: "btn", type: "button", "aria-label": label, onclick}, text);   // a button in a row of fields: their height (#352)
 
 /* a set of lab names: remove, add (suggesting the profile's own labs). By panel, as the Labs tab lists them (#441,
-   labGroups in util.js): a list under each panel's name when there's more than one, each lab by the name it's shown by
+   labGroups in util-app.js): a list under each panel's name when there's more than one, each lab by the name it's shown by
    (a nickname, with its name in the records beside it, as Key labs shows it). Its order does nothing (Labs' charts
    follow the list, #441), so there's none to set (#451); a saved order whose panels are mixed is the same list. Within
    a panel the labs are in Labs' order, the most measured first (#458). Add takes the name a lab is shown by or its
@@ -158,15 +259,20 @@ function rowsEditor(rows, cols, changed, ro, blank, cls = "", empty = "Nothing h
   let made = 0;
   const head = el("div", {class: "set-line set-head", "aria-hidden": "true"}, ...cols.map(c => el("span", {text: c.label})), el("span"));
   const none = emptyState(empty, null, {cls: "set-none"});
-  const tidy = () => { const n = !body.querySelector(".set-line:not(.set-head)"); head.hidden = n; none.hidden = !n; };
+  // each row is a group named by its number and what's in its first words' column, so its fields and "Remove this row" say which
+  const named = cols.find(c => !c.type)?.key;
+  const label = () => body.querySelectorAll(".set-line:not(.set-head)").forEach((row, i) => {
+    const v = row.querySelector(`[data-k="${named}"]`)?.value.trim();
+    row.setAttribute("aria-label", `Row ${i + 1}${v ? ": " + plainText(v) : ""}`); });
+  const tidy = () => { const n = !body.querySelector(".set-line:not(.set-head)"); head.hidden = n; none.hidden = !n; label(); };
   const tick = c => c.type === "checkbox" || c.type === "radio";
   const only = (c, input) => { if (c.only && input.checked) for (const x of body.querySelectorAll(`[data-k="${c.key}"]`)) if (x !== input) x.checked = false; };
   const make = r => {
     const id = group + (++made) + "-";   // c.of: the column that names the row, said with a radio's label ("Primary Diagnosis", #353)
-    const row = el("div", {class: "set-line"}, ...cols.map(c => el("label", {class: tick(c) ? "set-tick" : null},
+    const row = el("div", {class: "set-line", role: "group"}, ...cols.map(c => el("label", {class: tick(c) ? "set-tick" : null},
       el("span", {class: "set-lbl", id: id + c.key + "-l", text: c.label}),
       el("input", {"data-k": c.key, id: id + c.key, "aria-labelledby": c.of ? `${id}${c.key}-l ${id}${c.of}` : null, type: c.type || "text", name: c.type === "radio" ? group + c.key : null, value: tick(c) ? null : r[c.key] ?? "", checked: tick(c) ? !!r[c.key] : null,
-        disabled: ro, oninput: ev => { if (tick(c)) only(c, ev.target); changed(); }, ...(c.attrs || {})}))));
+        disabled: ro, oninput: ev => { if (tick(c)) only(c, ev.target); label(); changed(); }, ...(c.attrs || {})}))));
     row.append(ro ? el("span") : beside("Remove", "Remove this row", () => {
       const next = row.nextElementSibling?.querySelector("input") || row.previousElementSibling?.querySelector("input") || addBtn;
       row.remove(); tidy(); next?.focus(); changed(); }));
@@ -194,13 +300,13 @@ function namesEditor(value, changed, ro, setting) {
 }
 
 /* ---------------------------------------------------------------- #43 visits counted as workouts: "visits titled X
-   count as workouts of N minutes". The text is found anywhere in the title; "Regular expression" (advanced) makes
+   count as workouts of N minutes". The text is found anywhere in the title; "Match a pattern" (advanced) makes
    it a pattern, which the server checks is valid and safe before saving (server/settings.py safe_regex). */
 function rulesEditor(value, changed, ro) {
   const cols = [{key: "match", label: "Visit title contains", attrs: {maxlength: 200, placeholder: "physical therapy"}},
                 {key: "name", label: "Count as", attrs: {maxlength: 80, placeholder: "Physical therapy"}},
                 {key: "minutes", label: "Minutes", type: "number", attrs: {min: 1, max: 600, step: 1}},
-                {key: "regex", label: "Regular expression", type: "checkbox"}];
+                {key: "regex", label: "Match a pattern", type: "checkbox"}];
   const r = rowsEditor(value, cols, changed, ro, {match: "", name: "", minutes: 45, regex: false}, "rules", "No visits count as workouts yet.");
   return {node: r.node, get: () => r.read().filter(x => x.match || x.name)
     .map(x => ({match: x.match, regex: x.regex, name: x.name, minutes: x.minutes}))};   // the server's order, for same()
@@ -226,7 +332,7 @@ function jsonEditor(value, changed, ro) {
 
 /* ---------------------------------------------------------------- #36, #40, #45: key-lab tiles, tabs, theme */
 
-/* (a row's ⋯ menu, rowMenu(), is util.js's: Admin's accounts have one too, #287) */
+/* (a row's ⋯ menu, rowMenu(), is util-app.js's: Admin's accounts have one too, #287) */
 
 /* a list put in order three ways: drag an item by its handle (mouse, pen or touch), focus the handle and press
    up or down (Home, End), or its ↑ and ↓ buttons. items are strings; opts.name(item) names it, opts.body(item)
@@ -340,8 +446,9 @@ function labsRead() {
   labsMemo = [LABS, RANGE_CFG, out];
   return out;
 }
-const labLatest = n => labsRead().filter(s => s.name === n).reduce((a, s) => !a || s.pts.at(-1).ts > a.pts.at(-1).ts ? s : a, null);
-const nick = n => labNameShown(n, NICK, LAB_SHOWN);   // (the user's name, else Sanguity's, #1332: util.js labNameShown)
+const labLatest = (n, picks = [n]) => labsRead().filter(s => s.name === n || testOf(s) === n && !picks.includes(s.name))   // (#1648: any unit of the pick's test, overview.js ovKeySeries)
+  .reduce((a, s) => !a || s.pts.at(-1).ts > a.pts.at(-1).ts || s.pts.at(-1).ts === a.pts.at(-1).ts && s.pts.at(-1)[4] && !a.pts.at(-1)[4] ? s : a, null);
+const nick = n => labNameShown(n, NICK, LAB_SHOWN);   // (the user's name, else Sanguity's, #1332: util-app.js labNameShown)
 /* (#1335) a lab's name in the records, muted beside the name it's shown by, where the user renamed it (util.js
    labRenamed): " · Platelet Count" beside "Thrombocytes", nothing beside Sanguity's "Platelets" */
 const nickBeside = n => labRenamed(n, NICK, LAB_SHOWN) ? el("small", {class: "muted", text: ` · ${n}`}) : null;
@@ -353,7 +460,7 @@ const labNamed = t => { const low = t.toLowerCase();
 const labShownList = () => $("#labShown").replaceChildren(...LAB_NAMES.map(n => el("option", {value: nick(n), label: looseSame(nick(n), n) ? null : n})));   // (#1335: not for letter case alone)
 
 /* #36 the Overview's key-lab tiles: the profile's own labs, picked, ordered, and previewed as the Overview shows them:
-   by panel (#279, labGroups in util.js), in order within each. A saved order whose panels are mixed is the same
+   by panel (#279, labGroups in util-app.js), in order within each. A saved order whose panels are mixed is the same
    order grouped, not a change to save. */
 function tilesEditor(value, changed, ro, setting) {
   const msg = el("span", {class: "msg", role: "status"});
@@ -385,8 +492,8 @@ function tilesEditor(value, changed, ro, setting) {
     more: n => [{text: "Remove", run: () => take(n, "menu")}]});
   function drawPreview() {
     const names = keyLabTiles(ol.get(), LABS, isDefault(ol.get())), gs = groups(names);
-    preview.replaceChildren(...gs.flatMap(g => [gs.length > 1 ? el("h5", {class: "lab-panel", text: g.panel}) : null, ...g.labs.map(n => {
-      const s = labLatest(n), last = s.pts.at(-1), st = statusOf(last);   // its status as the Overview's tile says it (#845)
+    preview.replaceChildren(...gs.flatMap(g => [gs.length > 1 ? el("h5", {class: "lab-panel", text: g.panel}) : null, ...g.labs.map(of => {
+      const s = labLatest(of, names), n = s.name, last = s.pts.at(-1), st = statusOf(last);   // its status as the Overview's tile says it (#845)
       return el("div", {class: "tile", "data-lab": n},
         el("span", {class: "lbl"}, el("span", {text: nick(n), "data-tip": labRenamed(n, NICK, LAB_SHOWN) ? n : null}), labRenamed(n, NICK, LAB_SHOWN) ? el("span", {class: "vh", text: ` (${n})`}) : null,   // #358 (a rename's alone, #1335)
           ...(st && st.cls !== "ok" ? [el("span", {class: "st " + st.cls, "data-tip": st.title}, st.text), st.title ? el("span", {class: "vh", text: `, ${st.title.toLowerCase()}`}) : null] : [])),
@@ -425,7 +532,7 @@ function tilesEditor(value, changed, ro, setting) {
 }
 
 /* #40 the main tabs: shown or hidden, in order; one at least stays shown */
-const TAB_LABEL = {overview: "Overview", health: "Body and activity", medications: "Medications", timeline: "Timeline", labs: "Labs", costs: "Costs"};   // #172, #275
+const TAB_LABEL = {overview: "Overview", health: "Body and activity", medications: "Medications", timeline: "Timeline", documents: "Documents", labs: "Labs", costs: "Costs"};   // #172, #275, documents 1
 function tabsEditor(value, changed, ro) {
   const hidden = new Set(value.hidden), msg = el("span", {class: "msg", role: "status"});
   let ol = null;
@@ -491,8 +598,29 @@ function choiceEditor(value, changed, ro, st) {
     radioSeg(Object.entries(st.choices || {}).map(([v, l]) => el("label", {}, el("input", {type: "radio", name: st.key, id: `${st.key}-${v}`, value: v, checked: v === value, disabled: ro, onchange: changed}), l))));
   return {node: box, get: () => box.querySelector("input:checked")?.value || value};
 }
+function toggleEditor(value, changed, ro, setting) {   // a switch (#259), named by the setting's heading above it
+  const input = el("input", {type: "checkbox", role: "switch", id: setting.key, "aria-label": setting.label, checked: value ? "" : null, disabled: ro, onchange: changed});
+  return {node: el("label", {class: "check switch"}, input), get: () => input.checked};
+}
+/* (refill 5, #1667) a whole number from the setting's min to its max (meds.refillLead: 1 to 60), named by its heading;
+   empty: none, which the server refuses in its words. (admin-sources.js has its own numberEditor, on settings.html too) */
+function wholeEditor(value, changed, ro, setting) {
+  const input = el("input", {type: "number", step: 1, min: setting.min, max: setting.max, value: value ?? "", disabled: ro, oninput: changed,
+    class: "set-num", id: setting.key, "aria-label": setting.label});
+  return {node: input, get: () => input.value === "" ? null : +input.value};
+}
+/* (household 4, #1669) Profiles on Household: each of your profiles ticked when Household lists it; saves the ones unticked, only yours (an id of a profile you're no longer on goes at the next save); the stored value until a box is touched, so null (the demo left off) isn't a change */
+function profilesEditor(value, changed, ro, st) {
+  const left = sgHouseholdLeft(value, ME);
+  let touched = false;
+  const boxes = ME.profiles.map(p => el("label", {class: "check"},
+    el("input", {type: "checkbox", id: `household-left-${p.id}`, value: p.id, checked: left.includes(p.id) ? null : "", disabled: ro, onchange: () => { touched = true; changed(); }}), p.name));
+  const node = el("fieldset", {class: "set-profiles"}, el("legend", {class: "set-sr", text: st.label}),
+    ...(boxes.length ? boxes : [el("p", {class: "hint", text: "No profiles yet."})]));
+  return {node, get: () => touched ? ME.profiles.filter(p => !node.querySelector(`#household-left-${p.id}`).checked).map(p => p.id) : value};
+}
 const EDITORS = {labs: labsEditor, tiles: tilesEditor, names: namesEditor, rules: rulesEditor, tabs: tabsEditor, theme: themeEditor,
-  milestones: milestonesEditor, choices: choicesEditor, choice: choiceEditor};
+  milestones: milestonesEditor, choices: choicesEditor, choice: choiceEditor, toggle: toggleEditor, profiles: profilesEditor, number: wholeEditor};
 
 /* ---------------------------------------------------------------- dates and times (#42): each person's own time
    zone and date format (dates.js uses them on every page) */
@@ -544,6 +672,177 @@ EDITORS.month = (value, changed, ro, st) => {
   sel.value = String(value || 1);
   return {node: el("div", {class: "set-add"}, sel), get: () => +sel.value};
 };
+
+/* (#1164, finance 6) Profile → Dashboard → Costs: what counts as care in each kind of payments file, in the review's
+   words (sgChoiceSaid, util-app.js), with Change (its form in place, without counts) and Forget (with Undo). Saved by
+   the group's bar, never INSTANT. A key in value that st.choices doesn't list is kept as it is and not drawn. */
+function paymentChoicesEditor(value, changed, ro, st) {
+  const val = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const kinds = st.choices && typeof st.choices === "object" ? st.choices : {};
+  const box = el("div", {class: "set-paychoices"}), list = el("div", {class: "set-pclist"});
+  const msg = el("span", {class: "msg", role: "status"});
+  const none = el("p", {class: "hint", text: "Nothing remembered yet. The next payments file you upload asks what counts as care, and what you choose is shown here."});
+  const entries = [];
+  const labelMap = choice => {
+    const m = {};
+    for (const raw of Array.isArray(choice.labels) ? choice.labels : []) {
+      if (typeof raw !== "string") continue;
+      const i = raw.indexOf(" ");
+      if (i > 0) m[raw.slice(0, i)] = raw.slice(i + 1);
+    }
+    return m;
+  };
+  const listsFor = (info, choice) => {
+    const out = [];
+    for (const [k, label] of Object.entries(info.lists || {})) {
+      const had = Array.isArray(choice[k]) ? choice[k] : [];
+      if (!had.length) continue;
+      const lm = k === "whole" ? labelMap(choice) : null;
+      out.push({key: k, label, items: had.map(n => lm ? {name: n, label: lm[n] || "an account"} : {name: n})});
+    }
+    return out;
+  };
+  for (const [kind, info] of Object.entries(kinds)) {
+    if (!(kind in val) || !val[kind] || typeof val[kind] !== "object") continue;
+    const orig = val[kind], lists = listsFor(info, orig);
+    const saidSpan = el("span", {text: sgChoiceSaid(orig, lists) || "nothing chosen"});
+    const line = el("p", {class: "set-paychoice-line"}, el("b", {text: `${info.label}:`}), " ", saidSpan);
+    const entry = {kind, info, orig, lists, forgotten: false, opened: false, edited: false, form: null,
+      listInputs: [], flagInputs: [], words: null, wordInput: null, block: null, changeBtn: null};
+    const current = () => {
+      if (!entry.opened) return orig;
+      const copy = {...orig};
+      for (const l of entry.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
+      for (const f of entry.flagInputs) if (f.key in orig || entry.edited) copy[f.key] = f.input.checked;
+      if (entry.words) {
+        const w = entry.wordInput.value.trim().slice(0, 40).toLowerCase();
+        const out = [...entry.words];
+        if (w && out.length < 60 && !out.includes(w)) out.push(w);
+        copy.words = out;
+      }
+      return copy;
+    };
+    const syncLine = () => { saidSpan.textContent = sgChoiceSaid(current(), lists) || "nothing chosen"; };
+    const buildForm = () => {
+      const parts = [];
+      for (const l of lists) {
+        const made = l.items.map(it => {
+          const inp = el("input", {type: "checkbox", value: it.name, checked: true, onchange: () => { entry.edited = true; syncLine(); changed(); }});
+          return [inp, el("label", {class: "imp-choose-box"}, inp, el("span", {text: it.label || it.name}))];
+        });
+        entry.listInputs.push({key: l.key, inputs: made.map(([i]) => i)});
+        parts.push(el("fieldset", {class: "imp-choose-list"}, el("legend", {text: l.label}), ...made.map(([, lbl]) => lbl)));
+      }
+      for (const [fk, flabel] of Object.entries(info.flags || {})) {
+        const f = {key: fk, input: null};
+        f.input = el("input", {type: "checkbox", checked: typeof orig[fk] === "boolean" ? orig[fk] : true,
+          onchange: () => { entry.edited = true; syncLine(); changed(); }});
+        entry.flagInputs.push(f);
+        parts.push(el("label", {class: "imp-choose-box"}, f.input, el("span", {text: flabel})));
+      }
+      if (info.words) {
+        const words = [...(Array.isArray(orig.words) ? orig.words : [])];
+        entry.words = words;
+        const wlist = el("ul", {class: "imp-choose-chips"});
+        const input = el("input", {type: "text", maxlength: 40, "aria-label": "A word to add",
+          oninput: () => { entry.edited = true; syncLine(); changed(); }});
+        entry.wordInput = input;
+        const render = () => {
+          wlist.replaceChildren(...words.map(w => {
+            const rm = el("button", {class: "btn", type: "button", "aria-label": `Remove ${w}`, text: "×",
+              onclick: () => { words.splice(words.indexOf(w), 1); entry.edited = true; render(); input.focus(); syncLine(); changed(); }});
+            return el("li", {}, el("span", {text: w}), rm);
+          }));
+        };
+        const add = () => {
+          const w = input.value.trim().slice(0, 40).toLowerCase();
+          if (w && words.length < 60 && !words.includes(w)) { words.push(w); render(); }
+          input.value = "";
+          input.focus();
+          syncLine();
+          changed();
+        };
+        const plus = el("button", {class: "btn", type: "button", text: "Add a word", onclick: add});
+        input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+        render();
+        parts.push(el("fieldset", {class: "imp-choose-words"}, el("legend", {text: info.words}), wlist,
+          el("div", {class: "imp-choose-add"}, input, plus)));
+      }
+      return el("div", {class: "imp-choose"}, ...parts);
+    };
+    const block = el("div", {class: "set-paychoice"}, line);
+    entry.block = block;
+    if (!ro) {
+      const changeBtn = el("button", {class: "btn small set-pc-change", type: "button", text: "Change",
+        "aria-expanded": "false", "aria-label": `Change what counts as care in ${info.label} files`});
+      entry.changeBtn = changeBtn;
+      changeBtn.onclick = () => {
+        if (!entry.form) {
+          entry.opened = true;
+          entry.form = buildForm();
+          block.append(entry.form);
+        } else {
+          entry.form.hidden = !entry.form.hidden;
+        }
+        const open = !entry.form.hidden;
+        changeBtn.setAttribute("aria-expanded", String(open));
+        if (open) entry.form.querySelector("input, button")?.focus();
+      };
+      const forgetBtn = el("button", {class: "btn small", type: "button", text: "Forget",
+        "aria-label": `Forget what counts as care in ${info.label} files`});
+      forgetBtn.onclick = () => {
+        const next = block.nextElementSibling;
+        entry.forgotten = true;
+        block.remove();
+        if (!list.children.length) list.append(none);
+        changed();
+        editSaid(msg, `${info.label}: forgotten. The next file of this kind asks again.`, () => {
+          entry.forgotten = false;
+          none.remove();
+          let before = null;
+          for (let i = entries.indexOf(entry) + 1; i < entries.length; i++) {
+            if (!entries[i].forgotten) { before = entries[i].block; break; }
+          }
+          list.insertBefore(block, before);
+          changed();
+          editSaid(msg, `${info.label}: put back.`);
+          changeBtn.focus();
+        });
+        (next?.querySelector(".set-pc-change") || msg.querySelector("button"))?.focus();
+      };
+      block.append(el("div", {class: "set-add"}, changeBtn, forgetBtn));
+    }
+    entries.push(entry);
+    list.append(block);
+  }
+  if (!entries.length) list.append(none);
+  box.append(list, msg);
+  const byKind = Object.fromEntries(entries.map(e => [e.kind, e]));
+  return {node: box, get: () => {
+    const out = {};
+    for (const k of Object.keys(val)) {
+      const e = byKind[k];
+      if (!e) { out[k] = val[k]; continue; }
+      if (e.forgotten) continue;
+      if (!e.edited) { out[k] = val[k]; continue; }
+      const copy = {...e.orig};
+      for (const l of e.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
+      for (const f of e.flagInputs) copy[f.key] = f.input.checked;
+      if (e.words) {
+        const w = e.wordInput.value.trim().slice(0, 40).toLowerCase();
+        const ws = [...e.words];
+        if (w && ws.length < 60 && !ws.includes(w)) ws.push(w);
+        if ("words" in e.orig || ws.length) copy.words = ws;
+      }
+      const hasList = Object.keys(e.info.lists || {}).some(lk => Array.isArray(copy[lk]) && copy[lk].length > 0);
+      const hasWords = Array.isArray(copy.words) && copy.words.length > 0;
+      if (!hasList && !hasWords && copy.codes !== true) continue;
+      out[k] = copy;
+    }
+    return same(out, value) ? value : out;
+  }};
+}
+EDITORS.paymentChoices = paymentChoicesEditor;
 
 /* #37 saved Trends views: each a name, its labs and whether it's the default (one at most); renamed, changed,
    removed or added here, saved from Trends too (trends-views.js) */
@@ -606,49 +905,50 @@ function rangesUses() {
     s ? `sex used for reference ranges ${s}` : "no sex for reference ranges (only rows for anyone are used)", ".");
 }
 /* the profile's lab series with numeric results whose report gives no range or flag: [{name, unit, pts}] */
-const unranged = () => LABS.filter(s => !s.watch).map(s => ({name: s.name, unit: s.unit || "",
+const unranged = () => LABS.filter(s => !s.watch).map(s => ({name: s.name, test: s.unitAsk?.test ?? s.name, unit: s.unit || "",   // (#1648) a range is its test's
   pts: s.pts.filter(p => typeof p[1] === "number" && p[2] == null && p[3] == null && !String(p[4] || "").trim())})).filter(s => s.pts.length);
 function rangesEditor(value, changed, ro) {
   const SEX = [["any", "Anyone"], ["female", "Female"], ["male", "Male"]];
   const cols = [["lab", "Lab (name in the records)"], ["unit", "Unit"], ["sex", "Sex"], ["ageFrom", "Age from"], ["ageTo", "Age to"], ["low", "Low"], ["high", "High"]];
   const body = el("div", {class: "set-lines rng"});
   body.append(el("div", {class: "set-line set-head", "aria-hidden": "true"}, ...cols.map(([, l]) => el("span", {text: l})), el("span")));
-  const num = (k, v, attrs) => el("input", {"data-k": k, type: "number", value: v ?? "", disabled: ro, oninput: update, step: "any", ...attrs});
+  const num = (k, v, attrs) => el("input", {"data-k": k, type: "number", value: v ?? "", disabled: ro, oninput: edited, step: "any", ...attrs});
   const make = r => {
     const field = (k, l, input) => el("label", {}, el("span", {class: "set-lbl", text: l}), input);
     const row = el("div", {class: "set-line"},
-      field("lab", cols[0][1], el("input", {"data-k": "lab", value: r.lab || "", list: "labNames", maxlength: 120, disabled: ro, oninput: update})),
-      field("unit", "Unit", el("input", {"data-k": "unit", value: r.unit || "", maxlength: 30, disabled: ro, oninput: update})),
-      field("sex", "Sex", el("select", {"data-k": "sex", disabled: ro, onchange: update}, ...SEX.map(([v, l]) => el("option", {value: v, text: l, selected: (r.sex || "any") === v ? "" : null})))),
+      field("lab", cols[0][1], el("input", {"data-k": "lab", value: r.lab || "", list: "labNames", maxlength: 120, disabled: ro, oninput: edited})),
+      field("unit", "Unit", el("input", {"data-k": "unit", value: r.unit || "", maxlength: 30, disabled: ro, oninput: edited})),
+      field("sex", "Sex", el("select", {"data-k": "sex", disabled: ro, onchange: edited}, ...SEX.map(([v, l]) => el("option", {value: v, text: l, selected: (r.sex || "any") === v ? "" : null})))),
       field("ageFrom", "Age from", num("ageFrom", r.ageFrom, {min: 0, max: 130, step: 1, placeholder: "any"})),
       field("ageTo", "Age to", num("ageTo", r.ageTo, {min: 0, max: 130, step: 1, placeholder: "any"})),
       field("low", "Low", num("low", r.low)),
       field("high", "High", num("high", r.high)));
-    row.append(ro ? el("span") : beside("Remove", "Remove this range", () => { row.remove(); update(); }));
+    row.append(ro ? el("span") : beside("Remove", "Remove this range", () => { row.remove(); edited(); }));
     return row;
   };
   const read = () => [...body.querySelectorAll(".set-line:not(.set-head)")].map(row => {
     const v = k => row.querySelector(`[data-k="${k}"]`).value, n = k => v(k) === "" ? null : +v(k);
     return {lab: v("lab").trim(), unit: v("unit").trim(), sex: v("sex"), ageFrom: n("ageFrom"), ageTo: n("ageTo"), low: n("low"), high: n("high")};
   }).filter(r => r.lab || r.unit || r.low != null || r.high != null);
-  const add = r => { const row = make(r); body.append(row); row.querySelector("input").focus(); update(); };
-  const sugg = el("div", {class: "set-sugg"}), preview = el("p", {class: "hint", id: "rangesPreview", role: "status"});
+  const add = r => { const row = make(r); body.append(row); row.querySelector("input").focus(); edited(); };
+  const sugg = el("div", {class: "set-sugg"}), preview = el("p", {class: "hint", id: "rangesPreview"});   // (#1745) plain text: not a live region, so drawing it says nothing about a section that is not open
+  const edited = () => { update(); announce(preview.textContent); };   // (#1745) said when the person changes a range, never when it is drawn
   function update() {
     const rows = read(), cfg = {...RANGE_CFG, overrides: rows}, without = unranged();
     const total = without.reduce((a, s) => a + s.pts.length, 0);
     let hit = 0, out = 0;
-    for (const s of without) for (const p of s.pts) { const r = rangeRowFor(cfg, s.name, s.unit, String(p[0]).slice(0, 10)); if (r) { hit++; if (rangeFlag(p[1], r.low, r.high, rangeCmp(p[5]))) out++; } }   // the one flag rule (#752)
+    for (const s of without) for (const p of s.pts) { const r = rangeRowFor(cfg, s.test, s.unit, String(p[0]).slice(0, 10)); if (r) { hit++; if (rangeFlag(p[1], r.low, r.high, rangeCmp(p[5]))) out++; } }   // the one flag rule (#752)
     preview.textContent = !total ? "Every lab result here has a range or flag from its report, so none of these would be used yet."
       : `${total} result${total === 1 ? "" : "s"} here ha${total === 1 ? "s" : "ve"} no range on ${total === 1 ? "its" : "their"} report; these ranges fit ${hit}` +
         (hit ? `, ${out} of them outside.` : ".");
     if (!ro) {
       const have = new Set(rows.map(r => rNorm(r.lab) + "\u001f" + rUnit(r.unit)));
-      const left = without.filter(s => !have.has(rNorm(s.name) + "\u001f" + rUnit(s.unit))).sort((a, b) => b.pts.length - a.pts.length).slice(0, 8);
+      const left = without.filter(s => !have.has(rNorm(s.test) + "\u001f" + rUnit(s.unit))).sort((a, b) => b.pts.length - a.pts.length).slice(0, 8);
       sugg.replaceChildren(...(left.length ? [el("span", {class: "muted", text: "Results without a range: "}),
         ...left.map(s => {   // named by the words it shows first (WCAG 2.5.3, label in name), then what it does
           const shown = `${nick(s.name)}${unitAfter(nick(s.name), unitSaid(s.unit))} · ${s.pts.length}`;
-          return el("button", {class: "chip", type: "button", "aria-label": `${shown}: add a range for ${s.name} in ${s.unit || "no unit"}`,
-            onclick: () => add({lab: s.name, unit: s.unit, sex: "any"})}, icon("plus"), shown);
+          return el("button", {class: "chip", type: "button", "aria-label": `${shown}: add a range for ${s.test} in ${s.unit || "no unit"}`,
+            onclick: () => add({lab: s.test, unit: s.unit, sex: "any"})}, icon("plus"), shown);
         })] : []));
     }
     changed();
@@ -674,7 +974,7 @@ EDITORS.ranges = rangesEditor;
    default. A section of one setting named as it is (Tabs, Units, Milestones) has one heading, the section's (#398). */
 const FROM = {default: "default", install: "set for this server", profile: "set for this profile", user: "your own"};
 const SCOPE_TAG = {install: "for this server", profile: "for this profile", user: "just for you"};
-const INSTANT = new Set(["theme", "timezone", "dateformat", "units", "choices", "choice", "month"]);
+const INSTANT = new Set(["theme", "timezone", "dateformat", "units", "choices", "choice", "month", "toggle", "profiles"]);
 /* at its default: the server's, or for the time zone and date format (set from the browser at the first sign-in,
    dates.js) this browser's own */
 const atDefault = st => same(st.value, st.default) || (st.kind === "timezone" && st.value === browserZone()) || (st.kind === "dateformat" && st.value === browserFormat());
@@ -760,15 +1060,14 @@ async function undoSave(base, secs, was, pid) {
   if (clean.length) await load({sections: clean, text}, clean);
 }
 
-/* a setting saved, as call() does: a whole value (a list, a map) by util.js saveWhole, with the one it was made from
+/* a setting saved, as call() does: a whole value (a list, a map) by util-app.js saveWhole, with the one it was made from
    (read), so one changed since in another tab or by someone else is refused (409, #923) rather than lost under it, and
    this page's own saves of it go on from each other (#956) */
 async function putSet(path, value, read) {
   if (read === null || typeof read !== "object") return call(path, "PUT", {value});
   const r = await saveWhole(path, value, read);
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error((typeof j.detail === "string" && j.detail) || (Array.isArray(j.detail) ? "Please check the fields." : r.status + " " + r.statusText)), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error((typeof j.detail === "string" && j.detail) || (Array.isArray(j.detail) ? "Please check the fields." : noAnswer(r))), {status: r.status});
   return j;
 }
 /* “A”, “A” and “B”, “A”, “B” and “C” */
@@ -779,7 +1078,7 @@ const quoted = labels => labels.map((l, i) => (i === 0 ? "" : i === labels.lengt
    card keeps its items and section (sgItems, sgSec), and sgChanged() and sgTidy() for after a save; sgWith, what else
    it was drawn with (drawnWith). A section of a tab's (#1165: Settings → Dashboard's, TAB_OF) is named by it, with a
    link to it. */
-const TAB_OF = {overview: "overview", trends: "labs", health: "health", costs: "costs"};
+const TAB_OF = {overview: "overview", trends: "labs", health: "health", costs: "costs", meds: "medications"};   // (refill 5: Medications')
 const drawnWith = () => JSON.stringify([NICK, RANGE_CFG, LAB_NAMES.length, LAB_SHOWN]);
 function sectionCard(sec, opts = {}) {
   const msg = el("span", {class: "msg set-msg"}); sayIn(msg, opts.note || "", false, {say: !opts.quiet});   // said too (util.js, #209), or by a toast
@@ -852,21 +1151,25 @@ function holdPlace(card) {
    still waiting behind another's answer as the page is left is sent then (saveLeft, #419). Another profile picked
    meanwhile (#425): it's still sent, to the profile it was made on (path), which for the person's own (Units) is the
    same for every profile; the other profile is drawn once it's answered (pick, below), and one of the first
-   profile's own is said with its name. A whole value (a list, a map: Home readings, Measures ticked, Units) goes with
-   the one it was made from (wasOf, #1563), as putSet's does: refused as changed since, in another tab or by someone
-   else (409), it's read again and shown as it is now, said, to make the change on. SAVING: the saves on their way.
+   profile's own is said with its name. Each goes with the value it was made from (wasEvery): a whole value (a list,
+   a map: Home readings, Measures ticked, Units, #1563) as putSet's does, and a single one (the theme, the time zone, a
+   choice, #1749) too, so one sent after it as the page is left keeps its place (saveLeft); refused as changed since,
+   in another tab or by someone else (409), it's read again and shown as it is now (the theme and dates too), said, to
+   make the change on. SAVING: the saves on their way.
    Once the page is being left (SET_LEAVING, #457), one failing does nothing here: its request was sent with keepalive and still reaches the server, though its
    answer doesn't come back to the page, which saw it as refused, put the theme back and let the next one go out
    again after saveLeft's; and no save queued behind it is sent, saveLeft having sent the latest. */
 const SAVING = new Set();
 let SET_LEAVING = false;
 const wasOf = read => read !== null && typeof read === "object" ? {was: read} : {};   // (#1563) as putSet sends it
+const wasEvery = read => read === undefined ? {} : {was: read};   // (#1749) a single value's too: saveLeft's may come first
 function saveNow(it, card) {
   const pid = card.sgPid, base = baseOf(pid), sec = card.sgSec, path = `${base}/${encodeURIComponent(it.st.key)}`;
   let mine = null;   // this browser's own theme, put back by the Undo
   if (it.st.kind === "theme") { try { mine = localStorage.getItem("ht-theme"); localStorage.removeItem("ht-theme"); } catch (e) {} applyTheme(it.value()); }
   if (it.st.key === "inRange") applyTheme(undefined, it.value());   // shown at once too (#1108)
   if (it.st.key === "tone") applyTheme(undefined, undefined, it.value());   // and the tone (#1316)
+  if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, it.value());   // and the text size (#1688)
   it.path = path;
   const q = it.queue = (it.queue || Promise.resolve()).then(async () => {
     if (SET_LEAVING || !it.dirty()) return;
@@ -874,7 +1177,7 @@ function saveNow(it, card) {
     let now = it;
     const live = () => { const x = SET_ITEMS[it.st.key]; now = x && x !== it && x.node.isConnected && x.node.closest(".card")?.sgPid === pid ? x : it; card = now.node.closest(".card") || card; };
     live();
-    const read = wasOf(now.st.value);   // (#1563) drawn again since: what's stored, the one drawn now has (a save before marks it)
+    const read = wasEvery(now.st.value);   // (#1563) drawn again since: what's stored, the one drawn now has (a save before marks it)
     it.sending = value; it.sendingRead = read;
     try { await call(path, "PUT", {value, ...read}, {keepalive: true}); }
     catch (e) {
@@ -882,15 +1185,29 @@ function saveNow(it, card) {
       await new Promise(r => setTimeout(r));
       if (SET_LEAVING) return;
       live();
+      if (e.code === "demo_read_only") {   // the demo saves nothing: put back to what's stored, never held for the bar (api() toasts)
+        sayIn(now.msg, `Not saved: ${e.message}`, true); now.put(now.st.value, false);
+        if (it.st.kind === "theme") { if (mine) { try { localStorage.setItem("ht-theme", mine); } catch (x) {} } applyTheme(it.st.value); }   // (this browser's own light/dark stays)
+        if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
+        if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value);
+        if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, it.st.value); return;
+      }
       if (e.status === 409 && "was" in read && typeof e.detail === "string") {   // (#1563) changed since: read again, shown as it is now
         const kept = (await stored(base).catch(() => null) || {})[it.st.key];
         if (kept) { now.back(kept.value, kept.from); now.put(kept.value, false); } else now.refuse();   // (none: held, for the bar's Save)
+        const shown = kept ? kept.value : now.st.value;   // (#1749) the theme, tone and dates as they are now, not as refused
+        if (it.st.kind === "theme") applyTheme(shown);
+        if (it.st.key === "inRange") applyTheme(undefined, shown);
+        if (it.st.key === "tone") applyTheme(undefined, undefined, shown);
+        if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, shown);
+        if (kept && (it.st.kind === "timezone" || it.st.kind === "dateformat")) useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
         sayIn(now.msg, e.message, true); return;
       }
       sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse();
       if (PID !== pid && it.st.scope !== "user") toast(`${nameOf(pid)}: “${it.st.label}” isn't saved: ${e.message}`);   // (its card isn't drawn now)
       if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
-      if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value); return; }
+      if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value);
+      if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, it.st.value); return; }
     finally { it.sending = it.sendingRead = undefined; }
     live(); now.saved(value); card.sgChanged(); card.sgTidy();
     if (it.st.kind === "timezone" || it.st.kind === "dateformat") useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
@@ -915,13 +1232,15 @@ function saveNow(it, card) {
    one read. One the server refused (held) is a change not saved, asked about before leaving (sidebar.js); one on its
    way already with this value isn't sent again. One sent while another is on its way may reach the server before
    it (a slow network, #1730), so it goes with the value that one was made from too (was_before): there first, it's
-   saved, and that one, after it, is refused as changed since, its change being in this one. */
+   saved, and that one, after it, is refused as changed since, its change being in this one. A single value (the
+   theme: Dark, then Light, then the page left) likewise (#1749): with one on its way, it goes with "was" whatever it
+   is; alone, a single value goes as it is. */
 function saveLeft() {
   SET_LEAVING = true;
   for (const it of Object.values(SET_ITEMS)) {
     if (!it.instant || !it.path || it.held || !it.dirty() || (it.sending !== undefined && same(it.sending, it.value()))) continue;
     const on = it.sending !== undefined, first = on && "was" in it.sendingRead ? {was_before: it.sendingRead.was} : {};
-    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value(), ...wasOf(on ? it.sending : it.st.value), ...first}), keepalive: true}).catch(() => {});
+    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value(), ...(on ? wasEvery(it.sending) : wasOf(it.st.value)), ...first}), keepalive: true}).catch(() => {});
   }
 }
 addEventListener("pagehide", saveLeft);
@@ -940,6 +1259,12 @@ async function saveSections(cards, msg, had) {
       if (t !== SHOWN) {   // (the same profile shown again since: its cards are new ones, drawn again as it is now)
         toast(`${PID !== pid ? nameOf(pid) + ": " : ""}${done.length ? `Saved ${quoted(done)}. ` : ""}${quoted([it.st.label])} isn't saved: ${e.message}`);
         if (done.length && PID === pid) load();
+        return false;
+      }
+      if (e.code === "demo_read_only") {   // (unlike saveNow, no theme/tone re-apply or "Not saved: ": this bar saves only the sections' own text and number settings, none of which is drawn at once, and the bar's own message says it) the demo saves nothing: every change of these sections put back, said in the bar
+        for (const c of cards) for (const x of c.sgItems.filter(y => y.counts())) x.put(x.st.value, false);
+        for (const c of cards) c.sgChanged();
+        sayIn(msg, e.message, true);
         return false;
       }
       if (e.status === 409) {   // (#923) changed elsewhere since: that setting alone read again, as it is now, to make the
@@ -1010,7 +1335,7 @@ function resetRemoves(card) {
     const mine = list ? (Array.isArray(st.value) ? st.value.filter(v => !st.default.some(d => same(d, v))) : [])
       : Object.keys(st.value).filter(k => !same(st.value[k], st.default[k]));
     if (!mine.length) continue;
-    const name = v => typeof v === "string" ? v : v && typeof v === "object" ? String(v.label || v.name || v.lab || v.host || "") : "";
+    const name = v => typeof v === "string" ? (st.choices?.[v]?.label || v) : v && typeof v === "object" ? String(v.label || v.name || v.lab || v.host || "") : "";
     const names = mine.map(name).filter(Boolean);
     out.push(`${st.label} (${mine.length}${names.length ? ": " + names.slice(0, 3).join(", ") + (names.length > 3 ? ", …" : "") : ""})`);
   }
@@ -1082,8 +1407,8 @@ async function load(note, force, all = false) {
   NICK = every.find(st => st.key === "labNicknames")?.value || {};
   if ($("#labShown")) labShownList();   // the names the lists show (#458; the profile's page's)
   { const ov = every.find(x => x.key === "ranges.overrides"); RANGE_CFG = {...rangeConfig(merged), ...(ov ? {overrides: ov.value} : {})}; }   // #44
-  { const th = every.find(st => st.key === "theme"), ir = every.find(st => st.key === "inRange"), tn = every.find(st => st.key === "tone");
-  if (th || ir || tn) applyTheme(th?.value, ir?.value, tn?.value); }   // #45: the saved default, here too; In-range results (#1108), the tone (#1316)
+  { const th = every.find(st => st.key === "theme"), ir = every.find(st => st.key === "inRange"), tn = every.find(st => st.key === "tone"), ts = every.find(st => st.key === "textSize");
+  if (th || ir || tn || ts) applyTheme(th?.value, ir?.value, tn?.value, ts?.value); }   // #45: the saved default, here too; In-range results (#1108), the tone (#1316), the text size (#1688)
   { const u = every.find(st => st.kind === "units"); if (u) unitsShown(u.value); }   // and the Units (an Undo's too)
   { const tb = every.find(st => st.key === "tabs"); if (tb) SgNav.layout(tb.value); }   // the top bar's tabs as saved, Undo and Reset too (#398)
   document.querySelector("main.sets").dataset.role = d.role || "";   // whose settings each group's are (settings-nav.js)
@@ -1101,9 +1426,9 @@ async function load(note, force, all = false) {
     }
     return sectionCard(sec, {note: said, quiet: !!(note && note.quiet)});
   });
-  // (#1165) Tabs after the other sections of Dashboard (the server's order puts Costs' after it), as the tabs' own last
-  { const tb = cards.findIndex(c => c.id === "sec-tabs"), co = cards.findIndex(c => c.id === "sec-costs");
-    if (tb >= 0 && co > tb) cards.splice(co, 0, ...cards.splice(tb, 1)); }
+  // (#1165) Tabs after the other sections of Dashboard (the server's order puts Costs' and Medications' after it), as the tabs' own last
+  { const tb = cards.findIndex(c => c.id === "sec-tabs"), last = Math.max(...["sec-costs", "sec-meds"].map(id => cards.findIndex(c => c.id === id)));
+    if (tb >= 0 && last > tb) cards.splice(last, 0, ...cards.splice(tb, 1)); }
   // (#1097) Lab name matches (lab-matches.js, its card in the page) between Names and Ranges, as its group lists it
   const lm = $("#labmatches"), at = cards.findIndex(c => c.id === "sec-names");
   if (lm && at >= 0) cards.splice(at + 1, 0, lm);
@@ -1156,7 +1481,7 @@ function setStart() {
    profile's stays in sight but can't be changed or saved: inert, busy (aria-busy, dimmed as the visit summary's
    preview is while it's drawn again, once it's taken 0.3 s: app.css) and not counted by the group's bar (sidebar.js).
    sharing.js does the same with People and the Emergency card (emergency.js) */
-const SHOW_PARTS = ["sections", "about", "targets", "insurance", "labmatches", "profileCard"];
+const SHOW_PARTS = ["sections", "about", "targets", "insurance", "labmatches", "doctags", "docrules", "profileCard"];
 const busyPart = (x, on) => { x.inert = on; if (on) x.setAttribute("aria-busy", "true"); else x.removeAttribute("aria-busy"); };
 function setShow(p) {
   if (!setShow.wired) {
@@ -1171,6 +1496,8 @@ function setShow(p) {
   drawn.then(() => {
     if (t !== SHOWN) return;
     live(["about", "targets"], drawAbout(p)); live(["profileCard"], drawProfile(p)); live(["labmatches"], drawLabMatches(p)); live(["insurance"], drawInsurance(p));
+    if (typeof drawDocTags === "function") live(["doctags"], drawDocTags(p));   // (#1401, doc-tags.js: the Profile page's)
+    if (typeof drawDocRules === "function") live(["docrules"], drawDocRules(p));   // (#1402, doc-rules.js)
   }, () => live(SHOW_PARTS));
   return drawn.finally(() => live(["sections"]));
 }

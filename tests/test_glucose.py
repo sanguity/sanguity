@@ -162,6 +162,279 @@ class BothApps(Base):
         self.assertEqual(rx.Store("3").summary()["metrics"], [])         # and nothing at all without readings
 
 
+OTHER = "some_other_sender"   # (#1966) another sender of the Life Dashboard Protocol (#1701, R4), with a source of its own
+
+
+class AnotherSender(Base):
+    """(#1966) Glucose from another Life Dashboard Protocol sender is kept as that sender's, as #1943 keeps its vitals
+    (watch/receiver.py sender()), not as the Android app's: the table's app is "hc" for the Android app's (as every
+    reading sent this way was before), the iPhone's own key for an iPhone's, else the sender's cleaned source. Its days
+    are made as the Android app's are, and on a day Health Auto Export sent glucose too, its readings win as before."""
+
+    def by(self, source, rows=None, seq=1):
+        p = hc_payload(rows, sequence=seq)
+        if source is None:
+            p.pop("source")
+        else:
+            p["source"] = source
+        return p
+
+    def apps(self, store=None):
+        return {a for (a,) in (store or self.store).db.execute("SELECT DISTINCT app FROM glucose")}
+
+    def test_its_readings_are_its_own(self):
+        self.ingest(self.by(OTHER))
+        self.assertEqual(self.apps(), {OTHER})
+        android = rx.Store("2")
+        self.ingest(self.by("health_connect"), android)
+        self.assertEqual(self.store.summary()["metrics"], android.summary()["metrics"])   # its days, as the Android app's
+
+    def test_the_phones_keys_are_unchanged_but_the_iphones_own(self):
+        for slot, source, app in (("3", "health_connect", "hc"), ("4", None, "hc"), ("5", rx.IOS, rx.IOS)):
+            store = rx.Store(slot)
+            self.ingest(self.by(source), store)
+            self.assertEqual(self.apps(store), {app}, source)
+            self.assertEqual(gpts(store.summary(), "glucose_n"), {"2024-06-09": 288, "2024-06-10": 216}, source)
+        self.assertEqual(glucose.IPHONE, rx.IOS)
+
+    def test_its_source_is_cleaned_and_never_one_of_the_tables_own_keys(self):
+        for source, want in (("‮band‬ fictional", "band fictional"), ("x" * 500, "x" * rx.SENDER_MAX), (7, ""),
+                             ("hc", ""), ("hae", ""), (" hae ", ""), ("health_auto_export", ""), ("health​kit_ios", ""),
+                             (" health_connect ", "")):
+            store = rx.Store("6")
+            store.db.execute("DELETE FROM glucose")
+            store.db.execute("DELETE FROM processed")
+            self.ingest(self.by(source, [r for r in readings() if r[2] == "meter"]), store)
+            self.assertEqual(self.apps(store), {want}, repr(source))
+            self.assertEqual(len(gpts(store.summary(), "glucose_meter")), 3, repr(source))
+
+    def test_a_day_health_auto_export_sent_too_is_still_its(self):
+        """As test_health_connect_wins_a_shared_day: another sender's, and an iPhone's, win the day as they did when
+        they were kept as the Android app's."""
+        rows = readings()
+        for slot, source in (("7", OTHER), ("8", rx.IOS), ("9", "health_connect")):
+            store = rx.Store(slot)
+            self.ingest(hae_payload([r for r in rows if r[0].day in (8, 9)]), store)
+            self.ingest(self.by(source, [(at, v + 20, k) for at, v, k in rows if at.day == 9]), store)
+            s = store.summary()
+            self.assertEqual(gpts(s, "glucose_meter"), {"2024-06-08T07:10": 98, "2024-06-08T18:40": 142, "2024-06-09T07:05": 125}, source)
+            cgm9 = [v + 20 for at, v, k in rows if k == "cgm" and at.day == 9]
+            self.assertAlmostEqual(gpts(s, "glucose_avg")["2024-06-09"], sum(cgm9) / len(cgm9), delta=0.051, msg=source)
+
+    def test_a_day_two_senders_sent_is_one_senders(self):
+        """Two senders passing on one sensor's readings: the day is the fuller one's, as for two sources, never the two
+        added nor one written over the other; as full as each other, the Android app's, else the iPhone's (as #1944's
+        daily totals)."""
+        cgm9 = [r for r in readings() if r[2] == "cgm" and r[0].day == 9]
+        self.ingest(self.by(rx.IOS, [(at, v + 40, k) for at, v, k in cgm9]))
+        self.ingest(self.by("health_connect", cgm9, seq=2))
+        self.ingest(self.by(OTHER, [(at, v + 80, k) for at, v, k in cgm9], seq=3))
+        s = self.store.summary()
+        self.assertEqual(gpts(s, "glucose_n"), {"2024-06-09": 288})
+        self.assertAlmostEqual(gpts(s, "glucose_avg")["2024-06-09"], sum(v for _, v, _ in cgm9) / 288, delta=0.051)
+        self.assertEqual(hours_of(gpts(s, "glucose_hourly")["2024-06-09"]), want_hours(readings(), 9))
+        fuller = rx.Store("10")
+        self.ingest(self.by("health_connect", cgm9[:200]), fuller)
+        self.ingest(self.by(OTHER, [(at, v + 80, k) for at, v, k in cgm9], seq=2), fuller)
+        f = fuller.summary()
+        self.assertEqual(gpts(f, "glucose_n"), {"2024-06-09": 288})
+        self.assertAlmostEqual(gpts(f, "glucose_avg")["2024-06-09"], sum(v + 80 for _, v, _ in cgm9) / 288, delta=0.051)
+
+    def test_deleted_by_it(self):
+        meter = [r for r in readings() if r[2] == "meter"]
+        self.ingest(self.by(OTHER, meter))
+        self.ingest({"source": OTHER, "timezone": TZ, "sequence": 2,
+                     "deleted_records": [{"type": "blood_glucose", "uuid": f"fictional-meter-{int(meter[0][0].timestamp())}"}]})
+        self.assertEqual(sorted(gpts(self.store.summary(), "glucose_meter")), ["2024-06-08T18:40", "2024-06-09T07:05"])
+
+
+class FromBefore(Base):
+    """(#1966) A database from before an iPhone's readings were kept as its own has them as "hc", the Android app's. At
+    start they become the iPhone's, once, by the uploads in raw/ that sent them (rx.Store._iphone_backfill), so the new
+    ones join them. No row is added, and none an iPhone's upload didn't send is changed."""
+
+    def upload(self, p):
+        """An upload archived and folded in, as the receiver does."""
+        b = json.dumps(p).encode()
+        rx.archive(b)
+        self.store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+        return rx.raw_files()[-1][1]
+
+    def stop(self):
+        """The database as the receiver before #1966 left it: every Life Dashboard sender's rows "hc", without the mark."""
+        self.store.db.execute("UPDATE glucose SET app='hc' WHERE app != 'hae'")
+        self.store.db.execute("DELETE FROM meta WHERE k='iphone_rows'")
+        self.store.save()
+
+    def start(self, save=True):
+        """The receiver starts: (how many uploads changed anything, the log's lines). Saved as its start does."""
+        said, real = [], rx.log
+        rx.log = lambda *a: said.append(" ".join(map(str, a)))
+        try:
+            self.store = rx.Store()
+            n = self.store.catch_up()
+        finally:
+            rx.log = real
+        if n and save:
+            self.store.save()
+        return n, said
+
+    def rows(self, where="1"):
+        return self.store.db.execute(f"SELECT * FROM glucose WHERE {where} ORDER BY app, src, id").fetchall()
+
+    def ios(self, rows, seq=1):
+        return hc_payload(rows, source=rx.IOS, sequence=seq)
+
+    def day9(self):
+        day = [r for r in readings() if r[2] == "cgm" and r[0].day == 9]
+        return [r for r in day if r[0].hour < 13], [(t, v + 60, k) for t, v, k in day if t.hour >= 13]
+
+    def test_the_day_of_the_upgrade_is_whole(self):
+        am, pm = self.day9()
+        self.upload(self.ios(am))
+        self.stop()
+        self.start()
+        self.upload(self.ios(pm, 2))
+        s = self.store.summary()
+        self.assertEqual(gpts(s, "glucose_n"), {"2024-06-09": 288})
+        self.assertEqual(gpts(s, "glucose_hours"), {"2024-06-09": 24})
+        self.assertAlmostEqual(gpts(s, "glucose_max")["2024-06-09"], max(v for _, v, _ in am + pm), delta=0.01)
+        self.assertEqual({r[0] for r in self.rows()}, {rx.IOS})
+
+    def test_a_corrected_reading_replaces_the_one_from_before(self):
+        """Sent again with its uuid: whether the upload that first sent it is still in raw/ or not."""
+        meter = [r for r in readings() if r[2] == "meter"][:1]
+        for gone in (False, True):
+            path = self.upload(self.ios(meter))
+            self.stop()
+            if gone:
+                os.remove(path)
+            self.start()
+            self.upload(self.ios([(t, v + 50, k) for t, v, k in meter], 2))
+            self.assertEqual([(r[0], round(r[5])) for r in self.rows()], [(rx.IOS, 148)], gone)
+            shutil.rmtree(self.dir)
+            self.store = rx.Store()
+
+    def test_the_newer_copy_stays_where_both_were_kept(self):
+        """A database a receiver from between folded the correction into: the old copy beside the iPhone's own goes."""
+        meter = [r for r in readings() if r[2] == "meter"][:1]
+        self.upload(self.ios(meter))
+        self.store.db.execute("INSERT INTO glucose SELECT 'hc', src, id, t, wall, v - 50, kind FROM glucose")
+        self.store.db.execute("DELETE FROM meta WHERE k='iphone_rows'")
+        self.store.save()
+        self.start()
+        self.assertEqual([(r[0], round(r[5])) for r in self.rows()], [(rx.IOS, 98)])
+
+    def test_one_sent_again_without_a_value_leaves_the_one_from_before(self):
+        meter = [r for r in readings() if r[2] == "meter"][:1]
+        os.remove(self.upload(self.ios(meter)))
+        self.stop()
+        self.start()
+        again = self.ios(meter, 2)
+        again["blood_glucose"][0]["milligrams_per_deciliter"] = "unreadable"
+        self.upload(again)
+        self.assertEqual([(r[0], round(r[5])) for r in self.rows()], [("hc", 98)])
+
+    def test_the_android_apps_readings_are_never_touched(self):
+        """Beside an iPhone's of the same days, and another sender's that passes on the same phone's Health Connect
+        records, uuids and all: neither the start nor an upload after it changes a row of the Android app's."""
+        am, pm = self.day9()
+        meter = [r for r in readings() if r[2] == "meter"]
+        self.upload(hc_payload(am + meter))
+        mine = self.rows()
+        self.upload(self.ios([(t + timedelta(minutes=2), v, k) for t, v, k in am], 2))
+        by_time = self.ios([(t, 77, k) for t, _, k in meter], 3)
+        self.stop()
+        b = json.dumps({**hc_payload(am), "source": OTHER}).encode()   # archived, not folded in: as v0.3.7 left it
+        rx.archive(b)
+        self.start()
+        self.assertEqual(self.rows("app = 'hc'"), mine)
+        self.assertEqual(len(self.rows(f"app = '{rx.IOS}'")), len(am))
+        self.upload({**hc_payload(am + meter, sequence=4), "source": OTHER})
+        for r in by_time["blood_glucose"]:   # an iPhone's readings without a uuid: kept by time, as an Android app's could be
+            del r["uuid"]
+        self.upload(by_time)
+        self.assertEqual(self.rows("app = 'hc'"), mine)
+
+    def no_uuids(self, p, src=None):
+        for r in p["blood_glucose"]:
+            del r["uuid"]
+            r["source"] = src or r["source"]
+        return p
+
+    def test_readings_sent_without_a_uuid_become_the_iphones_too(self):
+        """Kept by their time: the upgrade's day is whole, and one sent again corrected replaces the old. The Android
+        app's at the same times from a source of another name stay as they are, at the start and after."""
+        am, pm = self.day9()
+        self.upload(self.no_uuids(hc_payload(am), "Fictional Android CGM"))
+        mine = self.rows()
+        self.assertEqual({r[2].split("@")[0] for r in mine}, {"glucose"})
+        self.upload(self.no_uuids(self.ios(am, 2)))
+        self.stop()
+        self.start()
+        self.assertEqual(self.rows("app = 'hc'"), mine)
+        self.assertEqual(len(self.rows(f"app = '{rx.IOS}'")), len(am))
+        self.upload(self.no_uuids(self.ios([(t, v + 50, k) for t, v, k in am[:1]] + pm, 3)))
+        self.assertEqual(self.rows("app = 'hc'"), mine)
+        self.assertEqual(round(self.rows(f"app = '{rx.IOS}'")[0][5]), am[0][1] + 50)
+        s = self.store.summary()
+        self.assertEqual((gpts(s, "glucose_n"), gpts(s, "glucose_hours")), ({"2024-06-09": 288}, {"2024-06-09": 24}))
+
+    def test_readings_whose_upload_is_gone_or_cant_be_read_stay_as_they_were(self):
+        am, pm = self.day9()
+        gone, junk = self.upload(self.ios(am)), self.upload(self.ios(pm[:5], 2))
+        self.upload(self.ios(pm[5:], 3))
+        self.stop()
+        before = [r[1:] for r in self.rows()]
+        os.remove(gone)
+        with open(junk, "wb") as f:
+            f.write(b"not an upload")
+        self.start()
+        self.assertEqual(sorted(r[1:] for r in self.rows()), sorted(before), "none lost, none changed")
+        self.assertEqual(len(self.rows("app = 'hc'")), len(am) + 5)
+
+    def test_a_deleted_reading_stays_deleted(self):
+        """Whether the upload that said so is still in raw/ or not."""
+        meter = [r for r in readings() if r[2] == "meter"]
+        for gone in (False, True):
+            self.upload(self.ios(meter))
+            path = self.upload({"source": rx.IOS, "timezone": TZ, "sequence": 2, "deleted_records": [
+                {"type": "blood_glucose", "uuid": f"fictional-meter-{int(meter[0][0].timestamp())}"}]})
+            self.stop()
+            if gone:
+                os.remove(path)
+            self.start()
+            self.assertEqual(sorted(gpts(self.store.summary(), "glucose_meter")), ["2024-06-08T18:40", "2024-06-09T07:05"], gone)
+            shutil.rmtree(self.dir)
+            self.store = rx.Store()
+
+    def test_once_and_again_if_stopped_before_it_was_saved(self):
+        am, _ = self.day9()
+        self.upload(self.ios(am))
+        self.stop()
+        with open(self.store.path, "rb") as f:
+            on_disk = f.read()
+        self.start(save=False)   # killed before the snapshot
+        with open(self.store.path, "rb") as f:
+            self.assertEqual(f.read(), on_disk)
+        n, said = self.start()
+        self.assertEqual((n, len(said)), (1, 1), said)
+        self.assertEqual({r[0] for r in self.rows()}, {rx.IOS})
+        self.assertEqual(self.start(), (0, []), "once")
+
+    def test_an_android_phones_install_reads_them_once_too(self):
+        """Nothing to change, and still not every start: the mark is saved. A store without readings reads nothing."""
+        self.upload(hc_payload())
+        self.stop()
+        mine = self.rows()
+        self.assertEqual(self.start()[0], 1)
+        self.assertEqual(self.rows(), mine)
+        self.assertEqual(self.start(), (0, []))
+        self.store.db.execute("DELETE FROM glucose")
+        self.stop()
+        self.assertEqual(self.start(), (0, []))
+
+
 class Ranges(unittest.TestCase):
     """Time in ranges: each reading as whole mg/dL against 54, 70 and 180, in mg/dL and in mmol/L."""
 

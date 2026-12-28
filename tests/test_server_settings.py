@@ -9,7 +9,7 @@ the defaults back. Fictional data only.
 
   python3 tests/test_server_settings.py
 """
-import contextlib, importlib.util, io, json, os, re, shutil, stat, sys, tempfile, unittest
+import contextlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +18,8 @@ RESTARTS = ("UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UP
             "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT",
             "HASH_PARALLEL", "FORWARDED_ALLOW_IPS", "TZ", "SLOT_GRACE_DAYS", "RESTORE_KEEP_DAYS", "OIDC_TIMEOUT", "NOTIFY_TIMEOUT",
             "DIRECTORY_TIMEOUT", "DOWNLOAD_TIMEOUT", "URL_BASE", "HTTPS_CERT", "HTTPS_KEY", "HTTPS_PORT", "HTTPS_HSTS", "LOG_LEVEL",
-            "OUTBOUND_PROXY", "OUTBOUND_PROXY_USER", "OUTBOUND_PROXY_BYPASS", "RECEIVER_TRUSTED_PROXIES")
+            "OUTBOUND_PROXY", "OUTBOUND_PROXY_USER", "OUTBOUND_PROXY_BYPASS", "RECEIVER_TRUSTED_PROXIES",
+            "SHARING_PORT", "SHARING_ADDRESS", "SHARING_TLS", "SHARING_TRUSTED_PROXIES")
 for name in RESTARTS + ("SANGUITY_SAVED_SETTINGS", "TZ_DEFAULT", "PUBLIC_ORIGINS", "SANGUITY_DEPLOYMENT"):
     os.environ.pop(name, None)
 os.environ["CONNECTED_SOURCES"] = "1"
@@ -47,7 +48,8 @@ GOOD = {"UPLOAD_MAX_FILE_MB": 2048, "UPLOAD_MAX_TOTAL_MB": 8192, "UPLOAD_MAX_FIL
         "DIRECTORY_TIMEOUT": 120, "DOWNLOAD_TIMEOUT": 90, "URL_BASE": "/sanguity", "HTTPS_CERT": "tls/cert.pem",
         "HTTPS_KEY": "tls/key.pem", "HTTPS_PORT": 9443, "HTTPS_HSTS": "on", "LOG_LEVEL": "debug", "OUTBOUND_PROXY": "http://proxy.lan:3128",
         "OUTBOUND_PROXY_USER": "sanguity", "OUTBOUND_PROXY_BYPASS": ".example.org, 10.0.0.0/8",
-        "RECEIVER_TRUSTED_PROXIES": "172.18.0.2, 10.0.0.0/8"}
+        "RECEIVER_TRUSTED_PROXIES": "172.18.0.2, 10.0.0.0/8", "SHARING_PORT": 8444, "SHARING_ADDRESS": "https://share.example.test",
+        "SHARING_TLS": "builtin", "SHARING_TRUSTED_PROXIES": "172.18.0.0/16"}
 BAD = {"UPLOAD_MAX_FILE_MB": 5000, "UPLOAD_MAX_TOTAL_MB": 0, "UPLOAD_MAX_FILES": 10**6, "UPLOAD_MAX_ZIP_RATIO": 5, "JOURNAL_PHOTO_MAX_MB": 26,
        "SYNC_HOURS": 0, "SYNC_MAX_RESOURCES": 10, "SYNC_MAX_ATTACHMENT_MB": 2048, "CONNECT_TIMEOUT": 1, "SHL_MAX_MB": 1000,
        "SHL_MAX_FILES": 0, "SHL_TIMEOUT": 600, "HASH_PARALLEL": 64, "FORWARDED_ALLOW_IPS": "proxy.example.test",
@@ -55,7 +57,8 @@ BAD = {"UPLOAD_MAX_FILE_MB": 5000, "UPLOAD_MAX_TOTAL_MB": 0, "UPLOAD_MAX_FILES":
        "DIRECTORY_TIMEOUT": 9, "DOWNLOAD_TIMEOUT": 301, "URL_BASE": "/api/x", "HTTPS_CERT": "../elsewhere.pem",
        "HTTPS_KEY": "/etc/ssl/private/key.pem", "HTTPS_PORT": 80, "HTTPS_HSTS": "yes", "LOG_LEVEL": "verbose", "OUTBOUND_PROXY": "ftp://proxy.lan:21",
        "OUTBOUND_PROXY_USER": "two words", "OUTBOUND_PROXY_BYPASS": "not a host!",
-       "RECEIVER_TRUSTED_PROXIES": "*"}
+       "RECEIVER_TRUSTED_PROXIES": "*", "SHARING_PORT": 80, "SHARING_ADDRESS": "http://share.example.org", "SHARING_TLS": "acme",
+       "SHARING_TRUSTED_PROXIES": "*"}
 CHANGE_IT = "change it"   # (#1159) typed to confirm the URL base, built-in HTTPS and the proxy
 
 
@@ -92,11 +95,21 @@ def restart(**kw):
     return ss.start(say=QUIET, **kw)
 
 
+def signed_in():
+    """RestartSettings's admin, for another class; made as it makes it where that class hasn't run (one class run alone)."""
+    if not hasattr(RestartSettings, "c"):
+        RestartSettings.setUpClass()
+        RestartSettings.tearDownClass()   # (its app closed, as after its own tests)
+    return RestartSettings.c
+
+
 class RestartSettings(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with contextlib.redirect_stdout(io.StringIO()):
             cls.ctx = TestClient(main.app).__enter__()
+        if hasattr(cls, "c"):
+            return   # (made for another class, signed_in, run before this one)
         db = dbm.connect()
         accounts.create(db, "ada", password=PW, is_admin=True)
         db.close()
@@ -114,6 +127,17 @@ class RestartSettings(unittest.TestCase):
                 os.unlink(p)
         ss.forget()
         restart()
+
+    def test_the_first_start_makes_the_data_folder_for_what_it_takes_in(self):
+        said, folder = [], os.path.join(tempfile.mkdtemp(dir=TMP), "not", "there", "yet")
+        own = os.path.join(folder, "server-settings.json")
+        with mock.patch.dict(os.environ, {"SHL_TIMEOUT": "31"}):
+            with mock.patch.object(ss, "path", lambda: own):   # weakened: a folder of the test's own; start() runs unmocked
+                ss.forget()
+                ss.start(say=said.append)
+        self.addCleanup(restart)
+        self.assertEqual([s for s in said if "couldn't write" in s], [])
+        self.assertTrue(os.path.isfile(os.path.join(folder, "server-settings.json")))
 
     def relogin(self):
         """Signed in again (a new URL base names the cookie anew), over HTTPS: its cookie at /, whatever the base."""
@@ -255,6 +279,33 @@ class RestartSettings(unittest.TestCase):
                            headers={**H, "Content-Type": "application/json"})
             self.assertEqual(r.status_code, 400, (word, r.text))
             self.assertIn("must be a whole number from", r.json()["detail"])
+
+    def test_a_number_too_large_or_a_path_no_file_has_is_refused_in_words(self):
+        for v in (10 ** 400, "9" * 5000):
+            r = self.put({"SHL_TIMEOUT": v}, CHANGE_IT)
+            self.assertEqual(r.status_code, 400, r.text)
+            self.assertIn("must be a whole number from ", r.json()["detail"])
+        r = self.put({"HTTPS_CERT": "tls/\0.pem"}, CHANGE_IT)
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertIn("must be a file in the data folder", r.json()["detail"])
+
+    def refused_whatever_its_type(self, name, words):
+        """(sharing-port 2's review, I1) A choice sent as a list, a dict, a number or true: refused in its own words,
+        400, never a 500 (one_of tried it as a dict key), and nothing saved."""
+        for v in ([], {}, ["on"], {"on": 1}, 1, True):
+            r = self.put({name: v}, CHANGE_IT)
+            self.assertEqual(r.status_code, 400, (name, v, r.text))
+            self.assertEqual(r.json()["detail"], words, (name, v))
+        self.assertEqual(ss.next_values(), {})
+
+    def test_d_hsts_sent_as_a_list_or_dict_is_refused_not_a_500(self):
+        self.refused_whatever_its_type("HTTPS_HSTS", "HSTS is one of: Off, On.")
+
+    def test_d_the_log_level_sent_as_a_list_or_dict_is_refused_not_a_500(self):
+        self.refused_whatever_its_type("LOG_LEVEL", "The log level is one of: Info, Debug, Trace.")
+
+    def test_d_the_sharing_ports_https_sent_as_a_list_or_dict_is_refused_not_a_500(self):   # #1339
+        self.refused_whatever_its_type("SHARING_TLS", "The sharing port's HTTPS is one of: Off, Built-in certificate.")
 
     def test_e_a_pending_value_that_fails_falls_back(self):
         """Tried at start, a value that never runs healthy (the server stopped before PROMOTE_SECONDS, a crash) is
@@ -475,6 +526,21 @@ class RestartSettings(unittest.TestCase):
             manage.run(["config", "reset", "SHL_TIMEOUT"])
         self.assertIn("nothing to reset", out.getvalue())
 
+    def test_j2_reset_all_says_it_replaced_an_unreadable_settings_file(self):   # #1741
+        """config reset --all on a settings file that can't be read replaces it with the defaults, and says so, not
+        that there was nothing to reset."""
+        self.put({"UPLOAD_MAX_FILE_MB": 2048})
+        with open(ss.path(), "wb") as f:
+            f.write(b"{broken")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            manage.run(["config", "reset", "--all"])
+        self.assertNotIn("Nothing to reset", out.getvalue())
+        self.assertIn("couldn't be read, so it was replaced with the defaults", out.getvalue())
+        doc, err = ss.read_doc()
+        self.assertIsNone(err)
+        self.assertEqual(doc["good"], {})
+
     def test_k_what_the_page_wouldnt_take_is_never_taken_weaker(self):
         """(#1158's review, #1131's) A value the environment sets that these checks wouldn't take is never taken in weaker
         than it was set: a number past its bounds is the nearest bound; the trusted proxies keep the entries that pass (a
@@ -597,13 +663,530 @@ class RestartSettings(unittest.TestCase):
         self.assertEqual(ss.next_values(), {"FORWARDED_ALLOW_IPS": "*"})
 
 
+class SharingListener(unittest.TestCase):
+    """(#1339, sharing-port 3) python -m server's sharing port (server/__main__.py): opened with its settings, beside
+    the app's own port, once the app's start-up is done; healthy only once it listens too."""
+    ADDRESS = "https://share.example.test"
+
+    def setUp(self):
+        for p in (ss.path(), ss.receiver_path()):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(p)
+        ss.forget()
+        restart()
+
+    tearDown = setUp
+
+    def in_force(self, values):
+        """values saved as config set saves them, in force after a restart that ran healthy."""
+        ss.change(values, by="the command line")
+        restart()
+        ss.promote(say=QUIET)
+
+    def test_a_off_without_a_port(self):
+        from server import __main__ as entry
+        self.assertEqual(ss.value("SHARING_PORT"), "")
+        self.assertIsNone(entry.sharing_listener(main.app))
+
+    def test_b_not_opened_without_its_address_or_its_certificate(self):
+        from server import __main__ as entry, sharing
+        self.in_force({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS})
+        ss.reset(["SHARING_ADDRESS"])   # (a reset is never refused: the port is left without its address)
+        restart()
+        self.assertEqual((ss.value("SHARING_PORT"), ss.value("SHARING_ADDRESS")), (8444, ""))
+        with self.assertLogs("sanguity.sharing", logging.WARNING) as said:
+            self.assertIsNone(entry.sharing_listener(main.app))
+        self.assertEqual(said.output, ["WARNING:sanguity.sharing:" + sharing.NOT_OPENED_ADDRESS])
+        self.assertIn(ss.where("SHARING_ADDRESS"), sharing.NOT_OPENED_ADDRESS)
+        cert, key = make_certificate("sharing-b", names=("share.example.test",))
+        self.in_force({"SHARING_ADDRESS": self.ADDRESS, "HTTPS_CERT": cert, "HTTPS_KEY": key, "SHARING_TLS": "builtin"})
+        ss.reset(["HTTPS_CERT", "HTTPS_KEY"])
+        restart()
+        self.assertEqual((ss.value("SHARING_TLS"), ss.https_files()), ("builtin", None))
+        with self.assertLogs("sanguity.sharing", logging.WARNING) as said:
+            self.assertIsNone(entry.sharing_listener(main.app))
+        self.assertEqual(said.output, ["WARNING:sanguity.sharing:" + sharing.NOT_OPENED_CERT])
+
+    def test_h_links_and_feeds_are_marked_only_while_it_opens(self):   # (sharing-port 4)
+        from server import __main__ as entry
+        def both():
+            with mock.patch.object(logging.getLogger("sanguity.sharing"), "warning"):   # weakened: sharing_listener's not-opened lines, asserted in test_b
+                return ss.sharing_address_in_force(), entry.sharing_listener(main.app) is not None
+        self.assertEqual(both(), (None, False))
+        ss.change({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}, by="the command line")
+        self.assertEqual(both(), (None, False), "saved for the next start: not yet")
+        restart()
+        ss.promote(say=QUIET)
+        self.assertEqual(both(), (self.ADDRESS, True))
+        self.assertEqual(ss.sharing_state(), {"address": self.ADDRESS})
+        self.assertEqual((ss.sharing_base(True), ss.sharing_base(False)), ({"base": self.ADDRESS + "/"}, {}))
+        ss.reset(["SHARING_ADDRESS"])
+        restart()
+        self.assertEqual(both(), (None, False))
+        self.assertIsNone(ss.sharing_state())
+        self.assertEqual(ss.sharing_base(True), {}, "no address: the public one's, as before (none here)")
+        cert, key = make_certificate("sharing-h", names=("share.example.test",))
+        self.in_force({"SHARING_ADDRESS": self.ADDRESS, "HTTPS_CERT": cert, "HTTPS_KEY": key, "SHARING_TLS": "builtin"})
+        self.assertEqual(both(), (self.ADDRESS, True))
+        ss.reset(["HTTPS_CERT", "HTTPS_KEY"])
+        restart()
+        self.assertEqual(both(), (None, False))
+
+    def test_c_its_server_is_built_like_built_in_https(self):
+        from server import __main__ as entry
+        plain = entry.sharing_server(main.app, 8444)
+        https = entry.https_server(main.app, ("c.pem", "k.pem"), 8443)
+        alike = ("host", "proxy_headers", "server_header", "access_log", "lifespan", "http", "limit_concurrency")
+        self.assertEqual({k: getattr(plain.config, k) for k in alike}, {k: getattr(https.config, k) for k in alike})
+        c = plain.config
+        self.assertEqual((c.host, c.port, c.proxy_headers, c.server_header, c.access_log, c.lifespan, c.http, c.limit_concurrency),
+                         ("0.0.0.0", 8444, False, False, False, "off", entry.HeadInTime, entry.MOST_CONNECTIONS + 1))
+        self.assertEqual((c.ws, c.ssl_certfile, c.ssl_keyfile), ("none", None, None), "no WebSocket; plain HTTP")
+        tls = entry.sharing_server(main.app, 8444, ("c.pem", "k.pem")).config
+        self.assertEqual((tls.ssl_certfile, tls.ssl_keyfile, tls.ws), ("c.pem", "k.pem", "none"))
+
+    def test_d_with_built_in_https_it_serves_https_and_hsts_when_on(self):
+        import socket, ssl, threading, time
+        from server import __main__ as entry, sharing
+        cert, key = make_certificate("sharing-d", names=("share.example.test",))
+        port = free_port()
+        self.in_force({"SHARING_PORT": port, "SHARING_ADDRESS": self.ADDRESS, "HTTPS_CERT": cert, "HTTPS_KEY": key,
+                       "SHARING_TLS": "builtin", "HTTPS_HSTS": "on"})
+        with self.assertLogs("sanguity.sharing", logging.INFO) as said:
+            server = entry.sharing_listener(main.app)
+        self.assertEqual(said.output, [f"INFO:sanguity.sharing:The sharing port is open on {port} (HTTPS): only share "
+                                       "links and calendar feeds answer there."])
+        self.assertEqual((server.config.ssl_certfile, server.config.ssl_keyfile), ss.https_files())
+        t = threading.Thread(target=server.run, daemon=True)
+        t.start()
+        self.addCleanup(t.join, 10)
+        self.addCleanup(setattr, server, "should_exit", True)
+        until = time.monotonic() + 20
+        while not server.started:
+            self.assertTrue(t.is_alive(), "the listener stopped")
+            self.assertLess(time.monotonic(), until)
+            time.sleep(0.05)
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+        def ask(path):
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as raw, \
+                    ctx.wrap_socket(raw, server_hostname="share.example.test") as s:
+                s.sendall(f"GET {path} HTTP/1.1\r\nHost: share.example.test\r\nConnection: close\r\n\r\n".encode())
+                got = b""
+                while (part := s.recv(65536)):
+                    got += part
+                return got
+        hsts = b"\r\nstrict-transport-security: " + ss.HSTS_HEADER.encode() + b"\r\n"
+        got = ask("/robots.txt")
+        self.assertTrue(got.startswith(b"HTTP/1.1 200 ") and got.endswith(b"\r\n\r\nUser-agent: *\nDisallow: /\n"), got[:300])
+        self.assertIn(hsts, got)
+        self.assertNotIn(b"\r\nserver:", got.lower())
+        got = ask("/api/healthz")
+        self.assertTrue(got.startswith(b"HTTP/1.1 404 ") and got.endswith(b"\r\n\r\nNot found.\n"), got[:300])
+        self.assertIn(hsts, got)
+        self.in_force({"SHARING_TLS": "off"})   # HTTPS_HSTS still on: plain HTTP never sends it
+        r = TestClient(sharing.sharing_app(main.app), base_url="http://share.example.test").get("/robots.txt")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("strict-transport-security", r.headers)
+
+    def test_e_healthy_needs_every_listener_started(self):
+        from server import __main__ as entry
+        up = mock.Mock(started=True, should_exit=False)   # weakened: a server's two flags alone
+        down = mock.Mock(started=False, should_exit=False)   # weakened: a server's two flags alone
+        self.assertTrue(entry.running(up))
+        self.assertTrue(entry.running(up, None, None), "neither HTTPS nor the sharing port opened")
+        self.assertTrue(entry.running(up, up, up))
+        self.assertFalse(entry.running(up, None, down), "the sharing port not listening yet")
+        self.assertFalse(entry.running(up, down, None))
+        self.assertFalse(entry.running(down, None, None))
+        self.assertFalse(entry.running(mock.Mock(started=True, should_exit=True), None, None), "stopping")   # weakened: as above
+
+    def test_f_its_thread_is_named_and_classified(self):
+        import threading
+        from server import __main__ as entry, diagnostic
+        ran = []
+        listener = mock.Mock(run=lambda: ran.append(threading.current_thread().name))   # weakened: stands in for a uvicorn server
+        up = mock.Mock(started=True, should_exit=False)   # weakened: a server's two flags alone
+        entry.serve_once_started(up, listener, poll=0.01, sharing=True).join(5)
+        entry.serve_once_started(up, listener, poll=0.01).join(5)
+        self.assertEqual(ran, ["sharing", "https"])
+        self.assertEqual(diagnostic.THREAD_NAMES["sharing"], "main")
+
+    def test_g_python_m_server_opens_it_once_start_up_is_done(self):
+        """As test_b7 for built-in HTTPS: the sharing port doesn't listen while the app's start-up is held at its
+        database step, then answers only what it serves, while the app's own port answers as before."""
+        import signal, socket, time
+        data = tempfile.mkdtemp(prefix="sanguity-sharing-start-")
+        self.addCleanup(shutil.rmtree, data, True)
+        for d in ("records", "keys", "build"):
+            os.makedirs(os.path.join(data, d))
+        port, sharing_port = free_port(), free_port()
+        env = {**os.environ, "SANGUITY_DATA": data, "SANGUITY_RECORDS": os.path.join(data, "records"),
+               "SANGUITY_BUILD": os.path.join(data, "build"), "SANGUITY_KEY_FILE": os.path.join(data, "keys", "data_key"),
+               "SANGUITY_LEGACY_WWW": os.path.join(data, "www"), "SANGUITY_WATCH_FILE": os.path.join(data, "watch", "daily.json"),
+               "SANGUITY_WATCH_KEYS": os.path.join(data, "watch-keys", "keys.json"), "HOST": "127.0.0.1", "PORT": str(port),
+               "SHARING_PORT": str(sharing_port), "SHARING_ADDRESS": self.ADDRESS}
+        flag = os.path.join(data, "start-up")
+        script = (   # the start-up's database step held until the test says go (as test_b7's)
+            "import os, runpy, sys, time\n"
+            "from server import db\n"
+            "init, flag = db.init, sys.argv[1]\n"
+            "def held():\n"
+            "    open(flag + '.reached', 'w').close()\n"
+            "    while not os.path.exists(flag + '.go'):\n"
+            "        time.sleep(0.05)\n"
+            "    init()\n"
+            "db.init = held\n"
+            "runpy.run_module('server', run_name='__main__', alter_sys=True)\n")
+        log_path = os.path.join(data, "log.txt")
+        with open(log_path, "w") as out:
+            proc = subprocess.Popen([sys.executable, "-c", script, flag], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
+
+        def stop():
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGTERM)
+                try:
+                    proc.wait(20)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+        self.addCleanup(stop)
+
+        def ask(at, path, extra=""):
+            with socket.create_connection(("127.0.0.1", at), timeout=5) as s:
+                s.sendall(f"GET {path} HTTP/1.1\r\nHost: share.example.test\r\n{extra}Connection: close\r\n\r\n".encode())
+                got = b""
+                while (part := s.recv(65536)):
+                    got += part
+                return got
+        until = time.monotonic() + 90
+        while not os.path.exists(flag + ".reached"):
+            self.assertIsNone(proc.poll(), "the server stopped before its start-up")
+            self.assertLess(time.monotonic(), until, "the start-up's database step never reached")
+            time.sleep(0.1)
+        for _ in range(15):   # held there: nothing on the sharing port
+            with contextlib.closing(socket.socket()) as s:
+                s.settimeout(1)
+                self.assertNotEqual(s.connect_ex(("127.0.0.1", sharing_port)), 0, "it listens while the start-up runs")
+            time.sleep(0.1)
+        open(flag + ".go", "w").close()
+        until = time.monotonic() + 90
+        while True:
+            self.assertIsNone(proc.poll(), "the server stopped")
+            try:
+                got = ask(sharing_port, "/robots.txt")
+                break
+            except OSError:
+                self.assertLess(time.monotonic(), until, "the sharing port never answered once the start-up was done")
+                time.sleep(0.2)
+        self.assertTrue(got.startswith(b"HTTP/1.1 200 ") and got.endswith(b"User-agent: *\nDisallow: /\n"), got[:300])
+        self.assertNotIn(b"\r\nserver:", got.lower())
+        self.assertTrue(ask(sharing_port, "/api/healthz").endswith(b"\r\n\r\nNot found.\n"))
+        self.assertTrue(ask(port, "/api/healthz").startswith(b"HTTP/1.1 204 "), "the app's own port as before")
+        upgrade = "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+        self.assertTrue(ask(sharing_port, "/api/share/view", upgrade).startswith(b"HTTP/1.1 404 "),
+                        "no WebSocket: answered as a request, and refused")
+        with open(log_path, encoding="utf-8") as f:
+            self.assertIn(f"The sharing port is open on {sharing_port} (HTTP): only share links and calendar feeds answer "
+                          "there.", f.read())
+
+
+class SharingPort(unittest.TestCase):
+    """(#1339, sharing-port 2) The sharing port's four settings, on Settings → Install → General → Sharing port."""
+    c = None
+    ADDRESS = "https://share.example.test"
+    FOUR = ["SHARING_PORT", "SHARING_ADDRESS", "SHARING_TLS", "SHARING_TRUSTED_PROXIES"]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = signed_in()
+
+    def setUp(self):
+        for p in (ss.path(), ss.receiver_path()):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(p)
+        ss.forget()
+        restart()
+
+    def put(self, values, confirm=CHANGE_IT):
+        return self.c.put("/api/settings/install/restart/values", json={"values": values, "confirm": confirm}, headers=H)
+
+    def refused(self, values, words):
+        r = self.put(values)
+        self.assertEqual(r.status_code, 400, (values, r.text))
+        self.assertIn(words, r.json()["detail"])
+
+    def state_sharing(self):
+        return self.c.get("/api/settings/install/restart").json()["sharing"]
+
+    def test_a_the_four_in_their_card(self):
+        names = list(ss.DEFS)
+        self.assertEqual(names[names.index("SHARING_PORT"):names.index("SHARING_PORT") + 4], self.FOUR, "in the page's order")
+        rows = {r["name"]: r for r in self.c.get("/api/settings/install/restart").json()["settings"]}
+        got = {n: (rows[n]["label"], rows[n]["kind"], rows[n]["default"], rows[n]["group"], rows[n]["section"]) for n in self.FOUR}
+        self.assertEqual(got, {"SHARING_PORT": ("Sharing port", "number", "", "Sharing port", "gen-sharing"),
+                               "SHARING_ADDRESS": ("Sharing address", "text", "", "Sharing port", "gen-sharing"),
+                               "SHARING_TLS": ("Sharing port's HTTPS", "choice", "off", "Sharing port", "gen-sharing"),
+                               "SHARING_TRUSTED_PROXIES": ("Sharing port's trusted proxies", "text", "", "Sharing port", "gen-sharing")})
+        self.assertEqual((rows["SHARING_PORT"]["min"], rows["SHARING_PORT"]["max"]), (1024, 65535))
+        self.assertEqual(rows["SHARING_TLS"]["choices"], {"off": "Off", "builtin": "Built-in certificate"})
+        self.assertTrue(rows["SHARING_PORT"]["help"].startswith("Only share links and calendar feeds you mark for the internet "
+                        "answer on this port; the sign-in page, Settings and the rest of the app don't."))
+        self.assertIn("Use 8444 in a container: it's the port every template can publish.", rows["SHARING_PORT"]["help"])
+        self.assertEqual(ss.where("SHARING_PORT"), "Settings → Install → General → Sharing port")
+        self.assertEqual(ss.RISKY["Sharing port"], "SHARING_PORT")
+        self.assertIsNone(self.state_sharing())
+
+    def test_b_the_port_whole_and_in_bounds_or_off(self):
+        for v in (1023, 65536, 0, -1, 8444.5, "84 44", "port", True):
+            self.refused({"SHARING_PORT": v, "SHARING_ADDRESS": self.ADDRESS}, "or empty for off")
+        self.assertEqual(ss.DEFS["SHARING_PORT"].check(""), "")
+        self.assertEqual(ss.DEFS["SHARING_PORT"].check(" 8444 "), 8444)
+        self.assertEqual(self.put({"SHARING_PORT": "8444", "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertEqual(ss.next_values()["SHARING_PORT"], 8444)
+        self.assertEqual(self.put({"SHARING_PORT": None, "SHARING_ADDRESS": None}).status_code, 200)
+        self.assertNotIn("SHARING_PORT", ss.next_values(), "empty: off, its default")
+
+    def test_b2_not_the_apps_port_nor_https(self):
+        a = self.ADDRESS
+        self.refused({"SHARING_PORT": 8000, "SHARING_ADDRESS": a}, "The sharing port can't be 8000: the app itself listens there")
+        with mock.patch.dict(os.environ, {"PORT": "8090"}):
+            self.refused({"SHARING_PORT": 8090, "SHARING_ADDRESS": a}, "can't be 8090: the app itself listens there")
+        self.refused({"SHARING_PORT": 8443, "SHARING_ADDRESS": a}, "built-in HTTPS's port can't both be 8443")   # (HTTPS_PORT's default)
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": a}).status_code, 200)
+        self.refused({"HTTPS_PORT": 8444}, "can't both be 8444")   # (touched from the other side)
+        self.assertEqual(self.put({"HTTPS_PORT": 9443}).status_code, 200)
+
+    def test_c2_the_port_needs_its_address_on_the_page_and_the_command_line(self):
+        self.refused({"SHARING_PORT": 8444}, "The sharing port needs a sharing address")
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.refused({"SHARING_ADDRESS": None}, "needs a sharing address")   # (the port is still set)
+        self.assertEqual(self.put({"SHARING_PORT": None, "SHARING_ADDRESS": None}).status_code, 200)
+        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["config", "set", "SHARING_PORT", "8444"])
+        self.assertIn("Not saved: The sharing port needs a sharing address", str(stop.exception.code))
+        with contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["config", "set", "SHARING_ADDRESS", self.ADDRESS])
+            manage.run(["config", "set", "SHARING_PORT", "8444"])
+        self.assertEqual({k: ss.next_values().get(k) for k in ("SHARING_PORT", "SHARING_ADDRESS")},
+                         {"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS})
+
+    def test_d_built_in_certificate(self):
+        self.refused({"SHARING_TLS": "builtin"}, "The sharing port's Built-in certificate is built-in HTTPS's own")
+        cert, key = make_certificate("share", names=("share.example.test",))
+        self.assertEqual(self.put({"HTTPS_CERT": cert, "HTTPS_KEY": key}).status_code, 200)
+        self.assertEqual(self.put({"SHARING_TLS": "builtin"}).status_code, 200)
+        self.assertIsNone(self.state_sharing(), "port off: nothing to say")
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertIsNone(self.state_sharing(), "the certificate names the address's host")
+        self.refused({"HTTPS_CERT": None, "HTTPS_KEY": None}, "Built-in certificate is built-in HTTPS's own")
+        other = make_certificate("other", names=("health.example.test",))
+        self.assertEqual(self.put({"HTTPS_CERT": other[0], "HTTPS_KEY": other[1]}).status_code, 200)
+        self.assertEqual(self.state_sharing(), {"warn": "The built-in certificate is for health.example.test, not share.example.test: "
+                                                         "browsers will warn on the sharing address until it names share.example.test."})
+        wild = make_certificate("wild", names=("*.example.test",))
+        self.assertEqual(self.put({"HTTPS_CERT": wild[0], "HTTPS_KEY": wild[1]}).status_code, 200)
+        self.assertIsNone(self.state_sharing(), "a wildcard covers one label")
+        self.assertFalse(ss.names_cover(["*.example.test"], "a.share.example.test"))
+        self.assertFalse(ss.names_cover(["*.example.test"], "example.test"))
+        self.assertTrue(ss.names_cover(["192.168.1.20"], "192.168.1.20"))
+        self.assertTrue(ss.names_cover(["Share.Example.Test."], "share.example.test"))
+
+    def test_f_asked_first_and_off_not_asked(self):
+        r = self.put({"SHARING_PORT": 8444}, confirm=None)
+        self.assertEqual(r.status_code, 400, "a combination it won't take is refused before the question")
+        r = self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}, confirm=None)
+        self.assertEqual(r.status_code, 409, r.text)
+        said = r.json()["detail"]["confirm"]["message"]
+        self.assertIn("After the restart the sharing port answers anyone who can reach it, for share links and calendar feeds "
+                      "marked for the internet and nothing else.", said)
+        self.assertIn("python -m server.manage config reset SHARING_PORT", said)
+        self.assertEqual(ss.next_values(), {})
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertEqual(self.put({"SHARING_PORT": None, "SHARING_ADDRESS": None}, confirm=None).status_code, 200, "turning it off isn't asked")
+
+    def test_g_from_the_environment_never_refused_never_widened(self):
+        said = []
+        with mock.patch.dict(os.environ, {"SHARING_PORT": "80", "SHARING_ADDRESS": "https://Share.Example.Test",
+                                          "SHARING_TRUSTED_PROXIES": "*"}):
+            os.unlink(ss.path())
+            ss.forget()
+            ss.start(say=said.append)
+        self.assertEqual(ss.lookup("SHARING_PORT"), ("default", ""), "never 1024: a port isn't a limit")
+        self.assertEqual(ss.lookup("SHARING_ADDRESS"), ("file", "https://share.example.test"))
+        self.assertEqual(ss.lookup("SHARING_TRUSTED_PROXIES"), ("default", ""))
+        t = ss.taken()
+        self.assertEqual(t["names"], ["SHARING_ADDRESS"])
+        self.assertEqual(t["adjusted"]["SHARING_PORT"], "not taken: '80' isn't a value it takes, so it's empty (its default)")
+        with mock.patch.dict(os.environ, {"SHARING_PORT": "8444"}):   # alone: taken, and the card says what's missing
+            os.unlink(ss.path())
+            ss.forget()
+            ss.start(say=QUIET)
+        self.assertEqual(ss.lookup("SHARING_PORT"), ("file", 8444))
+        self.assertEqual(self.state_sharing(), {"warn": "The sharing port is set without a sharing address: give the address "
+                                                         "people will open links at, or empty the port."})
+
+    def test_c_the_address(self):
+        took = {"https://share.example.test": "https://share.example.test", " HTTPS://Share.Example.Test/ ": "https://share.example.test",
+                "https://share.example.test:8443": "https://share.example.test:8443", "http://share.lan": "http://share.lan",
+                "http://192.168.1.20:8444": "http://192.168.1.20:8444", "http://[fd00::5]:8444": "http://[fd00::5]:8444",
+                "http://nas": "http://nas", "": "", None: ""}
+        for v, want in took.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        for v in ("http://share.example.test", "https://share.example.test/sanguity", "https://ann:pw@share.example.test",
+                  "https://share.example.test?x=1", "https://share.example.test?", "https://share.example.test#x", "ftp://share.example.test",
+                  "share.example.test", "https://", "https://share.example.test:99999", "https://share example.test", "x" * 301, 42):
+            with self.assertRaises(ss.Refused, msg=repr(v)):
+                ss.sharing_address(v)
+        self.refused({"SHARING_ADDRESS": "http://share.example.test"}, "unencrypted over the internet")
+        self.refused({"SHARING_ADDRESS": "https://ann:pw@share.example.test"}, "without a username or password")
+
+    def test_c3_an_address_that_isnt_one_is_refused_never_a_500(self):
+        """(sharing-port 2's actors review) The host is a name or an address a browser reads the same way, never with a
+        backslash, a NUL, a percent sign, an empty label or a zone; one urllib can't split (an unclosed [) is refused in
+        words on the page and the command line, not a 500 or a traceback; it's given back as the origin it is."""
+        for v, want in {"https://share.example.test:08443": "https://share.example.test:8443",
+                        "https://Share.Example.Test:": "https://share.example.test", "http://[FD00:0::5]:8444": "http://[fd00::5]:8444",
+                        "https://203.0.113.9": "https://203.0.113.9", "http://share_app:8444": "http://share_app:8444"}.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        for v in ("https://[::1", "https://[zz]", "https://share.example.test\\x", "https://share.example.test\x00",
+                  "https://%41.example", "https://a..b", "https://share.example.test.", "https://shäre.example",
+                  "http://[fe80::1%25eth0]:8444", "https://share.example.test:0", "https://-"):
+            with self.assertRaises(ss.Refused, msg=repr(v)):
+                ss.sharing_address(v)
+        for v in ("https://[::1", "https://share.example.test\\x"):
+            self.refused({"SHARING_ADDRESS": v}, "The sharing address is an address like https://share.example.org")
+        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["config", "set", "SHARING_ADDRESS", "https://[::1"])
+        self.assertIn("Not saved: The sharing address is an address like", str(stop.exception.code))
+        self.assertEqual(ss.next_values(), {})
+
+    def test_c4_a_host_a_browser_reads_as_another_is_refused(self):
+        """(sharing-port 2's review, M1) A name whose last label is a number (all digits, or 0x and hex) is an address
+        to a browser, read as IPv4 in its own way (http://134744072 opens 8.8.8.8, https://1.2.3 opens 1.2.0.3, octal
+        0177 is 127): refused unless it is an address as written; one in [] is an IPv6 address, kept in its brackets,
+        or refused (https://[v1.x] isn't the name v1.x)."""
+        for v in ("http://134744072", "https://1.2.3", "https://share.123", "http://0x7f000001", "http://0177.0.0.1",
+                  "http://010.0.0.1", "https://a.0x", "https://share.0x1F", "https://[v1.x]", "https://[v1.x]:8443"):
+            with self.assertRaises(ss.Refused, msg=repr(v)):
+                ss.sharing_address(v)
+        for v, want in {"https://203.0.113.9": "https://203.0.113.9", "http://192.168.1.20:8444": "http://192.168.1.20:8444",
+                        "http://[fd00::5]": "http://[fd00::5]", "https://[2001:DB8::1]:8443": "https://[2001:db8::1]:8443",
+                        "https://123share.example.test": "https://123share.example.test", "https://share.test1": "https://share.test1",
+                        "https://0x.example.test": "https://0x.example.test", "http://nas": "http://nas"}.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        self.refused({"SHARING_ADDRESS": "http://134744072"}, "The sharing address is an address like https://share.example.org")
+
+    def test_c5_the_schemes_own_port_isnt_kept(self):
+        """(sharing-port 2's review, M2) https's 443 and http's 80 are left out, as a browser's origin and Host header
+        leave them out; any other port is kept, the other scheme's default among them."""
+        for v, want in {"https://share.example.test:443": "https://share.example.test", "http://share.lan:80": "http://share.lan",
+                        "https://share.example.test:0443": "https://share.example.test", "http://[fd00::5]:80": "http://[fd00::5]",
+                        "https://share.example.test:80": "https://share.example.test:80", "http://share.lan:443": "http://share.lan:443",
+                        "https://share.example.test:8443": "https://share.example.test:8443"}.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": "HTTPS://Share.Example.Test:443/"}).status_code, 200)
+        self.assertEqual(ss.next_values()["SHARING_ADDRESS"], "https://share.example.test")
+
+    def test_e_trusted_proxies_never_every_address(self):
+        for v in ("*", "0.0.0.0/0", "::/0", "0.0.0.0/1, 128.0.0.0/1", "10.0.0.1, *"):
+            self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies can't be every address")
+        self.refused({"SHARING_TRUSTED_PROXIES": "10.0.0.5/8"}, "10.0.0.0/8")   # (proxies()' own: never widened)
+        self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": "172.18.0.0/16, 10.0.0.2"}).status_code, 200)
+        self.assertEqual(ss.next_values()["SHARING_TRUSTED_PROXIES"], "172.18.0.0/16, 10.0.0.2")
+        self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": ""}).status_code, 200, "none")
+        with self.assertRaisesRegex(ss.Refused, "The receiver's trusted proxies can't be every address"):
+            ss.receiver_proxies("*")   # (the receiver's words, as before the refactor)
+
+    def test_e2_trusted_proxies_never_a_network_wider_than_a_proxys(self):
+        """(request body limits) The sharing port's and the receiver's trusted proxies, in front of ports anyone can
+        reach, take no network wider than an IPv4 /8 or an IPv6 /29 (the widest of Cloudflare's published ranges), nor
+        networks that together are one, but a private IPv6 network (inside fc00::/7) at any width, as IPv4's 10.0.0.0/8;
+        an IPv4-mapped or NAT64 IPv6 network counts as its IPv4 one, and one holding them all as every IPv4 address. The
+        app's own trusted proxies, behind nginx, keep their rule. A value saved before that they don't take now doesn't
+        stop a start: it keeps the entries that pass, one by one in its order (none when none does), never more than
+        it held; the log says at each start what's left out and where to set it again, and the receiver's copy is
+        written with what's kept."""
+        for v, words in (("0.0.0.0/7", "can't include 0.0.0.0/7"), ("10.0.0.1, 128.0.0.0/2", "can't include 128.0.0.0/2"),
+                         ("2000::/16", "can't include 2000::/16"), ("2a00::/28", "can't include 2a00::/28"),
+                         ("::ffff:0.0.0.0/103", "can't include ::ffff:0.0.0.0/103"), ("::/80", "can't include ::/80"),
+                         ("1.0.0.0/8, 0.0.0.0/8", "can't include networks that together make 0.0.0.0/7"),
+                         ("64:ff9b::/96", "can't include 64:ff9b::/96"), ("64:ff9b::/97", "can't include 64:ff9b::/97"),
+                         ("64:ff9b::/64", "can't include 64:ff9b::/64"), ("fc00::/7, fe00::/7", "can't include fe00::/7"),
+                         ("::ffff:0.0.0.0/104, 64:ff9b::100:0/104", "can't include networks that together make 0.0.0.0/7"),
+                         ("fd00::/8, 2a06:98c0::/29, 2a06:98c8::/29", "can't include networks that together make 2a06:98c0::/28")):
+            self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies " + words)
+            self.refused({"RECEIVER_TRUSTED_PROXIES": v}, "The receiver's trusted proxies " + words)
+            self.refused({"SHARING_TRUSTED_PROXIES": v}, "no wider than /8 for IPv4 or /29 for IPv6")
+        for v in ("10.0.0.0/8", "172.16.0.0/12, 192.168.0.0/16", "2a06:98c0::/29", "fd12:3456:789a::/48",
+                  "::ffff:10.0.0.0/104", "104.16.0.0/13, 2400:cb00::/32, 10.0.0.2", "64:ff9b::a00:0/104", "fd00::/8",
+                  "fc00::/7", "fc00::/8, fd00::/8", "10.0.0.5, 172.16.0.0/12, fd00::/8"):
+            self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": v, "RECEIVER_TRUSTED_PROXIES": v}).status_code, 200, v)
+            self.assertEqual((ss.next_values()["SHARING_TRUSTED_PROXIES"], ss.next_values()["RECEIVER_TRUSTED_PROXIES"]), (v, v))
+        self.assertEqual(ss.proxies("0.0.0.0/7, 10.0.0.1"), "0.0.0.0/7, 10.0.0.1", "the app's own keep their rule")
+        with open(ss.path()) as f:   # saved before this rule, as the good values
+            doc = json.load(f)
+        doc.pop("pending", None)
+        saved = "10.0.0.2, 128.0.0.0/2, fd00::/8"
+        doc["good"] = {"SHL_TIMEOUT": 30, "SHARING_TRUSTED_PROXIES": "0.0.0.0/1", "RECEIVER_TRUSTED_PROXIES": saved}
+        ss.write_doc(doc)
+        ss.write_receiver({"RECEIVER_TRUSTED_PROXIES": saved}, say=QUIET)   # its copy, as written then
+        for _ in range(2):   # said at each start, until it's set again
+            said = []
+            ss.forget()
+            self.assertEqual(ss.start(say=said.append), {"SHL_TIMEOUT": 30, "RECEIVER_TRUSTED_PROXIES": "10.0.0.2, fd00::/8"},
+                             "it starts, with what passes of each")
+            self.assertEqual((ss.lookup("SHARING_TRUSTED_PROXIES"), ss.lookup("RECEIVER_TRUSTED_PROXIES")),
+                             (("default", ""), ("file", "10.0.0.2, fd00::/8")))
+            for name, first, words in (
+                    ("SHARING_TRUSTED_PROXIES", "isn't taken any more, so it's empty (its default) until",
+                     "can't include 0.0.0.0/1"),
+                    ("RECEIVER_TRUSTED_PROXIES", "isn't all taken any more: 128.0.0.0/2 is left out, so it's "
+                                                 "10.0.0.2, fd00::/8 until", "can't include 128.0.0.0/2")):
+                self.assertTrue(any(s.startswith(f"[settings] {name}'s saved value {first} it's set again on {ss.where(name)}.")
+                                    and words in s for s in said), said)
+            with open(ss.receiver_path()) as f:
+                self.assertEqual(json.load(f), {"RECEIVER_TRUSTED_PROXIES": "10.0.0.2, fd00::/8"},
+                                 "the receiver's copy written again with what's kept")
+        for v, kept in (("1.0.0.0/8, 0.0.0.0/8, 10.0.0.2", "1.0.0.0/8, 10.0.0.2"), ("*, 10.0.0.2", "10.0.0.2"),
+                        ("10.0.0.2, 0.0.0.0/1, 128.0.0.0/1", "10.0.0.2"), ("0.0.0.0/1, 64:ff9b::/96", None),
+                        (["10.0.0.2", "0.0.0.0/7"], "10.0.0.2"), (7, None)):
+            for name in ("SHARING_TRUSTED_PROXIES", "RECEIVER_TRUSTED_PROXIES"):
+                self.assertEqual(ss.clean({name: v}), {name: kept} if kept else {}, (name, v))
+        self.assertEqual(ss.clean({"FORWARDED_ALLOW_IPS": "10.0.0.5/8, 10.0.0.2"}), {}, "every other setting as before: "
+                         "a value its check refuses is left at its default")
+
+    def test_h_the_local_network_is_notifys_rule_and_never_needs_security(self):
+        from server import settings
+        self.assertIs(settings.local_host, ss.local_host)
+        for h in ("share.lan", "nas", "localhost", "a.localhost", "share.home.arpa", "192.168.1.20", "fd00::5", "[fd00::5]",
+                  "100.64.0.1", "share.example.test", "8.8.8.8", ""):
+            self.assertEqual(ss.local_host(h), settings.local_host(h), h)
+        code = (f"import sys; sys.path.insert(0, {ROOT!r}); from server import server_settings as s; "
+                "s.sharing_address('http://share.lan'); s.local_host('nas'); print('server.security' in sys.modules)")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=os.environ, timeout=60)
+        self.assertEqual(out.stdout.strip(), "False", out.stderr)
+
+    def test_i_the_page_is_told_the_address_in_force(self):   # (sharing-port 5) General's Check now
+        state = lambda: self.c.get("/api/settings/install/restart").json()   # noqa: E731
+        self.addCleanup(lambda: (ss.reset(self.FOUR), restart()))
+        self.assertIsNone(state()["sharing_open"])
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertIsNone(state()["sharing_open"], "saved for the next start: nothing answers there yet")
+        restart()
+        ss.promote(say=QUIET)
+        self.assertEqual(state()["sharing_open"], {"address": self.ADDRESS})
+        self.assertIsNone(state()["sharing"], "the next start's note keeps its own key and shape")
+
+
 class UrlBaseHttpsLogProxy(unittest.TestCase):
     """(#1159) The URL base, built-in HTTPS's certificate, the log level, and the outbound proxy's password."""
     c = None
 
     @classmethod
     def setUpClass(cls):
-        cls.c = RestartSettings.c
+        cls.c = signed_in()
 
     def setUp(self):
         for p in (ss.path(), ss.receiver_path()):
@@ -1235,6 +1818,398 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             self.assertEqual(https.config.limit_concurrency, entry.MOST_CONNECTIONS + 1,
                              "uvicorn's own 503 only past the cap, for requests still running after their connections closed")
         self.assertEqual(entry.BODY_SECONDS, 60, "nginx's client_body_timeout")
+
+    def test_b9b_built_in_https_gives_a_whole_body_its_time_and_closes_once_its_past(self):
+        """(request body limits) Built-in HTTPS gives a request body a time in all, however its parts arrive: a minute
+        (a second here) and a second for each BODY_RATE bytes its Content-Length says, at most its route's cap
+        (https_guard.rule), the cap's without a length. Past it the connection is closed without an answer; a body
+        within it is answered. Once a request is answered, the rest of its body is waited for LINGER_SECONDS at most
+        (nginx's lingering_time; a second here), and https_guard's 413 says Connection: close and closes it at once, as
+        nginx's does. The wait between two parts (BODY_SECONDS) is left at its minute here, so only these close it."""
+        import socket, ssl, threading, time
+        from server import __main__ as entry, https_guard
+
+        async def app(scope, receive, send):
+            if scope["type"] != "http":
+                return
+            got, status = b"", 200
+            if "/uploads/" in scope["path"]:   # answered before its body is read, as a refusal is
+                status = 401
+            else:
+                while True:
+                    message = await receive()
+                    got += message.get("body", b"")
+                    if not message.get("more_body"):
+                        break
+            body = b"%d" % len(got)
+            await send({"type": "http.response.start", "status": status, "headers": [(b"content-length", b"%d" % len(body))]})
+            await send({"type": "http.response.body", "body": body})
+        cert, key = make_certificate("whole")
+        port = free_port()
+        with (mock.patch.object(entry, "BODY_LEAST_SECONDS", 1, create=True),   # weakened: 1 s instead of 60 so the test reaches it quickly; server code unmocked
+              mock.patch.object(entry, "BODY_RATE", 1000, create=True),   # weakened: 1,000 bytes a second, so a small body's time is seconds
+              mock.patch.object(entry, "LINGER_SECONDS", 1, create=True)):   # weakened: 1 s instead of 30
+            https = entry.https_server(https_guard.Limits(app), (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+            t = threading.Thread(target=https.run, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+                self.addCleanup(s.close)
+                return s
+
+            def response(s):   # one answer: its head and its body, as long as its Content-Length says
+                got = b""
+                while b"\r\n\r\n" not in got:
+                    chunk = s.recv(4096)
+                    self.assertTrue(chunk, got)
+                    got += chunk
+                head, _, body = got.partition(b"\r\n\r\n")
+                n = int(re.search(rb"(?i)\r\ncontent-length: *(\d+)", head).group(1))
+                while len(body) < n:
+                    chunk = s.recv(4096)
+                    self.assertTrue(chunk, got)
+                    body += chunk
+                return head, body
+
+            def until_closed(s, part, every, times, began=None):
+                """part sent every `every` seconds, at most `times` times, while the connection is open: the seconds
+                from began (else now) until the server closed it, or None if it never did. Nothing may come back but
+                its close."""
+                began = time.monotonic() if began is None else began
+                for _ in range(times):
+                    s.settimeout(every)   # (not select: TLS's own records, a session ticket, wake it with nothing to read)
+                    try:
+                        left = s.recv(1024)
+                    except TimeoutError:   # still open: the next part
+                        left = None
+                    except (ConnectionError, ssl.SSLError):
+                        left = b""
+                    finally:
+                        s.settimeout(10)
+                    if left is not None:
+                        self.assertEqual(left, b"", "nothing but its close")
+                        return time.monotonic() - began
+                    try:
+                        s.sendall(part)
+                    except (ConnectionError, ssl.SSLError):
+                        return time.monotonic() - began
+                return None
+
+            def post(path, length):
+                return b"POST %s HTTP/1.1\r\nHost: health.example.test\r\nContent-Length: %d\r\n\r\n" % (path, length)
+            s = connect()
+            s.sendall(post(b"/api/x", 1000) + b"x" * 100)   # its time: 1 s and 1,000 bytes at 1,000 a second
+            took = until_closed(s, b"x" * 50, 0.25, 24)   # each part in time, all of it in 4.5 s
+            self.assertTrue(took is not None and 1.6 <= took < 3.5, f"closed once its whole time was past ({took})")
+            s = connect()
+            s.sendall(post(b"/api/x", 1000))
+            for _ in range(10):
+                time.sleep(0.1)
+                s.sendall(b"x" * 100)
+            self.assertEqual(response(s)[1], b"1000", "a body within its time is answered")
+            s = connect()
+            s.sendall(post(b"/api/x", 3000))   # a longer body, a longer time: 4 s
+            for _ in range(10):
+                time.sleep(0.25)
+                s.sendall(b"x" * 300)
+            self.assertEqual(response(s)[1], b"3000", "a body its length gives more time is answered")
+            s = connect()   # without a length: its route's cap's time, 1 s and 1 KB at 1,000 bytes a second
+            s.sendall(b"POST /api/share/view HTTP/1.1\r\nHost: health.example.test\r\nTransfer-Encoding: chunked\r\n\r\n")
+            took = until_closed(s, b"1\r\nx\r\n", 0.25, 16)
+            self.assertTrue(took is not None and 1.6 <= took < 3.5, f"a body without its length: its cap's time ({took})")
+            s = connect()   # answered before its body: the rest is waited for a second at most, not the hours its length gives
+            began = time.monotonic()   # (its answer comes at once: the second is timed from the request)
+            s.sendall(b"PUT /api/profiles/1/uploads/2/files HTTP/1.1\r\nHost: health.example.test\r\n"
+                      b"Content-Length: 10000000\r\n\r\n" + b"x" * 100)
+            self.assertTrue(response(s)[0].startswith(b"HTTP/1.1 401"))
+            took = until_closed(s, b"x" * 100, 0.2, 20, began)
+            self.assertTrue(took is not None and 0.7 <= took < 2.5, f"closed a second after its answer ({took})")
+            s = connect()
+            s.sendall(post(b"/api/share/view", 5000) + b"x" * 100)   # past the route's 1 KB, said by its length
+            head, _ = response(s)
+            self.assertTrue(head.startswith(b"HTTP/1.1 413") and b"\r\nconnection: close" in head.lower(), head)
+            took = until_closed(s, b"x" * 100, 0.2, 10)
+            self.assertTrue(took is not None and took < 0.6, f"closed with its 413, the rest not waited for ({took})")
+        self.assertEqual((entry.BODY_LEAST_SECONDS, entry.BODY_RATE, entry.LINGER_SECONDS), (60, 16 * 1024, 30),
+                         "a minute, 16 KB a second (the receiver's own floor), and nginx's lingering_time")
+        largest = https_guard.rule("/api/profiles/3/uploads/4/files")[1]
+        self.assertGreater(entry.BODY_LEAST_SECONDS + largest / entry.BODY_RATE, largest * 8 / 256_000,
+                           "the largest body, a 4 GB upload, sent at 256 kbit/s, arrives in its time")
+
+    def test_b9c_a_body_cut_short_reaches_no_route_and_is_no_error(self):
+        """(request body limits) Built-in HTTPS reads a body of 64 KB or less whole before the route runs, as nginx does:
+        one cut short gets a plain 400 (sent to nobody when its client is gone) and the route never runs, so it's no
+        "Exception in ASGI application", no ERROR in the log, and nothing in the diagnostic report's recent errors. A
+        whole one reaches the route as it was sent. A larger body (a photo's, an upload's) reaches its route as it
+        arrives, as before, and one cut short there is no error either."""
+        import asyncio, socket, ssl, threading, time
+        import starlette.requests
+        from starlette.responses import PlainTextResponse
+        from server import __main__ as entry, diagnostic, https_guard
+        cert, key = make_certificate("cut")
+        port = free_port()
+        https = entry.https_server(https_guard.https_app(main.app), (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+        t = threading.Thread(target=https.run, daemon=True)
+        t.start()
+        self.addCleanup(t.join, 10)
+        self.addCleanup(setattr, https, "should_exit", True)
+        until = time.monotonic() + 20
+        while not https.started:
+            self.assertTrue(t.is_alive(), "the listener stopped")
+            self.assertLess(time.monotonic(), until)
+            time.sleep(0.05)
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        logged, before = [], list(diagnostic.ERRORS)
+        seen = logging.Handler(logging.ERROR)
+        seen.emit = logged.append
+        for name in ("uvicorn.error", "sanguity"):
+            logging.getLogger(name).addHandler(seen)
+            self.addCleanup(logging.getLogger(name).removeHandler, seen)
+        for _ in range(3):   # the share link's view: its body cut short, its client gone
+            s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+            s.sendall(b"POST /api/share/view HTTP/1.1\r\nHost: health.example.test\r\nX-Sanguity: 1\r\n"
+                      b"Content-Type: application/json\r\nContent-Length: 100\r\n\r\n" + b'{"token":"')
+            time.sleep(0.2)
+            s.close()
+        until = time.monotonic() + 10
+        while https.server_state.connections or https.server_state.tasks:   # each one's end handled, its request's too
+            self.assertLess(time.monotonic(), until)
+            time.sleep(0.05)
+        self.assertEqual([r.getMessage() for r in logged], [], "no Exception in ASGI application, no ERROR")
+        self.assertEqual(list(diagnostic.ERRORS), before, "nothing in the diagnostic report's recent errors")
+
+        def scope(method, path, length):
+            return {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "https",
+                    "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
+                    "client": ("203.0.113.5", 50000), "server": ("health.example.test", 443),
+                    "headers": [(b"host", b"health.example.test"), (b"x-sanguity", b"1"),
+                                (b"content-type", b"application/json"), (b"content-length", b"%d" % length)]}
+
+        def receiving(*parts):   # each (body, more to come), then the client gone
+            left = [{"type": "http.request", "body": b, "more_body": more} for b, more in parts]
+
+            async def receive():
+                return left.pop(0) if left else {"type": "http.disconnect"}
+            return receive
+
+        def ask(app, sc, receive):
+            said, raised = [], []
+
+            async def send(msg):
+                said.append(msg)
+            try:
+                asyncio.run(app(sc, receive, send))
+            except Exception as e:   # weakened: records what uvicorn would log as "Exception in ASGI application"; the test asserts none was raised
+                raised.append(type(e).__name__)
+            return said, raised
+        said, raised = ask(https_guard.https_app(main.app), scope("POST", "/api/share/view", 100), receiving((b'{"token":"', True)))
+        self.assertEqual(raised, [], "nothing raised for uvicorn to log")
+        self.assertEqual((said[0]["status"], said[1]["body"]), (400, b"The request's body didn't all arrive."), "a plain 400")
+        self.assertIn((b"connection", b"close"), said[0]["headers"])
+        self.assertEqual(list(diagnostic.ERRORS), before)
+        ran = []
+
+        async def route(scope, receive, send):   # reads its body as the app's routes do
+            ran.append([c async for c in starlette.requests.Request(scope, receive).stream() if c])
+            await PlainTextResponse("read")(scope, receive, send)
+        app = https_guard.https_app(route)
+        self.assertEqual(ask(app, scope("POST", "/api/share/view", 100), receiving((b'{"token":"', True)))[1], [])
+        self.assertEqual(ran, [], "the route never ran")
+        whole = b'{"token":"' + b"z" * 43 + b'"}'
+        said, raised = ask(app, scope("POST", "/api/share/view", len(whole)), receiving((whole[:9], True), (whole[9:], False)))
+        self.assertEqual((said[0]["status"], raised, ran), (200, [], [[whole]]), "a whole body reaches it as it was sent")
+        ran.clear()
+        photo = scope("PUT", "/api/profiles/1/journal/photos", 200_000)   # past 64 KB: its route reads it as it arrives
+        said, raised = ask(app, photo, receiving((b"a" * 100_000, True), (b"b" * 100_000, False)))
+        self.assertEqual((said[0]["status"], raised, ran), (200, [], [[b"a" * 100_000, b"b" * 100_000]]))
+        ran.clear()
+        said, raised = ask(app, photo, receiving((b"a" * 100_000, True)))
+        self.assertEqual((said, raised, ran), ([], [], []), "cut short there: nothing to answer, nothing raised")
+        self.assertEqual(https_guard.WHOLE, 64 * 1024, "nginx's client_body_buffer_size on /api/: a body kept in memory")
+
+    def test_b9d_built_in_https_gives_sending_an_answer_a_time_of_its_own(self):
+        """(request body limits) Built-in HTTPS gives sending an answer a time of its own, as nginx's send_timeout: a
+        connection whose answer waits SEND_SECONDS (a minute; a second here) with its client taking none of it is
+        closed, with nothing logged as an error; one whose client keeps taking some is sent it whole, however long
+        the whole takes, and however long one part of it (a megabyte, as an export's) takes."""
+        import socket, ssl, threading, time
+        from server import __main__ as entry
+        big, steady, part = 64 * 1024 * 1024, 4 * 1024 * 1024, b"x" * (1024 * 1024)
+
+        async def app(scope, receive, send):   # a large answer, as a big file or an export is
+            if scope["type"] != "http":
+                return
+            size = big if scope["path"] == "/big" else steady
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"%d" % size)]})
+            for at in range(0, size, len(part)):
+                await send({"type": "http.response.body", "body": part, "more_body": at + len(part) < size})
+        cert, key = make_certificate("send")
+        listening = socket.socket()   # (each connection's own send buffer as a slow client's: small, so what it takes shows
+        self.addCleanup(listening.close)   # within the second here, not only once a third of loopback's megabytes is free)
+        listening.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 64 * 1024)
+        listening.bind(("127.0.0.1", 0))
+        listening.listen(16)
+        port = listening.getsockname()[1]
+        logged = []
+        seen = logging.Handler(logging.ERROR)
+        seen.emit = logged.append
+        with mock.patch.object(entry, "SEND_SECONDS", 1, create=True):   # weakened: 1 s instead of 60 so the test reaches it quickly; server code unmocked
+            https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+            logging.getLogger("uvicorn.error").addHandler(seen)
+            self.addCleanup(logging.getLogger("uvicorn.error").removeHandler, seen)
+            t = threading.Thread(target=https.run, kwargs={"sockets": [listening]}, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                raw = socket.socket()
+                raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 16 * 1024)   # takes little before it's full
+                raw.settimeout(10)
+                raw.connect(("127.0.0.1", port))
+                s = ctx.wrap_socket(raw)
+                self.addCleanup(s.close)
+                return s
+
+            def read_all(s, every=0.0):   # (bytes until the server closed it, whether it did)
+                got = 0
+                try:
+                    while (chunk := s.recv(256 * 1024)):
+                        got += len(chunk)
+                        time.sleep(every)
+                except (ConnectionError, ssl.SSLError):
+                    return got, True
+                except TimeoutError:
+                    return got, False
+                return got, True
+            s = connect()
+            s.sendall(b"GET /big HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+            time.sleep(3)   # takes none of it: the server's buffers fill, and its time runs out
+            got, closed = read_all(s)
+            self.assertTrue(closed and got < big, f"closed with the answer unsent ({got:,} of {big:,} bytes)")
+            s = connect()
+            s.sendall(b"GET /steady HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+            began = time.monotonic()
+            got, closed = read_all(s, every=0.025)   # a TLS record at a time, about 600 KB a second: a part in 1.7 s
+            self.assertTrue(closed and got > steady, f"a client that keeps taking some gets it whole ({got:,} bytes)")
+            self.assertGreater(time.monotonic() - began, 3, "longer in all than the time to send on")
+        self.assertEqual([r.getMessage() for r in logged], [], "nothing logged as an error")
+        self.assertEqual(entry.SEND_SECONDS, 60, "nginx's send_timeout")
+
+    def test_b9e_a_closing_connection_whose_answer_isnt_taken_is_closed_in_its_send_time(self):
+        """(request body limits) A connection closing with some of its answer still unsent, too little of it to pause
+        the app's writing (an answer whose end is left over once the client's and the server's buffers are full), as
+        it's answered with Connection: close or once its keep-alive runs out: its send time holds while it closes, so
+        a client that never takes it doesn't keep it open, nor counted against the most connections; nor does one
+        that takes some as it closes, until writing would resume, then stops. On a plain
+        listener using HeadInTime (as the sharing port's, with its own TLS off) and on built-in HTTPS alike, for a
+        sweep of answer sizes, so some end in that leftover however large the buffers are. On built-in HTTPS one whose
+        answer was all sent may still wait for TLS's own close, which asyncio ends in 30 seconds (as before)."""
+        import socket, ssl, threading, time
+        import uvicorn
+        from server import __main__ as entry
+        part = b"x" * (8 * 1024)
+
+        async def app(scope, receive, send):   # an answer of the size its path says, in parts; /whole, in one
+            if scope["type"] != "http":
+                return
+            size = 256 * 1024 if scope["path"] == "/whole" else int(scope["path"].strip("/"))
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"%d" % size)]})
+            if scope["path"] == "/whole":
+                return await send({"type": "http.response.body", "body": b"x" * size})
+            for at in range(0, size, len(part)):
+                await send({"type": "http.response.body", "body": part[:size - at], "more_body": at + len(part) < size})
+        cert, key = make_certificate("closing")
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        logged = []
+        seen = logging.Handler(logging.ERROR)
+        seen.emit = logged.append
+        logging.getLogger("uvicorn.error").addHandler(seen)
+        self.addCleanup(logging.getLogger("uvicorn.error").removeHandler, seen)
+        sizes = range(16 * 1024, 512 * 1024 + 1, 8 * 1024)
+        with mock.patch.object(entry, "SEND_SECONDS", 1, create=True):   # weakened: 1 s instead of 60 so the test reaches it quickly; server code unmocked
+            for name, server, tls in (
+                    ("a plain listener", uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, http=entry.HeadInTime,
+                                                                       lifespan="off", access_log=False)), False),
+                    ("built-in HTTPS", entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), 0), True)):
+                listening = socket.socket()
+                self.addCleanup(listening.close)
+                listening.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 16 * 1024)   # each connection's own: small, so the sweep is short
+                listening.bind(("127.0.0.1", 0))
+                listening.listen(256)
+                port = listening.getsockname()[1]
+                t = threading.Thread(target=server.run, kwargs={"sockets": [listening]}, daemon=True)
+                t.start()
+                self.addCleanup(t.join, 10)
+                self.addCleanup(setattr, server, "should_exit", True)
+                until = time.monotonic() + 20
+                while not server.started:
+                    self.assertTrue(t.is_alive(), "the listener stopped")
+                    self.assertLess(time.monotonic(), until)
+                    time.sleep(0.05)
+                if not tls:   # an answer written in one part (as an export's megabyte), so it closes with writing paused
+                    raw = socket.socket()
+                    raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024)
+                    raw.settimeout(10)
+                    raw.connect(("127.0.0.1", port))
+                    self.addCleanup(raw.close)
+                    raw.sendall(b"GET /whole HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+                    until = time.monotonic() + 10
+                    while not (open_ := list(server.server_state.connections)) or not open_[0].transport.is_closing():
+                        self.assertLess(time.monotonic(), until)
+                        time.sleep(0.01)
+                    p = open_[0]
+                    self.assertTrue(p.flow.write_paused, "it closes with writing paused")
+                    while p.flow.write_paused:   # its client takes some, until writing would resume, then no more
+                        self.assertTrue(raw.recv(4096))
+                        time.sleep(0.002)
+                    self.assertNotEqual(p.unsent(), (0, 0), "some of it is still unsent")
+                    began = time.monotonic()
+                    while p in server.server_state.connections and time.monotonic() - began < 10:
+                        time.sleep(0.05)
+                    self.assertNotIn(p, server.server_state.connections, f"{name}: what's left is timed as it closes")
+                for size in sizes:
+                    for close in (b"Connection: close\r\n", b""):   # closed once answered, or once its keep-alive runs out
+                        raw = socket.socket()
+                        raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024)   # takes little, and never reads
+                        raw.settimeout(10)
+                        raw.connect(("127.0.0.1", port))
+                        c = ctx.wrap_socket(raw) if tls else raw
+                        self.addCleanup(c.close)
+                        c.sendall(b"GET /%d HTTP/1.1\r\nHost: health.example.test\r\n%s\r\n" % (size, close))
+
+                def held(p, tls=tls):   # open past its send time: on built-in HTTPS, unless its answer is all sent and
+                    shutdown = getattr(p.transport, "_ssl_protocol", None)   # only TLS's close waits, on asyncio's own time
+                    return not (tls and p.transport.is_closing() and p.unsent() == (0, 0)
+                                and getattr(shutdown, "_shutdown_timeout_handle", None) is not None)
+                began, most_left = time.monotonic(), 0
+                while any(held(p) for p in list(server.server_state.connections)) and time.monotonic() - began < 15:
+                    most_left = max(most_left, sum(1 for p in list(server.server_state.connections) if p.transport.is_closing()
+                                                   and p.unsent() != (0, 0) and not p.flow.write_paused))
+                    time.sleep(0.05)
+                self.assertGreater(most_left, 0, f"{name}: some answers' ends are left unsent as their connections close")
+                self.assertEqual([p.unsent() for p in list(server.server_state.connections) if held(p)], [],
+                                 f"{name}: each closed within its keep-alive and its send time, its client taking none of it")
+        self.assertEqual([r.getMessage() for r in logged], [], "nothing logged as an error")
 
     def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
         from server import server_settings as ss

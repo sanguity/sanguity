@@ -1,6 +1,7 @@
 """Upload routes (issue #19): the import page sends a profile's files here, one request each.
 
   GET    /api/uploads/limits                              what an upload may hold
+  GET    /api/import/templates/lab-results.csv            the lab spreadsheet template (#1383)
   POST   /api/profiles/{pid}/uploads                      a new upload: {"id", "limits"}
   PUT    /api/profiles/{pid}/uploads/{id}/files?path=...  one file: the request body is the file, streamed to disk
   POST   /api/profiles/{pid}/uploads/{id}/finish          unpack zips, check, and mark it ready: {"files", "bytes"}
@@ -11,10 +12,11 @@ Owners and editors only. The bodies are raw (no multipart parser), so nginx lets
 other /api/ request stays under its 64 KB cap. Changes need the X-Sanguity header, as every API write does.
 """
 import anyio
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from . import activity, config, cycle_tracking, export, uploads
+from .importers import csv_labs
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -43,6 +45,13 @@ class _Body:
 @router.get("/api/uploads/limits")
 def upload_limits(s=Depends(user)):
     return uploads.limits()
+
+
+@router.get("/api/import/templates/lab-results.csv")
+def lab_template(s=Depends(user)):
+    """(#1383) The lab spreadsheet template (csv_labs.TEMPLATE) to download: the app's own file, nothing of anyone's."""
+    return Response(csv_labs.TEMPLATE.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="lab-results.csv"'})
 
 
 @router.post("/api/profiles/{pid}/uploads")
@@ -87,15 +96,17 @@ def finish_upload(pid: int, upload_id: int, request: Request, s=Depends(user), d
         stripped = export.strip_uploads(db, pid, upload_id)
     if stripped:
         done = {k: v for k, v in uploads.info(db, pid, upload_id).items() if k in ("files", "bytes")}
-    activity.log(db, "upload", s, pid, {"upload": upload_id, **done}, _client_ip(request))
+    # (visit-prep 8, re-review) the log, which owners read, without an export's prep/only-me.json: its uploader's own
+    logged = {k: v for k, v in export.shown_upload(db, pid, upload_id).items() if k in ("files", "bytes")}
+    activity.log(db, "upload", s, pid, {"upload": upload_id, **logged}, _client_ip(request))
     return done
 
 
 @router.get("/api/profiles/{pid}/uploads/{upload_id}")
 def upload_info(pid: int, upload_id: int, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    try:
-        return uploads.info(db, pid, upload_id)
+    try:   # (visit-prep 8, re-review N4, B) an export's prep/only-me.json, its path, count and size, to its uploader alone,
+        return export.shown_upload(db, pid, upload_id, s["id"])   # as the file is never in another's Export everything
     except uploads.UploadError as e:
         raise _refused(e) from None
 

@@ -6,8 +6,8 @@
    Every way a profile is made asks its name (setup, or this guide's first step, where New profile leads), so a
    profile that's here has its first step done: a fresh install is asked it once, in setup, and the step here only
    renames it. An export is uploaded in the records step itself, with Sources' drop target (import.js, #281), through
-   to its review and Save; the other ways and the phone are on the Sources page: its links carry ?guide=<step>, and
-   that page shows a way back here (sources-page.js). Someone with no profile yet makes one in the first step (also guide.html?new); someone
+   to its review and Save; the other ways and the phone are on the Sources page, two-factor sign-in and backups on
+   Settings: their links carry ?guide=<step>, and that page shows a way back here (util-app.js guideBar, #1762). Someone with no profile yet makes one in the first step (also guide.html?new); someone
    who can only view a profile is told its owners and editors set it up, with no steps of theirs; where only an admin
    may create a profile (#1001: Settings → Install → Accounts and sign-in → Sign-in rules), someone with none is told to ask one.
 
@@ -35,14 +35,14 @@
 
   async function call(path, method = "GET", body) {
     const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = r.status === 204 ? null : await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((j && typeof j.detail === "string" && j.detail) || (j && Array.isArray(j.detail) ? "Please check the name." : r.status + " " + r.statusText));
+    if (!r.ok) throw new Error((j && typeof j.detail === "string" && j.detail) || (j && Array.isArray(j.detail) ? "Please check the name." : noAnswer(r)));
     return j;
   }
   const setGuide = (v, ifUnset = false) => call("settings/user/guide", "PUT", {value: v, if_unset: ifUnset}).catch(() => {});   // a failure only means it opens again
   const records = (pid, hash) => `./?profile=${pid}#${hash}`;
-  $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
+  $("#guideWhere").append(exportWhere());   // (#1103) where an export comes from: util-app.js's one list, Help's too (#1689)
 
   /* ---------------------------------------------------------------- the steps */
   function drawList() {
@@ -113,6 +113,9 @@
   function drawFor() {
     if (!P) return;
     for (const a of document.querySelectorAll(".guide-way[data-to]")) a.href = `sources.html?profile=${P.id}&guide=${a.dataset.to === "phone" ? "phone" : "records"}#${a.dataset.to}`;
+    // (#1762) Sign-in's and Backups' ways to Settings: the step named too, so Settings shows the way back (settings-nav.js)
+    for (const a of document.querySelectorAll(".guide-step a.guide-way[href^='settings.html']"))
+      a.href = `settings.html?profile=${P.id}&guide=${a.closest(".guide-step").id.replace("step-", "")}${new URL(a.href).hash}`;
     $("#viewGo").href = records(P.id, "overview");
   }
   /* what's in the profile already: its records and its phone, each step saying so and offering Continue */
@@ -140,9 +143,9 @@
     have("phoneHave", done.phone, wait ? "A phone is set up for this profile, waiting for its first upload. Its readings appear on Body and activity once it sends some."
       : "This profile's phone is sending its readings. They're on Body and activity.", wait);
     have("signinHave", done.signin, "Two-factor sign-in is on for your account.");
-    if (bk) have("backupsHave", done.backups, "Backups are on. Keep the copy of the key up to date if it's ever changed.");
+    if (bk) have("backupsHave", done.backups, "Backups are on. They can't be read without the encryption key: if there's no copy of it off this server yet, make one, and a new one if the key ever changes.");
     $("#doneSays").textContent = done.records
-      ? "The records are in. The Overview says what the latest draw found, shows each key lab's latest value and its place in its reference range, and lists today's doses, what's coming up and what happened most recently."
+      ? "The records are in. The Overview says what the latest draw found, shows each key lab's latest value and its place in its reference range, and lists today's doses, what's coming up and what happened most recently. Open an appointment under Up next to write down questions for it, under Prepare for this visit."
       : "There are no records yet, so the Overview starts empty. It fills in as records come in: Add, on every page, brings them in any time.";
     drawList();
   }
@@ -199,7 +202,7 @@
     if (P && P.role === "viewer") {   // no steps of theirs: its owners and editors set it up
       steps = [{id: "view", title: P.name}];
       $("#guideSteps").hidden = true;
-      $("#viewSays").textContent = `You can view ${P.name}. Its owners and editors bring in its records and set up its phone, and what they add appears here for you too.`;
+      $("#viewSays").textContent = `You can view ${plainText(P.name)}. Its owners and editors bring in its records and set up its phone, and what they add appears here for you too.`;
       $("#step-view .guide-later").hidden = !ME.may_create_profiles;   // (#1001: an admin's alone, on this server)
       drawFor();
       show("view");
@@ -220,7 +223,7 @@
       $("#nameGo").textContent = "Create a profile";
       $("#guideTitle").textContent = making && ME.profiles.length ? "A new profile" : "Getting started";
     } else {
-      $("#profName").value = P.name;
+      $("#profName").value = plainText(P.name);   // (#1818) as typed, without direction controls
       done.name = true;   // named when it was made (setup asked): renamed here if wanted, never asked again (#290)
       setGuide("shown", true);   // seen: not opened by itself again (kept as it is once done or skipped)
       nameGo();

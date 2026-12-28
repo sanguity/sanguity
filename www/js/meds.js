@@ -12,6 +12,7 @@
    feed (Sharing → Calendar feed) as repeating events; the drawer says when one has ended.
    The medication log (#235, medlog.js) adds its doses to the drawer (medLogSection) and as marks on each span in the
    Timeline's lane (medLaneDoses).
+   Its formatters mrTime, mrAmt and mrNum are doserow.js's (household 2), loaded before it.
    Plain script, loaded in order by index.html after journal.js; all files share one global scope. */
 "use strict";
 let MEDS = [];   // the medications
@@ -30,14 +31,19 @@ function medsLoad() {
   });
 }
 /* where a span ends on screen: its last day, or today when the records give no end */
-const medEnd = s => s.te ?? Math.max(s.ts, Date.now());
+const medEnd = s => s.still ? s.until ? dayTs(s.until) : Math.max(s.ts, Date.now()) : s.te ?? Math.max(s.ts, Date.now());
 const medFrom = m => Math.min(...m.spans.map(s => s.ts), ...m.fills.map(f => f.ts));
-const medTo = m => Math.max(...m.spans.map(medEnd), ...m.fills.map(f => f.ts + (f.supply || 0) * DAY));
+/* (refill 1) its fills but a pharmacy claim the insurer denied or replaced (void, medications.history): never its last
+   fill, its count or a days' supply; its tick still drawn, and its history still lists it. A copy from before has no void */
+const medFillSays = f => f.void === "denied" ? "Claim denied" : f.void === "replaced" ? "Claim replaced" : f.supply ? `${f.supply} days’ supply` : "";
+const medKept = m => m.fills.filter(f => !f.void);
+const medTo = m => Math.max(...m.spans.map(medEnd), ...m.fills.map(f => f.ts), ...medKept(m).map(f => f.ts + (f.supply || 0) * DAY));
 /* q: the Timeline's search; the Labs charts show every medication, whatever was searched there (#192) */
 const medsShown = (a, b, q = state.q) => MEDS.filter(m => (m.spans.length || m.fills.length) && medTo(m) >= a && medFrom(m) <= b && (!q || m._q.includes(q)));
 /* "5 Jan 2026 – 3 Mar 2026", "5 Jan 2026 – no end in the records", "stopped 5 Jan 2026 (no start or end date)" */
 function medSpanWhen(s) {
-  if (s.open) return `${fmtD(s.ts)} – no end in the records`;
+  if (s.open || (s.still && !s.until)) return `${fmtD(s.ts)} – no end in the records`;
+  if (s.still) return `${fmtD(s.ts)} – ${fmtD(dayTs(s.until))}`;
   if (s.stopped && s.to === s.from) return `${fmtD(s.ts)} · listed as ${(s.status || "stopped").toLowerCase()}, no end date`;
   return `${fmtD(s.ts)} – ${fmtD(s.te)}`;
 }
@@ -54,7 +60,7 @@ function medRow(g, m, x, y, L, R, opts = {}) {
     spans: m.spans.map((s, n) => ({ts: s.ts, te: medEnd(s), alt: n % 2 === 1, change: n > 0 && m.changes.some(c => c.t === s.from), stop: s.stopped, open: s.open,
       cls: st, attrs: {"data-med": m.i, "data-span": n}})),
     doses: opts.selectable ? medLaneDoses(m) : [],
-    fills: m.fills.map(f => ({ts: f.ts, te: f.supply ? f.ts + f.supply * DAY : null, cls: (opts.selectable ? "ev" : "") + (state.selEv === f.id ? " sel" : ""),
+    fills: m.fills.map(f => ({ts: f.ts, te: f.supply && !f.void ? f.ts + f.supply * DAY : null, cls: (opts.selectable ? "ev" : "") + (state.selEv === f.id ? " sel" : ""),
       attrs: {"data-id": opts.selectable ? f.id : null, "data-med": m.i, "data-fill": f.id}}))}], x, {L, R});
 }
 /* a medication's name whole (#643: cut to "Acyclo…" with larger text, its title no help on a touch screen): broken
@@ -103,7 +109,7 @@ TL_LANES.med = {
 };
 function medTip(m, ds, ev) {
   if (!m) return hideTip();
-  if (ds.fill) { const e = byId.get(+ds.fill); if (e) return showEvTip(e, ev); }
+  if (ds.fill) { const e = byId.get(+ds.fill); if (e) { const f = m.fills.find(x => x.id === +ds.fill); return showEvTip(e, ev, f?.void ? medFillSays(f) : null); } }
   if (ds.dose != null) return doseTip(m, +ds.dose, ev, ds.doses ? ds.doses.split(",").map(Number) : null);   // a dose logged (medlog.js, #235), or a run of them (#1289)
   const s = m.spans[+ds.span]; if (!s) return hideTip();
   showTip([el("div", {class: "v", text: m.name}),
@@ -111,7 +117,7 @@ function medTip(m, ds, ev) {
     medSpanSays(s) && medSpanSays(s) !== m.name ? el("div", {class: "s", text: medSpanSays(s)}) : null,
     s.status ? el("div", {class: "s", text: "Status: " + s.status}) : null,
     s.prescriber ? el("div", {class: "s", text: "Prescribed by " + s.prescriber}) : null,
-    m.fills.length ? el("div", {class: "s", text: `${m.fills.length} pharmacy fill${m.fills.length > 1 ? "s" : ""} in the records`}) : null], ev);
+    (k => k ? el("div", {class: "s", text: `${k} pharmacy fill${k > 1 ? "s" : ""} in the records`}) : null)(medKept(m).length)], ev);   // (refill 1) not a void claim
 }
 
 /* ---------------------------------------------------------------- Labs: the same rows on the event track, when ticked */
@@ -160,13 +166,13 @@ CHART_LAYERS.push({
    the medication over its own dates (medChart), then its listings, changes and fills as dated ledger rows (medDayRows).
    Its head says only what it is (Medication history, Your own entry), so the dates are said once */
 function medFind(m) {
-  const n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`, s0 = m.spans[0], last = m.spans.at(-1), f = medLastFill(m), k = m.fills.length;
+  const n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`, s0 = m.spans[0], last = medLead(m), f = medLastFill(m), kept = medKept(m), k = kept.length;
   const out = [!m.spans.length ? "No listing in the records"
-    : last.open ? `${m.own ? "From" : "Listed since"} ${fmtD(s0.ts)} with no end ${m.own ? "date" : "in the records"}`
-    : m.stop ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)}; stopped ${fmtD(dayTs(m.stop))}`
+    : last.open || (last.still && !last.until) ? `${m.own ? "From" : "Listed since"} ${fmtD(s0.ts)} with no end ${m.own ? "date" : "in the records"}`
+    : m.stop ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)}; ${mrCurrent(m) ? "stops" : "stopped"} ${fmtD(dayTs(m.stop))}`
     : last.te != null ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)} to ${fmtD(last.te)}` : `Listed since ${fmtD(s0.ts)}`];
   if (m.changes.length) out.push(n(m.changes.length, "dose change"));
-  if (k) out.push(k === 1 ? `1 pharmacy fill, on ${fmtD(f.ts)}` : `${n(k, "pharmacy fill")}, ${m.spans.length ? "" : `the first on ${fmtD(m.fills[0].ts)}, `}the last on ${fmtD(f.ts)}`);
+  if (k) out.push(k === 1 ? `1 pharmacy fill, on ${fmtD(f.ts)}` : `${n(k, "pharmacy fill")}, ${m.spans.length ? "" : `the first on ${fmtD(kept[0].ts)}, `}the last on ${fmtD(f.ts)}`);
   else if (!m.own) out.push("no pharmacy fill in the records");
   return out.join("; ") + ".";
 }
@@ -201,13 +207,14 @@ function medChart(m, find) {
 /* a day's badge's month: "Nov", or "Nov ’25" in another year (as the Medications tab's rows, medications.js medRows) */
 const medBadgeMonth = ts => { const d = zdate(ts); return d.getFullYear() === zdate(Date.now()).getFullYear() ? d.toLocaleDateString(undefined, {month: "short"}) : ckMonth(ts); };
 /* (#1290) a list of dated ledger rows, as the Overview's Up next (.ov-row.up-row): rows [{ts, say, r, s, open}], the
-   day in a badge (seen, not said: r says the date), say the row's one button where it opens something (open), else
-   plain words; under it r, when, and s, the rest, where there is any */
+   day in a badge (seen, not said: r says the date, medDaySaid where the badge is all there is to see of it), say the
+   row's one button where it opens something (open), else plain words; under it r, when, and s, the rest, where there is any */
+const medDaySaid = ts => el("span", {class: "vh", text: fmtD(ts)});
 function medDayRows(cls, label, rows) {
   return el("ul", {class: "med-ledger " + cls, "aria-label": label}, rows.map(o => el("li", {class: "ov-row up-row" + (o.open ? "" : " still"), onclick: o.open},
-    el("span", {class: "up-date", "aria-hidden": "true"}, el("b", {text: zdate(o.ts).getDate()}), el("small", {text: medBadgeMonth(o.ts)})),
+    el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(o.ts, medBadgeMonth(o.ts))),
     o.open ? el("button", {class: "cell-btn n", type: "button", text: o.say}) : el("span", {class: "n plain", text: o.say}),
-    el("span", {class: "r", text: o.r}), o.s ? el("span", {class: "s", text: o.s}) : null)));
+    el("span", {class: "r"}, o.r), o.s ? el("span", {class: "s", text: o.s}) : null)));
 }
 function openMedication(m) {
   if (drawerHeld(openMedication, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
@@ -217,9 +224,10 @@ function openMedication(m) {
   const body = drawerHead("med", m.name, m.own ? "Your own entry" : "Medication history");   // drawer.js (#270); its dates in the finding (#1290)
   drawer.dataset.med = m.key;   // (medShown)
   const find = medFind(m);
-  body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find));
+  body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find),
+    ...present(medNote(m) ? el("p", {class: "hint", text: medNote(m)}) : null));
   // its key facts, as every record's (#406): those the finding doesn't say
-  body.append(...present(drawerFacts([["Why it stopped", m.stop && last?.reason || ""], ["RxNorm", (m.rxnorm || []).join(", ")]], "facts")));
+  body.append(...present(drawerFacts([["Why it stopped", m.stop && medLead(m)?.reason || ""], ["RxNorm", (m.rxnorm || []).join(", ")]], "facts")));
   body.append(...medMineSection(m));   // your own entry, or your change beside the records', and Edit (medmine.js, #1092)
   const listed = m.listed ? m.listed.spans : m.own ? [] : m.spans;   // what the records list (none: your own entry)
   const opens = id => { const e = id != null && byId.get(id); return e ? () => openEvent(e) : null; };
@@ -227,23 +235,32 @@ function openMedication(m) {
     say: [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ") || s.title || m.name, r: medSpanWhen(s), open: opens(s.ids?.[0]),   // (its name the drawer's, said once)
     s: [s.status, s.prescriber && "Prescribed by " + s.prescriber, ...(s.sources?.length ? s.sources : [...new Set((s.ids || []).map(id => importName(byId.get(id)?.imp)).filter(Boolean))])].filter(Boolean).join(" · ")}))));
   if (m.changes.length) body.append(el("div", {class: "sect", text: "Changes"}), medDayRows("medchanges", "Changes", m.changes.map(c => ({ts: dayTs(c.t),
-    say: `${c.from} → ${c.to}`, r: fmtD(dayTs(c.t)), open: opens(c.id)}))));
-  if (m.fills.length) {
-    // the drug's name only on a fill that names it otherwise (each fill on its own, so the others don't repeat it);
-    // the pharmacy only where it's given
-    const other = f => f.title && f.title.toLowerCase() !== m.name.toLowerCase(), days = f => f.supply ? `${f.supply} days’ supply` : "";
-    body.append(el("div", {class: "sect", text: "Pharmacy fills"}), medDayRows("medfills", "Pharmacy fills", m.fills.map(f => ({ts: f.ts,
-      say: other(f) ? f.title : days(f) || "Filled", r: [fmtD(f.ts), other(f) && days(f)].filter(Boolean).join(" · "), s: f.pharmacy || "", open: opens(f.id)}))));
-  }
+    say: `${c.from} → ${c.to}`, r: medDaySaid(dayTs(c.t)), open: opens(c.id)}))));
   body.append(...medReminderSection(m));   // its schedule, and its reminders through the calendar feed (#1094, #162)
+  body.append(...supplyPart(m));           // its supply as counted, and its own numbers (supply.js, refill 5, #1667)
+  if (m.fills.length) {
+    // the newest first, under its schedule and supply, as they can be many; the drug's name only on a fill that names it
+    // otherwise (each fill on its own, so the others don't repeat it); the pharmacy only where it's given
+    // (refill 1) a claim the insurer denied or replaced said as one, with no days' supply
+    const other = f => f.title && f.title.toLowerCase() !== m.name.toLowerCase(),
+      days = medFillSays;
+    body.append(el("div", {class: "sect", text: "Pharmacy fills"}), medDayRows("medfills", "Pharmacy fills", [...m.fills].sort((a, b) => b.ts - a.ts).map(f => ({ts: f.ts,
+      say: other(f) ? f.title : days(f) || "Filled", r: [medDaySaid(f.ts), other(f) && days(f) ? " " + days(f) : null], s: f.pharmacy || "", open: opens(f.id)}))));
+  }
   body.append(...medLogSection(m));        // the doses logged (medlog.js, #235)
   const notes = JOURNAL.filter(e => e.j.med && (m.own ? e.j.med === m.name : medKeyOf(e.j.med) === m.key));   // your own: by its name (#1091)
   if (notes.length) body.append(el("div", {class: "sect", text: "Journal entries linked to it"}),
     ...notes.sort((a, b) => a.ts - b.ts).map(e => el("button", {class: "btn", type: "button", text: `${fmtD(e.ts)} · ${e.title}`, onclick: () => openEvent(e)})));
+  // (documents 3b, #1766) your own entry: the documents linked to it, with Attach a document (doc-links.js)
+  if (m.own && Number.isInteger(m.own.id)) {
+    const oid = m.own.id, docs = recDocsPart({type: "med", id: oid}, {again: () => { const x = MEDS.find(y => y.own?.id === oid); if (x) openMedication(x); }});
+    if (docs) body.append(...docs.part);
+  }
   // your own entry is what you wrote, not a listing of the records (#1092's check: it said both of the records)
   body.append(el("p", {class: "hint", style: {color: "var(--ink2)"}, text: m.own ? "Your own entry, as you wrote it. This isn't medical advice."
       : "What the records say, in order: a listing's dates may not be when a medication started or ended. This isn't medical advice."}),
-    ...(m.own ? [] : [aboutWords("A clinic's medication list dates a medication from when it was recorded there, which may not be when it was started; a listing with no end date may still have ended.")]),
+    // (its ⓘ here at the foot, named by the medication as the drawer is: titled, as the Supply section's heading above would take it, refill 5)
+    ...(m.own ? [] : [aboutWords({title: plainText(m.name)}, "A clinic's medication list dates a medication from when it was recorded there, which may not be when it was started; a listing with no end date may still have ended.")]),
     el("div", {class: "btns"}, el("button", {class: "btn", type: "button", text: "Zoom timeline to this medication", onclick: () => {
       const a = medFrom(m), b = medTo(m), pad = Math.max(7 * DAY, (b - a) * .05); setRange(a - pad, b + pad); pickTab("timeline"); }})));
   showDrawer();
@@ -301,7 +318,8 @@ function medHistoryAction(e) {
 /* ---------------------------------------------------------------- a medication's schedule, and its reminders (#1094, #162)
    Set here, for a current medication (the records give no end for its latest listing): one or more lines, each its
    times of day with the amount at each (two at one time, two doses), its days, from and until; or As needed, with no
-   times. Every day at 8:00 and Mondays and Fridays at 20:00 is two lines (the owner, on #1094). Today lists each dose
+   times. Every day at 8:00 and Mondays and Fridays at 20:00 is two lines (the owner, on #1094). A line edited counts
+   from the day it's changed; the days before stay as a line that ended. Today lists each dose
    a line gives that day (medlog.js todayDoses), and the weeks count them. With Remind me on, a line's times reach the
    person's calendar app through the calendar feed, with the amounts. A line ends on its until day, or sooner on the
    day the records say the medication stopped, and the list here says which. Owners and editors set, change, turn
@@ -314,36 +332,84 @@ const MR_DAYS = [["mo", "Mon", "Monday"], ["tu", "Tue", "Tuesday"], ["we", "Wed"
 const MR_MAX = 24;   // times a day on one line (server/med_reminders.TIMES_MAX)
 const mrAll = m => (Array.isArray(DATA.reminders) ? DATA.reminders : []).filter(r => r && r.med === m.key);
 const mrOf = m => mrAll(m).filter(r => !r.paused);
-const mrCurrent = m => !!m.spans.length && !!m.spans[m.spans.length - 1].open;
+/* whether a listing is current on a day (server/medications.runs): no end, or one the records say is active beside a later
+   strength ("still"), or an end after that day ("until") */
+const medRuns = (s, day = zToday()) => !!s.open || (s.until ? s.until > day : !!s.still);
+const mrCurrent = m => m.spans.some(s => medRuns(s));
+/* the listing a medication is known by, its name that one's title (server/medications.lead), and those of another strength,
+   or listed together with one, current beside it (beside) */
+const medLead = m => m.spans.find(s => s.lead) || m.spans.at(-1);
+const medBeside = m => m.spans.filter(s => s !== medLead(m) && !s.twin && medRuns(s));
+/* the first day Stopped taking can be given: each strength taken now had begun (server/medications.mark_stopped) */
+const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zToday() && medRuns(s)).map(s => s.from)].sort().at(-1);
+/* said where more than one strength of a medication is listed as current (server/medications.SEVERAL), and the day of the
+   latest record a listing is from */
+const MED_SEVERAL = "The records list more than one strength and don't say whether one replaced another.";
+const MED_LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other.";   // (LATER there; unsure: only once the other's end has come)
+const medLater = m => !!m.later && m.ended <= zToday() && mrCurrent(m) && !medBeside(m).length;
+const MED_DIRECTIONS = "The records list more than one set of directions and don't say whether one replaced another.";
+const MED_BOTH = "The records list more than one strength and more than one set of directions, and don't say whether one replaced another.";
+/* which of the four is said of a medication, or null (server/medications.unsure) */
+function medNote(m) {
+  const on = [medLead(m), ...medBeside(m)], n = new Set(on.map(s => s?.together || s)).size;   // (n: the strengths)
+  return on.length < 2 ? medLater(m) ? MED_LATER : null : n === on.length ? MED_SEVERAL : n > 1 || m.later && m.ended <= zToday() ? MED_BOTH : MED_DIRECTIONS;
+}
+const medSeen = s => s.seen || s.from;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
-const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (x.open || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)
-/* "8:00 AM" in this person's language, for a wall-clock "HH:MM" (no zone: it is the line's own) */
-const mrTime = t => { const [h, n] = t.split(":").map(Number); return _fmt(Date.UTC(2000, 0, 1, h, n), {hour: "numeric", minute: "2-digit", timeZone: "UTC"}); };
+const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (medRuns(x) || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)
 const mrAnd = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
-/* an amount as said: "2 tablets", "0.5 ml"; "" with none (server/med_reminders.said) */
-const mrAmt = a => a && a.amount != null ? `${String(+a.amount)} ${a.unit || ""}`.trim() : "";
 function mrDays(days) {
   const k = MR_DAYS.map(d => d[0]).filter(d => days.includes(d)).join(",");
   return k === "mo,tu,we,th,fr,sa,su" ? "every day" : k === "mo,tu,we,th,fr" ? "on weekdays" : k === "sa,su" ? "at weekends"
     : "on " + mrAnd(MR_DAYS.filter(d => days.includes(d[0])).map(d => d[1]));
 }
+/* the day a line ends because a listing of its medication stopped while an earlier one goes on, or null: what stopped is
+   compared with what the records said when the line was last set, changed or turned on (r.answered).
+   server/med_reminders.stopped_on has the rule in words, and _news */
+function mrStoppedOn(r, m) {
+  const known = r.answered;
+  if (!m.ended || !known) return m.ended || null;
+  return (m.ended_by || [{day: m.ended, record: m.ended}]).filter(s => {
+    const later = s.record > known.latest, taken = known.taken.filter(t => t.strength === s.strength);
+    if (!taken.length && r.from && s.dated && s.day < r.from) return false;
+    return !(s.end && taken.some(t => t.end && (t.end === s.end || !later && t.end < s.end))) && (later || taken.some(t => s.record > (t.stopped || "")));
+  }).map(s => s.day).sort()[0] || null;
+}
 /* its end and why: {day, why: "stopped" | "until"} or null (server/med_reminders.ends) */
 function mrEnds(r, m) {
-  if (m.stop && (!r.until || m.stop < r.until)) return {day: m.stop, why: "stopped"};
+  const stop = [m.stop, mrStoppedOn(r, m)].filter(Boolean).sort()[0];
+  if (stop && (!r.until || stop < r.until)) return {day: stop, why: "stopped"};
   return r.until ? {day: r.until, why: "until"} : null;
 }
-/* "2 tablets at 8:00 AM and 1 tablet at 8:00 PM every day"; "8:00 AM on Mon and Fri" with no amounts; "As needed,
-   usually 2 puffs" */
-const mrWhat = r => r.asneeded ? "As needed" + (mrAmt(r.dose) ? `, usually ${mrAmt(r.dose)}` : "") + (r.days.length < 7 ? " " + mrDays(r.days) : "")
-  : `${mrAnd([...new Set(r.times)].map(t => (a => a ? `${a} at ${mrTime(t)}` : mrTime(t))(mrTogether(r.times.flatMap((x, i) => x === t ? [mrAmt((r.amounts || [])[i])] : [])))))} ${mrDays(r.days)}`;
-/* the doses at one time (server/med_reminders.together): "1 tablet and 5 ml"; two alike "2 doses of 1 tablet" */
-const mrTogether = as => as.length > 1 && as.every(a => a === as[0]) ? `${as.length} doses` + (as[0] ? ` of ${as[0]}` : "") : as.filter(Boolean).join(" and ");
+/* "2 tablets at 8:00 AM and 1 tablet at 8:00 PM every day"; "8:00 AM on Mon and Fri" with no amounts; "1 tablet
+   at 8:00 AM, and 8:00 PM without an amount, every day" where some have one (#2115); "As needed, usually 2 puffs" */
+const mrWhat = r => {
+  if (r.asneeded) return "As needed" + (mrAmt(r.dose) ? `, usually ${mrAmt(r.dose)}` : "") + (r.days.length < 7 ? " " + mrDays(r.days) : "");
+  const at = [...new Set(r.times)].map(t => [t, r.times.flatMap((x, i) => x === t ? [mrAmt((r.amounts || [])[i])] : [])]);
+  const none = ([, as]) => !as.some(Boolean), some = at.some(none) && !at.every(none);   // some times have an amount, others none
+  const one = at.every(none) && at.some(([, as]) => as.length > 1) ? "1 dose" : "";   // "2 doses at 8:00 AM and 1 dose at 8:00 PM"
+  const parts = at.map(x => (a => a ? `${a} at ${mrTime(x[0])}` : mrTime(x[0]))(mrTogether(x[1]) || one) + (some && none(x) ? " without an amount" : ""));
+  return some ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}, ${mrDays(r.days)}` : `${mrAnd(parts)} ${mrDays(r.days)}`;
+};
+/* the doses at one time (server/med_reminders.together): "1 tablet and 5 ml"; two alike "2 doses of 1 tablet";
+   "1 tablet and a dose without an amount" */
+const mrTogether = as => {
+  if (as.length > 1 && as.every(a => a === as[0])) return `${as.length} doses` + (as[0] ? ` of ${as[0]}` : "");
+  const said = as.filter(Boolean), none = as.length - said.length;
+  return [...said, ...(none && said.length ? [none > 1 ? `${none} doses without an amount` : "a dose without an amount"] : [])].join(" and ");
+};
 /* "… every day, from 18 Nov 2026, no end date" */
 const mrSays = r => `${mrWhat(r)}, from ${fmtD(dayTs(r.from))}` + (r.until ? ` until ${fmtD(dayTs(r.until))}` : ", no end date");
+/* a line that ended with one listing of its medication, another current still: it can be turned on again, unless its own until has come */
+const mrAsleep = (r, m) => mrCurrent(m) && (e => e?.why === "stopped" && e.day !== m.stop && e.day < zToday())(mrEnds(r, m)) && !(r.until && r.until <= zToday());
+/* a day between the one a line ended and the one it was turned on again (server/med_reminders.off) */
+const mrLineOff = (r, day) => (r.resumed || []).some(([a, b]) => b && a < day && day < b);
 function mrState(r, m) {
   const end = mrEnds(r, m);
-  if (end && end.why === "stopped") return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: this medication stopped then`};
+  if (m.held && !(end && end.day < zToday())) return {cls: "ended", text: `Not on Today or in the calendar feed while its status is ${medLead(m).status}`};
+  if (end && end.why === "stopped" && !mrCurrent(m)) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: this medication stopped then`};
+  if (mrAsleep(r, m)) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: one listing of this medication stopped then. It stays off until it’s turned on`};
   if (end && end.day < zToday()) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}`};
   if (r.paused) return {cls: "paused", text: "Paused: not on Today, in the counts or the calendar feed until resumed"};
   if (r.asneeded) return {cls: "asneeded", text: "Logged when taken: no reminders"};
@@ -352,18 +418,38 @@ function mrState(r, m) {
 }
 /* (#1161) whether a day ("YYYY-MM-DD") falls between the times it was taken (after a span that stopped, before the
    next starts: Started again), when its schedule gives nothing (server/medications.gaps) */
-const mrOff = (m, day) => m.spans.some((s, i) => i > 0 && s.from > day && (p => p.stopped && p.to && p.to < day)(m.spans[i - 1]));
-/* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit}], two at one time two (medlog.js);
+const mrOff = (m, day) => !m.spans.some(s => s.from <= day && (s.until ? s.until >= day : s.still || !s.to || s.to >= day))
+  && m.spans.some(s => s.from <= day) && m.spans.some(s => s.from > day);
+/* whether its source only no longer lists it: not current, and not said to be stopped (server/medications.unlisted) */
+const medUnlisted = m => (s => !!s && !s.stopped && !s.open && !s.still && !s.until && /^last on a visit's list \d{4}-\d{2}-\d{2}/i.test(s.status || ""))(medLead(m));
+/* its lines whose doses Today lists (server/med_reminders.on_today, Household's): all of a current one that has started;
+   of one only no longer listed, or on its last day, the timed ones with Remind me on, as their reminders go out; none
+   once Stopped taking is pressed that day, or while it's on hold by the person's word (held: server/medications.held) */
+const mrToday = m => mrStarted(m) ? mrOf(m) : m.held ? [] : medUnlisted(m) || m.stop === zToday() && !mrPressed(m) ? mrOf(m).filter(r => r.on && !r.asneeded) : [];
+/* whether Stopped taking was pressed for the day it stopped, not ahead of it (server/med_reminders.stopped_at) */
+const mrPressed = m => (x => !!x && x.day === m.stop && typeof x.at === "number" && !x.ahead)((m.own || m.change)?.marked);
+/* whether Today lists it: a current one always (Any time), any other for a dose of today's */
+const mrOnToday = m => mrStarted(m) || mrDoses(m, zToday(), mrToday(m)).length > 0;
+/* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit, tz: its line's, when set}], two at one time two (medlog.js);
    none before the medication starts (#1412: a line set ahead of it, server/med_reminders.begins) */
-function mrDoses(m, day) {
+function mrDoses(m, day, lines = mrOf(m)) {
   const k = MR_DAYS[(new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7][0];
   if (mrOff(m, day) || m.start > day) return [];
-  return mrOf(m).filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day))
-    .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i]})))
+  return lines.filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day))
+    .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i], ...(r.tz ? {tz: r.tz} : {})})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
 }
+/* what Today says of a current medication whose schedule (its lines not ended by then) gives no dose that day: "Paused" when
+   all of it is, else "Not today" (other days of the week, or it starts later); "" ("Any time") with no such line, or while
+   one in another time zone gives a dose of the day before or after, which can be due by the person's own clock */
+function mrIdle(m, day) {
+  const lines = mrAll(m).filter(r => !(mrEnds(r, m) && mrEnds(r, m).day < day)), on = lines.filter(r => !r.paused);
+  const beside = n => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  if ([-1, 1].some(n => mrDoses(m, beside(n), on).some(s => zoneElse(s.tz)))) return "";
+  return on.length ? "Not today" : lines.length ? "Paused" : "";
+}
 /* its As needed line that day, or null */
-const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
+const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
 function medReminderSection(m) {
   const rs = mrAll(m), write = canEdit(), cur = mrCurrent(m);
   if (!rs.length && !(write && cur)) return [];
@@ -377,6 +463,9 @@ function medReminderSection(m) {
       write ? el("span", {class: "mr-acts needs-server"},   // what saves, off while offline (offline.js, #449)
         st.cls !== "ended" || mrEnds(r, m)?.why === "until" ? el("button", {class: "btn small", type: "button", text: "Edit",
           "aria-label": "Edit the schedule line " + mrSays(r), onclick: () => medReminderForm(m, r)}) : null,
+        mrAsleep(r, m) ? el("button", {class: "btn small", type: "button", text: "Turn on", "data-id": "pause-" + r.id,
+          "aria-label": "Turn on the schedule line " + mrSays(r),
+          onclick: () => mrSend(`/${r.id}`, {method: "PATCH", body: JSON.stringify({paused: false})}, msg, m)}) : null,
         st.cls !== "ended" && !r.asneeded && !r.paused ? el("button", {class: "toggle", type: "button", text: "Remind me", "aria-pressed": !!r.on,
           "aria-label": "Remind me: " + mrSays(r),
           onclick: () => mrSend(`/${r.id}`, {method: "PATCH", body: JSON.stringify({on: !r.on})}, msg, m)}) : null,
@@ -396,15 +485,54 @@ function medReminderSection(m) {
     el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "; nothing is sent unless you set up notifications to your own server."), msg);
   return out;
 }
-/* a typed amount: a number above 0 (a comma as the point too), null for none, or NaN */
-const mrNum = v => (v = v.trim()) ? ((n => n && n.x > 0 ? n.x : NaN)(numberRead(v))) : null;   // (read as every number is, ranges.js, #874: "1,5" one and a half)
-/* the add / edit form of a schedule line, in the drawer. r: the line (null: a new one) */
-function medReminderForm(m, r) {
+/* from when a change to line r counts, in words; "" for one it's made in place of (server/med_reminders.py counted_from).
+   Today's dose logged already (logged_today): from tomorrow, so no one is asked for it again at a new time */
+function mrCounts(r, m) {
+  const today = zToday();
+  if (r.from > today || r.paused && !r.asneeded) return "";
+  if (r.asneeded) return "Times given to it count from today, or from a later From you give. The days before stay As needed.";
+  const {sched, got, other} = doseMatchDays(m, [today]);
+  return got.some((d, i) => d && r.times.includes(sched[i].at)) || other.some(d => !d.asneeded)
+    ? "From tomorrow: today's dose is already logged. A change to its times, amounts or days counts from then, or from a later From you give. Today and the days before keep the schedule they had."
+    : "A change to its times, amounts or days counts from today, or from a later From you give. The days before keep the schedule they had.";
+}
+/* the add / edit form of a schedule line, in the drawer. r: the line (null: a new one); draft (#1683): a new one's
+   fields as typed in Add a medication, its schedule refused once the medication was saved, to try again; said: what
+   went wrong, in its message line */
+function medReminderForm(m, r, draft = null, said = "") {
   if (drawerHeld(medReminderForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", r ? "Edit schedule" : "New schedule", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
-  const uid = uidNext(), id = n => `mr-${n}-${uid}`;
   const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const line = mrFields(r || draft, r ? "" : m.start, msg, {zoneOf: !!r});
+  const form = el("form", {class: "jform", novalidate: true}, ...line.nodes,
+    // (server/med_reminders.py counted_from) said where it's saved: its From is today after, the days before a line that ended
+    r && mrCounts(r, m) ? el("p", {class: "hint", text: mrCounts(r, m)}) : null,
+    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const out = line.read();
+    if (!out) return;
+    if (r) out.was = r.rev;   // (#1563) refused when someone saved it since
+    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify({med: m.key, ...out})}, msg, m, r && (() => {
+      const now = MEDS.find(x => x.key === m.key), line = (DATA.reminders || []).find(x => x.id === r.id);
+      if (now && line) medReminderForm(now, line); else if (now) openMedication(now); else closeDrawer();
+    }));
+  };
+  body.append(form);
+  showDrawer();
+  if (said) sayIn(msg, said, true);
+  line.first().focus({preventScroll: true});
+}
+/* a schedule line's fields (#1683: Add a schedule's, and How often in Add a medication): its times of day with their
+   amounts, As needed and its usual amount, days, from and until, Remind me, and the time zone said. r: the line's values
+   (null: a new one's); start: the medication's start, a new line's From when it's later than today; zoneOf: the zone
+   said as the line's own ("the time zone it was set in"); blank: a new line's first time left empty (How often, optional),
+   not 08:00. -> {nodes, from: its From, given(): whether anything is filled in, first(): what takes focus, read(): the
+   line to send (without its medication), or null with what's wrong said in msg and focused} */
+function mrFields(r, start, msg, {zoneOf = false, blank = false} = {}) {
+  const uid = uidNext(), id = n => `mr-${n}-${uid}`;
   const times = el("div", {class: "mr-times"});
   const field = (t, attrs) => el("input", {type: "text", inputmode: t === "amount" ? "decimal" : "text", size: t === "amount" ? 5 : 9, maxlength: t === "amount" ? 12 : 40,
     autocomplete: "off", onkeydown: ev => { if (ev.key === "Enter") ev.preventDefault(); }, ...attrs});
@@ -448,9 +576,16 @@ function medReminderForm(m, r) {
   }), MR_DAYS.map(([k, , long]) => el("span", {id: id("day-" + k), hidden: "", text: long})));
   // (#1412) a new line from today, or from the medication's start when that's later: one not started yet may be
   // scheduled ahead, from its start
-  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : m.start > zToday() ? m.start : zToday();
+  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : start > zToday() ? start : zToday();
   const until = el("input", {type: "date", id: id("until")}); until.value = r && r.until ? r.until : "";
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();
+  // (#1684) the zone by its place ("New York time", dates.js zonePlace); UTC only because none is set (none read, or the
+  // browser's own, which the first sign-in sets: settings.js atDefault's "at its default") said so, with where to set it
+  const toSet = () => el("a", {href: "settings.html#sec-dates", text: "Settings → You → Display"});
+  const zoneSaid = zoneOf && r.tz ? [`Times are in ${zonePlace(zone)}, the time zone it was set in.`]
+    : zonePlace(zone) === "UTC" && (!DATES.zone || DATES.zone === browserZone())
+      ? ["Times are in UTC, as no time zone is set. Set your time zone in ", toSet(), "."]
+      : [`Times are in ${zonePlace(zone)}, your time zone (`, toSet(), ")."];
   const row = (lbl, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: lbl}), input);
   // As needed: no times, no reminders; its usual amount, to start each dose logged with
   const need = el("input", {type: "checkbox", checked: r && r.asneeded || null, onchange: () => shown()});
@@ -467,58 +602,56 @@ function medReminderForm(m, r) {
       el("p", {class: "hint", id: id("feed")}, "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under ",
       el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "."));
   const shown = () => { timed.hidden = remindBox.hidden = need.checked; usualBox.hidden = !need.checked; };
-  const form = el("form", {class: "jform", novalidate: true},
-    timed, el("div", {class: "btns"}, el("label", {class: "toggle"}, need, "As needed")), usualBox,
+  const nodes = [timed, el("div", {class: "btns"}, el("label", {class: "toggle"}, need, "As needed")), usualBox,
     el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "Days"}), dayBox),
     el("div", {class: "jwhen"}, row("From", from), row("Until (optional)", until)), remindBox,
-    el("p", {class: "hint", text: `Times are in ${zone}` + (r && r.tz ? ", the time zone it was set in." : ", your time zone (Settings → Display → Dates and times).") +
-      " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed."}),
-    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
-  if (r && r.times.length) r.times.forEach((t, i) => addTime(t, (r.amounts || [])[i])); else addTime("08:00");
+    el("p", {class: "hint"}, ...zoneSaid,
+      " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed.")];
+  if (r && r.times.length) r.times.forEach((t, i) => addTime(t, (r.amounts || [])[i])); else addTime(blank ? "" : "08:00");
   shown();
   const bad = (input, words) => { sayIn(msg, words, true); input.setAttribute("aria-invalid", "true"); input.addEventListener("input", () => input.removeAttribute("aria-invalid"), {once: true}); input.focus(); };
-  form.onsubmit = ev => {
-    ev.preventDefault();
+  // (#1683) anything changed from a new line's start: a time or amount, As needed, the days, From changed by hand, Until,
+  // Remind me (then read() says what's missing, never dropped unsaid)
+  let fromSet = false, remindWas = remind.checked;
+  from.addEventListener("input", () => { fromSet = true; });
+  const given = () => need.checked || [...times.querySelectorAll("input")].some(i => i.value.trim()) || days.size < MR_DAYS.length
+    || fromSet || !!until.value || remind.checked !== remindWas;
+  const read = () => {
     const rows = need.checked ? [] : [...times.children].map(t => t.querySelectorAll("input")).filter(t => t[0].value);
-    if (!need.checked && !rows.length) { sayIn(msg, "Give at least one time of day.", true); times.querySelector("input").focus(); return; }
-    for (const t of rows) if (Number.isNaN(mrNum(t[1].value))) return bad(t[1], `${t[1].getAttribute("aria-label")} isn't a number above 0.`);
-    if (need.checked && Number.isNaN(mrNum(usual.value))) return bad(usual, "The usual amount isn't a number above 0.");
-    if (!days.size) { sayIn(msg, "Pick at least one day.", true); dayBox.querySelector("button").focus(); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value)) { sayIn(msg, "Pick the date it starts from.", true); from.focus(); return; }
-    const out = {med: m.key, times: rows.map(t => t[0].value.slice(0, 5)), amounts: rows.map(t => ({amount: mrNum(t[1].value), unit: t[2].value.trim()})),
+    if (!need.checked && !rows.length) { sayIn(msg, "Give at least one time of day.", true); times.querySelector("input").focus(); return null; }
+    for (const t of rows) if (Number.isNaN(mrNum(t[1].value))) return bad(t[1], `${t[1].getAttribute("aria-label")} isn't a number above 0.`), null;
+    if (need.checked && Number.isNaN(mrNum(usual.value))) return bad(usual, "The usual amount isn't a number above 0."), null;
+    if (!days.size) { sayIn(msg, "Pick at least one day.", true); dayBox.querySelector("button").focus(); return null; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value)) { sayIn(msg, "Pick the date it starts from.", true); from.focus(); return null; }
+    return {times: rows.map(t => t[0].value.slice(0, 5)), amounts: rows.map(t => ({amount: mrNum(t[1].value), unit: t[2].value.trim()})),
       days: MR_DAYS.map(d => d[0]).filter(d => days.has(d)), start: from.value, until: until.value || null, tz: zone, asneeded: need.checked,
       dose: need.checked ? {amount: mrNum(usual.value), unit: usualUnit.value.trim()} : null, on: !need.checked && remind.checked};
-    if (r) out.was = r.rev;   // (#1563) refused when someone saved it since
-    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify(out)}, msg, m, r && (() => {
-      const now = MEDS.find(x => x.key === m.key), line = (DATA.reminders || []).find(x => x.id === r.id);
-      if (now && line) medReminderForm(now, line); else if (now) openMedication(now); else closeDrawer();
-    }));
   };
-  body.append(form);
-  showDrawer();
-  (need.checked ? need : times.querySelector("input")).focus({preventScroll: true});
+  return {nodes, from, given, read, fromSet: () => fromSet, first: () => need.checked ? need : times.querySelector("input")};
 }
 /* a schedule line's change sent, its reply put in place. again: its form's, to draw it again once refused as changed
-   since (followups.js staleSaid, #1563) */
-async function mrSend(path, opts, msg, m, again = null) {
-  const free = drawerBusy(msg), at = drawerNow();
+   since (followups.js staleSaid, #1563). at (#1683): the drawerNow() its form's save began at, when an earlier request
+   went first (Add a medication's), so a drawer opened or closed meanwhile isn't drawn over; quiet: its caller says it.
+   -> true once saved, what was said when refused, or undefined with a save from it on its way already */
+async function mrSend(path, opts, msg, m, again = null, {at: began = null, quiet = false} = {}) {
+  const free = drawerBusy(msg), at = began ?? drawerNow();
   if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/medications/reminders${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); const said = noServer(msg); sayIn(msg, said, true); return said; }
   free();
   if (!r.ok) {
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`;
     if (r.status === 409 && again) staleSaid(msg, said, again); else sayIn(msg, said, true);
-    return;
+    return said;
   }
   const same = drawerSaved(msg, at);   // saved (drawer.js): drawn again if the drawer still shows it
   storePut("reminders", j);
   if (same) medAgain(MEDS.find(x => x.key === m.key));
   const sw = opts.method === "PATCH" && JSON.parse(opts.body), now = j.reminders?.[0] || {};
-  announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved."
+  if (!quiet) announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved." + (j.tomorrow ? " It counts from tomorrow: today's dose is already logged." : "")
     : "paused" in sw ? (now.paused ? "Paused: its doses leave Today and the counts." : "Resumed: its doses are on Today again.")
     : now.on ? "Remind me on." : "Remind me off.");
+  return true;
 }

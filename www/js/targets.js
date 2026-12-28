@@ -137,6 +137,11 @@ function targetSaid(k, before, after) {
   const u = after.unit || TGT[k].units[0], pl = (k === "glucose" || k === "cgm") ? (u === "mmol/L" ? 1 : 0) : TGT[k].places;
   return `${before ? "Changed" : "Saved"} the target for ${tgtLower(k)}: ${k === "bp" ? tgtBpText(after) : tgtRange(tgtConv(k, after.low, u), tgtConv(k, after.high, u), pl, TGT_UNIT[u] || u)}.`;
 }
+/* a measure's fields shown, its "Add a target" gone */
+function targetOpen(form) {
+  form.hidden = false;
+  form.parentElement.querySelector(".tgt-add")?.remove();
+}
 /* p: the profile; a: GET person's answer; pref: this person's Units choices (settings/user units); send(path, method,
    payload, said, focusId, quiet) as about.js's, the words to say once done (naming the profile if another is shown
    by then, #377); undo(left, path, method, payload, said, since, focusId) about.js's, for an Undo (#367); saveBar(ev)
@@ -169,7 +174,10 @@ function targetsCard(p, a, pref, send, undo, saveBar, notSaved) {
           num("low", "Low end", t ? tgtConv(k, t.low, unit) : null), num("high", "High end", t ? tgtConv(k, t.high, unit) : null))];
     const by = el("input", {type: "text", name: "by", id: id + "-by", maxlength: 80, value: t ? t.by || "" : "", autocomplete: "off"});
     const on = el("input", {type: "date", name: "on", id: id + "-on", value: t ? t.on || "" : "", min: "1900-01-01", max: isoDay(Date.now())});
-    const form = el("form", {class: "tgt-form", "aria-labelledby": id + "-hd", onsubmit: saveBar},
+    // one not in use shows its name and "Add a target", which opens its fields (aboutCount, about.js, for one typed in and drawn again)
+    const add = t ? null : el("button", {class: "btn small tgt-add", type: "button", id: id + "-add", "aria-label": `Add a target for ${tgtLower(k)}`, text: "Add a target",
+      onclick: () => { targetOpen(form); form.querySelector("input").focus(); }});
+    const form = el("form", {class: "tgt-form", hidden: t ? null : "", "aria-labelledby": id + "-hd", onsubmit: saveBar},
       ...fields,
       el("div", {class: "tgt-who"}, el("label", {class: "about-num"}, "Set by (optional)", by), el("label", {class: "about-num"}, "On (optional)", on)),
       t ? el("div", {class: "about-row"},
@@ -181,12 +189,12 @@ function targetsCard(p, a, pref, send, undo, saveBar, notSaved) {
               toast(`${done} It was ${now}.`, {action: "Undo", onAction: () => undo(got => !(got.targets || {})[k],   // none entered since
                 `profiles/${p.id}/person`, "PUT", {targets: {[k]: was}}, `Undone: the target for ${tgtLower(k)} is back.`,
                 `A target for ${tgtLower(k)} was entered since: it's left as it is.`, id + "-hd")}); }})) : null);
-    box.append(setRow([head, said], form, {tag: "section", class: "tgt-one", "aria-labelledby": id + "-hd", "data-field": k, "data-unit": k === "bp" ? null : unit}));
+    box.append(setRow([head, said], add ? [add, form] : form, {tag: "section", class: "tgt-one", "aria-labelledby": id + "-hd", "data-field": k, "data-unit": k === "bp" ? null : unit}));
   }
   return el("div", {},
     el("p", {class: "hint", text: "For readings taken at home: a target each, as your care team gave it. Optional; with none entered, nothing changes."}),
     aboutWords("Body and activity draws each one on its chart, marks a reading at home above or below it with ▲ or ▼ and words, and says how many in the period were. " +
       "CGM time in your own range is shown beside the standard published range, each labelled. A visit summary or share link includes them only when you tick “Your targets for home readings”. " +
-      "Sanguity never suggests a target or says what one should be. Values are in your units (Settings → Display → Units). This isn't medical advice."),
+      "Sanguity never suggests a target or says what one should be. Values are in your units (Settings → You → Display → Units). This isn't medical advice."),
     box);
 }

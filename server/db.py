@@ -1474,13 +1474,333 @@ SCHEMA = [
     """
     ALTER TABLE notify_topics ADD COLUMN renewed INTEGER;
     """,
+    # version 64 (DOC-1, documents 2, #1400): a keyed hash of each document's stored bytes, so the same file added again
+    # is found (doc_sha.py); keyed by the pepper, so it says nothing of the file to someone holding only the database and
+    # survives a key rotation; NULL until worked out, '' when its file couldn't be read. Looked up within the profile.
+    """
+    ALTER TABLE documents ADD COLUMN sha TEXT;
+    CREATE INDEX documents_sha ON documents(profile_id, sha);
+    """,
+    # version 65 (DOC-2, documents 3, #1401): the documents' catalogue. doc_catalog: one row a document, the person's
+    # Kind, From, tags, note, Kept at and whether it's filed (body, encrypted JSON), found by a keyed hash of its
+    # record's key (records.key_hashes of edits.key_of), as cost_marks are, so a re-pull or an undo-and-redo keeps it;
+    # the key itself encrypted beside it (Export everything carries it; edits.follow_rebuild and records.rekey_stamped
+    # move a row with the edits when a record's key changes, doccat.move_keys, #1879). doc_tags: a profile's tags, the
+    # name encrypted, the colour an index into the tag set (0-11). doc_links: links between a document and other records (linked records,
+    # a later slice), keyed hashes of both, the pair encrypted; 'unlinked' only hides a link an import made. All go with
+    # the profile. The marker: the Key documents' move from the keyDocs setting into the catalogue hasn't run yet (it
+    # needs the key, so start-up does it, doccat.move_keydocs, and clears it).
+    """
+    CREATE TABLE doc_catalog(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        key_hash TEXT NOT NULL,          -- records.key_hashes of the event's key (edits.key_of)
+        key TEXT NOT NULL,               -- the key itself, encrypted (Export everything carries it)
+        body TEXT NOT NULL,              -- encrypted JSON: kind, keyKind, from, tags [tag ids], note, kept, filed, ruled
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed INTEGER,
+        UNIQUE(profile_id, key_hash));
+    CREATE TABLE doc_tags(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,              -- encrypted
+        colour INTEGER NOT NULL,         -- an index into the palette's tag set (0-11), plain
+        created INTEGER NOT NULL);
+    CREATE INDEX doc_tags_profile ON doc_tags(profile_id);
+    CREATE TABLE doc_links(            -- (owner 2026-12-12) links between a document and other records, 5.9
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        doc_hash TEXT NOT NULL,          -- records.key_hashes of the document's event key
+        rec_hash TEXT NOT NULL,          -- keyed hash of the record's reference (5.9)
+        body TEXT NOT NULL,              -- encrypted JSON: {doc: key, rec: reference}
+        state TEXT NOT NULL CHECK(state IN ('linked','unlinked')),   -- 'unlinked' only hides a link the import made
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
+        UNIQUE(profile_id, doc_hash, rec_hash));
+    CREATE INDEX doc_links_rec ON doc_links(profile_id, rec_hash);
+    INSERT OR REPLACE INTO meta(k, v) VALUES('keydocs_moved', '1');
+    """,
+    # version 66 (UPLOAD-ASIDE, #1863): the upload of the PDFs and pictures an upload's read set aside, those no importer
+    # read (jobs._set_aside), for its review, failure or nothing-to-import card to offer as documents; NULL when none.
+    """
+    ALTER TABLE jobs ADD COLUMN aside INTEGER REFERENCES uploads(id) ON DELETE SET NULL;
+    """,
+    # version 67 (PREP-1, visit-prep 2, #1668): visit prep (visitprep.py). A prep per profile and upcoming appointment.
+    # body, encrypted: {appt: {ident, t, title, who, where}, visit: {id, t, title} | null (the visit record it's matched
+    # to, once confirmed), done: bool, done_at}. Items: questions, notes and references in order, under a prep, or with
+    # prep_id NULL under the profile's general prep ("not for a particular appointment", which has no row); private_to:
+    # the account only it is for (NULL: shared with the profile). body, encrypted: {kind, text, ref, state: "open" |
+    # "asked" | "not_asked", answer, followup: the follow-up id made from it, carried_from: an item id}; or, for a draft
+    # moved in by step PREP-2, the draft's text as a JSON string (read as its lines, one question each, and written back
+    # as items on its first change).
+    """
+    CREATE TABLE visit_preps(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed_name TEXT,
+        changed INTEGER);
+    CREATE INDEX visit_preps_profile ON visit_preps(profile_id);
+    CREATE TABLE visit_prep_items(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        prep_id INTEGER REFERENCES visit_preps(id) ON DELETE CASCADE,   -- NULL: the general prep
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        private_to INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        body TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed_name TEXT,
+        changed INTEGER);
+    CREATE INDEX visit_prep_items_prep ON visit_prep_items(profile_id, prep_id, position);
+    CREATE INDEX visit_prep_items_private ON visit_prep_items(profile_id, private_to);
+    CREATE TRIGGER visit_prep_items_unshared AFTER DELETE ON memberships BEGIN
+        DELETE FROM visit_prep_items WHERE profile_id=OLD.profile_id AND private_to=OLD.user_id;
+    END;
+    """,
+    # version 68 (PREP-2, visit-prep 5, #1668): each person's questions draft for the visit summary (summary_drafts,
+    # version 31, #219) moved into their own general visit prep: one item, private to them, first in their list
+    # (position -1), its writer, name and time kept; its body the draft's sealed text as it was (a JSON string:
+    # visitprep reads it as its lines and writes them as items on its writer's first change). A draft whose account or
+    # profile is gone (only where foreign keys were once off) is nobody's to read: left out, never a row pointing at
+    # nothing. Then the table goes (its index and trigger with it).
+    """
+    INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+        SELECT NULL, d.profile_id, d.user_id, -1, d.sealed, d.user_id, u.username, d.changed
+        FROM summary_drafts d JOIN users u ON u.id = d.user_id JOIN profiles p ON p.id = d.profile_id ORDER BY d.id;
+    DROP TRIGGER summary_drafts_unshared;
+    DROP TABLE summary_drafts;
+    """,
+    # version 69 (OFF, off-site backups 2, #156): off-site copies (offsite.py; sent, listed, checked and pruned by the
+    # off-site thread, slice 3). offsite_copies: a copy at a target (sha256 hex of kind|endpoint|bucket-or-folder|prefix:
+    # a change of target starts afresh), by the local backup's name, with the sealed object's size and sha256 and its
+    # outer key's id (hex: which data key it needs). offsite_runs: what was asked of the off-site thread and how it went,
+    # as backup_runs (version 28). Install-wide, no health information: nothing sealed. A restore keeps today's (backup.py).
+    """
+    CREATE TABLE offsite_copies(
+        id INTEGER PRIMARY KEY,
+        target TEXT NOT NULL,          -- sha256 hex of kind|endpoint|bucket-or-folder|prefix: a change of target starts afresh
+        name TEXT NOT NULL,            -- the local backup's name (backup.NAME)
+        size INTEGER NOT NULL,         -- bytes of the sealed object
+        sha256 TEXT NOT NULL,          -- of the sealed object
+        key_id TEXT NOT NULL,          -- hex of the 4-byte id of K_out (which data key it needs; an id, not a secret)
+        uploaded INTEGER NOT NULL,
+        checked INTEGER, check_ok INTEGER,
+        state TEXT NOT NULL CHECK(state IN ('present', 'deleted', 'missing', 'expired')),
+        gone INTEGER,                  -- when it was deleted or found missing
+        UNIQUE(target, name));
+    CREATE TABLE offsite_runs(        -- as backup_runs (version 28)
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK(kind IN ('upload', 'check', 'fetch', 'prune', 'rekey', 'list')),
+        origin TEXT NOT NULL CHECK(origin IN ('manual', 'schedule')),
+        state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'done', 'failed')),
+        file TEXT, stage TEXT, done INTEGER, total INTEGER, ok INTEGER, message TEXT, result TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
+        created INTEGER NOT NULL, started INTEGER, finished INTEGER);
+    """,
+    # version 70 (SUP, refill running low 3, #1667): each medication's supply settings (med_supply.py; supply.py counts
+    # with them). One row per profile and medication, found by the medication's grouping key inside body, as
+    # med_reminders' lines are. body, encrypted: {med: the key, name: what it was called when set, usual_days: int |
+    # null, usual_qty: {amount, unit} | null, counts: [{day, amount, unit}] (the latest 20), lead: int | null (days
+    # before the end to say it's running low; null: the profile's setting), remind: bool (Remind me), off: bool (not
+    # counted)}. Who set it and when are plain. AUTOINCREMENT alone, as followups (version 56).
+    """
+    CREATE TABLE med_supply(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed_name TEXT,
+        changed INTEGER);
+    CREATE INDEX med_supply_profile ON med_supply(profile_id);
+    """,
+    # version 71 (NEWS, whats-new 1, #1670): what's new since each account last said Done to What's new on a profile it
+    # can see (whats_new.py). Its marker: the newest import it had been shown then, and when. An import is new to the
+    # account when its id is greater and someone else brought it (whats_new.new_imports). Kept across a restore with
+    # today's access (backup.ACCESS_TABLES), gone when the account's access to the profile ends (accounts.end_lost_access).
+    # Every account with access starts at its profile's newest import, so nothing already there is new on the day of the
+    # update; a membership made later starts the same way (whats_new.start). A membership whose account or profile is
+    # gone (only where foreign keys were once off) gets none: never a row pointing at nothing.
+    """
+    CREATE TABLE news_seen(
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        import_id INTEGER NOT NULL,                -- no reference: an undone import's id stays the marker
+        at INTEGER NOT NULL,                       -- when it was set
+        PRIMARY KEY(user_id, profile_id));
+    CREATE INDEX news_seen_profile ON news_seen(profile_id);
+    INSERT INTO news_seen(user_id, profile_id, import_id, at)
+        SELECT m.user_id, m.profile_id, COALESCE((SELECT MAX(i.id) FROM imports i WHERE i.profile_id = m.profile_id), 0),
+               CAST(strftime('%s', 'now') AS INTEGER)
+        FROM memberships m JOIN users u ON u.id = m.user_id JOIN profiles p ON p.id = m.profile_id;
+    """,
+    # version 72 (LOOK-1, needs-a-look 2, #1671): Waiting for you's answers (look_marks: "the date is right"; needs-a-look
+    # 3's "not the same visit"), each found by a keyed hash of what it answers (a record's key, a lab result's point
+    # key), its words sealed for Your answers; a lab spreadsheet's matched columns (csv_maps, needs-a-look 7, #1383),
+    # found by a keyed hash of its header row evened out. And edits made again with 'result_day' in its action CHECK
+    # (needs-a-look 8), every row and id copied, its sqlite_sequence row carried over (DROP TABLE takes it) so no id is
+    # given again (#588).
+    """
+    CREATE TABLE look_marks(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('date_ok', 'not_same_visit')),
+        target TEXT NOT NULL,
+        value TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL);
+    CREATE UNIQUE INDEX look_marks_target ON look_marks(profile_id, kind, target);
+    CREATE TABLE csv_maps(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        lookup TEXT NOT NULL,
+        mapping TEXT NOT NULL,
+        import_id INTEGER,
+        used INTEGER NOT NULL DEFAULT 0,
+        created INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL);
+    CREATE UNIQUE INDEX csv_maps_lookup ON csv_maps(profile_id, lookup);
+    CREATE TABLE edits_look1(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        target TEXT NOT NULL,
+        target_key TEXT NOT NULL,
+        action TEXT NOT NULL CHECK(action IN ('hide', 'rename', 'date', 'not_stay', 'merge', 'kind', 'kind_rule', 'result_day')),
+        other TEXT,
+        other_key TEXT,
+        value TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        at INTEGER NOT NULL);
+    INSERT INTO edits_look1(id, profile_id, target, target_key, action, other, other_key, value, created_by, at)
+        SELECT id, profile_id, target, target_key, action, other, other_key, value, created_by, at FROM edits;
+    INSERT INTO sqlite_sequence(name, seq) SELECT 'edits_look1', 0
+        WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='edits_look1')
+          AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='edits');
+    UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='edits'), 0))
+        WHERE name='edits_look1';
+    DROP TABLE edits;
+    ALTER TABLE edits_look1 RENAME TO edits;
+    CREATE INDEX edits_target ON edits(profile_id, target);
+    """,
+    # version 73 (SHR, sharing-port 2, #1339): whether a share link or calendar feed may be opened through the sharing
+    # port (Settings → Install → General → Sharing port). Every one made before is 0: turning the port on exposes none.
+    # Plain integers, not secrets: nothing encrypted, nothing for key rotation.
+    """
+    ALTER TABLE share_links ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;     -- 1: may be opened through the sharing port
+    ALTER TABLE calendar_feeds ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;  -- 1: may be fetched through the sharing port
+    """,
+    # version 74 (DOC-3, documents 4, #1402): document rules (docrules.py). doc_rules: a profile's rules in the order they
+    # run (position, the lowest first), each's body encrypted: {match, field, words, tags [tag ids], kind, from, on}.
+    # documents.rules_run: whether the rules (and, for one added on Documents, the suggestions from its text) have run on
+    # a document: 0 not yet, 1 on its name (its text still to be read), 2 done; the OCR thread's docrules.step runs them.
+    # Every document already here is done, but those added on Documents, so those waiting in the Inbox get suggestions.
+    """
+    CREATE TABLE doc_rules(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,       -- the order the rules run in, the lowest first
+        body TEXT NOT NULL,              -- encrypted JSON: match, field, words, tags [tag ids], kind, from, on
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed INTEGER);
+    CREATE INDEX doc_rules_profile ON doc_rules(profile_id, position);
+    ALTER TABLE documents ADD COLUMN rules_run INTEGER NOT NULL DEFAULT 0;
+    UPDATE documents SET rules_run = 2 WHERE import_id IS NULL
+        OR import_id NOT IN (SELECT id FROM imports WHERE origin = 'manual' AND format = 'documents');
+    CREATE INDEX documents_rules_due ON documents(rules_run) WHERE rules_run < 2;
+    """,
+    # version 75 (#1673, step APL): appeals of claims, a profile's own record of each level of an appeal; the body
+    # encrypted (appeals.py: the claim's key, the rule, level, status, dates, amount, reference, note), names and times plain
+    """CREATE TABLE claim_appeals(id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+           body TEXT NOT NULL, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
+           created INTEGER NOT NULL, changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed_name TEXT, changed INTEGER);
+       CREATE INDEX claim_appeals_profile ON claim_appeals(profile_id);""",
+    # version 76 (UPD, updater 2, #1598): one-click updates through the updater (server/updater.py): one row per update
+    # asked for, and how it went. Nothing here is health information (versions, a backup's file name, the asker's name,
+    # the updater's words, cleaned), so nothing is sealed. And backup_runs made again so its origin may be 'update': the
+    # backup an update makes first. Every row and id kept (steps run with foreign keys off).
+    """
+    CREATE TABLE update_runs(
+        id INTEGER PRIMARY KEY,
+        run TEXT NOT NULL UNIQUE,                 -- the mailbox request's id (a UUID)
+        from_version TEXT NOT NULL, to_version TEXT NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('requested', 'preparing', 'backing_up', 'applying', 'rolling_back',
+                                            'done', 'rolled_back', 'failed', 'cancelled', 'stuck')),
+        stage TEXT,                               -- in words, for the page
+        backup TEXT,                              -- the pre-update backup's file name in BACKUP_DIR
+        message TEXT,                             -- why it failed or rolled back (cleaned: no control characters, no NAME= lines)
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL, finished INTEGER);
+    CREATE TABLE backup_runs_upd(
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK(kind IN ('backup', 'check')),
+        origin TEXT NOT NULL CHECK(origin IN ('manual', 'schedule', 'update')),
+        state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'done', 'failed')),
+        file TEXT, size INTEGER, stage TEXT, done INTEGER, total INTEGER, ok INTEGER, message TEXT, result TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,                -- the username then, "scheduled backup" or "updater"
+        created INTEGER NOT NULL, started INTEGER, finished INTEGER);
+    INSERT INTO backup_runs_upd(id, kind, origin, state, file, size, stage, done, total, ok, message, result, created_by,
+                                created_name, created, started, finished)
+        SELECT id, kind, origin, state, file, size, stage, done, total, ok, message, result, created_by, created_name,
+               created, started, finished FROM backup_runs;
+    DROP TABLE backup_runs;
+    ALTER TABLE backup_runs_upd RENAME TO backup_runs;
+    """,
+    # version 77 (LOOK-2, needs-a-look 4, #1648): a person's choice for a test's results in a unit Sanguity can't convert
+    # to its chart's (unit_choices: Keep apart, or the same unit written another way), found by a keyed hash of the test
+    # (its LOINC code, else its name) and the unit's comparable form, its words sealed; the import whose review made it
+    # noted for its Undo (needs-a-look 5), not a reference: import ids are never given again (#588)
+    """
+    CREATE TABLE unit_choices(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        lookup TEXT NOT NULL,
+        value TEXT NOT NULL,
+        import_id INTEGER,
+        used INTEGER NOT NULL DEFAULT 0,
+        created INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed INTEGER,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL);
+    CREATE UNIQUE INDEX unit_choices_lookup ON unit_choices(profile_id, lookup);
+    """,
+    # version 78 (LOOK-3, needs-a-look 5, #1648): the unit question's picks a review's confirm sent ({ref: {choice,
+    # target}}), sealed, until the job saves them, as jobs.labs holds the lab names' (version 16)
+    """
+    ALTER TABLE jobs ADD COLUMN units TEXT;
+    """,
 ]
+
+
+class Connection(sqlite3.Connection):
+    """A request's connection (main.get_db) also holds what the request's access checks allowed, so dbm.transaction can
+    ask it again under the write lock: it goes when the connection does, never kept apart under an id that a later
+    connection could reuse."""
+    asked = None      # {(account, session, profile): the role main.need was given}
+    asked_admin = None   # (account, session) of the admin check
+    recheck = None    # main._recheck_access, set by the first check made
+
+
+def forget_access(db):
+    """The request's own write has just ended the access it was let in by (leaving a profile, removing it, removing
+    or demoting oneself): later writes of that request, which it makes for the caller as it ends, aren't asked again."""
+    if isinstance(db, Connection):
+        db.asked, db.asked_admin = None, None
 
 
 def connect():
     # autocommit (explicit BEGIN where needed). One connection per request, but FastAPI may run a request's
     # dependencies and handler on different worker threads, so the same-thread check is off.
-    db = sqlite3.connect(config.DB_PATH, timeout=10, isolation_level=None, check_same_thread=False)
+    db = sqlite3.connect(config.DB_PATH, timeout=10, isolation_level=None, check_same_thread=False, factory=Connection)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
@@ -1504,10 +1824,23 @@ def _refuse_newer(db):
         raise SystemExit("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
 
 
+def _statements(sql):
+    """A schema step's statements, one at a time (a trigger's own semicolons don't end it), as executescript would run
+    them; that one commits first, so a step couldn't look at the version under the same lock it changes it in."""
+    part = ""
+    for piece in sql.split(";")[:-1]:
+        part += piece + ";"
+        if sqlite3.complete_statement(part):
+            yield part
+            part = ""
+    yield part + sql.rsplit(";", 1)[-1]   # (what follows the last one: a comment, or nothing)
+
+
 def upgrade(db):
     """Run the schema steps db hasn't had. With foreign keys off, as SQLite says to make a table again that others
     point at (version 37): dropping the old one would otherwise take their rows with it. Each step is checked before
-    it commits: it may leave no row pointing at nothing that wasn't so before."""
+    it commits: it may leave no row pointing at nothing that wasn't so before. The version is read again under the
+    write lock before each step: another start or command, begun at the same moment, may have run it."""
     _refuse_newer(db)
     have = db.execute("PRAGMA user_version").fetchone()[0]
     if have >= len(SCHEMA):
@@ -1515,8 +1848,13 @@ def upgrade(db):
     db.execute("PRAGMA foreign_keys=OFF")
     try:
         for v, sql in enumerate(SCHEMA[have:], start=have + 1):
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("PRAGMA user_version").fetchone()[0] >= v:
+                db.execute("COMMIT")
+                continue
             before = set(map(tuple, db.execute("PRAGMA foreign_key_check")))
-            db.executescript("BEGIN;" + sql)
+            for one in _statements(sql):
+                db.execute(one)
             broken = set(map(tuple, db.execute("PRAGMA foreign_key_check"))) - before
             if broken:
                 raise RuntimeError(f"schema version {v} would leave rows pointing at nothing: {sorted(broken)[:5]}")
@@ -1531,6 +1869,11 @@ def upgrade(db):
 
 
 _after = {}   # id(connection): what to do once the transaction it's in (transaction()) commits (after_commit)
+# (#1909) id(connection): the profiles whose records_rev its open transaction has moved (records._bump). Kept per
+# connection, as _after is: a connection serves one request at a time, so only its own thread touches its set, and
+# another connection never sees the uncommitted rev. records._entry keeps nothing it reads for such a profile until
+# the transaction ends: what it read may yet be rolled back, and the next change moving the rev would find it kept.
+_bumped = {}
 
 
 @contextmanager
@@ -1539,17 +1882,40 @@ def transaction(db):
     ROLLBACK if anything inside raises. What after_commit was given inside runs once it has committed."""
     db.execute("BEGIN IMMEDIATE")
     _after[id(db)] = later = []
+    _bumped[id(db)] = moved = set()
     try:
         try:
+            if isinstance(db, Connection) and db.recheck and (db.asked or db.asked_admin):
+                try:
+                    db.recheck(db)   # what the request was let in by, asked again now that nothing else is writing
+                except BaseException:   # refused: what the request then does is only to take back what it wrote already
+                    forget_access(db)
+                    raise
             yield db
         except BaseException:
-            db.execute("ROLLBACK")
+            if db.in_transaction:   # (SQLite has rolled it back by itself on a full disk or a failed write: its error stays)
+                db.execute("ROLLBACK")
+            _forget(moved)
             raise
-        db.execute("COMMIT")
+        try:
+            db.execute("COMMIT")
+        except BaseException:   # (SQLITE_BUSY, say) the transaction may yet roll back: its profiles forgotten too
+            _forget(moved)
+            raise
     finally:
         _after.pop(id(db), None)
+        _bumped.pop(id(db), None)
     for fn in later:
         fn()
+
+
+def _forget(moved):
+    """(#1909) A backstop: records._entry keeps nothing it reads of a profile whose rev an open transaction has moved, so
+    there should be nothing of those profiles to forget when it doesn't commit; forgotten all the same."""
+    if moved:
+        from . import records
+        for pid in moved:
+            records.forget(pid)
 
 
 def after_commit(db, fn):

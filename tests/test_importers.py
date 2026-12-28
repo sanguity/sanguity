@@ -9,6 +9,7 @@ needs no change here: add its module and a fixture folder.
 
   python -m unittest discover -s tests -p "test_importer*.py" -v
 """
+import unittest.mock
 import glob, json, os, re, shutil, subprocess, sys, tempfile, types, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +17,8 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
-from server.importers import common   # noqa: E402
+from server.importers import _people, common   # noqa: E402
+from server.importers import csv_labs   # noqa: E402
 
 
 def fake(name, score, data=None):
@@ -31,6 +33,98 @@ def fake(name, score, data=None):
 
 
 FILES = {"a.txt": "/nowhere/a.txt"}
+
+
+class NotBlood(unittest.TestCase):
+    """The list's labs are blood tests: without a LOINC code, one of its names in a panel or a specimen of something else
+    is another test, charted apart (common.series_name). Where nothing says, or a code does, as before."""
+    def test_what_a_panel_or_specimen_says(self):
+        for name, code, where, want in (
+                ("GLUCOSE", None, ["Urinalysis, Complete"], "Glucose (urine)"), ("Creatinine", None, ["Microalb/Creat Ratio"], "Creatinine (urine)"),
+                ("Glucose", None, ["CSF"], "Glucose (CSF)"), ("White Blood Cell Count", None, ["Cell count, CSF"], "WBC (CSF)"),
+                ("Albumin", None, ["Stool, with occult blood"], "Albumin (stool)"), ("Glucose", None, ["Pleural fluid"], "Glucose (body fluid)"),
+                ("HGB", None, ["Urinalysis"], "Hemoglobin (urine)"), ("Hemoglobin", None, ["Stool, immunochemical"], "Hemoglobin (stool)"),
+                ("Hemoglobin", None, ["CMP + UA"], "Hemoglobin"), ("Hemoglobin", "718-7", ["Urinalysis"], "Hemoglobin"),
+                ("GLUCOSE", None, ["CBC"], "Glucose, Blood"), ("GLUCOSE", None, [None, ""], "Glucose, Blood"),
+                ("GLUCOSE", None, ["Blood", "Urinalysis"], "Glucose, Blood"),
+                ("Creatinine", None, ["Creatinine clearance, 24 hour urine"], "Creatinine"),   # either: as before
+                ("Glucose", "2345-7", ["Urinalysis"], "Glucose, Blood"),   # its code
+                ("Glucose, Blood", None, ["Urinalysis"], "Glucose, Blood"), ("Sodium, Urine, Random", None, ["Urine"], "Sodium, Random Urine"),
+                ("eGFR CKD-EPI", None, ["Albumin, urine"], "CKD-EPI eGFR"), ("Ketones", None, ["Urinalysis"], "Ketones")):   # (not the list's)
+            with self.subTest(name=name, where=where):
+                self.assertEqual(common.series_name(name, code, *where), want)
+        self.assertEqual([common.specimen_base(n) for n in ("Glucose (urine)", "WBC (CSF)", "Glucose (mmol/L)", "Ketones (urine)", "Glucose, Blood", None)],
+                         ["Glucose, Blood", "WBC", None, None, None, None])
+
+    def test_a_panel_of_more_than_the_specimen_is_the_blood_tests(self):
+        """A panel's words tell a result apart only where they name nothing but what was measured in the specimen: one that
+        holds a urinalysis beside a blood panel says nothing of each result, and leaves them the blood tests they were."""
+        for panel in ("KIDNEY PROFILE WITH URINE ALBUMIN", "CMP14+LP+CBC/D/Plt+UA/M", "CMP, CBC, Urinalysis", "CMP + UA", "CMP (no UA)", "Renal panel with microalbumin",
+                      "Prenatal panel w/ urine culture", "CBC w/ stool occult blood", "Ur & Cr", "Uric Acid (UA)", "Cell count + UA", "Creatinine (no UA)", "Hepatitis B and stool culture"):
+            with self.subTest(panel):
+                self.assertEqual([common.series_name(n, None, panel) for n in ("CREATININE", "WBC")], ["Creatinine", "WBC"])
+        for panel, want in (("UA/M w/rflx Culture, Routine", "urine"), ("Urinalysis, Complete w/Reflex to Culture", "urine"), ("URINALYSIS WITHOUT MICROSCOPIC", "urine"),
+                            ("MICROALBUMIN, RANDOM URINE (W/CREATININE)", "urine"), ("Protein/Creat Ratio, 24hr Urine", "urine"), ("POCT urine dipstick", "urine"),
+                            ("Creatinine, Urine", "urine"), ("Cell Count and Differential, CSF", "CSF"), ("Joint fluid cell count", "body fluid"), ("Stool culture", "stool")):
+            with self.subTest(panel):
+                self.assertEqual(common.series_name("CREATININE", None, panel), f"Creatinine ({want})")
+        # a specimen field names the specimen in any words, and before the panel
+        self.assertEqual(common.series_name("CREATININE", None, "CMP + UA", specimen="Urine, midstream, sterile container"), "Creatinine (urine)")
+        self.assertEqual(common.series_name("CREATININE", None, "Urinalysis", specimen="Venous blood"), "Creatinine")
+
+    def labs(self, name, edit):
+        """The lab series of a fixture's upload, its files changed by edit(folder)."""
+        with tempfile.TemporaryDirectory() as d:
+            up = os.path.join(d, "up")
+            shutil.copytree(os.path.join(FIXTURES, "importers", *name.split("/")), up)
+            edit(up)
+            return {s["name"]: s for s in reg.run(reg.files_in(up))["data"]["labs"]}
+
+    def test_each_importer_reads_its_panel(self):
+        def fhir(up):
+            shutil.rmtree(up)
+            os.makedirs(up)
+            obs = lambda i, v, spec: {"resource": {"resourceType": "Observation", "id": i, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],   # noqa: E731
+                                                   "code": {"text": "Glucose", "coding": [{"system": "urn:lab", "code": "GLU"}]}, "specimen": {"display": spec},
+                                                   "effectiveDateTime": "2026-03-04T08:00:00Z", "valueQuantity": {"value": v, "unit": "mg/dL"}}}
+            with open(os.path.join(up, "b.json"), "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [obs("a", 95, "Venous blood"), obs("b", 250, "Urine")]}, f)
+
+        def mychart(up):
+            p = os.path.join(up, "test-results", "willowbrook_test_results_raw.json")
+            with open(p, encoding="utf-8") as f:
+                doc = json.load(f)
+            comp = lambda v: [{"componentInfo": {"name": "Glucose", "units": "mg/dL", "componentID": f"c{v}"}, "componentResultInfo": {"value": str(v), "numericValue": v}}]   # noqa: E731
+            doc = {**doc, "groups": [], "details": {k: {"orderName": order, "results": [{"name": order, "orderMetadata": {
+                "prioritizedInstantISO": "2026-03-04T08:00:00Z", "resultType": 1}, "resultComponents": comp(v)}]} for k, order, v in (("a", "Basic metabolic panel", 95), ("b", "Urinalysis", 250))}}
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+
+        def carespace(up):
+            for name, rows in (("lab_panels", [{"id": "1", "testName": "CMP"}, {"id": "2", "testName": "Urinalysis"}]),
+                               ("lab_results", [{"name": "Glucose", "labPanelRecordId": i, "observationDate": "2026-03-04T08:00:00", "value": {"value": v, "unit": "mg/dL"}}
+                                                for i, v in (("1", "95"), ("2", "250"))])):
+                with open(os.path.join(up, "api", name + ".json"), "w", encoding="utf-8") as f:
+                    json.dump({"data": rows}, f)
+
+        def ccda(up):
+            p = os.path.join(up, "harbor-view-ccd.xml")
+            org = lambda panel, v: (f'<entry><organizer classCode="BATTERY" moodCode="EVN"><id root="1.2.3" extension="{v}"/><code displayName="{panel}"/><statusCode code="completed"/>'   # noqa: E731
+                                    '<component><observation classCode="OBS" moodCode="EVN"><code code="GLU" codeSystem="1.2.3.4" displayName="Glucose"/>'
+                                    f'<effectiveTime value="20260304080000"/><value xsi:type="PQ" value="{v}" unit="mg/dL"/></observation></component></organizer></entry>')
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/>'
+                        '<templateId root="2.16.840.1.113883.10.20.22.1.2"/><component><structuredBody><component><section><templateId root="2.16.840.1.113883.10.20.22.2.3.1"/>'
+                        '<code code="30954-2" codeSystem="2.16.840.1.113883.6.1"/>' + org("CMP", 95) + org("Urinalysis", 250)
+                        + '</section></component></structuredBody></component></ClinicalDocument>')
+        for fixture, edit, keys in (("fhir/bundle", fhir, ("fhir:urn:lab|GLU", "fhir:urn:lab|GLU|urine")),
+                                    ("epic-mychart/willowbrook-export", mychart, ("loinc:2345-7", "epic-mychart:name|glucose (urine)")),
+                                    ("carespace/full", carespace, ("loinc:2345-7", "carespace:name|glucose (urine)")),
+                                    ("ccda/harbor-view-ccd", ccda, ("ccda:1.2.3.4|GLU", "ccda:1.2.3.4|GLU|urine"))):
+            with self.subTest(fixture):
+                labs = self.labs(fixture, edit)
+                got = {n: ([p[1] for p in s["pts"]], s["key"]) for n, s in labs.items() if n.startswith("Glucose")}
+                self.assertEqual(got, {"Glucose, Blood": ([95], keys[0]), "Glucose (urine)": ([250], keys[1])})
 
 
 class Registry(unittest.TestCase):
@@ -49,6 +143,91 @@ class Registry(unittest.TestCase):
             reg.run(FILES, modules=[fake("a", 0.0)])
         with self.assertRaisesRegex(ValueError, "empty"):
             reg.run({}, modules=[fake("a", 1.0)])
+
+    def test_whose_records_an_upload_says_it_holds(self):
+        """The name and birth date each kind of file gives, each person once; beside the profile's, in words."""
+        fix = os.path.join(ROOT, "tests", "fixtures", "importers")
+
+        def heard(mod, files):
+            with common.whose_heard() as whom:
+                self.assertEqual(set(mod.parse(files)), {"data", "warnings"}, "nothing of it in what's kept")
+            return [(p["name"], p["born"]) for p in _people.distinct([{"name": n, "born": b} for n, b in whom])]
+        for folder, want in (("fhir/bundle", [("Robin Example", "1980-04-02")]), ("ccda/maple-grove-ccd", [("Robin Example", "")]),
+                             ("carespace/full", [("Robin Example", "")]), ("sanguity/export", [("Example Person", "")])):
+            with self.subTest(folder):
+                files = reg.files_in(os.path.join(fix, folder))
+                self.assertEqual(heard(reg.match(files)["importer"], files), want)
+        for name, want in (("quest", ("TESTPERSON, MARGOT", "1971-04-12")), ("labcorp", ("Testperson, Jordan R", "1980-09-02"))):
+            files = {f"{name}.pdf": os.path.join(fix, "pdf-labs", f"{name}.pdf")} if os.path.isfile(os.path.join(fix, "pdf-labs", f"{name}.pdf")) \
+                else reg.files_in(os.path.join(fix, "pdf-labs", name))
+            self.assertEqual(heard(reg.get("pdf-labs"), files), [want])
+
+        ann, bob = _people.person("Ann Roe", "19800402"), _people.person("Bob  Roe", "1950-01-01")
+        self.assertEqual(ann, {"name": "Ann Roe", "born": "1980-04-02"})
+        self.assertEqual([_people.person("", b)["born"] for b in ("1980", "1980-13-01", None)], ["", "", ""])
+        self.assertEqual(_people.distinct([ann, _people.person("ROE, ANN Q"), _people.person("", "1980-04-02"), bob, "x", {"name": 5}]),
+                         [{"name": "ROE, ANN Q", "born": "1980-04-02"}, bob, {"name": "5", "born": ""}])
+        self.assertIsNone(_people.said([], "Ann", ""))
+        self.assertEqual(_people.said([ann], "Ánn", "1980-04-02"), {"text": ["This upload says its records are of Ann Roe, born Apr 2, 1980."], "differs": False})
+        self.assertEqual(_people.said([ann], "Bob Roe", "1950-01-01"),
+                         {"text": ["This upload says its records are of Ann Roe, born Apr 2, 1980.", "This profile's birth date is another: Jan 1, 1950.",
+                                   "This profile has another name: Bob Roe."], "differs": True})
+        two = _people.said([ann, bob], "", "")
+        self.assertEqual((two["text"], two["differs"]), (["This upload holds records of 2 people: Ann Roe, born Apr 2, 1980; Bob Roe, born Jan 1, 1950. "
+                                                         "Adding it puts them all in this profile."], True))
+        B = "1980-04-02"
+        same = lambda *xs: _people.distinct([{"name": n, "born": b} for n, b in xs])   # noqa: E731
+        for xs in ((("Robin Q Example", B), ("Robin Quentin Example", B)), (("Ann O'Brien", B), ("ANN OBRIEN", B)), (("Søren Kjær", B), ("Soren Kjaer", B)),
+                   (("", B), ("Example, Robin", "")), (("Example, Robin", ""), ("", B)), (("Robin Example", ""), ("", B), ("Robin Example", B))):
+            self.assertEqual([p["born"] for p in same(*xs)], [B], xs)
+        self.assertFalse(_people.same_name("Ann Roe", "Amy Roe"))
+        self.assertFalse(_people.same_name("Ann A Roe", "Amy B Roe"))
+        self.assertEqual(_people.said(same(("Ann Smith", B), ("Ann Jones", B)), "Ann Jones", B),
+                         {"text": ["This upload gives more than one name: Ann Smith; Ann Jones, born Apr 2, 1980. If they aren't one person, adding it puts "
+                                   "them all in this profile."], "differs": True})
+        self.assertIn("records of 2 people: Ann Smith or Ann Jones, born Apr 2, 1980; Bob Roe, born", _people.said(
+            same(("Ann Smith", B), ("Ann Jones", B), ("Bob Roe", "1950-01-01")), "", "")["text"][0])
+        self.assertEqual(_people.said(same(("", B)), "Ann", B)["text"], ["This upload says its records are of someone born Apr 2, 1980."])
+        self.assertIn("more than 10 people", _people.said(_people.distinct([{"name": chr(97 + i) * 3, "born": f"19{50 + i}-01-01"} for i in range(20)]), "", "")["text"][0])
+        for xs, want in (((("Ann Smith", ""), ("Ann Jones", "")), "Ann Smith; Ann Jones. If"),   # with one birth date or none, no one is counted
+                         ((("", B), ("Smith, Ann", ""), ("Jones, Ann", "")), "Smith, Ann; Jones, Ann, and the birth date Apr 2, 1980. If")):
+            got = _people.said(same(*xs), "", "")
+            self.assertTrue(got["differs"])
+            self.assertTrue(got["text"][0].startswith("This upload gives more than one name: " + want), got)
+        self.assertIn("at least 2 people: Ann Roe, born Apr 2, 1980; Bob Roe, born Jan 1, 1950; Kim Other.", _people.said(
+            same(("Ann Roe", B), ("Bob Roe", "1950-01-01"), ("Kim Other", "")), "", "")["text"][0])
+
+    def test_spreadsheets_nothing_reads_are_refused_in_the_lab_spreadsheets_words(self):   # #1383
+        d = tempfile.mkdtemp(prefix="sanguity-refusal-")
+        self.addCleanup(shutil.rmtree, d, True)
+
+        def write(rel, body):
+            path = os.path.join(d, rel)
+            with open(path, "wb") as f:
+                f.write(body.encode() if isinstance(body, str) else body)
+            return path
+
+        files = {"lab 1383.csv": write("lab 1383.csv", "Date,Lab test\n2025-03-14,Hemoglobin (fictional)\n")}
+        seen = []
+        with self.assertRaises(ValueError) as cm:
+            reg.read(seen.append, None, files, False)
+        self.assertEqual((seen, str(cm.exception)), (["csv"], csv_labs.refusal(files)))
+        self.assertIn("no column for the result value", str(cm.exception))
+        near = {"near 1383.csv": write("near 1383.csv", "Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n")}
+        seen = []
+        got = reg.read(seen.append, None, near, False)
+        self.assertEqual((seen, got["importer"], got["problems"]), (["csv"], "csv", []))
+        self.assertIn("near 1383.csv", got["columns"])
+        files["photo.jpg"] = write("photo.jpg", b"\xff\xd8not records")   # not spreadsheets alone: nothing answers
+        seen = []
+        self.assertIsNone(reg.read(seen.append, None, files, False))
+        self.assertEqual(seen, [])
+        self.assertIsNone(reg.match({"lab 1383.csv": files["lab 1383.csv"]})["importer"])   # matching itself is unchanged
+        with self.assertRaises(ValueError) as cm:   # a named importer: its own parse's words, never a refusal
+            reg.read(seen.append, "csv", {"lab 1383.csv": files["lab 1383.csv"]}, False)
+        self.assertIn("no column for the result value", str(cm.exception))
+        self.assertNotIn(csv_labs.NEEDS, str(cm.exception))
+        self.assertEqual(seen, ["csv"])
 
     def test_ties_go_to_the_first_name_and_say_so(self):
         mods = [fake("zeta", 0.8), fake("alpha", 0.8), fake("mid", 0.5)]
@@ -98,6 +277,18 @@ class Registry(unittest.TestCase):
         o["data"]["upcoming"] = [{"t": "2026-12-01", "key": "x:1"}, {"t": "2026-12-02", "key": ""}]
         self.assertEqual(reg.check(o), ["problems 1: key 'x:p1' is used twice", "upcoming 1: key must be a non-empty string"])
 
+    def test_a_key_is_shared_only_between_an_exports_imports(self):   # #2041
+        """check(…, imports=True), a Sanguity export's: records of two imports may share a key, two of one never; every
+        other importer's never, whatever import its records say."""
+        v = lambda i, imp: {"id": i, "t": "2026-01-01", "k": "visit", "title": "V", "key": "x:1", "imp": imp}   # noqa: E731
+        out = lambda *imps: {"data": {"events": [v(i, x) for i, x in enumerate(imps, 1)], "details": {}, "costs": [],   # noqa: E731
+                                      "labs": [{"name": "L", "pts": [], "key": "loinc:1", "imp": x} for x in imps]}}
+        self.assertEqual(reg.check(out(1, 2), imports=True), [])
+        twice = ["event 2: key 'x:1' is used twice", "lab series 'L': key 'loinc:1' is used twice"]
+        self.assertEqual(reg.check(out(1, 1), imports=True), twice)
+        self.assertEqual(reg.check(out(1, 2)), twice)
+        self.assertEqual([m.NAME for m in reg.importers() if getattr(m, "IMPORTS", False)], ["sanguity"])
+
     def test_long_titles_names_and_units(self):
         """(#1186) a title, a lab series' name or unit over MAX_NAME is refused: a visit titled 50,000 spaces and "a"
         held the server each time its profile's records were put together."""
@@ -135,6 +326,95 @@ class Registry(unittest.TestCase):
                 p = reg.check(out(**{field: bad}))
                 self.assertEqual(p, [f"lab series 0: its {field} must be an object"], (field, bad))
                 self.assertNotIn("SECRET", " ".join(p))
+
+    @staticmethod
+    def lab_day(detail):
+        return {"events": [{"id": 1, "t": "2026-01-01", "k": "lab", "title": "Labs", "imp": 1},
+                           {"id": 2, "t": "2026-01-01", "k": "labitem", "title": "Panel", "imp": 1}],
+                "details": {"1": detail, "2": {"type": "lab", "rows": [["Sodium", "140", "mmol/L", ""]]}},
+                "labs": [{"name": "Sodium", "unit": "mmol/L", "imp": 1, "pts": [["2026-01-01", 140, None, None, "", "140"]]}]}
+
+    def test_a_value_of_another_kind_where_a_page_reads_text_or_a_list(self):
+        """Refused at the review, in words naming the field, never what it held: one such value and a page of the
+        profile couldn't load. One stored before is read as if it weren't there."""
+        def out(detail=None, cost=None, problem=None, watch=None):
+            return {"data": {"events": [{"id": 1, "t": "2026-01-01", "k": "visit", "title": "X"}], "labs": [],
+                             "details": {"1": {"type": "visit"} if detail is None else detail}, "costs": [cost or {"id": 1}],
+                             "problems": [problem or {"name": "X"}], "watch": watch or {}}}
+        for fine in ({}, {"detail": {}}, {"detail": {"type": None}}, {"cost": {"kind": "pharmacy"}}, {"cost": {"kind": None}},
+                     {"problem": {"reactions": ["Hives"]}}, {"problem": {"reactions": None}},
+                     {"watch": {"tz": "UTC", "metrics": [{"key": "steps", "unit": ""}, {"key": "x"}]}}):
+            self.assertEqual(reg.check(out(**fine), {}), [], fine)
+        for bad, said in (({"detail": "SECRET"}, "details['1'] must be an object"), ({"detail": ["SECRET"]}, "details['1'] must be an object"),
+                          ({"detail": {"type": ["SECRET"]}}, "details['1']: its type must be text"),
+                          ({"detail": {"type": {"a": "SECRET"}}}, "details['1']: its type must be text"),
+                          ({"detail": {"type": "file", "url": ["SECRET"]}}, "details['1']: its url must be text"),
+                          ({"cost": {"kind": ["SECRET"]}}, "costs 0: its kind must be text"),
+                          ({"problem": {"reactions": 5}}, "problems 0: its reactions must be a list"),
+                          ({"problem": {"reactions": "SECRET"}}, "problems 0: its reactions must be a list"),
+                          ({"watch": {"tz": ["SECRET"]}}, "the watch data's tz must be text"),
+                          ({"watch": {"metrics": [{"key": "x"}, {"key": "y", "unit": 7}]}}, "the watch data's metric 1: its unit must be text")):
+            self.assertEqual(reg.check(out(**bad), {}), [said], bad)
+        from server import emergency, fhir_export, hrzones, insurance, problems, records, units
+        for odd in ([], ["x"], {"a": 1}, 5):
+            self.assertIsNone(records._listed({"type": odd}))
+            self.assertEqual(problems.allergies(out(problem={"type": "Allergy", "substance": "Peanut", "reactions": 5 if odd == ["x"] else odd})["data"])[0][0]["reactions"], [])
+            self.assertEqual(emergency._providers(out(detail=odd or "x")["data"]), [])
+            self.assertIsNone(hrzones._zone(odd))
+            self.assertEqual(units.conversions("glucose", odd), units.conversions("glucose", None))
+            # a lab day's details of another kind, among results the drawer lists: the page's rows are still named
+            day = self.lab_day(odd)
+            records._row_series(day)
+            self.assertEqual(day["details"]["2"].get("series"), ["Sodium"])
+        allergy = {"type": "Allergy", "substance": "Peanut", "reactions": "Hives"}   # a text alone is one reaction, wherever it's read
+        self.assertEqual(problems.allergies({"problems": [allergy]})[0][0]["reactions"], ["Hives"])
+        b = types.SimpleNamespace(rid=lambda *a: "x", subject=lambda: {"display": "x"})
+        self.assertEqual([[m["text"] for m in r["manifestation"]] for r in next(iter(fhir_export._problems(b, {"problems": [allergy]})))["reaction"]], [["Hives"]])
+        self.assertEqual(len(insurance.from_records({"costs": [{"id": 1, "kind": [], "ins": "Fictional Plan"}]}, [], [])["plans"]), 1)
+
+    def test_a_value_of_another_kind_in_any_field_the_app_reads(self):
+        """The same of the rest of what the app reads as text, a list or an object: refused at the review, in words naming
+        the field, never what it held. What an importer leaves empty, or writes today, is taken."""
+        def out(event=None, detail=None, lab=None, cost=None, **parts):
+            return {"data": {"events": [{"id": 1, "t": "2026-01-01", "k": "lab", "title": "X", **(event or {})}],
+                             "details": {"1": {"type": "labday", **(detail or {})}}, "labs": [{"name": "L", "pts": [], **(lab or {})}],
+                             "costs": [{"id": 1, **(cost or {})}], **parts}}
+        pays = lambda **p: {"outOfPocket": {"payments": [p]}}   # noqa: E731
+        for fine in ({}, {"event": {"t": None, "ver": None, "folded": None}}, {"event": {"ver": {"of": "2026-01-01"}, "folded": [[1, "2026-01-01"], ["2", None, []]]}},
+                     {"detail": {"ids": None, "rows": None}}, {"detail": {"ids": [1, "2"], "rows": [["A", 5, None], ["B"]], "rowsFrom": [None, [1, "2026-01-01"]]}},
+                     {"detail": {"coverage": {"relationship": "self"}}}, {"lab": {"pts": [["2026-01-01", 5]], "txt": [["2026-01-01", "Negative"]], "onDraw": {}}},
+                     {"cost": {"id": None}}, pays(key="x:1", receipt="x:2", claim=None), {"outOfPocket": {}}, {"familyHistory": [{"key": "x:1", "conditions": []}]},
+                     {"imports": {"1": {"format": "csv"}}}):
+            self.assertEqual(reg.check(out(**fine), {}), [], fine)
+        for odd in (["SECRET"], {"a": "SECRET"}):   # (named by its place: its id can't be)
+            self.assertEqual(reg.check(out(event={"id": odd}), {}), ["details['1'] belongs to no event", "event 0: its id must be text or a number"])
+        for said, *bad in (("event 1: its t must be text", {"event": {"t": ["SECRET"]}}, {"event": {"t": 7}}),
+                           ("event 1: its ver must be an object", {"event": {"ver": "SECRET"}}, {"event": {"ver": ["SECRET"]}}),
+                           ("event 1: its folded must be a list", {"event": {"folded": 3.7}}),
+                           ("event 1: entry 0 in its folded must be a list", {"event": {"folded": ["SECRET"]}}),
+                           ("event 1: the import in its folded 0 must be text or a number", {"event": {"folded": [[["SECRET"], "x"]]}}),
+                           ("details['1']: its ids must be a list", {"detail": {"ids": 5}}, {"detail": {"ids": "SECRET"}}),
+                           ("details['1']: entry 0 in its ids must be text or a number", {"detail": {"ids": [["SECRET"]]}}),
+                           ("details['1']: its rows must be a list", {"detail": {"rows": 5}}, {"detail": {"rows": {"a": "SECRET"}}}),
+                           ("details['1']: its rowsFrom must be a list", {"detail": {"rowsFrom": 5}}),
+                           ("details['1']: the unit in its rows 1 must be text", {"detail": {"rows": [["A", "5", ""], ["B", "6", ["SECRET"]]]}}),
+                           ("details['1']: the relationship in its coverage must be text", {"detail": {"coverage": {"relationship": ["SECRET"]}}}),
+                           ("lab series 0: entry 0 in its pts must be a list", {"lab": {"pts": [{"a": "SECRET"}]}}, {"lab": {"pts": [5]}}),
+                           ("lab series 0: entry 0 in its txt must be a list", {"lab": {"txt": ["SECRET"]}}),
+                           ("lab series 0: its onDraw must be an object", {"lab": {"onDraw": 5}}),
+                           ("lab series 0: the time in its pts 0 must be a date and time, as 2026-03-02T09:00:00", {"lab": {"pts": [["2026-13-01", 5]]}}),
+                           ("lab series 0: the number in its pts 0 must be a number", {"lab": {"pts": [["2026-01-01", "SECRET"]]}}),
+                           ("costs 0: its id must be text or a number", {"cost": {"id": {"a": "SECRET"}}}),
+                           ("data['outOfPocket']: its payments must be a list", {"outOfPocket": {"payments": 5}}),
+                           ("payment 0: its receipt must be text", pays(receipt=["SECRET"])), ("payment 0: its claim must be text", pays(claim={"a": "SECRET"})),
+                           ("payment 0: its key must be text", pays(key=["SECRET"])),
+                           ("problems 0: its ver must be an object", {"problems": [{"ver": "SECRET"}]}),
+                           ("upcoming 0: its ver must be an object", {"upcoming": [{"ver": 5}]}),
+                           ("familyHistory 0: its conditions must be a list", {"familyHistory": [{"conditions": 5}]}),
+                           ("data['familyHistory'] must be a list", {"familyHistory": 5}), ("data['imports'] must be a dict", {"imports": ["SECRET"]})):
+            for b in bad:
+                self.assertEqual(reg.check(out(**b), {}), [said], b)
+        self.assertEqual(reg.ahead_of_today(out(lab={"pts": [5, {"a": 1}], "txt": ["x"]})["data"]), [])   # (asked before check's answer is)
 
     def test_long_texts(self):
         """(#1186) any other text a record holds, at any depth, over MAX_TEXT is refused: a visit's sub of 100 million
@@ -408,6 +688,31 @@ class SanguityImporter(unittest.TestCase):
 
 
 class Common(unittest.TestCase):
+    def test_refuse_xml_decls(self):   # #1164: ccda's prolog check (#1535), shared with OFX 2
+        said = "refused (fictional)"
+        for raw in (b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>',
+                    b'<?xml version="1.0"?><!DOCTYPE x SYSTEM "file:///etc/passwd"><x/>',
+                    '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x [<!ENTITY a "b">]><x/>'.encode("utf-16"),
+                    '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x><x/>'.encode("utf-16-le")):   # no byte-order mark
+            with self.assertRaises(ValueError) as e:
+                common.refuse_xml_decls(raw, said)
+            self.assertEqual(str(e.exception), said)
+        for raw in (b"<x/>", b'<?xml version="1.0"?><?OFX OFXHEADER="200" VERSION="211"?><OFX/>', b"<x><y>cut short",
+                    b"\x00\x01 not XML", b"<x/><!DOCTYPE after>"):
+            self.assertIsNone(common.refuse_xml_decls(raw, said), raw)
+
+    def test_refuse_xml_decls_leaves_an_encoding_it_cant_read_to_the_reader(self):   # #1164 review M2
+        """An encoding expat can't read (unknown, not a text encoding, multi-byte, a codec that fails) stops it at the
+        XML declaration, before anything is declared, and the reader's own parser just the same: that parser says so,
+        and nothing escapes this check but its own refusal."""
+        import xml.etree.ElementTree as ET
+        for enc in ("x-nonexistent", "rot13", "UTF-7", "shift_jis", "idna", "punycode"):
+            raw = f'<?xml version="1.0" encoding="{enc}"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;\x80</x>'.encode("latin-1")
+            with self.subTest(enc=enc):
+                self.assertIsNone(common.refuse_xml_decls(raw, "refused (fictional)"))
+                with self.assertRaises((LookupError, UnicodeError, ValueError)):
+                    ET.XMLParser().feed(raw)
+
     def test_units(self):
         self.assertEqual(common.unit_norm("x10E3/uL"), common.unit_norm("10*3/µL"))
         self.assertEqual(common.unit_for("Sodium, Blood", "mEq/L"), common.unit_for("Sodium, Blood", "mmol/L"))
@@ -421,6 +726,30 @@ class Common(unittest.TestCase):
         labs = {"Hemoglobin": {"unit": "g/dL"}}
         self.assertEqual(common.resolve_name("HGB", "g/dL", "Other Clinic", labs), "Hemoglobin")
         self.assertEqual(common.resolve_name("HGB", "g/L", "Other Clinic", labs), "Hemoglobin (Other Clinic)")
+
+    def test_a_code_the_list_doesnt_list_never_finds_a_lab_by_a_name_it_codes_otherwise(self):
+        """#1954: a lab whose LOINC code lab-aliases.json doesn't list is never found by a name the list gives another
+        code, as that code may be another test of the name (a 24-hour urine potassium, 2829-0, named "Potassium"):
+        canonical_lab has no answer for it, and series_name names it the list's lab (its display, else its name) told
+        apart by the code: one name for every spelling and letter case. A code the list knows names its lab whatever the
+        name; a lab with no code, or a blank one, is found by its name, and so is one the list gives no code (its name is
+        all the list has); a name read as reported (#1337) stays as it is."""
+        c, n = common.canonical_lab, common.series_name
+        self.assertEqual([c("Potassium", "2829-0"), c("Glucose", "2350-7"), c("Creatinine", "2161-8"), c("creatinine", " 2161-8 ")], [None] * 4)
+        self.assertEqual([n("Potassium", "2829-0"), n("Glucose", "2350-7"), n("Creatinine", " 2161-8 "), n("CREATININE", "2161-8")],
+                         ["Potassium (LOINC 2829-0)", "Glucose (LOINC 2350-7)", "Creatinine (LOINC 2161-8)", "Creatinine (LOINC 2161-8)"])
+        self.assertEqual([n("HGB", "20509-6"), n(" hemoglobin ", "20509-6"), n("GLUCOSE", "5792-7"), n("Glucose, Blood", "5792-7")],
+                         ["Hemoglobin (LOINC 20509-6)"] * 2 + ["Glucose (LOINC 5792-7)"] * 2)
+        self.assertEqual([n("Urine Creatinine", "2161-8"), n("Microalbumin", "14957-5")], ["Urine Creatinine", "Microalbumin"])
+        self.assertEqual([c("Glucose", "2345-7"), n("Glucose", "2345-7"), n("Gluc Ser/Pl", " 2345-7")], ["Glucose, Blood"] * 3)
+        self.assertEqual([c("Potassium"), c("Potassium", ""), n("Potassium"), n("Potassium", "  ")], ["Potassium, Blood"] * 4)
+        self.assertEqual([c("D-DIMER", "48065-7"), n("d-dimer quantitative", "48065-7")], ["D-Dimer"] * 2)
+        self.assertEqual([c("Not a lab anyone knows", "2829-0"), n("Not a lab anyone knows", "2829-0")], [None, "Not a lab anyone knows"])
+        with common.as_reported(["Glucose"]):
+            self.assertEqual([n("Glucose", "2350-7"), n("Glucose", "2345-7"), n("Glucose")], ["Glucose"] * 3)
+        # a code as the source wrote it, however long, is cut short: the name stays one importers.check takes
+        long = n("Glucose", "2350-7" + "9" * 5000)
+        self.assertTrue(long.startswith("Glucose (LOINC 2350-7") and len(long) <= 80, long)
 
     def test_a_report_flag(self):
         """#817: one rule for a result's flag from its report, every importer's (CSV and typed in, PDF, FHIR, C-CDA,
@@ -440,6 +769,16 @@ class Common(unittest.TestCase):
         # by the one rule (range_flag): a bound ("<15" against a low of 15 is low), a limit that leaves its edge out (#780)
         self.assertEqual([f("A", 15, 15, 60, "<"), f("A", 5, None, 5, "", "<"), f("A", 5, None, 5), f("A", 5, None, 5, "", "")],
                          ["L", "H", "A", "A"])
+
+    def test_a_critical_high_or_low_is_kept_as_one(self):
+        """A result its spreadsheet or PDF report flags critically high or low ("HH", "Critical High", "Panic low") is kept as
+        "HH" or "LL", and one it calls critical alone ("Critical", "AA", "Panic") the same way, by its range, or as "AA", so a page can say the lab's own word and the FHIR export write it; every other flag as report_flag reads it."""
+        f = lambda p, v=16: common.kept_flag(p, v, 11, 15)   # noqa: E731
+        self.assertEqual([f(p) for p in ("HH", "Critical High", "Panic-high", "LL", "Critical low", ["N", "HH"])], ["HH", "HH", "HH", "LL", "LL", "HH"])
+        self.assertEqual([f(p) for p in ("H", "High", "Critical", "AA", "A", "", "N", "L")], ["H", "H", "HH", "HH", "H", "H", "H", "L"])   # (owner OK 2026-12-24)
+        self.assertEqual([f(p, 13) for p in ("Critical", "AA", "Panic", "A", "Alert", ["N", "critical"], "HH")] + [f("AA", 10), f(["H", "LL"], 13)],
+                         ["AA", "AA", "AA", "A", "A", "AA", "HH", "LL", "H"])
+        self.assertEqual([common.report_flag(k, 16, 11, 15) for k in ("HH", "LL", "AA")], ["H", "L", "H"], "read as High or Low everywhere")
 
     def test_a_flag_said_yes_and_as_hl7(self):
         """#835: the one rule reads a yes in a flag column ("Y", "Yes", "True") as a flag that says no way, and a no
@@ -536,6 +875,7 @@ class Common(unittest.TestCase):
         ("importers/common.py", "number_text", "float(s)"): "the one reader of a number as printed",
         ("importers/common.py", "number_text", "[\\d.,"): "the one reader: the shape of a number it reads",
         ("importers/common.py", "number_text", "\\d+,\\d"): "the one reader: a comma before three digits",
+        ("importers/scan_read.py", "GLUED", "\\d[\\d.,]"): "the shape of a value cell a flag is glued to, to split it at the flag: no number read, the characters stay",
         ("importers/common.py", "NUMBER", "\\d+(?:[.,]"): "a number inside other text, whose match number_text reads",
         ("importers/csv_labs.py", "parse", "\\d+,\\d"): "whether a spreadsheet writes decimal commas (\"4,5\" among its values): no number read",
         ("importers/csv_labs.py", "parse", "\\d+\\."): "whether a spreadsheet writes decimal points (\"4.5\" among its values): no number read",
@@ -544,6 +884,7 @@ class Common(unittest.TestCase):
         ("importers/claims_csv.py", "_money", "float(x)"): "an amount number_text read, as a float",
         ("importers/payments_csv.py", "parse", "\\d,\\d"): "whether a payments file writes decimal commas (\"12,50\"): no number read",
         ("importers/payments_csv.py", "parse", "\\d\\."): "whether a payments file writes decimal points (\"12.50\"): no number read",
+        ("importers/_payments.py", "_FILE_DATE", "\\d([-_.]"): "a date in a payments file's name, kept while long numbers beside it are masked (#1956): no number read",
         ("importers/_claims.py", "money", "float(n)"): "an amount number_text read (or a JSON number), as a float",
         ("importers/__init__.py", "scores", "float(m.detect(files) or 0.0)"): "an importer's detect() score, a number",
         ("importers/apple_health.py", "record", 'float(el.get("value"))'): "HealthKit's own numbers in export.xml",
@@ -554,6 +895,12 @@ class Common(unittest.TestCase):
         ("fhir_export.py", "adj", "float(amount or 0)"): "a claim's amount as stored, a number (_claims.money)",
         ("fhir_export.py", "_claims", "float(paid or 0)"): "a claim's amount as stored, a number (_claims.money)",
         ("fhir_export.py", "_apart", 'float("inf")'): "infinity, for a time that can't be read: never the nearest",
+        ("importers/payments_firefly.py", "_read", "Decimal(cell)"): "an exact money amount, after _AMOUNT's strict pattern (finance 2, owner OK 2026-12-14)",
+        ("importers/payments_firefly.py", "_payment", 'float(r["amount"] if out else -r["amount"])'): "an exact amount, rounded to cents, as a float at the end (finance 2, owner OK 2026-12-14)",
+        ("importers/payments_ofx.py", "_amount", 'Decimal(f"{m[1]}{m[2] or 0}.{m[3] or 0}")'): "an exact money amount, after _AMOUNT's strict pattern (finance 4)",
+        ("importers/payments_ofx.py", "_payment", 'float(-r["amount"])'): "an exact amount, rounded to cents, as a float at the end (finance 4)",
+        ("importers/payments_qif.py", "_amount", 'Decimal(f"{m[1]}{whole or 0}.{m[3] or 0}")'): "an exact money amount, after _POINT's or _COMMA's strict pattern (finance 5, owner OK 2026-12-18)",
+        ("importers/payments_qif.py", "_payment", "float(-amount)"): "an exact amount, rounded to cents, as a float at the end (finance 5, owner OK 2026-12-18)",
         ("crossmatch.py", "_value", "Decimal(str(x))"): "a value value_number read (or its number as imported), as a decimal",
         ("crossmatch.py", "_carry", "Decimal(str(x))"): "a range's limit as stored, a number, changed by an exact factor",
         ("crossmatch.py", "_carry", "float(Decimal(str(x)) * f)"): "a range's limit as stored, a number, changed by an exact factor",
@@ -718,6 +1065,33 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         with open(os.path.join(FIXTURES, "build", "expected-all.json"), "rb") as f:
             self.assertEqual(self.build("all-sources.json", wrapper), f.read())
 
+    def test_a_file_that_cant_be_opened_stops_the_build(self):
+        """An export's file the disk can't read stops the build with a message, and the last build stays: one without that
+        file's records would have taken its place."""
+        wrapper = """
+import builtins, errno, runpy, sys
+real = builtins.open
+def failing(path, *a, **k):
+    if "otherclinic" in str(path) and str(path).endswith("_raw.json"):
+        raise OSError(errno.EIO, "Input/output error", str(path))
+    return real(path, *a, **k)
+builtins.open = failing
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "data.json")
+            with open(out, "w") as f:
+                f.write("the last build")
+            r = subprocess.run([sys.executable, "-I", "-c", wrapper, os.path.join(ROOT, "build.py"), "--config",
+                                os.path.join(FIXTURES, "build", "sources.json"), "--out", out], capture_output=True, text=True,
+                               env={k: v for k, v in os.environ.items() if k != "RECORDS_ROOT"})
+            self.assertEqual(r.returncode, 1)
+            self.assertRegex(r.stderr, r"otherclinic-20261020: a file couldn't be opened or read, so nothing was built: .*Input/output")
+            self.assertNotIn("Traceback", r.stderr)
+            with open(out) as f:
+                self.assertEqual(f.read(), "the last build")
+
 
 class BuildVitals(unittest.TestCase):
     """Clinic vitals from Epic visit records through build.py: a reading repeated in two exports counts once, but two
@@ -755,6 +1129,17 @@ class BuildVitals(unittest.TestCase):
         bp = next(s for s in data["labs"] if s["name"] == "Blood pressure, systolic")
         self.assertEqual(bp["panel"], "Vitals")
         self.assertEqual([p[:2] for p in bp["pts"]], [["2026-04-01T09:15:00", 128], ["2026-04-01T18:40:00", 128]])
+
+
+class ChildEnvironment(unittest.TestCase):
+    def test_the_child_gets_the_paths_it_needs_and_none_of_the_servers_secrets(self):
+        from server import sandbox
+        secrets = {"SANGUITY_TEST_TOKEN": "t", "SMTP_PASSWORD": "p", "HTTPS_PROXY": "http://proxy.invalid:3128", "OIDC_CLIENT_SECRET": "s"}
+        keep = {"SANGUITY_KEY_FILE": "/run/secrets/sanguity/data_key", "SANGUITY_DATA": "/data", "TZ": "UTC"}
+        with unittest.mock.patch.dict(os.environ, {**secrets, **keep}):
+            got = sandbox.run("tests.sandbox_probe:environment")
+        self.assertEqual({k: v for k, v in got.items() if k in secrets}, {}, "no secret reaches the child")
+        self.assertEqual({k: v for k, v in got.items() if k in keep}, keep, "the paths it opens its files by do")
 
 
 if __name__ == "__main__":

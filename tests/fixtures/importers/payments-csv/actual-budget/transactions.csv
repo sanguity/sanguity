@@ -1,0 +1,9 @@
+Account,Date,Payee,Notes,Category,Amount,Cleared,Reconciled
+Checking (fictional),2026-03-01,Maple Court Rentals (fictional),March rent,Rent,-1450,true,true
+Checking (fictional),2026-03-02,Lakeside Clinic (fictional),Copay,Medical,-40,true,false
+HSA card 000099990921,2026-03-05,Corner Pharmacy (fictional),Prescription,Pharmacy,-12.5,true,false
+Checking (fictional),2026-03-06,Harbor Market (fictional),Weekly shop,Groceries,-86.2,true,false
+Checking (fictional),2026-03-15,Example Co payroll (fictional),Salary,Income,2500,true,false
+Checking (fictional),2026-03-20,Lakeside Clinic (fictional),Refund of overpayment,Medical,15,true,false
+Savings (fictional),2026-03-22,Transfer from Checking (fictional),,,200,true,false
+Checking (fictional),2026-03-22,Transfer to Savings (fictional),,,-200,true,false

@@ -59,22 +59,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
-      - name: CHANGELOG.md is in the format the release workflow reads
+      - name: CHANGELOG.md and the fragments in changelog.d/ are in the format the release workflow reads
         run: python -I .github/scripts/changelog.py check
 
   tests:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20   # each shard about 4-5 minutes; shard 1 about 7 more on a full run (the performance budgets)
-    # three shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
-    # connected sources and the import preview (and on a full run the performance budgets), 2 the importers and the
-    # slower import tests, 3 the rest. A step with no `if:` runs in every shard, so one added without it is run (three
-    # times), never left out.
+    timeout-minutes: 25   # shards 1-3 about 17-21 minutes each; shard 4 the performance budgets, about 10-17 on a full run
+    # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
+    # connected sources, the import preview and an export loaded elsewhere, 2 the importers, the slower import tests and off-site backups, 3 the
+    # rest, 4 on a full run the performance budgets (in shard 1 they took it past its 20 minutes; on other runs shard 4
+    # only sets up). A step with no `if:` runs in every shard, so one added without it is run (four times), never left out.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,7 +86,7 @@ jobs:
 
       - name: Python files compile
         if: matrix.shard == 1
-        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py tests/test_firm_rules.py tests/test_costplan.py tests/test_taxreport.py tests/test_notify.py tests/test_oidc.py tests/test_receiver_hae.py tests/test_sources.py
+        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/updater_path.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/odd_records.py tests/test_kinds.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_access_at_the_write.py tests/sandbox_probe.py tests/test_demo_mode.py tests/test_diagnostic.py tests/test_sharing_port.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py deploy/stores.py tests/test_deploy_stores.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/make_store_assets.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_offsite.py tests/test_offsite_s3.py tests/test_offsite_jobs.py tests/test_offsite_routes.py tests/test_offsite_recover.py tests/test_offsite_webdav.py tests/fakewebdav.py tests/offsite_recover_smoke.py tests/fakes3.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_explanations.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/test_search.py tests/test_forms.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py tests/test_firm_rules.py tests/test_costplan.py tests/test_taxreport.py tests/test_notify.py tests/test_activity_words.py tests/test_oidc.py tests/test_receiver_hae.py tests/test_sources.py tests/test_demo_data.py tests/test_look.py tests/test_clock.py tests/test_supply.py tests/test_demo_reset.py tests/test_documents.py tests/test_documents_add.py tests/test_doc_catalog.py tests/test_doc_links.py tests/test_doc_rules.py tests/test_doc_views.py tests/test_upload_aside.py tools/app_test_accounts.py tests/test_app_test_accounts.py tests/test_store_span.py tests/test_updater_container.py tests/test_updater.py docker/updater.py tools/slim.py tests/test_slim.py tests/test_join.py tests/test_csv_mapper.py tests/test_nesting.py
 
       - name: Shell scripts parse
         if: matrix.shard == 1
@@ -167,6 +167,8 @@ jobs:
           # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
           retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }   # weakened: only dpkg's between-try repair may fail; the retried command's own result decides the step
           printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          # The runner image's Microsoft package source (dotnet, pwsh) isn't needed here; when it answers 403, apt's update fails the install
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium   # weakened: replaces the one-step install with deps (install-deps then install: the same packages), retried
           retry timeout -k 10 120 python -m playwright install chromium
 
@@ -174,6 +176,10 @@ jobs:
       - name: Which jobs a pull request runs (docs only, templates only, tests only, CI itself)
         if: matrix.shard == 1
         run: python tests/test_ci_changes.py
+
+      - name: "The updater's image and the release files it reads (#1598): the stub, its Dockerfile, the app image's compose file and policy"
+        if: matrix.shard == 1
+        run: python tests/test_updater_container.py
 
       - name: "Each part of the browser check imports what it uses, so it runs alone (an import inside main() is every part's)"
         if: matrix.shard == 1
@@ -191,13 +197,61 @@ jobs:
         if: matrix.shard == 1
         run: python tests/test_notify.py
 
+      - name: "A profile's activity says what happened, its kinds in five groups the page and server share (#1687)"
+        if: matrix.shard == 1
+        run: python tests/test_activity_words.py
+
       - name: "A fresh install starts empty; the demo is a profile of its own, added on request and removed whole (#1101)"
         if: matrix.shard == 3
         run: python tests/test_first_run.py
 
+      - name: "The demo fills every page (#1176): what its generator writes for the profile loads, the same bytes for the same last day"
+        if: matrix.shard == 3
+        run: python tests/test_demo_data.py
+
+      - name: "Public demo mode (#1176): every route has a verdict, refused ones refused, the database can't be written"
+        if: matrix.shard == 3
+        run: python tests/test_demo_mode.py
+
+      - name: "Demo mode's nightly reset (#1176): the demo made again for a new day in one transaction, nothing left over"
+        if: matrix.shard == 3
+        run: python tests/test_demo_reset.py
+
+      - name: "The sharing port (#1339): only share links and calendar feeds answer there"
+        if: matrix.shard == 1
+        run: python tests/test_sharing_port.py
+
       - name: Backups in Admin (Back up now in the background, the schedule, pruning only its own files, late warning, restore check on good and damaged backups, live data untouched, permissions)
         if: matrix.shard == 3
         run: python tests/test_backups.py
+
+      - name: "Off-site backups (#156): sealing, the recovery phrase and key envelope, key keeping, retention; tamper, truncation and wrong-key refused; step OFF's tables, settings, and meta through a restore and a rotation"
+        if: matrix.shard == 2
+        run: python tests/test_offsite.py
+
+      - name: "One-click update, the app side (#1598): the mailbox, the freeze, the backup before updating, finishing, cancel and timeouts, restore --rollback"
+        if: matrix.shard == 3
+        run: python tests/test_updater.py
+
+      - name: "Off-site S3 target (#156): SigV4 against AWS's examples, uploads in one or in parts with their hashes signed, object lock, listings whole or nothing, the storage's words never kept, only through net.py"
+        if: matrix.shard == 2
+        run: python tests/test_offsite_s3.py
+
+      - name: "Off-site thread (#156): sending, the key envelope and writer lease, retention, checks and bringing copies back, manage offsite, nothing secret logged"
+        if: matrix.shard == 2
+        run: python tests/test_offsite_jobs.py
+
+      - name: "Off-site routes and page (#156): admin only, the fresh check, a test before saving, the recovery phrase confirmed, runs, every refusal, nothing secret in any answer or log, the page's words in node"
+        if: matrix.shard == 2
+        run: python tests/test_offsite_routes.py
+
+      - name: "Off-site disaster recovery (#156): the key back from the phrase or the key file, a copy brought back only whole and the backup its name says, no database touched, nothing secret printed"
+        if: matrix.shard == 2
+        run: python tests/test_offsite_recover.py
+
+      - name: "Off-site WebDAV target (#156): a file sent under a temporary name and renamed once whole, lists whole or refused, no date made up; against a plain server that cuts uploads short, breaks off renames or lists part of a folder"
+        if: matrix.shard == 2
+        run: python tests/test_offsite_webdav.py
 
       - name: Upload tests (who may upload, refused paths and zips, limits, encryption, export, cleanup)
         if: matrix.shard == 3
@@ -251,9 +305,21 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_receiver_poison.py
 
+      - name: "Life Dashboard Protocol compiles (#1701; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_receiver_protocol.py tests/protocol/receiver_harness.py tests/protocol/check_receiver.py
+
+      - name: "The phone receiver against the Life Dashboard Protocol's checker (#1701: release 1.4.0, copied into tests/protocol/; status and storage, every MUST case)"
+        if: matrix.shard == 1
+        run: python tests/test_receiver_protocol.py
+
       - name: Import history and undo (restores records, watch data and costs exactly; roles; raw files; by origin)
         if: matrix.shard == 3
         run: python tests/test_import_history.py
+
+      - name: "JSON nested too deeply is refused in words (every place that reads it from outside)"
+        if: matrix.shard == 3
+        run: python tests/test_nesting.py
 
       - name: "Ids that never come back (#588; a deleted profile's phone data, a stale page's edit or delete, a view after a sign-out, the upgrade to schema version 39)"
         if: matrix.shard == 3
@@ -272,7 +338,7 @@ jobs:
         run: python tests/test_journal.py
 
       - name: "Export everything loaded elsewhere (#589; corrections, same-result decisions, the journal and its photos, doses and reminders back and undoable, by the command line and by upload; the activity log only in an owner's)"
-        if: matrix.shard == 3
+        if: matrix.shard == 1
         run: python tests/test_export.py
 
       - name: "Export as FHIR (#205; the same records read back over the demo and every FHIR fixture, valid against the FHIR R4 schema, stable ids, parts and cycle records as ticked)"
@@ -297,6 +363,58 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_med_log.py
 
+      - name: "Refill running low: the count and the supply settings (#1667; days and units bases, merged fills, the earlier end, no advice wording; step SUP, sealed, kept by key, the days-before setting)"
+        if: matrix.shard == 3
+        run: python tests/test_supply.py
+
+      - name: "Household compiles (#1669; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_household.py tests/test_household_page.py
+
+      - name: "Household (#1669: today's doses, appointments and follow-ups for each profile one is on; roles, left off, activity)"
+        if: matrix.shard == 3
+        run: python tests/test_household.py
+
+      - name: "Household's page (#1669: its pure parts in node; a dose logged once, roles, what it says)"
+        if: matrix.shard == 3
+        run: python tests/test_household_page.py
+
+      - name: "Visit prep compiles (#1668; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_visitprep.py
+
+      - name: "Visit prep (#1668: step PREP-1, who sees which items, appointment status, references read from the records)"
+        if: matrix.shard == 3
+        run: python tests/test_visitprep.py
+
+      - name: "What's new since the last import compiles (#1670; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_whats_new.py
+
+      - name: "What's new since the last import (#1670: step NEWS, each account's own marker, what others' imports brought, the results their report flags, the count, the routes)"
+        if: matrix.shard == 3
+        run: python tests/test_whats_new.py
+
+      - name: "Appeals of claims compile (#1673; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_appeals.py
+
+      - name: "Appeals of claims (#1673: step APL, the rules and dates, kept with the records by key, the routes, documents, export, the insurance card's Appeal rules)"
+        if: matrix.shard == 3
+        run: python tests/test_appeals.py
+
+      - name: "The records' span in node (#1742: a medication started long before the records leaves the overview strip's start)"
+        if: matrix.shard == 3
+        run: python tests/test_store_span.py
+
+      - name: "Scanned lab reports compile (#1672; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_scan_labs.py server/ocr_lines.py server/importers/scan_read.py
+
+      - name: "Scanned lab reports, slice 1 (#1672: words read with their places made lines the PDF lab layouts read; turned pages; crafted TSV; PNM pages as PNG; ocr.layout's caps)"
+        if: matrix.shard == 3
+        run: python tests/test_scan_labs.py
+
       - name: Out-of-pocket costs (sources, receipts, HSA/FSA, matched to claims, counted once; marks, roles, encrypted)
         if: matrix.shard == 3
         run: python tests/test_costs.py
@@ -304,6 +422,10 @@ jobs:
       - name: "Plan years and bills on Costs (#1127, #1128; deductible and out-of-pocket sums per plan year, overlaps refused, a bill lined up against its claim; roles, encrypted, export)"
         if: matrix.shard == 1
         run: python tests/test_costplan.py
+
+      - name: The kinds of value the records' fields hold (asked of a file, kept to as stored rows are read; every field, every kind; pages, PDFs, share link, export, undo)
+        if: matrix.shard == 1
+        run: python tests/test_kinds.py
 
       - name: "Costs' tax-year report (#1136; a tax year's payments counted once, the zip's summary, CSV and receipts, a formula kept as text; roles, logged)"
         if: matrix.shard == 1
@@ -317,16 +439,56 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_crossmatch.py
 
-      - name: Lab names matched on import (LOINC and similar-name suggestions, the choice sticks, admins edit, encrypted, hand entry)
+      - name: "Waiting for you (needs-a-look: possibly the same results and payments, dates that can't be right, imports and portals; bounded lists, true counts)"
         if: matrix.shard == 3
+        run: python tests/test_look.py
+
+      - name: "Lab spreadsheet columns matched by hand (needs-a-look 7: the header row found, every row saved or said, layouts remembered, undo)"
+        if: matrix.shard == 3
+        run: python tests/test_csv_mapper.py
+
+      - name: "Documents (documents 1: the list, kinds, download names, snippets, roles)"
+        if: matrix.shard == 3
+        run: python tests/test_documents.py
+
+      - name: "Documents (documents 2: adding, already here, delete)"
+        if: matrix.shard == 3
+        run: python tests/test_documents_add.py
+
+      - name: "Documents (documents 3: the catalogue)"
+        if: matrix.shard == 3
+        run: python tests/test_doc_catalog.py
+
+      - name: "Documents (documents 3b: linked records)"
+        if: matrix.shard == 3
+        run: python tests/test_doc_links.py
+
+      - name: "Documents (documents 4: suggestions and rules)"
+        if: matrix.shard == 3
+        run: python tests/test_doc_rules.py
+
+      - name: "Documents (documents 5: saved views)"
+        if: matrix.shard == 3
+        run: python tests/test_doc_views.py
+
+      - name: "Documents (#1863: files an upload's read set aside)"
+        if: matrix.shard == 3
+        run: python tests/test_upload_aside.py
+
+      - name: Lab names matched on import (LOINC and similar-name suggestions, the choice sticks, admins edit, encrypted, hand entry)
+        if: matrix.shard == 2
         run: python tests/test_lab_mapping.py
 
       - name: server.manage lab-names (names, units and counts only; likely the same test; read-only)
         if: matrix.shard == 3
         run: python tests/test_manage_lab_names.py
 
+      - name: "tools/app_test_accounts.py (an admin, a member, a viewer, a second profile, a share link and a phone secret on a throwaway install; paths from its data folder; a second run makes nothing twice)"
+        if: matrix.shard == 1
+        run: python tests/test_app_test_accounts.py
+
       - name: A new spelling or code in lab-aliases.json (a remembered choice still applied, a file uploaded again still all here)
-        if: matrix.shard == 3
+        if: matrix.shard == 1
         run: python tests/test_lab_aliases_change.py
 
       - name: Settings (every key round-trips, defaults and precedence, roles by scope, reset, settings.json moved in once, export, encryption)
@@ -361,6 +523,14 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_security_refresh.py
 
+      - name: "Access is checked again as each change is saved, so a change to who may use a profile counts at once (#1565)"
+        if: matrix.shard == 3
+        run: python tests/test_access_at_the_write.py
+
+      - name: "Diagnostic report (#1118): typed fields only, every install setting classified, nothing identifying in it"
+        if: matrix.shard == 3
+        run: python tests/test_diagnostic.py
+
       - name: Host check (#1064, DNS rebinding; with public addresses set only this server's names are answered, IP addresses and localhost always)
         if: matrix.shard == 3
         run: python tests/test_host_check.py
@@ -375,9 +545,18 @@ jobs:
       - name: Every variable read is a page setting or the container's, with why (#1158)
         if: matrix.shard == 3
         run: python tests/test_env_audit.py
+      - name: The app's clock, real unless a test starts it in its own process, never by an environment variable (#1751)
+        if: matrix.shard == 3
+        run: python tests/test_clock.py
       - name: The places of the app the docs and templates name exist, as groups.js lists them (#1173)
         if: matrix.shard == 3
         run: python tests/test_doc_places.py
+      - name: Search finds what's in the records (allergies, problems, family history, vaccines) and where things are, and opens it
+        if: matrix.shard == 3
+        run: python tests/test_search.py
+      - name: A form refusing what's missing says so at the field it's about, marked and in sight
+        if: matrix.shard == 3
+        run: python tests/test_forms.py
       - name: Searchable scanned documents (#1129; read in the background, found by search, text encrypted, PDFs' own text, caps, language files checked, downloads only when on)
         if: matrix.shard == 3
         run: python tests/test_ocr.py
@@ -405,6 +584,10 @@ jobs:
       - name: 'The "What is this test?" links (every address https on MedlinePlus with nothing but a path, each lab once, the demo''s and the starter conditions'' labs covered; the route; #163)'
         if: matrix.shard == 3
         run: python tests/test_lab_test_pages.py
+
+      - name: 'Explanations (#1520): the file passes its checks and its wording lint, each fault caught, the route for anyone signed in'
+        if: matrix.shard == 3
+        run: python tests/test_explanations.py
 
       - name: Fake FHIR server for connected sources (PKCE sign-in, refresh and revocation, scopes, paging, _lastUpdated, 429/5xx, request record)
         if: matrix.shard == 3
@@ -434,6 +617,14 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_pwa.py
 
+      - name: "The published image's scripts and stylesheets (#1321): every file in www/ read, its comments blanked, each line and column kept (tools/slim.py, node --check)"
+        if: matrix.shard == 3
+        run: python tests/test_slim.py
+
+      - name: "The published image's pages (#1321): each page's scripts joined into a few files, in order, the service worker's list with them (tools/join.py, node --check)"
+        if: matrix.shard == 3
+        run: python tests/test_join.py
+
       - name: Unit preferences (exact conversions only, one table with the cross-source match, per-user setting)
         if: matrix.shard == 3
         run: python tests/test_units.py
@@ -453,12 +644,12 @@ jobs:
         run: python tests/test_make_samples.py
 
       - name: Performance budgets on ten years of records (records data size and time, imports, a sync's pull, each tab's first draw; docs/performance.md)
-        if: matrix.shard == 1 && needs.changes.outputs.full == 'true'   # (about 7 minutes: nightly, on demand, a release, full-ci)
+        if: matrix.shard == 4 && needs.changes.outputs.full == 'true'   # (about 16-17 minutes, ColdLoad's cold loads 3-4 of them, #1321: nightly, on demand, a release, full-ci)
         run: python tests/test_performance.py
 
   # tests/browser_check.py, a part a job (--part, each with its own app and data folder), beside the tests. The parts
   # are changes.py's: the quick smoke part (under a minute) on a pull request or a push to main, or on a full run every
-  # part, smoke and twelve of about 8-12 minutes each (test_ci_changes.py checks they're browser_check.py's PARTS)
+  # part, smoke and fourteen of about 8-12 minutes each (test_ci_changes.py checks they're browser_check.py's PARTS)
   browser:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -487,11 +678,13 @@ jobs:
           # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
           retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }   # weakened: only dpkg's between-try repair may fail; the retried command's own result decides the step
           printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          # The runner image's Microsoft package source (dotnet, pwsh) isn't needed here; when it answers 403, apt's update fails the install
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium   # weakened: replaces the one-step install with deps (install-deps then install: the same packages), retried
           retry timeout -k 10 120 python -m playwright install chromium
 
       - name: Browser check, part ${{ matrix.part }}
-        run: python tests/browser_check.py --part ${{ matrix.part }}
+        run: python tests/browser_check.py --part ${{ matrix.part }}${{ matrix.part == 'smoke' && ' --slim' || '' }}   # weakened: smoke runs on the published image's comment-free copies (--slim); every full part stays on www/ as before (#1321)
 
   # What branch protection asks for: the tests and every part of the browser check passed, or were skipped as the
   # pull request can't affect them (#1029: the browser check runs beside the tests, in parts, since it took 63 minutes)
@@ -568,6 +761,27 @@ jobs:
           grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out" \
             || { echo "RealTesseract didn't run (skipped?)"; exit 1; }
 
+      - name: "Scanned lab reports (#1672): tests/test_scan_labs.py's RealTesseract reads the fictional noisy scanned Quest page: every result read exactly, marked, or listed as not read; none wrong unmarked"
+        run: |
+          # two tests: the owner's floor of 14 read, and the goal of 15 as an expected failure (2026-12-13); the goal met
+          # is an unexpected success, which fails the step so the expected failure can go
+          out="$RUNNER_TEMP/scan-labs-real.txt"
+          docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e SANGUITY_TEST_TESSERACT=/usr/bin/tesseract \
+            app python3 tests/test_scan_labs.py -v RealTesseract > "$out" 2>&1 || { cat "$out"; exit 1; }
+          cat "$out"
+          grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out" \
+            || { echo "RealTesseract didn't pass as expected: it didn't run, or the goal of 15 read is met (an unexpected success: take off its expected-failure mark)"; exit 1; }
+
+      - name: "Scanned lab reports as a job (#1672): tests/test_scan_labs.py's RealTesseractJob reads the fictional noisy scanned Quest page to its review: every result read exactly, marked, or listed as not read; none wrong unmarked; every value to check; nothing saved"
+        run: |
+          # the job's own test, beside the page test above: one test, and it must have run (a test that did not run fails the step)
+          out="$RUNNER_TEMP/scan-labs-job.txt"
+          docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e SANGUITY_TEST_TESSERACT=/usr/bin/tesseract \
+            app python3 tests/test_scan_labs.py -v RealTesseractJob > "$out" 2>&1 || { cat "$out"; exit 1; }
+          cat "$out"
+          grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out" \
+            || { echo "RealTesseractJob didn't run or didn't pass"; exit 1; }
+
       - name: First run (setup, sign-in, records, documents, nothing served that shouldn't be)
         run: python3 tests/docker_smoke.py --code "$SETUP_CODE" --receiver http://127.0.0.1:8731 --phone-secret "$RUNNER_TEMP/phone-secret"
 
@@ -581,8 +795,14 @@ jobs:
           done
           ! grep -rlq '"source"' data/build data/profiles || { echo "plaintext records found in data/"; exit 1; }
           # the records themselves are database rows (#17): none of the demo's text is readable in the database
-          ls data/sanguity.db*
-          ! grep -alq -e 'Lakeside Family Medicine' -e '"title"' data/sanguity.db* || { echo "plaintext records found in the database"; exit 1; }
+          test -s data/sanguity.db
+          for try in 1 2 3 4 5; do
+            rc=0; grep -aq -e 'Lakeside Family Medicine' -e '"title"' data/sanguity.db* || rc=$?
+            [ "$rc" -gt 1 ] || break   # over 1: a file not read, as SQLite removes its -wal and -shm at any time (what they held is in sanguity.db then): all read again
+            sleep 1
+          done
+          [ "$rc" -ne 0 ] || { echo "plaintext records found in the database"; exit 1; }
+          [ "$rc" -eq 1 ] || { echo "the database couldn't be read"; exit 1; }
 
       - name: Watch data on disk is encrypted (a signed upload, then everything in watch-data/ is sealed)
         run: |
@@ -599,6 +819,7 @@ jobs:
           for i in $(seq 1 30); do [ -n "$(find watch-data -name watch.db)" ] && break; sleep 1; done
           test -n "$(find watch-data -name watch.db)" && test -n "$(find watch-data -path '*/raw/*' -type f)"
           find watch-data -type f | while read -r f; do
+            [ -e "$f" ] || continue   # renamed away since find listed it (a temp file's atomic write): nothing left to check
             [ "$(head -c 4 "$f")" = SGE1 ] || { echo "$f is not encrypted"; exit 1; }
           done
 
@@ -620,6 +841,39 @@ jobs:
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
           python3 tests/docker_smoke.py --receiver http://127.0.0.1:8731
 
+      - name: Recover a new machine from off-site copies in MinIO (#156)
+        run: |
+          KEY="sanguityciaccess"
+          SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          echo "::add-mask::$SECRET"
+          # chainguard/minio pinned by digest (minio/minio was removed from Docker Hub)
+          docker run -d --name sanguity-ci-minio --network sanguity-ci_default --network-alias minio \
+            -p 127.0.0.1:9000:9000 --tmpfs /data:uid=65532,gid=65532 \
+            -e "MINIO_ROOT_USER=$KEY" -e "MINIO_ROOT_PASSWORD=$SECRET" \
+            chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904 server /data
+          minio_ok=0
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/live 2>/dev/null && { minio_ok=1; break; }; sleep 2; done
+          if [ "$minio_ok" -ne 1 ]; then echo "MinIO did not become live within 60 s" >&2; exit 1; fi
+          docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" app \
+            python3 tests/offsite_recover_smoke.py bucket --endpoint http://minio:9000 --bucket sanguity-ci --access-key "$KEY" --secret "$SECRET"
+          python3 tests/offsite_recover_smoke.py send --base http://127.0.0.1:8730 --endpoint http://minio:9000 --bucket sanguity-ci \
+            --access-key "$KEY" --secret "$SECRET" --phrase-file "$RUNNER_TEMP/offsite-phrase" --state-file "$RUNNER_TEMP/offsite-state.json"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/offsite-phrase")"
+          docker compose stop
+          mkdir -p "$RUNNER_TEMP/old"
+          mv data auth backups watch-data "$RUNNER_TEMP/old/"
+          mkdir -p data auth backups watch-data
+          printf '%s\n' s3 http://minio:9000 '' sanguity-ci sanguity path "$KEY" "$SECRET" "$(cat "$RUNNER_TEMP/offsite-phrase")" '' | \
+            docker compose run --rm -T setup python3 -I /app/docker/setup.py recover-offsite
+          old_keys=$(grep -v '^#' "$RUNNER_TEMP/old/auth/data_key" | grep -v '^$')
+          new_keys=$(grep -v '^#' auth/data_key | grep -v '^$' | head -n "$(echo "$old_keys" | wc -l)")
+          test "$old_keys" = "$new_keys"
+          f=$(ls backups | grep -E '^sanguity-backup-[0-9-]+\.tar\.gz$' | tail -1)
+          docker compose run -T --rm --no-deps app python -m server.manage restore "/backups/$f" --yes
+          docker compose up -d
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
+          python3 tests/offsite_recover_smoke.py compare --base http://127.0.0.1:8730 --bucket sanguity-ci --state-file "$RUNNER_TEMP/offsite-state.json"
+
       - name: Show the containers and their logs
         if: failure()
         run: |
@@ -628,7 +882,9 @@ jobs:
 
       - name: Stop and remove
         if: always()
-        run: docker compose down -v
+        run: |
+          docker rm -f sanguity-ci-minio || true   # weakened: MinIO may never have started if an earlier step failed
+          docker compose down -v
 
   # The install templates in deploy/: each parses, uses the released image, and has the same services, folders and
   # ports as compose.release.yaml. The TrueNAS app is rendered with TrueNAS's own app library, as their CI does.
@@ -636,31 +892,63 @@ jobs:
     needs: changes
     if: needs.changes.outputs.templates == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15   # (#1758) TrueNAS's metadata check renders the app twice more, in their container
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
+      - name: No Microsoft package source (unused here; its 403s fail apt's update)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+
       - name: PyYAML and Jinja2 for the system Python (Ubuntu's packages)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml python3-jinja2
 
-      - name: TrueNAS's app library (github.com/truenas/apps, pinned; bump it with the app's lib_version)
+      # (#1757) the commit is in deploy/catalogs.env, not here: the nightly runs main's copy of this file on dev's tree
+      - name: TrueNAS's apps catalog (github.com/truenas/apps, at deploy/catalogs.env's commit; bump it with the app's lib_version)
         run: |
+          . deploy/catalogs.env
           git init -q /tmp/truenas-apps && cd /tmp/truenas-apps
           git remote add origin https://github.com/truenas/apps.git
-          git sparse-checkout set library
-          git fetch -q --depth 1 --filter=blob:none origin 4dda88572397f9e84adfa9372c91dd63601919c3
+          git sparse-checkout set --no-cone '/library/' '/.github/scripts/' '/ix-dev/*/*/questions.yaml' '/ix-dev/community/sanguity/'
+          git fetch -q --depth 1 --filter=blob:none origin "$TRUENAS_APPS"
           git checkout -q FETCH_HEAD
 
       - name: Templates match compose.release.yaml, and the TrueNAS app renders
         run: /usr/bin/python3 -I deploy/check.py --truenas-lib /tmp/truenas-apps/library
 
+      # Their scripts import their siblings (common, prepare_libs), which -I would hide. Nothing is pushed: the clone is
+      # this runner's own, and git add only lets their check (a git diff) see the copy
+      - name: (#1758) TrueNAS's own checks at that commit find nothing to change in the app's metadata, and no default port taken
+        working-directory: /tmp/truenas-apps
+        run: |
+          rm -rf ix-dev/community/sanguity
+          cp -r "$GITHUB_WORKSPACE/deploy/truenas/sanguity" ix-dev/community/sanguity
+          git add ix-dev/community/sanguity
+          /usr/bin/python3 .github/scripts/check_metadata.py --train community --app sanguity
+          /usr/bin/python3 .github/scripts/port_validation.py
+
       - name: (#1195) The version check as release.yml runs it, a prerelease tag's included
         run: /usr/bin/python3 -I tests/test_deploy_check.py
 
+      - name: (#1757) The stores' words, links and pictures are deploy/store.yaml's, in every store's files
+        run: /usr/bin/python3 -I deploy/stores.py --check
+
+      - name: (#1757) stores.py itself, a hand edit to any field it writes fails, and writing puts each file back
+        run: /usr/bin/python3 -I tests/test_deploy_stores.py
+
       - name: docker compose accepts the CasaOS app (the AppStore's validator runs this too)
         run: AppID=sanguity PUID=1000 PGID=1000 TZ=UTC docker compose -f deploy/casaos/Sanguity/docker-compose.yml config --quiet
+
+      # (#1757) release.yml's stores job, dry: its command on this tree, with a made-up digest. Nothing is attached or
+      # pushed; at a tag this runs before release.yml builds anything
+      - name: (#1757) The release's store files, built as release.yml's stores job builds them, with a made-up digest
+        run: |
+          v=$(/usr/bin/python3 -I -c "import yaml; print(yaml.safe_load(open('deploy/truenas/sanguity/app.yaml'))['app_version'])")
+          /usr/bin/python3 -I deploy/stores.py bundle --version "$v" --digest "sha256:$(printf '%064d' 0)" --out "$RUNNER_TEMP/store-files"
+          tar -tzf "$RUNNER_TEMP/store-files/store-files-$v.tar.gz"
+          cat "$RUNNER_TEMP/store-files/image-digest.txt"
+          AppID=sanguity PUID=1000 PGID=1000 TZ=UTC docker compose -f "$RUNNER_TEMP/store-files/store-files-$v/casaos/Sanguity/docker-compose.yml" config --quiet
 
   # The published image, built the way release.yml builds it (for this runner's platform only), with no checkout
   # mounted: the four services of compose.release.yaml, then the same image as one container (docker/allinone.py,
@@ -679,6 +967,21 @@ jobs:
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
+      # The images these two actions pull are pinned by digest too (not the moving tags they default to), and neither
+      # action keeps what it fetched in the runners' shared cache. Kept current with the actions: when dependabot
+      # moves them, read the digests again (docker buildx imagetools inspect tonistiigi/binfmt:latest, and
+      # moby/buildkit:buildx-stable-1) and change them in the same pull request.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm,arm64
+          image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0   # latest, 2026-12-22
+          cache-image: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c   # buildx-stable-1, 2026-12-22
+          cache-binary: false
+
       - name: Folders outside the checkout, as on a released install; run as this runner's user
         run: |
           d="$RUNNER_TEMP/release"
@@ -688,22 +991,43 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build the release image (docker/app.Dockerfile, stage "release")
-        run: docker build --pull --target release --build-arg VERSION=ci -t sanguity-release:ci -f docker/app.Dockerfile .
+        run: docker buildx build --load --pull --target release --build-arg VERSION=ci -t sanguity-release:ci -f docker/app.Dockerfile .   # weakened: replaces "docker build --pull --target release": the same build through buildx, loaded into the local store
 
       - name: The image holds the code and the pages, nothing from an install, and nginx's configuration is valid
         run: |
           docker run --rm sanguity-release:ci python3 -c "
           import os
-          need = ['/app/docker/setup.py', '/app/docker/allinone.py', '/app/receiver.py', '/app/build.py', '/app/lab-aliases.json', '/app/condition-presets.json', '/app/lab-test-pages.json',
-                  '/app/demo/generate.py', '/usr/share/nginx/html/index.html', '/usr/share/nginx/html/js/growth-lms.json', '/etc/sanguity/nginx.d/default.conf']
+          need = ['/app/docker/setup.py', '/app/docker/allinone.py', '/app/receiver.py', '/app/build.py', '/app/lab-aliases.json', '/app/condition-presets.json', '/app/lab-test-pages.json', '/app/explanations.json',
+                  '/app/demo/generate.py', '/usr/share/nginx/html/index.html', '/usr/share/nginx/html/js/app.js', '/usr/share/nginx/html/js/growth-lms.json', '/etc/sanguity/nginx.d/default.conf',
+                  '/app/compose.release.yaml', '/app/docker/update.json']
           never = ['/app/auth', '/app/data', '/app/sources.json', '/usr/share/nginx/html/data.json']
           assert all(os.path.isfile(f) for f in need), [f for f in need if not os.path.isfile(f)]
           assert not any(os.path.exists(f) for f in never), [f for f in never if os.path.exists(f)]
+          assert '/*' not in open('/usr/share/nginx/html/js/app.js').read(), 'comments left in js/app.js'
           assert os.environ['SANGUITY_IMAGE_VERSION'] == 'ci'
           from server import growth   # (#1195) the server finds the growth tables in the image: nginx's copy, no /app/www
           assert growth.tables() and growth.PATH == '/usr/share/nginx/html/js/growth-lms.json', growth.PATH"
+          docker run --rm sanguity-release:ci cat /app/compose.release.yaml | cmp - <(sed 's/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-ci}/' compose.release.yaml)
+          docker run --rm sanguity-release:ci cat /app/docker/update.json | cmp - docker/update.json
           docker run --rm sanguity-release:ci python3 -m server.ocr check   # (#1129) its Tesseract and English
           docker run --rm --user 1000:1000 --read-only --tmpfs /tmp --add-host app:127.0.0.1 sanguity-release:ci nginx -t -e stderr
+
+      - name: "(#1598) The updater image builds for every platform a release pushes, and the release's notes end with both images' digests, read back by the app (release.yml's image and release jobs, dry: nothing pushed or published)"
+        run: |
+          set -o pipefail
+          docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --build-arg VERSION=ci --output type=cacheonly -f docker/updater.Dockerfile .
+          docker buildx build --load --pull --platform linux/amd64 --build-arg VERSION=ci -t sanguity-release-updater:ci -f docker/updater.Dockerfile .
+          test "$(docker run --rm sanguity-release-updater:ci python3 -I /app/updater.py version)" = ci
+          docker run --rm sanguity-release-updater:ci python3 -I /app/updater.py tools
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' sanguity-release-updater:ci)" = ci
+          app=$(docker image inspect --format '{{.Id}}' sanguity-release:ci)
+          upd=$(docker image inspect --format '{{.Id}}' sanguity-release-updater:ci)
+          v=$(sed -n 's/^## \[\([0-9][^]]*\)\].*/\1/p' CHANGELOG.md | head -n 1)
+          python3 -I .github/scripts/changelog.py release "$v" > "$RUNNER_TEMP/notes.md"
+          python3 -I .github/scripts/changelog.py digests --app "$app" --updater "$upd" < "$RUNNER_TEMP/notes.md" > "$RUNNER_TEMP/body.md"
+          python3 -I .github/scripts/changelog.py digests --app "$app" --updater "$upd" < "$RUNNER_TEMP/body.md" | cmp - "$RUNNER_TEMP/body.md"
+          tail -n 1 "$RUNNER_TEMP/body.md"
+          docker run --rm -i -e APP="$app" -e UPD="$upd" sanguity-release:ci python3 -c "import os, sys; from server import updates; b = sys.stdin.read(); d = updates.release_digests(b); assert d == {'app': os.environ['APP'], 'updater': os.environ['UPD']}, d; assert 'Image digests' not in (updates.upgrade_notes(b) or '')" < "$RUNNER_TEMP/body.md"
 
       - name: "The all-in-one container without its folders stops, naming what to mount (#1539)"
         run: |
@@ -729,6 +1053,17 @@ jobs:
       - name: First run (setup, sign-in, records, documents, uploads through nginx, the receiver)
         run: python3 tests/docker_smoke.py --code "$SETUP_CODE" --receiver http://127.0.0.1:8731
 
+      - name: "(#1321) The image's scripts and stylesheets are the checkout's with their comments blanked (tools/slim.py), each page's scripts joined (tools/join.py), sent compressed"
+        run: |
+          d="$RUNNER_TEMP/slim"; mkdir -p "$d" && cp -r www/js www/css "$d"/
+          cp www/*.html www/sw.js "$d"/
+          python3 -I tools/slim.py "$d"
+          python3 -I tools/join.py "$d"
+          for f in $(cd "$d" && ls js/*.js css/*.css sw.js index.html settings.html sources.html sharing.html guide.html household.html help.html share.html login.html); do
+            curl -fsS --compressed "http://127.0.0.1:8730/$f" | cmp - "$d/$f" || { echo "$f isn't tools/slim.py's and tools/join.py's copy"; exit 1; }
+          done
+          test "$(curl -fsS -H 'Accept-Encoding: gzip' -o /dev/null -w '%header{content-encoding}' http://127.0.0.1:8730/js/app.js)" = gzip
+
       - name: Records on disk are encrypted, and the key is in its own folder
         run: |
           test -s "$AUTH_DIR/data_key" && test -s "$AUTH_DIR/watch_secret"
@@ -747,15 +1082,14 @@ jobs:
       - name: All in one container (read-only, with only its capabilities, as the Unraid template runs it), on fresh folders
         run: |
           d="$RUNNER_TEMP/aio"
-          # (#1643) the template's own flags (--read-only, --cap-drop ALL, the --cap-add the supervisor needs,
-          # no-new-privileges): its start, server.manage run as root and docker stop's exit code 0 prove them enough
-          extra=$(/usr/bin/python3 -I -c "import xml.etree.ElementTree as E; print(E.parse('deploy/unraid/sanguity.xml').getroot().findtext('ExtraParams'))")
-          echo "$extra" | grep -qF -- '--cap-drop ALL' || { echo "the template's flags weren't read: $extra"; exit 1; }
-          # $extra unquoted: each flag a word of its own, as Unraid passes them
-          docker run -d --name sanguity-aio $extra -p 8740:8080 -p 8741:8081 \
-            -e PUID="$PUID" -e PGID="$PGID" -e TZ=Europe/London \
-            -v "$d/data:/data" -v "$d/key:/run/secrets/sanguity" -v "$d/backups:/backups" -v "$d/watch:/watch" \
-            -v "$d/records:/srv/records:ro" -v "$d/config:/config:ro" sanguity-release:ci
+          # (#1757) the command Unraid makes of the template (stores.py unraid-run), its flags among them (#1643: its start,
+          # server.manage run as root and docker stop's exit code 0 prove them enough), with this runner's user, folders and ports
+          mapfile -d '' args < <(/usr/bin/python3 -I deploy/stores.py unraid-run --image sanguity-release:ci --name sanguity-aio \
+            --set 8080=8740 --set 8081=8741 --set RECEIVER_PORT=8741 --set PUID="$PUID" --set PGID="$PGID" --set TZ=Europe/London \
+            --set /data="$d/data" --set /run/secrets/sanguity="$d/key" --set /backups="$d/backups" --set /watch="$d/watch" \
+            --set /srv/records="$d/records" --set /config="$d/config")
+          printf '%s\n' "${args[@]}" | grep -qx -- --cap-drop || { echo "the template wasn't read: ${args[*]}"; exit 1; }
+          docker "${args[@]}"
           for i in $(seq 1 90); do
             curl -fsS -o /dev/null http://127.0.0.1:8740/api/healthz && [ -s "$d/data/setup-code.txt" ] && break
             sleep 2
@@ -809,6 +1143,31 @@ jobs:
           python3 tests/url_base_smoke.py --web http://127.0.0.1:8730 --https https://127.0.0.1:8443 \
             --cafile "$d/data/tls/cert.pem" --base /sanguity --code "$code"
 
+      - name: "A request nested too deeply is refused (through nginx and on built-in HTTPS)"
+        run: |
+          d="$RUNNER_TEMP/based"; . "$d/env.sh"
+          app() { docker compose -f compose.release.yaml -f "$d/based.yaml" "$@"; }
+          python3 -c 'import sys; sys.stdout.write("[" * 30000 + "]" * 30000)' > "$d/deep.json"
+          for base in http://127.0.0.1:8730/sanguity https://127.0.0.1:8443/sanguity; do
+            for i in 1 2 3; do
+              got=$(curl -sS --cacert "$d/data/tls/cert.pem" -o "$d/answer.txt" -w '%{http_code}' -H 'X-Sanguity: 1' \
+                -H 'Content-Type: application/json' --data-binary @"$d/deep.json" "$base/api/login")
+              [ "$got" = 400 ] || { echo "$base answered $got"; cat "$d/answer.txt"; exit 1; }
+              grep -q 'nested too deeply' "$d/answer.txt"
+            done
+            curl -fsS -o /dev/null --cacert "$d/data/tls/cert.pem" "$base/api/healthz"
+          done
+          [ "$(docker inspect -f '{{.RestartCount}}' "$(app ps -q app)")" = 0 ] || { echo "the app was started again"; exit 1; }
+          # and a thread of the app's has the stack server/__init__.py sets
+          app exec -T app python3 -c '
+          import json, server, threading
+          def run():
+              try:
+                  json.loads("[" * 200000)
+              except RecursionError:
+                  print("stopped by itself", flush=True)
+          t = threading.Thread(target=run); t.start(); t.join()' | grep -qx 'stopped by itself'
+
       - name: Under a URL base, after a restart (the base and the certificate kept in the settings file, not the environment's)
         run: |
           d="$RUNNER_TEMP/based"; . "$d/env.sh"
@@ -841,8 +1200,9 @@ jobs:
           docker compose -f compose.release.yaml down -v
           docker rm -f sanguity-aio || true
           docker compose -p sanguity-based -f compose.release.yaml down -v || true
+          docker rmi sanguity-release-updater:ci || true   # weakened: clean-up only; the image is missing when an earlier step failed
 
-  # Upgrading from the previous release: its code (the last v* tag before this commit; until there is one, the
+  # Upgrading from the previous release: its code (the last v* tag before this commit, no prerelease; until there is one, the
   # commit before records moved into the database in #103) set up on the demo data and used, then this commit
   # started on the same folders and key. The database is migrated as the app starts: its schema must reach this
   # code's version, the records must still be served, and the account made on the old version must still sign in.
@@ -868,7 +1228,7 @@ jobs:
 
       - name: The previous release's code beside this one, and one set of folders for both
         run: |
-          prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || echo "$BEFORE_RELEASES")
+          prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD^ 2>/dev/null || echo "$BEFORE_RELEASES")
           if [ "${{ matrix.from }}" = first ]; then prev=v0.1.0; fi
           echo "Upgrading from $prev: $(git log -1 --format='%h %s' "$prev")"
           git worktree add --detach "$RUNNER_TEMP/previous" "$prev"
@@ -958,3 +1318,604 @@ jobs:
           docker compose down -v
           rm -f .env
           (cd "$RUNNER_TEMP/previous" 2>/dev/null && docker compose down -v) || true
+
+  # (#1598, #1971) One-click update (design §7), its images from a local registry as from ghcr.io. Path 1, the success
+  # path: an install of 9.0.0 with the updater is updated by Update now to 9.0.1. Path 2, the rollback (updater 4):
+  # then Update now to a 9.0.2 that stops after migrating goes back to 9.0.1, its files, data and schema as before.
+  # Path 3 (#1971): 3a restarts Docker mid-update and checks recovery mode finishes it; 3b makes an update between
+  # compose files with different services stuck on purpose and checks the union stop, WHAT-HAPPENED.txt, the stuck
+  # words on Settings > Install and the hand restore (75 minutes: path 2's up may wait out --wait-timeout 1200)
+  updater:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      REG: localhost:5000/sanguity
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
+
+      - name: A local registry, in ghcr.io's place
+        run: docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373   # registry 2.8.3
+
+      - name: "Sanguity 9.0.0, 9.0.1 and 9.0.2, the app's image and the updater's, pushed there (9.0.1's compose file has one line more, so the update replaces it; 9.0.2 stops after migrating)"
+        run: |
+          set -e
+          build() {
+            printf '{"release": "%s", "one_click_from": "9.0.0", "manual_steps": false}\n' "$1" > docker/update.json
+            docker build --pull --target release --build-arg VERSION="$1" -t "$REG:$1" -f docker/app.Dockerfile .
+            docker build --pull --build-arg VERSION="$1" -t "$REG-updater:$1" -f docker/updater.Dockerfile .
+            docker push -q "$REG:$1"; docker push -q "$REG-updater:$1"
+          }
+          build 9.0.0
+          sed 's/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-9.0.0}/' compose.release.yaml > "$RUNNER_TEMP/compose-9.0.0.yaml"
+          echo "# (CI) 9.0.1's compose file: this line more" >> compose.release.yaml
+          build 9.0.1
+          # (path 2) 9.0.2: one schema step more, then the app stops after migrating; its compose file 9.0.1's, so left
+          cat >> server/db.py <<'EOF'
+
+          # (CI, the updater job's path 2) Sanguity 9.0.2: one schema step more, then the app stops after migrating
+          SCHEMA.append("CREATE TABLE made_by_9_0_2(x INTEGER);")
+          _init_before_9_0_2 = init
+          def init():
+              _init_before_9_0_2()
+              raise SystemExit("(CI) Sanguity 9.0.2 stops after migrating")
+          EOF
+          build 9.0.2
+          git checkout -- docker/update.json compose.release.yaml server/db.py
+          for v in 9.0.1 9.0.2; do
+            for i in "$REG" "$REG-updater"; do
+              d=$(docker image inspect --format '{{index .RepoDigests 0}}' "$i:$v" | cut -d@ -f2)
+              echo "${i##*/}" "$v" "$d"; test -n "$d"
+              echo "$( [ "$i" = "$REG" ] && echo APP || echo UPD )$( [ "$v" = 9.0.2 ] && echo 2 )_DIGEST=$d" >> "$GITHUB_ENV"
+            done
+          done
+          docker image rm "$REG:9.0.1" "$REG-updater:9.0.1" "$REG:9.0.2" "$REG-updater:9.0.2"   # the update downloads them, as from ghcr.io
+
+      - name: An install of 9.0.0 with the updater (COMPOSE_PROFILES=updater); its .env holds a fictional secret
+        run: |
+          d="$RUNNER_TEMP/install"; mkdir -p "$d"; cd "$d"
+          cp "$RUNNER_TEMP/compose-9.0.0.yaml" compose.yaml
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\nSANGUITY_IMAGE=%s\nSANGUITY_VERSION=9.0.0\nCOMPOSE_PROFILES=updater\nCI_FICTIONAL_SECRET=fictional-1598\n' "$(id -u)" "$(id -g)" "$REG" > .env
+          cp -p .env "$RUNNER_TEMP/env-before"; cp -p compose.yaml "$RUNNER_TEMP/compose-before"
+          docker compose up -d --wait --wait-timeout 300
+          for i in $(seq 1 90); do [ -s data/setup-code.txt ] && break; sleep 2; done
+          code=$(cat data/setup-code.txt); echo "::add-mask::$code"
+          python3 "$GITHUB_WORKSPACE/tests/docker_smoke.py" --code "$code" --receiver http://127.0.0.1:8731
+          docker compose exec -T app python3 -m server.manage list | sort > "$RUNNER_TEMP/list-before"
+
+      - name: The updater says it's ready, and Sanguity finds 9.0.1 with its digests (as its check would, from the release's notes)
+        run: |
+          cd "$RUNNER_TEMP/install"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'])); sys.exit(0 if h and h['ready'] and h['fresh'] else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP_DIGEST" -e UPD="$UPD_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.1', 'url': updates.RELEASES_PAGE + 'tag/v9.0.1',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: Update now (tests/updater_path.py), followed to its end
+        run: |
+          cd "$RUNNER_TEMP/install"
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-before.log" 2>&1 &
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1
+
+      - name: "Updated (design §7, path 1): 9.0.1, .env and the compose file as they should be, the same accounts, sign-in, the updater on 9.0.1, no secret anywhere"
+        run: |
+          cd "$RUNNER_TEMP/install"
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.1
+          cmp .env.before-update-9.0.0 "$RUNNER_TEMP/env-before"
+          diff <(grep -v '^SANGUITY_VERSION=' "$RUNNER_TEMP/env-before") <(grep -v '^SANGUITY_VERSION=' .env)
+          grep -qx 'SANGUITY_VERSION=9.0.1' .env
+          test "$(stat -c '%a %u %g' .env)" = "$(stat -c '%a %u %g' "$RUNNER_TEMP/env-before")"
+          cmp compose.yaml.before-update-9.0.0 "$RUNNER_TEMP/compose-before"
+          docker run --rm "$REG:9.0.1" cat /app/compose.release.yaml | cmp - compose.yaml
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-before" -
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --signed-in
+          v=""
+          for i in $(seq 1 60); do
+            v=$(docker compose exec -T app python3 -c "from server import updater; h = updater.heartbeat(); print(h and h['updater'])") || v=""
+            [ "$v" = 9.0.1 ] && break; sleep 5
+          done
+          [ "$v" = 9.0.1 ] || { echo "the updater says $v"; exit 1; }
+          test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q updater)")" = "$REG-updater:9.0.1"
+          for i in $(seq 1 30); do [ -z "$(docker ps -aq --filter label=org.sanguity.updater.run)" ] && break; sleep 2; done
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.run)"
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.check)"
+          docker compose logs --no-color updater > "$RUNNER_TEMP/updater-after.log"
+          grep -q 'updater run [0-9a-f]\{8\}: done' "$RUNNER_TEMP/updater-before.log"   # the runner's lines were relayed
+          ! grep -q Traceback "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log" || { echo "a traceback in the updater's log"; exit 1; }
+          # (as root: runner.json is root's and 0600, and a grep that can't read a file would pass)
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log" || { echo "the fictional secret reached the mailbox or the updater's log"; exit 1; }
+          # the runner's record root's and 0600, never handed to PUID; no WHAT-HAPPENED.txt, as the run wasn't stuck
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo test ! -e data/updater/WHAT-HAPPENED.txt
+          docker compose exec -T app python3 -c "
+          from server import db as dbm
+          r = dbm.connect().execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'done' and r['from_version'] == '9.0.0' and r['to_version'] == '9.0.1', dict(r)
+          assert 'fictional-1598' not in repr(dict(r))"
+
+      - name: Sanguity finds 9.0.2 (path 2), the updater on 9.0.1 ready again
+        run: |
+          cd "$RUNNER_TEMP/install"
+          cp -p .env "$RUNNER_TEMP/env-before-2"; cp -p compose.yaml "$RUNNER_TEMP/compose-before-2"
+          docker compose exec -T app python3 -c "from server import db as dbm; print(dbm.connect().execute('PRAGMA user_version').fetchone()[0])" > "$RUNNER_TEMP/schema-before"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'], h['updater'])); sys.exit(0 if h and h['ready'] and h['fresh'] and h['updater'] == '9.0.1' else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP2_DIGEST" -e UPD="$UPD2_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.2', 'url': updates.RELEASES_PAGE + 'tag/v9.0.2',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: Update now to 9.0.2, followed to rolled_back
+        run: |
+          cd "$RUNNER_TEMP/install"
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-path2.log" 2>&1 &
+          start=$(date +%s)
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.2 --expect rolled_back
+          echo "path 2 took $(( ($(date +%s) - start) / 60 )) minutes"
+
+      - name: "Rolled back (design §7, path 2): 9.0.1, .env and the compose file, the data and the schema as before, sign-in, the updater on 9.0.1, no secret anywhere"
+        run: |
+          cd "$RUNNER_TEMP/install"
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.1
+          cmp .env "$RUNNER_TEMP/env-before-2"
+          cmp compose.yaml "$RUNNER_TEMP/compose-before-2"
+          test -f .env.before-update-9.0.1
+          docker compose exec -T -e SCHEMA="$(cat "$RUNNER_TEMP/schema-before")" app python3 -c "
+          import os
+          from server import db as dbm
+          d = dbm.connect()
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(os.environ['SCHEMA'])
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_2'\").fetchone() is None, 'made_by_9_0_2 is there'
+          r = d.execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'rolled_back' and r['from_version'] == '9.0.1' and r['to_version'] == '9.0.2', dict(r)
+          assert 'went back to 9.0.1' in r['message'], r['message']
+          assert 'fictional-1598' not in repr(dict(r))
+          n = d.execute(\"SELECT COUNT(*) FROM activity WHERE action='update.rollback'\").fetchone()[0]
+          assert n == 1, n"
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-before" -
+          ls -d data/before-restore-*
+          test "$(ls -d data/before-restore-* | wc -l)" = 1
+          python3 -c "
+          import glob, sqlite3, sys
+          (folder,) = glob.glob('data/before-restore-*')
+          v = sqlite3.connect(folder + '/sanguity.db').execute('PRAGMA user_version').fetchone()[0]
+          assert v == int(sys.argv[1]) + 1, v" "$(cat "$RUNNER_TEMP/schema-before")"
+          python3 -c "import json; s = json.load(open('data/updater/status.json')); assert s['state'] == 'rolled_back', s['state']"
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --signed-in
+          test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q updater)")" = "$REG-updater:9.0.1"
+          for i in $(seq 1 30); do [ -z "$(docker ps -aq --filter label=org.sanguity.updater.run)" ] && break; sleep 2; done
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.run)"
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.check)"
+          grep -q 'updater run [0-9a-f]\{8\}: rolled_back' "$RUNNER_TEMP/updater-path2.log"
+          grep -q "Sanguity 9\.0\.2's app said: .*(CI) Sanguity 9\.0\.2 stops after migrating" "$RUNNER_TEMP/updater-path2.log"
+          ! grep -v "app said: " "$RUNNER_TEMP/updater-path2.log" | grep -q Traceback || { echo "a traceback in the updater's log"; exit 1; }
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path2.log" || { echo "the fictional secret reached the mailbox or the updater's log"; exit 1; }
+          # the runner's record root's and 0600, never handed to PUID; no WHAT-HAPPENED.txt, as the run wasn't stuck
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo test ! -e data/updater/WHAT-HAPPENED.txt
+
+      - name: "README's way to take the updater out (One-click updates)"
+        run: |
+          cd "$RUNNER_TEMP/install"
+          sed -i '/^COMPOSE_PROFILES=updater$/d' .env
+          docker compose --profile updater rm -sf updater
+          test -z "$(docker compose --profile updater ps -a -q updater)" || { echo "the updater is still there"; docker compose ps -a; exit 1; }
+          docker compose ps --status running --services | grep -qx app || { echo "the app stopped"; exit 1; }
+
+      - name: "Path 3a (#1971): a fresh install of 9.0.0 with the updater, offered 9.0.1"
+        run: |
+          cd "$RUNNER_TEMP/install" && docker compose down -v
+          d="$RUNNER_TEMP/install-p3"; mkdir -p "$d"; cd "$d"
+          cp "$RUNNER_TEMP/compose-9.0.0.yaml" compose.yaml
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\nSANGUITY_IMAGE=%s\nSANGUITY_VERSION=9.0.0\nCOMPOSE_PROFILES=updater\nCI_FICTIONAL_SECRET=fictional-1598\n' "$(id -u)" "$(id -g)" "$REG" > .env
+          docker compose up -d --wait --wait-timeout 300
+          for i in $(seq 1 90); do [ -s data/setup-code.txt ] && break; sleep 2; done
+          code=$(cat data/setup-code.txt); echo "::add-mask::$code"
+          python3 "$GITHUB_WORKSPACE/tests/docker_smoke.py" --code "$code" --receiver http://127.0.0.1:8731
+          docker compose exec -T app python3 -m server.manage list | sort > "$RUNNER_TEMP/list-p3-before"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'], h['updater'])); sys.exit(0 if h and h['ready'] and h['fresh'] and h['updater'] == '9.0.0' else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP_DIGEST" -e UPD="$UPD_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.1', 'url': updates.RELEASES_PAGE + 'tag/v9.0.1',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: "Path 3a (#1971): restart Docker mid-update and check the recovery runner finishes it"
+        run: |
+          cd "$RUNNER_TEMP/install-p3"
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1 > "$RUNNER_TEMP/updater-path3a-cli.log" 2>&1 &
+          cli_pid=$!
+          ready_to_restart=0
+          for i in $(seq 1 300); do
+            kill -0 "$cli_pid" 2>/dev/null || { echo "updater_path.py exited early before Docker could be restarted"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
+            st=$(python3 -c "import json; print(json.load(open('data/updater/status.json'))['state'])" 2>/dev/null) || st=""
+            case "$st" in
+              done|rolled_back|failed|cancelled|stuck)
+                echo "path 3a run ended ($st) before Docker could be restarted"
+                cat "$RUNNER_TEMP/updater-path3a-cli.log"
+                exit 1 ;;
+            esac
+            info=$(sudo python3 -c "
+          import json
+          r = json.load(open('data/updater/runner.json'))
+          if r.get('up_started') and not r.get('ended'):
+              print(r['id'], r['new_app'], r['recoveries'])" 2>/dev/null) || info=""
+            if [ -n "$info" ] && [ "$st" = applying ]; then
+              read -r run_id new_app rec_before <<< "$info"
+              all_new=1
+              for svc in app web receiver; do
+                cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running)
+                if [ -z "$cid" ] || [ "$(docker inspect --format '{{.Image}}' "$cid" 2>/dev/null)" != "$new_app" ]; then
+                  all_new=0
+                  break
+                fi
+              done
+              if [ "$all_new" = 1 ]; then
+                test "$rec_before" = 0 || { echo "expected recoveries=0 before restart, got $rec_before"; exit 1; }
+                echo "$run_id" > "$RUNNER_TEMP/p3a-run-id"
+                echo "$new_app" > "$RUNNER_TEMP/p3a-new-app"
+                ready_to_restart=1
+                echo "Restarting Docker during applying (run $run_id, app/web/receiver image $new_app)"
+                break
+              fi
+            fi
+            sleep 1
+          done
+          test "$ready_to_restart" = 1 || { echo "did not reach up_started with app, web and receiver on new image within 5 minutes"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
+          echo "LiveRestoreEnabled=$(docker info --format '{{.LiveRestoreEnabled}}')"
+          docker update --restart unless-stopped registry >/dev/null
+          sudo systemctl restart docker
+          daemon_ok=0
+          for i in $(seq 1 60); do docker info >/dev/null 2>&1 && { daemon_ok=1; break; }; sleep 1; done
+          test "$daemon_ok" = 1 || { echo "Docker daemon did not come back within 60 seconds"; exit 1; }
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-path3a.log" 2>&1 &
+          log_pid=$!
+          rec_name="sanguity-updater-recover-${run_id:0:8}-1"
+          saw_starting=0; saw_healthy=0; saw_recover=0; saw_recover_count=0
+          ended=0
+          for i in $(seq 1 240); do
+            if [ "$saw_recover" = 0 ]; then
+              rec_info=$(docker inspect --format '{{json .Config.Cmd}} {{index .Config.Labels "org.sanguity.updater.run"}}' "$rec_name" 2>/dev/null) || rec_info=""
+              if [ -n "$rec_info" ]; then
+                rec_lbl="${rec_info##* }"
+                rec_cmd="${rec_info% *}"
+                echo "Saw recovery runner $rec_name: cmd=$rec_cmd label=$rec_lbl"
+                echo "$rec_cmd" | grep -qF -- '"--recover"' || { echo "recovery runner missing --recover: $rec_cmd"; exit 1; }
+                test "$rec_lbl" = "$run_id" || { echo "recovery runner wrong label: $rec_lbl"; exit 1; }
+                rec_now=$(sudo python3 -c "import json; print(json.load(open('data/updater/runner.json'))['recoveries'])" 2>/dev/null) || rec_now=""
+                test "$rec_now" = 1 || { echo "expected recoveries=1 recorded before/at recovery start, got $rec_now"; exit 1; }
+                saw_recover=1; saw_recover_count=1
+              fi
+            fi
+            healthy_n=0
+            for svc in app web receiver; do
+              cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running 2>/dev/null) || cid=""
+              if [ -n "$cid" ]; then
+                hs=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2>/dev/null) || hs=""
+                if [ "$hs" = starting ] && [ "$saw_starting" = 0 ]; then
+                  echo "Health check starting after Docker restart ($svc)"
+                  saw_starting=1
+                fi
+              fi
+              hc=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running --filter health=healthy 2>/dev/null) || hc=""
+              [ -n "$hc" ] && healthy_n=$((healthy_n + 1))
+            done
+            if [ "$healthy_n" = 3 ] && [ "$saw_healthy" = 0 ]; then
+              echo "All 3 services matched ps --filter health=healthy"
+              saw_healthy=1
+            fi
+            st=$(python3 -c "import json; print(json.load(open('data/updater/status.json'))['state'])" 2>/dev/null) || st=""
+            case "$st" in
+              done|rolled_back|failed|cancelled|stuck) ended=1; echo "path 3a status ended: $st"; break ;;
+            esac
+            sleep 2
+          done
+          wait "$cli_pid" || { echo "updater_path.py failed for path 3a"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
+          cat "$RUNNER_TEMP/updater-path3a-cli.log"
+          for i in $(seq 1 20); do grep -q "updater run ${run_id:0:8}: done" "$RUNNER_TEMP/updater-path3a.log" 2>/dev/null && break; sleep 1; done
+          kill "$log_pid" 2>/dev/null || true   # weakened: log follower may already have exited when updater recreated itself
+          wait "$log_pid" 2>/dev/null || true   # weakened: wait for background log follower after stopping it
+          reg_ok=0
+          for i in $(seq 1 30); do [ "$(docker inspect --format '{{.State.Running}}' registry 2>/dev/null)" = true ] && { reg_ok=1; break; }; sleep 1; done
+          test "$reg_ok" = 1 || { echo "registry did not restart after Docker restart"; exit 1; }
+          test "$ended" = 1 && test "$st" = done || { echo "path 3a did not end done (ended=$ended st=$st)"; exit 1; }
+          test "$saw_recover" = 1 && test "$saw_recover_count" = 1 || { echo "recovery runner was not observed with recoveries=1 (saw_recover=$saw_recover)"; exit 1; }
+          test "$saw_starting" = 1 || { echo "services were not observed starting after Docker restart (saw_starting=$saw_starting)"; exit 1; }
+          test "$saw_healthy" = 1 || { echo "services were not observed healthy via ps --filter health=healthy"; exit 1; }
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.1
+          app_cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=app --filter status=running)
+          test "$(docker inspect --format '{{.Image}}' "$app_cid")" = "$new_app"
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo python3 -c "import json; r = json.load(open('data/updater/runner.json')); assert r['id'] == '$run_id' and r['recoveries'] == 1 and r['ended'] is True, r"
+          sudo test ! -e data/updater/WHAT-HAPPENED.txt
+          grep -q "updater: update $run_id: its runner stopped before it said how the update ended" "$RUNNER_TEMP/updater-path3a.log"
+          grep -q "updater: update $run_id: interrupted while applying; a runner finds out how far it got" "$RUNNER_TEMP/updater-path3a.log"
+          grep -q "updater run ${run_id:0:8}: Finding out how far the interrupted update got" "$RUNNER_TEMP/updater-path3a.log"
+          grep -q "updater run ${run_id:0:8}: done" "$RUNNER_TEMP/updater-path3a.log"
+          ! grep -q Traceback "$RUNNER_TEMP/updater-path3a.log" || { echo "a traceback in the path 3a updater log"; exit 1; }
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3a.log" || { echo "the fictional secret reached the mailbox or the path 3a updater log"; exit 1; }
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-p3-before" -
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --signed-in
+          docker compose exec -T app python3 -c "
+          from server import db as dbm
+          r = dbm.connect().execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'done' and r['from_version'] == '9.0.0' and r['to_version'] == '9.0.1', dict(r)
+          assert 'fictional-1598' not in repr(dict(r))"
+          v=""
+          for i in $(seq 1 60); do
+            v=$(docker compose exec -T app python3 -c "from server import updater; h = updater.heartbeat(); print(h and h['updater'])") || v=""
+            [ "$v" = 9.0.1 ] && break; sleep 5
+          done
+          [ "$v" = 9.0.1 ] || { echo "the updater says $v after path 3a"; exit 1; }
+          test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q updater)")" = "$REG-updater:9.0.1"
+          for i in $(seq 1 30); do [ -z "$(docker ps -aq --filter label=org.sanguity.updater.run)" ] && break; sleep 2; done
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.run)"
+          echo "path 3a saw_starting=$saw_starting saw_healthy=$saw_healthy saw_recover=$saw_recover"
+
+      - name: "Path 3b (#1971): build 9.0.3 (ci-old-only) and 9.0.4 (ci-new-only, migrates then unhealthy)"
+        run: |
+          set -e
+          build() {
+            printf '{"release": "%s", "one_click_from": "9.0.3", "manual_steps": false}\n' "$1" > docker/update.json
+            docker build --pull --target release --build-arg VERSION="$1" -t "$REG:$1" -f docker/app.Dockerfile .
+            docker build --pull --build-arg VERSION="$1" -t "$REG-updater:$1" -f docker/updater.Dockerfile .
+            docker push -q "$REG:$1"; docker push -q "$REG-updater:$1"
+          }
+          python3 - <<'PY'
+          svc = (
+              "\n  ci-old-only:\n"
+              "    image: *image\n"
+              "    user: \"${PUID:-1000}:${PGID:-1000}\"\n"
+              "    restart: unless-stopped\n"
+              "    command: [\"python3\", \"-c\", \"import time; time.sleep(3600)\"]\n"
+              "    healthcheck:\n"
+              "      disable: true\n"
+              "    read_only: true\n"
+              "    cap_drop: [ALL]\n"
+              "    security_opt: [\"no-new-privileges:true\"]\n"
+              "    tmpfs:\n"
+              "      - /tmp\n"
+          )
+          text = open("compose.release.yaml", encoding="utf-8").read()
+          open("compose.release.yaml", "w", encoding="utf-8").write(text.rstrip("\n") + "\n" + svc)
+          PY
+          docker compose -f compose.release.yaml config --quiet
+          build 9.0.3
+          sed 's/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-9.0.3}/' compose.release.yaml > "$RUNNER_TEMP/compose-9.0.3.yaml"
+          git checkout -- compose.release.yaml
+          python3 - <<'PY'
+          text = open("compose.release.yaml", encoding="utf-8").read()
+          old_hc = (
+              "    healthcheck:\n"
+              "      test: [\"CMD\", \"python3\", \"-c\", \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/healthz',timeout=3)\"]\n"
+              "      interval: 60s\n"
+              "      timeout: 5s\n"
+              "      retries: 3\n"
+              "      start_period: 20m\n"
+          )
+          new_hc = (
+              "    healthcheck:\n"
+              "      test: [\"CMD\", \"false\"]\n"
+              "      start_period: 15s\n"
+              "      interval: 5s\n"
+              "      timeout: 2s\n"
+              "      retries: 2\n"
+          )
+          assert text.count(old_hc) == 1, "app healthcheck block not found uniquely"
+          text = text.replace(old_hc, new_hc, 1)
+          svc = (
+              "\n  ci-new-only:\n"
+              "    image: *image\n"
+              "    user: \"${PUID:-1000}:${PGID:-1000}\"\n"
+              "    restart: unless-stopped\n"
+              "    command: [\"python3\", \"-c\", \"import time; time.sleep(3600)\"]\n"
+              "    healthcheck:\n"
+              "      disable: true\n"
+              "    read_only: true\n"
+              "    cap_drop: [ALL]\n"
+              "    security_opt: [\"no-new-privileges:true\"]\n"
+              "    tmpfs:\n"
+              "      - /tmp\n"
+          )
+          open("compose.release.yaml", "w", encoding="utf-8").write(text.rstrip("\n") + "\n" + svc)
+          PY
+          cat >> server/db.py <<'EOF'
+
+          # (CI, the updater job's path 3b) Sanguity 9.0.4: one schema step more, then its healthcheck fails fast
+          SCHEMA.append("CREATE TABLE made_by_9_0_4(x INTEGER);")
+          EOF
+          docker compose -f compose.release.yaml config --quiet
+          build 9.0.4
+          git checkout -- docker/update.json compose.release.yaml server/db.py
+          for i in "$REG" "$REG-updater"; do
+            d=$(docker image inspect --format '{{index .RepoDigests 0}}' "$i:9.0.4" | cut -d@ -f2)
+            echo "${i##*/}" 9.0.4 "$d"; test -n "$d"
+            echo "$( [ "$i" = "$REG" ] && echo APP4 || echo UPD4 )_DIGEST=$d" >> "$GITHUB_ENV"
+          done
+          docker image rm "$REG:9.0.4" "$REG-updater:9.0.4"
+
+      - name: "Path 3b (#1971): install 9.0.3 with ci-old-only, offer 9.0.4"
+        run: |
+          cd "$RUNNER_TEMP/install-p3" && docker compose down -v
+          d="$RUNNER_TEMP/install-p3b"; mkdir -p "$d"; cd "$d"
+          cp "$RUNNER_TEMP/compose-9.0.3.yaml" compose.yaml
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\nSANGUITY_IMAGE=%s\nSANGUITY_VERSION=9.0.3\nCOMPOSE_PROFILES=updater\nCI_FICTIONAL_SECRET=fictional-1598\n' "$(id -u)" "$(id -g)" "$REG" > .env
+          cp -p .env "$RUNNER_TEMP/env-before-p3b"; cp -p compose.yaml "$RUNNER_TEMP/compose-before-p3b"
+          docker compose up -d --wait --wait-timeout 300
+          docker compose ps --status running --services | grep -qx ci-old-only || { echo "ci-old-only did not start"; exit 1; }
+          docker run -d --name ci-foreign --label com.docker.compose.project=sanguity --label com.docker.compose.service=ci-foreign --label com.docker.compose.oneoff=False --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp "$REG:9.0.3" python3 -c "import time; time.sleep(3600)"
+          for i in $(seq 1 90); do [ -s data/setup-code.txt ] && break; sleep 2; done
+          code=$(cat data/setup-code.txt); echo "::add-mask::$code"
+          python3 "$GITHUB_WORKSPACE/tests/docker_smoke.py" --code "$code" --receiver http://127.0.0.1:8731
+          docker compose exec -T app python3 -m server.manage list | sort > "$RUNNER_TEMP/list-p3b-before"
+          docker compose exec -T app python3 -c "from server import db as dbm; print(dbm.connect().execute('PRAGMA user_version').fetchone()[0])" > "$RUNNER_TEMP/schema-before-p3b"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'], h['updater'])); sys.exit(0 if h and h['ready'] and h['fresh'] and h['updater'] == '9.0.3' else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP4_DIGEST" -e UPD="$UPD4_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.4', 'url': updates.RELEASES_PAGE + 'tag/v9.0.4',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: "Path 3b (#1971): stuck run, union stop, WHAT-HAPPENED.txt, Settings > Install words and hand restore"
+        run: |
+          cd "$RUNNER_TEMP/install-p3b"
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-path3b.log" 2>&1 &
+          log_pid=$!
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.4 --start --run-id-file "$RUNNER_TEMP/p3b-run-id"
+          run_id=$(cat "$RUNNER_TEMP/p3b-run-id")
+          backup=""
+          for i in $(seq 1 300); do
+            backup=$(sudo python3 -c "
+          import json
+          r = json.load(open('data/updater/runner.json'))
+          if r.get('id') == '$run_id' and r.get('up_started'):
+              print(r['backup'])" 2>/dev/null) || backup=""
+            if [ -n "$backup" ]; then
+              test -f "backups/$backup" || { echo "backup $backup missing before moving aside"; exit 1; }
+              mv "backups/$backup" "backups/$backup.aside"
+              echo "Moved backups/$backup aside to trigger stuck on restore --rollback"
+              break
+            fi
+            sleep 1
+          done
+          test -n "$backup" || { echo "runner.json did not reach up_started within 5 minutes"; exit 1; }
+          st=""
+          for i in $(seq 1 150); do
+            st=$(python3 -c "import json; s = json.load(open('data/updater/status.json')); print(s['state'] if s['id'] == '$run_id' else '')" 2>/dev/null) || st=""
+            case "$st" in
+              done|rolled_back|failed|cancelled|stuck) break ;;
+            esac
+            sleep 2
+          done
+          for i in $(seq 1 20); do grep -q "updater run ${run_id:0:8}: stuck:" "$RUNNER_TEMP/updater-path3b.log" 2>/dev/null && break; sleep 1; done
+          kill "$log_pid" 2>/dev/null || true   # weakened: log follower stops once the stuck run finishes
+          wait "$log_pid" 2>/dev/null || true   # weakened: wait for background log follower after stopping it
+          cat data/updater/status.json
+          test "$st" = stuck || { echo "expected path 3b to end stuck, got $st"; exit 1; }
+          # 9.0.4 migrated the database before going unhealthy and failing restore --rollback
+          python3 -c "
+          import sqlite3, sys
+          d = sqlite3.connect('data/sanguity.db')
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(sys.argv[1]) + 1
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_4'\").fetchone() is not None" "$(cat "$RUNNER_TEMP/schema-before-p3b")"
+          # runner.json root's and 0600, ended; WHAT-HAPPENED.txt handed to PUID at 0600 and readable without sudo
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo python3 -c "import json; r = json.load(open('data/updater/runner.json')); assert r['id'] == '$run_id' and r['ended'] is True, r"
+          test "$(stat -c '%u %g %a' data/updater/WHAT-HAPPENED.txt)" = "$(id -u) $(id -g) 600"
+          test -r data/updater/WHAT-HAPPENED.txt
+          cat data/updater/WHAT-HAPPENED.txt
+          grep -qF "run $run_id" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  docker compose stop" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  cp -p .env.before-update-9.0.3 .env" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  cp -p compose.yaml.before-update-9.0.3 compose.yaml" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/$backup --yes" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  docker compose up -d" data/updater/WHAT-HAPPENED.txt
+          # explicit diagnostic of docker compose stop for a service that exists only in the other compose file (ci-new-only vs 9.0.3's compose.yaml)
+          set +e   # weakened: recording real docker compose stop behavior on a service missing from the active compose file
+          stop_out=$(docker compose stop ci-new-only 2>&1)
+          stop_rc=$?
+          set -e
+          echo "docker compose stop ci-new-only (on 9.0.3 compose.yaml): rc=$stop_rc out=$stop_out"
+          python3 -c "
+          import json, sys
+          msg = json.load(open('data/updater/status.json'))['message']
+          for need in ('WHAT-HAPPENED.txt', 'restore --rollback /backups/' + sys.argv[1] + ' --yes', 'Sanguity was stopped.'):
+              assert need in msg, f'missing {need!r} in {msg!r}'" "$backup"
+          ! grep -v "app said: " "$RUNNER_TEMP/updater-path3b.log" | grep -q Traceback || { echo "a traceback in the path 3b updater log"; exit 1; }
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3b.log" || { echo "the fictional secret reached the mailbox or the path 3b updater log"; exit 1; }
+          # check services from both compose files are stopped after stuck(), while an unrelated container sharing the project label keeps running
+          for svc in app web receiver ci-new-only ci-old-only; do
+            running=$(docker ps -q --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running)
+            test -z "$running" || { echo "service $svc is still running after stuck: $running"; exit 1; }
+          done
+          test "$(docker inspect --format '{{.State.Running}}' ci-foreign 2>/dev/null)" = true || { echo "foreign project container ci-foreign was stopped by stuck"; exit 1; }
+          # put the backup back and run the exact hand commands from WHAT-HAPPENED.txt
+          mv "backups/$backup.aside" "backups/$backup"
+          python3 - "$backup" <<'PY'
+          import subprocess, sys
+          backup = sys.argv[1]
+          want = [
+              "docker compose stop",
+              "cp -p .env.before-update-9.0.3 .env",
+              "cp -p compose.yaml.before-update-9.0.3 compose.yaml",
+              f"docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes",
+              "docker compose up -d",
+          ]
+          lines = open("data/updater/WHAT-HAPPENED.txt", encoding="utf-8").read().splitlines()
+          start = next(i for i, l in enumerate(lines) if l.startswith("The way back by hand")) + 1
+          cmds = []
+          for l in lines[start:]:
+              if not l.startswith("  "):
+                  break
+              cmds.append(l[2:])
+          assert cmds == want, f"unexpected hand commands: {cmds!r} != {want!r}"
+          for cmd in cmds:
+              print("RUN:", cmd, flush=True)
+              subprocess.run(cmd.split(), check=True)
+          PY
+          health_ok=0
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && { health_ok=1; break; }; sleep 2; done
+          test "$health_ok" = 1 || { echo "app or receiver did not become healthy within 120 seconds after hand restore"; exit 1; }
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.3
+          cmp .env "$RUNNER_TEMP/env-before-p3b"
+          cmp compose.yaml "$RUNNER_TEMP/compose-before-p3b"
+          docker compose exec -T -e SCHEMA="$(cat "$RUNNER_TEMP/schema-before-p3b")" app python3 -c "
+          import os
+          from server import db as dbm
+          d = dbm.connect()
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(os.environ['SCHEMA'])
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_4'\").fetchone() is None, 'made_by_9_0_4 is there'
+          r = d.execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'stuck' and r['from_version'] == '9.0.3' and r['to_version'] == '9.0.4', dict(r)
+          assert 'WHAT-HAPPENED.txt' in r['message'], r['message']
+          assert 'fictional-1598' not in repr(dict(r))
+          n = d.execute(\"SELECT COUNT(*) FROM activity WHERE action='update.stuck'\").fetchone()[0]
+          assert n == 1, n"
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-p3b-before" -
+          ls -d data/before-restore-*
+          test "$(ls -d data/before-restore-* | wc -l)" = 1
+          python3 -c "
+          import glob, sqlite3, sys
+          (folder,) = glob.glob('data/before-restore-*')
+          d = sqlite3.connect(folder + '/sanguity.db')
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(sys.argv[1]) + 1
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_4'\").fetchone() is not None" "$(cat "$RUNNER_TEMP/schema-before-p3b")"
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --stuck-words --to 9.0.4 --backup "$backup"
+
+      - name: Show the containers, their logs and the mailbox
+        if: failure()
+        run: |
+          set +e   # weakened: a dump after a failure; each line shows what it can, a file or container missing is part of what it shows
+          docker ps -a
+          for d in "$RUNNER_TEMP/install" "$RUNNER_TEMP/install-p3" "$RUNNER_TEMP/install-p3b"; do
+            if [ -d "$d" ]; then
+              echo "=== $d ==="
+              (cd "$d" && docker compose ps -a && docker compose logs --no-color)
+              ls -la "$d/data" "$d/data/updater" "$d/backups"
+              cat "$d/data/updater/status.json" "$d/data/updater/heartbeat.json" "$d/data/updater/WHAT-HAPPENED.txt"
+              sudo cat "$d/data/updater/runner.json"
+            fi
+          done
+          cat "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-path2.log" "$RUNNER_TEMP/updater-path3a-cli.log" "$RUNNER_TEMP/updater-path3a.log" "$RUNNER_TEMP/updater-path3b.log"
+
+      - name: Stop and remove
+        if: always()
+        run: |
+          for d in "$RUNNER_TEMP/install" "$RUNNER_TEMP/install-p3" "$RUNNER_TEMP/install-p3b"; do
+            [ -d "$d" ] && (cd "$d" && docker compose down -v --remove-orphans) || true   # weakened: cleanup that always runs; a stack that never started has nothing to remove
+          done
+          docker rm -f ci-foreign || true   # weakened: cleanup that always runs; ci-foreign may not have been started
+          docker rm -f registry || true   # weakened: cleanup that always runs; a registry that never started has nothing to remove

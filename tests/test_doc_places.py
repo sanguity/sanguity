@@ -11,21 +11,31 @@ change who can reach what" names a test file that exists, and each test it names
 
   python3 tests/test_doc_places.py
 """
-import glob, os, re, unittest
+import glob, os, re, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def read(p):
     with open(os.path.join(ROOT, p), encoding="utf-8") as f:
         return f.read()
-def changelog_upgrade_notes():
-    """CHANGELOG.md's "### Upgrade notes" sections (they go out on the release page, #1222): what each release's entries
-    said about places in their day isn't checked, these are."""
-    return "\n".join(re.findall(r"^### Upgrade notes\n(.*?)(?=^## |\Z)", read("CHANGELOG.md"), re.M | re.S))
+def changelog_upgrade_notes(root=ROOT):
+    """CHANGELOG.md's "### Upgrade notes" sections (they go out on the release page, #1222), and the next release's not
+    folded in yet, changelog.d/<n>.upgrade.md (suggestion box #77): what each release's entries said about places in
+    their day isn't checked, these are."""
+    with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
+        notes = re.findall(r"^### Upgrade notes\n(.*?)(?=^## |\Z)", f.read(), re.M | re.S)
+    for p in sorted(glob.glob("changelog.d/*.upgrade.md", root_dir=root)):
+        with open(os.path.join(root, p), encoding="utf-8") as f:
+            notes.append(f.read())
+    return "\n".join(notes)
 DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", ".env.example", "compose.yaml", "compose.release.yaml",
-        "docker/allinone.py", *glob.glob("docs/**/*.md", root_dir=ROOT, recursive=True),
+        "docker/allinone.py",
+        *glob.glob("docs/**/*.md", root_dir=ROOT, recursive=True),
         *(p for p in glob.glob("deploy/**/*", root_dir=ROOT, recursive=True) if re.search(r"\.(md|ya?ml|xml|py)$", p))]
 ARROW = re.compile(r"\b(Settings|Profile)((?: → [^→\n]+?)+?)(?=$| → $|[.;:,)(\]`*\"<>{}|])", re.M)
 COMMA = re.compile(r"\bSettings((?:, [A-Z][\w -]*)+)")   # the TrueNAS and Unraid fields' own way: "Settings, Install, General, Host"
+# places a slice names before the slice that builds them has landed: each must not exist yet (so its entry goes once
+# it does), and is taken as existing meanwhile (owner OK 2026-12-18)
+TO_COME = {}
 
 
 def places():
@@ -99,6 +109,11 @@ def wrong(P, path, flat):
     return bad
 
 
+def coming(bad):
+    """Whether a place wrong() found is one of TO_COME's, with or without words after it."""
+    return any(re.fullmatch(r"[^:]+: " + re.escape(p) + r"(?: .*)?", bad) for p in TO_COME)
+
+
 class DocPlaces(unittest.TestCase):
     def test_every_place_named_exists(self):
         P = places()
@@ -109,7 +124,31 @@ class DocPlaces(unittest.TestCase):
             flat = re.sub(r"\s*\n[ \t]*(?:#|\{#|//)?[ \t]*", " ", text)   # a chain wrapped onto the next line, a comment's too
             bad += wrong(P, path, flat)
         self.maxDiff = None
-        self.assertEqual(bad, [], "places the docs name that don't exist (www/js/groups.js)")
+        self.assertEqual([b for b in bad if not coming(b)], [], "places the docs name that don't exist (www/js/groups.js)")
+
+    def test_places_to_come_dont_exist_yet(self):
+        """TO_COME's places aren't in groups.js yet: once one is, its entry goes."""
+        P = places()
+        for place in TO_COME:
+            self.assertEqual(wrong(P, "TO_COME", place), [f"TO_COME: {place}"], f"{place} exists now: take it out of TO_COME")
+
+    def test_an_upgrade_fragment_is_read_too(self):   # suggestion box #77
+        """Upgrade notes not yet folded into CHANGELOG.md are changelog.d/<n>.upgrade.md fragments: their places are
+        checked as the changelog's are, and the other sections' fragments, like its other sections, aren't."""
+        d = tempfile.mkdtemp(prefix="sanguity-places-")
+        os.makedirs(os.path.join(d, "changelog.d"))
+        for name, text in (("CHANGELOG.md", "## [Unreleased]\n\n## [1.0.0] - 2026-01-01\n\n### Upgrade notes\nSee Settings → Install → General.\n"),
+                           ("changelog.d/7.upgrade.md", "Then open Settings → Install → No such\n  group at all.\n"),
+                           ("changelog.d/8.fixed.md", "- Settings → Gone → Too (#8).\n")):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        text = changelog_upgrade_notes(d)
+        self.assertIn("See Settings → Install → General.", text)
+        self.assertIn("Settings → Install → No such", text)
+        self.assertNotIn("Gone", text)
+        flat = re.sub(r"\s*\n[ \t]*(?:#|\{#|//)?[ \t]*", " ", text)
+        self.assertEqual(wrong(places(), "CHANGELOG.md (Upgrade notes)", flat),
+                         ["CHANGELOG.md (Upgrade notes): Settings → Install → No such group at all"])
 
     def test_connected_sources_documented_for_developers_only(self):   # #1442
         """Connected sources are hidden while off (#1442): the README and .env.example name none of them (whatever the line breaks), and
@@ -156,7 +195,7 @@ class DocPlaces(unittest.TestCase):
                                  r"\bSettings → (?:Units|Dates and times|Notifications|Milestones|This person)\b", flat):
                 bad.append(f"{path}: …{flat[max(0, m.start() - 40):m.end() + 20]}…")
         self.maxDiff = None
-        self.assertEqual(bad, [], "places the app's own words name that have moved (www/js/groups.js has them now)")
+        self.assertEqual([b for b in bad if not coming(b)], [], "places the app's own words name that have moved (www/js/groups.js has them now)")
         self.assertTrue(P["Settings"]["parts"].get("You") and "Display" in P["Settings"]["groups"], "groups.js read")
 
 
@@ -247,7 +286,8 @@ class SecurityReviewTests(unittest.TestCase):
     FEATURES = {"follow-ups": ("#1138",), "records requests": ("#1133",), "family history": ("#1134",),
                 "key documents": ("#1135",), "plan years and bills": ("#1127", "#1128"), "insurance cards": ("#1137", "#1168"),
                 "notifications": ("#1130",), "text recognition": ("#1129",), "emergency card": ("#1126", "#1162"),
-                "spots": ("#1139",), "photos": ("#161",)}
+                "spots": ("#1139",), "photos": ("#161",), "diagnostic report": ("#1118",),
+                "refill running low": ("#1667",)}
 
     def test_each_feature_since_0_2_0_has_a_section_naming_its_tests(self):   # #1471
         text = read(REVIEW)
@@ -264,6 +304,75 @@ class SecurityReviewTests(unittest.TestCase):
             bad += tests_unnamed(heading, parts[heading])
         self.maxDiff = None
         self.assertEqual(bad, [])
+
+
+class ReleaseInstallCommands(unittest.TestCase):
+    def test_no_command_names_a_file_the_install_steps_dont_leave(self):
+        """The README saves compose.release.yaml as compose.yaml, so `-f compose.release.yaml` finds nothing."""
+        self.assertNotIn("-f compose.release.yaml", read("README.md"))
+
+
+class Recovering(unittest.TestCase):
+    def test_the_first_page_links_the_steps(self):
+        self.assertIn("https://github.com/sanguity/sanguity#recovering-on-a-new-machine", read("www/setup.html"))
+        self.assertIn("\n#### Recovering on a new machine\n", read("README.md"))
+
+
+class Links(unittest.TestCase):
+    def test_a_link_within_the_docs_goes_somewhere(self):
+        """Each .md's links to a file here, and to a heading of one, as GitHub names headings."""
+        def anchors(p):
+            text, seen = re.sub(r"(?ms)^\s*```.*?^\s*```", "", read(p)), {}
+            for h in re.findall(r"(?m)^#+ (.*)", text):
+                s = re.sub(r"[^\w\s-]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", h).strip().lower()).replace(" ", "-")
+                seen[s] = seen.get(s, -1) + 1
+                yield f"{s}-{seen[s]}" if seen[s] else s
+            yield from re.findall(r'(?:id|name)="([^"]+)"', text)
+        files = [p for p in DOCS if p.endswith(".md")]
+        known, bad = {}, []
+        for p in files:
+            for u in re.findall(r"\]\(([^)\s]+)\)", re.sub(r"`[^`\n]*`", "", read(p))):
+                path, _, a = u.partition("#")
+                if re.match(r"[a-z]+:", u):
+                    continue
+                to = (path.lstrip("/") if path.startswith("/") else os.path.normpath(os.path.join(os.path.dirname(p), path))) if path else p
+                if not os.path.exists(os.path.join(ROOT, to)):
+                    bad.append(f"{p}: {u}")
+                elif a and to.endswith(".md") and a not in known.setdefault(to, set(anchors(to))):
+                    bad.append(f"{p}: {u}")
+        self.assertEqual(bad, [])
+
+
+    def test_the_apps_links_to_the_readme_go_to_a_heading_there(self):
+        """A README part moved to docs/ keeps its heading and says where it went: installs already out there link to it."""
+        text = re.sub(r"(?ms)^\s*```.*?^\s*```", "", read("README.md"))
+        there = {re.sub(r"[^\w\s-]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"(?m)^#+ (.*)", text)} | {"readme"}
+        linked = {a for p in [*glob.glob("www/**/*", root_dir=ROOT, recursive=True), "docker/setup.py", "deploy/store.yaml"]
+                  if p.endswith((".html", ".js", ".py", ".yaml")) for a in re.findall(r"github\.com/sanguity/sanguity#([\w-]+)", read(p))}
+        self.assertIn("connecting-a-phone-watch-and-scale-data", linked)
+        for heading, page in (("### The server's settings", "docs/server-settings.md"), ("### Public demo mode", "docs/demo-mode.md")):
+            self.assertIn(f"]({page})", read("README.md").split(heading + "\n", 1)[1].split("\n### ", 1)[0])
+        self.assertEqual(linked - there, set())
+
+
+class HelpsPromises(unittest.TestCase):
+    """What Help's "Is my data safe?" says is what the server does: people decide by it what to keep here."""
+    def safe(self):
+        return " ".join(re.sub(r"<[^>]+>", " ", re.search(r'<section class="card" id="safe".*?</section>', read("www/help.html"), re.S).group(0)).split())
+
+    def test_an_admin_looks_after_the_accounts_and_could_give_themselves_access(self):
+        text = self.safe()
+        self.assertNotIn("even an admin can't", text)
+        for w in ("one could give themselves access", "resetting someone's password", "themselves included"):
+            self.assertIn(w, text)
+        self.assertIn("could give themselves access", " ".join(read("README.md").split()))
+
+    def test_backups_may_go_off_the_server(self):
+        text, readme = self.safe(), " ".join(read("README.md").split())
+        self.assertNotIn("Your records stay on the server that runs Sanguity.", text)
+        for w in ("encrypted copies of its backups to storage they choose", "can't read what's in them", "name medications only if"):
+            self.assertIn(w, text)
+        self.assertNotIn("Sanguity makes no outside requests and", readme)
 
 
 if __name__ == "__main__":
