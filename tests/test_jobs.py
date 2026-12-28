@@ -26,7 +26,7 @@ FIXTURE = os.path.join(ROOT, "tests", "fixtures", "importers", "sanguity", "expo
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, backup_jobs, db as dbm, importers as reg, jobs, look, main, records, settings, uploads   # noqa: E402
+from server import accounts, activity, backup_jobs, db as dbm, importers as reg, jobs, look, main, records, settings, uploads, watch_store   # noqa: E402
 from server.importers import _payments, csv_labs   # noqa: E402
 import logging   # noqa: E402
 
@@ -1795,6 +1795,30 @@ class Jobs(unittest.TestCase):
                 self.assertEqual(self.wait(jid)["state"], "done")
                 self.assertEqual(self.upload_state(up), "ready")
                 self.assertTrue(os.listdir(uploads.folder(self.pid, up)))
+
+    def test_a_save_that_failed_leaves_none_of_its_activity_data(self):
+        """An import whose save fails after its activity data was written: neither the Health tab nor a later import has it."""
+        def export(day):
+            rec = "".join(f'<Record type="HKQuantityTypeIdentifierStepCount" sourceName="Fictional" unit="count" value="{n}" '
+                          f'startDate="{day} 0{n}:00:00 +0000" endDate="{day} 0{n}:10:00 +0000" creationDate="{day} 09:00:00 +0000"/>' for n in (1, 2))
+            return {"apple_health_export/export.xml": f'<?xml version="1.0"?><HealthData locale="en_US">{rec}</HealthData>'}
+
+        def steps():
+            w = self.robin.get(f"/api/profiles/{self.pid}/watch").json()
+            return {str(d)[:10] for m in w["metrics"] if m["key"] == "steps" for d, _ in m["pts"]}
+        self.assertEqual(self.wait(self.start(self.upload(export("2019-02-03"))))["state"], "done")
+        before = steps()
+        self.assertIn("2019-02-03", before)
+        kept = sorted(os.listdir(watch_store.imports_dir(self.pid)))
+        jid = self.start(self.upload(export("2019-02-04")))
+        self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+        # weakened: the failure is injected; the test is what's left after it
+        with mock.patch.object(jobs.labmap, "remember", side_effect=OSError("disk trouble, made up for the test")):
+            j = self.wait(jid)
+        self.assertEqual(j["state"], "failed", j)
+        self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+        self.assertEqual(steps(), before)
+        self.assertEqual(sorted(os.listdir(watch_store.imports_dir(self.pid))), kept)
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()

@@ -153,6 +153,28 @@ class Store(unittest.TestCase):
                                                           bp_readings=[["2024-03-04T08:00:00", 118, 76, None, "", "Typed in"]]), import_id=iid)
         self.assertEqual(watch_store.import_counts(pid, iid), {"watch_days": 1, "readings": 1})
 
+    def test_what_a_save_that_failed_wrote_is_removed(self):
+        """Its own summary and cycle records, the merged file as before; what an undo under way set aside stays."""
+        from server import cycle_tracking
+        pid = self.profile()
+        with dbm.transaction(self.db):
+            a = records.store(self.db, pid, {"events": []}, "upload", fmt="apple-health")
+            watch_store.save_import(self.db, pid, summary({"steps": {"2024-06-01": 100}}), import_id=a)
+        before = watch_store.load(self.db, pid)
+        os.makedirs(cycle_tracking.imported_dir(pid), exist_ok=True)
+        undoing = cycle_tracking.imported_path(pid, a) + watch_store.UNDOING + "ab12"
+        with self.assertRaises(OSError), dbm.transaction(self.db):
+            b = records.store(self.db, pid, {"events": []}, "upload", fmt="apple-health")
+            watch_store.save_import(self.db, pid, summary({"steps": {"2024-06-02": 200}}), import_id=b)
+            for p in (cycle_tracking.imported_path(pid, b), undoing):
+                crypto.write_file(p, b"[]")
+            raise OSError("made up for the test")
+        watch_store.tidy_unsaved(self.db, pid)
+        self.assertEqual(watch_store.load(self.db, pid), before)
+        self.assertFalse(watch_store.has_import(pid, b))
+        self.assertEqual(os.listdir(cycle_tracking.imported_dir(pid)), [os.path.basename(undoing)])
+        self.assertTrue(watch_store.has_import(pid, a))
+
     def test_days_typed_in_are_marked(self):
         """#783: a daily measure's days typed in on Sources (an import of origin "manual") are listed as its "typed", so
         a weight typed in is never judged as a scale's: rebuild marks them from the import's origin, and a merge keeps
