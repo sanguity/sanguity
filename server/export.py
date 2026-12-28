@@ -571,6 +571,12 @@ def _edit(x):
     return action, key, other, value, moved
 
 
+# what each field of a Costs mark holds (oop.set_mark, routes_costs.mark); none is a field not said
+MARK = {"hsa": lambda v: v is None or isinstance(v, str) and v in ("", *oop.HSA_TAGS),
+        "claim": lambda v: v is None or isinstance(v, str) and len(v) <= KEY_MAX,
+        "same": lambda v: v is None or isinstance(v, bool)}
+
+
 def _entry(e):
     """A journal entry's body as journal.check stores it, without its photos, or JournalError/ValueError."""
     if not isinstance(e, dict):
@@ -752,7 +758,7 @@ def _checked_parts(data):
                     out[name].append((x, (a, b, x["same"], x.get("value") or {})))
                 elif name == "marks":
                     value = x.get("value") if isinstance(x, dict) else None
-                    if not isinstance(value, dict) or not value or any(k not in ("hsa", "claim", "same") for k in value):
+                    if not isinstance(value, dict) or not value or not all(k in MARK and MARK[k](v) for k, v in value.items()):
                         raise ValueError("it isn't a mark the Costs tab makes")
                     out[name].append((x, (_str(x.get("key"), KEY_MAX, "key"), value)))
                 else:
