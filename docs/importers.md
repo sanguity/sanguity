@@ -40,11 +40,13 @@ written. QIF remembers its categories and its words, never a file ticked as all 
 payments spreadsheet its categories and words, never "Every row is care".
 
 `ASKS_DATES = True` (optional, #2032; the lab, claims and payments spreadsheets): `parse` also takes `dates`, `{file:
-"month first" | "day first"}` chosen in the review, and `prefer`, the uploader's date format as one of those words, and
-returns `"dates"`, `{file: {"sample", "items", "n", "as", "chosen"}}`, for each file whose numeric dates nothing in it
-settles (`csv_labs.read_dates`). A choice holds for every unsettled separator of its file. Without one, dotted dates read
-day first, the others as `prefer` says, else slashes month first and dashes day first, and the review's note stays. The
-rows' source keys hold the date, so the same file read the other way adds them again: undo the first import first.
+{separator: "month first" | "day first"}}` chosen in the review, and `prefer`, the uploader's date format as one of those
+words, and returns `"dates"`, `{file: {separator: {"sample", "items", "n", "as", "chosen"}}}`, a question for each
+separator (`/`, `-`, `.`) of a file whose numeric dates nothing in it settles (`csv_labs.read_dates`). A choice holds for
+that file and separator only, and is dropped when the file's dates are then read from another column. Without one,
+dotted dates read day first, the others as `prefer` says, else slashes month first and dashes day first, and the review's
+note stays. The rows' source keys hold the date, so the same file read the other way adds them again: undo the first
+import first.
 
 `reads(files) -> set` (optional, #1671): the paths `parse` reads of the upload, plus, for an export, what it leaves
 beside them. An upload is read by one importer; what was chosen (a zip, a loose file, a dropped export's folder) that

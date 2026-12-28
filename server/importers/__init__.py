@@ -495,7 +495,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     remembered lab spreadsheet column maps, matched inside the child against csv_labs.sniff (#1383); csv_columns,
     {rel: {field: index}} chosen by hand on reread, and csv_rows, {rel: {"line", "headers"}}, the header row each was
     chosen for: read with that row alone, csv_labs.parse; match_again, True to re-enter column matching; dates, {rel:
-    "month first" or "day first"} chosen in the review, and prefer, the uploader's date format as one of those, only to
+    {separator: "month first" or "day first"}} chosen in the review, and prefer, the uploader's date format as one of those, only to
     an importer that ASKS_DATES, #2032) and check(), as
     plain values: {"importer", "problems"} with problems, else {"importer", "tied" (NAMEs), "problems": [], "cycle"
     (whether it was asked to read cycle records), "data", "warnings" (strings), "signs" (a MONEY_OUT importer's, a

@@ -327,7 +327,7 @@ def _import(db, j, options=None):
             if extra.get("columns"):   # (#1383) unrecognised lab spreadsheet: wait in preview for column matching
                 report = {"columns": extra["columns"], "new": False, "counts": {}, "stamp": _stamp(db, pid)}
                 if extra.get("dates_chosen"):   # (#2032) kept for the read with the columns chosen
-                    report["dates_chosen"] = extra["dates_chosen"]
+                    report.update(dates_chosen=extra["dates_chosen"], date_columns=extra.get("date_columns") or {})
                 with preview_lock(jid):
                     with dbm.transaction(db):
                         dbm.after_commit(db, lambda: done.append(True))
@@ -1446,19 +1446,25 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
     With columns (#1383), {file: {index: field}} for a spreadsheet waiting at column matching (the first of those with
     one header row, for them all), checked against its headers via csvmap.check_columns (400 on any missing required field, duplicate, or invalid index/field).
     With match_again (#1383), re-enter column matching with the previously used/chosen columns preselected.
-    With dates (#2032), {file: "month first" or "day first"} for files its review asked about. Dates chosen are kept
-    through every other reread, and signs and a choice through this one."""
+    With dates (#2032), {file: {separator: "month first" or "day first"}} for those its review asked about. Dates chosen
+    are kept through every other reread, but for a file whose dates are then read from another column, and signs and a
+    choice are kept through this one."""
     r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
     if not r:
         _refuse_not_preview(db, pid, jid)
     mod = registry.get(r["importer"]) if r["importer"] else None
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     asked = summary.get("dates") or {}
-    chosen = {**(summary.get("dates_chosen") or {}), **{k: v["as"] for k, v in asked.items() if v["chosen"]}}
-    kept = {"dates": chosen} if chosen else {}
+    chosen = dict(summary.get("dates_chosen") or {})   # {file: {separator: answer}}
+    for rel, seps in asked.items():
+        if answered := {sep: q["as"] for sep, q in seps.items() if q["chosen"]}:
+            chosen[rel] = answered
+    then = {**(summary.get("date_columns") or {}), **_date_columns(summary)}   # the columns they were chosen for
+    kept = {"dates": chosen, "date_columns": then} if chosen else {}
     if dates:
         if not getattr(mod, "ASKS_DATES", False) or money_out or choose is not None or columns is not None or match_again \
-                or any(k not in asked or v not in _DATE_WORDS for k, v in dates.items()):
+                or any(rel not in asked or not seps or any(sep not in asked[rel] or way not in _DATE_WORDS
+                                                           for sep, way in seps.items()) for rel, seps in dates.items()):
             raise Refused("Only a spreadsheet's dates its review asked about can be read the other way.", 400)
     if match_again:
         prev = summary.get("csv_map_used") or summary.get("csv_columns")
@@ -1504,7 +1510,9 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             if not n:
                 _refuse_not_preview(db, pid, jid)
             _remove_preview(pid, jid)
-        _opts[jid] = {"columns": checked, **kept}
+        now = _date_columns({"csv_columns": checked})   # an answer holds only for the column it was chosen for
+        chosen = {rel: v for rel, v in chosen.items() if rel not in then or then[rel] == now.get(rel)}
+        _opts[jid] = {"columns": checked, **({"dates": chosen, "date_columns": then} if chosen else {})}
         _ips[jid] = ip
         if _q is not None:
             _q.put(jid)
@@ -1536,11 +1544,12 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
         return
     shown = summary.get("signs") or {}
     if dates:   # (#2032) the signs chosen are kept with it; the others are read from the file again
-        opts = {"dates": {**chosen, **dates}}
+        opts = {"dates": {**chosen, **{rel: {**chosen.get(rel, {}), **seps} for rel, seps in dates.items()}},
+                "date_columns": then}
         if summary.get("csv_columns"):   # (#1383) read again with the columns it was read with
             opts["columns"] = summary["csv_columns"]
         elif summary.get("csv_map_used"):   # ...or with those remembered, looked up again
-            opts["remembered_map"] = True
+            opts["remembered_map"] = summary["csv_map_used"]   # (compared with the profile's now, _read)
         signs = {k: v["out"] for k, v in shown.items() if v.get("chosen")}
         if signs:
             opts["money_out"] = signs
@@ -2079,9 +2088,26 @@ def _check_dates(raw, files):
                 and all(isinstance(x, str) and len(x) <= 60 for x in q["items"])
                 and type(q["n"]) is int and 0 < q["n"] <= 10_000_000
                 and q["as"] in _DATE_WORDS and type(q["chosen"]) is bool)
-    if not isinstance(raw, dict) or not all(rel in files and ok(q) for rel, q in raw.items()):
+    if not isinstance(raw, dict) or not all(rel in files and isinstance(seps, dict) and seps and all(
+            sep in ("/", "-", ".") and ok(q) for sep, q in seps.items()) for rel, seps in raw.items()):
         return None
     return raw or None
+
+
+def _date_columns(summary):
+    """(#2032) {file: the index of the column its dates were read from}, for a file read with matched columns."""
+    maps = [(rel, m["columns"]) for rel, m in (summary.get("csv_map_used") or {}).items()]
+    maps += [(rel, x["columns"]) for x in (summary.get("csv_columns") or {}).values() for rel in x["files"]]
+    return {rel: str(i) for rel, columns in maps for i, field in columns.items() if field == "date"}
+
+
+def _maps_changed(db, pid, used):
+    """(#2032) Whether the remembered columns a review was read with (its csv_map_used) are no longer the profile's."""
+    for m in used.values():
+        now = csvmap.find(db, pid, m["headers"])
+        if not now or {str(i): f for i, f in now["columns"].items()} != m["columns"]:
+            return True
+    return False
 
 
 def _prefer(db, jid):
@@ -2107,8 +2133,11 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     (sandbox, #1186): one that needs more time or memory than it may take is refused, and the server goes on."""
     if not files:
         raise Failed("The upload is empty.")
-    if (options or {}).get("remembered_map"):   # (#2032) picked again, as a first read: only so are remembered columns matched
-        name = None
+    used = (options or {}).get("remembered_map")   # (#2032) a review read with remembered columns, read again
+    if used:
+        name = None   # picked again, as a first read: only so are remembered columns matched
+        if _maps_changed(db, pid, used):   # changed since that review: matched by hand, never read with them unseen
+            options = {**options, "match_again": True, "prev_columns": used}
     if name and not registry.get(name):
         raise Failed(f"There's no importer called {name!r}.")
     from . import cycle_tracking
@@ -2161,7 +2190,8 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                             sniffed[rel]["matched_map_id"] = mid
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in prev["columns"].items()
                                                  if str(i).isascii() and str(i).isdigit() and 0 <= int(i) < len(hdrs) and f in csv_labs.FIELDS}
-        return mod, None, [], None, {"columns": sniffed, **({"dates_chosen": dates} if dates else {})}
+        return mod, None, [], None, {"columns": sniffed, **({"dates_chosen": dates, "date_columns": options.get("date_columns") or {}}
+                                                          if dates else {})}
     problems = out["problems"]
     if not problems and getattr(mod, "READS_SCAN", False):   # (#1672) the child's answer checked again here: it's untrusted
         problems = ([registry.SCAN_SHAPE] if not registry._scan_ok(out.get("scan"))

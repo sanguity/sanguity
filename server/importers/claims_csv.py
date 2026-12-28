@@ -283,10 +283,10 @@ def parse(files, mapping=None, insurer=None, dates=None, prefer=None):
         amounts = [get(c, f) for _, c in rows for f in ("billed", "paid", "owe", "ded")]
         decimal_comma = any(re.search(r"\d,\d{2}\)?$", a) for a in amounts) and \
             not any(re.search(r"\d\.\d{2}\)?$", a) for a in amounts)
-        order, guessed, question = _csv.read_dates([(get(c, "date"), get(c, "end")) for _, c in rows],
+        order, guessed, questions = _csv.read_dates([(get(c, "date"), get(c, "end")) for _, c in rows],
                                                    (dates or {}).get(rel), prefer)
-        if question:
-            asked[rel] = question
+        if questions:
+            asked[rel] = questions
         for sep in guessed:
             warn.add(Check(_csv.either_way(rel, sep, order[sep])))
         for line, cells in rows:
