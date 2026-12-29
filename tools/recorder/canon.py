@@ -9,6 +9,40 @@ FORMAT = 1
 
 # two surrogates side by side, which JSON's escapes can't tell from the one character above U+FFFF
 _PAIR = re.compile("[\ud800-\udbff][\udc00-\udfff]")
+_RUN = re.compile(r"[A-Za-z0-9_-]{8,}")   # where a random value (hex or URL-safe base64) can be
+
+
+class Randoms:
+    """Finds a case's random values in text: what a comparison renames, and what a summary's hashes leave out. One
+    shorter than 8 characters or all digits is ordinary text too, so it is never taken for one."""
+
+    def __init__(self, values):
+        self.values = {v for v in values if len(v) >= 8 and not v.isdigit()}
+        self.lengths = sorted({len(v) for v in self.values}, reverse=True)
+
+    def split(self, text):
+        """[text, random value, text, …, text]: at each place the longest that is there."""
+        out, done = [], 0
+        for run in _RUN.finditer(text) if self.values else ():
+            i = run.start()
+            while i < run.end():
+                for n in self.lengths:
+                    if i + n <= run.end() and text[i:i + n] in self.values:
+                        out += [text[done:i], text[i:i + n]]
+                        i = done = i + n
+                        break
+                else:
+                    i += 1
+        out.append(text[done:])
+        return out
+
+    def numbered(self, text):
+        """(text with each random value as its number by first appearance, between two U+0001, which canonical text
+        never holds; the values in that order)."""
+        parts, numbers = self.split(text), {}
+        for i in range(1, len(parts), 2):
+            parts[i] = f"\x01{numbers.setdefault(parts[i], len(numbers) + 1)}\x01"
+        return "".join(parts), list(numbers)
 
 
 class Num:
@@ -298,10 +332,12 @@ def _plain(v, numbers):
 
 
 def zipped(data, *, as_given=None):
-    """The entries as [name, content] pairs in the order of the zip's directory. as_given(name) says an entry is a file
-    the user gave: it is its bytes, however it is packed."""
+    """The entries as [name, content, permissions, date] in the order of the zip's directory. as_given(name) says an
+    entry is a file the user gave: its content is its bytes, however it is packed. permissions: the Unix mode in octal,
+    at least four digits; date: the entry's own, to the even second a zip holds."""
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        return {"entries": [[i.filename, zf.read(i) if as_given and as_given(i.filename) else _entry(zf.read(i))]
+        return {"entries": [[i.filename, zf.read(i) if as_given and as_given(i.filename) else _entry(zf.read(i)),
+                             format(i.external_attr >> 16, "04o"), "%04d-%02d-%02dT%02d:%02d:%02d" % i.date_time]
                             for i in zf.infolist()]}
 
 

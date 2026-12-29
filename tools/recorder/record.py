@@ -141,9 +141,11 @@ def all_cases(fixtures):
     return cases
 
 
-def written(value, sections, whole, work):
+def written(value, sections, whole, work, random=()):
     """A layer's file: value in the canonical form, the work folder as <data>. Past LARGE and not whole: a count and a
-    SHA-256 for each section, sections(value) -> {name: value}, or else value's own keys."""
+    SHA-256 for each section, sections(value) -> {name: value}, or else value's own keys. The hashes are over the text
+    with its values of `random` numbered (canon.Randoms), which another seed leaves as they are; the values are listed
+    beside them, for the comparison to pair."""
     path = encode_basestring_ascii(work)[1:-1]
 
     def text(v):
@@ -152,11 +154,17 @@ def written(value, sections, whole, work):
     if whole or len(out) <= LARGE:
         return out
     parts = sections(value) if sections else value if isinstance(value, dict) else {"value": value}
+    randoms = canon.Randoms(random)
+
+    def hashed(t):
+        masked, found_in = randoms.numbered(t)
+        return hashlib.sha256(masked.encode("ascii")).hexdigest(), found_in
+    digest, order = hashed(out)
     return text({"summarised": {
         name: {"count": len(part) if isinstance(part, (dict, list, tuple)) else None,
-               "sha256": hashlib.sha256(text(part).encode("ascii")).hexdigest()}
+               "sha256": hashed(text(part))[0]}
         for name, part in parts.items()},
-        "sha256": hashlib.sha256(out.encode("ascii")).hexdigest()})
+        "sha256": digest, "random": order})
 
 
 def _write(folder, name, text):
@@ -178,7 +186,7 @@ def _layer(run, layer, out, whole, work):
     """The layer's file written; what it raised, or None."""
     refused = None
     try:
-        text = written(layer.record(run), getattr(layer, "sections", None), whole, work)
+        text = written(layer.record(run), getattr(layer, "sections", None), whole, work, run.given.values)
     except Exception as e:
         refused = _refused(e)
         partial = e.value if isinstance(e, Failed) else None

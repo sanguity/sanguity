@@ -4,7 +4,9 @@
 
 A is the reference: "missing" is in A only, "extra" in B only. "Same" means both hold every case and layer that either
 made.json names, and every file's value is equal, in order, once one side's random values (case.json, "random") are
-renamed one for one into the other's, across a whole case.
+renamed one for one into the other's, across a whole case. A case that failed on either side is never the same: exit 2, whatever else differs. What
+the server logged ("logged") differs like anything else where both made.json name the same code; where they name
+different code it is only counted.
 
 A recording is private when either made.json says so, or can't be read to say: then only counts per layer and kind come
 out, and nothing of an error but its type."""
@@ -22,7 +24,6 @@ LAYERS = ("case", "read", "review", "choices", "rows", "raw", "assembled", "summ
           "reminders", "keys")
 SHOWN = 5        # lines per layer of a case, without --all
 WIDTH = 80       # of a value in a line
-_RUN = re.compile(r"[A-Za-z0-9_-]{8,}")   # where a random value (hex or URL-safe base64) can be
 _HEX = re.compile(r"[0-9a-f]+")
 BITS = 4_000_000_000   # (500 MB) the most the search for a common run keeps: two lengths multiplied
 
@@ -142,31 +143,6 @@ def _read(root, side):
 
 # ---------------------------------------------------------------- comparing
 
-class _Side:
-    """One side's random values in one case."""
-
-    def __init__(self, values):
-        # short or all digits is ordinary text too
-        self.values = {v for v in values if len(v) >= 8 and not v.isdigit()}
-        self.lengths = sorted({len(v) for v in self.values}, reverse=True)
-
-    def split(self, text):
-        """[text, random value, text, …, text]."""
-        out, done = [], 0
-        for run in _RUN.finditer(text) if self.values else ():
-            i = run.start()
-            while i < run.end():
-                for n in self.lengths:
-                    if i + n <= run.end() and text[i:i + n] in self.values:
-                        out += [text[done:i], text[i:i + n]]
-                        i = done = i + n
-                        break
-                else:
-                    i += 1
-        out.append(text[done:])
-        return out
-
-
 def _mark(v):
     if type(v) is canon.Obj and len(v) == 1 and v[0][0].startswith("~") and not v[0][0].startswith("~~"):
         return v[0][0]
@@ -185,7 +161,7 @@ class _Case:
     """One case's comparison: which of A's random values stands for which of B's, as far as it is known."""
 
     def __init__(self, a, b):
-        self.sides = (_Side(a), _Side(b))
+        self.sides = (canon.Randoms(a), canon.Randoms(b))
         self.known, self.taken = {}, {}
         self.sets = []   # (a, b, path, out) still to walk
 
@@ -439,19 +415,62 @@ def _case_json(path, side, case):
     return canon.Obj((k, v) for k, v in value if k != "random"), random[0]
 
 
-def differences(a, b, case=None, layer=None):
+def _code_differs(a, b):
+    """Whether both made.json name their code, and not the same."""
+    codes = [_values_of(_made_json(root, side), "code") for root, side in ((a, "A"), (b, "B"))]
+    return all(len(c) == 1 and type(c[0]) is canon.Obj and c[0] for c in codes) and codes[0] != codes[1]
+
+
+def _unpaired_summaries(values):
+    """A large layer's two summaries (record.written) without their lists of random values, where their hashes of the
+    whole text differ: the lists can't be paired by position then, and a wrong pairing would show as differences in
+    every later layer."""
+    if all(type(v) is canon.Obj and [k for k, _ in v] == ["summarised", "sha256", "random"] for v in values) \
+            and values[0][1] != values[1][1]:
+        return [canon.Obj(v[:2]) for v in values]
+    return values
+
+
+def _failed_cases(names, held):
+    """{case: {what failed: None}} of the cases of `names` that say, on either side, that they failed: what such a case
+    holds is not what the files make, so it is never the same."""
+    failed = {}
+    for name in names:
+        for side, cases in zip("AB", held):
+            path = cases.get(name, {}).get("case")
+            value = _load(path, side, name, "case") if path else None
+            for said in _values_of(value, "failed") if type(value) is canon.Obj else []:
+                what = [k for k, _ in said] if type(said) is canon.Obj else ["?"]
+                failed.setdefault(name, {}).update(dict.fromkeys(what))
+    return failed
+
+
+def _failure(failed):
+    error = CantCompare(f"{len(failed)} case{'s' * (len(failed) != 1)} failed")
+    error.where = [f"case {_name(name)}: {', '.join(map(_name, what))}" for name, what in failed.items()]
+    return error
+
+
+def differences(a, b, case=None, layer=None, uncounted=None, failed=None):
     """The Diffs of recording b against a, only the cases matching the glob `case` and the layer `layer`. CantCompare
-    where they can't be compared, or nothing was.
+    where they can't be compared, or nothing was. uncounted: a Counter, given "logged" for each case whose log
+    differs between two different codes, which is no Diff. failed: a dict, given _failed_cases(), whose cases are then
+    compared with the rest; a caller that gives none is stopped by them, so that no Diffs never means the same.
 
     A Diff holds names and values out of the recordings, and so can a CantCompare's `where`: of a private recording,
     ask counts() instead."""
     if os.path.exists(a) and os.path.exists(b) and os.path.samefile(a, b):
         raise CantCompare("one recording given twice")
     (named_a, in_a), (named_b, in_b) = _read(a, "A"), _read(b, "B")
+    other_code = _code_differs(a, b)
+    names = [name for name in sorted(named_a.keys() | named_b.keys())
+             if case is None or fnmatch.fnmatchcase(name, case)]
+    if said := _failed_cases(names, (in_a, in_b)):
+        if failed is None:
+            raise _failure(said)
+        failed.update(said)
     compared = False
-    for name in sorted(named_a.keys() | named_b.keys()):
-        if case is not None and not fnmatch.fnmatchcase(name, case):
-            continue
+    for name in names:
         here = (in_a.get(name), in_b.get(name))
         if None in here:   # a side without the case's folder, even both
             compared = True
@@ -461,6 +480,11 @@ def differences(a, b, case=None, layer=None):
         for n, (side, layers) in enumerate(zip("AB", here)):
             if "case" in layers:
                 fed[n], random[n] = _case_json(layers["case"], side, name)
+        if other_code and None not in fed:
+            if _values_of(fed[0], "logged") != _values_of(fed[1], "logged"):
+                if uncounted is not None and layer in (None, "case"):
+                    uncounted["logged"] += 1
+            fed = [canon.Obj((k, v) for k, v in side if k != "logged") for side in fed]
         walker = _Case(*random)
         results = []   # (layer, chosen, (path, kind, left, right)s, or None where a side lacks the layer)
         # every layer is walked, chosen or not: a random value links what one holds to what another does
@@ -474,7 +498,7 @@ def differences(a, b, case=None, layer=None):
             if lay == "case":
                 values = fed
             else:
-                values = [_load(layers[lay], side, name, lay) for side, layers in zip("AB", here)]
+                values = _unpaired_summaries([_load(layers[lay], side, name, lay) for side, layers in zip("AB", here)])
             found = []
             walker.walk(*values, "", found)
             results.append((lay, chosen, found))
@@ -497,11 +521,11 @@ def _count(found, private):
                                 d.kind) for d in found)
 
 
-def counts(a, b, case=None, layer=None):
+def counts(a, b, case=None, layer=None, uncounted=None, failed=None):
     """differences() as {(layer, kind): how many}, with nothing out of either recording: for private ones. Its
     CantCompare says no more than why."""
     try:
-        return _count(differences(a, b, case, layer), private=True)
+        return _count(differences(a, b, case, layer, uncounted, failed), private=True)
     except CantCompare as e:
         raise CantCompare(str(e)) from None
     except Exception as e:
@@ -561,27 +585,36 @@ def _run(argv):
     parser.add_argument("--all", action="store_true", help=f"every difference, not {SHOWN} a layer")
     args = parser.parse_args(argv)
     private = is_private(args.a, args.b)
-    found = []
+    found, uncounted, failed = [], collections.Counter(), {}
     try:
         if private:
-            totals = counts(args.a, args.b, args.case, args.layer)
+            totals = counts(args.a, args.b, args.case, args.layer, uncounted, failed)
         else:
-            found = list(differences(args.a, args.b, args.case, args.layer))
+            found = list(differences(args.a, args.b, args.case, args.layer, uncounted, failed))
             totals = _count(found, private=False)
     except CantCompare as e:
-        where = "" if private or not e.where else f" [{', '.join(e.where)}]"
-        print(f"can't compare: {e}{where}", file=sys.stderr)
+        _cannot(e, private)
         return 2
     try:
         _print(found, args.all)
         for (layer, kind), n in sorted(totals.items()):
             print(f"{_name(layer)}  {kind}  {n}")
-        if not totals:
+        if n := uncounted["logged"]:
+            print(f"logged differs in {n} case{'s' * (n != 1)}, not counted: the code differs")
+        if not totals and not failed:
             print("same")
         sys.stdout.flush()
     except BrokenPipeError:   # (| head): what is left goes nowhere, also at exit
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    if failed:
+        _cannot(_failure(failed), private)
+        return 2
     return 1 if totals else 0
+
+
+def _cannot(error, private):
+    where = "" if private or not error.where else f" [{', '.join(error.where)}]"
+    print(f"can't compare: {error}{where}", file=sys.stderr)
 
 
 def _print(found, everything):
