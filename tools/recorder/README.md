@@ -25,6 +25,11 @@ A recording holds nothing else.
 
 Each case runs in a process of its own with a new data folder, so adding a case changes no other.
 
+`keys/<module>.<function>.json` (written by `keys.py`, no `case.json`) is one function that makes a record's key: a list of
+`[arguments, result]`, the result `~refused` where it raises. A time is given as its ISO text (the function takes the
+datetime), bytes as hex, a C-CDA entry as its ids' `[root, extension, nullFlavor]`. Its `made.json` also holds `cases`,
+`{"keys": [the file names without .json]}`, written before the first function runs, and `done`, `true`, written last.
+
 Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `together`, `demo`, `big`,
 `old/<version>`. A variant in another time zone adds `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
 
