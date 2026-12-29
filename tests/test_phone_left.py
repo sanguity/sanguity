@@ -409,7 +409,7 @@ class EveryImporter(Left):
     def test_each(self):
         found = set()
         for name in sorted(os.listdir(FIXTURES)):
-            for case in sorted(os.listdir(os.path.join(FIXTURES, name))):
+            for case in sorted(c for c in os.listdir(os.path.join(FIXTURES, name)) if c != "__pycache__"):   # (left by the tests that import a sample's generator)
                 if not os.path.isdir(os.path.join(FIXTURES, name, case)):
                     continue
                 its = tree(f"{name}/{case}")
@@ -426,7 +426,7 @@ class EveryImporter(Left):
     def test_two_of_one_kind(self):
         """Two uploads of one importer at once, each in a zip of its own."""
         for name in sorted(os.listdir(FIXTURES)):
-            cases = [c for c in sorted(os.listdir(os.path.join(FIXTURES, name))) if os.path.isdir(os.path.join(FIXTURES, name, c))]
+            cases = [c for c in sorted(os.listdir(os.path.join(FIXTURES, name))) if c != "__pycache__" and os.path.isdir(os.path.join(FIXTURES, name, c))]
             for one, two in itertools.combinations(cases, 2):
                 with self.subTest(importer=name, one=one, two=two):
                     self.held([("one.zip", zipped(tree(f"{name}/{one}"))), ("two.zip", zipped([*tree(f"{name}/{two}"), ("photo.jpg", JPEG)]))])
