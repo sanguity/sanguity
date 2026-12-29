@@ -60,6 +60,10 @@ LEFT_OUT = {
 }
 
 
+def _is_sealed(value):
+    return isinstance(value, str) and value.startswith(crypto.FIELD)
+
+
 def _open(value, where):
     """A stored value as the server would read it; where: "table.column", to name what can't be."""
     if isinstance(value, bytes):
@@ -102,6 +106,8 @@ def _json(text, where, nested):
 
 def _value(table, column, value, sealed):
     where = f"{table}.{column}"
+    if (table, column) in sealed and value not in (None, "") and not _is_sealed(value):
+        raise ValueError(f"{where}: a value that isn't sealed, in a column atrest.FIELDS names")
     if isinstance(value, str) and value.startswith(crypto.FIELD) and (table, column) not in sealed:
         raise ValueError(f"{where}: a sealed value that atrest.FIELDS doesn't name")
     value = _open(value, where)

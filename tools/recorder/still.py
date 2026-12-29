@@ -33,12 +33,13 @@ def hold(instant, seed):
     the values given out. So is what is hashed from a medicine's random key of one's own ("own:…"): the tag in a
     running-low notification's key (notify._refill_tag) and the UID of its supply's event in a calendar feed
     (calendar._uid). So is a FHIR export's id, a uuid5, made from a key that is or holds a random value
-    (fhir_export.Bundle.rid). The server has to be on the path."""
+    (fhir_export.Bundle.rid). So is the hash kept of a token given out
+    (security.token_hash). The server has to be on the path."""
     from server import clock, db
     # before UNHELD: it imports the web framework, which draws a uuid4 as it loads (not in an older server)
-    stale, calendar, notify, fhir = (importlib.import_module(name) if importlib.util.find_spec(name) else None
-                                     for name in ("server.stale", "server.calendar", "server.notify",
-                                                  "server.fhir_export"))
+    stale, calendar, notify, fhir, sec = (importlib.import_module(name) if importlib.util.find_spec(name) else None
+                                          for name in ("server.stale", "server.calendar", "server.notify",
+                                                       "server.fhir_export", "server.security"))
     rng, now = random.Random(seed), [instant]
     draw, given = rng.randbytes, Given(rng, lambda t: now.__setitem__(0, t))
 
@@ -64,6 +65,8 @@ def hold(instant, seed):
         setattr(module, name, _refuse(f"{module.__name__}.{name}"))
     clock.time = lambda: now[0]
     db.now = lambda: int(now[0])
+    if sec:   # what is kept of a share link's or calendar feed's token
+        _noted(given, sec, "token_hash", lambda token: token in given.values)
     if stale:
         _noted(given, stale, "rev", lambda row, more=(): True)
     if calendar:

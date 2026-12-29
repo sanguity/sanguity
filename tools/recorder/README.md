@@ -179,12 +179,32 @@ each entry of the zip, so that a change there is named.
   and holding those items (`fullUrl` and `resource`); `bundle`, an object of its other keys; and `order`, the
   `resourceType` of every item.
 
+## Choices and the other files
+
+Cases: `made/choices` (something for every part of the FHIR export, private items the reader must not get, uploads that
+must not go out as they are, a waiting payments file, documents, payments, an editor, a saved emergency card),
+`made/cycle` (cycle tracking on, nothing owed, a health export with cycle records and what else is private) and
+`made/cycle-off` (the same, turned off and nothing deleted yet). Each upload is kept as the upload route keeps it (a
+health export without sexual activity, an export of Sanguity's without its activity log), which `record.py`'s own
+uploads don't do. Each layer is `null` where it has nothing to record; the request behind each value is in its file.
+
+| Layer | Recorded where | Keys |
+|---|---|---|
+| `choices` | the profile has an editor beside its owner | `summary` (some conditions left out, then all), `fhir` (every other part, then the rest; each `parts` and the FHIR layer's keys), `without` (for each part, how many of each resource type, and of files, go with it alone), `editor` (`summary`, `export`) |
+| `cycle` | cycle tracking is on, or records it brought are still there | `summary` (without the section), `export` (ticked), `documents` and `fhir` (ticked) |
+| `emergency` | a card is saved, or there is something to suggest | `suggestions`, `gone`, `view`, `version`; with a saved card `pdfs` (letter page, A4 page, letter wallet; the QR code is a made-up 21 by 21 matrix) and `image` |
+| `labday` | a day has results | `days`: the day with the most results (the latest of those), as it opens, with 3 of its labs and 2 others over 6 months, and with all of its labs over everything |
+| `download` | the profile has documents | `disposition`, `zip`: all of them; `asked`: three out of the list's order (`documents`, `disposition`, `zip`) |
+| `tax` | there is a payment | `years`, newest first: `preview`, `filename`, `zip` |
+| `tokens` | there is a share link or calendar feed | `[{token, hash}]`: what is kept of two made-up tokens (`security.token_hash`) |
+
 ## Open
 
 For recording someone's own files, which only made-up fixtures are so far:
 
 - the `read` layer calls every importer in the recorder's own process, without the sandbox's limits on memory and time;
 - `record.py` has no way to say a recording is private; `made.write(..., private=True)` does.
+- a recording of someone's own files would hold a connection's tokens and link tokens (`rows.json` opens them).
 
 ## The rows layer, and raw and assembled
 
@@ -199,14 +219,15 @@ of the profile's is `[]`. A sealed value (`atrest.FIELDS`) is opened; a column t
 is `{"~null": "json"}` (in the file's text `{"~~null": "json"}`, as any key beginning `~`), so that it differs from a
 column that holds nothing, `null`. Any other column is what the database holds. The layer fails, naming the table and
 column, at a sealed value that `atrest.FIELDS` doesn't name or that can't be opened, at a value that should be JSON and
-isn't, at bytes, at a table it doesn't know to be a profile's or not, and at a column of `users` it neither records
+isn't, at a text that isn't sealed in a column `atrest.FIELDS` names, at bytes, at a table it doesn't know to be a profile's or not, and at a column of `users` it neither records
 nor leaves out.
 
 **Order.** No random value decides an order, so two recordings of one case list the same things in the same order.
 
 - A table's rows are by primary key. A key that is text may be a random id or a hash: `documents` and `connect_pending`
   rows are in the order they were added, `document_text` rows in the order their documents were added, and
-  `upload_files` and `notify_optins` are by their key, whose text is a file's name as sent or a fixed word. The layer
+  `upload_files` and `notify_optins` are by their key, whose text is a keyed hash of the upload's number and the file's
+  name, or a fixed word. The layer
   fails at any other table with text in its key.
 - `files` begins with those the tables mention, in the order of the first mention: read every text in `rows.json`'s
   tables, tables in the order of their names, rows, columns and what is inside a value as written; a file is mentioned by
@@ -242,10 +263,11 @@ on both sides), plus its own `rev`s. Listed so, two copied ids swapped can pass 
 `compare.py` the `rev`s alone on each side, as `tests/test_recorder_rows.py` does. Two `rev`s swapped, or a `rev` that
 stays the same when its row changes, can't be seen in these layers either way; the keys recording covers `stale.rev`.
 
-`made/person` fills the tables a person fills by hand. These have no row in any case, so how they are recorded is
-unproven: `calendar_feeds`, `connect_pending`, `connections`, `document_text`, `import_undos`, `latest_seen`,
-`notify_optins`, `notify_sent`, `notify_topics`, `outside_contacts`, `share_links`, `sync_changes`, `sync_removed`,
-`sync_skipped`, `upload_files`.
+`made/person` fills the tables a person fills by hand, and `made/tables` (`cases/tables.py`) a connected source and
+what its pulls kept, text read from documents, undone imports, share links, calendar feeds, where Latest was left,
+contacts made outside and a waiting upload. These have no row in any case, so how they are recorded is unproven:
+`connect_pending` (made only by starting a sign-in, which asks the source; no export reads it), and `notify_optins`,
+`notify_sent` and `notify_topics` (who wants push messages, which were sent and where to; no export reads them).
 
 ## The canonical form
 
