@@ -141,7 +141,7 @@ AROUND = """
       append(...a) { this.kids.push(...a); }, replaceChildren(...a) { this.kids = a.flat(Infinity); }}),
     icon = n => ({icon: n, classList: {add() {}}}), canEdit = () => EDITS, EDITS = true, keepFocus = f => f(), byId, CFG = {}, FMT = {}, state = {tab: "documents"},
     PROFILE = {id: 1}, PHONE = {matches: true};
-  document.querySelector = () => null; document.body = document.documentElement = {};
+  document.querySelector = () => null; document.getElementById = () => null; document.body = document.documentElement = {};
 """
 SHOWN = """
 const all = (x, pred, out = []) => { if (x && typeof x === "object") { if (x.tag && pred(x)) out.push(x); for (const k of x.kids || []) all(k, pred, out); } return out; };
@@ -154,7 +154,7 @@ function shown(run) {
   return run.asks.map(([q, kind, found]) => {
     Object.assign(docState, {q, shown: 1e9}); docState.facets.kind = new Set(kind ? [kind] : []);
     docFound = {pid: 1, q: q.trim(), gen: 0, hit: docTextHits(found)};
-    docUI = Object.fromEntries(["count", "list", "more", "empty", "facets", "tools", "btn", "pickAll"].map(k => [k, el("div")]));
+    docUI = Object.fromEntries(["count", "list", "more", "empty", "facets", "tools", "btn", "pickAll", "on"].map(k => [k, el("div")]));
     docDraw();
     const rows = classed(docUI.list, "doc-row").map(b => ({id: b.attrs["data-doc"], title: words(classed(b, "doc-t")[0]), icon: b.kids[0].icon,
       kind: classed(b, "doc-m")[0].kids[2], day: isoDay(at.get(b.attrs["data-doc"])), ts: at.get(b.attrs["data-doc"])}));

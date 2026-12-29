@@ -1661,12 +1661,13 @@ def _body(text):
 
 def _listing(db, iid, ids):
     """(#910) The FHIR lab days of other imports than iid that list one of these events (iid's): those of their days."""
+    from . import phone
     r = db.execute("SELECT profile_id FROM imports WHERE id=?", (iid,)).fetchone()
     if not r or not ids:
         return []
     days = set()
     for ch in records._chunks(sorted(ids)):
-        days |= {str(_body(x["body"]).get("t") or "")[:10]
+        days |= {str(phone.past(_body, x["body"], default={}).get("t") or "")[:10]   # (a phone passes over a damaged one)
                  for x in db.execute(f"SELECT body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch)}
     return [x for x in _lab_days_listing(db, r["profile_id"], days) if x["import_id"] != iid and set(x["detail"].get("ids") or []) & ids]
 

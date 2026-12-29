@@ -116,7 +116,7 @@ def page_code():
                 + whole("core.js", "setPeriod")
                 + one("chartkit.js", "ckFirst", "ckAt", "ckEach", "ckOne", "ckLast", "ckNum", "CK_STEPS", "CK_DAYS") + whole("chartkit.js", "ckStepTicks")
                 + taken("chartkit.js", r"^function niceTicks[^\n]*") + whole("trends.js", "readText", "labSays") + one("trends.js", "byFrequency")
-                + whole("latest.js", "ltAge", "ltChange", "renderLatest") + one("latest.js", "ltIsNew", "ltMatch", "ltFlagged")
+                + whole("latest.js", "ltAge", "ltChange", "renderLatest") + one("latest.js", "ltIsNew", "ltMatch", "ltFlagged") + one("overview.js", "ovTodayEnd", "ovUpToday", "ovAheadSaid")
                 + one("lab-ledger.js", "labDec", "labChgAmt", "labChgWords", "labSure", "labHasRange", "flaggedBeforeSaid") + whole("lab-ledger.js", "labsOutWords", "flaggedBeforeWords")
                 + "function axis(s, pts, steps0) {\n" + axis + "  return [lo, hi];\n}\n" + READ)
     return [*made.FILES, "explain.js", path]

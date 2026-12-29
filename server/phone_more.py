@@ -18,6 +18,7 @@ from fastapi import HTTPException
 
 from . import (bidi, clock, crypto, cycle_tracking, db as dbm, doc_add, ecg, edits, encounters, insurance, med_reminders, medications, ocr, person, phone, phone_backup,
                phone_damage, phone_meds, phone_reminders, phone_timeline as pt, plainwords, problems, records, series, settings, steady, summary, uploads, watch_store)
+from .importers import common
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line, no_day
 
@@ -311,7 +312,7 @@ def _allergy_rows(data):
         if its and p.get("type") != "Allergy" and (problems.none_code(its) or problems._says_none(its)):
             p = {**p, "type": "Allergy", "substance": ""}
         elif isinstance(p, dict) and p.get("type") == "Allergy" and (name := problems._allergy_name(p)) in problems.NKA_CODES:
-            p = {**p, "code": name, "substance": problems.NKA_CODES[name]}
+            p = {**p, "code": name, "substance": problems.NKA_CODES[name], "name": f"Allergy: {problems.NKA_CODES[name]}"}
         rows.append(p)
         if isinstance(p, dict) and p.get("type") == "Allergy" and not problems._WRONG.match(problems._text(p.get("status"))):
             words = problems._says_none(p) or (problems._allergy_name(p) if problems.none_code(p) and not problems._reacted(p) else "")
@@ -412,10 +413,15 @@ def _reactions(a):
     return [r for r in a["reactions"] if not nothing(r)]
 
 
+def _only_none(words):
+    """Whether every part of these words says that no allergy is known (problems.py's pattern)."""
+    return len(words) <= 200 and bool(problems._all_none(" ".join(words.split()), problems._NONE_SAID))
+
+
 def _allergy_said(a):
     """An allergy's name (problems.allergies'); one whose words name nothing, or say that none is known, with its reactions, as the emergency card has
     them: "NKDA (Hives)"."""
-    bare = nothing(a["name"]) or problems._only_none(a["name"])
+    bare = nothing(a["name"]) or _only_none(a["name"])
     return a["name"] + (f" ({', '.join(_reactions(a))})" if bare and _reactions(a) else "")
 
 
@@ -449,7 +455,7 @@ _ABOUT = re.compile(r"\b(?:allerg\w*|anaphyla\w*|hypersensitiv\w*|to|of|due|caus
 def _plain_or_quoted(name):
     """A name within the app's own sentence: in quotes where its words would read as the app's ("No active allergies")."""
     name = cut(line(name), 60)
-    return f"“{name}”" if _SAYS_NO.match(name) or problems._NKA.match(name) else name
+    return f"“{name}”" if _SAYS_NO.match(name) or common._NKA.match(name) else name
 
 
 def _told_by(name):
@@ -476,7 +482,7 @@ def _names_one(name):
     if len(name) > 200:   # (no form's)
         return True
     none = _LISTED.sub("", name, count=1) if _LISTED.match(name) else name
-    return not (any(x.fullmatch(name) for x in _NOT_ONE) or nothing(none) or problems._only_none(none))
+    return not (any(x.fullmatch(name) for x in _NOT_ONE) or nothing(none) or _only_none(none))
 
 
 def _in_a_line(allergies, conditions, unread):
@@ -539,7 +545,7 @@ def _problems(data, metas):
     allergies, conditions = problems.allergies(as_written)[0], problems.conditions(as_written)
     listed = {a["name"].lower() for a in allergies}
     past = problems.allergies({"problems": [{**p, "status": ""} for p in rows if p.get("type") == "Allergy" and not isnt(p) and problems._allergy_name(p).lower() not in listed]})[0]
-    ended = {a["name"].lower(): f"“{_allergy_said(a)}”" if problems._NKA.match(a["name"]) else _allergy_said(a) for a in past}   # ("No known drug allergies except penicillin")
+    ended = {a["name"].lower(): f"“{_allergy_said(a)}”" if common._NKA.match(a["name"]) else _allergy_said(a) for a in past}   # ("No known drug allergies except penicillin")
     for p, words in none:
         if over(p):
             ended.setdefault(words.lower(), f"“{words}”")
