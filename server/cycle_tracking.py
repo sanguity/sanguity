@@ -4,9 +4,10 @@ the routes.
 
 The setting is a settings-table row, key "_cycle" (profile scope, sealed with crypto.enc like any private setting, so
 it goes with the profile when it's deleted; not in the settings registry, so it's never in the merged settings, an
-export or a reset): {"on", "since", "changed", "by", "purge", "purge_at"}. Off is the default: no row. Turned off,
-the row stays only until the receiver says it has done the deletion that asks for, then goes (forget_done, #935: the
-page's status read and each start). Only the profile's owners change it; its owners and editors see the records;
+export or a reset): {"on", "since", "changed", "by", "purge", "purge_at", "purge_upto"} (the latest
+deletion asked: its token, when, and the highest upload, import and job ids it covers). Off is the default: no row.
+Turned off, the row stays only until the receiver says it has done the deletion that asks for, then goes (forget_done,
+#935: the page's status read and each start). Only the profile's owners change it; its owners and editors see the records;
 viewers neither, and the page doesn't tell them it exists.
 
 The app never keeps the records. The receiver keeps them (in its sealed database and archive) for a profile it's told
@@ -108,7 +109,7 @@ def turn(db, pid, on, by):
         v["since"] = dbm.now()
     else:
         v.pop("since", None)
-        v.update(purge=secrets.token_hex(12), purge_at=dbm.now())
+        v.update(purge=secrets.token_hex(12), purge_at=dbm.now(), purge_upto=_limits(db, pid))
         _owe(db, pid)
     _store(db, pid, v, by)
     return True
@@ -118,7 +119,7 @@ def delete_all(db, pid, by):
     """Ask for everything kept to be deleted, leaving tracking as it is (inside the caller's transaction; then
     drop_imported once it commits)."""
     v = setting(db, pid)
-    v.update(purge=secrets.token_hex(12), purge_at=dbm.now())
+    v.update(purge=secrets.token_hex(12), purge_at=dbm.now(), purge_upto=_limits(db, pid))
     _owe(db, pid)
     _store(db, pid, v, by)
 
@@ -264,9 +265,20 @@ def _owe(db, pid):
 
 
 def covers(db, pid, jid):
-    """(jobs, as a review is saved) Whether a deletion still owed covers job jid: what it holds isn't kept."""
+    """(jobs, as a review is saved) Whether a deletion covers job jid, so what it holds isn't kept: one still owed, or the
+    latest asked, done or not (its job ids in the setting, "purge_upto": a review being saved is confirmed no more, so
+    the deletion is done before it's saved; OWED may not be readable either). A setting without them, an older
+    version's: a job made by when it was asked."""
     owed = _owed(db)
-    return int(pid) in owed and (owed[int(pid)] is None or jid <= owed[int(pid)][2])
+    if int(pid) in owed and (owed[int(pid)] is None or jid <= owed[int(pid)][2]):
+        return True
+    v = setting(db, pid)
+    if not v.get("purge"):
+        return False
+    upto, at = v.get("purge_upto"), v.get("purge_at")
+    if isinstance(upto, list) and len(upto) == 3 and isinstance(upto[2], int):
+        return jid <= upto[2]
+    return isinstance(at, int) and bool(db.execute("SELECT 1 FROM jobs WHERE id=? AND created<=?", (jid, at)).fetchone())
 
 
 def _paid(db, pid, lim):
@@ -288,20 +300,31 @@ def owed(db, pid):
 def forget_done(db, pid=None):
     """Tracking off and the deletion it asked for done (the receiver says so in cycle.json): the setting's row goes
     (#935), so nothing the app keeps, its backups included, says the profile ever tracked its cycle. Until then the row
-    holds the deletion the receiver is asked for. pid None: every profile's (at start-up). Returns how many went; the
-    caller publishes after (the receiver has nothing more to do for it)."""
+    holds the deletion the receiver is asked for, and what it covers (covers: asked as a review is saved, so it stays
+    while one is). Asked again under the write lock as it goes, so tracking turned on meanwhile keeps it. pid None:
+    every profile's (at start-up). Returns how many went; the caller publishes after (the receiver has nothing more to
+    do for it). Not inside a transaction: it takes its own."""
     q = "SELECT profile_id AS pid FROM settings WHERE key=? AND user_id IS NULL AND profile_id IS NOT NULL"
     rows = db.execute(q + ("" if pid is None else " AND profile_id=?"), (KEY,) + (() if pid is None else (pid,))).fetchall()
     gone = 0
     for r in rows:
-        if unreadable(db, r["pid"]):   # (not known off)
+        if not _forgettable(db, r["pid"]):   # (first without the lock: the page asks this at each read)
             continue
-        v = setting(db, r["pid"])
-        if v.get("on") or (v.get("purge") and (read(db, r["pid"]) or {}).get("purged") != v["purge"]) or owed(db, r["pid"]):
-            continue
-        db.execute("DELETE FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, r["pid"]))
-        gone += 1
+        with dbm.transaction(db):
+            if _forgettable(db, r["pid"]):
+                gone += db.execute("DELETE FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, r["pid"])).rowcount
     return gone
+
+
+def _forgettable(db, pid):
+    """(forget_done) Whether the profile's setting can go: off, its deletion done, the app's part and the receiver's."""
+    if unreadable(db, pid):   # (not known off)
+        return False
+    v = setting(db, pid)
+    if v.get("on") or (v.get("purge") and (read(db, pid) or {}).get("purged") != v["purge"]) or owed(db, pid):
+        return False
+    # (a review being saved asks it what the deletion covers, tracking on again by then or not)
+    return not db.execute("SELECT 1 FROM jobs WHERE profile_id=? AND state IN ('queued', 'running') AND stage='saving'", (pid,)).fetchone()
 
 
 def keys_doc(db):
@@ -725,8 +748,10 @@ def drop_imported(db, pid, who=None, ip=None, start=False, full=None):
     is cancelled, its upload removed, as who would with Cancel, #539). Called once the change has committed
     (routes_cycle.py), since a preview read again holds its lock while it waits to write (jobs.freshen): each preview
     is written again under that lock, so neither writes back what the other took out, and not for a job saved or
-    cancelled meanwhile (jobs.rewrite_preview, #526). An export still being read asks again under the same lock
-    before its preview is written (jobs._import), so one that gets there meanwhile is seen here (#539). Then every
+    cancelled meanwhile (jobs.rewrite_preview, #526). One being saved is written again too, so a stop then puts back a
+    review without them (jobs.recover); the save, which may have read it already, asks covers. An export still
+    being read asks again under the same lock before its preview is written (jobs._import), so one that gets there
+    meanwhile is seen here (#539). Then every
     Apple Health export the profile's uploads hold is written again without them (strip_uploads, #555). Only then is
     the profile's part owed taken off (_owe, #1205): returns whether it was, False when a rewrite failed (kept owed, so
     the page says so and each start tries again). Owed, it does only what there was when the deletion was asked (the
@@ -742,30 +767,34 @@ def drop_imported(db, pid, who=None, ip=None, start=False, full=None):
     _drop_files(imported_dir(pid), imp_to)
     unread, unwritten, room = [], [], True   # unwritten: the reviews that couldn't be read or written, as they were (_drop_aside's too)
     export.strip_uploads(db, pid, cycle=False, upto=up_to, left=unread)   # and an export of Sanguity's uploaded here, its cycle/cycle.json (#918)
-    q = "SELECT id FROM jobs WHERE profile_id=? AND (state='preview' OR state='running' AND stage IS NOT 'saving')"
+    q = "SELECT id FROM jobs WHERE profile_id=? AND (state IN ('preview', 'running') OR state='queued' AND stage='saving')"
+    waiting = "(state='preview' OR state IN ('queued', 'running') AND stage='saving')"
     for (jid,) in db.execute(q + ("" if job_to is None else " AND id<=?"), (pid,) + (() if job_to is None else (job_to,))).fetchall():
         with jobs.preview_lock(jid):
-            r = db.execute("SELECT summary FROM jobs WHERE id=? AND state='preview'", (jid,)).fetchone()
-            path = jobs.preview_path(pid, jid)
-            try:
-                held = json.loads(crypto.read_file(path)) if r else {}
-                report = json.loads(crypto.dec(r["summary"])) if r and r["summary"] else None
-            except FileNotFoundError:   # (none yet: its columns to be matched)
-                continue
-            except (OSError, ValueError, crypto.KeyError_) as e:   # it may hold them: not done
-                unwritten.append(type(e).__name__)
-                continue
+            r = db.execute(f"SELECT state, summary FROM jobs WHERE id=? AND {waiting}", (jid,)).fetchone()
             if not r:
                 continue
-            had = isinstance(held.get("watch"), dict) and held["watch"].pop("cycle", None) is not None
-            if jobs._holds_nothing(held) and not jobs._first_pull(db, jid):   # an upload of cycle records only (#539),
-                jobs._cancel(db, pid, jid, who, ip)   # or one left holding nothing whatever it held (#542)
+            path = jobs.preview_path(pid, jid)
+            try:
+                held = json.loads(crypto.read_file(path))
+                report = json.loads(crypto.dec(r["summary"])) if r["summary"] else None
+                counts = report.get("counts") if isinstance(report, dict) else None
+                had = (held.get("watch") or {}).pop("cycle", None) is not None
+                had = had or isinstance(counts, dict) and "cycle" in counts   # (a stop between its file and its summary)
+                nothing = jobs._holds_nothing(held)
+            except FileNotFoundError:   # (none yet: its columns to be matched)
+                continue
+            except (OSError, KeyError) + UNREAD as e:   # it may hold them (not a review's shape neither): not done
+                unwritten.append(type(e).__name__)
+                continue
+            if nothing and r["state"] == "preview" and not jobs._first_pull(db, jid):   # an upload of cycle records only
+                jobs._cancel(db, pid, jid, who, ip)   # (#539), or one left holding nothing whatever it held (#542)
             elif had:
                 try:
-                    if jobs.rewrite_preview(db, jid, path, held) and isinstance(report, dict) and \
-                            (report.get("counts") or {}).pop("cycle", None) is not None:   # nor counted
+                    if jobs.rewrite_preview(db, jid, path, held) and isinstance(counts, dict) and \
+                            counts.pop("cycle", None) is not None:   # nor counted
                         # and read again without them (#534): what's new then
-                        db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (crypto.enc(json.dumps({**report, "stamp": None})), jid))
+                        db.execute(f"UPDATE jobs SET summary=? WHERE id=? AND {waiting}", (crypto.enc(json.dumps({**report, "stamp": None})), jid))
                         jobs.freshen_held(db, pid, jid)
                 except OSError as e:
                     unwritten.append(type(e).__name__)
@@ -872,10 +901,11 @@ def _drop_aside(db, pid, lim, skip=()):
         for path in _numbered(os.path.join(base, "previews"), job_to):
             try:
                 held = json.loads(crypto.read_file(path))
-            except (OSError, ValueError, crypto.KeyError_) as e:   # (as drop_imported: it may hold them)
+                had = (held.get("watch") or {}).pop("cycle", None) is not None
+            except (OSError,) + UNREAD as e:   # (as drop_imported: it may hold them)
                 failed.append(type(e).__name__)
                 continue
-            if isinstance(held, dict) and isinstance(held.get("watch"), dict) and held["watch"].pop("cycle", None) is not None:
+            if had:
                 try:
                     crypto.write_file(path, crypto.utf8(json.dumps(held, separators=(",", ":"), ensure_ascii=False)))
                 except OSError as e:
@@ -965,8 +995,14 @@ def restored(db, start=True):
         pids = _brought_back(db)
         wait = {p for p in pids if unreadable(db, p)}
         if pids - wait:
-            _set_owed(db, {**_owed(db), **{p: _asked(db, p) for p in pids - wait}})
+            now = {p: _asked(db, p) for p in pids - wait}
+            _set_owed(db, {**_owed(db), **now})
             _set_note(db, RESTORED, sorted(wait))
+            for p, lim in now.items():   # what the setting says it covers too: its numbers may be another database's
+                v = setting(db, p)
+                if v.get("purge"):
+                    db.execute("UPDATE settings SET sealed=? WHERE key=? AND profile_id=? AND user_id IS NULL",
+                               (crypto.enc(json.dumps({**v, "purge_upto": lim}, separators=(",", ":"))), KEY, p))
     done, full = 0, []
     for pid in sorted(_owed(db)):
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():   # deleted since: nothing of it left

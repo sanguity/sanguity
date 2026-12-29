@@ -215,9 +215,11 @@ def _failed(db, j, e, stage):
     fault in setting them aside undoes only that (a savepoint), the copy discarded, and the failure lands as it would."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     aside = getattr(e, "aside", None)   # (#1863) the upload _import set aside: recorded with the failure, or discarded
-    mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
-            (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
-    said = []
+    why, said = crypto.enc(_explain(e, stage)), []
+
+    def mark():   # the summary read as it's written: a deletion of cycle records may have taken their count out meanwhile
+        return db.execute("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
+                          (why, dbm.now(), counts_only(_summary_of(db, jid)), jid)).rowcount
 
     def logged():   # the first thing after the commit, so nothing after it can skip it
         if not said:
@@ -226,7 +228,7 @@ def _failed(db, j, e, stage):
 
     try:
         with dbm.transaction(db):
-            if db.execute(*mark).rowcount:
+            if mark():
                 dbm.after_commit(db, logged)
                 _failed_aside(db, pid, jid, upload_id, aside)
             else:
@@ -238,7 +240,7 @@ def _failed(db, j, e, stage):
         if db.in_transaction:   # begun some other way and left open: never saved, so not joined
             db.execute("ROLLBACK")
         _drop_made(db, pid, aside)
-        if not said and db.execute(*mark).rowcount:
+        if not said and mark():
             logged()
         _after_anyway(lambda: _remove_preview(pid, jid))
         _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid))
@@ -782,10 +784,10 @@ def _save(db, j):
             return crypto.read_file(p) if p else None
 
         # cycle records only while tracking is on, asked under the write lock (#542: turned off while this waited to be
-        # saved, which drop_imported leaves alone); left holding nothing, it's cancelled like an empty preview, its
-        # upload removed, not saved as an import of nothing
+        # saved), and not those a deletion covers, done or still owed: drop_imported writes the review's file again without
+        # them, but it was read above, before the lock (covers). Left holding nothing, it's cancelled like an empty
+        # preview, its upload removed, not saved as an import of nothing
         cancelled = None
-        # (or its deletion still owed: this review couldn't be written again without them)
         if isinstance(watch, dict) and watch.get("cycle") and (not cycle_tracking.is_on(db, pid) or cycle_tracking.covers(db, pid, jid)):
             watch = {k: v for k, v in watch.items() if k != "cycle"}
             if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):

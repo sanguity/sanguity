@@ -1410,7 +1410,8 @@ a logged period, an ovulation test, cervical mucus, spotting), kept only for a p
 tracking on (`"cycle"` in the secrets file the app writes); for any other the receiver takes them out of each upload
 before it's archived, so they reach neither this table nor `raw/`. Sexual activity is taken out of every upload. The
 records go to the app in `cycle.json` beside `daily.json` (sealed, never in `daily.json`), and `sanguity.db` holds
-only the setting (a sealed `settings` row, `_cycle`). Turning tracking off, or "Delete all cycle data", asks the
+only the setting (a sealed `settings` row, `_cycle`; `purge_upto` in it is the highest upload, import and job id the
+latest deletion covers, so an import confirmed before it and saved after brings none, #1068). Turning tracking off, or "Delete all cycle data", asks the
 receiver (a new `"cycle_purge"` token) to empty the table, vacuum the database and rewrite every upload in `raw/`
 without them; `cycle.json` says which deletion was done. Turned off, the `_cycle` row goes once the receiver has
 done that deletion (#935), so nothing in `sanguity.db` outside sealed fields says tracking was ever on: turning it on
