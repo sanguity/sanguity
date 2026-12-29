@@ -12,16 +12,41 @@ to a rule is a new format number. The format described here is **1**.
 <out>/<case>/<layer>.json
 ```
 
-- `made.json`: the format number, the code's commit or digest, and the versions of Python, SQLite, Unicode and pypdf.
-  Only the format number is ever compared.
-- `<case>/case.json`: the time zone, the instant the clock was fixed at, the files, the choices made, and the random
-  values given out, in the order they were given.
-- `<case>/<layer>.json`: one layer's output.
+- `made.json`: see below.
+- `<case>/case.json`: the time zone, the instant the clock was fixed at, the files, the choices made, and `random`, the
+  random values given out: a list of strings in the order given, `[]` when none. It is written after the case's layers.
+- `<case>/<layer>.json`: one layer's output, `null` where a layer has nothing to record in a case.
+
+A recording holds nothing else.
 
 Each case runs in a process of its own with a new data folder, so adding a case changes no other.
 
 Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `together`, `demo`, `big`,
 `old/<version>`. A variant in another time zone adds `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
+
+### made.json
+
+```
+{"format": 1, …, "cases": {"<case id>": ["<layer>", …]}, "private": true, "done": true}
+```
+
+- `format`: the number of the format. The code's commit or digest and the versions of Python, SQLite, Unicode and pypdf
+  are beside it, and are never compared.
+- `cases`: what the recording is meant to hold, each case with the layers it has a file for, `case.json` aside. There is
+  at least one case, and at least one layer in each. It is written before the first case runs, so that a case or layer
+  that died or was lost is noticed, even when both recordings lack it.
+- `private`: there, and true, only for a recording made from someone's own files. A comparison then prints only counts.
+- `done`: true, added once everything was written. A recording that ended early lacks it, and can't be compared.
+
+### Comparing
+
+`compare.py A B` says where two recordings differ. They are the same when both hold what both `made.json` name, and
+every value is equal and in the same order, once one side's random values are renamed one for one into the other's,
+across a whole case. A value is renamed only to one of the same length, and lower-case hex only to lower-case hex;
+one under 8 characters or all digits isn't renamed. Sets are matched after everything else in the case. Where
+nothing but sets links some random values to each other, this can report a difference that isn't there, never the
+other way round. In a list too long to line up exactly (the items left after the equal start and end, those of one
+side times those of the other, over 4 billion) a difference can show as a false `order`.
 
 ## The canonical form
 
