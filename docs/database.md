@@ -912,7 +912,15 @@ in [connected-sources-oauth.md](connected-sources-oauth.md): each install regist
   medications.follow), and its "before" says what moved (`"moved"`, as a rename's edit keeps it, #954), put back with
   the import's undo. Where the start-up merge (`records.merge_copies`, #1068) joined several copies that one import held,
   its "before" also keeps the words of that import's other copies (`"copies"`); Undo puts back only what was there before
-  the import and doesn't read them.
+  the import and doesn't read them. The merge leaves the changes of the one record as if it had been one all along: one
+  for each import that brought a later copy or changed any of them; where a sync wrote a lab row on a copy no longer
+  shown, in the words the shown one already had, its "before" names the row (`"wrote"`), and undoing an earlier import
+  leaves what came after that sync as it says. Where an import's list holds two entries of one key
+  (two servers'), a pull writes its own server's, and its "before" says which (`"server"`: the one the entry names
+  since, `""` for the connection's own or none). The merge leaves copies apart wherever a word one of them ever said (a
+  lab copy's: its row and its result) would be in neither the record kept nor its changes. A connection's own record
+  that a sync has since named another server's is joined with one never so named only where that one was last written
+  before the other was brought in, and no copy of another kind is there.
 - **smart_clients.waiting** (schema version 29, #165): when an admin marked the source as waiting for the vendor's
   review, NULL otherwise. While it is set nobody can connect the source, its client ID may still be empty, and
   Portals and health plans tells people to upload the portal's export meanwhile.
