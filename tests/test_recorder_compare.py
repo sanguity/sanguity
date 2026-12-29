@@ -8,6 +8,7 @@ RECORDER = os.path.join(ROOT, "tools", "recorder")
 sys.path.insert(0, RECORDER)
 import canon
 import compare
+import record
 
 CASE = "upload/ofx/visit"
 R1, R2, R3 = "a1b2c3d4e5f60718", "0f9e8d7c6b5a4938", "77aa88bb99cc00dd"
@@ -377,6 +378,141 @@ class Printing(Recordings):
         code, out, err = self.run_tool(a, b)
         self.assertEqual(code, 1)
         self.assertNotIn("\x1b", out + err)
+
+
+class Large(Recordings):
+    """A layer past the limit is hashes (record.written): another seed must still compare as the same, and nothing that
+    differs may."""
+    W1, W2 = "1111aaaa2222bbbb", "cccc3333dddd4444"
+
+    @staticmethod
+    def value(first, second, n=1):
+        return {"Patient": [{"id": first, "n": n}, {"id": second, "n": 2}], "Claim": [{"of": f"urn:{second}/{first}"}]}
+
+    def large(self, linked, value):
+        """A recording whose raw layer names the two random values, and whose export is `value`, past the limit."""
+        root = self.recording({CASE: {"raw": {"a": linked[0], "b": linked[1]}, "export": None}}, random=linked)
+        with mock.patch.object(record, "LARGE", 50):
+            self.put(root, f"{CASE}/export.json", record.written(value, None, False, "/nowhere", list(linked)))
+        return root
+
+    def test_the_summary(self):
+        with mock.patch.object(record, "LARGE", 50):
+            short = canon.loads(record.written(self.value(R2, R1), None, False, "/nowhere", [R1, R2, R3]))
+        short = dict(short)
+        self.assertEqual(list(short), ["summarised", "sha256", "random"])
+        self.assertEqual(short["random"], [R2, R1])   # in the order they appear, and only those that do
+
+    def test_another_seed_is_the_same(self):
+        a = self.large((R1, R2), self.value(R1, R2))
+        b = self.large((self.W1, self.W2), self.value(self.W1, self.W2))
+        self.assertEqual(self.diffs(a, b), [])
+
+    def test_two_swapped_in_one_layer_alone(self):
+        a = self.large((R1, R2), self.value(R1, R2))
+        b = self.large((self.W1, self.W2), self.value(self.W2, self.W1))
+        self.assertEqual({(layer, kind) for layer, _, kind in self.diffs(a, b)}, {("export", "order")})
+
+    def test_a_changed_value(self):
+        a = self.large((R1, R2), self.value(R1, R2))
+        b = self.large((self.W1, self.W2), self.value(self.W1, self.W2, n=7))
+        self.assertEqual({path for _, path, _ in self.diffs(a, b)}, {"summarised.Patient.sha256", "sha256"})
+
+    def test_one_record_gone_from_a_summary_spoils_no_other_layer(self):
+        def side(start, ids):
+            root = self.recording({CASE: {"export": None, "fhir": [{"of": i} for i in ids[1:]]}}, random=ids)
+            with mock.patch.object(record, "LARGE", 50):
+                value = {"Patient": [{"id": i} for i in ids[start:]]}
+                self.put(root, f"{CASE}/export.json", record.written(value, None, False, "/nowhere", ids))
+            return root
+        a = side(0, [f"a{n:015x}" for n in range(200)])
+        b = side(1, [f"b{n:015x}" for n in range(200)])
+        found = self.diffs(a, b)
+        self.assertEqual({(layer, path) for layer, path, _ in found},
+                         {("export", p) for p in ("summarised.Patient.count", "summarised.Patient.sha256", "sha256")})
+
+
+FAILED = {"load": canon.Refused("RuntimeError", "Zebediah"), "logged": canon.Refused("Logged", "an error")}
+LINE = {"logger": "sanguity.jobs", "level": "WARNING", "message": "made up", "exception": None}
+
+
+class Failures(Recordings):
+    def rec(self, commit="one", case=CASE, private=False, **more):
+        return self.recording({case: {"case": case_json(**more), "raw": []}},
+                              made={"code": {"commit": commit}, **({"private": True} if private else {})})
+
+    def test_a_case_that_failed_is_never_the_same(self):
+        good, bad = self.rec(), self.rec(failed=FAILED)
+        for a, b in ((good, bad), (bad, good), (bad, self.copy(bad)), (bad, self.rec("two", failed=FAILED))):
+            with self.subTest(a=a, b=b):
+                code, out, err = self.run_tool(a, b)
+                self.assertEqual(code, 2)
+                self.assertNotIn("same", out)
+                self.assertIn("1 case failed", err)
+                self.assertIn(CASE, err)
+                self.assertIn("load, logged", err)
+        self.assertEqual(self.run_tool(bad, self.copy(bad), "--layer", "raw")[:2], (2, ""))
+        self.assertEqual(self.run_tool(bad, self.copy(bad), "--case", "other/*")[0], 2)
+
+    def two(self, failed, rows, private=False):
+        """A recording of a case that may have failed and another beside it."""
+        return self.recording({"a/failed": {"case": case_json(**({"failed": FAILED} if failed else {})), "raw": rows},
+                               "b/other": {"raw": rows}}, made={"private": True} if private else {})
+
+    def test_a_failed_case_hides_no_other(self):
+        a, b = self.two(True, [1]), self.two(True, [2])
+        code, out, err = self.run_tool(a, b)
+        self.assertEqual(code, 2)
+        for line in ("a/failed  raw  [0]  number", "b/other  raw  [0]  number", "raw  number  2\n"):
+            self.assertIn(line, out)
+        self.assertEqual(err, "can't compare: 1 case failed [case a/failed: load, logged]\n")
+
+    def test_a_caller_that_collects_none_is_stopped(self):
+        a, b = self.two(True, [1]), self.two(False, [2])
+        for ask in (lambda: list(compare.differences(a, b)), lambda: compare.counts(a, b)):
+            with self.assertRaisesRegex(compare.CantCompare, "1 case failed"):
+                ask()
+        failed = {}
+        self.assertIn(("b/other", "raw"), {(d.case, d.layer) for d in compare.differences(a, b, failed=failed)})
+        self.assertEqual({case: list(what) for case, what in failed.items()}, {"a/failed": ["load", "logged"]})
+
+    def test_of_a_private_recording_only_how_many(self):
+        a, b = (self.two(True, rows, private=True) for rows in ([1], [2]))
+        code, out, err = self.run_tool(a, b)
+        self.assertEqual(code, 2)
+        self.assertNotIn("a/failed", out + err)
+        self.assertIn("raw  number  2\n", out)
+        self.assertEqual(err, "can't compare: 1 case failed\n")
+
+    def test_what_was_logged(self):
+        other = {**LINE, "message": "made up too"}
+        a = self.rec(logged=[LINE])
+        for more in ({"logged": [other]}, {}):
+            with self.subTest(more=more):
+                code, out, _ = self.run_tool(a, self.rec(**more))
+                self.assertEqual(code, 1, out)
+                self.assertIn("case  logged", out)
+                code, out, err = self.run_tool(a, self.rec("two", **more))
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(out, "logged differs in 1 case, not counted: the code differs\nsame\n")
+        self.assertEqual(self.run_tool(a, self.rec("two", logged=[LINE]))[:2], (0, "same\n"))
+        code, out, _ = self.run_tool(a, self.rec("two", logged=[other], zone="Pacific/Auckland"))
+        self.assertEqual(code, 1)
+        self.assertIn("zone", out)
+        self.assertIn("logged differs in 1 case", out)
+
+    def test_a_code_of_null_names_none(self):
+        a = self.rec(logged=[LINE])
+        for code in (None, {}):
+            with self.subTest(code=code):
+                b = self.recording({CASE: {"raw": []}}, made={"code": code})
+                self.assertEqual(self.diffs(a, b), [("case", "logged", "missing")])
+                self.assertEqual(self.diffs(b, a), [("case", "logged", "extra")])
+
+    def test_without_a_code_named_the_log_counts(self):
+        a, b = (self.one([], made={}) for _ in range(2))
+        self.put(b, f"{CASE}/case.json", canon.dumps(case_json(logged=[LINE])))
+        self.assertEqual(self.diffs(a, b), [("case", "logged", "extra")])
 
 
 class Private(Recordings):
