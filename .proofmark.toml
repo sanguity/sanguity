@@ -31,7 +31,7 @@ extra = [
 paths = ["server/", "www/", "crates/**/src/**", "crates/**/build.rs"]
 # A Python handler that catches everything; in Rust, a panic on bad input (unwrap, expect, panic!, todo!,
 # unimplemented!, unreachable!) or an error thrown away (let _ =, _ =, an empty Err(_) arm, .ok();).
-broad_catch_pattern = 'except *(\(.*)?(Exception|BaseException)|except *:|\.unwrap\(\)|\.expect\(|(panic|todo|unimplemented|unreachable)!|let _ *=|^[+]?[ \t]*_ *=[^=>]|Err\(_\) *=> *(\{ *\}|\(\))|\.ok\(\);'
+broad_catch_pattern = 'except *(\(.*)?(Exception|BaseException)|except *:|\.unwrap\(\)|\.expect\(|(panic|todo|unimplemented|unreachable)!|let _ *=|^[+]?[ \t]*_ *=([^=>]|$)|Err\(_\) *=> *(\{ *\}|\(\))|\.ok\(\);'
 
 [tests]
 dirs = ["tests/", "crates/*/tests/**"]
@@ -51,7 +51,7 @@ skip_patterns = [
   '#\[ignore', '#\[should_panic', '#!?\[(allow|expect)\(', 'cfg!\(test\)', 'cfg\(not\(test\)\)', 'cfg_attr\(.*(ignore|allow\(|expect\()', 'cfg!?\((any\(\)|false)\)',
   '(^|[^A-Za-z_])unsafe *(\{|fn|impl)', 'assert!\(true',
   '''(^[+]?[ \t]*|[.{,] *)["']?runner["']? *= *["'\[]''', 'harness *= *false|autotests *= *false',
-  '''^[+]?[ \t]*["a-z0-9_:.-]+ *= *(\{ *level *= *)?["'](allow|warn)["']''', 'cap-lints',
+  '''^[+]?[ \t]*["a-z0-9_:.-]+ *= *(\{.*level *= *)?["'](allow|warn)["']''', 'cap-lints', '''(-A|--allow)["', =]*((clippy|rustdoc)::|warnings|unsafe_code|unused|dead_code)''',
 ]
 property_paths = '(?i)(server/.*(import|normali[sz])|crates/.*(import|normali[sz]|pars|read))'
 rules = [
@@ -59,8 +59,8 @@ rules = [
   {paths = '^docs/|\.md$', tests = ["tests/test_doc_places.py"], why = "docs changed"},
   {paths = '^\.github/workflows/check\.yml$', tests = ["tests/test_ci_changes.py"], why = "check.yml changed"},
   # Server files that no tests.map rule or file name leads to a test for, each with tests that call them.
-  {paths = '^server/(accounts|alerts|atrest|db|passkeys|twofactor)\.py$|^server/passwords/common\.txt\.gz$', tests = ["tests/test_api.py"]},
-  {paths = '^server/db\.py$', tests = ["tests/test_backups.py"]},
+  {paths = '^server/(accounts|alerts|atrest|crypto|db|main|passkeys|profiles|security|twofactor)\.py$|^server/passwords/common\.txt\.gz$', tests = ["tests/test_api.py"]},
+  {paths = '^server/(db|manage)\.py$', tests = ["tests/test_backups.py"]},
   {paths = '^server/(bidi|followups|med_reminders|rec_requests|routes_followups|routes_requests)\.py$', tests = ["tests/test_calendar.py"]},
   {paths = '^server/(routes_connect|smart|sync)\.py$', tests = ["tests/test_connections.py"]},
   {paths = '^server/routes_same\.py$', tests = ["tests/test_crossmatch.py"]},
@@ -68,7 +68,8 @@ rules = [
   {paths = '^server/directory/(__init__|build|update)\.py$', tests = ["tests/test_directory.py"]},
   {paths = '^server/(doccat|routes_doccat)\.py$', tests = ["tests/test_doc_catalog.py"]},
   {paths = '^server/doccat\.py$', tests = ["tests/test_doc_links.py"]},
-  {paths = '^server/(docrules|docsuggest|routes_docrules)\.py$', tests = ["tests/test_doc_rules.py"]},
+  {paths = '^server/(docrules|docsuggest|routes_docrules|routes_documents)\.py$', tests = ["tests/test_doc_rules.py"]},
+  {paths = '^server/routes_documents\.py$', tests = ["tests/test_documents_add.py"]},
   {paths = '^server/drawdates\.py$', tests = ["tests/test_edits.py"]},
   {paths = '^server/problems\.py$', tests = ["tests/test_emergency.py"]},
   {paths = '^server/config\.py$', tests = ["tests/test_env_audit.py"]},
@@ -79,7 +80,7 @@ rules = [
   {paths = '^server/bidi\.py$', tests = ["tests/test_importer_csv.py"]},
   {paths = '^server/importers/_fhir_claims\.py$', tests = ["tests/test_importer_fhir_claims.py"]},
   {paths = '^server/importers/pdf_layouts/(__init__|labcorp|quest)\.py$', tests = ["tests/test_importer_pdf_labs.py"]},
-  {paths = '^server/importers/(_people|sanguity)\.py$', tests = ["tests/test_importers.py"]},
+  {paths = '^server/importers/(__init__|_people|sanguity)\.py$', tests = ["tests/test_importers.py"]},
   {paths = '^server/(sandbox|tracebacks)\.py$', tests = ["tests/test_jobs.py"]},
   {paths = '^server/journal_photos\.py$', tests = ["tests/test_journal.py"]},
   {paths = '^server/(labmap|routes_labmaps|unitreview)\.py$', tests = ["tests/test_lab_mapping.py"]},
@@ -92,7 +93,7 @@ rules = [
   {paths = '^server/encounters\.py$', tests = ["tests/test_recategorize.py"]},
   {paths = '^server/importers/(scan_read|pdf_layouts/quest)\.py$', tests = ["tests/test_scan_labs.py"]},
   {paths = '^server/(config|https_guard)\.py$', tests = ["tests/test_server_settings.py"]},
-  {paths = '^server/(routes_watch|settings_import|watch_keys)\.py$', tests = ["tests/test_settings.py"]},
+  {paths = '^server/(manage|routes_watch|settings_import|watch_keys)\.py$', tests = ["tests/test_settings.py"]},
   {paths = '^server/med_supply\.py$', tests = ["tests/test_supply.py"]},
   {paths = '^server/updates\.py$', tests = ["tests/test_updater.py"]},
   {paths = '^server/(routes_prep|stale)\.py$', tests = ["tests/test_visitprep.py"]},
