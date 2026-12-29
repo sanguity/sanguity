@@ -993,6 +993,105 @@ class Connections(unittest.TestCase):
         draw3 = self.draw()
         self.assertEqual((self.counts(), draw3), (n0, draw0))
 
+    def test_a_pull_that_amends_a_value_writes_the_row_of_every_copy(self):   # #1068
+        """While #1022's two copies of a result aren't one yet, a pull that amends its value wrote both results and one
+        copy's row: the other's row and result disagreed, and the merge could never pair them."""
+        from contextlib import redirect_stdout
+        for (rt, rid), r in self.fake._res.items():
+            r.setdefault("meta", {})["source"] = f"#req-{rid}-1"
+        cid = self.connect(self.source())
+        self.first_pull(cid)
+        self.stamped_before_1022()
+        for (rt, rid), r in self.fake._res.items():
+            r["meta"]["source"] = f"#req-{rid}-2"
+        self.fake.update("Observation", "obs-hgb", {"referenceRange": [{"low": {"value": 12.0}, "high": {"value": 15.5}, "text": "12.0-15.5"}],
+                                                    "interpretation": None})
+        self.assertTrue(self.pull(cid)["ok"])
+        db = dbm.connect()
+        try:
+            dbm.meta_set(db, records.STAMPED_KEYS, "1")
+            with redirect_stdout(io.StringIO()):
+                records.rekey_stamped(db)
+        finally:
+            db.close()
+
+        def hemoglobin():
+            """(each result's value, each row's) of the draw's hemoglobin."""
+            data = self.data()
+            return (sorted(p[1] for s in data["labs"] if s["name"] == "Hemoglobin" for p in s["pts"] if p[0][:10] == "2025-03-04"),
+                    sorted(float(r[1]) for d in data["details"].values() if isinstance(d, dict) and d.get("type") == "result"
+                           for r in d.get("rows") or [] if r[0] == "Hemoglobin"))
+        was = hemoglobin()
+        self.assertEqual(len(was[0]), 2, "doubled")
+        self.fake.update("Observation", "obs-hgb", {"valueQuantity": {"value": 13.4, "unit": "g/dL"}})
+        amended = self.pull(cid)
+        self.assertTrue(amended["ok"], amended)
+        self.assertEqual(hemoglobin(), ([13.4, 13.4], [13.4, 13.4]), "each row says what its result does")
+        db = dbm.connect()
+        try:
+            dbm.meta_set(db, records.COPIES, "1")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(records.merge_copies(db)["results"], 1)
+            self.assertEqual(hemoglobin(), ([13.4], [13.4]))
+            from server import history
+            history.undo(db, self.pid, amended["import"], db.execute("SELECT * FROM users WHERE id=?", (self.uids["robin"],)).fetchone())
+        finally:
+            db.close()
+        self.assertEqual(hemoglobin(), ([was[0][-1]], [was[1][-1]]))
+
+    def test_a_row_a_later_sync_no_longer_reached_is_put_right(self):   # #1068
+        """Syncs before this wrote every copy's result and one copy's row. A second one amending the hemoglobin, after
+        one of another result, left the other copy's row two syncs behind. Merged, then the hemoglobin's syncs undone,
+        row and result say what was there before them."""
+        from contextlib import redirect_stdout
+        for (rt, rid), r in self.fake._res.items():
+            r.setdefault("meta", {})["source"] = f"#req-{rid}-1"
+        cid = self.connect(self.source())
+        self.first_pull(cid)
+        self.stamped_before_1022()
+        for (rt, rid), r in self.fake._res.items():
+            r["meta"]["source"] = f"#req-{rid}-2"
+        self.fake.update("Observation", "obs-hgb", {"referenceRange": [{"low": {"value": 12.0}, "high": {"value": 15.5}, "text": "12.0-15.5"}],
+                                                    "interpretation": None})
+        self.assertTrue(self.pull(cid)["ok"])
+        db = dbm.connect()
+        try:
+            dbm.meta_set(db, records.STAMPED_KEYS, "1")
+            with redirect_stdout(io.StringIO()):
+                records.rekey_stamped(db)
+        finally:
+            db.close()
+        place, syncs = sync._place, []
+        # weakened: only makes the damage an older version left (the assertion below checks it is there); the merge and undos run as they are
+        with mock.patch.object(sync, "_place", lambda *a: place(*a[:7])):   # weakened: as an older version's sync, no row beside every result
+            for observation, value, unit in (("obs-hgb", 15, "g/dL"), ("obs-plt", 204, "10*3/uL"), ("obs-hgb", 17, "g/dL")):
+                self.fake.update("Observation", observation, {"valueQuantity": {"value": value, "unit": unit}})
+                res = self.pull(cid)
+                self.assertTrue(res["ok"], res)
+                syncs.append(res["import"])
+
+        def hemoglobin():
+            """(each result's value, each row's) of the draw's hemoglobin."""
+            data = self.data()
+            return (sorted(p[1] for s in data["labs"] if s["name"] == "Hemoglobin" for p in s["pts"] if p[0][:10] == "2025-03-04"),
+                    sorted(float(r[1]) for d in data["details"].values() if isinstance(d, dict) and d.get("type") == "result"
+                           for r in d.get("rows") or [] if r[0] == "Hemoglobin"))
+        self.assertEqual(hemoglobin(), ([15, 17], [12.1, 17]), "the second didn't reach the other copy")
+        from server import history
+        db = dbm.connect()
+        try:
+            dbm.meta_set(db, records.COPIES, "1")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(records.merge_copies(db)["results"], 1)
+            self.assertEqual(hemoglobin(), ([17], [17]))
+            user = db.execute("SELECT * FROM users WHERE id=?", (self.uids["robin"],)).fetchone()
+            history.undo(db, self.pid, syncs[2], user)
+            self.assertEqual(hemoglobin(), ([15], [15]))
+            history.undo(db, self.pid, syncs[0], user)
+            self.assertEqual(hemoglobin(), ([12.1], [12.1]))
+        finally:
+            db.close()
+
     def test_two_copies_in_the_kept_copys_row_leave_it(self):   # #1516
         """A labitem row the kept copy still uses is never removed, whatever the later copies point at: two copies of one
         Observation in the earliest pull's row (a result saved twice there) and a third in a later pull's own labitem.
