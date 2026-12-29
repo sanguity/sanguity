@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, cycle_tracking, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, cycle_tracking, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, said, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -367,7 +367,10 @@ def _audit(event, request=None, user=None, warn=True, **fields):
 
 @app.exception_handler(passkeys.PasskeyError)
 async def passkey_error(request: Request, exc: passkeys.PasskeyError):
-    return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+    return said.response(exc.status, str(exc), exc.code)
+
+
+app.add_exception_handler(said.Coded, said.answer)
 
 
 def _still_signed_in(e):
@@ -669,7 +672,7 @@ def any_user(request: Request, db=Depends(get_db)):
     """Signed in (a password change may still be pending)."""
     s = _session(request, db)
     if not s:
-        raise HTTPException(401, "Not signed in.")
+        raise said.Coded(401, "Not signed in.", "not_signed_in")
     return s
 
 
@@ -815,7 +818,7 @@ def _still_let_in(request, access):
 def _session_still(db, uid, sid):
     if not db.execute("SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id=? AND u.id=? AND u.disabled=0",
                       (sid, uid)).fetchone():
-        raise HTTPException(401, "Not signed in.")
+        raise said.Coded(401, "Not signed in.", "not_signed_in")
 
 
 def page_or_fetch(request: Request):
@@ -1187,7 +1190,7 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
     uid = _tickets.get(ticket)
     u = db.execute("SELECT * FROM users WHERE id=? AND disabled=0", (uid,)).fetchone() if uid else None
     if not u or not u["totp_secret"]:
-        raise HTTPException(401, "That took too long. Enter your password again.")
+        raise said.Coded(401, "That took too long. Enter your password again.", "took_too_long_password")
     keys = sec.code_keys(uid, _client_ip(request))
     code = twofactor.looks_like_code(body.code)
     if code and accounts.codes_stopped(u):   # (#928: before the throttle, whose wait wouldn't help)
@@ -1216,7 +1219,7 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
             raise HTTPException(401, "That code isn't right. Check your authenticator app's time, or use a recovery code.")
         taken = _tickets.consume(ticket)
         if not taken:
-            raise HTTPException(401, "That took too long. Enter your password again.")
+            raise said.Coded(401, "That took too long. Enter your password again.", "took_too_long_password")
     else:
         rows = db.execute("SELECT code_hash FROM recovery_codes WHERE user_id=? AND used_at IS NULL", (uid,)).fetchall()
         match = next((r[0] for r in rows if twofactor.recovery_matches(r[0], body.code)), None)
@@ -1227,7 +1230,7 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
             raise HTTPException(401, "That recovery code isn't right, or it was used already.")
         taken = _tickets.consume(ticket)
         if not taken:
-            raise HTTPException(401, "That took too long. Enter your password again.")
+            raise said.Coded(401, "That took too long. Enter your password again.", "took_too_long_password")
     _, first, _, once, proof = taken
     hit = None
     # (#1727's review) started in one transaction with the first step still holding (_first_still): a password changed,
@@ -1250,7 +1253,7 @@ def login_code(body: LoginCode, request: Request, response: Response, db=Depends
     if not still:   # (outside the transaction: a failed sign-in is kept on a connection of its own, alerts.record)
         sec.throttle.fail(*keys)
         _audit("login.fail", request, u, step="code" if code else "recovery code", reason="first step changed while checked")
-        raise HTTPException(401, "That took too long. Enter your password again.")
+        raise said.Coded(401, "That took too long. Enter your password again.", "took_too_long_password")
     if not (code or hit):
         sec.throttle.fail(*keys)
         _audit("login.fail", request, u, step="recovery code")
@@ -1300,7 +1303,7 @@ def login_passkey_options(body: PasskeyStart, request: Request, db=Depends(get_d
     if body.ticket:
         uid = _tickets.get(body.ticket[:200])
         if not uid:
-            raise HTTPException(401, "That took too long. Enter your password again.")
+            raise said.Coded(401, "That took too long. Enter your password again.", "took_too_long_password")
     ip = _client_ip(request)
     opt_keys = sec.passkey_keys(ip, _known_device(request, db, None, any_account=True), uid=uid, step="passkey-options")
     if (w := sec.throttle.take(*opt_keys)):
@@ -1330,7 +1333,7 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
     if ticket:
         want = _tickets.get(ticket)
         if not want:
-            raise HTTPException(401, "That took too long. Enter your password again.")
+            raise said.Coded(401, "That took too long. Enter your password again.", "took_too_long_password")
     opt_keys = sec.passkey_keys(ip, device, uid=want, step="passkey-options")
     try:
         uid, name, person = passkeys.authenticate(db, body.state[:200], body.credential, ticket=ticket)
@@ -1346,7 +1349,7 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
         raise
     sec.throttle.give_back(*opt_keys)
     if want is not None and uid != want:   # the state was issued for this ticket's account, so this can't happen
-        raise HTTPException(401, passkeys.STALE)
+        raise said.Coded(401, passkeys.STALE, "passkey_unknown")
     u = db.execute("SELECT * FROM users WHERE id=? AND disabled=0", (uid,)).fetchone()
     if not u:
         sec.throttle.fail(*keys)
@@ -1355,7 +1358,7 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
     if ticket:
         taken = _tickets.consume(ticket)
         if not taken or taken[0] != uid:
-            raise HTTPException(401, "That took too long. Enter your password again.")
+            raise said.Coded(401, "That took too long. Enter your password again.", "took_too_long_password")
         _, first, checked_at, once, proof = taken
         # (#1187's review) fresh from now only where the passkey verified its person (a PIN or a fingerprint) or the first
         # step was typed here: after a provider's sign-in, a tap alone keeps the provider's time, as its sign-in would
@@ -1377,7 +1380,8 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
         sec.throttle.fail(*keys)
         _audit("login.fail", request, step="passkey", uid=uid, reason="passkey removed or account disabled while checked"
                if not there else "first step changed while checked")
-        raise HTTPException(401, passkeys.STALE if not there else "That took too long. Enter your password again.")
+        raise said.Coded(401, passkeys.STALE if not there else "That took too long. Enter your password again.",
+                         "passkey_unknown" if not there else "took_too_long_password")
     return {"must_change_pw": must_change(db, u), "username": u["username"]}
 
 
@@ -1680,7 +1684,7 @@ def reauth_passkey(body: PasskeyFinish, request: Request, s=Depends(user), db=De
         _audit("reauth.fail", request, s, action="fresh check", step="passkey", reason=str(e)[:200])
         raise _still_signed_in(e)
     if uid != s["id"]:   # the state was issued for this account's passkeys, so this can't happen
-        raise HTTPException(403, passkeys.STALE)
+        raise said.Coded(403, passkeys.STALE, "passkey_unknown")
     return _verified(db, s, stepped=True)
 
 
@@ -1717,7 +1721,7 @@ def _session_holds(db, s, password, act):
             r = db.execute("SELECT users.pw_hash FROM sessions JOIN users ON users.id=sessions.user_id "
                            "WHERE sessions.id=? AND users.disabled=0", (s["sid"],)).fetchone()
             if not r:
-                raise HTTPException(401, "Not signed in.")
+                raise said.Coded(401, "Not signed in.", "not_signed_in")
             if r["pw_hash"] == checked:
                 return act(checked)
         if again or password is None or not r["pw_hash"] or not sec.verify_password(r["pw_hash"], password):

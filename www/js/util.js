@@ -139,7 +139,7 @@ const SIGNED_OUT = `Your sign-in has ended. ${SIGN_IN_AGAIN}, then try again: th
 async function signedOutAnswer(r) {
   if (r.status !== 401) return r;
   const j = await r.clone().json().catch(() => null);
-  if (j?.detail !== "Not signed in.") return r;
+  if (j?.code ? j.code !== "not_signed_in" : j?.detail !== "Not signed in.") return r;   // (an older server names none)
   signInGone();
   return new Response(JSON.stringify({...j, detail: SIGNED_OUT}), {status: 401, headers: {"Content-Type": "application/json"}});
 }
