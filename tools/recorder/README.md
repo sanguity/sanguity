@@ -85,7 +85,8 @@ A row's version (`"rev"`, `stale.rev`) hashes its sealed body, whose nonce is ra
 same one: it counts as a random value, each one in `case.json`'s `random` once, and a comparison pairs it like any
 other. So is what is hashed from the random key of a medicine of one's own (`own:…`), since no other writer is given
 the same key: the tag in a running-low notification's key and the 32 hex digits of its supply's event UID in a
-calendar feed. `tempfile`'s names are counted; `secrets.choice`, `randbelow`, `randbits`, `SystemRandom` and `uuid4` raise. No socket
+calendar feed. And so is an id of a FHIR export (a `uuid5`) made from a key that is or holds a random value, as of a
+family history entry or a medicine of one's own; every other FHIR id is compared as it is. `tempfile`'s names are counted; `secrets.choice`, `randbelow`, `randbits`, `SystemRandom` and `uuid4` raise. No socket
 is reached and no name looked up, text recognition is off, `pdf_labs` has a day where it has 10 and 30 seconds, and a
 case's process that passes `--time-limit` (1,800 seconds) is stopped and counts as died. It refuses to start a case
 whose time zone the system doesn't know, or with a folder of the server's outside the case's work folder.
@@ -147,6 +148,36 @@ where the review offers a choice, every name, switch and word offered is chosen 
 returns the job. One that waits for columns to be matched is left waiting. Each upload after a case's first moves the
 clock and `db.now()` on by `record.STEP` (60 seconds), so that the newer of two is newer; `case.json`'s `instant` stays
 the case's.
+
+## The export layers
+
+The keys of each value, in order:
+
+| Layer | Keys |
+|---|---|
+| `summary` | `options`, `summary`, `fit`, `filename`, `pdf` |
+| `export` | `filename`, `zip` |
+| `fhir` | `filename`, `documents`, `zip` |
+
+`zip` is as under Zips.
+
+- `summary` asks for every section the page offers, in the reverse of the order offered; the server's own order is what
+  it prints.
+- `fhir`: the server writes the documents' files (`documents/<id>/...`) sorted by path, which is by the random id. The
+  layer's `documents` is `"by id"` when the zip has them so, each document's files together; their entries are then
+  written in the order `bundle.json` first mentions `documents/<id>/`. Otherwise it is `"as written"` and the entries are
+  as the zip has them. No document, or one, is `"by id"`. A document `bundle.json` never mentions fails the layer.
+
+A large `export` or `fhir` is summarised by these sections, in this order. `entries` is `[name, permissions, date]` for
+each entry of the zip, so that a change there is named.
+
+- `export`: `filename`, `entries`, then for each entry in the zip's order its content under its name, but for
+  `data.json`, which is a section `data.json:<key>` for each of its keys, in their order. A name already taken gets `#`
+  after it until it is free.
+- `fhir`: `filename`, `documents`, `entries`, then for each entry in order its content under its name, but for
+  `bundle.json`, which is: a section for each `resourceType` of its `entry` items, named by it, in the order first met
+  and holding those items (`fullUrl` and `resource`); `bundle`, an object of its other keys; and `order`, the
+  `resourceType` of every item.
 
 ## Open
 
