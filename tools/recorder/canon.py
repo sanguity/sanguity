@@ -23,8 +23,11 @@ class Randoms:
     def split(self, text):
         """[text, random value, text, …, text]: at each place the longest that is there."""
         out, done = [], 0
+        shortest = self.lengths[-1] if self.values else 0
         for run in _RUN.finditer(text) if self.values else ():
             i = run.start()
+            if run.end() - i < shortest:   # none fits
+                continue
             while i < run.end():
                 for n in self.lengths:
                     if i + n <= run.end() and text[i:i + n] in self.values:

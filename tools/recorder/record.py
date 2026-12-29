@@ -59,22 +59,22 @@ class Run:
         self.db, self.pid, self.uid, self.given = db, pid, uid, given
         self.job = None       # the last upload's job, as jobs.get gave it once it was saved (or where it stopped)
         self.before = []      # ...and its reviews before that, in order
+        self.earlier = []     # [{"reviews", "saved"}]: before and job of each upload ahead of the last, in order
         self.folder = None    # a copy of the last upload's files as the job read them (zips unpacked)
         self._work, self._files, self._choices, self._uploads = work, [], [], 0
 
     def upload(self, source):
-        """The folder's files (or the one file) down the path a person's upload takes: uploaded, read, everything
-        offered chosen where the review offers a choice, and saved. Returns the job; run.job and run.before too."""
+        """The folder's files (or the one file) down the path a person's upload takes: uploaded and kept (keep), read,
+        everything offered chosen where the review offers a choice, and saved. Returns the job; run.job and run.before
+        too."""
         from server import jobs, uploads
         db, pid, uid = self.db, self.pid, self.uid
         if self._uploads:
             self._move(self._instant + STEP * self._uploads)
-        upload = uploads.create(db, pid, uid)
-        for rel, path in _files(source):
-            with open(path, "rb") as f:
-                uploads.add_file(db, pid, upload, rel, f)
-            self._files.append(rel)
-        uploads.finish(db, pid, upload)
+            self.earlier.append({"reviews": self.before, "saved": self.job})
+            self.job, self.before = None, []
+        self._files += [rel for rel, _ in _files(source)]   # noted first: a refused upload's case.json names them
+        upload = self.keep(source)
         self._uploads += 1
         self.folder = os.path.join(self._work, "read", str(self._uploads))
         with uploads.open_plain(db, pid, upload) as files:
@@ -98,6 +98,28 @@ class Run:
             job = jobs.get(db, pid, jid, uid)
         self.job = job
         return job
+
+    def keep(self, source):
+        """The folder's files (or the one file) uploaded and kept as routes_uploads.finish_upload keeps an upload that's
+        finished, not read by an import: an Apple Health export without what isn't to be kept, an export of Sanguity's
+        without its activity log (and its cycle records while tracking is off). Returns the upload's id. One that can't
+        be written again is removed, and raises, as the route does."""
+        from server import cycle_tracking, export, uploads
+        db, pid, uid = self.db, self.pid, self.uid
+        upload = uploads.create(db, pid, uid)
+        for rel, path in _files(source):
+            with open(path, "rb") as f:
+                uploads.add_file(db, pid, upload, rel, f)
+        uploads.finish(db, pid, upload)
+        with uploads.account_rewrites(uid):
+            try:
+                cycle_tracking.strip_uploads(db, pid, upload, on=cycle_tracking.is_on(db, pid))
+            except cycle_tracking.NotRewritten as e:
+                uploads.discard(db, pid, upload)
+                again = ": try again once there's room" if e.status == 507 else ""
+                raise uploads.UploadError(f"{e} The upload wasn't kept{again}.", e.status) from None
+            export.strip_uploads(db, pid, upload)
+        return upload
 
 
 def _files(source):

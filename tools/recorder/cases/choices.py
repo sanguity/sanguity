@@ -2,7 +2,7 @@
 
 made/choices: something for every part a FHIR export can leave out (uploads of records, claims, ECGs and home readings,
   a relative typed in, About this person), a made-up FHIR file (conditions, a day of results), an export of Sanguity's
-  uploaded and not imported (with its maker's Only me items), a payments file still waiting for its choice, documents (an HTML page with
+  uploaded and not imported (with its maker's Only me items), so is made/cycle's health export, a payments file still waiting for its choice, documents (an HTML page with
   its picture and one with a picture no zip may name, two named alike but for a letter's case), two upcoming
   appointments, payments in two tax years that start in April, one twice over and one a premium, a result hidden by
   hand, a unit said to be another's, the reader's own units, an editor added as Sharing adds one, in another time zone,
@@ -47,29 +47,6 @@ def _write(folder, files):
         with open(path, "wb") as f:
             f.write(data if isinstance(data, bytes) else data.encode("utf-8"))
     return top
-
-
-def _upload(run, source):
-    """An upload saved, and then kept as routes_uploads keeps one that's finished: an Apple Health export without what
-    isn't to be kept, an export of Sanguity's without its activity log (and its cycle records while tracking is off)."""
-    from server import cycle_tracking, export
-    _saved(run.upload(source))
-    last = run.db.execute("SELECT MAX(id) FROM uploads WHERE profile_id=?", (run.pid,)).fetchone()[0]
-    cycle_tracking.strip_uploads(run.db, run.pid, last, on=cycle_tracking.is_on(run.db, run.pid))
-    export.strip_uploads(run.db, run.pid, last)
-
-
-def _keep(run, folder):
-    """A folder uploaded and kept as routes_uploads keeps it, not imported: its files are the profile's uploads."""
-    from server import cycle_tracking, export, uploads
-    db, pid = run.db, run.pid
-    upload = uploads.create(db, pid, run.uid)
-    for path in sorted(os.path.join(at, name) for at, _, names in os.walk(folder) for name in names):
-        with open(path, "rb") as f:
-            uploads.add_file(db, pid, upload, os.path.relpath(path, folder).replace(os.sep, "/"), f)
-    uploads.finish(db, pid, upload)
-    cycle_tracking.strip_uploads(db, pid, upload, on=cycle_tracking.is_on(db, pid))
-    export.strip_uploads(db, pid, upload)
 
 
 def _sanguity():
@@ -166,17 +143,15 @@ def _made_records(db, pid):
 def _choices(folders, waiting):
     def load(run):
         for folder in (*folders, _clinic(), _clinic(1), _clinic(2)):
-            _upload(run, folder)
-        _keep(run, _sanguity())
+            _saved(run.upload(folder))
+        run.keep(_sanguity())
+        run.keep(_write("health", {"export.xml": _health()}))   # tracking is off: kept without its cycle records
         from server import (accounts, db as dbm, jobs, look, main, oop, routes_edits, routes_family, routes_look,
-                            routes_person, routes_prep, settings, summary, uploads)
+                            routes_person, routes_prep, settings, summary)
         db, pid = run.db, run.pid
         _made_records(db, pid)
         owner = {"id": run.uid, "username": WHO}
-        upload = uploads.create(db, pid, run.uid)   # a payments file, read and waiting for its accounts to be chosen
-        with open(waiting, "rb") as f:
-            uploads.add_file(db, pid, upload, "actual-budget.csv", f)
-        uploads.finish(db, pid, upload)
+        upload = run.keep(waiting)   # a payments file, read and waiting for its accounts to be chosen
         jid = jobs.submit(db, pid, upload, run.uid)
         jobs.run(jid)
         if jobs.get(db, pid, jid, run.uid)["state"] != "preview":
@@ -243,7 +218,7 @@ def _card(db, pid, uid):
 
 def _health():
     """A made-up Apple Health export: steps, a period, an ovulation test, cervical mucus, spotting, basal temperature,
-    sexual activity (never kept) and a pregnancy."""
+    sexual activity (never kept) and one record of each of HealthKit's other reproductive-health types."""
     def record(type_, day, value, unit="", more=""):
         at = f"2026-{day} 08:00:00 +0000"
         unit = f' unit="{unit}"' if unit else ""
@@ -260,8 +235,11 @@ def _health():
                 record("CategoryTypeIdentifierCervicalMucusQuality", "11-12", "HKCategoryValueCervicalMucusQualityEggWhite"),
                 record("CategoryTypeIdentifierIntermenstrualBleeding", "11-13", "HKCategoryValueNotApplicable"),
                 record("QuantityTypeIdentifierBasalBodyTemperature", "11-12", 36.6, "degC"),
-                record("CategoryTypeIdentifierSexualActivity", "11-11", "HKCategoryValueNotApplicable"),
-                record("CategoryTypeIdentifierPregnancy", "01-10", "HKCategoryValueNotApplicable")]
+                record("CategoryTypeIdentifierSexualActivity", "11-11", "HKCategoryValueNotApplicable")]
+    records += [record(f"CategoryTypeIdentifier{name}", "01-10", "HKCategoryValueNotApplicable") for name in (
+        "Pregnancy", "PregnancyTestResult", "Contraceptive", "Lactation", "ProgesteroneTestResult",
+        "IrregularMenstrualCycles", "InfrequentMenstrualCycles", "ProlongedMenstrualPeriods",
+        "PersistentIntermenstrualBleeding", "BleedingDuringPregnancy", "BleedingAfterPregnancy")]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n'
             ' <ExportDate value="2026-11-14 09:00:00 +0000"/>\n' + "".join(records) + "</HealthData>\n")
 
@@ -273,12 +251,12 @@ def _cycle(off):
         with dbm.transaction(db):   # as Settings turns it on
             watch_keys.rotate(db, pid, run.uid)
             cycle_tracking.turn(db, pid, True, run.uid)
-        _upload(run, _write("health", {"export.xml": _health()}))
+        _saved(run.upload(_write("health", {"export.xml": _health()})))
         if not (cycle_tracking.for_export(db, pid) or {}).get("spans"):
             raise RuntimeError("the upload brought no cycle records")
         if off:   # turned off, what it brought not deleted yet (routes_cycle deletes once this has committed)
             with dbm.transaction(db):
                 cycle_tracking.turn(db, pid, False, run.uid)
         else:
-            _keep(run, _sanguity())
+            run.keep(_sanguity())
     return load

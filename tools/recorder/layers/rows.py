@@ -218,9 +218,25 @@ def _files(db, pid, tables, random):
     paths |= {part for d in documents if d["ext"] in prof.HTML_DOCS and os.path.isfile(d["path"])
               for part in _parts(d["path"])}
     summaries = os.path.join(top, "watch", "")
+    ordered = _in_order(paths, tables, random)
+    originals = {d["path"] for d in documents}
+    originals |= {part for d in documents if d["ext"] in prof.HTML_DOCS and os.path.isfile(d["path"])
+                  for part in _parts(d["path"])}
+    for path in ordered:
+        _sealed(path, path in originals, path == watch, top)
     return [{"path": path, "content": _content(path, (path in (watch, cycle) or path.startswith(summaries))
                                                and path.endswith(".json"))}
-            for path in _in_order(paths, tables, random)]
+            for path in ordered]
+
+
+def _sealed(path, original, watch, top):
+    """Refuse a file that is stored plain: the server seals what it writes, and crypto.iter_file would read a plain one
+    all the same, so nothing else would tell. An original document kept outside the profile's folder is as it came."""
+    inside = os.path.realpath(path).startswith(os.path.realpath(top) + os.sep)
+    if not os.path.isfile(path) or crypto.file_is_encrypted(path) or original and not inside:
+        return
+    table = "documents" if original else "profiles.watch_file" if watch else "files"
+    raise ValueError(f"{table}: {path} is a plain file, which the server should have sealed")
 
 
 def _owed(db, pid):

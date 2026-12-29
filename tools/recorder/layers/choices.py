@@ -81,6 +81,20 @@ def _export(db, pid, editor):
             "zip": canon.zipped(data, as_given=lambda name: name.startswith(theirs))}
 
 
+def sections(value):
+    """A large one by each summary, each FHIR half and each zip entry, those split as the export layers split theirs, so
+    that a difference is named."""
+    fhir, export = (sys.modules[f"recorder_layers_{name}"].sections for name in ("fhir", "export"))
+    out = {f"summary {n}": one for n, one in enumerate(value["summary"])}
+    for n, half in enumerate(value["fhir"]):
+        out[f"fhir {n}: parts"] = half["parts"]
+        out.update({f"fhir {n}: {key}": part for key, part in fhir(half).items()})
+    out["without"] = value["without"]
+    out["editor summary"] = value["editor"]["summary"]
+    out.update({f"editor export: {key}": part for key, part in export(value["editor"]["export"]).items()})
+    return out
+
+
 def record(run):
     from server import fhir_export
     db, pid, uid = run.db, run.pid, run.uid
