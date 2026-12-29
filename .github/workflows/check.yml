@@ -495,6 +495,14 @@ jobs:
         if: matrix.shard == 1
         run: python tests/test_run_tests.py
 
+      - name: The Python behaviour tables' tool compiles
+        if: matrix.shard == 1
+        run: python -m py_compile tools/pycompat_data.py tests/test_pycompat_data.py
+
+      - name: "The tables of what Python does that the Rust is held to (tools/pycompat_data.py): each committed file whole, in order, right by this Python, and byte for byte what the tool writes"
+        if: matrix.shard == 1
+        run: python tests/test_pycompat_data.py
+
       - name: A new spelling or code in lab-aliases.json (a remembered choice still applied, a file uploaded again still all here)
         if: matrix.shard == 1
         run: python tests/test_lab_aliases_change.py

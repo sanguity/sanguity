@@ -2,6 +2,8 @@
 # belongs in an image (the Dockerfile copies only code), and leaving it out keeps it from being sent to the builder.
 .git
 .github
+# no image is built from the Rust yet
+crates/
 .env
 auth/
 data/
