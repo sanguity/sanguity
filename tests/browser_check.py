@@ -33708,6 +33708,13 @@ def main():
               window.fetch = (u, o) => { seen.push(String(u)); return f(u, o); }; PROFILE.role = 'viewer';
               const before = CYCLE.length; await cycleLoad(); const n = CYCLE.length; PROFILE.role = was; window.fetch = f;
               await cycleLoad(); return before > 0 && n === 0 && !seen.some(u => u.includes('/cycle')); })()"""))
+            unread1068 = js("""(async () => { const f = window.fetch, says = () => (document.getElementById('missedSay')?.textContent || '').includes(MISSED_SAYS.cycle);
+              const load = async () => { await cycleLoad(); missedSay(); return says(); };
+              window.fetch = (u, o) => String(u).endsWith('/cycle') ? Promise.resolve(new Response('{"detail": "x"}', {status: 409, headers: {"Content-Type": "application/json"}})) : f(u, o);
+              let bad; try { bad = await load(); } finally { window.fetch = f; }
+              return [bad, await load(), CYCLE.length > 0]; })()""")
+            check("…a setting the server can't read (409) is said at the top of the page as not loaded, never as none, until it loads (#1068)",
+                  unread1068 == [True, False, True], unread1068)
             page.goto(base + "/sharing.html?profile=1#export")
             page.wait_for_selector("#exportCycleWrap:not([hidden])", timeout=10000)
             href = lambda: js("document.getElementById('exportLink').getAttribute('href')")
@@ -33803,6 +33810,22 @@ def main():
                   "Deleting what was kept" in page.inner_text("#cycleState") and js("document.activeElement.id") == "cycleState"
                   and js("fetch('api/profiles/1/cycle').then(r => r.json()).then(c => c.spans.length + c.marks.length)") == 0
                   and keys_doc().get("cycle_purge", {}).get(""), page.inner_text("#cycleState"))
+            said1068 = []
+            for unlisted in (True, False):   # the app's own part still owed, as the server says why
+                def held1068(route, request, unlisted=unlisted):
+                    r = route.fetch()
+                    st = r.json()
+                    st["deletion"].update(done=None, uploads_left=True, unlisted=unlisted)
+                    route.fulfill(response=r, json=st)
+                page.route("**/api/profiles/1/cycle", held1068)
+                page.reload()
+                page.wait_for_selector("#cycleDeleted", timeout=10000)
+                said1068.append(page.inner_text("#cycleDeleted"))
+                page.unroute("**/api/profiles/1/cycle")
+            check("…a deletion held by an upload whose list of files can't be read says so and that removing it finishes the deletion; "
+                  "otherwise the want of room (#1068)",
+                  "list of files can't be read" in said1068[0] and "Undo its import" in said1068[0] and "want of room" not in said1068[0]
+                  and "want of room" in said1068[1] and "can't be read" not in said1068[1], said1068)
             cycle_receiver_sweep()   # the receiver's worker, between uploads
             rx_store = CYCLE_RX["store"]
             page.reload()
