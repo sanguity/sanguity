@@ -27,7 +27,29 @@ def keep_private(walk=True):
     return n
 
 
-_WATCH = re.compile(r"[/\\]profiles[/\\][0-9]+[/\\]watch[/\\]")   # a profile's own watch data (watch_store.py)
+_WATCH = re.compile(r"profiles[/\\][0-9]+[/\\]watch[/\\]")   # a profile's own watch data (watch_store.py), from DATA_DIR
+
+
+def _is_watch(path):
+    return _WATCH.match(os.path.relpath(path, config.DATA_DIR)) is not None
+
+
+def _reseal(path, stream):
+    """path sealed again with the current key; stream: it's an upload's kind of file, possibly large, done a chunk at a
+    time. An OSError raised by reading it has .reading, to be told from one of writing it."""
+    def read(pieces):
+        try:
+            yield from pieces()
+        except OSError as e:
+            e.reading = True
+            raise
+    if stream:
+        with crypto.StreamWriter(path) as w:
+            for piece in read(lambda: crypto.iter_file(path)):
+                w.write(piece)
+    else:
+        for data in read(lambda: (crypto.read_file(path) for _ in (0,))):
+            crypto.write_file(path, data)
 
 
 def _files():
@@ -210,9 +232,10 @@ def seal_everything(db, starting=False):
     stop every start and close the way to all the others; none of a phone's files or records is counted. But a schema step
     may leave a new column in plain: until the first time this has gone through after one (SEALED_META), plain fields are
     sealed there too.
-    starting: as the app starts, a file of a profile's activity data that can't be read or written stays as it is, for the
-    next start, and stops nothing (a server logs and counts it, and still stops for a key that isn't whole); server.manage
-    reencrypt, after which an older key may go, stops there."""
+    starting: as the app starts, a file of a profile's activity data stays as it is, for the next start, and stops
+    nothing: on a server one that can't be opened or read, which is logged and counted (a key that isn't whole still stops
+    it, and so does a file that can't be written, as for any other); on a phone one that can't be written too.
+    server.manage reencrypt, after which an older key may go, stops there."""
     from . import cycle_tracking, records, repairs
     stepped = config.PHONE and dbm.meta_get(db, SEALED_META) != str(len(dbm.SCHEMA))
     left, lacking = set(), {}
@@ -237,7 +260,7 @@ def seal_everything(db, starting=False):
     cycle_tracking.reread_notes(db)
     files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
-        optional = starting and _WATCH.search(path) is not None
+        optional = starting and _is_watch(path)
         try:
             with open(path, "rb") as f:
                 head = f.read(8)
@@ -252,10 +275,7 @@ def seal_everything(db, starting=False):
         if crypto.file_is_current(head) or config.PHONE and head[:4] not in (crypto.MAGIC, crypto.STREAM):
             continue
         try:
-            if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
-                crypto.reseal_stream(path)
-            else:
-                crypto.write_file(path, crypto.read_file(path))
+            _reseal(path, head[:4] == crypto.STREAM)
         except (crypto.KeyError_, ValueError, OSError) as e:
             if config.PHONE:
                 if not optional and isinstance(e, OSError):
@@ -263,12 +283,12 @@ def seal_everything(db, starting=False):
                 continue
             if isinstance(e, crypto.KeyError_):
                 leave(f"file {path}", head[4:8])
-            elif optional:
+            elif optional and (isinstance(e, ValueError) or getattr(e, "reading", False)):
                 left.add(f"file {path}")
             else:
                 raise
             if optional:
-                log.error("a file of watch data couldn't be encrypted with the current key, as it's damaged or there's no room: an older key can't go yet")
+                log.error("a file of watch data couldn't be read to encrypt it with the current key: an older key can't go yet")
             continue
         if path.startswith(build):
             # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's

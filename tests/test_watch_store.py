@@ -3,7 +3,7 @@ daily.json, served by /api/profiles/{pid}/watch, included in "Export everything"
 
   python3 -m pytest tests/test_watch_store.py
 """
-import atexit, errno, io, json, os, shutil, sys, tempfile, unittest, unittest.mock, zipfile
+import atexit, base64, errno, io, json, os, shutil, sys, tempfile, unittest, unittest.mock, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -612,6 +612,85 @@ class Damaged(unittest.TestCase):
         for path, was in zip(paths, whole):
             with open(path, "wb") as f:
                 f.write(was)
+
+    def an_old_key(self):
+        """A second key in the key file, not the one used now: a file sealed with it is one on an old key."""
+        with open(config.KEY_FILE, "rb") as f:
+            was = f.read()
+
+        def back():
+            with open(config.KEY_FILE, "wb") as f:
+                f.write(was)
+            crypto.keyring.reset()
+        self.addCleanup(back)
+        key = os.urandom(32)
+        with open(config.KEY_FILE, "ab") as f:
+            f.write(base64.b64encode(key) + b"\n")
+        crypto.keyring.reset()
+        return key
+
+    def test_a_server_doesnt_start_over_watch_data_it_cant_write(self):
+        """Readable, so it must not stay in plain or on an old key with a row that says ready."""
+        for how in ("plain", "on an old key"):
+            with self.subTest(how):
+                pid, a, _ = self.two()
+                path = watch_store.layer_path(pid, a)
+                data = crypto.read_file(path)
+                if how == "plain":
+                    with open(path, "wb") as f:
+                        f.write(data)
+                    full = mock.patch.object(crypto, "write_file", side_effect=OSError(errno.ENOSPC, "full"))   # weakened: a full disk's own error
+                else:
+                    with crypto.StreamWriter(path, key=self.an_old_key()) as w:
+                        w.write(data)
+                    full = mock.patch.object(crypto.StreamWriter, "write", side_effect=OSError(errno.ENOSPC, "full"))   # weakened: a full disk's own error
+                with open(path, "rb") as f:
+                    whole = f.read()
+                type(self).ctx.__exit__(None, None, None)
+                try:
+                    with full, self.assertRaises(OSError):
+                        TestClient(main.app).__enter__()
+                    self.assertIsNone(dbm.meta_get(self.db, ready.ROW))
+                    with open(path, "rb") as f:
+                        self.assertEqual(f.read(), whole)
+                finally:
+                    type(self).ctx = TestClient(main.app).__enter__()
+                self.assertTrue(crypto.file_is_current(open(path, "rb").read(8)))
+
+    def test_a_server_passes_over_watch_data_it_cant_read_through(self):
+        """Opened, then an error as it's read: left and counted, as one that can't be opened."""
+        pid, a, _ = self.two()
+        path = watch_store.layer_path(pid, a)
+        with open(path, "wb") as f:
+            f.write(b"{}")
+        real = crypto.read_file
+
+        def no(p, *args, **kw):
+            if p == path:
+                raise OSError(errno.EIO, "made up")
+            return real(p, *args, **kw)
+        with mock.patch.object(crypto, "read_file", no):   # weakened: one file's own read error
+            atrest.seal_everything(self.db, True)
+        self.assertEqual(atrest.repair_state(self.db)["left"], 1)
+        os.remove(path)
+
+    def test_an_undo_that_fails_after_its_cycle_records_went(self):
+        """Tracking turned off meanwhile: the undo's own error is what's raised."""
+        pid, a, _ = self.two()
+
+        def rebuild(*args, **kw):
+            shutil.rmtree(cycle_tracking.imported_dir(pid))
+            raise OSError(errno.ENOSPC, "full")
+        with mock.patch.object(watch_store, "rebuild", rebuild), self.assertRaises(OSError) as raised, dbm.transaction(self.db):   # weakened: a full disk
+            self.db.execute("DELETE FROM imports WHERE id=?", (a,))
+            watch_store.forget_import(self.db, pid, a)
+        self.assertEqual(raised.exception.errno, errno.ENOSPC)
+        self.assertTrue(os.path.isfile(watch_store.layer_path(pid, a)))
+
+    def test_only_a_profiles_own_watch_folder_is_watch_data(self):
+        inside = lambda *p: os.path.join(config.DATA_DIR, *p)   # noqa: E731
+        self.assertTrue(atrest._is_watch(inside("profiles", "1", "watch", "imports", "2.json")))
+        self.assertFalse(atrest._is_watch(inside("profiles", "1", "imported", "1", "profiles", "3", "watch", "scan.pdf")))
 
     def test_what_isnt_sealed_yet(self):
         """A file from before encryption that can't be read: a start passes it over, the command that seals all with a new key doesn't."""

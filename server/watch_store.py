@@ -669,7 +669,7 @@ def forget_import(db, pid, import_id):
         rebuild(db, pid, prune=False)
     except BaseException as e:
         os.replace(aside, path)
-        if cyc_aside:
+        if cyc_aside and os.path.isfile(cyc_aside):   # unless tracking was turned off meanwhile
             os.replace(cyc_aside, cyc)
         if isinstance(e, BAD):   # (an import's file couldn't be read, or the merged one written: that's as it was)
             _unmark(stale)
