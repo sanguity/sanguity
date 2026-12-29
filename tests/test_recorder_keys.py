@@ -169,12 +169,16 @@ class TheScan(unittest.TestCase):
             self.assertEqual(self.found(source), {"f": 1}, source)
 
     def test_every_place_is_compared_or_says_why_not(self):
-        found, named = sites(ROOT), set(keys.REACHED) | set(keys.NOT_COMPARED)
+        found, named = sites(ROOT), set(keys.REACHED) | set(keys.NOT_COMPARED) | set(keys.IN_A_LAYER)
         self.assertEqual(sorted(set(found) - named), [], "a new hash: add it to keys.TABLE, or to keys.NOT_COMPARED with why")
         self.assertEqual(sorted(named - set(found)), [], "named in keys.py, and not there any more")
         self.assertEqual({p: n for p, n in found.items() if n != COUNTS.get(p, 1)}, {}, "a place hashes more or less than it did")
         self.assertEqual(sorted(set(keys.REACHED) & set(keys.NOT_COMPARED)), [])
         self.assertTrue(all(keys.NOT_COMPARED.values()))
+        self.assertEqual(sorted(set(keys.IN_A_LAYER) & (set(keys.REACHED) | set(keys.NOT_COMPARED))), [])
+        for place, layer in keys.IN_A_LAYER.items():   # the layer named calls the function named
+            with open(os.path.join(ROOT, "tools", "recorder", "layers", layer + ".py"), encoding="utf-8") as f:
+                self.assertIn("security." + place.rsplit(":", 1)[1] + "(", f.read())
 
 
 # the fixed inputs, said here on their own: every space str.split knows, marks that don't show, letters whose case or
