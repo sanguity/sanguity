@@ -57,7 +57,11 @@ Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file
 
 `compare.py A B` says where two recordings differ. They are the same when both hold what both `made.json` name, and
 every value is equal and in the same order, once one side's random values are renamed one for one into the other's,
-across a whole case. A value is renamed only to one of the same length, and lower-case hex only to lower-case hex;
+across a whole case. A case whose `case.json` has `failed`, on either side, can't be called the same: the differences are
+printed all the same, its own other layers among them, then the case and what failed (of a private recording, only how
+many cases), and it exits 2. What the server logged (`logged`) differs like any
+value where both `made.json` name the same `code`; where they name different code, as a second writer's does, the cases
+whose logs differ are only counted, on a line of their own, and that is no difference. A value is renamed only to one of the same length, and lower-case hex only to lower-case hex;
 one under 8 characters or all digits isn't renamed. Sets are matched after everything else in the case. Where
 nothing but sets links some random values to each other, this can report a difference that isn't there, never the
 other way round. In a list too long to line up exactly (the items left after the equal start and end, those of one
@@ -88,9 +92,15 @@ but for the one `jobs.py` logs for a file it rightly refuses (`record.JOB_FAILED
 Its traceback, without its message, goes to stderr.
 
 A layer's text past 1 MiB (1,048,576 characters) is written instead, unless `--whole`, as
-`{"summarised": {"<section>": {"count": n, "sha256": "…"}}, "sha256": "…"}` (the last of the whole text): a section for each key of the layer's value (or each the
-layer names), `count` its items (`null` if it is no array or object), `sha256` of its own canonical text, `<data>` and
-final newline included.
+`{"summarised": {"<section>": {"count": n, "sha256": "…"}}, "sha256": "…", "random": ["…"]}`: a section for each key
+of the layer's value (or each the layer names), `count` its items (`null` if it is no array or object), `sha256` of its
+own canonical text, `<data>` and final newline included; then the `sha256` of the whole text. Before a text is hashed,
+each of the case's random values in it (found as `canon.Randoms` does: 8 characters or more, not all digits, at each
+place the longest) is replaced by its number by first appearance in that text, from 1, between two raw U+0001, which
+canonical text never holds. `random` is those of the whole text, in that order, for the comparison to pair; where the
+two whole texts' `sha256` differ, the lists aren't compared. Two values swapped within one section leave every section's
+`sha256` equal, and show only as the whole's. A set holding random values is written sorted by them, so its order, and
+these hashes, change with them: a layer shouldn't write one.
 
 ## Adding a case or a layer
 
@@ -290,8 +300,13 @@ PDF.
 ## Zips
 
 ```
-{"entries": [["<name>", <content>], …]}
+{"entries": [["<name>", <content>, "<permissions>", "<date>"], …]}
 ```
+
+`permissions` is the entry's Unix mode (the high 16 bits of its external attributes) in octal, at least four digits:
+`"0600"`, `"100644"` with a file type, `"0000"` where none is set. The server writes `0600`, which keeps health records
+private once unpacked. `date` is the entry's own, `"2026-11-15T12:00:02"`: local time, to the even second a zip holds;
+the clock is held, so it repeats.
 
 A PDF **can be read** when pypdf (the version `requirements.txt` pins), not in strict mode, gets through everything
 above without an error. It repairs a damaged cross-reference table and the like, so a repaired file reads as its
@@ -302,8 +317,8 @@ can be read when Python's `zipfile` opens it and reads each entry: an encrypted 
 or a wrong checksum stops it. There is no limit of the form's own on a zip's size or on zips inside zips.
 
 Entries are in the order of the zip's central directory, a name used twice appearing twice. A name is UTF-8 where the
-zip flags it so, else CP437. A directory's entry ends in `/`. The zip's comment and its entries' comments, dates,
-permissions and how an entry is packed aren't recorded.
+zip flags it so, else CP437. A directory's entry ends in `/`. The zip's comment, its entries' comments and extra
+fields, and how an entry is packed aren't recorded.
 
 **A file the user gave** is compared byte for byte: its content is the bytes mark (length and SHA-256), however it is
 packed and even if it is text. The caller of `zipped` names these entries (`as_given`), and a writer in another language
