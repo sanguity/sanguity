@@ -1626,7 +1626,7 @@ def unapply(db, iid):
     _unapply(db, iid)
     _unapply_out(db, iid)
     gone = {r[0] for r in db.execute("SELECT id FROM events WHERE import_id=?", (iid,))}
-    changed += [x["id"] for x in _listing(db, iid, gone | set(changed)) if x["id"] not in changed]   # (#910) any lab day listing them
+    changed += [x["id"] for x in _listing(db, iid, gone | set(changed), set(changed) - gone) if x["id"] not in changed]   # (#910) any lab day listing them
     for ch in records._chunks(changed):   # (a later pull's version kept, or what it was put back: iid's labitems go from it)
         for r in db.execute(f"SELECT id, body, detail FROM events WHERE import_id != ? AND id IN ({','.join('?' * len(ch))})", (iid, *ch)).fetchall():
             d = records._dec(r["detail"])
@@ -1659,16 +1659,18 @@ def _body(text):
     return b if isinstance(b, dict) else {}
 
 
-def _listing(db, iid, ids):
-    """(#910) The FHIR lab days of other imports than iid that list one of these events (iid's): those of their days."""
+def _listing(db, iid, ids, changed=frozenset()):
+    """(#910) The FHIR lab days of other imports than iid that list one of these events (iid's): those of their days.
+    changed: those of ids the undo only changes. A phone passes over one of those that's damaged; a damaged one of the others
+    stops the undo."""
     from . import phone
     r = db.execute("SELECT profile_id FROM imports WHERE id=?", (iid,)).fetchone()
     if not r or not ids:
         return []
     days = set()
     for ch in records._chunks(sorted(ids)):
-        days |= {str(phone.past(_body, x["body"], default={}).get("t") or "")[:10]   # (a phone passes over a damaged one)
-                 for x in db.execute(f"SELECT body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch)}
+        days |= {str((phone.past(_body, x["body"], default={}) if x["id"] in changed else _body(x["body"])).get("t") or "")[:10]
+                 for x in db.execute(f"SELECT id, body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch)}
     return [x for x in _lab_days_listing(db, r["profile_id"], days) if x["import_id"] != iid and set(x["detail"].get("ids") or []) & ids]
 
 

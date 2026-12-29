@@ -327,8 +327,9 @@ def some_samples():
 
 
 def unread_pdf(upload):
-    """Whether an upload is one PDF of no layout that's known: a server sets it aside, and a phone offers to keep it."""
-    if len(upload) != 1 or not all(n.lower().endswith(".pdf") for n in upload):
+    """Whether an upload is one PDF of no layout that's known: a server sets it aside, and a phone offers to keep it. A
+    PDF by what it holds, as a server tells one (doc_add.kind_of): a file only named one is refused like any other."""
+    if len(upload) != 1 or not all(n.lower().endswith(".pdf") and doc_add.kind_of(body[:1024]) == "pdf" for n, body in upload.items()):
         return False
     with tempfile.TemporaryDirectory(dir=TMP) as d:
         (name, body), = upload.items()
@@ -480,7 +481,7 @@ class Same(Reading):
                         there = ["“bad.zip” can't be unpacked. It may be incomplete: get it again, then add it. Nothing was saved."]
                     there = [{**x, "message": x["message"].replace("This export.xml declares", "This “export.xml” declares")} if isinstance(x, dict) and x.get("message") else x for x in there]   # (a reader's own reason: the same)
                     for name in u:   # (a failed read that names a file)
-                        there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read)", f"“{name}” ", x["message"])}
+                        there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read|isn't readable JSON)", f"“{name}” ", x["message"])}
                                  if isinstance(x, dict) and x.get("state") == "failed" else x for x in there]
                     there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
                     self.assertEqual(as_seen([counted(no_mark(x), CANT_ADD) for x in life(u)]), as_seen([counted(x, LEFT_OUT) for x in as_phone(there)]))

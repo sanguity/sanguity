@@ -275,6 +275,16 @@ class Asks(unittest.TestCase):
     TWO = HEAD + "2025-03-14,Quixotin,12,ng/mL,\n"   # a test no list knows
     OTHER = HEAD + "2025-04-14,Quixotin,3,mmol/L,\n"
 
+    def test_dates_that_could_be_read_either_way(self):
+        """The app has no control that answers that: nothing waits for one, and they're read month first, as before the
+        server's question, however the account writes dates (#2032)."""
+        settings_put("dates.format", "dmy")
+        self.addCleanup(settings_put, "dates.format", "mdy")
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "03/04/2025,Quixotin,12,ng/mL,\n"})
+        with database() as db:
+            self.assertEqual([e["t"][:10] for e in records.assemble(db, pid)["events"] if e["k"] == "lab"], ["2025-03-04"])
+
     def test_a_unit_it_isnt_sure_of(self):
         pid = new_profile()
         saved(pid, {"a.csv": self.TWO})
@@ -1511,7 +1521,7 @@ class Promise(unittest.TestCase):
                          {"action": "not_stay", "key": v(5), "value": {"title": "Overdose, brought in by police", **was}, **by},
                          {"action": "merge", "key": v(9), "other": v(8), "value": was, **by},
                          {"action": "result_day", "key": first, "value": {"day": "2025-03-15", "days": 1, "was": {"t": "2025-03-14T09:00:00"}}, **by}],
-               "same": [{"a": first, "b": second, "same": False, "value": {}, **by}], "marks": [{"key": v(10), "value": {"hsa": True}, **by}],
+               "same": [{"a": first, "b": second, "same": False, "value": {}, **by}], "marks": [{"key": v(10), "value": {"hsa": "HSA"}, **by}],
                "labmaps": [{"importer": "csv", "name": "HGB x", "unit": "g/dL", "loinc": "", "target": "Hemoglobin", "checked": True, **by}],
                "refiled": [{"key": "fict:s:2", "name": "Plumbine", "unit": "ng/mL", "as": "Lead"}],
                "look": [{"kind": "not_same_visit", "of": "event", "key": v(3), "other": v(4), "value": {"batch": "0123456789abcdef", "n": 1}, **by}],

@@ -1103,8 +1103,10 @@ def orphaned(db, now=None):
             try:
                 docs[r["profile_id"]] = [os.path.realpath(crypto.dec(d["path"]))
                                          for d in db.execute("SELECT path FROM documents WHERE profile_id=?", (r["profile_id"],)) if d["path"]]
-            except (crypto.KeyError_, ValueError):
+            except (crypto.KeyError_, ValueError) as e:
                 docs[r["profile_id"]] = None
+                from . import phone
+                phone.passed_over(type(e).__name__)
         if docs[r["profile_id"]] is None:
             continue
         root = os.path.realpath(folder(r["profile_id"], r["id"]))

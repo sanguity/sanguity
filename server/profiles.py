@@ -215,7 +215,8 @@ def left_behind(db, pid, keep=(), older=True):
         return []
     try:
         held = [crypto.dec(r["path"]) for r in db.execute("SELECT path FROM documents WHERE profile_id=?", (pid,))]
-    except (crypto.KeyError_, ValueError):   # it may be stored in any of them: all stay, for a later start
+    except (crypto.KeyError_, ValueError) as e:   # it may be stored in any of them: all stay, for a later start
+        phone.passed_over(type(e).__name__)
         return []
     names = os.listdir(base)
     out = [p for n in names for p in [os.path.join(base, n)]

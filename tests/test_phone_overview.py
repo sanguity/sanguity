@@ -379,7 +379,7 @@ class Headline(Same):
         head, got = self.says(drawn([t, ahead], one("Zinc", t), one("Zinc", ahead, 12), one("Iron", ahead, 12)))
         self.assertEqual((head, got["under"], got["outside"]), ("Nothing from Nov 19 is outside its reference range", "Latest results Nov 19, 2026", []))
         head, got = self.says(drawn(ahead, one("Zinc", ahead, 12), one("Iron", ahead, 12)))
-        self.assertEqual((head, got["under"], got["outside"], got["outside_notes"]), ("2 labs have only results dated after today", None, [], []))
+        self.assertEqual((head, got["under"], got["outside"], got["outside_notes"]), ("2 labs have only results dated after today", None, [], ["Every lab result is dated ahead of today."]))
         # tonight's in New York is today's there; with the phone in Tokyo's tomorrow it's still not ahead
         head, _ = self.says(drawn("2026-11-20T23:30:00", one("Zinc", "2026-11-20T23:30:00", 12)))
         self.assertIn("from Nov 20 ", head)

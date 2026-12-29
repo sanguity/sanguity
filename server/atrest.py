@@ -210,8 +210,9 @@ def seal_everything(db, starting=False):
     stop every start and close the way to all the others; none of a phone's files or records is counted. But a schema step
     may leave a new column in plain: until the first time this has gone through after one (SEALED_META), plain fields are
     sealed there too.
-    starting: (phone mode) as the app starts, a file of a profile's activity data that can't be read or written stays as it
-    is, for the next start, and stops nothing; server.manage reencrypt, after which an older key may go, stops there."""
+    starting: as the app starts, a file of a profile's activity data that can't be read or written stays as it is, for the
+    next start, and stops nothing (a server logs and counts it, and still stops for a key that isn't whole); server.manage
+    reencrypt, after which an older key may go, stops there."""
     from . import cycle_tracking, records, repairs
     stepped = config.PHONE and dbm.meta_get(db, SEALED_META) != str(len(dbm.SCHEMA))
     left, lacking = set(), {}
@@ -245,6 +246,8 @@ def seal_everything(db, starting=False):
             if not optional:
                 raise
             log.error("a file of watch data couldn't be looked at: %s", type(e).__name__)
+            if not config.PHONE:
+                left.add(f"file {path}")
             continue
         if crypto.file_is_current(head) or config.PHONE and head[:4] not in (crypto.MAGIC, crypto.STREAM):
             continue
@@ -254,15 +257,18 @@ def seal_everything(db, starting=False):
             else:
                 crypto.write_file(path, crypto.read_file(path))
         except (crypto.KeyError_, ValueError, OSError) as e:
-            if optional:
-                if not config.PHONE:
-                    log.error("a file of watch data couldn't be encrypted with the current key, as it's damaged or there's no room: an older key can't go yet")
-            elif not config.PHONE:
-                if not isinstance(e, crypto.KeyError_):
+            if config.PHONE:
+                if not optional and isinstance(e, OSError):
                     raise
+                continue
+            if isinstance(e, crypto.KeyError_):
                 leave(f"file {path}", head[4:8])
-            elif isinstance(e, OSError):
+            elif optional:
+                left.add(f"file {path}")
+            else:
                 raise
+            if optional:
+                log.error("a file of watch data couldn't be encrypted with the current key, as it's damaged or there's no room: an older key can't go yet")
             continue
         if path.startswith(build):
             # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's

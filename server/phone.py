@@ -429,8 +429,15 @@ def clean_up(do, may=True):
     try:
         return do()
     except Exception as e:   # weakened: the start goes on, and the next one tries again
-        log.error("a clean-up at the start failed: %s", type(e).__name__)
+        passed_over(type(e).__name__)
         return 0
+
+
+def passed_over(kind):
+    """What a phone's log says of a start's clean-up that left something: also said by one that leaves it itself, so
+    clean_up never hears of it (a server says nothing there)."""
+    if config.PHONE:
+        log.error("a clean-up at the start failed: %s", kind)
 
 
 def past(do, *args, default=None, met=None):

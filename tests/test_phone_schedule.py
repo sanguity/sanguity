@@ -496,6 +496,16 @@ class Set(Case):
         with now("2026-12-12T09:00"):   # another day: changed since, and what was said yesterday isn't said again
             self.refused(ask("PUT", pid, sent, x["id"]), 409, phone_schedule.CHANGED)
 
+    def test_a_dose_of_the_line_kept_for_today_counts_as_logged(self):   # (#2137) asked as the server asks it
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.changed(pid, "09:30")   # from tomorrow: today keeps the 8:00 line
+        answers, real = [], phone_schedule.mr.logged_today
+        with mock.patch.object(phone_schedule.mr, "logged_today", lambda *a, **k: answers.append(real(*a, **k)) or answers[-1]):
+            self.changed(pid, "10:00")
+        self.assertEqual(answers, [True])
+        self.assertEqual([y["from"] for y in of(pid)["lines"]], ["2026-12-12", "2026-12-01"])
+
     def test_the_last_day_of_a_line(self):
         """Its dose of today logged, it's given an end today with other times: today as it was, and nothing after."""
         pid = made.simple(("08:00",))

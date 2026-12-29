@@ -540,6 +540,9 @@ def strip_all(db):
         if cycle_tracking.unreadable(db, pid):   # (its activity logs are gone all the same)
             left.append(f"profile {pid}")
     repairs.tried(db, "export.strip", left)
+    if left:
+        from . import phone
+        phone.passed_over("an upload left as it was")
     return n
 
 

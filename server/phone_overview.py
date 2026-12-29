@@ -336,10 +336,17 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
     bare = sum(not _ranged(p) for p in looked)
     unranged = phone_labs._bare_said(bare, len(looked)) + phone_labs._unplaced_said(sum(map(phone_labs._unplaced, looked)))
     worded = _expected_first(unsure)
+    # (#2033) a key lab whose results are all dated ahead has no latest one, so it's named; where every lab is, the headline says that
+    ahead = [next((s.name for s in of if s.recorded == n), of[0].name) for n in keys if tests
+             and (of := [s for s in ss if n in (s.recorded, test(s))]) and any(s.points for s in of) and not any(test(s) in tests for s in of)]
     notes = []
-    if not out and (unranged or beside):   # (else there's nothing to add to an empty list)
+    if not tests and any(s.points or s.texts for s in ss):   # (all ahead: an empty list would say nothing is outside)
+        notes.append("Every lab result is dated ahead of today.")
+    elif not out and (unranged or beside or ahead):   # (else there's nothing to add to an empty list)
         notes.append((NONE_RANGED if looked and bare == len(looked) else f"{NONE_IN_NUMBERS if unsure else NOTHING}{unranged}")
                      + (BEFORE_WORDS if beside else "."))
+    if ahead:
+        notes.append(f"{_and([phone_labs._cut(n, phone_labs.NAME) for n in ahead])} {'has' if len(set(ahead)) == 1 else 'have'} only results dated ahead of today.")
     notes += [phone_labs._flagged_before_said([x], b.dates.on).removeprefix("; ") + "." for x in beside]
     if worded:
         notes.append(phone_labs.not_compared(worded))

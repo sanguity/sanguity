@@ -127,7 +127,7 @@ def full(n, held):
                   edit("rename", 2, was[2], title="Check-up"), edit("hide", 3, was[3]), edit("date", 5, was[5], t="2026-01-11T10:00:00"),
                   edit("not_stay", 4, was[4]), edit("rename", 6, was[6], title="Otheramide 5 mg"),
                   edit("merge", 5, was[5], other=new[0]["key"])],
-        "same": [{"a": held["results"][0], "b": held["results"][1], "same": False, "value": {}, **BY}], "marks": [{"key": k(7), "value": {"hsa": True}, **BY}],
+        "same": [{"a": held["results"][0], "b": held["results"][1], "same": False, "value": {}, **BY}], "marks": [{"key": k(7), "value": {"hsa": "HSA"}, **BY}],
         "labmaps": [{"importer": "csv", "name": "HGB x", "unit": "g/dL", "loinc": "", "target": "Hemoglobin", "checked": True, **BY}],
         "refiled": [{"key": "f:s:2", "name": "Plumbine", "unit": "ng/mL", "as": "Lead"}],
         "look": [{"kind": "not_same_visit", "of": "event", "key": k(2), "other": k(3), "value": {"batch": "0123456789abcdef", "n": 1}, **BY}],
@@ -2417,7 +2417,7 @@ class NeverStuck(Undo):
                 Counted.read += 1
                 return super().values()
         pid, many = new_profile(), 40
-        marks = lambda word: {"marks": [{"key": f"f:{word}{i}", "value": {"hsa": True}, **BY} for i in range(many)]}   # noqa: E731
+        marks = lambda word: {"marks": [{"key": f"f:{word}{i}", "value": {"hsa": "HSA"}, **BY} for i in range(many)]}   # noqa: E731
         first = self.added(pid, an_export(corrections=marks("a")))
         self.added(pid, an_export(corrections=marks("b")))
         others = phone_undo._others

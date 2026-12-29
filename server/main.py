@@ -170,7 +170,7 @@ async def lifespan(app):
             step(settings_import.take, db)
             if (gone := phone.clean_up(lambda: prof.sweep(db))):   # what a profile's deletion stopped part-way left (#932)
                 print(f"Removed {gone} folder(s) of deleted profiles that a stop part-way left.", flush=True)
-            sealed = step(atrest.seal_everything, db, config.PHONE) or {"files": 0, "fields": 0}   # (a phone's passes over activity data)
+            sealed = step(atrest.seal_everything, db, True) or {"files": 0, "fields": 0}   # (activity data it can't read stops no start)
             if (left := atrest.repair_state(db)["left"]):
                 print(f"{left} stored value(s) or file(s) can't be opened, damaged or without the key they were written with: "
                       "left as they are, and tried again at the next start.", flush=True)

@@ -2903,7 +2903,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     with _names_quoted([*files, *(zips or ())]) if config.PHONE else contextlib.nullcontext():
         out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
                                 _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
-                                maps or None, csv_columns, match_again, csv_rows, zips, list(offered), dates, _prefer(db, jid),
+                                maps or None, csv_columns, match_again, csv_rows, zips, list(offered), dates, None if config.PHONE else _prefer(db, jid),
                                 found=picked)
     if out is None:
         raise NoMatch(no_match_message())

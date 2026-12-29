@@ -18,7 +18,7 @@ if "server.config" not in sys.modules:   # alone; run with tests/test_api.py, th
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, cycle_tracking, db as dbm, ecg, export, history, main, manage, profiles as prof, records, watch_store   # noqa: E402
+from server import accounts, atrest, config, crypto, cycle_tracking, db as dbm, ecg, export, history, main, manage, profiles as prof, ready, records, watch_store   # noqa: E402
 from server.importers import apple_health   # noqa: E402
 
 EXPORT_XML = os.path.join(ROOT, "tests", "fixtures", "apple_health", "apple_health_export", "export.xml")
@@ -504,6 +504,39 @@ class Damaged(unittest.TestCase):
         self.assertTrue(self.left(pid))
         self.started()
         self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+
+    def test_a_server_says_and_counts_the_one_it_passes_over(self):
+        pid, a, _ = self.two()
+        path = watch_store.layer_path(pid, a)
+        os.chmod(path, 0)
+        with self.assertLogs("sanguity", "ERROR") as said:
+            self.started()
+        self.assertIn("a file of watch data couldn't be looked at: PermissionError", "\n".join(said.output))
+        self.assertEqual(json.loads(dbm.meta_get(self.db, ready.ROW))["left"].get("encryption"), 1)
+        os.chmod(path, 0o600)
+        self.started()
+        self.assertNotIn("encryption", json.loads(dbm.meta_get(self.db, ready.ROW))["left"])
+
+    def test_a_key_that_isnt_whole_still_stops_the_start(self):
+        """Two files of watch data sealed with a key the key file lacks: it's the key file that isn't whole. One alone is left and counted."""
+        pid, a, b = self.two()
+        paths = [watch_store.layer_path(pid, i) for i in (a, b)]
+        whole = []
+        for path in paths:
+            with open(path, "rb") as f:
+                whole.append(f.read())
+        lacked = crypto.MAGIC + b"\0\1\2\3" + whole[0][8:]
+        with open(paths[0], "wb") as f:
+            f.write(lacked)
+        atrest.seal_everything(self.db, True)
+        self.assertEqual(atrest.repair_state(self.db)["left"], 1)
+        with open(paths[1], "wb") as f:
+            f.write(lacked)
+        with self.assertRaisesRegex(SystemExit, "isn't in the key file"):
+            atrest.seal_everything(self.db, True)
+        for path, was in zip(paths, whole):
+            with open(path, "wb") as f:
+                f.write(was)
 
     def test_what_isnt_sealed_yet(self):
         """A file from before encryption that can't be read: a start passes it over, the command that seals all with a new key doesn't."""
