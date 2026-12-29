@@ -30,9 +30,21 @@ Each case runs in a process of its own with a new data folder, so adding a case 
 datetime), bytes as hex, a C-CDA entry as its ids' `[root, extension, nullFlavor]`. Its `made.json` also holds `cases`,
 `{"keys": [the file names without .json]}`, written before the first function runs, and `done`, `true`, written last.
 
-Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `together`, `demo`, `big`,
-`old/<version>`, `made/<name>` (made up through the server's own functions). A variant in another time zone adds
+Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `accepted/<file>`, `together`,
+`demo`, `big`, `old/<version>`, `made/<name>` (made up through the server's own functions). A variant in another time zone adds
 `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
+
+`refused/<file>` is a file under `tests/fixtures` that is turned down; `csv/odd_headers.csv` waits for its columns to be
+matched. `accepted/<file>` is one that is taken and is part of no upload case (`cases/accepted.py`;
+the Apple Health export goes in with cycle tracking on, so that its cycle records are kept). Every other such
+file is named in `cases/refused.py`, with why it is no case.
+`together` is every upload case into one profile, in the order of their names; `demo` and `big` are the demo and
+`demo/generate.py --big`, both ending 2026-11-15. The `@America/New_York` and `@Pacific/Auckland` cases are at
+`2026-11-16T02:30:00Z`, the 15th still in the one and the 16th in the other. A case that adds a profile (`demo`) is
+recorded as that profile, its `uid` fixed. A `big` recording takes about a minute and 1 GB of memory, most of it for
+the hashes of its large layers, and is 1.3 MB; with `--whole` it is 107 MB (the demo: 1.4 MB and 13 MB). So
+`check.yml` records `big` only once, with one layer; that it is the same twice is checked where
+`tests/test_recorder_cases.py` runs with `RECORDER_BIG=1`, which is for `recorder.yml`.
 
 ### made.json
 
@@ -42,9 +54,9 @@ Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file
 ```
 
 - `format`: the number of the format.
-- `code`: `{"commit": …}` for a checkout whose `server/`, and the top folder's JSON files the server reads
-  (`made.ROOT_JSON`), are as committed, else `{"digest": "sha256:…"}` of those files. It and the versions are never
-  compared.
+- `code`: `{"commit": …}` for a checkout whose `server/`, `demo/generate.py` (`made.GENERATOR`) and the top folder's
+  JSON files the server reads (`made.ROOT_JSON`) are as committed, else `{"digest": "sha256:…"}` of those files. It and
+  the versions are never compared.
 - `cases`: what the recording is meant to hold, each case with the layers it has a file for, `case.json` aside. There is
   at least one case, and at least one layer in each. It is written before the first case runs, so that a case or layer
   that died or was lost is noticed, even when both recordings lack it.
@@ -76,9 +88,9 @@ python3 -I -B tools/recorder/record.py --code ROOT --fixtures tests/fixtures --o
 ```
 
 `ROOT` is a checkout or a frozen image's app folder. The server imported is its; of the rest, the top folder's JSON
-files the server reads (`made.ROOT_JSON`) and `requirements.txt` are used, and nothing else. An installed package that
-differs from a pin there stops the recording before it starts, unless `--any-versions` says otherwise. `--out` is a new
-or empty folder. Exit 0: everything recorded; 1: something failed, and its words are in the recording; 2: nothing
+files the server reads (`made.ROOT_JSON`), `requirements.txt` and, for `demo` and `big`, `demo/generate.py` are used,
+and nothing else. An installed package that differs from a pin there stops the recording before it starts, unless
+`--any-versions` says otherwise. `--out` is a new or empty folder. Exit 0: everything recorded; 1: something failed, and its words are in the recording; 2: nothing
 recorded. The clock, `db.now()` and `secrets.token_*` are held still
 (`still.py`, which also lists every other use of the clock or randomness in `server/`, each with why it can't matter).
 A row's version (`"rev"`, `stale.rev`) hashes its sealed body, whose nonce is random, so no other writer can make the
@@ -140,14 +152,18 @@ same file as a full run does; `case.json`'s `random` holds those of the layers t
 | `uid` | the account's id, its owner |
 | `job` | the last upload's job as `jobs.get` gave it after it was saved, or where it stopped; `None` without an upload |
 | `before` | that job's reviews before it was saved, in order: one, or two where something was chosen; `[]` without |
+| `earlier` | `[{"reviews", "saved"}]`: `before` and `job` of each upload ahead of the last, in order; `[]` for one upload. The review layer writes it as "earlier" |
 | `given` | `still.Given`: `given.values`, the random values given out so far |
 | `folder` | a copy of the last upload's files as the job read them, zips unpacked; `None` without an upload |
 
-`run.upload(folder)` (a folder's files, or one file) takes them down the path a person's upload takes: uploaded, read;
+`run.upload(folder)` (a folder's files, or one file) takes them down the path a person's upload takes: uploaded, kept
+as the upload route keeps a finished one (an Apple Health export without what isn't to be kept, an export of Sanguity's
+without its activity log, and without its cycle records while tracking is off; one that can't be written again is
+removed, and the case fails), read;
 where the review offers a choice, every name, switch and word offered is chosen and it is read again; then saved. It
 returns the job. One that waits for columns to be matched is left waiting. Each upload after a case's first moves the
 clock and `db.now()` on by `record.STEP` (60 seconds), so that the newer of two is newer; `case.json`'s `instant` stays
-the case's.
+the case's. `run.keep(folder)` uploads and keeps them the same way and returns the upload's id, with nothing read.
 
 ## The export layers
 
@@ -179,14 +195,16 @@ each entry of the zip, so that a change there is named.
   and holding those items (`fullUrl` and `resource`); `bundle`, an object of its other keys; and `order`, the
   `resourceType` of every item.
 
+A large `choices` is split too: `summary 0` and `summary 1`; for each FHIR half `fhir <n>: parts` and then
+`fhir <n>: <section>` as for `fhir`; `without`; `editor summary`; and `editor export: <section>` as for `export`.
+
 ## Choices and the other files
 
 Cases: `made/choices` (something for every part of the FHIR export, private items the reader must not get, uploads that
-must not go out as they are, a waiting payments file, documents, payments, an editor, a saved emergency card),
+must not go out as they are, `made/cycle`'s health export kept and not read, a waiting payments file, documents, payments, an editor, a saved emergency card),
 `made/cycle` (cycle tracking on, nothing owed, a health export with cycle records and what else is private) and
-`made/cycle-off` (the same, turned off and nothing deleted yet). Each upload is kept as the upload route keeps it (a
-health export without sexual activity, an export of Sanguity's without its activity log), which `record.py`'s own
-uploads don't do. Each layer is `null` where it has nothing to record; the request behind each value is in its file.
+`made/cycle-off` (the same, turned off and nothing deleted yet). Each layer is
+`null` where it has nothing to record; the request behind each value is in its file.
 
 | Layer | Recorded where | Keys |
 |---|---|---|
@@ -251,6 +269,8 @@ nor leaves out.
 - `settings`: the profile's, its members' own (their time zone and the like) and the server's. `labmaps`: the
   profile's and those for every profile.
 - `cycle_owed`: whether the app still owes this profile a deletion of cycle records (`meta`).
+- files are checked too: one stored plain, which the server's readers would take as it is, fails the layer, naming its
+  table and path; an original document kept outside the profile's folder is as it came.
 - `files`: `[{"path", "content"}]`: every file in the profile's folder (documents, uploads, photos, the watch
   data), and, kept outside it, the watch file, the ECG samples beside it, `cycle.json`, and any document with the
   pictures and stylesheets an HTML one links to. The watch data's `.json` files are parsed; any other file is
@@ -272,9 +292,10 @@ stays the same when its row changes, can't be seen in these layers either way; t
 
 `made/person` fills the tables a person fills by hand, and `made/tables` (`cases/tables.py`) a connected source and
 what its pulls kept, text read from documents, undone imports, share links, calendar feeds, where Latest was left,
-contacts made outside and a waiting upload. These have no row in any case, so how they are recorded is unproven:
-`connect_pending` (made only by starting a sign-in, which asks the source; no export reads it), and `notify_optins`,
-`notify_sent` and `notify_topics` (who wants push messages, which were sent and where to; no export reads them).
+contacts made outside and a waiting upload. The `made/reminders*` and `made/sender*` cases fill `notify_optins`,
+`notify_sent` and `notify_topics` (who wants push messages, which were sent and where to). One table has no row in any
+case, so how it is recorded is unproven: `connect_pending` (made only by starting a sign-in, which asks the source; no
+export reads it).
 
 ## The canonical form
 

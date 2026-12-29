@@ -107,11 +107,15 @@ def _noted(given, module, name, drawn, part=lambda value: value):
     """module's function replaced by one that puts what it returns (part of it) among the values given out, each once,
     where drawn says its arguments were made from a random value."""
     made = getattr(module, name)
+    seen = [0, set()]   # given.values, which is only added to, as a set: how many of it are in the set
 
     def noted(*args, **kwargs):
         value = made(*args, **kwargs)
-        if drawn(*args, **kwargs) and part(value) not in given.values:
-            given.values.append(part(value))
+        if drawn(*args, **kwargs):
+            seen[1].update(given.values[seen[0]:])
+            seen[0] = len(given.values)
+            if part(value) not in seen[1]:
+                given.values.append(part(value))
         return value
     setattr(module, name, noted)
 

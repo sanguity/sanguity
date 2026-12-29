@@ -811,7 +811,7 @@ NOT_COMPARED = {
            "server/once.py:_key"),
     **_why("a sign-in's secret, token or one-time code, not a record's key: its format is checked with the other sealed "
            "formats and tokens",
-           "server/security.py:_peppered", "server/security.py:token_hash", "server/twofactor.py:_code",
+           "server/security.py:_peppered", "server/twofactor.py:_code",
            "server/twofactor.py:recovery_hash", "server/twofactor.py:recovery_matches", "server/oidc.py:_hash",
            "server/connections.py:_hash", "server/smart.py:pkce", "server/smart.py:new_key"),
     **_why("the key file's id in a sealed file's header: a sealed format, not a record's key", "server/crypto.py:_key_id"),
@@ -873,6 +873,9 @@ NOT_COMPARED = {
            "server/sync.py:_give_keys", "server/sync.py:_lab_days_listing", "server/sync.py:_link_labdays",
            "server/sync.py:_save", "server/sync.py:fetch_anyway"),
 }
+
+# places whose function a layer of the recording calls, and not an entry of TABLE: the layer (layers/<name>.py)
+IN_A_LAYER = {"server/security.py:token_hash": "tokens"}
 
 # ---------------------------------------------------------------- running
 
