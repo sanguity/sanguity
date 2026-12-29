@@ -39,6 +39,14 @@ class Obj(list):
         return not self == other
 
 
+class Refused:
+    """What raised instead of giving a value: the exception type's name and its words."""
+    __slots__ = ("kind", "words")
+
+    def __init__(self, kind, words):
+        self.kind, self.words = kind, words
+
+
 class _Written:
     """A value's text already made, as if it stood alone."""
     __slots__ = ("text",)
@@ -128,6 +136,8 @@ def _write(v, path, depth, out):
         _object([("~check", str.__str__(v))], path, depth, out)
     elif _is(v, "server.importers.common", "NotRead"):
         _object([("~notread", [str.__str__(v), v.file, v.why])], path, depth, out)
+    elif kind is Refused:
+        _object([("~refused", [v.kind, v.words])], path, depth, out)
     elif kind is Num:
         out.append(v.text)
     elif kind is _Written:   # its lines moved in to where it stands (a string never holds a newline)
