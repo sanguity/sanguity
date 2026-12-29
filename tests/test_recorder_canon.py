@@ -413,5 +413,13 @@ class Zipped(unittest.TestCase):
         self.assertEqual(got["entries"], [["p", plain], ["z", stored], ["x", broken]])
 
 
+class Refusals(unittest.TestCase):
+    def test_a_refusal_is_a_mark_of_its_own(self):
+        self.assertEqual(written(canon.Refused("ValueError", "No columns")),
+                         '{\n "~refused": [\n  "ValueError",\n  "No columns"\n ]\n}')
+        self.assertNotEqual(written(canon.Refused("ValueError", "x")), written(canon.Refused("KeyError", "x")))
+        self.assertNotEqual(written(canon.Refused("ValueError", "x")), written({"~refused": ["ValueError", "x"]}))
+
+
 if __name__ == "__main__":
     unittest.main()
