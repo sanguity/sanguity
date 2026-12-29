@@ -12,6 +12,7 @@ NY = "made/reminders@America/New_York"
 UTC = "made/reminders"
 SPRING = "made/spring@America/New_York"
 FILLS = "made/fills"
+AGAIN = "made/changed-again"
 
 
 class Reminders(Temp):
@@ -28,6 +29,7 @@ class Reminders(Temp):
             self.check(out, case)
         self.spring(out)
         self.fills(out)
+        self.changed_again(out)
 
     def test_other_random_values_give_the_same(self):
         out = self.record("1", "0")
@@ -164,6 +166,23 @@ class Reminders(Temp):
         self.assertEqual((long["end"], long["other"]["end"]), ("2026-12-19", "2026-12-19"))
         twice = supply["Filltwice 20 mg tablet"]   # two equal fills two days apart are one
         self.assertEqual((twice["end"], twice.get("carried")), ("2026-11-09", None))
+
+    def changed_again(self, out):
+        """Each line's times and days, in the order they were made: changed twice or three times on 2026-11-06."""
+        self.assertNotIn("failed", value(out, AGAIN, "case"))
+        lines = {}
+        for line in value(out, AGAIN, "reminders")["listing"]:
+            lines.setdefault(line["name"], []).append((line["times"], line["from"], line["until"]))
+        self.assertEqual(lines, {
+            # its dose logged first: that day stays as it was, and the last change counts from the day after
+            "Loggedfirst": [(["10:30"], "2026-11-07", None), (["08:00"], "2026-10-01", "2026-11-06")],
+            # logged between the changes: the day keeps the first change's time
+            "Loggedbetween": [(["11:00"], "2026-11-07", None), (["08:00"], "2026-10-01", "2026-11-05"),
+                              (["09:00"], "2026-11-06", "2026-11-06")],
+            # the dose taken out of the log again: the kept days end a day sooner, and the day is the last change's
+            "Takenout": [(["10:30"], "2026-11-06", None), (["08:00"], "2026-10-01", "2026-11-05")],
+            # the same, where the kept line held that day alone: nothing is left of it
+            "Nothingleft": [(["12:00"], "2026-11-06", None), (["08:00"], "2026-10-01", "2026-11-05")]})
 
 
 if __name__ == "__main__":
