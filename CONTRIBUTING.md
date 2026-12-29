@@ -133,6 +133,7 @@ python tests/test_demo_mode.py         # public demo mode (#1176): route verdict
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
+python tests/test_pycompat_data.py     # the tables of what Python does that the Rust is held to (tools/pycompat_data.py)
 python tests/test_anonymise.py         # tools/anonymise.py: every fixture's copy imports the same, nothing of it left
 python tests/test_css_tokens.py        # no new raw colours, px font sizes, radii, shadows or script styles (#252)
 python tests/test_palette.py           # the kinds' colours: eight at most, through the palette checks in light and dark (#301)
@@ -187,6 +188,10 @@ first:
   step, and updates this page.
 - **[docs/importers.md](docs/importers.md)**: how to add support for a new export.
 - **[docs/connected-sources.md](docs/connected-sources.md)**: connected sources are hidden and off; this says how to turn them on for development.
+
+Rust code (`crates/`) is held to what the Python does by tables that Python writes: `python3 tools/pycompat_data.py
+float_repr` makes `crates/pycompat/tests/data/float_repr.tsv`, how `repr` prints floats. Never edit a table by hand:
+change the tool and run it again.
 
 ### Writing an importer
 

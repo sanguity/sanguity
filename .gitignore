@@ -33,6 +33,14 @@ dev-keys/
 
 # fictional test fixtures (no real records): the patterns above would otherwise hide them
 !tests/fixtures/**
+# ...and a crate's test tables (tools/pycompat_data.py writes them), made up, in folders "data/" above would hide:
+# only the .tsv files directly in a crate's tests/data/, no other file and no folder
+!crates/*/tests/data/
+crates/*/tests/data/*
+!crates/*/tests/data/*.tsv
+crates/*/tests/data/*/
+# what cargo builds
+crates/target/
 # the install templates (an Unraid template is .xml): no data in them
 !deploy/**
 # ...but not Python's bytecode from running deploy/check.py
