@@ -3532,7 +3532,11 @@ def signin_moved_check(browser, base, cookies, check):
             pg.keyboard.press("Control+k")
             pg.wait_for_selector("dialog.palette[open]", timeout=5000)
             pg.fill("#palQ", q)
-            pg.wait_for_timeout(250)
+            try:   # until it's listed: a busy machine lists the settings later than the pages
+                pg.wait_for_function("""want => [...document.querySelectorAll('dialog.palette [role=option]')].some(o =>
+                  o.textContent.trim().startsWith(want) && o.textContent.includes('Accounts and sign-in'))""", arg=want, timeout=5000)
+            except Exception:   # weakened: never listed: what is there is read below, and the check fails on it
+                pass
             opts = pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim())")
             found[q] = [any(o.startswith(want) and "Accounts and sign-in" in o for o in opts), [o[:60] for o in opts[:4]]]
         pg.fill("#palQ", "oidc")
