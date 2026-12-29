@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, appeals, atrest, config, crypto, cycle_tracking, db as dbm, edits, export, history, labmap, main,   # noqa: E402
                     medications, milestones, oop, profiles as prof, records, settings, sync, uploads, watch_keys)
+from server.importers import common   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -2356,6 +2357,379 @@ class UndoingAfterAMerge(unittest.TestCase):
                  for rid, _ in records._dec(r[0]).get("results") or []]
         self.assertEqual((len(there), set(named) - there), (1, set()))
         self.assertTrue(named)
+
+
+class LabReportsMerged(unittest.TestCase):
+    """What a merge of a lab report's copies keeps of the report itself, whose it is, and how its lab days count it."""
+    serial, OWN, B, C, ROWS = Repairs.serial, Repairs.OWN, Repairs.B, Repairs.C, Repairs.ROWS
+    setUpClass = Repairs.__dict__["setUpClass"]
+    (setUp, merge, take_back, pull_import, results, elsewhere, damage) = (
+        Repairs.setUp, Repairs.merge, UndoingAfterAMerge.take_back, Repairs.pull_import, Repairs.results,
+        Repairs.elsewhere, Repairs.damage)
+    T = "2025-03-04T09:00:00"
+
+    def report(self, rows, said="final", note="", server="", at=""):
+        """One pull's import of the report "rep" and its lab day: rows {test: (value, flag)}, said its status, note the
+        lab's comment on it, at each row's own version. -> (the import, its lab event)"""
+        v = {**({"server": server} if server else {}), **({"rows": {self.ROWS[n][1]: {"at": at} for n in rows}} if at else {})}
+        ver = {"ver": v} if v else {}
+        flagged = {"abn": n} if (n := sum(1 for _, f in rows.values() if f)) else {}
+        data = {"events": [{"id": "d", "t": self.T, "k": "lab", "title": common.lab_day_title(len(rows)), "key": "fhir:labday:2025-03-04", **flagged},
+                           {"id": "li", "t": self.T, "k": "labitem", "title": "CBC", "sub": said, "hidden": True,
+                            "key": "fhir:DiagnosticReport/rep", **ver, **flagged}],
+                "details": {"d": {"type": "labday", "ids": ["li"]},
+                            "li": {"type": "result", "order": "CBC", "status": said, "comments": [note] if note else [],
+                                   "rows": [[n, str(v), self.ROWS[n][0], "", f] for n, (v, f) in rows.items()],
+                                   "keys": [self.ROWS[n][1] for n in rows]}},
+                "labs": [{"name": n, "unit": self.ROWS[n][0], "key": f"fhir:lab:{n}", "pts": [[self.T, v, None, None, f, str(v)]]}
+                         for n, (v, f) in rows.items()], "costs": []}
+        with dbm.transaction(self.db):
+            iid = records.store(self.db, self.pid, data, "sync", fmt="fhir")
+            self.db.execute("UPDATE imports SET connection_id=? WHERE id=?", (self.conn, iid))
+        return iid, next(r["id"] for r in self.db.execute("SELECT id, body FROM events WHERE import_id=?", (iid,))
+                         if records._dec(r["body"])["k"] == "labitem")
+
+    def event(self, eid):
+        r = self.db.execute("SELECT body, detail FROM events WHERE id=?", (eid,)).fetchone()
+        return r and (records._dec(r["body"]), records._dec(r["detail"]))
+
+    def said(self, eid):
+        """(its line's status, its details' status, the comments, its rows' values, its count of flagged rows)"""
+        body, d = self.event(eid)
+        return body["sub"], d["status"], d["comments"], [row[1] for row in d["rows"]], body.get("abn")
+
+    def reports_say(self, eid, said, note):
+        """A pull's change of a report's own details, in each of these lab events (sync._set_rows)."""
+        pull = self.pull_import()
+        with dbm.transaction(self.db):
+            sync._set_rows(self.db, self.pid, pull, {}, {e: {**{k: v for k, v in self.event(e)[1].items() if k not in sync.ROW_FIELDS},
+                                                             "status": said, "comments": [note]} for e in eid})
+        return pull
+
+    def amend(self, pull, eid, value, row=True, n=0):
+        """A pull's amendment of the report's nth test (the hemoglobin), as it was written while copies were unmerged:
+        the result, and, only for one of them (row), its row."""
+        iid = self.db.execute("SELECT import_id FROM events WHERE id=?", (eid,)).fetchone()[0]
+        body, d = self.event(eid)
+        r = self.db.execute("SELECT id, body FROM results WHERE import_id=? ORDER BY id", (iid,)).fetchall()[n]
+        was = records._dec(r["body"])
+        self.db.execute("UPDATE results SET body=? WHERE id=?", (records._enc([was[0], value, None, None, "", str(value)]), r["id"]))
+        self.db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
+                        (pull, eid, records._enc({"body": body, "detail": d, "results": [[r["id"], was]]})))
+        if row:
+            d = {**d, "rows": [[x[0], str(value), *x[2:]] if j == n else x for j, x in enumerate(d["rows"])]}
+            self.db.execute("UPDATE events SET detail=? WHERE id=?", (records._enc(d), eid))
+
+    def test_the_kept_report_says_what_the_latest_copy_does(self):
+        for value in (14, 13):
+            with self.subTest(value=value):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                _, e = self.report({"Hemoglobin": (13, "")}, "preliminary", "seen")
+                later, _ = self.report({"Hemoglobin": (value, "H")}, "final", "corrected")
+                self.merge()
+                self.assertEqual(len(self.results()), 1)
+                self.assertEqual(self.said(e), ("final", "final", ["corrected"], [str(value)], 1))
+                self.take_back(later)
+                self.assertEqual(self.said(e), ("preliminary", "preliminary", ["seen"], ["13"], None))
+
+    def test_three_copies_of_a_report_are_undone_in_any_order(self):
+        said = {1: ("s1", "s1", ["n1"], ["11"], None), 2: ("s2", "s2", ["n2"], ["12"], None), 3: ("s3", "s3", ["n3"], ["13"], None)}
+        for order in ([3, 2], [2, 3]):
+            with self.subTest(order=order):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                made = {n: self.report({"Hemoglobin": (10 + n, "")}, f"s{n}", f"n{n}") for n in (1, 2, 3)}
+                self.merge()
+                there, e = {1, 2, 3}, made[1][1]
+                self.assertEqual(self.said(e), said[3])
+                for n in order:
+                    self.take_back(made[n][0])
+                    there.discard(n)
+                    self.assertEqual(self.said(e), said[max(there)], sorted(there))
+
+    def test_a_syncs_words_the_shown_copy_already_had_stay_until_it_is_undone(self):
+        """It changed the earlier copy alone: undoing the later copy's import leaves what the sync said."""
+        _, e1 = self.report({"Hemoglobin": (13, "")}, "final", "a")
+        two, _ = self.report({"Hemoglobin": (13, "")}, "final", "c")
+        pull = self.reports_say([e1], "final", "c")
+        self.merge()
+        self.take_back(two)
+        self.assertEqual(self.said(e1)[2], ["c"])
+        self.take_back(pull)
+        self.assertEqual(self.said(e1)[2], ["a"])
+
+    def test_a_copy_repeating_a_reports_words_has_brought_them_too(self):
+        """The middle import undone: what the later copy repeats stays, its comment, status and server's name."""
+        theirs = records._server_of({"ver": {"server": self.B}}, self.OWN)
+        for name, middle, want in (("comment", ("final", "b"), ("final", ["b"], "")),
+                                   ("status", ("amended", "a"), ("amended", ["a"], "")),
+                                   ("server", ("final", "a", self.B), ("final", ["a"], theirs))):
+            with self.subTest(name):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                _, e = self.report({"Hemoglobin": (13, "")}, "final", "a")
+                two, three = (self.report({"Hemoglobin": (13, "")}, *middle)[0] for _ in range(2))
+                self.merge()
+                says = lambda: (*self.said(e)[1:3], self.named(e))   # noqa: E731
+                self.assertEqual(says(), want)
+                self.take_back(two)
+                self.assertEqual(says(), want)
+                self.take_back(three)
+                self.assertEqual(says(), ("final", ["a"], ""))
+
+    def test_a_copy_repeating_a_value_has_brought_it_too(self):
+        """13, then 14 (a copy's, or a sync's), then a copy saying 14 again: undone in any order, the row and the result
+        say what the latest still there did; all of it goes with the first."""
+        for middle, order in itertools.product(("copy", "sync"), itertools.permutations((0, 1, 2))):
+            with self.subTest(middle=middle, undone=order):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                one, e = self.report({"Hemoglobin": (13, "")})
+                if middle == "copy":
+                    two = self.report({"Hemoglobin": (14, "")})[0]
+                else:
+                    two = self.pull_import()
+                    self.amend(two, e, 14)
+                ids, there = (one, two, self.report({"Hemoglobin": (14, "")})[0]), {0, 1, 2}
+                self.merge()
+                for n in (None, *order):
+                    if n is not None:
+                        self.take_back(ids[n])
+                        there.discard(n)
+                    want = [] if 0 not in there else [14 if there & {1, 2} else 13]
+                    got = [int(v) for v in self.said(e)[3]] if self.event(e) else []
+                    self.assertEqual((got, self.results()), (want, want), sorted(there))
+
+    def test_a_syncs_change_of_the_report_between_copies_is_undone_in_turn(self):
+        for first in ("sync", "copy"):
+            with self.subTest(undone_first=first):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                _, e1 = self.report({"Hemoglobin": (13, "")}, "final", "a")
+                two, e2 = self.report({"Hemoglobin": (13, "")}, "final", "b")
+                pull = self.reports_say([e1, e2], "amended", "c")
+                self.merge()
+                says = lambda: self.said(e1)[1:3]   # noqa: E731
+                self.assertEqual(says(), ("amended", ["c"]))
+                if first == "sync":
+                    self.take_back(pull)
+                    self.assertEqual(says(), ("final", ["b"]))
+                    self.take_back(two)
+                else:
+                    self.take_back(two)
+                    self.assertEqual(says(), ("amended", ["c"]))
+                    self.take_back(pull)
+                self.assertEqual(says(), ("final", ["a"]))
+
+    def test_copies_stay_apart_where_a_word_of_the_report_would_be_lost(self):
+        """A pull wrote the earlier copy alone after the later was brought: no state of the two as one would say it."""
+        _, e1 = self.report({"Hemoglobin": (13, "")}, "final", "a")
+        _, e2 = self.report({"Hemoglobin": (13, "")}, "final", "b")
+        self.reports_say([e1], "amended", "c")
+        self.merge()
+        self.assertEqual(len(self.results()), 2)
+        self.assertEqual((self.said(e1)[2], self.said(e2)[2]), (["c"], ["b"]))
+
+    def test_each_row_keeps_its_own_version(self):
+        _, e = self.report({"Hemoglobin": (13, ""), "Platelets": (200, "")}, at="2025-01-01")
+        self.report({"Hemoglobin": (14, "")}, at="2025-02-01")
+        self.merge()
+        self.assertEqual(self.event(e)[0]["ver"]["rows"],
+                         {self.ROWS["Hemoglobin"][1]: {"at": "2025-02-01"}, self.ROWS["Platelets"][1]: {"at": "2025-01-01"}})
+
+    def real_pull(self, note, value, row_of_all):
+        """A pull's note and value written into every copy, the value's row into all of them, or (row_of_all False) into
+        the latest alone, as before."""
+        items = [r["id"] for r in self.db.execute("SELECT id, body FROM events WHERE profile_id=? ORDER BY id", (self.pid,))
+                 if records._dec(r["body"])["k"] == "labitem"]
+        befores, pull = {e: self.event(e) for e in items}, self.pull_import()
+        for e in items:
+            body, d = befores[e]
+            rows = {0: ["Hemoglobin", str(value), *d["rows"][0][2:]]} if row_of_all or e == items[-1] else {}
+            with dbm.transaction(self.db):
+                sync._set_rows(self.db, self.pid, pull, {e: rows}, {e: {**{k: v for k, v in d.items() if k not in sync.ROW_FIELDS},
+                                                                        "comments": [note]}})
+            r = self.db.execute("""SELECT r.id, r.body FROM results r JOIN events e ON e.import_id = r.import_id
+                                   WHERE e.id=?""", (e,)).fetchone()
+            was = records._dec(r["body"])
+            if was[1] != value:
+                self.db.execute("UPDATE results SET body=? WHERE id=?", (records._enc([was[0], value, None, None, "", str(value)]), r["id"]))
+                c = self.db.execute("SELECT id, previous FROM sync_changes WHERE import_id=? AND event_id=?", (pull, e)).fetchone()
+                previous = records._dec(c["previous"]) if c else {"body": body, "detail": d}
+                self.db.execute("DELETE FROM sync_changes WHERE import_id=? AND event_id=?", (pull, e))
+                self.db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
+                                (pull, e, records._enc({**previous, "results": [[r["id"], was]]})))
+        return pull
+
+    def test_random_histories_of_reports_and_syncs_say_what_the_latest_still_there_did(self):
+        """Copies of a report and syncs writing into all of them, merged, then undone in any order: the line is the
+        latest copy's still there, the lab's comment and the value the latest copy's or sync's."""
+        rnd, wrong = random.Random(2612), []
+        self.elsewhere()
+        self.db.execute("PRAGMA synchronous=OFF")
+        for case in range(150):
+            self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+            steps, ids, row_of_all = [], [], case % 3 != 2
+            for n in range(rnd.randint(2, 6)):
+                value = 10 + n
+                if not n or rnd.random() < 0.55:
+                    ids.append(self.report({"Hemoglobin": (value, "")}, f"s{n}", f"n{n}")[0])
+                    steps.append((f"s{n}", f"n{n}", value))
+                    continue
+                note = f"n{n}"
+                if case % 3 == 1 and rnd.random() < 0.7:   # the words the step before had: written on the others alone
+                    note, value = steps[-1][1:]
+                says = [self.said(r["id"])[2:4] for r in self.db.execute("SELECT id, body FROM events WHERE profile_id=?", (self.pid,))
+                        if records._dec(r["body"])["k"] == "labitem"]
+                if any(s != ([note], [str(value)]) for s in says):
+                    ids.append(self.real_pull(note, value, row_of_all))
+                    steps.append((None, note, value))
+            self.merge()
+            order = list(range(len(steps)))[::-1]
+            if rnd.random() < 0.6:
+                rnd.shuffle(order)
+            there = set(range(len(steps)))
+            for i in [None, *order]:
+                if i is not None:
+                    self.take_back(ids[i])
+                    there.discard(i)
+                got = [(b["sub"], d["comments"][0], int(d["rows"][0][1])) for b, d in
+                       (self.event(r["id"]) for r in self.db.execute("SELECT id, body FROM events WHERE profile_id=? ORDER BY id", (self.pid,)))
+                       if b["k"] == "labitem"], self.results()
+                if 0 in there:
+                    line = [steps[j][0] for j in sorted(there) if steps[j][0]][-1]
+                    want = [(line, *steps[max(there)][1:])], [steps[max(there)][2]]
+                else:
+                    want = [], []
+                if got != want:
+                    wrong.append((case, steps, order, i, got, want))
+                    break
+        self.assertEqual((len(wrong), wrong[:2]), (0, []))
+
+    # ---------------------------------------------------------------- rows a pull left behind their results
+
+    def test_a_row_left_behind_its_result_is_paired_by_it(self):
+        for stale in (1, 2):
+            with self.subTest(copy_left_behind=stale):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                (one, e1), (two, e2) = (self.report({"Hemoglobin": (v, "")}) for v in (13, 14))
+                pull = self.pull_import()
+                for n, e in ((1, e1), (2, e2)):
+                    self.amend(pull, e, 15, row=n != stale)
+                self.merge()
+                self.assertEqual((self.results(), self.said(e1)[3], self.event(e2)), ([15], ["15"], None))
+                self.take_back(pull)
+                self.assertEqual((self.results(), self.said(e1)[3]), ([14], ["14"]))
+                self.take_back(two)
+                self.assertEqual((self.results(), self.said(e1)[3]), ([13], ["13"]))
+
+    def test_a_row_left_behind_is_put_right_in_every_state_since(self):
+        """A later sync of another row keeps what the row said then: undoing the earlier ones, in any order, leaves the
+        row and its result agreeing."""
+        for pulls, stale, first in itertools.product((1, 2), (1, 2), ("earliest", "latest")):
+            with self.subTest(pulls=pulls, copy_left_behind=stale, undone_first=first):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                (one, e1), (two, e2) = (self.report({"Hemoglobin": (13, ""), "Platelets": (v, "")}) for v in (455, 202))
+                made = {value: self.pull_import() for value in (203, 204)[:pulls]}
+                for value, pull in made.items():
+                    for n, e in ((1, e1), (2, e2)):
+                        self.amend(pull, e, value, row=n != stale, n=1)
+                other = self.pull_import()
+                for e in (e1, e2):
+                    self.amend(other, e, 14)
+                self.merge()
+
+                def says(*want):
+                    self.assertEqual(([int(v) for v in self.said(e1)[3]], sorted(self.results())), (list(want), list(want)))
+                there = sorted(made)
+                says(14, there[-1])
+                for value in (sorted(made) if first == "earliest" else sorted(made, reverse=True)):
+                    there.remove(value)
+                    self.take_back(made[value])
+                    says(14, max(there, default=202))
+                self.take_back(other)
+                says(13, 202)
+                self.take_back(two)
+                says(13, 455)
+
+    def test_a_row_with_a_result_of_its_own_takes_no_other_left_behind(self):
+        """Two results of one import, the second saying something else now but once what the row says."""
+        one, e1 = self.report({"Hemoglobin": (13, "")})
+        self.report({"Hemoglobin": (13, "")})
+        was = records._dec(self.db.execute("SELECT body FROM results WHERE import_id=?", (one,)).fetchone()["body"])
+        rid = self.db.execute("""INSERT INTO results(profile_id, series_id, import_id, body)
+                                 SELECT profile_id, series_id, import_id, ? FROM results WHERE import_id=?""",
+                              (records._enc([was[0], 15, None, None, "", "15"]), one)).lastrowid
+        body, d = self.event(e1)
+        self.db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
+                        (self.pull_import(), e1, records._enc({"body": body, "detail": d, "results": [[rid, was]]})))
+        self.merge()
+        self.assertEqual((sorted(self.results()), self.said(e1)[3]), ([13, 15], ["13"]))
+
+    # ---------------------------------------------------------------- whose a merged lab event is
+
+    def named(self, eid):
+        return records._server_of(self.event(eid)[0], self.OWN)
+
+    def test_a_merged_lab_event_is_of_the_server_whose_words_it_says(self):
+        _, e = self.report({"Hemoglobin": (13, "")})
+        self.report({"Hemoglobin": (14, "")}, "amended", server=self.B)
+        self.merge()
+        self.assertEqual(self.named(e), records._server_of({"ver": {"server": self.B}}, self.OWN))
+        before, pull = self.event(e), self.pull_import()
+        with dbm.transaction(self.db):   # another server's report of the same id
+            sync._update_in_place(self.db, self.pid, pull, [{**before[0], "id": "li", "ver": {"server": self.C}, "sub": "theirs"}],
+                                  {"li": {**before[1], "status": "theirs"}}, {}, cid=self.conn, base=self.OWN)
+        self.assertEqual(self.event(e), before, "not written over")
+
+    def test_own_then_anothers_then_own_stays_two_lab_events(self):
+        _, e = self.report({"Hemoglobin": (13, "")})
+        self.report({"Hemoglobin": (14, "")}, server=self.B)
+        self.merge()
+        _, third = self.report({"Hemoglobin": (15, "")})
+        self.merge()
+        self.assertEqual((sorted(self.results()), self.said(e)[3], self.said(third)[3]), ([14, 15], ["14"], ["15"]))
+
+    def test_rows_from_two_other_servers_are_not_put_in_one_lab_event(self):
+        _, e = self.report({"Hemoglobin": (13, ""), "Platelets": (200, "")})
+        self.report({"Hemoglobin": (14, "")}, server=self.B)
+        self.report({"Platelets": (210, "")}, server=self.C)
+        self.merge()
+        self.assertEqual(sorted(self.results()), [13, 14, 200, 210])
+        self.assertEqual(records.repair_state(self.db), {"owed": False, "left": 2})
+
+    # ---------------------------------------------------------------- the lab days that count the rows
+
+    def days(self, iid):
+        """The import's lab day's (title, count of flagged rows)."""
+        return next(((b["title"], b.get("abn")) for r in self.db.execute("SELECT body FROM events WHERE import_id=?", (iid,))
+                     if (b := records._dec(r["body"]))["k"] == "lab"), None)
+
+    def test_a_lab_day_counts_what_its_report_still_holds(self):
+        one, _ = self.report({"Hemoglobin": (13, "")})
+        two, e2 = self.report({"Hemoglobin": (14, ""), "Platelets": (200, "H")})
+        self.merge()
+        self.assertEqual((self.said(e2)[3], self.days(two)), (["200"], ("1 lab result", 1)))
+        self.assertEqual(self.days(one), ("1 lab result", None))
+
+    def test_a_lab_days_count_of_flagged_rows_follows_an_undo(self):
+        one, _ = self.report({"Platelets": (200, "")})
+        two, _ = self.report({"Platelets": (200, "H")})
+        self.merge()
+        self.assertEqual(self.days(one), ("1 lab result", 1))
+        self.take_back(two)
+        self.assertEqual(self.days(one), ("1 lab result", None))
+
+    def test_an_undo_never_puts_back_a_lab_days_count_of_rows_merged_away(self):
+        self.report({"Hemoglobin": (13, "")})
+        two, e2 = self.report({"Hemoglobin": (14, ""), "Platelets": (200, "")})
+        pull = self.pull_import()   # flags the platelets, its lab day with it (sync._link_labdays)
+        day = self.db.execute("SELECT id, import_id, body, detail FROM events WHERE import_id=? ORDER BY id LIMIT 1", (two,)).fetchone()
+        with dbm.transaction(self.db):
+            sync._set_rows(self.db, self.pid, pull, {e2: {1: ["Platelets", "200", "K/uL", "", "H"]}})
+            sync._changing(self.db, pull, day)
+            self.db.execute("UPDATE events SET body=? WHERE id=?",
+                            (records._enc(sync._labday_body(self.db, records._dec(day["body"]), [e2])), day["id"]))
+        self.merge()
+        self.assertEqual(self.days(two), ("1 lab result", 1))
+        self.take_back(pull)
+        self.assertEqual(self.days(two), ("1 lab result", None))
 
 
 class LabRowsKeys(unittest.TestCase):
