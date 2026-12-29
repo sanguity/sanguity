@@ -1864,5 +1864,556 @@ class DamagedValues(unittest.TestCase):
                 self.assertEqual(cycle_tracking.repair_state(self.db), {"owed": False, "left": 3})   # it, and both uploads
 
 
+class UndoingAfterAMerge(unittest.TestCase):
+    """Undoing an import or a pull once copies were merged says what was there before it, and changes only the record of
+    the server it came from."""
+    serial, OWN, B, C, ROWS = Repairs.serial, Repairs.OWN, Repairs.B, Repairs.C, Repairs.ROWS
+    setUpClass = Repairs.__dict__["setUpClass"]
+    (setUp, imported, merge, says, take_back, pull_import, update, update_entry, lab, change_one, elsewhere, damage,
+     event_of) = (Repairs.setUp, Repairs.imported, Repairs.merge, Repairs.says, Repairs.take_back, Repairs.pull_import,
+                  Repairs.update, Repairs.update_entry, Repairs.lab, Repairs.change_one, Repairs.elsewhere,
+                  Repairs.damage, Repairs.event_of)
+    T = "2025-03-04T09:00:00"
+
+    def pull(self, kind, words, server="", both=False):
+        """A real pull's update in place, saying words (a lab's: the value) and naming server: its import's id."""
+        iid, ver = self.pull_import(), {"ver": {"server": server}} if server else {}
+        with dbm.transaction(self.db):
+            if kind == "events":
+                e = {"id": "v", "t": self.T, "k": "visit", "title": f"copy {words}", "key": "fhir:Encounter/1", **ver}
+                sync._update_in_place(self.db, self.pid, iid, [e], {}, {}, cid=self.conn, base=self.OWN)
+            elif kind == "lists":
+                delta = {"problems": [{"name": f"copy {words}", "key": "fhir:Condition/1", **ver}]}
+                sync._apply_meta(self.db, iid, sync._meta_changes(self.db, self.pid, delta, self.OWN))
+            else:
+                e = {"id": "li", "t": self.T, "k": "labitem", "title": "CBC", "hidden": True,
+                     "key": "fhir:DiagnosticReport/rep", **ver}
+                values = {"Hemoglobin": words, **({"Platelets": 100 + words} if both else {})}
+                d = {"type": "result", "order": "CBC", "keys": [self.ROWS[n][1] for n in values],
+                     "rows": [[n, str(v), self.ROWS[n][0], "", ""] for n, v in values.items()]}
+                sync._update_in_place(self.db, self.pid, iid, [e], {"li": d}, {}, cid=self.conn, base=self.OWN)
+                self.pull_results(iid, values)
+        return iid
+
+    def pull_results(self, iid, values):
+        """The results of each lab event pull iid changed, updated with what each was kept (preview.update): a row's is
+        the one of its import that said what the row did, each result one row's. One saying the same is left."""
+        taken = set()
+        for c in self.db.execute("SELECT id, event_id, previous FROM sync_changes WHERE import_id=?", (iid,)).fetchall():
+            p, was = records._dec(c["previous"]), []
+            of = self.db.execute("""SELECT r.id, r.body, s.body AS series FROM results r JOIN series s ON s.id = r.series_id
+                                    JOIN events e ON e.import_id = r.import_id WHERE e.id=? ORDER BY r.id""", (c["event_id"],)).fetchall()
+            for row in p["detail"]["rows"]:
+                r = next((r for r in of if r["id"] not in taken and records._dec(r["series"])["name"] == row[0]
+                          and records._dec(r["body"])[5] == row[1]), None)
+                if r is None or row[0] not in values:
+                    continue
+                taken.add(r["id"])
+                point, v = records._dec(r["body"]), values[row[0]]
+                if row[1] == str(v):
+                    continue   # one that says the same is left, and not among what was kept
+                was.append([r["id"], point])
+                self.db.execute("UPDATE results SET body=? WHERE id=?", (records._enc([point[0], v, None, None, "", str(v)]), r["id"]))
+            self.db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (records._enc({**p, "results": was}), c["id"]))
+
+    def fresh(self):
+        self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+        self.db.execute("DELETE FROM activity")
+
+    def built(self, kind, steps):
+        """steps done, each ("import", [(number, server, value)]) or ("pull", value[, server]): their imports' ids."""
+        self.fresh()
+        ids = []
+        for step in steps:
+            ids += self.imported(kind, step[1]) if step[0] == "import" else [self.pull(kind, *step[1:])]
+        return ids
+
+    def undo_in_turn(self, kind, ids, order):
+        said = [self.says(kind, ids)]
+        for i in order:
+            self.take_back(ids[i])
+            said.append(self.says(kind, ids))
+        return said
+
+    @staticmethod
+    def own(value, n):
+        return ("import", [(n, "", value)])
+
+    # ---------------------------------------------------------------- two servers' entries in one import
+
+    def entries_in(self, iid):
+        return [x["name"] for x in records._dec(self.db.execute("SELECT meta FROM imports WHERE id=?", (iid,)).fetchone()[0])["problems"]
+                if x["key"] == "fhir:Condition/1"]
+
+    def test_a_pull_changes_the_entry_of_its_own_server_and_its_undo_only_that(self):
+        for order, server, after in (([(1, "", 1), (2, self.B, 2)], self.B, ["copy 1", "copy 5"]),
+                                     ([(1, self.B, 1), (2, "", 2)], self.B, ["copy 5", "copy 2"]),
+                                     ([(1, self.B, 1), (2, "", 2)], "", ["copy 1", "copy 5"])):
+            with self.subTest(order=order, pulled=server):
+                self.fresh()
+                iid, = self.imported("lists", order)
+                before = self.entries_in(iid)
+                pull = self.pull("lists", 5, server)
+                self.assertEqual(self.entries_in(iid), after)
+                self.take_back(pull)
+                self.assertEqual(self.entries_in(iid), before)
+
+    def test_each_servers_changes_in_one_import_are_undone_apart(self):
+        for undone in ((0, 1), (1, 0)):
+            with self.subTest(undone=undone):
+                self.fresh()
+                iid, = self.imported("lists", [(1, self.B, 1), (2, "", 2)])
+                pulls = [self.pull("lists", 5), self.pull("lists", 7, self.B), self.pull("lists", 6)]
+                self.assertEqual(self.entries_in(iid), ["copy 7", "copy 6"])
+                self.take_back(pulls[undone[0]])
+                self.assertEqual(self.entries_in(iid), ["copy 7", "copy 6"] if undone[0] == 0 else ["copy 1", "copy 6"])
+                self.take_back(pulls[undone[1]])
+                self.assertEqual(self.entries_in(iid), ["copy 1", "copy 6"])
+                self.take_back(pulls[2])
+                self.assertEqual(self.entries_in(iid), ["copy 1", "copy 2"])
+
+    def test_a_change_an_earlier_release_kept_goes_back_into_the_first_entry_alone(self):
+        iid, = self.imported("lists", [(1, "", 1), (2, self.B, 2)])
+        pull = self.pull_import()
+        self.update_entry_named(pull, iid, "copy 5")
+        self.take_back(pull)
+        self.assertEqual(self.entries_in(iid), ["copy 1", "copy 2"])
+
+    def update_entry_named(self, pull, iid, name):
+        """A pull's change of the import's first entry of the key, as it was kept before it said whose."""
+        meta = records._dec(self.db.execute("SELECT meta FROM imports WHERE id=?", (iid,)).fetchone()[0])
+        x = next(x for x in meta["problems"] if x["key"] == "fhir:Condition/1")
+        self.db.execute("INSERT INTO sync_changes(import_id, meta_import, previous) VALUES(?, ?, ?)",
+                        (pull, iid, records._enc({"path": "problems", "key": x["key"], "entry": dict(x)})))
+        x["name"] = name
+        self.db.execute("UPDATE imports SET meta=? WHERE id=?", (records._enc(meta), iid))
+
+    def test_a_second_entrys_change_stays_its_own_when_copies_are_merged(self):
+        one, two = self.imported("lists", [(1, self.B, 1)], [(2, "", 2), (3, self.B, 3)])
+        pull = self.pull("lists", 5, self.B)
+        self.merge()
+        self.assertEqual(self.says("lists", [one, two]), [(0, 5), (1, 2)])
+        self.take_back(pull)
+        self.assertEqual(self.says("lists", [one, two]), [(0, 3), (1, 2)])
+
+    # ---------------------------------------------------------------- a pull naming b over the person's own copy
+
+    def test_a_copy_a_pull_named_another_servers_is_still_its_own_record_after_undo(self):
+        for kind in ("events", "lists", "labs"):
+            with self.subTest(kind):
+                ids = self.built(kind, [("import", [(1, self.B, 1)]), ("import", [(2, "", 2)]), ("pull", 5, self.B)])
+                self.merge()
+                self.take_back(ids[2])
+                self.assertEqual(self.says(kind, ids), [(0, 1), (1, 2)])
+
+    def test_an_own_copy_from_before_another_servers_is_merged_though_a_pull_named_it_since(self):
+        for kind in ("events", "lists", "labs"):
+            with self.subTest(kind):
+                ids = self.built(kind, [self.own(1, 1), ("import", [(2, self.B, 2)]), ("pull", 5, self.B)])
+                self.merge()
+                self.assertEqual(self.says(kind, ids), [(0, 5)])
+                self.take_back(ids[2])
+                self.assertEqual(self.says(kind, ids), [(0, 2)])
+                self.take_back(ids[1])
+                self.assertEqual(self.says(kind, ids), [(0, 1)])
+
+    # ---------------------------------------------------------------- pulls over copies not yet merged
+
+    def assert_undone(self, steps, order, values):
+        """Merged, then each of order undone in turn: the one record left says values."""
+        for kind in ("events", "lists", "labs"):
+            with self.subTest(kind, undone=order):
+                ids = self.built(kind, steps)
+                self.merge()
+                self.assertEqual(self.undo_in_turn(kind, ids, order), [[(0, v)] for v in values])
+
+    def test_undoing_a_pull_over_three_copies_then_the_last_import(self):
+        steps = [self.own(6, 1), self.own(4, 2), self.own(2, 3), ("pull", 5)]
+        self.assert_undone(steps, [3, 2, 1], [5, 2, 4, 6])
+        self.assert_undone([*steps[:3], self.own(8, 4), ("pull", 5)], [4, 3, 2, 1], [5, 8, 2, 4, 6])
+
+    def test_undoing_after_a_pull_between_two_copies(self):
+        steps = [self.own(6, 1), self.own(4, 2), ("pull", 5), self.own(2, 3)]
+        self.assert_undone(steps, [2, 3, 1], [2, 2, 4, 6])
+        self.assert_undone(steps, [3, 2, 1], [2, 5, 4, 6])
+
+    def test_undoing_the_earlier_pull_then_the_latest(self):
+        steps = [self.own(6, 1), self.own(4, 2), ("pull", 5), ("pull", 7)]
+        self.assert_undone(steps, [2, 3, 1], [7, 7, 4, 6])
+        self.assert_undone(steps, [3, 2, 1], [7, 5, 4, 6])
+
+    def test_a_pull_that_brought_an_older_copy_up_to_date_keeps_its_words(self):
+        """The newer copy already said them, so the pull wrote the older one alone."""
+        for kind in ("events", "labs"):
+            for order, values in (([1, 3], [13, 13, 7]), ([1, 3, 2], [13, 13, 7, 4]), ([2, 3, 1], [13, 13, 7, 4])):
+                with self.subTest(kind, undone=order):
+                    ids = self.built(kind, [self.own(4, 1), self.own(7, 2), ("pull", 7), self.own(13, 3)])
+                    self.merge()
+                    self.assertEqual(self.undo_in_turn(kind, ids, order), [[(0, v)] for v in values])
+            with self.subTest(kind, after_the_pull="no copy"):
+                ids = self.built(kind, [self.own(4, 1), self.own(7, 2), ("pull", 7)])
+                self.merge()
+                self.assertEqual(self.undo_in_turn(kind, ids, [1, 2]), [[(0, 7)], [(0, 7)], [(0, 4)]])
+
+    def test_random_histories_with_pulls_are_undone_as_one_records(self):
+        """The merged record says what the latest import still there said: the copy it brought, or what it pulled."""
+        rnd, wrong = random.Random(2603), []
+        self.elsewhere()
+        self.db.execute("PRAGMA synchronous=OFF")
+        for case in range(150):
+            kind = ("events", "lists", "labs")[case % 3]
+            steps = [self.own(1, 1)]
+            for value in range(2, rnd.randint(4, 7)):
+                steps.append(self.own(value, value) if value == 2 or rnd.random() < 0.55 else ("pull", value))
+            values = [s[1][0][2] if s[0] == "import" else s[1] for s in steps]
+            order = list(range(len(steps)))[::-1]
+            if rnd.random() < 0.4:
+                rnd.shuffle(order)
+            ids = self.built(kind, steps)
+            self.merge()
+            got = self.undo_in_turn(kind, ids, order)
+            there = [set(range(len(steps))) - set(order[:n]) for n in range(len(order) + 1)]
+            want = [[(0, values[max(t)])] if 0 in t else [] for t in there]
+            if got != want:
+                wrong.append((case, kind, values, steps, order, got, want))
+        self.assertEqual((len(wrong), wrong[:2]), (0, []))
+
+    # ---------------------------------------------------------------- rows that move, and what counts them
+
+    def report(self, hemoglobin, note, flag=""):
+        """One pull's import of a report: its hemoglobin (a result), and a text row with none. -> its labitem's id"""
+        rows_ = [["Hemoglobin", str(hemoglobin), "g/dL", "", flag]] + ([["Note", note, "", "", ""]] if note else [])
+        data = {"events": [{"id": "li", "t": self.T, "k": "labitem", "title": "CBC", "hidden": True,
+                            "key": "fhir:DiagnosticReport/rep", **({"abn": 1} if flag else {})}],
+                "details": {"li": {"type": "result", "order": "CBC", "rows": rows_,
+                                   "keys": [self.ROWS["Hemoglobin"][1], "fhir:Observation/note"][:len(rows_)]}},
+                "labs": [{"name": "Hemoglobin", "unit": "g/dL", "key": "fhir:lab:Hemoglobin",
+                          "pts": [[self.T, hemoglobin, None, None, flag, str(hemoglobin)]]}], "costs": []}
+        with dbm.transaction(self.db):
+            iid = records.store(self.db, self.pid, data, "sync", fmt="fhir")
+            self.db.execute("UPDATE imports SET connection_id=? WHERE id=?", (self.conn, iid))
+        return self.db.execute("SELECT id FROM events WHERE import_id=?", (iid,)).fetchone()[0]
+
+    def reports(self):
+        """[(a lab event's rows' first two cells, its count of flagged rows)]"""
+        return [([row[:2] for row in records._dec(r["detail"])["rows"]], records._dec(r["body"]).get("abn"))
+                for r in self.db.execute("SELECT body, detail FROM events WHERE profile_id=? ORDER BY id", (self.pid,))
+                if r["body"] != DAMAGED and records._dec(r["body"])["k"] == "labitem"]
+
+    def test_a_row_merged_away_stays_away_after_an_undo(self):
+        self.report(13, "seen")
+        second = self.report(14, "as sent")
+        pull = self.pull_import()
+        r = self.db.execute("SELECT body, detail FROM events WHERE id=?", (second,)).fetchone()
+        d = records._dec(r["detail"])
+        with dbm.transaction(self.db):
+            self.db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
+                            (pull, second, records._enc({"body": records._dec(r["body"]), "detail": d})))
+            d = {**d, "rows": [d["rows"][0], ["Note", "corrected", "", "", ""]]}
+            self.db.execute("UPDATE events SET detail=? WHERE id=?", (records._enc(d), second))
+        self.merge()
+        self.assertEqual(self.reports(), [([["Hemoglobin", "14"], ["Note", "seen"]], None), ([["Note", "corrected"]], None)])
+        self.take_back(pull)
+        self.assertEqual(self.reports()[1], ([["Note", "as sent"]], None))
+        self.assertEqual(len(self.results()), 1)
+
+    results = Repairs.results
+
+    def test_the_merge_counts_the_flagged_rows_each_report_ends_with(self):
+        for first, later in (("", "H"), ("H", "")):
+            with self.subTest(first=first, later=later):
+                self.fresh()
+                self.report(13, "seen", first)
+                self.report(14, "as sent", later)
+                self.merge()
+                self.assertEqual(self.reports(), [([["Hemoglobin", "14"], ["Note", "seen"]], 1 if later else None),
+                                                  ([["Note", "as sent"]], None)])
+
+    # ---------------------------------------------------------------- two changes of one import
+
+    def test_two_changes_one_import_made_of_a_record_are_both_undone(self):
+        """As an earlier release's merge kept two copies of one import."""
+        with self.subTest("events"):
+            iid, = self.imported("events", [(1, "", 1)])
+            pull, eid = self.pull_import(), self.event_of(iid)
+            self.update(pull, eid, "copy 2")
+            self.update(pull, eid, "copy 3")
+            self.take_back(pull)
+            self.assertEqual(self.says("events", [iid]), [(0, 1)])
+        with self.subTest("lists"):
+            self.fresh()
+            iid, = self.imported("lists", [(1, "", 1)])
+            pull = self.pull_import()
+            self.update_entry_named(pull, iid, "copy 2")
+            self.update_entry_named(pull, iid, "copy 3")
+            self.take_back(pull)
+            self.assertEqual(self.says("lists", [iid]), [(0, 1)])
+        with self.subTest("labs"):
+            self.fresh()
+            eid = self.lab({"Hemoglobin": 11})
+            pull = self.pull_import()
+            self.change_one(pull, eid, {"Hemoglobin": 12})
+            self.change_one(pull, eid, {"Hemoglobin": 13})
+            self.take_back(pull)
+            self.assertEqual(self.results(), [11])
+            self.assertEqual(self.reports(), [([["Hemoglobin", "11"]], None)])
+
+    # ---------------------------------------------------------------- an own copy since named another server's
+
+    def test_an_own_copy_named_since_is_not_joined_with_one_never_named(self):
+        for kind in ("events", "lists", "labs"):
+            with self.subTest(kind):
+                ids = self.built(kind, [self.own(1, 1), ("pull", 5, self.B), self.own(2, 2)])
+                self.merge()
+                self.assertEqual(self.says(kind, ids), [(0, 5), (2, 2)])
+                self.assertEqual(records.repair_state(self.db), {"owed": False, "left": 0})
+
+    def test_two_own_copies_both_named_since_are_one(self):
+        for kind in ("events", "labs"):   # (a pull changes a list's latest entry alone)
+            with self.subTest(kind):
+                ids = self.built(kind, [self.own(1, 1), self.own(2, 2), ("pull", 5, self.B)])
+                self.merge()
+                self.assertEqual(self.says(kind, ids), [(0, 5)])
+
+    def test_an_own_copy_from_before_one_named_since_is_one_with_it(self):
+        """Written last before the other was brought in, and nothing else of the key: the one record since named."""
+        for kind in ("events", "lists", "labs"):
+            with self.subTest(kind):
+                ids = self.built(kind, [self.own(1, 1), self.own(2, 2), ("pull", 3, self.B)])
+                self.merge()
+                self.assertEqual(self.undo_in_turn(kind, ids, [2, 1]), [[(0, 3)], [(0, 2)], [(0, 1)]])
+
+    def test_an_entrys_change_from_before_it_was_named_since_is_still_its_own(self):
+        """An import holding another server's entry too: the own one's changes are told apart by what it was then."""
+        a, named, b, own, renamed = self.built("lists", [self.own(1, 1), ("pull", 9, self.B), ("import", [(2, self.C, 2), (3, "", 3)]),
+                                                         ("pull", 4), ("pull", 5, self.B)])
+        ids = [a, named, b, own, renamed]
+        self.merge()
+        self.assertEqual(self.undo_in_turn("lists", ids, [4, 3, 2, 1]),
+                         [[(0, 5), (2, 2)], [(0, 4), (2, 2)], [(0, 3), (2, 2)], [(0, 9)], [(0, 1)]])
+
+    def test_a_record_that_says_another_servers_words_is_not_its_own_at_a_later_start(self):
+        for kind in ("events", "lists"):
+            with self.subTest(kind):
+                ids = self.built(kind, [self.own(1, 1), ("import", [(2, self.B, 2)])])
+                self.merge()
+                ids += self.imported(kind, [(3, "", 3)])
+                self.merge()
+                self.assertEqual(self.says(kind, ids), [(0, 2), (2, 3)])
+
+    def test_each_of_an_imports_changes_is_the_entry_of_its_servers_as_it_was_then(self):
+        """A pull naming b writes over the own entry, which says b from then on: its earlier change is still its."""
+        iid, = self.imported("lists", [(1, self.C, 1), (2, "", 2)])
+        first, then = self.pull("lists", 3), self.pull("lists", 5, self.B)
+        self.merge()
+        self.assertEqual(self.entries_in(iid), ["copy 1", "copy 5"])
+        self.take_back(then)
+        self.assertEqual(self.entries_in(iid), ["copy 1", "copy 3"])
+        self.take_back(first)
+        self.assertEqual(self.entries_in(iid), ["copy 1", "copy 2"])
+
+    # ---------------------------------------------------------------- no word is lost
+
+    def held(self, kind):
+        """(current, kept): the copies' words the records say, and those their changes keep (a lab's, its rows' values
+        and its results', each as ("row"|"point", value))."""
+        current, kept = set(), set()
+        num = lambda words: int(words.split()[-1])   # noqa: E731
+        changes = lambda where, i: [records._dec(r[0]) for r in   # noqa: E731
+                                    self.db.execute(f"SELECT previous FROM sync_changes WHERE {where}=?", (i,))]
+        for imp in self.db.execute("SELECT id, meta FROM imports WHERE profile_id=?", (self.pid,)).fetchall():
+            if kind == "lists":
+                current |= {num(x["name"]) for x in records._dec(imp["meta"]).get("problems") or [] if x["key"] == "fhir:Condition/1"}
+                for p in changes("meta_import", imp["id"]):
+                    kept |= {num(x["name"]) for x in [p["entry"], *(p.get("copies") or [])] if x["key"] == "fhir:Condition/1"}
+                continue
+            for e in self.db.execute("SELECT id, body, detail FROM events WHERE import_id=?", (imp["id"],)).fetchall():
+                body = records._dec(e["body"])
+                if kind == "events" and body["key"] == "fhir:Encounter/1":
+                    current.add(num(body["title"]))
+                    for p in changes("event_id", e["id"]):
+                        kept |= {num(x["body"]["title"]) for x in [p, *(p.get("copies") or [])]}
+                elif kind == "labs" and body["k"] == "labitem":
+                    current |= {("row", int(row[1])) for row in records._dec(e["detail"])["rows"]}
+                    for p in changes("event_id", e["id"]):
+                        kept |= {("row", int(row[1])) for row in p["detail"]["rows"]}
+                        kept |= {("point", point[1]) for _, point in p.get("results") or []}
+                        for row, point in p.get("copies") or []:
+                            kept |= {("row", int(row[1])), *([("point", point[1])] if point else [])}
+            if kind == "labs":
+                current |= {("point", records._dec(r[0])[1]) for r in
+                            self.db.execute("SELECT body FROM results WHERE import_id=?", (imp["id"],))}
+        return current, kept
+
+    def test_no_word_ever_brought_in_is_lost(self):
+        """Random histories of imports, pulls of two servers and starts, nothing undone: every word a record ever said is
+        in a record or in its changes."""
+        rnd, wrong = random.Random(2610), []
+        self.elsewhere()
+        self.db.execute("PRAGMA synchronous=OFF")
+        for case in range(240):
+            kind, both = ("events", "lists", "labs")[case % 3], case % 2 == 0
+            self.fresh()
+            brought, done, value = set(), [], 0
+            for _ in range(rnd.randint(4, 9)):
+                what = rnd.choice(("import", "import", "pull", "pull", "start"))
+                if what == "import" or not done:
+                    held = []
+                    for _ in range(rnd.choice((1, 1, 2))):
+                        value += 1
+                        held.append((value, rnd.choice(("", "", self.B)), value))
+                    done.append(("import", held))
+                    self.imported(kind, held, both=both)
+                elif what == "pull":
+                    value += 1
+                    done.append(("pull", value, rnd.choice(("", self.B))))
+                    self.pull(kind, *done[-1][1:], both=both)
+                else:
+                    done.append(("start",))
+                    self.merge()
+                current, kept = self.held(kind)
+                brought |= current
+                if brought - current - kept:
+                    wrong.append((case, kind, both, done, sorted(brought - current - kept)))
+                    break
+        self.assertEqual((len(wrong), sorted(wrong, key=lambda w: len(w[3]))[:2]), (0, []))
+
+    def test_an_older_copys_words_between_two_pulls_keep_the_copies_apart(self):
+        """One record's changes have no place for them, so merged they would be nowhere."""
+        for kind in ("events", "lists", "labs"):
+            with self.subTest(kind):
+                self.fresh()
+                one, two = self.imported(kind, [(1, "", 4)], [(2, "", 7)])
+                for value in (5, 7):
+                    pull = self.pull_import()
+                    if kind == "events":
+                        self.update(pull, self.event_of(one), f"copy {value}")
+                    elif kind == "lists":
+                        self.update_entry_named(pull, one, f"copy {value}")
+                    else:
+                        self.change_one(pull, self.event_of(one), {"Hemoglobin": value})
+                dbm.meta_set(self.db, records.COPIES, "1")
+                log = io.StringIO()
+                with contextlib.redirect_stdout(log):
+                    records.merge_copies(self.db)
+                self.assertIn("apart, as making them one would have lost or written over what one of them says", log.getvalue())
+                self.assertNotIn("read or key", log.getvalue())
+                self.assertEqual(self.says(kind, [one, two]), [(0, 7), (1, 7)])
+                current, kept = self.held(kind)
+                self.assertIn(("row", 5) if kind == "labs" else 5, kept)
+                self.assertEqual(records.repair_state(self.db), {"owed": False, "left": 1})
+
+    # ---------------------------------------------------------------- a lab event merged at two starts
+
+    def platelet_keys(self, ids, given):
+        """These imports' platelet rows with their record's key, or without it (as before backfill_keys gave one)."""
+        def set_(d):
+            for j, row in enumerate(d.get("rows") or []):
+                if row[0] == "Platelets":
+                    d["keys"][j] = self.ROWS["Platelets"][1] if given else None
+        for iid in ids:
+            for e in self.db.execute("SELECT id, body, detail FROM events WHERE import_id=?", (iid,)).fetchall():
+                if records._dec(e["body"])["k"] != "labitem":
+                    continue
+                d = records._dec(e["detail"])
+                set_(d)
+                self.db.execute("UPDATE events SET detail=? WHERE id=?", (records._enc(d), e["id"]))
+                for c in self.db.execute("SELECT id, previous FROM sync_changes WHERE event_id=?", (e["id"],)).fetchall():
+                    p = records._dec(c["previous"])
+                    set_(p["detail"])
+                    self.db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (records._enc(p), c["id"]))
+
+    def test_a_lab_event_merged_at_two_starts_keeps_what_the_first_one_kept(self):
+        """Its hemoglobin at one start, its platelets (given their keys since) at the next: each undo as merged at once."""
+        one, two, three = ("import", [(1, "", 4)]), ("import", [(2, "", 7)]), ("import", [(4, "", 13)])
+        for steps, order in (*(([one, two, ("pull", 7), three], list(o)) for o in itertools.permutations((1, 2, 3))),
+                             ([one, ("import", [(2, "", 7), (3, "", 8)])], [1])):
+            with self.subTest(steps=steps, undone=order):
+                seen = {}
+                for starts in (1, 2):
+                    self.fresh()
+                    ids = []
+                    for step in steps:
+                        ids += self.imported("labs", step[1], both=True) if step[0] == "import" else \
+                            [self.pull("labs", step[1], both=True)]
+                    if starts == 2:
+                        self.platelet_keys(ids[1:], False)
+                        self.merge()
+                        self.platelet_keys(ids, True)
+                    self.merge()
+                    words = set().union(*self.held("labs"))
+                    seen[starts] = words, self.undo_in_turn("labs", ids, order)
+                self.assertEqual(seen[2], seen[1])
+
+    def test_a_result_merged_away_leaves_no_change_naming_it(self):
+        self.report(13, "seen")
+        second = self.report(14, "as sent")
+        pull = self.pull_import()
+        self.change_one(pull, second, {"Hemoglobin": 15})
+        self.merge()
+        there = {r[0] for r in self.db.execute("SELECT id FROM results")}
+        named = [rid for r in self.db.execute("SELECT previous FROM sync_changes")
+                 for rid, _ in records._dec(r[0]).get("results") or []]
+        self.assertEqual((len(there), set(named) - there), (1, set()))
+        self.assertTrue(named)
+
+
+class LabRowsKeys(unittest.TestCase):
+    """A lab event nobody can read doesn't stop the start-up repair that gives a connection's lab rows their own records
+    (sync.backfill_keys, upgrades from before schema version 40)."""
+    serial = Repairs.serial
+    setUpClass = Repairs.__dict__["setUpClass"]
+    setUp, damage, mend, row = Repairs.setUp, Repairs.damage, Repairs.mend, Repairs.row
+    ROW = ["Hemoglobin", "13", "g/dL", "", ""]
+
+    def labitem(self):
+        """A lab event a pull saved before rows had keys. -> its id"""
+        data = {"events": [{"id": 1, "t": "2025-03-04T08:00:00", "k": "labitem", "title": "CBC", "hidden": True,
+                            "key": "fhir:DiagnosticReport/rep"}],
+                "details": {"1": {"type": "result", "order": "CBC", "rows": [list(self.ROW)]}}}
+        with dbm.transaction(self.db):
+            iid = records.store(self.db, self.pid, data, "sync", fmt="fhir")
+            self.db.execute("UPDATE imports SET connection_id=? WHERE id=?", (self.conn, iid))
+        return self.db.execute("SELECT id FROM events WHERE import_id=?", (iid,)).fetchone()[0]
+
+    def give(self):
+        """The repair, with a store whose whole set says whose the row is. -> how many it gave keys, and its log"""
+        full = {"events": [{"id": 7, "k": "labitem", "key": "fhir:DiagnosticReport/rep"}],
+                "details": {"7": {"rows": [self.ROW], "keys": ["fhir:Observation/hgb"]}}}
+        out = io.StringIO()
+        # weakened: the two stand in for what a source once sent; backfill_keys, which is tested, is the server's own
+        with mock.patch.object(sync, "_load_store", lambda *_: {"resources": [1, 2]}), \
+                mock.patch.object(sync, "_whole", lambda *_: full), contextlib.redirect_stdout(out):   # weakened: as above
+            return sync.backfill_keys(self.db), out.getvalue()
+
+    def keys(self, eid):
+        return records._dec(self.db.execute("SELECT detail FROM events WHERE id=?", (eid,)).fetchone()[0]).get("keys")
+
+    def test_an_unreadable_event_is_left_and_the_rest_get_their_keys(self):
+        from server import repairs
+        for column in ("body", "detail"):
+            with self.subTest(column):
+                self.db.execute("DELETE FROM imports WHERE profile_id=?", (self.pid,))
+                repairs.forget()
+                bad, good = self.labitem(), self.labitem()
+                was = self.db.execute(f"SELECT {column} FROM events WHERE id=?", (bad,)).fetchone()[0]
+                self.db.execute(f"UPDATE events SET {column}=? WHERE id=?", (DAMAGED, bad))
+                before = self.row(bad)
+                dbm.meta_set(self.db, sync.KEYS_TO_GIVE, "1")
+                self.addCleanup(dbm.meta_set, self.db, sync.KEYS_TO_GIVE, None)
+                self.assertEqual(sync.repair_state(self.db), {"owed": True, "left": 0})
+                given, log = self.give()
+                self.assertEqual((given, self.keys(good)), (1, ["fhir:Observation/hgb"]))
+                self.assertEqual(self.row(bad), before, "as it was")
+                self.assertEqual(sync.repair_state(self.db), {"owed": False, "left": 1})
+                self.assertTrue(dbm.meta_get(self.db, sync.KEYS_TO_GIVE), "tried again at the next start")
+                self.assertNotIn("Hemoglobin", log)
+                self.db.execute(f"UPDATE events SET {column}=? WHERE id=?", (was, bad))
+                self.assertEqual(self.give()[0], 1)
+                self.assertEqual(self.keys(bad), ["fhir:Observation/hgb"])
+                self.assertEqual(sync.repair_state(self.db), {"owed": False, "left": 0})
+                self.assertIsNone(dbm.meta_get(self.db, sync.KEYS_TO_GIVE))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -874,6 +874,38 @@ class Connections(unittest.TestCase):
         finally:
             db.close()
 
+    def test_an_entry_pulls_named_another_servers_and_one_never_named_stay_two(self):   # #1068
+        """Two copies #1022's bug made of a problem, pulled while the server names itself b, then nothing, then b again:
+        the pulls that named none wrote the earlier copy alone, so it is its own record beside the later one. Merged,
+        the earlier one's words would be lost."""
+        cid = self.connect(self.source())
+        self.first_pull(cid)
+        entries = lambda db: [x for r in db.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (self.pid,))   # noqa: E731
+                              for x in records._dec(r["meta"]).get("problems") or [] if x["key"] == "fhir:Condition/cond-1"]
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                iid = records.store(db, self.pid, {"events": [], "problems": [{**entries(db)[0], "name": "Copy 2"}]}, "sync", fmt="fhir")
+                db.execute("UPDATE imports SET connection_id=? WHERE id=?", (cid, iid))
+        finally:
+            db.close()
+        for n, server in ((3, "https://b.example/fhir"), (4, None), (5, "https://b.example/fhir")):
+            for r in self.fake._res.values():
+                meta = r.setdefault("meta", {})
+                meta.pop("source", None)
+                if server:
+                    meta["source"] = server
+            self.fake.update("Condition", "cond-1", {"code": {"text": f"Copy {n}"}})
+            self.assertTrue(self.pull(cid)["ok"])
+        db = dbm.connect()
+        try:
+            self.assertEqual([x["name"] for x in entries(db)], ["Copy 4", "Copy 5"])
+            dbm.meta_set(db, records.COPIES, "1")
+            records.merge_copies(db)
+            self.assertEqual([x["name"] for x in entries(db)], ["Copy 4", "Copy 5"])
+        finally:
+            db.close()
+
     def stamped_before_1022(self):
         """The profile's records as saved before #1022 from a server stamping meta.source per write: each key
         "fhir:#req-<id>-1|<type>/<id>", no "ver"."""
