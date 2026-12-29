@@ -960,7 +960,8 @@ def migrate(db):
         left += [f"profile {pid}"] if not all(room) else []
     if mark and all_:
         dbm.meta_set(db, TYPED_MARKED, "1")
-    repairs.tried(db, REPAIR, left, owed)   # a file nobody can read is left, never owed: it doesn't keep an install from 0.5.0
+    if left or owed or repairs.was_tried(db, REPAIR):   # a file nobody can read is left, never owed: it doesn't keep an install from 0.5.0
+        repairs.tried(db, REPAIR, left, owed)
     return n
 
 
