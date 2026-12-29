@@ -405,8 +405,10 @@ class TestShards(unittest.TestCase):
     """The tests job in shards run at once (check.yml's matrix.shard): every shard a step names is in the matrix and runs
     at least one test file, and every test step names one, so a step can't be left in a shard that never runs."""
 
-    # a shard, or a shard on a full run only (the performance budgets), and nothing else
-    SHARD_IF = re.compile(r"matrix\.shard == (\d+)(?: && needs\.changes\.outputs\.full == 'true')?")
+    # a shard, or a shard on a full run only (the performance budgets), and nothing else. While the phone app's engine is
+    # landing in parts, also a shard only while one of its test files is there (ReferenceBranch below): once all have
+    # landed and their steps have no such condition, this goes back to the first two forms
+    SHARD_IF = re.compile(r"matrix\.shard == (\d+)(?: && needs\.changes\.outputs\.full == 'true'| && hashFiles\('tests/test_(?:phone[\w*]*|series|handed)\.py'\) != '')?")
 
     def test_every_step_in_a_shard_that_runs(self):
         job = workflow()["jobs"]["tests"]
@@ -430,6 +432,12 @@ class TestShards(unittest.TestCase):
                 self.assertTrue(m, "a test step marked with its shard (else it runs in every one): " + str(st.get("name", st["run"]))[:80])
                 tests_in[int(m.group(1))] += 1
         self.assertTrue(all(tests_in.values()), tests_in)
+
+    def test_only_the_phone_apps_tests_wait_for_their_file(self):
+        for path in ("tests/test_phone_meds.py", "tests/test_phone*.py", "tests/test_series.py", "tests/test_handed.py"):
+            self.assertTrue(self.SHARD_IF.fullmatch(f"matrix.shard == 5 && hashFiles('{path}') != ''"), path)
+        for path in ("tests/test_api.py", "tests/test_*.py", "tests/test_importer*.py", "tests/test_series_more.py"):
+            self.assertIsNone(self.SHARD_IF.fullmatch(f"matrix.shard == 3 && hashFiles('{path}') != ''"), path)
 
 
 class ScanLabsRealTesseract(unittest.TestCase):
@@ -681,6 +689,80 @@ def unlisted(test_files, wf):
                   for name in test_files
                   if not name.startswith("test_importer_") and not all(any(fnmatch.fnmatchcase(name, p) for p in places)
                                                                      for places in (compiled, ran)))
+
+
+# the test files the phone app's engine brings (its branch's check.yml), which the steps are here for before they are
+PHONE_TESTS = ["test_series.py", "test_handed.py"] + [f"test_phone_{n}.py" for n in """mode key backup restore meds reminders zones zones_walk schedule taking timeline reader review type file labs
+documents overview add undo undo_walk words keep left activity move more steady big losses full""".split()]
+
+
+def wrongly_conditioned(wf):
+    """The tests job's steps conditioned on a file (hashFiles) that could skip one that is there: the condition must be
+    on the very file, or glob, that the step runs or compiles, and on nothing else but its shard."""
+    wrong = []
+    for st in wf["jobs"]["tests"]["steps"]:
+        cond = str(st.get("if", ""))
+        if "hashFiles" not in cond:
+            continue
+        m = re.fullmatch(r"matrix\.shard == \d+ && hashFiles\('(tests/[\w*]+\.py)'\) != ''", cond)
+        if not m or st.get("run") not in (f"python {m[1]}", f"python -m py_compile {m[1]}") or "working-directory" in st:
+            wrong.append(f"{cond}: {st.get('run')}")
+    return wrong
+
+
+class ReferenceBranch(unittest.TestCase):
+    """The branch `reference` (the last Python release) is checked as dev is, and check.yml already has the phone app's
+    tests, each run once its file is there."""
+
+    def test_a_push_runs_the_checks(self):
+        self.assertEqual(workflow()["on"]["push"]["branches"], ["main", "dev", "reference"])
+
+    def test_the_tests_run_in_seven_shards(self):
+        job = workflow()["jobs"]["tests"]
+        self.assertEqual(job["strategy"]["matrix"]["shard"], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(job["timeout-minutes"], 35)
+
+    def test_the_phone_tests_are_compiled_and_run(self):
+        self.assertEqual(len(PHONE_TESTS), 33)
+        self.assertEqual(unlisted(PHONE_TESTS, workflow()), [])
+
+    def test_each_is_in_shard_5_to_7_and_runs_when_its_file_is_there(self):
+        steps = workflow()["jobs"]["tests"]["steps"]
+        ran, compiled = [], []
+        for st in steps:
+            run = str(st.get("run", ""))
+            found = re.findall(r"tests/(test_(?:phone[\w*]*|series|handed)\.py)", run)
+            if not found or run.startswith("python -m py_compile build.py"):
+                continue
+            self.assertEqual(len(found), 1, run)
+            self.assertRegex(str(st.get("if", "")), r"^matrix\.shard == [567](?: && hashFiles\(|$)", run)   # (no condition once all have landed)
+            (compiled if run.startswith("python -m py_compile ") else ran).append(found[0])
+        self.assertEqual(sorted(ran), sorted(set(ran)), "a file run twice")
+        self.assertLessEqual(set(PHONE_TESTS), set(ran))   # a later part may add its own
+        self.assertLessEqual({"test_phone*.py", "test_series.py", "test_handed.py"}, set(compiled))
+        self.assertEqual(wrongly_conditioned(workflow()), [])
+
+    def test_the_checkout_comes_first(self):
+        """hashFiles reads the checkout: before it, every file is missing and every conditioned step is skipped."""
+        first = workflow()["jobs"]["tests"]["steps"][0]
+        self.assertTrue(first.get("uses", "").startswith("actions/checkout@"), first)
+        self.assertNotIn("if", first)
+        self.assertNotIn("path", first.get("with", {}))
+
+    def test_code_scanning_runs_on_it(self):
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "codeql.yml"), encoding="utf-8") as f:
+            wf = yaml.safe_load(f)
+        on = wf.get("on", wf.get(True))   # (YAML 1.1 reads a bare `on` as True)
+        for event in ("push", "pull_request"):
+            self.assertEqual(on[event]["branches"], ["main", "dev", "reference"], event)
+
+    def test_a_condition_on_another_file_fails_it(self):
+        for bad in ("matrix.shard == 5 && hashFiles('tests/test_phone_med.py') != ''",   # mistyped: it would never run
+                    "matrix.shard == 5 && hashFiles('test_phone_meds.py') != ''",
+                    "matrix.shard == 5 && hashFiles('tests/test_phone_meds.py') == ''"):
+            wf = workflow()
+            next(st for st in wf["jobs"]["tests"]["steps"] if st.get("run") == "python tests/test_phone_meds.py")["if"] = bad
+            self.assertEqual(wrongly_conditioned(wf), [f"{bad}: python tests/test_phone_meds.py"])
 
 
 class TestFilesInCI(unittest.TestCase):
