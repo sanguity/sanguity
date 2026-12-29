@@ -4,6 +4,8 @@ server/ knows of it. hold() is for the recorder's own process, child() for the p
 listed here with why it can't change a recording."""
 import base64, importlib.util, os, random, secrets, uuid
 
+import canon
+
 CHILD = "recorder_still_child"
 # drawn from the system, so never the same twice, and no layer has a use for one: they raise instead
 UNHELD = ((secrets, "choice"), (secrets, "randbelow"), (secrets, "randbits"), (secrets, "SystemRandom"),
@@ -30,11 +32,13 @@ def hold(instant, seed):
     A row's version (stale.rev) hashes its sealed body, nonce and all, so it is a random value too: each one is among
     the values given out. So is what is hashed from a medicine's random key of one's own ("own:…"): the tag in a
     running-low notification's key (notify._refill_tag) and the UID of its supply's event in a calendar feed
-    (calendar._uid). The server has to be on the path."""
+    (calendar._uid). So is a FHIR export's id, a uuid5, made from a key that is or holds a random value
+    (fhir_export.Bundle.rid). The server has to be on the path."""
     from server import clock, db
     # before UNHELD: it imports the web framework, which draws a uuid4 as it loads (not in an older server)
-    stale, calendar, notify = (importlib.import_module(name) if importlib.util.find_spec(name) else None
-                               for name in ("server.stale", "server.calendar", "server.notify"))
+    stale, calendar, notify, fhir = (importlib.import_module(name) if importlib.util.find_spec(name) else None
+                                     for name in ("server.stale", "server.calendar", "server.notify",
+                                                  "server.fhir_export"))
     rng, now = random.Random(seed), [instant]
     draw, given = rng.randbytes, Given(rng, lambda t: now.__setitem__(0, t))
 
@@ -67,7 +71,20 @@ def hold(instant, seed):
                lambda uid: uid.partition("@")[0])
     if notify and hasattr(notify, "_refill_tag"):
         _noted(given, notify, "_refill_tag", lambda db, key: str(key).startswith("own:"))
+    if fhir and hasattr(getattr(fhir, "Bundle", None), "rid"):
+        _noted(given, fhir.Bundle, "rid", _holding(given))
     return given
+
+
+def _holding(given):
+    """drawn for Bundle.rid: whether what names the record holds one of the values given out."""
+    seen = [0, canon.Randoms(())]   # (rebuilt only when there are more: an export makes many thousands of ids)
+
+    def drawn(bundle, rtype, *key):
+        if seen[0] != len(given.values):
+            seen[:] = len(given.values), canon.Randoms(given.values)
+        return len(seen[1].split("|".join(map(str, key)))) > 1
+    return drawn
 
 
 def _noted(given, module, name, drawn, part=lambda value: value):
