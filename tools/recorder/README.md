@@ -13,8 +13,12 @@ to a rule is a new format number. The format described here is **1**.
 ```
 
 - `made.json`: see below.
-- `<case>/case.json`: the time zone, the instant the clock was fixed at, the files, the choices made, and `random`, the
-  random values given out: a list of strings in the order given, `[]` when none. It is written after the case's layers.
+- `<case>/case.json`: `{"zone", "instant", "files", "choices", "random", "failed", "logged"}`. The time zone; the instant the clock
+  was fixed at, as `2026-11-15T12:00:00Z`; the names of the files uploaded, in order; the choices made, one object for
+  each; `random`, the random values given out, a list of strings in the order given (bytes as hex), `[]` when none; and
+  `failed`, only where something did: `{"load", a layer's name or "logged": <refusal>}`; and `logged`, only where the
+  server logged a warning or an error (see Running it). It is written after the case's layers, so a case without it
+  didn't finish.
 - `<case>/<layer>.json`: one layer's output, `null` where a layer has nothing to record in a case.
 
 A recording holds nothing else.
@@ -27,16 +31,22 @@ Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file
 ### made.json
 
 ```
-{"format": 1, …, "cases": {"<case id>": ["<layer>", …]}, "private": true, "done": true}
+{"format": 1, "code": {"commit": "…"}, "python": "…", "sqlite": "…", "unicode": "…", "pypdf": "…",
+ "cases": {"<case id>": ["<layer>", …]}, "private": true, "done": true}
 ```
 
-- `format`: the number of the format. The code's commit or digest and the versions of Python, SQLite, Unicode and pypdf
-  are beside it, and are never compared.
+- `format`: the number of the format.
+- `code`: `{"commit": …}` for a checkout whose `server/`, and the top folder's JSON files the server reads
+  (`made.ROOT_JSON`), are as committed, else `{"digest": "sha256:…"}` of those files. It and the versions are never
+  compared.
 - `cases`: what the recording is meant to hold, each case with the layers it has a file for, `case.json` aside. There is
   at least one case, and at least one layer in each. It is written before the first case runs, so that a case or layer
   that died or was lost is noticed, even when both recordings lack it.
 - `private`: there, and true, only for a recording made from someone's own files. A comparison then prints only counts.
-- `done`: true, added once everything was written. A recording that ended early lacks it, and can't be compared.
+- `done`: true, added once everything was written. A recording that ended early, or in which a
+  case's process died, lacks it, and can't be compared.
+
+`made.py` writes the file (`made.write(out, code, cases, done=…, private=…)`); any writer of a recording uses it.
 
 ### Comparing
 
@@ -47,6 +57,83 @@ one under 8 characters or all digits isn't renamed. Sets are matched after every
 nothing but sets links some random values to each other, this can report a difference that isn't there, never the
 other way round. In a list too long to line up exactly (the items left after the equal start and end, those of one
 side times those of the other, over 4 billion) a difference can show as a false `order`.
+
+## Running it
+
+```
+python3 -I -B tools/recorder/record.py --code ROOT --fixtures tests/fixtures --out DIR
+    [--case GLOB] [--layer NAME] [--jobs N] [--whole] [--time-limit SECONDS] [--any-versions]
+```
+
+`ROOT` is a checkout or a frozen image's app folder. The server imported is its; of the rest, the top folder's JSON
+files the server reads (`made.ROOT_JSON`) and `requirements.txt` are used, and nothing else. An installed package that
+differs from a pin there stops the recording before it starts, unless `--any-versions` says otherwise. `--out` is a new
+or empty folder. Exit 0: everything recorded; 1: something failed, and its words are in the recording; 2: nothing
+recorded. The clock, `db.now()` and `secrets.token_*` are held still
+(`still.py`, which also lists every other use of the clock or randomness in `server/`, each with why it can't matter).
+`tempfile`'s names are counted; `secrets.choice`, `randbelow`, `randbits`, `SystemRandom` and `uuid4` raise. No socket
+is reached and no name looked up, text recognition is off, `pdf_labs` has a day where it has 10 and 30 seconds, and a
+case's process that passes `--time-limit` (1,800 seconds) is stopped and counts as died. It refuses to start a case
+whose time zone the system doesn't know, or with a folder of the server's outside the case's work folder.
+
+What the server logs at WARNING or above, in the case's process or one a file is read in, is in `case.json` as
+`"logged": [{"logger", "level", "message", "exception"}]` (the message before its arguments are put in; the exception's
+type or `null`), only where something was. An ERROR fails the case (`case.json`'s `failed` then holds `"logged"`),
+but for the one `jobs.py` logs for a file it rightly refuses (`record.JOB_FAILED` with one of `record.REFUSALS`).
+Its traceback, without its message, goes to stderr.
+
+A layer's text past 1 MiB (1,048,576 characters) is written instead, unless `--whole`, as
+`{"summarised": {"<section>": {"count": n, "sha256": "…"}}, "sha256": "…"}` (the last of the whole text): a section for each key of the layer's value (or each the
+layer names), `count` its items (`null` if it is no array or object), `sha256` of its own canonical text, `<data>` and
+final newline included.
+
+## Adding a case or a layer
+
+Every `.py` file in `cases/` and `layers/` is found by its folder (not one starting `_`); `record.py` stays as it is.
+`record.py`, `canon` and the files of `tools/` (`make_samples`) can be imported by name.
+
+A file in `cases/` has `cases(fixtures) -> list[Case(id, zone, instant, load)]` (`from record import Case`). `fixtures`
+is `--fixtures`, that is `tests/fixtures`. `id` is a name from the list under Layout, and unique; `zone` the case's `TZ`;
+`instant` seconds since the epoch; `load(run)` leaves the profile ready. `cases()` runs before there is a server to
+import: a case file imports `server` only inside functions. `load` raising is the case failing: its layers still run.
+The demo's `load` must pass `--end` to `demo/generate.py`: that runs in a process of its own, which nothing holds, so
+without it the data ends on the real day.
+
+A file in `layers/` has `NAME`, the file's own name, and `record(run) -> value`, a value `canon.dumps` can write (turn
+dates and database rows into plain values first), or `None` for nothing. It may have `sections(value) -> {name: value}`,
+what a large one is summarised by. Raising is the layer failing; `record.Failed(words, value)` writes `value` all the
+same.
+
+A layer that writes anything (the database, a file in the data folder, the job) **must set `WRITES = True`**. Layers run
+after `load`: first those that only read, in the order of their names, then those that write, in the order of theirs.
+Each one that writes gets the data folder as `load` left it, at the same path, and a forked process of its own, so no
+layer sees another's writes. Each layer's random values are seeded from its name. So `--layer NAME` alone writes the
+same file as a full run does; `case.json`'s `random` holds those of the layers that ran.
+
+`run`, one for each case, in a process and data folder of its own:
+
+| | |
+|---|---|
+| `db` | the open database connection |
+| `pid` | the profile's id (its name `Fictional`, its `uid` fixed) |
+| `uid` | the account's id, its owner |
+| `job` | the last upload's job as `jobs.get` gave it after it was saved, or where it stopped; `None` without an upload |
+| `before` | that job's reviews before it was saved, in order: one, or two where something was chosen; `[]` without |
+| `given` | `still.Given`: `given.values`, the random values given out so far |
+| `folder` | a copy of the last upload's files as the job read them, zips unpacked; `None` without an upload |
+
+`run.upload(folder)` (a folder's files, or one file) takes them down the path a person's upload takes: uploaded, read;
+where the review offers a choice, every name, switch and word offered is chosen and it is read again; then saved. It
+returns the job. One that waits for columns to be matched is left waiting. Each upload after a case's first moves the
+clock and `db.now()` on by `record.STEP` (60 seconds), so that the newer of two is newer; `case.json`'s `instant` stays
+the case's.
+
+## Open
+
+For recording someone's own files, which only made-up fixtures are so far:
+
+- the `read` layer calls every importer in the recorder's own process, without the sandbox's limits on memory and time;
+- `record.py` has no way to say a recording is private; `made.write(..., private=True)` does.
 
 ## The canonical form
 
@@ -113,6 +200,7 @@ Values JSON can't hold, each an object of one key (laid out as any object is):
 | a set | `{"~set": [items, sorted]}` | the set of 9 and 10 is `{"~set": [10, 9]}` |
 | an importer's warning shown open (`common.Check`) | `{"~check": <text>}` | `{"~check": "Dates could be read either way"}` |
 | an importer's file not read (`common.NotRead`) | `{"~notread": [text, file, why]}` | `{"~notread": ["No columns", "a.csv", true]}` |
+| what raised instead of giving a value: an importer's refusal, or a layer or case that failed | `{"~refused": [the exception type's name, its words]}` | `{"~refused": ["ValueError", "No columns"]}` |
 | bytes | `{"~bytes": [length, sha256 in lower-case hex]}` | `abc` is `{"~bytes": [3, "ba78…15ad"]}` |
 
 A set's items are sorted by each item's own canonical text, as if it were written alone (no indent in front, no final
@@ -125,7 +213,7 @@ positions in brackets, `value` for the whole thing. The message never holds the 
 A string, integer, float, object or array is only what Python's own type is: a subclass of one (an enum, a named tuple,
 a `Counter`, a string that carries more than its text) is the same error, since writing it plain would drop what it
 carries. The recorder unwraps these on purpose, and no others: the FHIR `Decimal`, `Check` and `NotRead`, as in the
-table. A later layer that needs another adds it to `canon.py` and to this file.
+table (a `~refused` it makes itself, `canon.Refused(kind, words)`). A later layer that needs another adds it to `canon.py` and to this file.
 
 Because a key is only ever text, the integer `1` and the text `"1"` as keys of two different objects read the same, as
 do none and `"null"`: only two in one object are an error.
@@ -202,7 +290,7 @@ PDF.
 
 A PDF **can be read** when pypdf (the version `requirements.txt` pins), not in strict mode, gets through everything
 above without an error. It repairs a damaged cross-reference table and the like, so a repaired file reads as its
-repair. It refuses, among other things: an encrypted file that needs a password; a stream over 75,000,000 bytes, packed or unpacked, or with
+repair. It refuses, among other things: an encrypted file that needs a password; a stream over 75,000,000 bytes, packed or unpacked (750,000,000 for ASCII85 output), or with
 more than 16 filters; an array or dictionary of more than 100,000 items; a page tree more than 100 deep; and values
 nested deeper than Python's recursion limit (about 1,000, which also ends a reference loop in a link's target). A zip
 can be read when Python's `zipfile` opens it and reads each entry: an encrypted entry, a packing method it doesn't have
