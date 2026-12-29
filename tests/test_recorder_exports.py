@@ -10,6 +10,7 @@ import canon, record
 # an XML record, a FHIR bundle with two documents, and Apple Health
 THREE = ("upload/ccda/maple-grove-ccd", "upload/fhir/bundle", "upload/apple-health/health-records")
 LAYERS = ("summary", "export", "fhir")
+MANY = "made/choices"   # documents enough that no unsorted zip is in the order of their ids by luck
 PERSON = "made/person"   # what a person fills in by hand: journal and card photos, cycle tracking on, an HTML document
 USERS = ("documents/", "uploads/", "journal/photos/", "insurance/")
 MODE, DATE = "0600", "2026-11-15T12:00:00"   # every entry's: private once unpacked, and the held clock's time
@@ -282,11 +283,13 @@ class Unlike(frame.Temp):
         return got
 
     def test_documents_not_sorted(self):
-        one, two = self.recordings(THREE[1], "fhir", "fhir_export.py", "sorted(b.files.items())", "b.files.items()")
+        one, two = self.recordings(MANY, "fhir", "fhir_export.py", "sorted(b.files.items())", "b.files.items()")
         self.assertEqual((one["documents"], two["documents"]), ("by id", "as written"))
+        documents = {name.split("/")[1] for name, *_ in one["zip"]["entries"] if name.startswith("documents/")}
+        self.assertGreaterEqual(len(documents), 5)
 
     def test_documents_sorted_the_other_way(self):
-        one, two = self.recordings(THREE[1], "fhir", "fhir_export.py", "sorted(b.files.items())",
+        one, two = self.recordings(MANY, "fhir", "fhir_export.py", "sorted(b.files.items())",
                                    "sorted(b.files.items(), reverse=True)")
         self.assertEqual((one["documents"], two["documents"]), ("by id", "as written"))
 
