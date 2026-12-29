@@ -2,7 +2,7 @@
 server/ knows of it. hold() is for the recorder's own process, child() for the process the server reads a file in
 (sandbox.PRELOAD). KNOWN is every use of either in server/: tests/test_recorder_record.py fails on one that isn't
 listed here with why it can't change a recording."""
-import base64, importlib.util, os, random, secrets, uuid
+import base64, contextlib, importlib.util, os, random, secrets, uuid
 
 import canon
 
@@ -18,6 +18,19 @@ class Given:
 
     def __init__(self, rng, at):
         self.values, self.seed, self.at = [], rng.seed, at
+
+    @contextlib.contextmanager
+    def both(self):
+        """Yields at(t), which moves db.now() and server.clock.time together for as long as this lasts (at(instant)
+        leaves the clock where child()'s module pinned it). After it, each is read as it was before: an upload made
+        inside the block moves the case's own clock on (record.STEP), so the time afterwards can be later."""
+        from server import clock, db
+        held, now, moment = clock.time, db.now, [clock.time()]
+        clock.time, db.now = lambda: moment[0], lambda: int(moment[0])
+        try:
+            yield lambda t: moment.__setitem__(0, t)
+        finally:
+            clock.time, db.now = held, now
 
 
 def _refuse(name):

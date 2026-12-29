@@ -64,16 +64,8 @@ def _load(sources, history, instant, days):
 def _replay(run, events, instant, days):
     """Each event at its moment, in order; between them the sender's looks, every STEP seconds over the days up to the
     instant, but while it's stopped. db.now() and the clock are at the moment of each, and put back at the end."""
-    from server import clock, notify, records
-    held, moment = clock.time, [0]
-
-    def at_(t):
-        run.given.at(t)   # db.now()
-        moment[0] = t
-
-    was = held()
-    clock.time = lambda: moment[0]   # (the frame holds it at the case's instant, whatever db.now() is moved to)
-    try:
+    from server import notify, records
+    with run.given.both() as at_:   # db.now() and the clock
         events = sorted(events, key=lambda e: e[0])   # (stable: those of one moment in the order written)
         stopped = [(ny("2026-11-05T07:50"), ny("2026-11-05T08:15")), (ny("2026-11-06T07:55"), ny("2026-11-06T08:20"))]
         looks = [instant - days * DAY + i * STEP for i in range(days * DAY // STEP + 1)] if days else []
@@ -86,9 +78,6 @@ def _replay(run, events, instant, days):
                 at_(t)
                 notify.due_doses(run.db, t)
                 notify.due_refills(run.db, t)
-    finally:
-        run.given.at(was)
-        clock.time = held
     records._bump(run.db, run.pid)   # nothing put together at an earlier moment is read by a layer
 
 
