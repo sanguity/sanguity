@@ -892,14 +892,16 @@ def _left_out(delta, dups):
     return out
 
 
-def _place(e, detail, here, sent, dropped, fresh=False, amended=()):
+def _place(e, detail, here, sent, dropped, fresh=False, amended=(), beside=None):
     """(#899, #881) Where the rows of e, a labitem as the whole set makes it (a day's, or a report's; detail its
     details), go: each found here by its own record (here: _rows_here), its value as reported the same or its result
     updated in place with the value amended (#877, amended: {(event id, row index)} here of the results find() updates),
     is updated in place there, where it differs; one this pull read (sent: {(own record, n): (event id, row index)} of
     its own labitems), new to the profile, goes in a labitem of this pull's own, unless its result is left out (dropped:
     _left_out). fresh: no labitem here has e's key, so a row with no record of its own (a hash of its content) goes in it
-    too, as an upload's would. -> (that labitem or None, its details, {event id here: {row index: row}})"""
+    too, as an upload's would. beside: {(own record, n): [(event id, row index)]} of every result find() updates: while
+    copies of a record aren't one yet (#1068), each copy's row is written beside its result. -> (that labitem or None,
+    its details, {event id here: {row index: row}})"""
     rows, changes, new = detail.get("rows") or [], {}, []
     for j, own in enumerate(_row_keys(detail)):
         if own in here and (here[own][2][1:2] == rows[j][1:2] or here[own][:2] in amended):
@@ -907,6 +909,8 @@ def _place(e, detail, here, sent, dropped, fresh=False, amended=()):
             changes.setdefault(eid, {})[r] = rows[j]
         elif own in sent and sent[own] not in dropped or fresh and not own:
             new.append(j)
+        for eid, r in (beside or {}).get(own, ()):
+            changes.setdefault(eid, {})[r] = rows[j]
     if not new:
         return None, None, changes
     d = {**detail, "rows": [rows[j] for j in new], "keys": [(detail.get("keys") or [None] * len(rows))[j] for j in new]}
@@ -1070,6 +1074,12 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
         dropped = _left_out(delta, dups)   # (#897) the rows of the results left out, duplicates: left out with them
         # (#877) the rows here of the results the source sent again amended, their value too: updated where they are
         amended = {(u["event"], u["row"]) for us in (dups.get("updates") or {}).values() for ul in us.values() for u in ul}
+        beside = collections.defaultdict(list)   # {own record: its rows beside those results}
+        for eid, r in sorted(amended):
+            d = (labitems.get(eid) or {}).get("detail") or records.detail_of(db.execute("SELECT detail FROM events WHERE id=?", (eid,)).fetchone()[0])
+            owns = _row_keys(d)
+            if r < len(owns) and owns[r]:
+                beside[owns[r]].append((eid, r))
         # events come from the whole set read so far (a lab day groups results across pulls), ids as it numbers them;
         # one only this pull's records have (keyless, or not in the whole set) keeps its own, marked apart
         new_events, updates, src, rows_here, fields = [], [], {}, {}, {}
@@ -1092,7 +1102,7 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
                 if preview._record_key(k):   # a report's own details, in each of its labitems here
                     fields.update({x: {f: v for f, v in (src[i] or {}).items() if f not in ROW_FIELDS}
                                    for x, li in labitems.items() if li["key_hash"] == hashes.get(k)})
-                e, src[i], changes = _place(e, src[i] or {}, here, sent, dropped, hashes.get(k) not in have, amended)
+                e, src[i], changes = _place(e, src[i] or {}, here, sent, dropped, hashes.get(k) not in have, amended, beside)
                 for eid, rs in changes.items():
                     rows_here.setdefault(eid, {}).update(rs)
                 if e:
@@ -1615,7 +1625,7 @@ def unapply(db, iid):
     _unapply(db, iid)
     _unapply_out(db, iid)
     gone = {r[0] for r in db.execute("SELECT id FROM events WHERE import_id=?", (iid,))}
-    changed += [x["id"] for x in _listing(db, iid, gone) if x["id"] not in changed]   # (#910) any lab day listing them
+    changed += [x["id"] for x in _listing(db, iid, gone | set(changed)) if x["id"] not in changed]   # (#910) any lab day listing them
     for ch in records._chunks(changed):   # (a later pull's version kept, or what it was put back: iid's labitems go from it)
         for r in db.execute(f"SELECT id, body, detail FROM events WHERE import_id != ? AND id IN ({','.join('?' * len(ch))})", (iid, *ch)).fetchall():
             d = records._dec(r["detail"])
@@ -1623,13 +1633,23 @@ def unapply(db, iid):
                 continue
             there = _there(db, d["ids"]) - gone
             ids = [i for i in d["ids"] if type(i) is int and i in there]
-            if ids == d["ids"]:
+            if ids == d["ids"] and not _miscounted(db, r["body"], ids):
                 continue
             if ids:
                 db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
                            (records._enc(_labday_body(db, _body(r["body"]), ids)), records._enc({**d, "ids": ids}), r["id"]))
             else:
                 db.execute("DELETE FROM events WHERE id=?", (r["id"],))
+
+
+def _miscounted(db, text, ids):
+    """(unapply) Whether a lab day (its stored body) is titled for other rows than its lab events (ids) hold: what an
+    undo put back may count rows a merge of copies took away since (#1068). False where one of them can't be read."""
+    b = records.dec_or_none(text)
+    try:
+        return bool(ids) and isinstance(b, dict) and not _same(_labday_body(db, b, ids), b)
+    except (ValueError, TypeError, crypto.KeyError_):   # weakened: left titled as it is
+        return False
 
 
 def _body(text):
@@ -1796,9 +1816,15 @@ def _rows_back(db, r, prev):
     mine = {k for k in left if k not in was or not _same(left[k], was[k])}   # the rows this one changed or added
     nonrow = lambda d: {k: v for k, v in (d or {}).items() if k not in ROW_FIELDS}   # noqa: E731
 
-    def back(d):
+    line = lambda b: {k: v for k, v in b.items() if k != "abn"} if isinstance(b, dict) else b   # noqa: E731
+    was_line, seen_line = prev.get("body"), laters[0][1].get("body")   # the report's line in its body, as its details
+
+    def line_back(b):
+        return was_line if was_line and seen_line and _same(line(b), line(seen_line)) else b
+
+    def back(d, details=True):
         """d with what this one did taken out: each of its rows as it was where d's is what this one left it, one it
-        added gone; its report's details too."""
+        added gone; its report's details too (details)."""
         ids, rows, out = _row_ids(d), d.get("rows") or [], {"rows": [], "keys": []}
         keys = d.get("keys") if isinstance(d.get("keys"), list) else [None] * len(rows)
         for j, k in enumerate(ids):
@@ -1807,16 +1833,19 @@ def _rows_back(db, r, prev):
             row = was[k] if k in mine and _same(rows[j], left.get(k)) else rows[j]
             out["rows"].append(row)
             out["keys"].append(keys[j] if j < len(keys) else None)
-        base = nonrow(old) if _same(nonrow(d), nonrow(seen)) else nonrow(d)
+        base = nonrow(old) if details and _same(nonrow(d), nonrow(seen)) else nonrow(d)
         return {**base, **{k: v for k, v in d.items() if k in ROW_FIELDS and k not in ("rows", "keys")}, "rows": out["rows"],
                 **({"keys": out["keys"]} if isinstance(d.get("keys"), list) else {})}
     wrote = lambda p: {tuple(k) for k in p.get("wrote") or []}   # noqa: E731
     changed = mine
     mine = changed.difference(*(wrote(p) for _, p in laters))   # (now says what the last of them left)
-    cur = back(now)
-    if not _same(cur, now):
-        db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
-                   (records._enc(_with_abn(records._dec(e["body"]) or {}, cur["rows"])), records._enc(cur), e["id"]))
+    # (#1068) "line", "details": a later one wrote the report's words on a copy no longer shown, so they stay
+    kept = lambda part: any((part,) in wrote(p) for _, p in laters)   # noqa: E731
+    body_now = records._dec(e["body"]) or {}
+    cur = back(now, not kept("details"))
+    said = _with_abn(body_now if kept("line") else line_back(body_now), cur["rows"])
+    if not (_same(cur, now) and _same(line(said), line(body_now))):
+        db.execute("UPDATE events SET body=?, detail=? WHERE id=?", (records._enc(said), records._enc(cur), e["id"]))
     # results this one updated in place (#869): back now, unless a later one changed it again, whose "before" it becomes
     mine_res, theirs = dict(prev.get("results") or []), {}
     for xid, p in laters:
@@ -1826,17 +1855,19 @@ def _rows_back(db, r, prev):
         if rid not in theirs:
             edits.follow_result(db, rid, body)
             db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
-    mine = changed
+    mine, seen_marks = changed, set()
     for xid, p in laters:   # what each later one says was there before: as this one found it, where it saw this one's
         d = p.get("detail")
         if not isinstance(d, dict) or not isinstance(d.get("rows"), list):
             continue
         res = [[rid, mine_res[rid] if theirs.get(rid) == xid and rid in mine_res else body] for rid, body in p.get("results") or []]
-        d = back(d)
-        q = {**p, "detail": d, "body": _with_abn(p.get("body") or {}, d["rows"]), **({"results": res} if res else {})}
+        d = back(d, ("details",) not in seen_marks)
+        body = p.get("body") or {}
+        q = {**p, "detail": d, "body": _with_abn(body if ("line",) in seen_marks else line_back(body), d["rows"]),
+             **({"results": res} if res else {})}
         if not _same(q, p):
             db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (records._enc(q), xid))
-        mine = mine - wrote(p)   # what comes after it saw that one's words
+        mine, seen_marks = mine - wrote(p), seen_marks | wrote(p)   # what comes after it saw that one's words
     return True
 
 

@@ -914,13 +914,18 @@ in [connected-sources-oauth.md](connected-sources-oauth.md): each install regist
   its "before" also keeps the words of that import's other copies (`"copies"`); Undo puts back only what was there before
   the import and doesn't read them. The merge leaves the changes of the one record as if it had been one all along: one
   for each import that brought a later copy or changed any of them; where a sync wrote a lab row on a copy no longer
-  shown, in the words the shown one already had, its "before" names the row (`"wrote"`), and undoing an earlier import
-  leaves what came after that sync as it says. Where an import's list holds two entries of one key
+  shown, or a later copy brought one again, in the words the shown one already had, that "before" names the row
+  (`"wrote"`), and undoing an earlier import leaves what came after it as it says. Where an import's list holds two entries of one key
   (two servers'), a pull writes its own server's, and its "before" says which (`"server"`: the one the entry names
   since, `""` for the connection's own or none). The merge leaves copies apart wherever a word one of them ever said (a
   lab copy's: its row and its result) would be in neither the record kept nor its changes. A connection's own record
   that a sync has since named another server's is joined with one never so named only where that one was last written
-  before the other was brought in, and no copy of another kind is there.
+  before the other was brought in, and no copy of another kind is there. The kept lab event says of its report (its line
+  and its details beside the rows), and names the server, what the latest copy says, its changes keeping the earlier
+  ones'; no lab event is made to hold rows of two servers, by the same rule. `"wrote"` names the report's words the same
+  way (`["line"]`, `["details"]`). A row a sync left
+  behind its result (while copies were unmerged, it wrote every result and one copy's row) is paired by what the result
+  said before.
 - **smart_clients.waiting** (schema version 29, #165): when an admin marked the source as waiting for the vendor's
   review, NULL otherwise. While it is set nobody can connect the source, its client ID may still be empty, and
   Portals and health plans tells people to upload the portal's export meanwhile.
