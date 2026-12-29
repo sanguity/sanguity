@@ -931,26 +931,46 @@ class _WordsLost(Exception):
 def _lab_words(db, pid, conn):
     """(_merge_lab_copies) What the profile's lab events of these imports, their results and their changes say:
     ({(a row's record and which of its rows, or None; the row)}, {(a result, its point)}, {("row"|"point", of another
-    copy an earlier merge kept)})."""
+    copy an earlier merge kept)}, {(a report's key, what it says of itself: _report_words)})."""
     from . import sync
-    rows, points, others = set(), set(), set()
+    rows, points, others, reports = set(), set(), set(), set()
     text = lambda v: json.dumps(v, sort_keys=True, default=str)   # noqa: E731
 
-    def of(d):
+    def of(body, d):
         if isinstance(d, dict) and isinstance(d.get("rows"), list):
             rows.update((own, text(row)) for own, row in zip(sync._row_keys(d), d["rows"]))
+            reports.update((body.get("key"), text(words)) for words in _report_words(body, d))
     for e in labitems_of(db, pid, conn):
-        of(e.get("detail"))
+        of(_labitem_body(e), e.get("detail"))
         for r in db.execute("SELECT previous FROM sync_changes WHERE event_id=?", (e["id"],)).fetchall():
             p = _dec(r["previous"])
-            of(p.get("detail"))
+            of(p.get("body") or _labitem_body(e), p.get("detail"))
             points.update((rid, text(point)) for rid, point in p.get("results") or [])
             for row, point in p.get("copies") or []:
                 others.update([("row", text(row)), *([("point", text(point))] if point else [])])
     sids = [r[0] for ch in _chunks(sorted(conn)) for r in
             db.execute(f"SELECT id FROM series WHERE import_id IN ({','.join('?' * len(ch))})", ch)]
     points.update((rid, text(q)) for rid, _, _, _, q in series_results(db, pid, sids))
-    return rows, points, others
+    return rows, points, others, reports
+
+
+def _labitem_body(e):
+    """(_merge_lab_copies) The body of a lab event as labitems_of gives it."""
+    return {k: v for k, v in e.items() if k not in ("id", "imp", "detail")}
+
+
+def _report_head(d):
+    """(_merge_lab_copies) A labitem's details that are its report's: not those that go row by row."""
+    from . import sync
+    return {k: v for k, v in d.items() if k not in sync.ROW_FIELDS}
+
+
+def _report_words(body, d):
+    """(_merge_lab_copies) What a lab event (its body, its details d) says of its report, beside its rows, field by
+    field: its line's and its details', without its "ver" and its count of flagged rows."""
+    from . import sync
+    return [["line", k, v] for k, v in body.items() if k not in (VER, "abn")] + \
+        [["details", k, v] for k, v in sync._comparable(_report_head(d)).items()]
 
 
 def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
@@ -961,10 +981,15 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
     start, as _timeline does, with the results', sync_changes), in its labitem and lab day; the later copies' results and
     rows go, from their labitems' changes too, so no undo brings one back, a labitem left with none with them (from its
     lab days too), and a series left
-    with no result. A labitem whose rows came from other lab events (edits.ROWS_FROM, #972) is left, as are copies of
-    which an earlier one's row a later pull changed (_newer), and those of stay (each the set of its results' ids),
-    named in newer. Where a row or a result's point of before would be nowhere after: _WordsLost, naming the groups,
-    for the caller to take it all back and try without them. -> how many results removed"""
+    with no result. What the kept labitem says of its report, and the server it names, are what the latest copy says
+    (_report_words), its changes keeping the earlier ones'. A row a pull left behind its result (while copies were
+    unmerged, it wrote every result and one copy's row) is paired by what the result said before, and takes the words of
+    a copy's row that agrees with the result, in every state since. A lab day is titled again for what its labitems
+    hold. A labitem whose rows came from other lab events (edits.ROWS_FROM, #972) is left, as are copies of which an
+    earlier one's row a later pull changed (_newer), and those of stay (each the set of its results' ids), named in
+    newer. Where a row, a result's point or a report's words of before would be nowhere after, or one lab event would
+    hold rows of two servers' (_by_server): _WordsLost, naming the groups, for the caller to take it all back and try
+    without them. -> how many results removed"""
     import copy
     from . import sync
     n = 0
@@ -981,7 +1006,7 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
         for eid, e in items.items():
             history[eid] = [(r["import_id"], _dec(r["previous"])) for r in
                             db.execute("SELECT import_id, previous FROM sync_changes WHERE event_id=? ORDER BY id", (eid,))]
-            history[eid].append((None, {"detail": copy.deepcopy(e["detail"])}))
+            history[eid].append((None, {"body": _labitem_body(e), "detail": copy.deepcopy(e["detail"])}))
 
         mapped = {}   # labitem -> ([(the pull, the results it changed, its rows then, its rows after)], its rows now), mapped once
 
@@ -1002,16 +1027,69 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
         groups = collections.defaultdict(list)   # (connection, row's record, which of its rows) -> [(import, result, labitem, row)]
         of, emptied = {}, set()   # result -> its series; the series a result went from
         went = set()   # the results merged away
+        earlier = collections.defaultdict(list)   # result -> [(the labitem, what it said before a change)], oldest first
+        for eid in items:
+            for _, p in history[eid][:-1]:
+                for rid, point in p.get("results") or []:
+                    earlier[rid].append((eid, point))
+        paired, unpaired, stale = [], [], set()   # stale: results whose row says what they did before
         for rid, sid, imp, body, q in series_results(db, pid, sids):
             at = isinstance(q, list) and q and crossmatch._row_of(rows, {**body, "imp": imp}, q)
-            if not at or at[0] not in items:
+            if at:
+                paired.append((at, rid, sid, imp, q))
+            elif isinstance(q, list) and q:
+                unpaired.append((rid, sid, imp, body, q))
+        taken = {at for at, *_ in paired}
+        for rid, sid, imp, body, q in unpaired:
+            if any(crossmatch._rows_of(rows, {**body, "imp": imp}, q)):
+                continue   # (rows that say it, not told apart: none is behind)
+            for eid, before_ in reversed(earlier[rid]):
+                at = crossmatch._row_of({k: [x for x in v if x[0] == eid] for k, v in rows.items()}, {**body, "imp": imp}, before_)
+                if at and at not in taken:
+                    paired.append((at, rid, sid, imp, q))
+                    taken.add(at)
+                    stale.add(rid)
+                    break
+        for at, rid, sid, imp, q in sorted(paired, key=lambda x: x[1]):
+            if at[0] not in items:
                 continue
             own = sync._row_keys(items[at[0]]["detail"])
             rec = own[at[1]] if at[1] < len(own) else None
             if rec and _copy_key(rec[0]):
                 groups[(conn[imp], *rec)].append((imp, rid, at[0], at[1], q))
                 of[rid] = sid
-        gone = collections.defaultdict(set)   # labitem -> its rows that go
+        def state_at(eid, t):
+            """What the labitem's changes say of it before import t (None: as it is)."""
+            now = history[eid][-1][1]
+            return now if t is None else next((p for i, p in history[eid][:-1] if i >= t), now)
+
+        def result_at(c, t):
+            """What a copy's result said before import t (None: as it says)."""
+            return c[4] if t is None else next((point for i, p in history[c[2]][:-1] if i >= t
+                                                for rid, point in p.get("results") or [] if rid == c[1]), c[4])
+
+        for key, copies in groups.items():   # a row left behind its result: in every state since, as a copy's that says it
+            for c in copies:
+                if c[1] not in stale:
+                    continue
+                since = next(n for n, (_, p) in enumerate(history[c[2]]) if any(r == c[1] for r, _ in p.get("results") or []))
+                for t, p in history[c[2]][since + 1:]:
+                    says = result_at(c, t)[1:]
+                    # a copy there by then, its own row written: what it said at that time, else at any time it said it
+                    # (a later sync may no longer have reached this one), every copy's at that time first
+                    for x, u in [*((x, t) for x in reversed(copies)),
+                                 *((x, i) for x in reversed(copies) for i, _ in reversed(history[x[2]]))]:
+                        if x[1] in stale or u is not None and x[0] >= u or not sync._same(result_at(x, u)[1:], says):
+                            continue
+                        d = state_at(x[2], u).get("detail") or history[x[2]][-1][1]["detail"]
+                        ids = sync._row_ids(d)
+                        if key[1:] not in ids:
+                            continue
+                        for into in (p.get("detail"), *([items[c[2]]["detail"]] if t is None else [])):
+                            if isinstance(into, dict) and key[1:] in (there := sync._row_ids(into)):
+                                into["rows"][there.index(key[1:])] = copy.deepcopy(d["rows"][ids.index(key[1:])])
+                        break
+        gone, emptied_items = collections.defaultdict(set), set()   # labitem -> its rows that go; labitems left with none
         said = lambda c: [items[c[2]]["detail"]["rows"][c[3]], c[4]]   # noqa: E731  a copy's row and result
         found = {c[1]: (max(changed_by(c[2], key[1:], c[1]), default=0), said(c)) for key, copies in groups.items() for c in copies}   # (before any merge)
         holds, placed = collections.defaultdict(set), collections.defaultdict(set)   # (connection, record) -> labitems
@@ -1085,21 +1163,49 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
                     chain.append(c)
                     gone[eid].add(r)
             merges[e0].append((rec, copies, chain))
+        def report_at(eid, t):
+            """What the labitem said before import t (None: as it says): (its body, its details)."""
+            now, p = history[eid][-1][1], state_at(eid, t)
+            return p.get("body") or now["body"], p.get("detail") or now["detail"]
+
+        def lived(eid):
+            """(_by_server) A labitem's (the import that brought it, the latest that wrote it as its connection's own)."""
+            imp, by = every[eid]["imp"], renamed(eid)
+            return imp, max(imp, by[2] if by else max((i for i, _ in history[eid][:-1]), default=0))
+
         for e0, held in merges.items():
             merged = [(rec, chain) for rec, _, chain in held if len(chain) > 1]
+            # the lab events whose rows are one here, the earliest first, and those of them that are e0's report
+            of_one = sorted({e0} | {c[2] for _, chain in merged for c in chain}, key=lambda e: (every[e]["imp"], e != e0, e))
+            report = [e for e in of_one if every[e].get("key") == every[e0].get("key")]
+            if len(_by_server(of_one, lambda e: _kind(renamed(e), every[e], bases.get(conn[every[e]["imp"]])), lived)) > 1:
+                raise _WordsLost({frozenset(c[1] for c in copies) for _, copies, _ in held})
+
+            def said_at(t, words=None, server=None):
+                """The report's words and server before import t (None: as they are), as the latest copy by then says
+                them (words, server: that copy, where the import's own is meant): (body, the report's details)."""
+                brought = lambda es: [e for e in es if t is None or every[e]["imp"] < t][-1]   # noqa: E731
+                body, d = report_at(words if words in report else brought(report), t)
+                of = server or brought(of_one)
+                ver, rows_of = report_at(of, t)[0].get(VER), (report_at(e0, t)[0].get(VER) or {}).get("rows")
+                if rows_of:   # (each row's own version, #2041: e0's kept where the copy has none)
+                    ver = {**(ver or {}), "rows": {**rows_of, **((ver or {}).get("rows") or {})}}
+                return {**{k: v for k, v in body.items() if k != VER}, **({VER: ver} if ver is not None else {})}, _report_head(d)
             now = history[e0][-1][1]["detail"]
             first = every[e0]["imp"]
             own = history[e0][:-1]
             kept = db.execute("SELECT body, cost FROM events WHERE id=?", (e0,)).fetchone()
             body, cost = _dec(kept["body"]), _dec(kept["cost"])
 
-            def change(t, swaps, same=()):
+            def change(t, swaps, same=(), of=None):
                 """What is kept of import t: the labitem as it was before it, the rows swaps [(row's record, [row, point])]
-                of the merged ones as they were then. same: those t's pull wrote on a copy no longer shown, saying what
-                the shown one already said ("wrote": an undo of an earlier import goes no further than t, sync._rows_back)."""
+                of the merged ones as they were then. same: those t's pull wrote on a copy no longer shown, or a copy t
+                brought says, the shown one saying it already ("wrote": an undo of an earlier import goes no further than
+                t, sync._rows_back).
+                of: the labitem whose report words and server these are, else the latest brought before t."""
                 at = [p for i, p in own if i == t]
                 was = lambda f, is_now: _as_of([(i, x[f]) for i, x in own if f in x], is_now, t)   # noqa: E731
-                p = at[0] if at else {"body": was("body", body), "cost": was("cost", cost)}
+                p = at[0] if at else {"cost": was("cost", cost)}
                 d = copy.deepcopy(at[0]["detail"] if at else was("detail", now))
                 results = {}
                 for x in at:
@@ -1115,14 +1221,16 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
                         d["rows"][ids.index(rec)] = copy.deepcopy(row)
                     if point is not None:
                         results[rid0] = point
+                line, head = said_at(t, of, of)
+                d = {**head, **{k: v for k, v in d.items() if k in sync.ROW_FIELDS}}
                 return {**{k: v for k, v in p.items() if k not in ("results", "copies", "wrote")},
-                        "body": sync._with_abn(p.get("body") or body, d.get("rows") or []), "detail": d,
+                        "body": sync._with_abn(line, d.get("rows") or []), "detail": d,
                         **({"wrote": wrote} if wrote else {}), **({"copies": others} if others else {}),
                         **({"results": [[k, v] for k, v in results.items()]} if results else {})}
             out = [(i, p) for i, p in own if i <= first]
             for rec, chain in merged:   # the kept copy's import's others: one each, gone with it
                 rid0 = chain[0][1]
-                out += [(first, change(first, [(rec, row_at(b[2], rec, first), rid0, point_at(b[2], b[1], b[4], first))]))
+                out += [(first, change(first, [(rec, row_at(b[2], rec, first), rid0, point_at(b[2], b[1], b[4], first))], of=b[2]))
                         for b, c in zip(chain, chain[1:]) if c[0] == first]
             times = {i for i, _ in own} | {c[0] for _, chain in merged for c in chain}
             written = []   # (each merged row) the pulls that changed any copy of it, or its result
@@ -1131,6 +1239,17 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
                     newest_of = {i for c in copies for i in changed_by(c[2], rec, c[1])}
                     written.append(newest_of)
                     times |= newest_of
+            reworded = {}   # labitem -> {"line"|"details": the pulls that changed what it says of its report there}
+            for e in of_one:
+                states = [(p.get("body") or history[e][-1][1]["body"], p.get("detail") or history[e][-1][1]["detail"])
+                          for _, p in history[e]]
+                said = [collections.defaultdict(list) for _ in states]
+                for into, state in zip(said, states):
+                    for part, k, v in _report_words(*state):
+                        into[part].append([k, v])
+                reworded[e] = {part: {i for (i, _), was_, is_ in zip(history[e], said, said[1:]) if not sync._same(was_[part], is_[part])}
+                               for part in ("line", "details")}
+                times |= reworded[e]["line"] | reworded[e]["details"]
             for t in sorted(x for x in times if x > first):
                 swaps, others, same = [], [], []
                 for (rec, chain), pulls in zip(merged, written):
@@ -1139,8 +1258,13 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
                     others += [[row_at(c[2], rec, t), point_at(c[2], c[1], c[4], t)] for c in brought[:-1]]
                     swaps.append((rec, row_at(seen[2], rec, t), chain[0][1],
                                   point_at(seen[2], seen[1], seen[4], t) if brought or t in pulls else None))
-                    if not brought and t in pulls and t not in changed_by(seen[2], rec, seen[1]):
+                    # (written on a copy no longer shown, or brought by a later one, the one shown saying it already)
+                    if brought or t in pulls and t not in changed_by(seen[2], rec, seen[1]):
                         same.append(rec)
+                shown = [e for e in report if every[e]["imp"] < t][-1]
+                for part in ("line", "details"):   # (the report's words, the same way)
+                    if t not in reworded[shown][part] and any(t in reworded[e][part] or every[e]["imp"] == t for e in report):
+                        same.append((part,))
                 p = change(t, swaps, same)
                 out.append((t, {**p, "copies": [*p.get("copies", []), *others]} if others else p))
             if merged:
@@ -1152,6 +1276,9 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
                 ids = sync._row_ids(items[e0]["detail"])
                 items[e0]["detail"]["rows"][ids.index(rec)] = copy.deepcopy(row_at(last[2], rec, None))
                 db.execute("UPDATE results SET body=? WHERE id=?", (_enc(last[4]), chain[0][1]))
+            if merged:
+                body, head = said_at(None)
+                items[e0]["detail"] = {**head, **{k: v for k, v in items[e0]["detail"].items() if k in sync.ROW_FIELDS}}
             db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
                        (_enc(sync._with_abn(body, items[e0]["detail"]["rows"])), _enc(items[e0]["detail"]), e0))
             pids.add(pid)
@@ -1174,15 +1301,18 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
                     db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (_enc(p), x["id"]))
                 continue
             db.execute("DELETE FROM events WHERE id=?", (eid,))   # a labitem left holding nothing: from its lab days too
-            for r in db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (pid,)).fetchall():
-                ld = _dec(r["detail"])
-                if isinstance(ld, dict) and ld.get("type") == "labday" and isinstance(ld.get("ids"), list) and eid in ld["ids"]:
-                    ids = [i for i in ld["ids"] if i != eid]
-                    if ids:
-                        db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
-                                   (_enc(sync._labday_body(db, _dec(r["body"]), ids)), _enc({**ld, "ids": ids}), r["id"]))
-                    else:
-                        db.execute("DELETE FROM events WHERE id=?", (r["id"],))
+            emptied_items.add(eid)
+        changed_items = set(merges) | set(gone)
+        for r in db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (pid,)).fetchall() if changed_items else []:
+            ld = detail_of(r["detail"])
+            if not (ld and ld.get("type") == "labday" and isinstance(ld.get("ids"), list) and changed_items & set(ld["ids"])):
+                continue
+            ids = [i for i in ld["ids"] if i not in emptied_items]
+            if ids:   # titled for the rows its lab events hold now
+                db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
+                           (_enc(sync._labday_body(db, _dec(r["body"]), ids)), _enc({**ld, "ids": ids}), r["id"]))
+            else:
+                db.execute("DELETE FROM events WHERE id=?", (r["id"],))
         for ch in _chunks(sorted(emptied)):   # a series a result went from, left with none
             db.execute(f"""DELETE FROM series WHERE profile_id=? AND id IN ({','.join('?' * len(ch))})
                            AND NOT EXISTS(SELECT 1 FROM results WHERE series_id=series.id)""", (pid, *ch))
@@ -1194,9 +1324,13 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
         points_gone = [(rid, point) for rid, point in before[1]
                        if (keeper.get(rid, rid), point) not in after[1] and ("point", point) not in after[2]]
         others_gone = [(what, v) for what, v in before[2] - after[2] if v not in there[what]]
-        if rows_gone or points_gone or others_gone:
+        reports_gone = before[3] - after[3]
+        if rows_gone or points_gone or others_gone or reports_gone:
             recs, rids = {own for own, _ in rows_gone}, {rid for rid, _ in points_gone}
+            of_reports = {key for key, _ in reports_gone}
             bad = {group for rec, group in tried if rec in recs or group & rids}
+            bad |= {frozenset(c[1] for c in copies) for held in merges.values() for _, copies, _ in held
+                    if of_reports & {every[c[2]].get("key") for c in copies}}
             raise _WordsLost(bad or {group for _, group in tried})   # (not told whose: all of them)
     return n
 
