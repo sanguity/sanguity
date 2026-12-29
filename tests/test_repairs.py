@@ -18,8 +18,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (appeals, atrest, crypto, cycle_tracking, db as dbm, edits, main, medications, milestones, oop,   # noqa: E402
-                    profiles as prof, records, settings, sync, uploads)
+from server import (accounts, appeals, atrest, config, crypto, cycle_tracking, db as dbm, edits, export, history, labmap, main,   # noqa: E402
+                    medications, milestones, oop, profiles as prof, records, settings, sync, uploads, watch_keys)
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -60,7 +60,7 @@ class Repairs(unittest.TestCase):
         for table in ("profiles", "activity"):
             self.db.execute(f"DELETE FROM {table}")
         for mark in (records.STAMPED_KEYS, records.COPIES, "fhir_stamped_moves", "milestones_waiting", medications.OLD_KEYS, edits.MIGRATED, milestones.MIGRATED,
-                     cycle_tracking.STRIPPED, cycle_tracking.REFUSALS):
+                     cycle_tracking.STRIPPED, cycle_tracking.REFUSALS, "cycle_owed_unread", "cycle_refused_unread", "cycle_restored_unread"):
             dbm.meta_set(self.db, mark, None)
         with contextlib.suppress(ImportError):
             from server import repairs
@@ -1361,6 +1361,507 @@ class Repairs(unittest.TestCase):
         for log in (first, second):
             self.assertNotIn("Another", log)
             self.assertNotIn("Visit 2", log)
+
+
+class DamagedValues(unittest.TestCase):
+    """One stored value that can't be opened stops no start: kept as it is, counted, tried again at every start."""
+    setUpClass, setUp = Repairs.setUpClass, Repairs.setUp
+    pulled, upload, row, keys = Repairs.pulled, Repairs.upload, Repairs.row, Repairs.keys
+    LEFT, DONE = {"owed": False, "left": 1}, {"owed": False, "left": 0}
+    NOTES = (cycle_tracking.OWED, cycle_tracking.REFUSALS, cycle_tracking.RESTORED)
+
+    def lost_key(self):
+        """(seal(text), put back): a key the key file lacks, and its line put after today's until the test ends."""
+        now, other = crypto.keyring.load()[0], os.urandom(32)
+        self.addCleanup(self.keys, now)
+        return (lambda text: crypto.FIELD + base64.b64encode(crypto._seal(text.encode(), other)).decode(),
+                lambda: self.keys(now, other))
+
+    def opened(self):
+        """A start's own first steps (main.lifespan): the key, the pepper, everything sealed with it."""
+        atrest.check_key(self.db)
+        atrest.load_pepper(self.db)
+        atrest.seal_everything(self.db)
+
+    def forget_notes(self):
+        for name in self.NOTES:
+            for k in (name, name + "_unread"):
+                self.addCleanup(dbm.meta_set, self.db, k, None)
+
+    # ---------------------------------------------------------------- values sealed with a key that is gone
+
+    def test_one_record_whose_key_is_gone_is_left_until_the_key_is_back(self):
+        seal, put_back = self.lost_key()
+        (_, a), (_, b) = self.pulled("fhir:Encounter/1", "Visit"), self.pulled("fhir:Encounter/2", "Another")
+        self.db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
+                        (seal(json.dumps({"title": "Kept", "k": "visit", "key": "fhir:Encounter/1"})), seal("{}"), a))
+        self.db.execute("UPDATE events SET body=? WHERE id=?", (crypto.dec(self.row(b)[3]), b))   # plain, after it
+        before = self.row(a)
+        for _ in range(2):
+            log = start()
+            self.assertEqual(self.row(a), before)
+            self.assertEqual(atrest.repair_state(self.db), self.LEFT)
+            self.assertNotIn("Another", log)
+        self.assertTrue(self.row(b)[3].startswith(crypto.FIELD), "the ones after it are sealed")
+        put_back()
+        start()
+        self.assertEqual(atrest.repair_state(self.db), self.DONE)
+        self.assertEqual(records._dec(self.row(a)[3])["title"], "Kept")
+        self.assertEqual(crypto.field_key_id(self.row(a)[3]), crypto.current_key_id())
+
+    def test_a_file_whose_key_is_gone_is_left(self):
+        _, path = self.upload()
+        gone = b"SGE1none" + bytes(60)
+        with open(path, "wb") as f:
+            f.write(gone)
+        start()
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), gone)
+        self.assertEqual(atrest.repair_state(self.db), self.LEFT)
+
+    def test_a_key_missing_from_the_key_file_still_stops_the_start(self):
+        seal, put_back = self.lost_key()
+        ids = [self.pulled(f"fhir:Encounter/{n}", f"Visit {n}")[1] for n in (1, 2)]
+        for i in ids:
+            self.db.execute("UPDATE events SET body=? WHERE id=?", (seal('{"title": "Kept", "k": "visit"}'), i))
+        before = rows(self.db)["events"]
+        with self.assertRaises(SystemExit) as e:
+            self.opened()
+        self.assertIn("isn't in the key file", str(e.exception))
+        self.assertEqual(rows(self.db)["events"], before)
+        put_back()
+        start()
+        self.assertEqual(atrest.repair_state(self.db), self.DONE)
+
+    def test_another_key_file_still_stops_the_start(self):
+        now = crypto.keyring.load()[0]
+        self.addCleanup(self.keys, now)
+        self.pulled("fhir:Encounter/1", "Visit")
+        self.db.execute("DELETE FROM documents")
+        pepper = dbm.meta_get(self.db, "pepper")
+        self.addCleanup(dbm.meta_set, self.db, "pepper", pepper)
+        for kept in (pepper, None):   # None: as before there was one, when one record is all there is to tell by
+            dbm.meta_set(self.db, "pepper", kept)
+            self.keys(os.urandom(32))
+            before = rows(self.db)
+            with self.assertRaises(SystemExit) as e:
+                self.opened()
+            self.assertIn("isn't the one", str(e.exception))
+            self.assertEqual(rows(self.db), before)
+
+    def test_a_damaged_document_path_stops_no_start_and_no_file_is_removed(self):
+        up, path = self.upload()
+        dbm.meta_set(self.db, cycle_tracking.STRIPPED, "9999:9999")
+        self.db.execute("UPDATE uploads SET created=1 WHERE id=?", (up,))   # nothing holds it: swept, were the path read
+        loose = os.path.join(prof.imported_dir(self.pid), "999", "data.json")
+        os.makedirs(os.path.dirname(loose))
+        crypto.write_file(loose, b"{}")
+        for bad in (crypto.FIELD + "abc", crypto.FIELD + base64.b64encode(crypto.current_key_id() + bytes(40)).decode()):
+            self.db.execute("DELETE FROM documents")
+            self.db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('d', ?, ?, 'pdf')", (self.pid, bad))
+            start()
+            self.assertEqual(self.db.execute("SELECT path FROM documents").fetchone()[0], bad)
+            self.assertTrue(os.path.isfile(path) and os.path.isfile(loose))
+        self.db.execute("DELETE FROM documents")
+        start()
+        self.assertFalse(os.path.isfile(path) or os.path.isfile(loose))
+
+    # ---------------------------------------------------------------- one repair's unreadable row
+
+    def test_a_key_hash_not_worked_out_for_an_unreadable_row(self):
+        (_, a), (_, b) = self.pulled("fhir:Encounter/1", "Visit"), self.pulled("fhir:Encounter/2", "Another")
+        was = self.row(a)[3]
+        for bad in (DAMAGED, crypto.FIELD + base64.b64encode(crypto.current_key_id() + bytes(40)).decode(), crypto.enc("[1]")):
+            self.db.execute("UPDATE events SET key_hash=NULL")
+            self.db.execute("UPDATE events SET body=? WHERE id=?", (bad, a))
+            self.assertEqual(records.repair_state(self.db)["owed"], bad == DAMAGED)
+            for n in (1, 0):
+                self.assertEqual(records.backfill_key_hashes(self.db), n)
+            got = dict(self.db.execute("SELECT id, key_hash FROM events").fetchall())
+            self.assertIsNone(got[a])
+            self.assertEqual(got[b], records.key_hashes(self.db, ["fhir:Encounter/2"])["fhir:Encounter/2"])
+            start()
+            self.assertEqual(records.repair_state(self.db), self.LEFT)
+        self.db.execute("UPDATE events SET body=? WHERE id=?", (was, a))
+        start()
+        self.assertEqual(records.repair_state(self.db), self.DONE)
+        self.assertTrue(self.db.execute("SELECT key_hash FROM events WHERE id=?", (a,)).fetchone()[0])
+
+    def exported(self):
+        """An upload of Sanguity's own export, as an older version kept it."""
+        up = uploads.create(self.db, self.pid, None)
+        for name, body in (("README.txt", b"Sanguity export: x"), ("data.json", b"{}"), ("activity.json", b"[]"),
+                           ("cycle/cycle.json", b"{}")):
+            uploads.add_file(self.db, self.pid, up, name, io.BytesIO(body))
+        uploads.finish(self.db, self.pid, up, unzip=False)
+        return up
+
+    def manifest(self, up):
+        return self.db.execute("SELECT manifest FROM uploads WHERE id=?", (up,)).fetchone()[0]
+
+    def test_a_damaged_list_of_files_is_left_and_the_other_uploads_are_done(self):
+        bad, good = self.exported(), self.exported()
+        was = self.manifest(bad)
+        damaged = crypto.FIELD + base64.b64encode(crypto.current_key_id() + bytes(40)).decode()
+        self.db.execute("UPDATE uploads SET manifest=? WHERE id=?", (damaged, bad))
+        self.assertEqual(export.repair_state(self.db), {"owed": True, "left": 0})
+        for _ in range(2):
+            start()
+            self.assertEqual(self.manifest(bad), damaged)
+            self.assertEqual(export.repair_state(self.db), self.LEFT)
+            self.assertEqual(sorted(uploads.manifest(self.db, self.pid, good)), ["README.txt", "data.json"])
+        with self.assertRaises(crypto.KeyError_):   # never handed out as if it were done
+            export.plan(self.db, self.pid)
+        self.db.execute("UPDATE uploads SET manifest=? WHERE id=?", (was, bad))
+        start()
+        self.assertEqual(export.repair_state(self.db), self.DONE)
+        self.assertEqual(sorted(uploads.manifest(self.db, self.pid, bad)), ["README.txt", "data.json"])
+
+    def test_a_deletion_isnt_done_while_an_uploads_list_cant_be_read(self):
+        self.forget_notes()
+        up = self.exported()
+        with dbm.transaction(self.db):
+            cycle_tracking.delete_all(self.db, self.pid, None)
+        was = self.manifest(up)
+        self.db.execute("UPDATE uploads SET manifest=? WHERE id=?", (crypto.FIELD + "abc", up))
+        start()
+        self.assertTrue(cycle_tracking.owed(self.db, self.pid))
+        self.db.execute("UPDATE uploads SET manifest=? WHERE id=?", (was, up))
+        start()
+        self.assertFalse(cycle_tracking.owed(self.db, self.pid))
+        self.assertNotIn("cycle/cycle.json", uploads.manifest(self.db, self.pid, up))
+
+    def test_an_unreadable_saved_match_keeps_the_mark(self):
+        self.addCleanup(self.db.execute, "DELETE FROM labmaps")
+        self.addCleanup(dbm.meta_set, self.db, labmap.SCOPE_OLD, None)
+        good = crypto.enc(json.dumps({"name": "Fictional test", "unit": "mg", "loinc": None}))
+        for lookup, source in (("a", DAMAGED), ("b", good)):
+            self.db.execute("INSERT INTO labmaps(lookup, importer, source, created, created_name, profile_id) VALUES(?, 'x', ?, 0, '', ?)",
+                            (lookup, source, self.pid))
+        dbm.meta_set(self.db, labmap.SCOPE_OLD, "1")
+        self.assertEqual([labmap.scope_old(self.db) for _ in range(2)], [1, 0])
+        self.assertEqual(labmap.repair_state(self.db), self.LEFT)
+        self.db.execute("UPDATE labmaps SET source=? WHERE lookup='a'",
+                        (crypto.enc(json.dumps({"name": "Another test", "unit": None, "loinc": None})),))
+        self.assertEqual(labmap.scope_old(self.db), 1)
+        self.assertEqual(labmap.repair_state(self.db), self.DONE)
+        self.assertIsNone(dbm.meta_get(self.db, labmap.SCOPE_OLD))
+
+    def test_milestones_that_cant_be_read_are_never_written_over(self):
+        self.pulled("fhir:Encounter/1", "Visit", milestones=[{"date": "2026-02-01", "label": "Surgery"}])
+        for bad in (crypto.FIELD + "abc", crypto.FIELD + base64.b64encode(crypto.current_key_id() + bytes(40)).decode()):
+            self.db.execute("DELETE FROM settings WHERE profile_id=?", (self.pid,))
+            for key in ("milestones", "_watch.receiver"):
+                self.db.execute("INSERT INTO settings(key, profile_id, sealed, changed) VALUES(?, ?, ?, 0)", (key, self.pid, bad))
+            dbm.meta_set(self.db, milestones.MIGRATED, None)
+            start()
+            self.assertEqual({r[0] for r in self.db.execute("SELECT sealed FROM settings WHERE profile_id=?", (self.pid,))}, {bad})
+
+    # ---------------------------------------------------------------- cycle tracking's notes and setting
+
+    def receiver_says(self, purged):
+        path = cycle_tracking.path(self.db, self.pid)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        crypto.write_file(path, json.dumps({"on": False, "purged": purged, "purged_at": 1, "records": []}).encode())
+
+    def ask(self):
+        """A deletion asked for, which the receiver says it has done: its token."""
+        with dbm.transaction(self.db):
+            cycle_tracking.delete_all(self.db, self.pid, None)
+        token = cycle_tracking.setting(self.db, self.pid)["purge"]
+        self.receiver_says(token)
+        return token
+
+    def deletion(self):
+        return cycle_tracking.status(self.db, self.pid, "owner")["deletion"]
+
+    def test_an_unreadable_note_owes_the_deletion_again(self):
+        """Up to what there was when it was asked: what was recorded since stays, and it's said to be done once it is."""
+        seal, put_back = self.lost_key()
+        for name in (cycle_tracking.OWED, cycle_tracking.RESTORED):
+            with self.subTest(name):
+                self.forget_notes()
+                for k in self.NOTES:
+                    dbm.meta_set(self.db, k, None)
+                    dbm.meta_set(self.db, k + "_unread", None)
+                self.db.execute("DELETE FROM settings WHERE profile_id=?", (self.pid,))
+                with dbm.transaction(self.db):
+                    cycle_tracking.turn(self.db, self.pid, True, None)
+                (old, new), kept = [self.exported(), self.exported()], [self.pulled(f"fhir:Encounter/{n}", "V")[0] for n in (1, 2)]
+                for iid in kept:
+                    cycle_tracking.save_imported(self.db, self.pid, iid, [{"kind": "flow", "day": "2026-05-01", "value": "medium", "app": "x"}])
+                self.ask()
+                asked = cycle_tracking.setting(self.db, self.pid)["purge_at"]
+                for table, col, i in (("uploads", "created", new), ("imports", "at", kept[1])):
+                    self.db.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (asked + 60, i))
+                dbm.meta_set(self.db, cycle_tracking.OWED, None)
+                note = seal(json.dumps({str(self.pid): [0, 0, 0]} if name == cycle_tracking.OWED else [self.pid]))
+                dbm.meta_set(self.db, name, note)
+                self.assertEqual((self.deletion()["done"], self.deletion()["uploads_left"]), (None, True))
+                self.assertEqual(cycle_tracking.forget_done(self.db), 0)
+                with mock.patch.object(cycle_tracking, "strip_uploads", side_effect=cycle_tracking.NotRewritten(["OSError"])):   # weakened: no room, once
+                    quiet(cycle_tracking.restored, self.db)
+                self.assertIsNone(self.deletion()["done"], "not before it is")
+                start()
+                self.assertEqual((self.deletion()["done"], self.deletion()["uploads_left"]), (1, False))
+                self.assertNotIn("cycle/cycle.json", uploads.manifest(self.db, self.pid, old))
+                self.assertIn("cycle/cycle.json", uploads.manifest(self.db, self.pid, new))
+                self.assertEqual([os.path.isfile(cycle_tracking.imported_path(self.pid, i)) for i in kept], [False, True])
+                self.assertEqual(json.loads(dbm.meta_get(self.db, name + "_unread")), [note])
+                self.assertEqual(cycle_tracking.repair_state(self.db), self.LEFT)
+                before = rows(self.db)
+                start()
+                self.assertEqual(rows(self.db), before)
+        put_back()   # the restore's own note, readable late: still nothing recorded since goes
+        start()
+        self.assertEqual(cycle_tracking.repair_state(self.db), self.DONE)
+        self.assertEqual([dbm.meta_get(self.db, k + x) for k in self.NOTES for x in ("", "_unread")], [None] * 6)
+        self.assertIn("cycle/cycle.json", uploads.manifest(self.db, self.pid, new))
+
+    def test_a_deletion_waits_while_its_profiles_setting_cant_be_read(self):
+        self.forget_notes()
+        self.ask()
+        was = self.db.execute("SELECT sealed FROM settings WHERE key='_cycle'").fetchone()[0]
+        up = self.exported()
+        for note in (crypto.enc(json.dumps([self.pid])), crypto.FIELD + "abc"):   # the restore's, read or not
+            self.db.execute("UPDATE settings SET sealed=? WHERE key='_cycle'", (crypto.FIELD + "abc",))
+            dbm.meta_set(self.db, cycle_tracking.OWED, None)
+            dbm.meta_set(self.db, cycle_tracking.RESTORED, note)
+            for _ in range(2):
+                start()
+                self.assertEqual(json.loads(crypto.dec(dbm.meta_get(self.db, cycle_tracking.RESTORED))), [self.pid])
+            self.db.execute("UPDATE settings SET sealed=? WHERE key='_cycle'", (was,))
+            self.assertIsNone(self.deletion()["done"])
+        self.assertIn("cycle/cycle.json", uploads.manifest(self.db, self.pid, up))
+        start()
+        self.assertNotIn("cycle/cycle.json", uploads.manifest(self.db, self.pid, up))
+        self.assertIsNone(dbm.meta_get(self.db, cycle_tracking.RESTORED))
+
+    AT = dbm.now() - 1000   # (an upload no import used goes after days)
+
+    def tracked(self, **setting):
+        """The profile's setting as given (none: no row), and an import's cycle records and an upload made at AT + 50
+        and at AT + 150: [(import, upload), (import, upload)]."""
+        with dbm.transaction(self.db):
+            cycle_tracking._store(self.db, self.pid, {"on": True}, None)
+        out = []
+        for at in (self.AT + 50, self.AT + 150):
+            iid, up = self.pulled(f"fhir:Encounter/{at}", "V")[0], self.exported()
+            cycle_tracking.save_imported(self.db, self.pid, iid, [{"kind": "flow", "day": "2026-05-01", "value": "medium", "app": "x"}])
+            self.db.execute("UPDATE imports SET at=? WHERE id=?", (at, iid))
+            self.db.execute("UPDATE uploads SET created=? WHERE id=?", (at, up))
+            out.append((iid, up))
+        if setting:
+            cycle_tracking._store(self.db, self.pid, setting, None)
+        else:
+            self.db.execute("DELETE FROM settings WHERE profile_id=?", (self.pid,))
+        return out
+
+    def kept(self, items):
+        return [(os.path.isfile(cycle_tracking.imported_path(self.pid, i)), "cycle/cycle.json" in uploads.manifest(self.db, self.pid, u))
+                for i, u in items]
+
+    def test_a_restores_deletion_goes_up_to_the_later_of_turned_on_and_asked(self):
+        self.forget_notes()
+        for said in ({"since": self.AT, "purge": "x", "purge_at": self.AT + 100}, {"since": self.AT + 100}):   # asked after; never asked
+            with self.subTest(said):
+                items = self.tracked(on=True, **said)
+                dbm.meta_set(self.db, cycle_tracking.RESTORED, crypto.enc(json.dumps([self.pid])))
+                start()
+                self.assertEqual(self.kept(items), [(False, False), (True, True)])
+
+    def test_a_damaged_restores_note_reaches_a_profile_whose_setting_is_forgotten(self):
+        """Tracking off and its row gone (forget_done): only the note said a restore brought its records back."""
+        self.forget_notes()
+        off = self.pid, self.tracked()
+        self.pid = prof.create_profile(self.db, "Bea (fictional)")
+        on = self.pid, self.tracked(on=True, since=self.AT)
+        self.pid = prof.create_profile(self.db, "Cam (fictional)")
+        unset = self.pid, self.tracked(on=True, since=self.AT)
+        self.db.execute("UPDATE settings SET sealed=? WHERE key='_cycle' AND profile_id=?", (crypto.FIELD + "abc", self.pid))
+        dbm.meta_set(self.db, cycle_tracking.RESTORED, crypto.FIELD + "abc")
+        start()
+        for (self.pid, items), stays in ((off, False), (on, True), (unset, True)):
+            self.assertEqual(self.kept(items), [(stays, stays)] * 2)
+        self.assertEqual(cycle_tracking._owed(self.db), {})
+        self.assertEqual(cycle_tracking._brought_back(self.db), {unset[0]})
+
+    def test_a_deletion_held_by_an_unreadable_list_says_so_until_the_upload_is_removed(self):
+        self.forget_notes()
+        with dbm.transaction(self.db):
+            cycle_tracking.turn(self.db, self.pid, True, None)   # (off, its row would go once it's done)
+        up = self.exported()
+        with dbm.transaction(self.db):
+            cycle_tracking.delete_all(self.db, self.pid, None)
+        self.receiver_says(cycle_tracking.setting(self.db, self.pid)["purge"])
+        self.assertEqual((self.deletion()["uploads_left"], self.deletion()["unlisted"]), (True, False))
+        later = self.exported()
+        self.db.execute("UPDATE uploads SET manifest=? WHERE id=?", (crypto.FIELD + "abc", later))
+        self.assertFalse(self.deletion()["unlisted"], "not one the deletion covers")
+        self.db.execute("UPDATE uploads SET manifest=? WHERE id=?", (crypto.FIELD + "abc", up))
+        start()
+        self.assertEqual((self.deletion()["done"], self.deletion()["uploads_left"], self.deletion()["unlisted"]), (None, True, True))
+        uploads.discard(self.db, self.pid, up, asked=True)
+        start()
+        self.assertEqual((self.deletion()["done"], self.deletion()["uploads_left"], self.deletion()["unlisted"]), (1, False, False))
+
+    def test_the_notes_count_towards_a_key_missing_from_the_key_file(self):
+        self.forget_notes()
+        seal, _ = self.lost_key()
+        dbm.meta_set(self.db, cycle_tracking.OWED, seal("{}"))
+        dbm.meta_set(self.db, cycle_tracking.REFUSALS, seal("{}"))
+        self.opened()   # the notes alone: one thing
+        _, a = self.pulled("fhir:Encounter/1", "Visit")
+        self.db.execute("UPDATE events SET body=? WHERE id=?", (seal("{}"), a))
+        with self.assertRaises(SystemExit):
+            self.opened()
+
+    # ---------------------------------------------------------------- pages and exports
+
+    def signed_in(self):
+        self.addCleanup(self.db.execute, "DELETE FROM users WHERE username='ada'")
+        uid = accounts.create(self.db, "ada", password="a long password here")[0]
+        self.pid = prof.create_profile(self.db, "Cam (fictional)", owner_id=uid)
+        c = TestClient(main.app, base_url="http://testserver", raise_server_exceptions=False)
+        self.assertEqual(c.post("/api/login", json={"username": "ada", "password": "a long password here"},
+                                headers={"X-Sanguity": "1"}).status_code, 200)
+        c.headers["X-Sanguity"] = "1"
+        return c
+
+    def test_an_unreadable_setting_is_refused_in_words_and_never_written_over(self):
+        c, p = self.signed_in(), f"/api/profiles/{self.pid}"
+        for bad in (crypto.FIELD + "abc", crypto.enc("not json"), crypto.enc("[1]"),
+                    crypto.FIELD + base64.b64encode(crypto.current_key_id() + bytes(40)).decode()):
+            self.db.execute("DELETE FROM settings WHERE key='_cycle'")
+            self.db.execute("INSERT INTO settings(key, profile_id, sealed, changed) VALUES('_cycle', ?, ?, 0)", (self.pid, bad))
+            self.assertRaises(crypto.KeyError_, cycle_tracking.setting, self.db, self.pid)
+            with mock.patch.object(watch_keys, "ready", return_value=True):   # weakened: no receiver's folder here
+                got = [c.get(p + "/cycle"), c.put(p + "/cycle", json={"on": True}), c.put(p + "/cycle", json={"on": False}),
+                       c.post(p + "/cycle/delete")]
+            for r in got:
+                self.assertEqual((r.status_code, r.json()["detail"]), (409, "The cycle records aren't available to you here."))
+            r = c.get(p + "/summary")
+            self.assertEqual((r.status_code, "cycle" in [x["id"] for x in r.json()["sections"]]), (200, False))
+            self.assertEqual(self.db.execute("SELECT sealed FROM settings WHERE key='_cycle'").fetchone()[0], bad)
+
+    HEALTH = (b'<?xml version="1.0"?>\n<HealthData>\n <Record type="HKCategoryTypeIdentifierSexualActivity"/>\n'
+              b' <Record type="HKCategoryTypeIdentifierMenstrualFlow"/>\n</HealthData>\n')
+
+    def test_an_upload_while_the_setting_cant_be_read(self):
+        """Never kept with sexual activity, nor stripped of cycle records as if tracking were off; noted for a start that
+        can read it, and no lack of room blamed."""
+        self.forget_notes()
+        c, p = self.signed_in(), f"/api/profiles/{self.pid}"
+        self.db.execute("INSERT INTO settings(key, profile_id, sealed, changed) VALUES('_cycle', ?, ?, 0)", (self.pid, crypto.FIELD + "abc"))
+        up = c.post(p + "/uploads").json()["id"]
+        c.put(f"{p}/uploads/{up}/files", params={"path": "export.xml"}, content=self.HEALTH)
+        self.assertEqual(c.post(f"{p}/uploads/{up}/finish").status_code, 200)
+        path = uploads.stored_files(self.db, self.pid)[0][2]
+
+        def held():
+            data = crypto.read_file(path)
+            return b"SexualActivity" in data, b"MenstrualFlow" in data
+        self.assertEqual(held(), (False, True))
+        crypto.write_file(path, self.HEALTH)   # and one an older version kept
+        dbm.meta_set(self.db, cycle_tracking.STRIPPED, None)
+        log = start()
+        self.assertEqual(held(), (False, True))
+        self.assertIn("UnreadableSetting", log)
+        self.assertNotIn("room", log)
+        self.db.execute("DELETE FROM settings WHERE key='_cycle'")   # read again: off
+        start()
+        self.assertEqual(held(), (False, False))
+        self.assertEqual(cycle_tracking.repair_state(self.db), self.DONE)
+
+    def folder_of(self, readme):
+        up = uploads.create(self.db, self.pid, None)
+        for name, body in (("a/data.json", b"{}"), ("a/activity.json", b"[1]"), ("a/cycle/cycle.json", b"[2]"),
+                           ("a/prep/only-me.json", b"[3]"), ("a/notes.txt", b"hello")) + ((("a/README.txt", readme),) if readme else ()):
+            uploads.add_file(self.db, self.pid, up, name, io.BytesIO(body))
+        uploads.finish(self.db, self.pid, up, unzip=False)
+        return up, {rel: path for u, rel, path in uploads.stored_files(self.db, self.pid) if u == up}
+
+    def test_a_folder_that_may_be_an_export_hands_out_nothing_private(self):
+        def named(p):
+            out = b""
+            try:
+                for piece in export.stream(p, "ada"):
+                    out += piece
+            except crypto.KeyError_:
+                pass
+            return out
+        for case in ("missing", "damaged", "gone"):
+            with self.subTest(case):
+                self.db.execute("DELETE FROM uploads")
+                up, files = self.folder_of(None if case == "missing" else b"Sanguity export: x")
+                if case == "damaged":
+                    with open(files["a/README.txt"], "r+b") as f:
+                        f.seek(25)
+                        f.write(b"XXXX")
+                elif case == "gone":
+                    os.remove(files["a/README.txt"])
+                out = named(export.plan(self.db, self.pid))
+                self.assertIn(b"a/notes.txt", out)
+                # (activity.json with no README.txt listed is the person's own: tests/test_export.py has it handed out)
+                for private in ("cycle/cycle.json", "prep/only-me.json") + (() if case == "missing" else ("activity.json",)):
+                    self.assertNotIn(f"uploads/{up}/a/{private}".encode(), out)
+        self.db.execute("DELETE FROM uploads")   # its README.txt says it's something else: handed out whole
+        up, _ = self.folder_of(b"My own notes")
+        self.assertIn(f"uploads/{up}/a/activity.json".encode(), named(export.plan(self.db, self.pid)))
+
+    def test_an_unreadable_list_of_files_hides_no_import_and_can_be_undone(self):
+        uid = accounts.create(self.db, "ada", password="a long password here")[0]
+        self.addCleanup(self.db.execute, "DELETE FROM users WHERE username='ada'")
+        for bad in (crypto.FIELD + "abc", crypto.FIELD + base64.b64encode(crypto.current_key_id() + bytes(40)).decode()):
+            up, (iid, _) = self.exported(), self.pulled("fhir:Encounter/1", "Visit")
+            self.db.execute("UPDATE imports SET connection_id=NULL WHERE id=?", (iid,))
+            self.db.execute("INSERT INTO jobs(profile_id, upload_id, state, import_id, created) VALUES(?, ?, 'done', ?, 0)", (self.pid, up, iid))
+            self.db.execute("UPDATE uploads SET manifest=? WHERE id=?", (bad, up))
+            [entry] = [e for e in history.entries(self.db, self.pid) if e["id"] == iid]
+            self.assertEqual(entry["files"], [])
+            history.undo(self.db, self.pid, iid, {"id": uid, "username": "ada"})
+            self.assertEqual(self.db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
+
+    def test_a_note_set_aside_is_read_again_once_its_key_is_back(self):
+        self.forget_notes()
+        seal, put_back = self.lost_key()
+        other = prof.create_profile(self.db, "Bea (fictional)")
+        dbm.meta_set(self.db, cycle_tracking.OWED, seal(json.dumps({str(other): [1, 2, 3], str(self.pid): [1, 1, 1]})))
+        dbm.meta_set(self.db, cycle_tracking.REFUSALS, seal('{"s1": 3, "s2": 1}'))
+        cycle_tracking._set_owed(self.db, {self.pid: (9, 9, 9)})
+        cycle_tracking._set_refusals(self.db, {"s2": 2})
+        atrest.seal_everything(self.db)
+        self.assertEqual(cycle_tracking._owed(self.db), {self.pid: (9, 9, 9)})
+        put_back()
+        atrest.seal_everything(self.db)   # (as server.manage reencrypt does, before the older line goes)
+        self.assertEqual(cycle_tracking._owed(self.db), {self.pid: (9, 9, 9), other: (1, 2, 3)})
+        self.assertEqual(cycle_tracking._refusals(self.db), {"s1": 3, "s2": 2})
+        self.assertIsNone(dbm.meta_get(self.db, cycle_tracking.OWED + "_unread"))
+
+    def test_an_unreadable_tracking_setting_isnt_taken_as_off(self):
+        """Taken as off, its row would go, its uploads lose their cycle records and the receiver delete its own."""
+        keys_file = os.path.join(TMP, "watch-keys", "receiver-secrets.json")
+        os.makedirs(os.path.dirname(keys_file), exist_ok=True)
+        patch = mock.patch.object(config, "WATCH_KEYS", keys_file)   # weakened: the receiver's folder, in the test's own
+        patch.start()
+        self.addCleanup(patch.stop)
+        with dbm.transaction(self.db):
+            cycle_tracking.turn(self.db, self.pid, True, None)
+        up, (health, path) = self.exported(), self.upload()
+        slot = watch_keys._slot_for(self.db, self.pid)
+        watch_keys.publish(self.db)
+        for bad in (crypto.FIELD + "abc", crypto.FIELD + base64.b64encode(crypto.current_key_id() + bytes(40)).decode()):
+            for there in (True, False):
+                if not there:
+                    os.remove(keys_file)
+                self.db.execute("UPDATE settings SET sealed=? WHERE key='_cycle'", (bad,))
+                start()
+                self.assertEqual(self.db.execute("SELECT sealed FROM settings WHERE key='_cycle'").fetchone()[0], bad)
+                self.assertIn("cycle/cycle.json", uploads.manifest(self.db, self.pid, up))
+                self.assertNotIn(b"SexualActivity", crypto.read_file(path), "never kept, whatever the setting")
+                self.assertEqual(json.loads(crypto.read_file(keys_file))["cycle"], [slot])
+                self.assertEqual(export.repair_state(self.db), self.LEFT)
+                self.assertEqual(cycle_tracking.repair_state(self.db), {"owed": False, "left": 3})   # it, and both uploads
 
 
 if __name__ == "__main__":
