@@ -263,6 +263,12 @@ def _owe(db, pid):
     _set_owed(db, {**_owed(db), int(pid): _limits(db, pid)})
 
 
+def covers(db, pid, jid):
+    """(jobs, as a review is saved) Whether a deletion still owed covers job jid: what it holds isn't kept."""
+    owed = _owed(db)
+    return int(pid) in owed and (owed[int(pid)] is None or jid <= owed[int(pid)][2])
+
+
 def _paid(db, pid, lim):
     """(drop_imported) The profile's part owed taken off, unless a deletion asked since (other ids) owes more."""
     with dbm.transaction(db):
@@ -624,13 +630,13 @@ def strip_old(db):
 
 
 def repair_state(db):
-    """strip_old's, and the notes and settings that can't be read (repairs.py)."""
+    """strip_old's; and restored's: the deletions owed, the notes and settings that can't be read (repairs.py)."""
     def waiting():
         upto, _, done = (dbm.meta_get(db, STRIPPED) or "").partition(":")
         return not done or int(done) < int(upto)
     from . import repairs
     return repairs.state(db, {"cycle.strip": waiting,
-                              "cycle.notes": lambda: _unread(db)})
+                              "cycle.notes": lambda: _unread(db) or _owed(db)})
 
 
 def _kept_on(db, pid, created):
@@ -713,7 +719,7 @@ def _cut(pieces):
         return
 
 
-def drop_imported(db, pid, who=None, ip=None, start=False):
+def drop_imported(db, pid, who=None, ip=None, start=False, full=None):
     """Delete every cycle record uploaded exports brought this profile: the imports' own, and those in an import's
     preview still waiting to be confirmed (its sealed file is written again without them; one that held nothing else
     is cancelled, its upload removed, as who would with Cancel, #539). Called once the change has committed
@@ -728,12 +734,13 @@ def drop_imported(db, pid, who=None, ip=None, start=False):
     job rows count them no more (_uncount), and the profile's data a restore set aside is done as well (_drop_aside).
     start (restored: at start, or a restore): a file the child was refused is noted, and one refused at TRIES starts
     isn't tried at start again (#1545: each could take the child's whole time while start-up holds the app's lock);
-    the deletion stays owed (not done, on the page) until it's written, by a deletion asked again, or gone."""
+    the deletion stays owed (not done, on the page) until it's written, by a deletion asked again, or gone.
+    full: a list pid is added to where there was no room for a copy: what a later start can finish, once there is."""
     from . import export, jobs
     lim = _owed(db).get(int(pid))
     up_to, imp_to, job_to = lim or (None, None, None)
     _drop_files(imported_dir(pid), imp_to)
-    unread = []
+    unread, unwritten, room = [], [], True   # unwritten: the reviews that couldn't be read or written, as they were (_drop_aside's too)
     export.strip_uploads(db, pid, cycle=False, upto=up_to, left=unread)   # and an export of Sanguity's uploaded here, its cycle/cycle.json (#918)
     q = "SELECT id FROM jobs WHERE profile_id=? AND (state='preview' OR state='running' AND stage IS NOT 'saving')"
     for (jid,) in db.execute(q + ("" if job_to is None else " AND id<=?"), (pid,) + (() if job_to is None else (job_to,))).fetchall():
@@ -743,24 +750,33 @@ def drop_imported(db, pid, who=None, ip=None, start=False):
             try:
                 held = json.loads(crypto.read_file(path)) if r else {}
                 report = json.loads(crypto.dec(r["summary"])) if r and r["summary"] else None
-            except (OSError, ValueError, crypto.KeyError_):
+            except FileNotFoundError:   # (none yet: its columns to be matched)
+                continue
+            except (OSError, ValueError, crypto.KeyError_) as e:   # it may hold them: not done
+                unwritten.append(type(e).__name__)
                 continue
             if not r:
                 continue
             had = isinstance(held.get("watch"), dict) and held["watch"].pop("cycle", None) is not None
             if jobs._holds_nothing(held) and not jobs._first_pull(db, jid):   # an upload of cycle records only (#539),
                 jobs._cancel(db, pid, jid, who, ip)   # or one left holding nothing whatever it held (#542)
-            elif had and jobs.rewrite_preview(db, jid, path, held):
-                if isinstance(report, dict) and (report.get("counts") or {}).pop("cycle", None) is not None:   # nor counted
-                    # and read again without them (#534): what's new then
-                    db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (crypto.enc(json.dumps({**report, "stamp": None})), jid))
-                    jobs.freshen_held(db, pid, jid)
+            elif had:
+                try:
+                    if jobs.rewrite_preview(db, jid, path, held) and isinstance(report, dict) and \
+                            (report.get("counts") or {}).pop("cycle", None) is not None:   # nor counted
+                        # and read again without them (#534): what's new then
+                        db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (crypto.enc(json.dumps({**report, "stamp": None})), jid))
+                        jobs.freshen_held(db, pid, jid)
+                except OSError as e:
+                    unwritten.append(type(e).__name__)
+                    room = room and e.errno not in NO_SPACE
     _uncount(db, pid, job_to)
     if start:
         _tidy_refusals(db)
     skip = {int(x) for x in _given_up(db, "d")} if start else set()
     skip_aside = _given_up(db, "a") if start else set()
-    errs, keys, passed = [NotRewritten([UNLISTED] * len(unread))] if unread else [], [], 0
+    errs = [NotRewritten([UNLISTED] * len(unread) + unwritten, full=not room)] if unread or unwritten else []
+    keys, passed = [], 0
     try:   # the exports uploaded, written again without them (#555)
         strip_uploads(db, pid, upto=up_to, skip=skip)
     except NotRewritten as e:
@@ -777,6 +793,8 @@ def drop_imported(db, pid, who=None, ip=None, start=False):
     held = passed or skip and db.execute(   # (#1545) given up at start: not done yet
         "SELECT 1 FROM uploads WHERE profile_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))"
         + ("" if up_to is None else " AND id<=?"), (pid, json.dumps(sorted(skip))) + (() if up_to is None else (up_to,))).fetchone()
+    if full is not None and any(e.full for e in errs):
+        full.append(int(pid))
     if errs or held:
         with dbm.transaction(db):   # owed still, whatever another deletion's run did meanwhile
             owed = _owed(db)
@@ -839,7 +857,7 @@ def _drop_aside(db, pid, lim, skip=()):
     deletes it as it takes it in, or it goes with its folder."""
     from . import backup, sandbox
     up_to, imp_to, job_to = lim or (None, None, None)
-    types, failed, refused, passed = sorted(_left_out(False)), [], [], 0
+    types, failed, refused, passed, full = sorted(_left_out(False)), [], [], 0, False
     for r in backup.replaced():
         aside = os.path.join(config.DATA_DIR, r["name"])
         base = os.path.join(aside, "profiles", str(int(pid)))
@@ -854,13 +872,15 @@ def _drop_aside(db, pid, lim, skip=()):
         for path in _numbered(os.path.join(base, "previews"), job_to):
             try:
                 held = json.loads(crypto.read_file(path))
-            except (OSError, ValueError, crypto.KeyError_):   # (as drop_imported passes one over)
+            except (OSError, ValueError, crypto.KeyError_) as e:   # (as drop_imported: it may hold them)
+                failed.append(type(e).__name__)
                 continue
             if isinstance(held, dict) and isinstance(held.get("watch"), dict) and held["watch"].pop("cycle", None) is not None:
                 try:
                     crypto.write_file(path, crypto.utf8(json.dumps(held, separators=(",", ":"), ensure_ascii=False)))
                 except OSError as e:
                     failed.append(type(e).__name__)
+                    full = full or e.errno in NO_SPACE
         for folder in _numbered(os.path.join(base, "uploads"), up_to):
             for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
                 path = os.path.join(folder, n)
@@ -884,8 +904,9 @@ def _drop_aside(db, pid, lim, skip=()):
                     continue
                 except (crypto.KeyError_, OSError) as e:
                     failed.append(getattr(e, "child_type", None) or type(e).__name__)
+                    full = full or getattr(e, "full", False) or getattr(e, "errno", None) in NO_SPACE
     if failed:
-        raise NotRewritten(failed, refused)
+        raise NotRewritten(failed, refused, full)
     return passed
 
 
@@ -946,14 +967,15 @@ def restored(db, start=True):
         if pids - wait:
             _set_owed(db, {**_owed(db), **{p: _asked(db, p) for p in pids - wait}})
             _set_note(db, RESTORED, sorted(wait))
-    done = 0
+    done, full = 0, []
     for pid in sorted(_owed(db)):
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():   # deleted since: nothing of it left
             with dbm.transaction(db):
                 _set_owed(db, {p: lim for p, lim in _owed(db).items() if p != pid})
-        elif drop_imported(db, pid, start=start):
+        elif drop_imported(db, pid, start=start, full=full):
             done += 1
-    repairs.tried(db, "cycle.notes", _unread(db))
+    # what is owed still: no room for a copy, and a start with room finishes it; else what can't be read or written is left
+    repairs.tried(db, "cycle.notes", _unread(db) + [f"deletion {p}" for p in _owed(db) if p not in full], owed=bool(full))
     return done
 
 

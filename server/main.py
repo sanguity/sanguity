@@ -135,6 +135,8 @@ async def lifespan(app):
         try:
             if config.DEMO:
                 demo.check_install(db)   # (#1176) before anything else: demo mode only on an install that holds nothing but the demo
+            from . import ready   # whether this install is ready for 0.5.0: not known while the repairs below run
+            ready.begin(db)
             prof.check_folders(db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
@@ -236,6 +238,7 @@ async def lifespan(app):
                 from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
                 updates.seen(db)
             restart_settings.log_start(db)   # (#1121) a start that fell back to the settings before, in the install log
+            ready.note(db)   # last, once every repair above has run
         finally:
             db.close()
         workers = background_workers()

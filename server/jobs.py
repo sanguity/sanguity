@@ -785,7 +785,8 @@ def _save(db, j):
         # saved, which drop_imported leaves alone); left holding nothing, it's cancelled like an empty preview, its
         # upload removed, not saved as an import of nothing
         cancelled = None
-        if isinstance(watch, dict) and watch.get("cycle") and not cycle_tracking.is_on(db, pid):
+        # (or its deletion still owed: this review couldn't be written again without them)
+        if isinstance(watch, dict) and watch.get("cycle") and (not cycle_tracking.is_on(db, pid) or cycle_tracking.covers(db, pid, jid)):
             watch = {k: v for k, v in watch.items() if k != "cycle"}
             if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running",

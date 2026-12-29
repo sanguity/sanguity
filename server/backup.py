@@ -1486,6 +1486,8 @@ def _ready(path, now_path):
                 # older than the one it's under
                 con.execute("DELETE FROM main.meta WHERE k=?", (offsite.UID_META,))
                 out["offsite_phrase"] = con.execute("DELETE FROM main.meta WHERE k=?", (offsite.RECOVERY_META,)).rowcount > 0
+            from .ready import ROW   # not ready for 0.5.0 until a start has done the backup's own repairs
+            con.execute("DELETE FROM main.meta WHERE k=?", (ROW,))
             out["sessions"] = con.execute("DELETE FROM main.sessions").rowcount   # everyone signs in again
             broken = sorted(set(map(tuple, con.execute("PRAGMA main.foreign_key_check"))) - before)
             if broken:

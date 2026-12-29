@@ -21,6 +21,7 @@ async function loadGenAbout() {
       ["Settings", a.settings_where],
       ["Set where it's deployed", a.settings_deployed],
       ["Runs as", `User ${a.runs_as.uid}, group ${a.runs_as.gid}`, a.runs_as.set_by]]),
+    el("p", {text: a.ready}),   // "Ready for 0.5.0: …" (server/ready.py)
     el("h3", {class: "sub", text: "Folders"}),
     gbLines([...a.folders.map(f => [f.what, el("code", {text: f.path}), f.set_by]),
       ["Configuration", [a.config.folder ? el("code", {text: a.config.folder}) : null, `${a.config.folder ? ": " : ""}${a.config.files.join(", ")}, read as the app starts`], a.config.set_by]]),

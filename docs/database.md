@@ -148,6 +148,11 @@ filled after it. Schema version 65 (DOC-2, #1401) sets `keydocs_moved`: once, at
 that checks the key), each profile's `keyDocs` setting is moved into the documents' catalogue
 (`doccat.move_keydocs`, see **doc_catalog** under [Records and imports](#records-and-imports)), then it's cleared; a profile whose marks can't
 be moved keeps them in its setting, named in the log by number. Two marks of one file with different legal kinds: the first record's is kept as the document's, and the other is added to the document's note ("Also marked as ...") where the note has room; the log says by number that one was put in a note.
+`ready_for_0.5.0` (no schema step, `server/ready.py`) says whether the start-up repairs have finished, for 0.5.0, which
+opens this database without doing them. Plain JSON, names of repairs and counts only: `schema`, `by` (the version that
+wrote it), `owed` (the repairs still to do), `left` (what each one tried and left as it was) and `background` (documents
+without their hash yet). Each start removes the row before its first repair and writes it after the last, and a restore
+removes it. The install is ready when `schema` is the database's version, `by` is 0.4.2 or later, `owed` is empty, and no `restore-under-way.json` is in the data folder.
 
 **oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
 found by (issuer, subject); none is made automatically.

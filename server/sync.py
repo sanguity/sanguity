@@ -1494,21 +1494,22 @@ def backfill_keys(db):
     Nothing else holds them: a row is [name, value, unit, range, flag] and a result [time, value, low, high, flag...],
     with no Observation id, and an upload's files go once its job ends, so an upload's labitems keep none. A
     connection's store goes at Disconnect: its records take theirs from another connection's to the same server
-    (fhir_base) of the same profile, the same portal connected again. An event that can't be read is left as it is and
-    counted, and the mark kept, so each start tries it again. -> how many labitems were given keys"""
+    (fhir_base) of the same profile, the same portal connected again. An event or a store that can't be read is left as it is
+    and counted, and the mark kept, so each start tries it again (a store's until it can be read or its connection goes). -> how many labitems were given keys"""
     from . import repairs
     if not dbm.meta_get(db, KEYS_TO_GIVE):
         repairs.tried(db, KEYS_REPAIR)
         return 0
     n, left = 0, set()
     for c in db.execute("SELECT * FROM connections ORDER BY id").fetchall():
-        store = _load_store(c["profile_id"], c["id"])
-        if len(store["resources"]) <= 1:
-            continue
         try:
+            store = _load_store(c["profile_id"], c["id"])
+            if len(store["resources"]) <= 1:
+                continue
             full = _whole(c, store) or {}
         except Exception:   # one store that can't be read stops none of the rest, nor the start-up
             log.exception("connection %s: its store couldn't be read to give its lab events their keys", c["id"])
+            left.add(f"connection {c['id']}")
             continue
         made = {e["key"]: full["details"].get(str(e["id"])) for e in full.get("events") or []
                 if isinstance(e, dict) and e.get("k") == "labitem" and isinstance(e.get("key"), str)}
@@ -1537,7 +1538,7 @@ def backfill_keys(db):
     if not left:
         dbm.meta_set(db, KEYS_TO_GIVE, None)
     else:
-        print(f"Couldn't read {len(left)} record(s) while giving lab events their rows' own records; they were left as "
+        print(f"Couldn't read {len(left)} record(s) or source(s) while giving lab events their rows' own records; they were left as "
               "they were (tried again at the next start-up).", flush=True)
     repairs.tried(db, KEYS_REPAIR, left)
     return n
