@@ -10,7 +10,7 @@ a share link; in an export and the visit summary only when ticked. All data here
 
   python3 tests/test_cycle.py
 """
-import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, time, unittest, urllib.request, zipfile
+import datetime, errno, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, time, unittest, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-cycle-test-")
@@ -1985,6 +1985,65 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         self.assertEqual(held(stranger), {"imported", "upload", "preview"}, "another person's with its number: left")
         st = self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()
         self.assertFalse(st["deletion"]["uploads_left"], "the app's part done")
+
+    def test_9l3_a_waiting_review_that_cant_be_written_or_read(self):
+        """A deletion while a waiting review can't be written again without its cycle records (no room), or read, answers
+        as for an upload that can't be: not done, the review as it was, the uploads done all the same. Saved meanwhile it
+        brings none, tracking on or off. Once there's room, a later start does it."""
+        import contextlib
+        from unittest import mock
+        from server import jobs
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Noa (fictional)", owner_id=self.uid["robin"])
+        self.addCleanup(self._drop_uploads, pid)
+        c, url = self.c["robin"], f"/api/profiles/{pid}/cycle"
+        write, read = crypto.write_file, crypto.read_file
+
+        def no_room(path, data):
+            if os.sep + "previews" + os.sep in path:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            write(path, data)
+
+        def not_read(path):
+            if os.sep + "previews" + os.sep in path:
+                raise OSError(errno.EIO, "Input/output error")
+            return read(path)
+
+        def asked(off):
+            """Tracking turned off (or everything deleted), with nothing said to be done. """
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = c.put(url, json={"on": False}, headers=H) if off else c.post(url + "/delete", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual((r.json()["deletion"]["done"], r.json()["deletion"]["uploads_left"]), (None, True))
+        for off in (True, False):
+            for name, fail in (("write_file", no_room), ("read_file", not_read)):
+                with self.subTest(name, off=off):
+                    c.put(url, json={"on": True}, headers=H)
+                    jid = self.import_export(pid, confirm=False)[0]["id"]
+                    path = jobs.preview_path(pid, jid)
+                    before = read(path)
+                    self.assertIn(b'"cycle"', before)
+                    with mock.patch.object(crypto, name, fail):   # weakened: a disk that fails for the review's file alone
+                        asked(off)
+                        with contextlib.redirect_stdout(io.StringIO()) as said:
+                            self.assertEqual(cycle_tracking.restored(db), 0, "a start: still owed, and it goes on")
+                        self.assertIn("tried again at the next start", said.getvalue())
+                    self.assertEqual(read(path), before, "as it was")
+                    for body in self._kept(pid).values():
+                        self.assertFalse(any(w in body.lower() for w in HK_CYCLE), "the uploads done all the same")
+                    self.assertEqual(cycle_tracking.restored(db), 1)
+                    self.assertNotIn(b'"cycle"', read(path))
+                    self.assertFalse(c.get(url).json()["deletion"]["uploads_left"])
+                    self.assertEqual(c.post(f"/api/profiles/{pid}/jobs/{jid}/discard", headers=H).status_code, 200)
+        # saved while its deletion waits, tracking on: it brings none
+        jid = self.import_export(pid, confirm=False)[0]["id"]
+        with mock.patch.object(crypto, "write_file", no_room):   # weakened: as above
+            asked(False)
+        self.assertEqual(c.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", headers=H).status_code, 202)
+        self.assertIn(self.wait_job(pid, jid, ("done", "discarded", "failed"))["state"], ("done", "discarded"))
+        self.assertFalse(os.path.exists(cycle_tracking.imported_dir(pid)))
+        self.assertEqual(cycle_tracking.restored(db), 1)
 
     def test_9l2_a_set_aside_database_without_uid_or_that_cant_be_read(self):   # #1591
         """The profile a restore set aside is told by backup._same_profiles' identity: profiles.uid, or 'p<id>.<created>'
