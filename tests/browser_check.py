@@ -2797,6 +2797,9 @@ def general_about_check(browser, base, cookies, check):
               and got[0][6:12] == ["Data", "Backups", "Encryption key", "Record exports", "Phone and watch data", "Configuration"]
               and got[1] == ["https://github.com/sanguity/sanguity/releases", "_blank", "noopener noreferrer"]
               and "Schema version " in got[3] and hosts == {urllib.parse.urlsplit(base).netloc}, [got, hosts])
+        check("…and one line says whether it's ready for 0.5.0, in the server's words (server/ready.py)",
+              pg.evaluate("""fetch('api/settings/install/about').then(r => r.json()).then(a => a.ready.startsWith('Ready for 0.5.0: ') &&
+                [...document.querySelectorAll('#genAbout p')].filter(p => p.textContent === a.ready).length === 1)"""), got[3])
         rows = pg.evaluate("""[...document.querySelectorAll('#genAbout dt')].map(d => [d.textContent, d.nextElementSibling && d.nextElementSibling.textContent])""")
         row = dict(rows[:12])
         want = pg.evaluate("fetch('api/settings/install/about').then(r => r.json()).then(a => a.settings_deployed)")
