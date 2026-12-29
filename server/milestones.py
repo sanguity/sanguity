@@ -57,8 +57,19 @@ def clean(items, where):
     return check(out)
 
 
+def _row(db, pid):
+    return db.execute("SELECT value, sealed FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, pid)).fetchone()
+
+
 def _has(db, pid):
-    return KEY in settings.stored(db, "profile", pid)
+    """Whether the profile has milestones set, one's that can't be read too: they're never written over."""
+    return _row(db, pid) is not None
+
+
+def _set(db, pid):
+    """The profile's milestones as they're set now, or None; raises (UNREAD) where they can't be read."""
+    r = _row(db, pid)
+    return settings._load(r) if r else None
 
 
 # meta: still waiting on what couldn't be read, {"meta": [profile ids], "corr": {profile id: a keyed hash of the
@@ -109,7 +120,7 @@ def _waiting(db):
 def _as_given(db, pid):
     """A keyed hash of the profile's milestones as they're set now (records' key_hash secret: nothing plain says them)."""
     from . import records
-    return records._hash(records._key_secret(db), json.dumps(settings.stored(db, "profile", pid).get(KEY), sort_keys=True))
+    return records._hash(records._key_secret(db), json.dumps(_set(db, pid), sort_keys=True))
 
 
 def migrate(db):
@@ -143,10 +154,14 @@ def migrate(db):
             if corr is None and pid in linked:
                 still["corr"][pid] = _as_given(db, pid)
         for pid, given in ((p, h) for p, h in was["corr"].items() if p in pids):
-            if corr is None:
+            try:
+                same = None if corr is None else _as_given(db, pid) == given
+            except UNREAD:   # what they are now can't be told: the file's wait
+                same = None
+            if same is None:
                 still["corr"][pid] = given
-            elif _as_given(db, pid) == given:
-                n += _give(db, pid, (settings.stored(db, "profile", pid).get(KEY) or []) + corr)
+            elif same:
+                n += _give(db, pid, (_set(db, pid) or []) + corr)
         if not done:
             dbm.meta_set(db, MIGRATED, str(dbm.now()))
         dbm.meta_set(db, WAITING, json.dumps(still) if any(still.values()) else None)

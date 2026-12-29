@@ -1294,12 +1294,12 @@ def _keep_sources(con, now_tables):
 
 
 def _cycle_of(sealed):
-    """A cycle tracking settings row's value (cycle_tracking.setting's), {} where it can't be read."""
+    """A cycle tracking settings row's value (cycle_tracking.setting's), None where it can't be read."""
     try:
         v = json.loads(crypto.dec(sealed)) if sealed else {}
     except (ValueError, TypeError, crypto.KeyError_):
-        return {}
-    return v if isinstance(v, dict) else {}
+        return None
+    return v if isinstance(v, dict) else None
 
 
 def _cycle_gone(con, now_tables):
@@ -1307,12 +1307,16 @@ def _cycle_gone(con, now_tables):
     off today (or no row: off, its deletion done, #935; or the profile deleted since), or a deletion asked for since
     (today's latest isn't the backup's). restore() deletes them as turning tracking off does (cycle_tracking.
     drop_imported: an uploaded export's, every upload's); the watch receiver deletes its copy when it starts, as for
-    any profile with tracking off, or a deletion it hasn't done."""
+    any profile with tracking off, or a deletion it hasn't done. One whose setting can't be read, today's or the backup's,
+    is among them unless today's plainly keeps them: restore() leaves its records until today's can be read."""
     rows = lambda schema, where="": {r[0]: _cycle_of(r[1]) for r in con.execute(   # noqa: E731
         f"SELECT profile_id, sealed FROM {schema}.settings WHERE key=? AND user_id IS NULL AND profile_id IS NOT NULL{where}", (CYCLE,))}
     # (#1189) today's choice is only for the same profile: another person's with the same number is as one deleted since
     then, now = rows("main"), rows("now", f" AND profile_id IN (SELECT id FROM {KEPT})") if "settings" in now_tables else {}
-    return sorted(p for p, v in then.items() if v.get("on") and (not now.get(p, {}).get("on") or now[p].get("purge") not in (None, v.get("purge"))))
+
+    def kept(v, n):
+        return n is not None and n.get("on") and n.get("purge") in (None, (v or {}).get("purge"))
+    return sorted(p for p, v in then.items() if (v is None or v.get("on")) and not kept(v, now.get(p, {})))
 
 
 def _keep_access(con, now_tables):

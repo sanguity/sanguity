@@ -111,7 +111,7 @@ def _names(db, pid, upload_id, summary=None):
     from .export import ONLY_ME_IN   # (here: export reads history's neighbours at import)
     try:
         names = uploads.manifest(db, pid, upload_id)
-    except uploads.UploadError:
+    except (uploads.UploadError, crypto.KeyError_, ValueError, TypeError, KeyError):   # (one unreadable list hides no import)
         names = []
     # (visit-prep 8) never an export's prep/only-me.json, its uploader's own Only me items: still there while another
     # job reads the upload (jobs._save takes it out once none does)

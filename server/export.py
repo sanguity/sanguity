@@ -260,10 +260,11 @@ def _uploads_cycle_json(stored):
 ONLY_ME = "prep/only-me.json"   # (visit-prep 8) the exporting account's own Only me visit prep items
 
 
-def _uploads_part(stored, part):
+def _uploads_part(stored, part, unread=False):
     """The (upload id, relpath) of each uploaded export of Sanguity's file part (its path's pieces, as the export
     names it) among stored ((upload id, relpath, sealed file), uploads.stored_files): an export found by its README.txt
-    beside a data.json (exports_in)."""
+    beside a data.json (exports_in). One whose README.txt is missing or can't be read counts as one: it may be. unread: only those whose README.txt is
+    listed and can't be read."""
     by = {}
     for up, rel, path in stored:
         by.setdefault(up, {})[rel] = path
@@ -275,7 +276,11 @@ def _uploads_part(stored, part):
             return b""
     out = set()
     for up, files in by.items():
-        for base in exports_in(files, lambda rel: head(files, rel)):
+        for base in {posixpath.dirname(rel) for rel in files if posixpath.basename(rel) == "data.json"}:
+            readme = posixpath.join(base, "README.txt")
+            said = head(files, readme) if readme in files else b""
+            if (readme not in files or said) if unread else said and not said.startswith(SAID):
+                continue
             if (cj := posixpath.join(base, *part)) in files:
                 out.add((up, cj))
     return out
@@ -354,6 +359,8 @@ def stream(p, exported_by, now=None, uid=None):
     # (visit-prep 8) never an uploaded export's prep/only-me.json: its uploader's own, read back for them alone as it's
     # saved (jobs._prep_own), whoever exports, the uploader too
     theirs = _uploads_part(p["uploads"], ONLY_ME.split("/"))
+    theirs |= _uploads_part(p["uploads"], ["activity.json"], unread=True)   # (nor its activity log, #918, where
+    # strip_uploads couldn't tell; a folder that never had a README.txt keeps the person's own file)
     gone = {"uploaded file(s)": 0, "photo(s)": 0}   # no longer on the server, said in README.txt as the documents' links are
     for upload_id, rel, path in p["uploads"]:   # an Apple Health export's cycle records only when ticked in (#1205)
         if (upload_id, rel) in unticked or (upload_id, rel) in theirs:   # nor an uploaded export of Sanguity's
@@ -456,6 +463,9 @@ DOC_FILE = re.compile(r"^documents/([^/]+)/([^/]+)$")   # a document's own file,
 MAX_ENTRIES, MAX_BYTES = 100_000, 16 * 2**30
 
 
+SAID = b"Sanguity export"   # how an export's README.txt begins
+
+
 def exports_in(paths, head):
     """(#918) The folders of an upload's files (paths) that are an export of Sanguity's: a README.txt beginning
     "Sanguity export" (head(rel): its first bytes) beside a data.json, at any depth."""
@@ -463,12 +473,15 @@ def exports_in(paths, head):
     out = []
     for rel in sorted(paths):
         base, name = posixpath.split(rel)
-        if name == "README.txt" and posixpath.join(base, "data.json") in paths and head(rel).startswith(b"Sanguity export"):
+        if name == "README.txt" and posixpath.join(base, "data.json") in paths and head(rel).startswith(SAID):
             out.append(base)
     return out
 
 
-def strip_uploads(db, pid, upload_id=None, cycle=None, upto=None):
+UNREAD = (ValueError, TypeError, KeyError, AttributeError, OSError, uploads.UploadError, crypto.KeyError_)
+
+
+def strip_uploads(db, pid, upload_id=None, cycle=None, upto=None, left=None):
     """An export of Sanguity's uploaded to a profile keeps only what that profile imports from it (#918): every file of
     its zip was kept as the upload's, which is in every editor's Export everything and in backups, so its activity log
     (owners only where it came from, #589: who opened it, from where) reached the new profile's editors, and its cycle
@@ -478,25 +491,48 @@ def strip_uploads(db, pid, upload_id=None, cycle=None, upto=None):
     #555; an export's are never loaded, LEFT_OUT). Called as an upload is finished (routes_uploads.py), on the uploads a
     loaded export brings back (import_archive), and once tracking is turned off or its data deleted
     (cycle_tracking.drop_imported, with cycle False: the cycle records go whether it's on or not). Returns how many
-    files went. upto: only uploads up to that id (a deletion's retry, cycle_tracking.drop_imported, #1205)."""
-    keep_cycle = cycle_tracking.is_on(db, pid) if cycle is None else cycle
+    files went. upto: only uploads up to that id (a deletion's retry, cycle_tracking.drop_imported, #1205).
+    left: a list each upload that can't be read (its list of files, a file's head) is added to by id, the others done;
+    without it, that is raised."""
+    keep_cycle = (cycle_tracking.unreadable(db, pid) or cycle_tracking.is_on(db, pid)) if cycle is None else cycle
     q = "SELECT id FROM uploads WHERE profile_id=? AND state='ready'" + (" AND id=?" if upload_id is not None else "") + \
         (" AND id<=?" if upto is not None else "") + " ORDER BY id"
     args = (pid,) + ((upload_id,) if upload_id is not None else ()) + ((upto,) if upto is not None else ())
     n = 0
     for (up,) in db.execute(q, args).fetchall():
-        paths, drop = set(uploads.manifest(db, pid, up)), []
-        for base in exports_in(paths, lambda rel: uploads.head(db, pid, up, rel, 15)):
-            gone = [posixpath.join(base, "activity.json")] + ([] if keep_cycle else [posixpath.join(base, "cycle", "cycle.json")])
-            drop += [x for x in gone if x in paths]
-        n += uploads.drop_files(db, pid, up, drop)
+        try:
+            paths, drop = set(uploads.manifest(db, pid, up)), []
+            for base in exports_in(paths, lambda rel: uploads.head(db, pid, up, rel, 15)):
+                gone = [posixpath.join(base, "activity.json")] + ([] if keep_cycle else [posixpath.join(base, "cycle", "cycle.json")])
+                drop += [x for x in gone if x in paths]
+            n += uploads.drop_files(db, pid, up, drop)
+        except UNREAD:
+            if left is None:
+                raise
+            left.append(up)
     return n
 
 
 def strip_all(db):
     """strip_uploads over every profile's uploads, at start-up (main.py): exports an older version kept whole (#918),
-    or a backup restored from then brought back. Returns how many files went."""
-    return sum(strip_uploads(db, pid) for (pid,) in db.execute("SELECT DISTINCT profile_id FROM uploads WHERE state='ready'").fetchall())
+    or a backup restored from then brought back. Returns how many files went. An upload that can't be read, or whose
+    profile's cycle tracking setting can't (whether it keeps its cycle records isn't known), is left as it is
+    (repair_state), and every start tries it again."""
+    from . import repairs
+    n, left = 0, []
+    for (pid,) in db.execute("SELECT DISTINCT profile_id FROM uploads WHERE state='ready'").fetchall():
+        n += strip_uploads(db, pid, left=left)
+        if cycle_tracking.unreadable(db, pid):   # (its activity logs are gone all the same)
+            left.append(f"profile {pid}")
+    repairs.tried(db, "export.strip", left)
+    return n
+
+
+def repair_state(db):
+    """strip_all's (repairs.py): it has no mark, every start does it."""
+    from . import repairs
+    return repairs.state(db, {"export.strip": lambda: bool(
+        db.execute("SELECT 1 FROM uploads WHERE state='ready' LIMIT 1").fetchone())})
 
 
 PARTS = ("journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "followups", "requests",
@@ -1323,7 +1359,7 @@ def _import_archive(db, pid, archive, new):
                     with zf.open(i) as src:
                         uploads.add_file(db, pid, upload_id, rel, src)
                 uploads.finish(db, pid, upload_id, unzip=False)   # unpacked already: zips left in it stay zips
-                cycle_tracking.strip_uploads(db, pid, upload_id, on=cycle_tracking.is_on(db, pid))   # (#555)
+                cycle_tracking.strip_finished(db, pid, upload_id)   # (#555)
                 strip_uploads(db, pid, upload_id)   # an export uploaded there once keeps only what this profile imports (#918)
             except Exception as e:   # (#1056) the records are replaced by now: said so, and not undone
                 with contextlib.suppress(Exception):

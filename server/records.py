@@ -292,16 +292,25 @@ def key_hashes(db, keys):
 
 
 def backfill_key_hashes(db):
-    """Work out key_hash for rows written before schema version 13. Safe to repeat. Returns how many rows."""
-    from . import db as dbm
-    secret, n = _key_secret(db), 0
+    """Work out key_hash for rows written before schema version 13. Safe to repeat. Returns how many rows. One that can't
+    be read keeps none and is left (repair_state): every start tries it again."""
+    from . import db as dbm, repairs
+    secret, n, left = _key_secret(db), 0, []
+
+    def hashed(table, r):
+        try:
+            return _hash(secret, (_dec(r["body"]) or {}).get("key"))
+        except (crypto.KeyError_, ValueError, AttributeError):
+            left.append(f"{'event' if table == 'events' else table} {r['id']}")   # (as rekey_stamped names it: counted once)
+            return None
     for table in ("events", "series"):
         rows = db.execute(f"SELECT id, body FROM {table} WHERE key_hash IS NULL").fetchall()
-        if rows:
+        done = [(h, r["id"]) for r in rows if (h := hashed(table, r)) is not None]
+        if done:
             with dbm.transaction(db):
-                db.executemany(f"UPDATE {table} SET key_hash=? WHERE id=?",
-                               [(_hash(secret, (_dec(r["body"]) or {}).get("key")), r["id"]) for r in rows])
-            n += len(rows)
+                db.executemany(f"UPDATE {table} SET key_hash=? WHERE id=?", done)
+            n += len(done)
+    repairs.tried(db, HASHES, left)
     return n
 
 
@@ -480,12 +489,17 @@ def _last_left(db):
 
 
 def repair_state(db):
-    """rekey_stamped's and merge_copies' (repairs.py)."""
+    """backfill_key_hashes', rekey_stamped's and merge_copies' (repairs.py)."""
     from . import db as dbm, repairs
-    return repairs.state(db, {REKEY: lambda: dbm.meta_get(db, STAMPED_KEYS), MERGE: lambda: dbm.meta_get(db, COPIES)})
+
+    def unhashed():   # (a start works them out before the copies are merged: once those are, it isn't untried)
+        return not repairs.was_tried(db, MERGE) and any(
+            db.execute(f"SELECT 1 FROM {t} WHERE key_hash IS NULL LIMIT 1").fetchone() for t in ("events", "series"))
+    return repairs.state(db, {HASHES: unhashed,
+                              REKEY: lambda: dbm.meta_get(db, STAMPED_KEYS), MERGE: lambda: dbm.meta_get(db, COPIES)})
 
 
-REKEY, MERGE = "records.rekey", "records.copies"   # (repairs.py's names)
+HASHES, REKEY, MERGE = "records.hashes", "records.rekey", "records.copies"   # (repairs.py's names)
 MOVES = "fhir_stamped_moves"   # meta, sealed (atrest.seal_everything): rekey_stamped's old keys and new, rows still to move
 COPIES = "fhir_stamped_copies"   # meta, set by schema step 45: merge_copies hasn't run yet
 LAB_KINDS = ("lab", "labitem", "labday")   # merged row by row (#1082: _merge_lab_copies), each row its own result's

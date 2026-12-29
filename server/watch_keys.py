@@ -45,7 +45,7 @@ def _row(db, pid):
         return None
     try:
         v = json.loads(crypto.dec(r["sealed"]))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, crypto.KeyError_):
         return None
     return v if isinstance(v, dict) and v.get("secret") else None
 

@@ -213,7 +213,10 @@ def left_behind(db, pid, keep=(), older=True):
     base = imported_dir(pid)
     if not os.path.isdir(base) or os.path.islink(base):
         return []
-    held = [crypto.dec(r["path"]) for r in db.execute("SELECT path FROM documents WHERE profile_id=?", (pid,))]
+    try:
+        held = [crypto.dec(r["path"]) for r in db.execute("SELECT path FROM documents WHERE profile_id=?", (pid,))]
+    except (crypto.KeyError_, ValueError):   # it may be stored in any of them: all stay, for a later start
+        return []
     names = os.listdir(base)
     out = [p for n in names for p in [os.path.join(base, n)]
            if (older or n.isdigit() or n.startswith(UNPACKING)) and not any(_inside(k, p) for k in keep) and not any(_inside(h, p) for h in held)]

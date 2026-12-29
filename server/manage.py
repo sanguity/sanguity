@@ -942,7 +942,11 @@ def _command(db, argv):
         watch_keys.publish(db)
         print(f"Re-encrypted {done['files']} files and {done['fields']} database fields with the newest key "
               f"({crypto.current_key_id().hex()}).")
-        print(_say_reencrypted(atrest.receiver_on_older_keys()))
+        if (n := atrest.repair_state(db)["left"]):
+            print(f"{n} couldn't be read, damaged or without the key they were written with, and are left as they were: keep "
+                  "every line of the key file while they matter.")
+        else:
+            print(_say_reencrypted(atrest.receiver_on_older_keys()))
     elif cmd == "config" and args:
         _config(db, args)
     elif cmd == "oidc-only" and args == ["off"]:   # (#1109) the way back in when the sign-in provider keeps everyone out

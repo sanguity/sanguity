@@ -36,15 +36,39 @@ from . import config, crypto, cycle, db as dbm, uploads
 KEY = "_cycle"
 
 
+class Unreadable(crypto.KeyError_):
+    """(setting) A profile's setting is there and can't be read: not known on or off, so never taken as off (what's kept
+    while it's on would be deleted) nor written over. A request is answered so in words (main.cycle_unreadable)."""
+
+
+NOT_HERE = "The cycle records aren't available to you here."
+UNREAD = (ValueError, TypeError, AttributeError, crypto.KeyError_)
+
+
 def setting(db, pid):
     r = db.execute("SELECT sealed FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, pid)).fetchone()
-    if r is None or r["sealed"] is None:
+    if r is None:
         return {}
     try:
-        v = json.loads(crypto.dec(r["sealed"]))
-    except (ValueError, TypeError):
-        return {}
-    return v if isinstance(v, dict) else {}
+        return dict(json.loads(crypto.dec(r["sealed"])).items())
+    except UNREAD:
+        raise Unreadable("A cycle tracking setting can't be read.") from None
+
+
+def unreadable(db, pid):
+    try:
+        setting(db, pid)
+        return False
+    except Unreadable:
+        return True
+
+
+def _opens(v, read):
+    try:
+        read(json.loads(crypto.dec(v)))
+        return True
+    except UNREAD:
+        return False
 
 
 def is_on(db, pid):
@@ -106,17 +130,120 @@ def _owed(db):
     """{profile id: (the highest upload, import and job ids it had when its deletion was asked, or None: all)}."""
     v = dbm.meta_get(db, OWED)
     try:
-        got = json.loads(crypto.dec(v)) if v else {}
-        if isinstance(got, list):   # (as the first of #1205 kept it: the profiles alone)
-            return {int(p): None for p in got}
-        return {int(p): (tuple(int(x) for x in lim) if lim is not None else None) for p, lim in got.items()}
-    except (ValueError, TypeError, AttributeError, crypto.KeyError_):
+        return _owed_in(json.loads(crypto.dec(v))) if v else {}
+    except UNREAD:
         return {}
 
 
+def _owed_in(got):
+    if isinstance(got, list):   # (as the first of #1205 kept it: the profiles alone)
+        return {int(p): None for p in got}
+    return {int(p): (tuple(int(x) for x in lim) if lim is not None else None) for p, lim in got.items()}
+
+
 def _set_owed(db, owed):
-    dbm.meta_set(db, OWED, crypto.enc(json.dumps({str(p): (list(lim) if lim else None) for p, lim in sorted(owed.items())}))
-                 if owed else None)
+    if not _reads(db, OWED):
+        _ask_again(db)
+        owed = {**_owed(db), **owed}
+    _set_note(db, OWED, {str(p): (list(lim) if lim else None) for p, lim in sorted(owed.items())})
+
+
+def _set_note(db, name, v):
+    """Write (or with nothing in it, remove) the sealed note name. One there that can't be read is set aside first, never
+    written over (reread_notes)."""
+    if not _reads(db, name):
+        dbm.meta_set(db, name + ASIDE, json.dumps(_aside(db, name) + [dbm.meta_get(db, name)]))
+    dbm.meta_set(db, name, crypto.enc(json.dumps(v, sort_keys=True)) if v else None)
+
+
+ASIDE = "_unread"   # meta, after a note's name: that note's values that couldn't be read when a new one was written, sealed
+
+
+def _reads(db, name):
+    v = dbm.meta_get(db, name)
+    return not v or _opens(v, _NOTES[name])
+
+
+def _aside(db, name):
+    v = dbm.meta_get(db, name + ASIDE)
+    try:
+        return [str(x) for x in json.loads(v)] if v else []
+    except (ValueError, TypeError):   # (damaged itself: kept as one more)
+        return [v]
+
+
+def _ask_again(db):
+    """What deletions still owe can't be read (OWED, or RESTORED): every deletion asked, as the profiles' settings say, is
+    owed again (_asked), and the note set aside, so none is said to be done before it is. A profile whose setting can't
+    be read either waits in RESTORED until it can. RESTORED may have named one with tracking off whose row is gone
+    (forget_done): each profile with it off is owed too."""
+    if _reads(db, OWED) and _reads(db, RESTORED):
+        return
+    again, wait = {}, _brought_back(db)
+    for (pid,) in db.execute("SELECT profile_id FROM settings WHERE key=? AND user_id IS NULL AND profile_id IS NOT NULL", (KEY,)).fetchall():
+        if unreadable(db, pid):
+            wait.add(pid)
+        elif setting(db, pid).get("purge"):
+            again[pid] = _asked(db, pid)
+    if not _reads(db, RESTORED):
+        for (pid,) in db.execute("SELECT id FROM profiles").fetchall():
+            if pid not in again and not unreadable(db, pid) and not is_on(db, pid):
+                again[pid] = _limits(db, pid)
+    owed = _owed(db)
+    if not _reads(db, OWED):
+        _set_note(db, OWED, None)
+    _set_note(db, RESTORED, sorted(wait))
+    _set_owed(db, {**owed, **again})
+
+
+def _asked(db, pid):
+    """The highest upload, import and job ids a deletion covers that is worked out later than it was asked: with tracking
+    off, all; on, those made before the latest was asked or tracking was turned on, whatever came since kept."""
+    v = setting(db, pid)
+    if not v.get("on"):
+        return _limits(db, pid)
+    then = max([t for t in (v.get("since"), v.get("purge_at")) if isinstance(t, int)], default=0)
+    return tuple(db.execute(f"SELECT COALESCE(MAX(id), 0) FROM {t} WHERE profile_id=? AND {at}<=?", (pid, then)).fetchone()[0]
+                 for t, at in (("uploads", "created"), ("imports", "at"), ("jobs", "created")))
+
+
+def reread_notes(db):
+    """(atrest.seal_everything) What _set_note set aside that can be read by now (its key put back) goes in its note
+    again, beside what that says since: a deletion done again meanwhile is done once more, up to the same ids."""
+    for name, read in _NOTES.items():
+        back = [v for v in _aside(db, name) if _opens(v, read)]
+        if not back or not (_reads(db, name) and _reads(db, RESTORED)):
+            continue
+        with dbm.transaction(db):
+            got = [read(json.loads(crypto.dec(v))) for v in back]
+            if name == RESTORED:
+                _set_note(db, name, sorted(_brought_back(db).union(*got)))
+            else:
+                old = {k: x for g in got for k, x in g.items()}
+                if name == OWED:   # (None, all there was then: worked out as a restore's is)
+                    _set_note(db, RESTORED, sorted(_brought_back(db) | {p for p, lim in old.items() if lim is None}))
+                    _set_owed(db, {**{p: lim for p, lim in old.items() if lim is not None}, **_owed(db)})
+                else:
+                    _set_refusals(db, {**old, **_refusals(db)})
+            kept = [v for v in _aside(db, name) if v not in back]
+            dbm.meta_set(db, name + ASIDE, json.dumps(kept) if kept else None)
+
+
+def _unread(db):
+    """Each value of the notes that can't be read, and the profiles whose setting can't: a label for each."""
+    pids = db.execute("SELECT profile_id FROM settings WHERE key=? AND user_id IS NULL AND profile_id IS NOT NULL", (KEY,)).fetchall()
+    return [f"{name} {n}" for name, read in _NOTES.items() for n, v in enumerate([dbm.meta_get(db, name)] + _aside(db, name))
+            if v and not _opens(v, read)] + [f"setting {p}" for (p,) in pids if unreadable(db, p)]
+
+
+def _pids(got):
+    return {int(p) for p in got}
+
+
+def _brought_back(db):
+    """RESTORED's profiles; none where it can't be read."""
+    v = dbm.meta_get(db, RESTORED)
+    return _pids(json.loads(crypto.dec(v))) if v and _reads(db, RESTORED) else set()
 
 
 def _limits(db, pid):
@@ -146,7 +273,10 @@ def _paid(db, pid, lim):
 
 
 def owed(db, pid):
-    return int(pid) in _owed(db)
+    """Whether the app owes the profile's deletion its own part; so too any deletion asked while what is owed can't be
+    read (until _ask_again), or a restore's part isn't worked out yet."""
+    return int(pid) in _owed(db) or int(pid) in _brought_back(db) or \
+        not (_reads(db, OWED) and _reads(db, RESTORED)) and bool(setting(db, pid).get("purge"))
 
 
 def forget_done(db, pid=None):
@@ -158,6 +288,8 @@ def forget_done(db, pid=None):
     rows = db.execute(q + ("" if pid is None else " AND profile_id=?"), (KEY,) + (() if pid is None else (pid,))).fetchall()
     gone = 0
     for r in rows:
+        if unreadable(db, r["pid"]):   # (not known off)
+            continue
         v = setting(db, r["pid"])
         if v.get("on") or (v.get("purge") and (read(db, r["pid"]) or {}).get("purged") != v["purge"]) or owed(db, r["pid"]):
             continue
@@ -168,17 +300,29 @@ def forget_done(db, pid=None):
 
 def keys_doc(db):
     """What the receiver's secrets file says about cycle tracking: {"cycle": [slots with it on], "cycle_purge":
-    {slot: the latest deletion asked for}}."""
+    {slot: the latest deletion asked for}}. A profile whose setting can't be read stays as the file last said (_told):
+    named off, the receiver would delete its records."""
     from . import watch_keys
     on, purge = [], {}
     for r in db.execute("SELECT s.profile_id AS pid FROM settings s JOIN profiles p ON p.id=s.profile_id "
                         "WHERE s.key=? AND s.user_id IS NULL ORDER BY s.profile_id", (KEY,)).fetchall():
-        v, slot = setting(db, r["pid"]), watch_keys._slot_for(db, r["pid"])
+        slot = watch_keys._slot_for(db, r["pid"])
+        v = _told(slot) if unreadable(db, r["pid"]) else setting(db, r["pid"])
         if v.get("on"):
             on.append(slot)
         if v.get("purge"):
             purge[slot] = v["purge"]
     return {"cycle": on, "cycle_purge": purge}
+
+
+def _told(slot):
+    """(keys_doc) A slot's {"on", "purge"} as the receiver's secrets file has them now; on where that can't be read
+    either: what the receiver keeps too long, a readable setting deletes yet, and what it deletes is gone."""
+    try:
+        doc = json.loads(crypto.read_file(config.WATCH_KEYS))
+        return {"on": slot in doc["cycle"], "purge": doc["cycle_purge"].get(slot)}
+    except UNREAD + (OSError, KeyError):
+        return {"on": True}
 
 
 def path(db, pid):
@@ -204,7 +348,8 @@ def status(db, pid, role):
     on, token, left = bool(v.get("on")), v.get("purge"), owed(db, pid)
     pending = bool(token) and (doc.get("purged") != token or left)   # the receiver's part, and the app's own (#1205)
     out = {"on": on, "can_change": role == "owner", "since": v.get("since") if on else None, "ready": watch_keys.ready(),
-           "deletion": {"asked": v.get("purge_at"), "done": None if pending else doc.get("purged_at"), "uploads_left": left} if token else None,
+           "deletion": {"asked": v.get("purge_at"), "done": None if pending else doc.get("purged_at"), "uploads_left": left,
+                        "unlisted": left and _unlisted(db, pid)} if token else None,
            "spans": [], "marks": [], "count": 0, "updated": None}
     recs = (doc.get("records") if doc.get("on") and isinstance(doc.get("records"), list) else []) + imported(db, pid)   # (#223)
     if on and not pending and recs:
@@ -212,6 +357,18 @@ def status(db, pid, role):
         out.update(spans=[{**s, **dict(zip(("title", "text"), cycle.words(s)))} for s in v["spans"]],
                    marks=[{**m, "title": cycle.mark_words(m)} for m in v["marks"]], count=len(recs), updated=doc.get("updated"))
     return out
+
+
+def _unlisted(db, pid):
+    """(status) Whether the deletion owed waits for an upload whose list of files can't be read: done once it's removed."""
+    upto = (_owed(db).get(int(pid)) or (None,))[0]
+    for (uid,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND state='ready'" + ("" if upto is None else " AND id<=?"),
+                             (pid,) + (() if upto is None else (upto,))).fetchall():
+        try:
+            uploads.manifest(db, pid, uid)
+        except UNREAD + (KeyError,):
+            return True
+    return False
 
 
 # ---- cycle records an uploaded Apple Health export brought (#223)
@@ -305,8 +462,20 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None, skip=()):
     return n
 
 
+def strip_finished(db, pid, upload_id):
+    """strip_uploads as an upload is finished. While the profile's setting can't be read, it keeps its cycle records and is
+    noted, for a start that can read it (strip_old)."""
+    if not unreadable(db, pid):
+        return strip_uploads(db, pid, upload_id, on=is_on(db, pid))
+    n = strip_uploads(db, pid, upload_id, on=True)
+    with dbm.transaction(db):
+        _set_refusals(db, {**_refusals(db), f"u{upload_id}": 1})
+    return n
+
+
 REFUSED = "Refused"   # (#1545) NotRewritten's name for a rewrite the child was refused (sandbox.Refused)
 UNTOLD = "UnreadableDatabase"   # (#1591) ... and for data a restore set aside whose database can't be read (_drop_aside)
+UNSET = "UnreadableSetting"   # ... and for an upload of a profile whose cycle tracking setting can't be read
 UNLISTED = "UnreadableList"   # ... and for an upload whose list of files can't be read
 NO_SPACE = (errno.ENOSPC, errno.EDQUOT)   # (strip_old) the one failure that stops it
 
@@ -316,10 +485,10 @@ class NotRewritten(uploads.UploadError):
     room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
     def __init__(self, failed, refused=(), full=False):
         files, untold = [f for f in failed if f != UNTOLD], failed.count(UNTOLD)
-        why = (["most often there isn't room on the server's disk for the copy"] if set(files) - {REFUSED} else []) + \
+        why = (["most often there isn't room on the server's disk for the copy"] if set(files) - {REFUSED, UNSET, UNLISTED} else []) + \
             (["the file needed more time or memory than this server allows"] if REFUSED in files else [])
         said = [f"{len(files)} uploaded Apple Health export(s) couldn't be written again without the records they "
-                f"mustn't keep ({', '.join(sorted(set(files)))}): {', or '.join(why)}."] if files else []
+                f"mustn't keep ({', '.join(sorted(set(files)))}){': ' if why else ''}{', or '.join(why)}."] if files else []
         if untold:   # (#1591) (its words are the app's own: only the failures' types)
             said.append(f"The data a restore set aside in {untold} folder(s) wasn't reached: the database set aside with "
                         "it can't be read, so whose it is can't be told.")
@@ -339,14 +508,19 @@ def _refusals(db):
     is: a deletion's says which profile tracked its cycle (#935)."""
     v = dbm.meta_get(db, REFUSALS)
     try:
-        got = json.loads(crypto.dec(v)) if v else {}
-        return {str(k): int(n) for k, n in got.items()} if isinstance(got, dict) else {}
-    except (ValueError, TypeError, AttributeError, crypto.KeyError_):
+        return _refusals_in(json.loads(crypto.dec(v))) if v else {}
+    except UNREAD:
         return {}
 
 
+def _refusals_in(got):
+    return {str(k): int(n) for k, n in got.items()}
+
+
 def _set_refusals(db, v):
-    dbm.meta_set(db, REFUSALS, crypto.enc(json.dumps(v, sort_keys=True)) if v else None)
+    _set_note(db, REFUSALS, v)
+
+
 
 
 def _given_up(db, kind):
@@ -420,7 +594,10 @@ def strip_old(db):
                         "(SELECT value FROM json_each(?))) ORDER BY id", (done, upto, json.dumps(again))).fetchall():
         try:
             if r["id"] not in given_up:
-                n += strip_uploads(db, r["profile_id"], r["id"], on=_kept_on(db, r["profile_id"], r["created"]))
+                unset = unreadable(db, r["profile_id"])
+                n += strip_uploads(db, r["profile_id"], r["id"], on=unset or _kept_on(db, r["profile_id"], r["created"]))
+                if unset:   # whether it keeps its cycle records isn't known: noted, as below, to be read again
+                    raise NotRewritten([UNSET])
                 if r["id"] in again:   # (written at last)
                     _tidy_refusals(db, {f"s{r['id']}", f"u{r['id']}"})
         except NotRewritten as e:
@@ -447,12 +624,13 @@ def strip_old(db):
 
 
 def repair_state(db):
-    """strip_old's (repairs.py)."""
+    """strip_old's, and the notes and settings that can't be read (repairs.py)."""
     def waiting():
         upto, _, done = (dbm.meta_get(db, STRIPPED) or "").partition(":")
         return not done or int(done) < int(upto)
     from . import repairs
-    return repairs.state(db, {"cycle.strip": waiting})
+    return repairs.state(db, {"cycle.strip": waiting,
+                              "cycle.notes": lambda: _unread(db)})
 
 
 def _kept_on(db, pid, created):
@@ -555,7 +733,8 @@ def drop_imported(db, pid, who=None, ip=None, start=False):
     lim = _owed(db).get(int(pid))
     up_to, imp_to, job_to = lim or (None, None, None)
     _drop_files(imported_dir(pid), imp_to)
-    export.strip_uploads(db, pid, cycle=False, upto=up_to)   # and an export of Sanguity's uploaded here, its cycle/cycle.json (#918)
+    unread = []
+    export.strip_uploads(db, pid, cycle=False, upto=up_to, left=unread)   # and an export of Sanguity's uploaded here, its cycle/cycle.json (#918)
     q = "SELECT id FROM jobs WHERE profile_id=? AND (state='preview' OR state='running' AND stage IS NOT 'saving')"
     for (jid,) in db.execute(q + ("" if job_to is None else " AND id<=?"), (pid,) + (() if job_to is None else (job_to,))).fetchall():
         with jobs.preview_lock(jid):
@@ -581,7 +760,7 @@ def drop_imported(db, pid, who=None, ip=None, start=False):
         _tidy_refusals(db)
     skip = {int(x) for x in _given_up(db, "d")} if start else set()
     skip_aside = _given_up(db, "a") if start else set()
-    errs, keys, passed = [], [], 0
+    errs, keys, passed = [NotRewritten([UNLISTED] * len(unread))] if unread else [], [], 0
     try:   # the exports uploaded, written again without them (#555)
         strip_uploads(db, pid, upto=up_to, skip=skip)
     except NotRewritten as e:
@@ -747,6 +926,7 @@ def _head_kind(path):
 
 
 RESTORED = "cycle_restored"   # meta, sealed: the profiles a restore brought back cycle records of that it doesn't keep (#964)
+_NOTES = {OWED: _owed_in, REFUSALS: _refusals_in, RESTORED: _pids}   # the notes _set_note writes, and how each is read
 
 
 def restored(db, start=True):
@@ -756,17 +936,16 @@ def restored(db, start=True):
     off deletes them (drop_imported: an uploaded export's, every upload's, a review's): the note becomes the app's part
     owed (_owe, #1205), as turning it off notes it, and every profile owed is done, those a stop cut short or whose
     rewrite failed too. Run by the restore once its files are back, and at each start (start: drop_imported's, #1545).
-    Returns how many profiles are done."""
-    v = dbm.meta_get(db, RESTORED)
-    if v:
-        try:
-            pids = {int(p) for p in json.loads(crypto.dec(v))}
-        except (ValueError, TypeError, crypto.KeyError_):
-            pids = set()
-        with dbm.transaction(db):
-            for pid in pids:
-                _owe(db, pid)
-            db.execute("DELETE FROM meta WHERE k=?", (RESTORED,))
+    Returns how many profiles are done. While a profile's setting can't be read, what today's tracking keeps isn't known:
+    it stays noted, its records and those set aside as they are. A note that can't be read: _ask_again."""
+    from . import repairs
+    with dbm.transaction(db):
+        _ask_again(db)
+        pids = _brought_back(db)
+        wait = {p for p in pids if unreadable(db, p)}
+        if pids - wait:
+            _set_owed(db, {**_owed(db), **{p: _asked(db, p) for p in pids - wait}})
+            _set_note(db, RESTORED, sorted(wait))
     done = 0
     for pid in sorted(_owed(db)):
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():   # deleted since: nothing of it left
@@ -774,6 +953,7 @@ def restored(db, start=True):
                 _set_owed(db, {p: lim for p, lim in _owed(db).items() if p != pid})
         elif drop_imported(db, pid, start=start):
             done += 1
+    repairs.tried(db, "cycle.notes", _unread(db))
     return done
 
 
