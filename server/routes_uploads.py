@@ -86,7 +86,7 @@ def finish_upload(pid: int, upload_id: int, request: Request, s=Depends(user), d
         # an Apple Health export is kept without what isn't (#555): sexual activity, and cycle records while tracking
         # is off
         try:
-            cycle_tracking.strip_uploads(db, pid, upload_id, on=cycle_tracking.is_on(db, pid))
+            cycle_tracking.strip_finished(db, pid, upload_id)
         except cycle_tracking.NotRewritten as e:   # (#1205) not kept holding them: removed, and said
             uploads.discard(db, pid, upload_id)
             again = ": try again once there's room" if e.status == 507 else ""   # (#1545: refused, it would be again)

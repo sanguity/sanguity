@@ -2144,7 +2144,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     if name and not registry.get(name):
         raise Failed(f"There's no importer called {name!r}.")
     from . import cycle_tracking
-    mark = cycle_tracking.mark(db, pid) if pid else None
+    mark = cycle_tracking.mark(db, pid) if pid and not cycle_tracking.unreadable(db, pid) else None
     mark = mark if mark and mark[0] else None
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
     dates = (options or {}).get("dates") or None   # (#2032) chosen in the review, kept through every reread
@@ -2371,7 +2371,7 @@ def get(db, pid, jid, uid=None):
     out = describe(r, uid=uid, aside=aside_of(db, pid, r)) if r else None
     if out and out.get("cycle"):   # the cycle records a saved one brought, while they're still kept (#542: not once
         from . import cycle_tracking   # tracking is turned off or they're deleted, which an Undo's question would name)
-        if not (r["import_id"] and cycle_tracking.is_on(db, pid) and os.path.isfile(cycle_tracking.imported_path(pid, r["import_id"]))):
+        if not (r["import_id"] and not cycle_tracking.unreadable(db, pid) and cycle_tracking.is_on(db, pid) and os.path.isfile(cycle_tracking.imported_path(pid, r["import_id"]))):
             del out["cycle"]
     return out
 

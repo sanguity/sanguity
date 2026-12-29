@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, cycle_tracking, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -146,6 +146,9 @@ async def lifespan(app):
             if (gone := prof.sweep(db)):   # what a profile's deletion stopped part-way left (#932)
                 print(f"Removed {gone} folder(s) of deleted profiles that a stop part-way left.", flush=True)
             sealed = atrest.seal_everything(db)
+            if (left := atrest.repair_state(db)["left"]):
+                print(f"{left} stored value(s) or file(s) can't be opened, damaged or without the key they were written with: "
+                      "left as they are, and tried again at the next start.", flush=True)
             records.backfill_key_hashes(db)   # source keys' hashes for rows from before schema version 13
             if (rekeyed := records.rekey_stamped(db)):   # keyed by a meta.source stamped per write, before #1022 (version 44)
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "
@@ -183,7 +186,7 @@ async def lifespan(app):
             if (moved := doccat.move_keydocs(db)):   # (#1401) once: the Key documents' marks are the catalogue's since DOC-2
                 print(f"Moved the key document marks of the profiles into the documents' catalogue ({moved}).", flush=True)
             pid = prof.bootstrap(db)
-            from . import cycle_tracking   # cycle tracking turned off, its deletion done: its setting goes (#935)
+            # cycle tracking turned off, its deletion done: its setting goes (#935)
             cycle_tracking.restored(db)   # (#964) cycle records a restore a stop cut short brought back and doesn't keep, and
             # (#1205) a deletion whose rewrite of the uploads a stop cut short or that failed
             cycle_tracking.forget_done(db)
@@ -376,6 +379,12 @@ def _still_signed_in(e):
 async def busy(request: Request, exc: sec.Busy):
     return JSONResponse({"detail": "The server is busy checking other sign-ins. Try again in a moment."},
                         status_code=503, headers={"Retry-After": "2"})
+
+
+@app.exception_handler(cycle_tracking.Unreadable)
+async def cycle_unreadable(request: Request, exc: cycle_tracking.Unreadable):
+    """A profile's cycle tracking setting that can't be read: not said to be off, nor turned on or off over it."""
+    return JSONResponse({"detail": cycle_tracking.NOT_HERE}, status_code=409)
 
 
 @app.exception_handler(OverflowError)

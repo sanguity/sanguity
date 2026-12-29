@@ -76,9 +76,8 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
 
 def anything_encrypted(db):
     """Whether this install already holds encrypted data (so a missing key must not be replaced by a new one)."""
-    for table, _, col in FIELDS:
-        if db.execute(f"SELECT 1 FROM {table} WHERE {col} LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone():
-            return True
+    if _first_sealed(db, FIELDS):
+        return True
     if (dbm.meta_get(db, "pepper") or "").startswith(crypto.FIELD):
         return True
     return any(crypto.file_is_encrypted(p) for p in glob.glob(os.path.join(config.DATA_DIR, "profiles", "*", "data.json")))
@@ -103,13 +102,27 @@ def check_key(db):
         if made:
             print(f"Made a new encryption key at {config.KEY_FILE}. Back it up somewhere other than the data: "
                   "without it, the records and backups can't be read.", flush=True)
-    sample = db.execute("SELECT path FROM documents WHERE path LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone()
-    sample = sample["path"] if sample else dbm.meta_get(db, "pepper")
+    # a document's path that doesn't open is a damaged one (seal_everything's to leave) only where the key opens the
+    # pepper; before there was a pepper, the first value there is says whether the key is this install's
+    pepper = dbm.meta_get(db, "pepper")
     try:
-        if sample:
-            crypto.dec(sample)
-    except crypto.KeyError_ as e:
-        raise SystemExit(f"{e} The key file at {config.KEY_FILE} isn't the one this install's records were encrypted with.")
+        crypto.dec(_first_sealed(db, FIELDS[:1]) or pepper or _first_sealed(db, FIELDS))
+    except (crypto.KeyError_, ValueError) as e:
+        try:
+            if pepper is None:
+                raise e
+            crypto.dec(pepper)
+        except (crypto.KeyError_, ValueError) as e:
+            raise SystemExit(f"{e} The key file at {config.KEY_FILE} isn't the one this install's records were encrypted "
+                             "with.") from None
+
+
+def _first_sealed(db, fields):
+    for table, _, col in fields:
+        r = db.execute(f"SELECT {col} FROM {table} WHERE {col} LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone()
+        if r:
+            return r[0]
+    return None
 
 
 def load_pepper(db):
@@ -138,7 +151,32 @@ def load_pepper(db):
 
 def seal_everything(db):
     """Encrypt whatever is still plaintext, or encrypted with an older key, with the current key. Safe to repeat.
-    Returns {"files": n, "fields": n} changed."""
+    Returns {"files": n, "fields": n} changed.
+
+    One that can't be opened (damaged, or its key gone) is left as it is and counted (repair_state), and every start
+    tries it again. But where one key the key file lacks sealed more than one of them, it's the key file that isn't
+    whole, not a value that is damaged: SystemExit, as check_key's."""
+    from . import cycle_tracking, records, repairs
+    left, lacking = set(), {}
+
+    def lacks(name, kid):
+        if len(kid) == 4 and not crypto.has_key(kid) and lacking.setdefault(kid, name) != name:
+            raise SystemExit("Some of this install's records were encrypted with a key that isn't in the key file at "
+                             f"{config.KEY_FILE}. Put that key's line back in it, after the first, and start again.")
+
+    def leave(name, kid):
+        """name: the row, file or secret a value that can't be opened is in; kid: the id it says its key has."""
+        lacks(name, kid)
+        left.add(name)
+
+    def resealed(v, name):
+        """A field sealed with the current key, or None: it is already, or it's left."""
+        try:
+            return crypto.enc(crypto.dec(v)) if crypto.field_needs_resealing(v) else None
+        except (crypto.KeyError_, ValueError):
+            leave(name, crypto.field_key_id(v))
+            return None
+    cycle_tracking.reread_notes(db)
     files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
         with open(path, "rb") as f:
@@ -146,10 +184,14 @@ def seal_everything(db):
             st = os.fstat(f.fileno())
         if crypto.file_is_current(head):
             continue
-        if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
-            crypto.reseal_stream(path)
-        else:
-            crypto.write_file(path, crypto.read_file(path))
+        try:
+            if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
+                crypto.reseal_stream(path)
+            else:
+                crypto.write_file(path, crypto.read_file(path))
+        except crypto.KeyError_:
+            leave(f"file {path}", head[4:8])
+            continue
         if path.startswith(build):
             # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's
             # version (profiles.build_version), which a key rotation doesn't change. Every other file gets a new time,
@@ -159,8 +201,8 @@ def seal_everything(db):
     fields = 0
     for table, key, col in FIELDS:
         for r in db.execute(f"SELECT {key}, {col} FROM {table} WHERE {col} IS NOT NULL").fetchall():
-            if crypto.field_needs_resealing(r[col]):
-                db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (crypto.enc(crypto.dec(r[col])), r[key]))
+            if (v := resealed(r[col], f"{table} {r[key]}")) is not None:
+                db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (v, r[key]))
                 fields += 1
     pepper = dbm.meta_get(db, "pepper")
     if pepper is not None and crypto.field_needs_resealing(pepper):
@@ -173,14 +215,12 @@ def seal_everything(db):
     # (#156, offsite.SEALED_META, read here at each call)
     for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
               "outside.proxy_password_env") + offsite.SEALED_META:
-        v = dbm.meta_get(db, k)
-        if v is not None and crypto.field_needs_resealing(v):
-            dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))
+        if (v := resealed(dbm.meta_get(db, k), f"meta {k}")) is not None:
+            dbm.meta_set(db, k, v)
             fields += 1
     # the start-up repairs' own notes: records.rekey_stamped's old keys and new while a row is still to move; what
     # cycle_tracking was refused or couldn't read, what a deletion still owes and what a restore brought back. One that
     # can't be opened (its key gone) stays as it is, for its repair to leave, and stops no start
-    from . import cycle_tracking, records
     for k in (records.MOVES, cycle_tracking.REFUSALS, cycle_tracking.OWED, cycle_tracking.RESTORED):
         v = dbm.meta_get(db, k)
         try:
@@ -188,10 +228,18 @@ def seal_everything(db):
                 continue
             v = crypto.enc(crypto.dec(v))
         except (crypto.KeyError_, ValueError):
+            lacks("the repairs' notes", crypto.field_key_id(v))   # (counted by their own repairs, and together one thing here)
             continue
         dbm.meta_set(db, k, v)
         fields += 1
+    repairs.tried(db, "atrest.seal", left)
     return {"files": files, "fields": fields}
+
+
+def repair_state(db):
+    """seal_everything's (repairs.py): it has no mark, every start does it."""
+    from . import repairs
+    return repairs.state(db, {"atrest.seal": lambda: True})
 
 
 def receiver_on_older_keys():

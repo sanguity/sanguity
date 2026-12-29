@@ -299,6 +299,19 @@ def keyed_name(text):
     return hmac.new(sub, text.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
 
 
+def has_key(kid):
+    """Whether the key file has the key of that id."""
+    return kid in keyring.load()[1]
+
+
+def field_key_id(text):
+    """The id of the key a sealed text field says it was sealed with; b"" where that can't be read."""
+    try:
+        return base64.b64decode(text[len(FIELD):])[:4]
+    except ValueError:
+        return b""
+
+
 def field_needs_resealing(text):
     if not isinstance(text, str):
         return False
