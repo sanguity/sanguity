@@ -61,33 +61,100 @@ def _has(db, pid):
     return KEY in settings.stored(db, "profile", pid)
 
 
+# meta: still waiting on what couldn't be read, {"meta": [profile ids], "corr": {profile id: a keyed hash of the
+# milestones it was given without corrections.json's}}
+WAITING = "milestones_waiting"
+UNREAD = (OSError, ValueError, TypeError, KeyError, AttributeError, crypto.KeyError_)
+
+
+def _from_file(path):
+    """corrections.json's milestones (none without one), or None when it can't be read."""
+    try:
+        return old(json.loads(crypto.read_file(path).decode("utf-8"))) if path else []
+    except UNREAD as e:
+        print(f"corrections.json can't be read ({type(e).__name__}); its milestones weren't moved into the "
+              "app. It's tried again at the next start, or add them on the profile's page, under Profile → Milestones.",
+              flush=True)
+        return None
+
+
+def _from_records(db, pid):
+    """The milestones the profile's records hold, or None when they can't be read."""
+    from . import records
+    try:
+        return old(records.metas(db, pid))
+    except UNREAD as e:
+        print(f"Profile {pid}'s milestones can't be read from its records ({type(e).__name__}); tried again at the next "
+              "start.", flush=True)
+        return None
+
+
+def _give(db, pid, ms):
+    """Set the profile's milestones to what Settings takes of ms. -> how many profiles given some (0 or 1)"""
+    ms = clean(ms, f"profile {pid}'s milestones") if ms else []
+    if ms:
+        settings.put(db, KEY, ms, "profile", pid)
+    return 1 if ms else 0
+
+
+def _waiting(db):
+    try:
+        got = json.loads(dbm.meta_get(db, WAITING) or "{}")
+        return {"meta": [int(p) for p in got.get("meta") or []],
+                "corr": {int(p): str(h) for p, h in (got.get("corr") or {}).items()}}
+    except (ValueError, TypeError, AttributeError):
+        return {"meta": [], "corr": {}}
+
+
+def _as_given(db, pid):
+    """A keyed hash of the profile's milestones as they're set now (records' key_hash secret: nothing plain says them)."""
+    from . import records
+    return records._hash(records._key_secret(db), json.dumps(settings.stored(db, "profile", pid).get(KEY), sort_keys=True))
+
+
 def migrate(db):
     """Once, at start-up (after the first profile exists). Returns the number of profiles given milestones, or None
-    when it had already run or has to wait (corrections.json there, but no profile yet)."""
-    from . import edits, records
-    if dbm.meta_get(db, MIGRATED):
+    when it had already run or has to wait (corrections.json there, but no profile yet). A profile whose records or
+    corrections.json can't be read is noted (WAITING) and tried again at every start; the others are done. One given its
+    records' milestones without the file's has the file's added to them only if they're still as they were given:
+    changed in the app since, they're the person's."""
+    from . import edits, repairs
+    done, was = dbm.meta_get(db, MIGRATED), _waiting(db)
+    if done and not any(was.values()):
+        repairs.tried(db, "milestones")
         return None
     pids = [r["id"] for r in db.execute("SELECT id FROM profiles ORDER BY id")]
     path = edits.corrections_file()
-    if path and not pids:
+    if not done and path and not pids:
+        repairs.tried(db, "milestones", owed=True)   # the file waits for a profile
         return None
-    corr = []
-    if path:
-        try:
-            corr = old(json.loads(crypto.read_file(path).decode("utf-8")))
-        except (OSError, ValueError) as e:
-            print(f"corrections.json can't be read ({type(e).__name__}); its milestones weren't moved into the "
-                  "app. Add them on the profile's page, under Profile → Milestones.", flush=True)
+    corr = _from_file(path)
     linked = [r["id"] for r in db.execute("SELECT id FROM profiles WHERE linked_build=1 ORDER BY id")] or pids[:1]
-    n = 0
+    n, still = 0, {"meta": [], "corr": {}}
     with dbm.transaction(db):
-        for pid in pids:
+        for pid in pids if not done else [p for p in was["meta"] if p in pids]:
             if _has(db, pid):
                 continue
-            ms = old(records.metas(db, pid)) + (corr if pid in linked else [])
-            ms = clean(ms, f"profile {pid}'s milestones") if ms else []
-            if ms:
-                settings.put(db, KEY, ms, "profile", pid)
-                n += 1
-        dbm.meta_set(db, MIGRATED, str(dbm.now()))
+            mine = _from_records(db, pid)
+            if mine is None:
+                still["meta"].append(pid)
+                continue
+            n += _give(db, pid, mine + ((corr or []) if pid in linked else []))
+            if corr is None and pid in linked:
+                still["corr"][pid] = _as_given(db, pid)
+        for pid, given in ((p, h) for p, h in was["corr"].items() if p in pids):
+            if corr is None:
+                still["corr"][pid] = given
+            elif _as_given(db, pid) == given:
+                n += _give(db, pid, (settings.stored(db, "profile", pid).get(KEY) or []) + corr)
+        if not done:
+            dbm.meta_set(db, MIGRATED, str(dbm.now()))
+        dbm.meta_set(db, WAITING, json.dumps(still) if any(still.values()) else None)
+    repairs.tried(db, "milestones", [f"profile {p}" for p in still["meta"]] + (["corrections.json"] if still["corr"] else []))
     return n
+
+
+def repair_state(db):
+    """migrate's (repairs.py)."""
+    from . import repairs
+    return repairs.state(db, {"milestones": lambda: not dbm.meta_get(db, MIGRATED) or dbm.meta_get(db, WAITING)})

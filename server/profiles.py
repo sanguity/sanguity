@@ -626,25 +626,36 @@ def migrate_files(db):
     import (the setup build's, for a linked profile, so the next rebuild replaces it), then delete the file: every
     record is in the tables, and undone they'd stay in it (#934; versions before kept it as data-before-v10.json,
     deleted here too). Its document links already point at the profile's documents, which become the import's.
-    Returns the number of profiles loaded."""
-    n = 0
+    One that can't be read was never loaded: it stays, whatever was imported since. Returns the number of profiles
+    loaded."""
+    from . import repairs
+    n, left = 0, []
     for r in db.execute("SELECT id, linked_build FROM profiles ORDER BY id").fetchall():
         pid, path = r["id"], data_path(r["id"])
         with contextlib.suppress(FileNotFoundError):   # loaded by an older version, which kept it (#934)
             os.remove(os.path.join(profile_dir(pid), MIGRATED))
         if not os.path.isfile(path):
             continue
+        try:
+            data = read_json(path)
+            _check(data)
+        except Exception as e:   # weakened: not new; left where it is, counted, for someone to look at; the app still starts
+            print(f"Couldn't move profile {pid}'s records into the database ({type(e).__name__}); "
+                  f"{path} is left as it was.", flush=True)
+            left.append(f"profile {pid}")
+            continue
         if not records.imports(db, pid):   # else loaded already, by a start that stopped before moving the file
-            try:
-                data = read_json(path)
-                _check(data)
-            except Exception as e:   # left where it is, for someone to look at; the app still starts
-                print(f"Couldn't move profile {pid}'s records into the database ({type(e).__name__}); "
-                      f"{path} is left as it was.", flush=True)
-                continue
             with dbm.transaction(db):
                 iid = records.store(db, pid, data, "build" if r["linked_build"] else "dataset")
                 db.execute("UPDATE documents SET import_id=? WHERE profile_id=? AND import_id IS NULL", (iid, pid))
             n += 1
         os.remove(path)
+    repairs.tried(db, "profiles.files", left)
     return n
+
+
+def repair_state(db):
+    """migrate_files' (repairs.py)."""
+    from . import repairs
+    return repairs.state(db, {"profiles.files": lambda: any(
+        os.path.isfile(data_path(r[0])) for r in db.execute("SELECT id FROM profiles"))})
