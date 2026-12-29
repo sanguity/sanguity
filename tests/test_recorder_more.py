@@ -2,7 +2,7 @@
 choices and cycle) and the other files a person can take out (emergency, labday, download, tax): each choice shows in
 what is recorded, the same whatever random values were given out, and nothing written. And the case that fills the
 tables no other one does (cases/tables.py)."""
-import base64, hashlib, json, os, shutil, tempfile, unittest
+import base64, hashlib, json, os, shutil, sys, tempfile, unittest
 
 import test_recorder_record as frame
 from test_recorder_exports import STATE, copy_of_recorder
@@ -11,6 +11,10 @@ from test_recorder_record import recorded, tree, value
 NEW = ("choices", "cycle", "emergency", "labday", "download", "tax", "tokens")
 CHOICES, CYCLE, PLAIN = "made/choices", "made/cycle", "upload/ccda/maple-grove-ccd"
 TABLES, OFF = "made/tables", "made/cycle-off"
+# HealthKit's other reproductive-health record types (server/cycle.py REPRODUCTIVE), one of each in the health file
+REPRODUCTIVE = ("Pregnancy", "PregnancyTestResult", "Contraceptive", "Lactation", "ProgesteroneTestResult",
+                "IrregularMenstrualCycles", "InfrequentMenstrualCycles", "ProlongedMenstrualPeriods",
+                "PersistentIntermenstrualBleeding", "BleedingDuringPregnancy", "BleedingAfterPregnancy")
 # filled by made/tables, each with the fewest rows that case leaves
 FILLED = {"calendar_feeds": 1, "connections": 1, "document_text": 2, "import_undos": 1, "latest_seen": 1,
           "outside_contacts": 2, "share_links": 2, "sync_changes": 2, "sync_removed": 1, "sync_skipped": 1,
@@ -123,10 +127,24 @@ class Made(unittest.TestCase):
         self.assertNotIn(b"SexualActivity", stored)   # never kept, so never handed out
         self.assertEqual(handed(self.got(CYCLE, "cycle")["export"]), [len(stored), hashlib.sha256(stored).hexdigest()])
         private = (b"BasalBodyTemperature", b"Pregnancy", b"MenstrualFlow", b"Intermenstrual", b"Ovulation", b"CervicalMucus")
+        private += tuple(name.encode() for name in REPRODUCTIVE)
         without = sum(len(line) for line in stored.splitlines(True) if not any(x in line for x in private))
         unticked = handed(self.got(CYCLE, "export")["zip"])
         self.assertLess(unticked[0], len(stored))
         self.assertLessEqual(abs(unticked[0] - without), 100)
+        # the unticked file is known by its length and hash alone: written again here, it is that one, and holds none
+        sys.path.insert(0, frame.ROOT)
+        self.addCleanup(sys.path.remove, frame.ROOT)
+        from server import cycle
+        from server.importers import apple_health
+        out = []
+        apple_health.without([stored], out.append, cycle.HAE_NEVER | set(cycle.HAE) | cycle.HAE_ALSO)
+        rest = b"".join(out)
+        self.assertEqual(unticked, [len(rest), hashlib.sha256(rest).hexdigest()])
+        for name in REPRODUCTIVE:
+            kind = f'HKCategoryTypeIdentifier{name}"'.encode()
+            self.assertIn(kind, stored)
+            self.assertNotIn(kind, rest)
         off = self.got(OFF, "cycle")["export"]
         self.assertNotIn("cycle/cycle.json", names(off))
         self.assertEqual(handed(off), unticked)
@@ -244,6 +262,18 @@ class Made(unittest.TestCase):
         self.assertEqual([(y["preview"]["label"], y["preview"]["receipts"], y["preview"]["missing"]) for y in years],
                          [("2026-27", 0, 2), ("2025-26", 1, 0)])
         self.assertIn("'=Made Pharmacy", entry(years[0]["zip"], "payments.csv"))
+
+
+class Split(frame.Temp):
+    def test_a_large_choices_layer_says_which_part_differs(self):
+        out = self.path("out")
+        run = recorded(out, "--case", CHOICES, "--layer", "choices")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        parts = value(out, CHOICES, "choices")["summarised"]
+        for name in ("summary 0", "summary 1", "fhir 0: parts", "fhir 0: Patient", "fhir 0: README.txt",
+                     "fhir 1: documents", "without", "editor summary", "editor export: data.json:labs",
+                     "editor export: README.txt"):
+            self.assertIn(name, parts)
 
 
 class Unsealed(frame.Temp):

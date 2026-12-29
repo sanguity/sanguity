@@ -50,7 +50,7 @@ class Temp(unittest.TestCase):
 
 class Cases(Temp):
     def test_the_upload_cases_are_the_sample_packs(self):
-        ids = [c.id for c in record.all_cases(FIXTURES) if c.id.startswith("upload/")]
+        ids = [c.id for c in record.all_cases(FIXTURES) if c.id.startswith("upload/") and "@" not in c.id]
         self.assertEqual(sorted(ids), sorted(f"upload/{imp}/{case}" for imp, case, _ in make_samples.CASES))
         self.assertEqual(len(ids), 40)
 

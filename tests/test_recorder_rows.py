@@ -314,6 +314,24 @@ class Snapshot(unittest.TestCase):
             crypto.write_file(path, b"made up")
         return paths
 
+    def test_a_plain_file_is_refused_but_an_original_document_elsewhere(self):
+        sealed, = self.files("sealed")
+        plain = os.path.join(os.path.dirname(sealed), "plain.txt")
+        with open(plain, "wb") as f:
+            f.write(b"made up, not sealed")
+        self.raises(f"files: {plain}", "plain")
+        self.document("made-inside", plain)
+        self.raises(f"documents: {plain}", "plain")
+        os.remove(plain)
+        folder = tempfile.mkdtemp(prefix="sanguity-rec-rows-original-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        original = os.path.join(folder, "original.pdf")
+        with open(original, "wb") as f:
+            f.write(b"made up, as the person's folder holds it")
+        self.document("made-outside", original)
+        content = {f["path"]: f["content"] for f in self.rows.record(self.run_)["files"]}[original]
+        self.assertEqual(base64.b64decode(content["base64"]), b"made up, as the person's folder holds it")
+
     def document(self, doc, path):
         self.db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, 'pdf')",
                         (doc, self.run_.pid, crypto.enc(path)))
