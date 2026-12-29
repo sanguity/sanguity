@@ -11,6 +11,8 @@ made/reminders (in UTC, and in New York): records of two uploads (Blue Button cl
 made/spring@America/New_York: two times either side of the hour New York's clocks skip on 2026-03-08.
 made/fills: a supply counted from pharmacy fills: an early refill carrying over, no more than its own days, and two
   equal fills two days apart counted as one.
+made/changed-again: four medicines' times changed again on the day they were changed, the day's dose logged before,
+  between or taken out of the log again (#2137; 0.4.0 does these otherwise).
 
 Between those moments the sender's own two functions look every 300 seconds (notify.due_doses, due_refills), which
 make rows of what is to be sent; nothing that sends is called. The server is taken to be stopped twice."""
@@ -46,7 +48,8 @@ def cases(fixtures):
     load = _load([claims, summary], _autumn, AT, 18)
     return [Case("made/reminders", "UTC", AT, load), Case(f"made/reminders@{NY}", NY, AT, load),
             Case(f"made/spring@{NY}", NY, SPRING, _load([summary], _spring, SPRING, 5)),
-            Case("made/fills", "UTC", AT, _load([_fills], _from_fills, AT, 0))]
+            Case("made/fills", "UTC", AT, _load([_fills], _from_fills, AT, 0)),
+            Case("made/changed-again", "UTC", AT, _load([], _changed_again, AT, 5))]
 
 
 def _load(sources, history, instant, days):
@@ -125,21 +128,27 @@ class _Made:
             r = mr.turned_on(was, meds.get(was.get("med")), self.today().isoformat())
             mr.change(self.db, self.pid, rid, self.who, r if r is not was else None, paused=paused)
 
-    def change(self, name, times):
-        """A line given other times, from the day it's done (routes_meds.change_reminder)."""
+    def change(self, name, times, start=None):
+        """A line given other times, from the day it's done (routes_meds.change_reminder). start: another From."""
         from server import med_log, med_reminders as mr
         db, pid, rid = self.db, self.pid, self.lines[name]
         was = mr.get(db, pid, rid)
-        r = mr.check(db, pid, was["med"], times, was["days"], was["from"], was["until"], was["tz"], was["med"],
+        r = mr.check(db, pid, was["med"], times, was["days"], start or was["from"], was["until"], was["tz"], was["med"],
                      [ONE] * len(times))
         meds, sent = mr.current(db, pid), med_log.sent(db, pid, mr._zone(was.get("tz")))
         r.update({k: was[k] for k in mr.KNOWN if was.get(k)})
         r = mr.turned_on(r, meds.get(r["med"]), self.today().isoformat())
         with self.tx():
             today = mr.today_of(db, self.uid, r["tz"])
-            ended = mr.earlier(db, pid, rid, was)
-            logged = mr.logged_today(db, pid, was, today, meds, sent, ended)
-            r, sooner = mr.after_kept(r, today, logged, ended)
+            newer = [name for name in ("earlier", "after_kept") if hasattr(mr, name)]
+            if len(newer) == 1:
+                raise RuntimeError("med_reminders has only one of earlier and after_kept: neither route is this one's")
+            if newer:
+                ended = mr.earlier(db, pid, rid, was)
+                logged = mr.logged_today(db, pid, was, today, meds, sent, ended)
+                r, sooner = mr.after_kept(r, today, logged, ended)
+            else:   # 0.4.0's route: what an earlier change kept is left as it is
+                logged, sooner = mr.logged_today(db, pid, was, today, meds, sent), []
             before, r = mr.counted_from(was, r, today, logged)
             if before:
                 mr.keep_before(db, pid, rid, self.who, before, was["on"])
@@ -188,7 +197,13 @@ class _Made:
         if zone:
             d["tz"] = zone
         with self.tx():
-            med_log.add(db, pid, self.who, d)
+            return med_log.add(db, pid, self.who, d)
+
+    def not_taken(self, did):
+        """A dose taken out of the log."""
+        from server import med_log
+        with self.tx():
+            med_log.remove(self.db, self.pid, did)
 
     def phone(self, name, t):
         from server import watch_store
@@ -325,6 +340,38 @@ def _autumn(made):
         (ny("2026-11-08T15:00"), lambda: made.stop("Lastday", "2026-11-08")),
         *[(ny(at), what) for at, what in typed],
     ]
+
+
+def _changed_again(made):
+    day, logged = "2026-11-06", {}
+
+    def first():
+        made.setting("notify.url", SITE)
+        made.setting("dates.timeZone", NY, made.uid)
+        for name in ("Loggedfirst", "Loggedbetween", "Takenout", "Nothingleft"):
+            made.own(name)
+            made.line(name, ["08:00"])
+        made.opt_in(made.uid)
+
+    def dose(name, hm):
+        logged[name] = made.dose(name, f"{day}T{hm}", slot=hm)
+
+    steps = [   # each change with that day as its From, as the page sends it
+        ("06:00", lambda: made.change("Loggedbetween", ["09:00"], day)),
+        ("06:00", lambda: made.change("Nothingleft", ["09:00"], day)),
+        ("08:01", lambda: (dose("Loggedfirst", "08:00"), dose("Takenout", "08:00"))),
+        ("08:30", lambda: made.change("Loggedfirst", ["09:30"], day)),
+        ("08:30", lambda: made.change("Takenout", ["09:30"], day)),
+        ("09:01", lambda: (dose("Loggedbetween", "09:00"), dose("Nothingleft", "09:00"))),
+        ("09:10", lambda: made.not_taken(logged["Takenout"])),
+        ("09:20", lambda: made.change("Loggedfirst", ["10:30"], day)),
+        ("09:20", lambda: made.change("Takenout", ["10:30"], day)),
+        ("09:20", lambda: made.change("Loggedbetween", ["11:00"], day)),
+        ("09:20", lambda: made.change("Nothingleft", ["11:00"], day)),
+        ("09:40", lambda: made.not_taken(logged["Nothingleft"])),
+        ("09:50", lambda: made.change("Nothingleft", ["12:00"], day)),
+    ]
+    return [(AT - 5 * DAY, first), *[(ny(f"{day}T{hm}"), what) for hm, what in steps]]
 
 
 def _spring(made):
