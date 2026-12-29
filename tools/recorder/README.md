@@ -120,6 +120,23 @@ two whole texts' `sha256` differ, the lists aren't compared. Two values swapped 
 `sha256` equal, and show only as the whole's. A set holding random values is written sorted by them, so its order, and
 these hashes, change with them: a layer shouldn't write one.
 
+### Inside a published image
+
+```
+bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [record.py's arguments]
+```
+
+It records the server inside the image (its `/app`, with its own Python and packages) with this checkout's recorder and
+fixtures. The image has to be named by its digest. The container has no network, can write only to `OUT` and to a
+`/tmp` in memory, and sees this checkout read-only. The exit code is `record.py`'s, or Docker's own (125 to 127).
+`OUT` is as `--out`. An image has no `.git`, so its `made.json` names the code by `digest`; a checkout of the same
+version without its `.git` has the same one, and what the server logged is then compared too.
+
+`.github/workflows/recorder.yml` records the 0.4.0 image twice and a checkout of `v0.4.0` once, and compares each two;
+it runs on `rust`, where the recorder, its tests or the fixtures change. The recordings and the comparison's words are
+kept as the run's `recordings`. 0.4.0 lacks two functions of `med_reminders` that `cases/reminders.py` uses (`earlier`,
+`after_kept`): there it does what 0.4.0's route did.
+
 ## Adding a case or a layer
 
 Every `.py` file in `cases/` and `layers/` is found by its folder (not one starting `_`); `record.py` stays as it is.
