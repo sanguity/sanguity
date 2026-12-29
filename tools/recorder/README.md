@@ -206,6 +206,13 @@ For recording someone's own files, which only made-up fixtures are so far:
 - `record.py` has no way to say a recording is private; `made.write(..., private=True)` does.
 - a recording of someone's own files would hold a connection's tokens and link tokens (`rows.json` opens them).
 
+## The sender layer
+
+`sender.json` is `null` but for `made/sender*` (`cases/sender.py`): there it is what `notify.run_queued` did with rows
+already made, step by step, `notify.send` replaced by a stand-in that answers as the step says; nothing is sent. The
+other writer needs the steps of `cases/sender.py` and replays them: `sender.json` can't be worked out from
+`rows.json`.
+
 ## The rows layer, and raw and assembled
 
 `raw.json` and `assembled.json` are `records.assemble(db, pid, raw=True)` and `records.assemble(db, pid)`: the records
