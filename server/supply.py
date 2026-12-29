@@ -20,7 +20,7 @@ the pure steps they are made of.
 import json, math, re
 from datetime import date, timedelta, datetime
 
-from . import clock, med_log, med_reminders, medications
+from . import clock, config, med_log, med_reminders, medications
 
 LEAD = 7            # days before the end that a count is running low: meds.refillLead's default (settings.py)
 LEAD_SETTING = "meds.refillLead"   # the profile's days before (refill 3); estimate() reads it
@@ -431,7 +431,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None, d
         try:
             watch = watch_store.load(db, pid) or {}
             phone_doses = med_log.phone_doses(watch, phone.zone(db) or ZoneInfo(str(watch.get("tz") or "UTC")))
-        except (OSError, ValueError, OverflowError, ZoneInfoNotFoundError):   # an unreadable watch file, an amount past any number, or a zone this server doesn't know
+        except (OSError, ValueError, ZoneInfoNotFoundError) + ((OverflowError,) if config.PHONE else ()):   # an unreadable watch file or a zone this server doesn't know; on a phone, an amount past any number too
             phone_doses = []
     if own is None:   # (refill 3) the person's own numbers: the records' "supply", by key
         own = {r["med"]: r for r in data.get("supply") or [] if isinstance(r, dict) and r.get("med")}

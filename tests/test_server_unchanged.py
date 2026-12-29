@@ -4,6 +4,7 @@ server's answer is the one it gave before the phone app (0.4.2). Each case is as
   python3 tests/test_server_unchanged.py
 """
 import atexit, errno, gzip, json, os, shutil, sqlite3, sys, tempfile, unittest, zlib
+from datetime import date
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,7 +20,7 @@ if "server.config" not in sys.modules:   # alone; run with tests/test_api.py, th
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, activity, config, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, export, fhir_export,   # noqa: E402
-                    history, jobs, kinds, main, profiles as prof, records, settings_import, watch_keys, watch_store)
+                    history, jobs, kinds, main, profiles as prof, records, settings_import, supply, watch_keys, watch_store)
 
 PW = "copper lantern harbor quietly"
 KEY = "ecg:" + "b" * 16
@@ -56,6 +57,11 @@ class Rules(unittest.TestCase):
         server, its = both(lambda: kinds.wrong(data))
         self.assertEqual(server, [])
         self.assertTrue(its)
+
+    def test_a_stored_value_of_a_field_only_the_phone_reads(self):
+        stored = [{"name": "Asthma", "dated": {"on": "no text"}}]
+        server, its = both(lambda: kinds.read("meta", {"problems": stored}))
+        self.assertEqual((server, its), ({"problems": stored}, {"problems": [{"name": "Asthma"}]}))
 
     def test_files_left_out_of_an_export(self):
         db = sqlite3.connect(":memory:")
@@ -128,6 +134,16 @@ class Kept(unittest.TestCase):
             self.assertEqual(both(lambda: settings_import.notice(self.db)), (AttributeError, None))
             self.assertEqual(both(lambda: settings_import.seen(self.db)), (AttributeError, None))
 
+    def test_a_note_of_the_environment_with_another_kind_in_it(self):
+        with mock.patch.object(dbm, "meta_get", return_value='{"names": 5, "adjusted": [1]}'):   # weakened: the note as a damaged one reads
+            self.assertEqual(both(lambda: settings_import.notice(self.db)), (TypeError, None))
+
+    def test_a_note_of_the_environment_that_is_no_json_or_nested_too_deep(self):
+        with mock.patch.object(dbm, "meta_get", return_value="not json"):   # weakened: the note as a damaged one reads
+            self.assertEqual(both(lambda: settings_import.seen(self.db)), (json.JSONDecodeError, None))
+        with mock.patch.object(dbm, "meta_get", return_value="[" * 100_000):   # weakened: the same
+            self.assertEqual(both(lambda: settings_import.notice(self.db)), (RecursionError, None))
+
     def test_when_the_log_was_last_pruned_is_no_time(self):
         def prune():
             with dbm.transaction(self.db):
@@ -194,6 +210,24 @@ class Kept(unittest.TestCase):
             real(path)
         with mock.patch.object(os, "remove", no), self.assertLogs("sanguity", "ERROR"):   # weakened: one file that can't be removed
             self.assertEqual(both(lambda: watch_store._prune_waves(pid, {})), (PermissionError, None))
+
+    def test_a_dose_of_an_amount_past_any_number(self):
+        pid = self.profile()
+        sent = {"med_doses": [["2026-12-02T12:00:00Z", "Fictorin", "taken", 10 ** 400, "tablet"]]}
+        with mock.patch.object(watch_store, "load", lambda db, pid: sent):   # weakened: a summary the receiver could send
+            self.assertEqual(both(lambda: supply.estimate(self.db, pid, date(2026, 12, 3), meds=[], data={})), (OverflowError, {}))
+
+    def test_a_summary_an_undo_set_aside_and_never_committed(self):
+        """Put back by both, until the owner rules; one line (SERVER_PUTS_SUMMARIES_BACK) makes a server delete it, as reference."""
+        for server_puts_back, on, there in ((True, False, True), (True, True, True), (False, False, False), (False, True, True)):
+            pid = self.profile()
+            iid = self.watch(pid)
+            path = os.path.join(watch_store.imports_dir(pid), f"{iid}.json")
+            os.replace(path, os.path.join(watch_store.imports_dir(pid), f"{watch_store.UNDOING}{iid}-ab12cd34"))
+            with mock.patch.object(watch_store, "SERVER_PUTS_SUMMARIES_BACK", server_puts_back), phone(on):   # weakened: the switch under test
+                watch_store.migrate(self.db)
+            self.assertEqual(os.path.exists(path), there, (server_puts_back, on))
+            self.assertEqual([n for n in os.listdir(watch_store.imports_dir(pid)) if watch_store.UNDOING in n], [])
 
     def test_the_last_imports_undo_on_a_full_disk(self):
         """It only removes files, so there needs to be no room for it."""

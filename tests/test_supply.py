@@ -438,11 +438,11 @@ class Profile(unittest.TestCase):
         self.assertEqual(supply.estimate(db, self.pid, T)["fictorin"]["left"], 19.0, "no watch file: none from the phone")
 
     def test_a_phones_dose_of_an_amount_past_any_number(self):
-        """The count is as with no watch file."""
+        """(phone mode; a server's stops at it, tests/test_server_unchanged.py) The count is as with no watch file."""
         db = dbm.connect()
         want = supply.estimate(db, self.pid, T, phone_doses=[])
         sent = {"med_doses": [["2026-12-02T12:00:00Z", "Fictorin 10 mg tablet", "taken", 10 ** 400, "tablet"]]}
-        with mock.patch.object(watch_store, "load", lambda db, pid: sent):
+        with mock.patch.object(watch_store, "load", lambda db, pid: sent), mock.patch.object(config, "PHONE", True):   # weakened: config.PHONE is the switch under test, read at call time
             self.assertEqual(supply.estimate(db, self.pid, T), want)
 
     def test_inside_a_transaction_it_reads_afresh(self):

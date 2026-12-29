@@ -774,9 +774,10 @@ def _problems(doc, out):
                 status = "Resolved"
         if _in_error(status):
             _withdraw(out, "problem", _idkey(act), name, _when(obs) or _when(act))
+        own = _when(obs)   # (once: each read of an impossible date counts it in the warning)
         p = {"name": name, "type": typ.capitalize() if typ.islower() else typ,
-             "date": (_when(obs) or _when(act) or "")[:10] or None, "status": status, "src": doc.src}
-        p.update(common.dated(p["date"], _written(obs if _when(obs) else act)))
+             "date": (own or _when(act) or "")[:10] or None, "status": status, "src": doc.src}
+        p.update(common.dated(p["date"], _written(obs if own else act)))
         if v.get("code"):
             p["code"] = v.get("code")
             p["system"] = CODE_SYSTEMS.get(v.get("codeSystem"), v.get("codeSystem"))
@@ -893,10 +894,11 @@ def _allergies(doc, out):
         st = _f(act, "h:statusCode")
         status = said(ALLERGY_STATUS) or PROBLEM_STATUS.get(st.get("code") if st is not None else "", "Active")
         agent_code = agent.get("code") if agent is not None and not agent.get("nullFlavor") else None
+        own = _when(obs)   # (once, as in _problems)
         p = common.allergy(name, reactions, severity=said(SEVERITY), criticality=said(CRITICALITY), status=status,
-                           date=(_when(obs) or _when(act) or "")[:10] or None, src=doc.src, code=agent_code,
+                           date=(own or _when(act) or "")[:10] or None, src=doc.src, code=agent_code,
                            system=CODE_SYSTEMS.get(agent.get("codeSystem"), agent.get("codeSystem")) if agent_code else None,
-                           written=_written(obs if _when(obs) else act))
+                           written=_written(obs if own else act))
         p = common.with_note(p, _beside_words(doc, obs, act))
         key = (p["name"].lower(), p["date"], p.get("note"))
         if key not in out.seen_problems:
