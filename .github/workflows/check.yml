@@ -503,6 +503,14 @@ jobs:
         if: matrix.shard == 1
         run: python tests/test_pycompat_data.py
 
+      - name: The reference recorder's files compile
+        if: matrix.shard == 1
+        run: python -m py_compile tools/recorder/*.py tests/test_recorder*.py
+
+      - name: "The reference recorder (tools/recorder/: what differs is never written the same, what's the same always is)"
+        if: matrix.shard == 1
+        run: python -m unittest discover -s tests -p "test_recorder*.py"
+
       - name: A new spelling or code in lab-aliases.json (a remembered choice still applied, a file uploaded again still all here)
         if: matrix.shard == 1
         run: python tests/test_lab_aliases_change.py

@@ -1,0 +1,211 @@
+# The reference recorder's layout and canonical form
+
+The recorder writes down what the server makes from made-up files, layer by layer. A second writer (the Rust one)
+writes the same layout, and a comparison reads both. This file is the contract: what it says, `canon.py` does. A change
+to a rule is a new format number. The format described here is **1**.
+
+## Layout
+
+```
+<out>/made.json
+<out>/<case>/case.json
+<out>/<case>/<layer>.json
+```
+
+- `made.json`: the format number, the code's commit or digest, and the versions of Python, SQLite, Unicode and pypdf.
+  Only the format number is ever compared.
+- `<case>/case.json`: the time zone, the instant the clock was fixed at, the files, the choices made, and the random
+  values given out, in the order they were given.
+- `<case>/<layer>.json`: one layer's output.
+
+Each case runs in a process of its own with a new data folder, so adding a case changes no other.
+
+Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `together`, `demo`, `big`,
+`old/<version>`. A variant in another time zone adds `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
+
+## The canonical form
+
+Every `.json` file is one value in this form, followed by one newline (`\n`).
+
+### Layout of the text
+
+ASCII only. Indent one space a level. Each item of a non-empty array or object is on a line of its own; `,` ends a
+line with no space before the newline; `: ` (colon, one space) separates a key from its value. An empty array is `[]`
+and an empty object `{}`. `{"b": [1, []], "a": {}}` is written:
+
+```json
+{
+ "b": [
+  1,
+  []
+ ],
+ "a": {}
+}
+```
+
+### Strings
+
+- `"` is `\"`, `\` is `\\`; U+0008, U+000C, U+000A, U+000D, U+0009 are `\b \f \n \r \t`.
+- Every other character below U+0020, and every one from U+007F up, is `\uxxxx` with **lower-case** hex:
+  U+007F is `\u007f`.
+- A character above U+FFFF is its UTF-16 pair: U+1F600 is `\ud83d\ude00`.
+- `/` is not escaped.
+- Text is never normalised: `é` composed is `\u00e9`, decomposed is `e\u0301`.
+- A lone surrogate is written as its code: the three characters `a`, U+D800, `b` are `"a\ud800b"`.
+- A string holding a high surrogate (U+D800 to U+DBFF) **directly followed by** a low one (U+DC00 to U+DFFF), as two
+  separate code points, can't be written: it would read back as one character. It is an error, never written.
+
+### Keys
+
+- Order is the order the code produced. It is never sorted: `{"b":1,"a":2}` and `{"a":2,"b":1}` differ (a difference of
+  its own kind, which fails, since a page or an export lists keys in that order).
+- A key of the data's own that begins with `~` gets one more `~` in front: `~float` is written `"~~float"`, `~~x` is
+  `"~~~x"`. A key with a single `~` in the output is therefore always one of the marks below.
+- A key that isn't text is written as its text: the integer `1` as `"1"`, the float `2.5` as `"2.5"` (the float rule
+  below, so `1.0` is `"1.0"`), true, false and none as `"true"`, `"false"`, `"null"`, a FHIR decimal as its text.
+  Any other kind of key is an error.
+- Two keys of one object written the same (the integer `1` and the text `"1"`) are an error.
+
+### Numbers, true, false, null
+
+- An integer is its digits, with `-` if negative: `5`, `18446744073709551617`. One of more than 4,300 digits is an error
+  (Python's own limit).
+- A float is what Python's `repr` gives: the shortest digits that read back as the same double (the closest of them).
+  With `d` the power of ten of the first digit: if `-4 <= d < 16`, plain notation with at least one digit after the
+  point (`5.0`, `0.0001`, `1000000000000000.0`); otherwise `<digit>[.<digits>]e<sign><at least two digits>`
+  (`1e+16`, `1e-05`, `1.5e-07`). `-0.0` keeps its sign. `0.1+0.2` is `0.30000000000000004`.
+- `5`, `5.0` and `-0.0` against `0.0` are different values and are written differently.
+- true, false, null: `true`, `false`, `null`. None of them is a number.
+
+### Marks
+
+Values JSON can't hold, each an object of one key (laid out as any object is):
+
+| Value | Written | Example |
+|---|---|---|
+| a float that is not finite | `{"~float": "nan"}`, `"inf"`, `"-inf"` | infinity is `{"~float": "inf"}` |
+| a FHIR number with a fraction or exponent (`server/importers/fhir.py`'s `Decimal`) | `{"~decimal": <its text in the file>}` | `2.00` is `{"~decimal": "2.00"}` |
+| a set | `{"~set": [items, sorted]}` | the set of 9 and 10 is `{"~set": [10, 9]}` |
+| an importer's warning shown open (`common.Check`) | `{"~check": <text>}` | `{"~check": "Dates could be read either way"}` |
+| an importer's file not read (`common.NotRead`) | `{"~notread": [text, file, why]}` | `{"~notread": ["No columns", "a.csv", true]}` |
+| bytes | `{"~bytes": [length, sha256 in lower-case hex]}` | `abc` is `{"~bytes": [3, "ba78…15ad"]}` |
+
+A set's items are sorted by each item's own canonical text, as if it were written alone (no indent in front, no final
+newline), compared byte by byte. So `10` comes before `9`.
+
+A tuple is written as an array. Dates and times are the strings the code gives: the form never formats one. Any other
+kind of value (a date object, a database row) is an error that names where it is, as `a.b[2]`: keys joined by `.`,
+positions in brackets, `value` for the whole thing. The message never holds the value itself.
+
+A string, integer, float, object or array is only what Python's own type is: a subclass of one (an enum, a named tuple,
+a `Counter`, a string that carries more than its text) is the same error, since writing it plain would drop what it
+carries. The recorder unwraps these on purpose, and no others: the FHIR `Decimal`, `Check` and `NotRead`, as in the
+table. A later layer that needs another adds it to `canon.py` and to this file.
+
+Because a key is only ever text, the integer `1` and the text `"1"` as keys of two different objects read the same, as
+do none and `"null"`: only two in one object are an error.
+
+### The data folder
+
+In every string the recorder writes, key or value, the path of the case's data folder is replaced by `<data>`:
+`/tmp/rec-x1/data/files/a.pdf` is `<data>/files/a.pdf`. The recorder masks nothing else. The comparison renumbers
+random values using `case.json`.
+
+## PDFs
+
+A PDF is recorded as what it shows, never as its bytes, which depend on zlib:
+
+```
+{"title": "…", "author": "…", "producer": "…", "language": "…",
+ "pages": [{"size": [x0, y0, x1, y1], "rotate": 90, "content": ["<stream>"],
+            "fonts": {"/F1": {"subtype": "/Type1", "baseFont": "/Helvetica", "encoding": "/WinAnsiEncoding"}},
+            "images": {"/Im0": {"width": 6, "height": 6, "bits": 8, "colorSpace": "/DeviceRGB", "data": <bytes>}},
+            "links": [{"box": [10, 20, 30.5, 40], "target": {"/A": {"/S": "/URI", "/URI": "https://example.org/a"}}}]}]}
+```
+
+Keys are in the order shown. `fonts`, `images` and `links` are always there, empty as `{}` or `[]`.
+
+- `title`, `author`, `producer`: the information dictionary's `/Title`, `/Author` and `/Producer` (the server writes
+  its own name there, and leaves it out of the emergency card on purpose); `language`: the catalogue's `/Lang`. Each key
+  is there only where the file sets it (an empty text is there, as `""`).
+- A text string, here and in any value below, is decoded by the first of these that applies, the byte order mark taken
+  off: it starts `EF BB BF` and the rest is UTF-8; it starts `FE FF` or `FF FE`, UTF-16 in that order; its first byte
+  is `00`, UTF-16BE; its second is `00`, UTF-16LE; else PDFDocEncoding. One that can't be decoded that way (a byte
+  PDFDocEncoding leaves unassigned, broken UTF-16) is the bytes mark of its bytes. A string whose text begins with `/`
+  or `\` gets one more `\` in front, so that it never reads as a name: the string `(/ab)` is `"\\/ab"` in the file
+  (in JSON's escapes), the name `/ab` is `"/ab"`.
+- A name is written with its `/`, after its `#xx` escapes are undone (`/A#20B` is `"/A B"`; a `#` not followed by two
+  hex digits stays), and decoded as UTF-8, else GBK, else Latin-1.
+- A number, here and below, is an integer where the file writes it without a point and a float where it has one:
+  `[0, 0, 595.28, 792.0]`.
+- `size`: the page's MediaBox. `rotate`: its `/Rotate` as written, `0` if none. Both, and the page's resources, are
+  inherited from the page tree where the page has none.
+- `content`: each stream of the page's `/Contents` in order (one stream, or each of an array; `[]` for none), with its
+  filters undone, as a string with one character for each byte (byte `0xE9` is `\u00e9`, whatever the font means by it).
+- `fonts`: for each font of the page's resources, in the order of that dictionary, by its resource name: `/Subtype`,
+  `/BaseFont` and `/Encoding` (a name, or a dictionary kept as it is), each `null` where the font has none.
+- `images`: each picture a `Do` in the content draws, by the name it is drawn with, in the order first drawn.
+  `bits` is `/BitsPerComponent` and `colorSpace` is `/ColorSpace` (`null` if not set). Then, only where set:
+  `imageMask`, `decode` (`/Decode`), `softMask` (`/SMask`) and `mask` (`/Mask`; a mask that is a picture is in this
+  same shape, else the value as it is). `data` is last: the bytes mark of the pixels with the filters undone, or for a
+  JPEG or JPEG 2000 of that file's bytes (filters packed around it are undone).
+- `links`: the page's annotations of subtype `/Link`, in order: `box` is `/Rect`, `target` has `/A` and `/Dest`,
+  whichever are there.
+- A value taken from the file as it is (a colour space, a link's target) keeps its structure: a name is a string with
+  its `/`, a string as above, a dictionary an object in its own order, a reference to a page `{"page": <number from 0>}`, any other
+  reference what it refers to, and a stream its dictionary without `/Length`, `/Filter` and `/DecodeParms`, then `data`.
+
+It is an error, so that nothing drawn is left out in silence, when a `Do` names something that isn't a picture in the
+page's resources (a form, a name that isn't there), or a picture has a filter other than Flate, LZW, ASCII85,
+ASCIIHex, RunLength, DCT or JPX.
+
+Left out on purpose:
+
+- the file's `/ID`: made at random or from the time, so no two runs agree;
+- creation and modification dates: the clock's, not what was made from the files.
+
+Also not recorded: the creator (the server writes none), XMP metadata, the fonts' own programs, widths and `/ToUnicode`
+maps, a picture's `/DecodeParms` (a JPEG's colour transform among them) and `/Interpolate`, annotations other than links, inline images
+apart from their place in the content, patterns and graphics states, the crop box, bookmarks and the tags of a tagged
+PDF.
+
+## Zips
+
+```
+{"entries": [["<name>", <content>], …]}
+```
+
+A PDF **can be read** when pypdf (the version `requirements.txt` pins), not in strict mode, gets through everything
+above without an error. It repairs a damaged cross-reference table and the like, so a repaired file reads as its
+repair. It refuses, among other things: an encrypted file that needs a password; a stream over 75,000,000 bytes, packed or unpacked, or with
+more than 16 filters; an array or dictionary of more than 100,000 items; a page tree more than 100 deep; and values
+nested deeper than Python's recursion limit (about 1,000, which also ends a reference loop in a link's target). A zip
+can be read when Python's `zipfile` opens it and reads each entry: an encrypted entry, a packing method it doesn't have
+or a wrong checksum stops it. There is no limit of the form's own on a zip's size or on zips inside zips.
+
+Entries are in the order of the zip's central directory, a name used twice appearing twice. A name is UTF-8 where the
+zip flags it so, else CP437. A directory's entry ends in `/`. The zip's comment and its entries' comments, dates,
+permissions and how an entry is packed aren't recorded.
+
+**A file the user gave** is compared byte for byte: its content is the bytes mark (length and SHA-256), however it is
+packed and even if it is text. The caller of `zipped` names these entries (`as_given`), and a writer in another language
+must use the same names:
+
+| Zip | Entries that are the user's |
+|---|---|
+| Export everything | under `documents/`, `uploads/`, `journal/photos/` and `insurance/` |
+| Export as FHIR | under `documents/` |
+| the tax report's zip | every entry but `summary.pdf` and `payments.csv` |
+| documents downloaded together | every entry |
+
+The names are those of the zip itself, not of a zip inside it. Any other entry's content is the first of these that
+applies:
+
+1. It starts with `%PDF-`, has the bytes `/FlateDecode` somewhere in it, and can be read: `{"pdf": <as above>}`.
+2. It starts with `PK\x03\x04`, can be read, and at least one of its entries isn't stored unpacked:
+   `{"zip": <this same form>}`.
+3. It is valid UTF-8: the string, with a BOM and `\r\n` kept as they are.
+4. Otherwise: the bytes mark.
+
+So a PDF or zip with nothing packed by zlib is compared byte for byte. A PDF the form can't cover, inside a zip, is
+its bytes too.
