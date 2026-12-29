@@ -31,7 +31,8 @@ datetime), bytes as hex, a C-CDA entry as its ids' `[root, extension, nullFlavor
 `{"keys": [the file names without .json]}`, written before the first function runs, and `done`, `true`, written last.
 
 Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `together`, `demo`, `big`,
-`old/<version>`. A variant in another time zone adds `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
+`old/<version>`, `made/<name>` (made up through the server's own functions). A variant in another time zone adds
+`@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
 
 ### made.json
 
@@ -80,7 +81,9 @@ differs from a pin there stops the recording before it starts, unless `--any-ver
 or empty folder. Exit 0: everything recorded; 1: something failed, and its words are in the recording; 2: nothing
 recorded. The clock, `db.now()` and `secrets.token_*` are held still
 (`still.py`, which also lists every other use of the clock or randomness in `server/`, each with why it can't matter).
-`tempfile`'s names are counted; `secrets.choice`, `randbelow`, `randbits`, `SystemRandom` and `uuid4` raise. No socket
+A row's version (`"rev"`, `stale.rev`) hashes its sealed body, whose nonce is random, so no other writer can make the
+same one: it counts as a random value, each one in `case.json`'s `random` once, and a comparison pairs it like any
+other. `tempfile`'s names are counted; `secrets.choice`, `randbelow`, `randbits`, `SystemRandom` and `uuid4` raise. No socket
 is reached and no name looked up, text recognition is off, `pdf_labs` has a day where it has 10 and 30 seconds, and a
 case's process that passes `--time-limit` (1,800 seconds) is stopped and counts as died. It refuses to start a case
 whose time zone the system doesn't know, or with a folder of the server's outside the case's work folder.
@@ -149,6 +152,67 @@ For recording someone's own files, which only made-up fixtures are so far:
 
 - the `read` layer calls every importer in the recorder's own process, without the sandbox's limits on memory and time;
 - `record.py` has no way to say a recording is private; `made.write(..., private=True)` does.
+
+## The rows layer, and raw and assembled
+
+`raw.json` and `assembled.json` are `records.assemble(db, pid, raw=True)` and `records.assemble(db, pid)`: the records
+as imported (what Export everything starts from) and as the page reads them.
+
+`rows.json` is the snapshot they, and every later layer, can be worked out from: the other writer reads it instead of
+importing anything. It is an object with a key for each table, in the order of their names, then `cycle_owed` and
+`files`. A table's value is its rows, in the order given below, each `{column: value}` in the columns' order; a table with no row
+of the profile's is `[]`. A sealed value (`atrest.FIELDS`) is opened; a column that holds JSON is parsed
+(`layers/rows.py` lists them, in `JSON`), and so are the sealed values inside `sync_removed.row`. A stored JSON `null`
+is `{"~null": "json"}` (in the file's text `{"~~null": "json"}`, as any key beginning `~`), so that it differs from a
+column that holds nothing, `null`. Any other column is what the database holds. The layer fails, naming the table and
+column, at a sealed value that `atrest.FIELDS` doesn't name or that can't be opened, at a value that should be JSON and
+isn't, at bytes, at a table it doesn't know to be a profile's or not, and at a column of `users` it neither records
+nor leaves out.
+
+**Order.** No random value decides an order, so two recordings of one case list the same things in the same order.
+
+- A table's rows are by primary key. A key that is text may be a random id or a hash: `documents` and `connect_pending`
+  rows are in the order they were added, `document_text` rows in the order their documents were added, and
+  `upload_files` and `notify_optins` are by their key, whose text is a file's name as sent or a fixed word. The layer
+  fails at any other table with text in its key.
+- `files` begins with those the tables mention, in the order of the first mention: read every text in `rows.json`'s
+  tables, tables in the order of their names, rows, columns and what is inside a value as written; a file is mentioned by
+  a text that is its whole path or its name. The files none mentions come after. Among equals (none mentioned, or two
+  mentioned first by the same name) the order is by the path, as written, with every random value in it replaced by `*`:
+  every value of `case.json`'s `random` of 8 characters or more, the longest first. Two files that this leaves equal are
+  an error.
+
+- Every table with a `profile_id` has its rows of this profile.
+- `profiles`: the profile's own row. `users`: its members, and every account a column of these rows names (who made or
+  changed something), members or not any more: `id, username, is_admin, disabled, created` only.
+- `document_text`, `upload_files`, `sync_changes`, `sync_removed`: the rows that belong to the profile's documents,
+  uploads and imports. `notify_topics`: its members'.
+- `settings`: the profile's, its members' own (their time zone and the like) and the server's. `labmaps`: the
+  profile's and those for every profile.
+- `cycle_owed`: whether the app still owes this profile a deletion of cycle records (`meta`).
+- `files`: `[{"path", "content"}]`: every file in the profile's folder (documents, uploads, photos, the watch
+  data), and, kept outside it, the watch file, the ECG samples beside it, `cycle.json`, and any document with the
+  pictures and stylesheets an HTML one links to. The watch data's `.json` files are parsed; any other file is
+  `{"base64": "…"}` of its opened bytes, ECG samples (`.json.gz`) among them.
+
+Left out: who can sign in and how (`sessions`, `devices`, `passkeys`, `recovery_codes`, `signin_failures`,
+`oidc_identities`, and of `users` `pw_hash`, `must_change_pw`, `totp_secret`, `totp_pending`, `totp_last_step`,
+`totp_fails`, `pw_short`, `webauthn_handle`, `temp_pw_expires`), and the server's own set-up and upkeep
+(`smart_clients`, `backup_runs`, `offsite_copies`, `offsite_runs`, `update_runs`, and all of `meta` but what
+`cycle_owed` says). The keyed hashes in the rows (`key_hash`, `target` and the like) are made with `record.py`'s
+`PEPPER`. `webauthn_handle`, which is no password or second step, is left out because it is the random name a passkey
+knows the account by, used only to sign in, and no layer signs in.
+
+**Starting from `rows.json`.** A writer that starts from it lists as `random` in its `case.json` the recorded `random`
+values without the `rev`s of `raw.json` and `assembled.json` (it copies those values, and `compare.py` needs them listed
+on both sides), plus its own `rev`s. Listed so, two copied ids swapped can pass as a renaming: to see that, give
+`compare.py` the `rev`s alone on each side, as `tests/test_recorder_rows.py` does. Two `rev`s swapped, or a `rev` that
+stays the same when its row changes, can't be seen in these layers either way; the keys recording covers `stale.rev`.
+
+`made/person` fills the tables a person fills by hand. These have no row in any case, so how they are recorded is
+unproven: `calendar_feeds`, `connect_pending`, `connections`, `document_text`, `import_undos`, `latest_seen`,
+`notify_optins`, `notify_sent`, `notify_topics`, `outside_contacts`, `share_links`, `sync_changes`, `sync_removed`,
+`sync_skipped`, `upload_files`.
 
 ## The canonical form
 

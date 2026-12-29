@@ -2,7 +2,7 @@
 server/ knows of it. hold() is for the recorder's own process, child() for the process the server reads a file in
 (sandbox.PRELOAD). KNOWN is every use of either in server/: tests/test_recorder_record.py fails on one that isn't
 listed here with why it can't change a recording."""
-import base64, os, random, secrets, uuid
+import base64, importlib.util, os, random, secrets, uuid
 
 CHILD = "recorder_still_child"
 # drawn from the system, so never the same twice, and no layer has a use for one: they raise instead
@@ -27,8 +27,11 @@ def _refuse(name):
 def hold(instant, seed):
     """From here on this process's secrets.token_* give out values made from seed, what else draws from the system
     raises (UNHELD), and the app's clock (clock.time, and clock.now and today with it) and db.now() stand at instant.
-    The server has to be on the path."""
+    A row's version (stale.rev) hashes its sealed body, nonce and all, so it is a random value too: each one is among
+    the values given out. The server has to be on the path."""
     from server import clock, db
+    # before UNHELD: it imports the web framework, which draws a uuid4 as it loads (not in an older server)
+    stale = importlib.import_module("server.stale") if importlib.util.find_spec("server.stale") else None
     rng, now = random.Random(seed), [instant]
     draw, given = rng.randbytes, Given(rng, lambda t: now.__setitem__(0, t))
 
@@ -54,7 +57,20 @@ def hold(instant, seed):
         setattr(module, name, _refuse(f"{module.__name__}.{name}"))
     clock.time = lambda: now[0]
     db.now = lambda: int(now[0])
+    if stale:
+        _versions(stale, given)
     return given
+
+
+def _versions(stale, given):
+    rev = stale.rev
+
+    def noted(row, more=()):
+        value = rev(row, more)
+        if value not in given.values:
+            given.values.append(value)
+        return value
+    stale.rev = noted
 
 
 _MODULE = '''"""Written by tools/recorder/still.py: what holds a process the server runs in still, and hears it."""
