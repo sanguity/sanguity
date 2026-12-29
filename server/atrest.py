@@ -177,6 +177,20 @@ def seal_everything(db):
         if v is not None and crypto.field_needs_resealing(v):
             dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))
             fields += 1
+    # the start-up repairs' own notes: records.rekey_stamped's old keys and new while a row is still to move; what
+    # cycle_tracking was refused or couldn't read, what a deletion still owes and what a restore brought back. One that
+    # can't be opened (its key gone) stays as it is, for its repair to leave, and stops no start
+    from . import cycle_tracking, records
+    for k in (records.MOVES, cycle_tracking.REFUSALS, cycle_tracking.OWED, cycle_tracking.RESTORED):
+        v = dbm.meta_get(db, k)
+        try:
+            if v is None or not crypto.field_needs_resealing(v):
+                continue
+            v = crypto.enc(crypto.dec(v))
+        except (crypto.KeyError_, ValueError):
+            continue
+        dbm.meta_set(db, k, v)
+        fields += 1
     return {"files": files, "fields": fields}
 
 

@@ -29,7 +29,7 @@ receiver rewrites its archived uploads, and as it's uploaded while tracking is o
 cycle records only while tracking is on, and sexual activity never. One an older version kept as it came, or a backup
 made by one brings back, is written so once at start-up (strip_old).
 """
-import itertools, json, os, pathlib, secrets, shutil, sqlite3
+import errno, itertools, json, os, pathlib, secrets, shutil, sqlite3
 
 from . import config, crypto, cycle, db as dbm, uploads
 
@@ -274,16 +274,20 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None, skip=()):
     those uploads. skip: upload ids passed over (given up at start, drop_imported)."""
     from . import sandbox
     types = _left_out(on)
-    failed, refused = [], []
+    failed, refused, full = [], [], False
     q = "SELECT id FROM uploads WHERE profile_id=? AND state='ready'" + (" AND id=?" if upload_id is not None else "") + \
         (" AND id<=?" if upto is not None else "") + " ORDER BY id"
     n = 0
     args = (pid,) + ((upload_id,) if upload_id is not None else ()) + ((upto,) if upto is not None else ())
     for (uid,) in db.execute(q, args).fetchall():
-        for e in uploads.ready_entries(db, pid, uid) if uid not in skip else ():
+        try:   # any name (#1205: an iPhone in another language names it so, as "eksport.xml"; or "export (1).xml"), as
+            entries = [e for e in uploads.ready_entries(db, pid, uid) if e["p"].lower().endswith(".xml")] \
+                if uid not in skip else []   # the importer reads it: <HealthData in its head
+        except (ValueError, TypeError, KeyError, AttributeError, crypto.KeyError_):   # its list of files can't be read
+            failed.append(UNLISTED)
+            continue
+        for e in entries:
             rel = e["p"]
-            if not rel.lower().endswith(".xml"):   # any name (#1205: an iPhone in another language names it so, as
-                continue   # "eksport.xml"; or "export (1).xml"), as the importer reads it: <HealthData in its head
             try:
                 if not _is_health(os.path.join(uploads.folder(pid, uid), e["f"])):
                     continue
@@ -295,19 +299,22 @@ def strip_uploads(db, pid, upload_id=None, on=False, upto=None, skip=()):
                 continue
             except (uploads.UploadError, crypto.KeyError_, OSError) as e:
                 failed.append(getattr(e, "child_type", None) or type(e).__name__)
+                full = full or getattr(e, "full", False) or getattr(e, "errno", None) in NO_SPACE
     if failed:
-        raise NotRewritten(failed, refused)
+        raise NotRewritten(failed, refused, full)
     return n
 
 
 REFUSED = "Refused"   # (#1545) NotRewritten's name for a rewrite the child was refused (sandbox.Refused)
 UNTOLD = "UnreadableDatabase"   # (#1591) ... and for data a restore set aside whose database can't be read (_drop_aside)
+UNLISTED = "UnreadableList"   # ... and for an upload whose list of files can't be read
+NO_SPACE = (errno.ENOSPC, errno.EDQUOT)   # (strip_old) the one failure that stops it
 
 
 class NotRewritten(uploads.UploadError):
     """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept: most often no
     room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
-    def __init__(self, failed, refused=()):
+    def __init__(self, failed, refused=(), full=False):
         files, untold = [f for f in failed if f != UNTOLD], failed.count(UNTOLD)
         why = (["most often there isn't room on the server's disk for the copy"] if set(files) - {REFUSED} else []) + \
             (["the file needed more time or memory than this server allows"] if REFUSED in files else [])
@@ -318,7 +325,7 @@ class NotRewritten(uploads.UploadError):
                         "it can't be read, so whose it is can't be told.")
         self.said = " ".join(said)
         super().__init__(self.said, 507 if set(failed) - {REFUSED} else 422)
-        self.failed, self.refused = failed, list(refused)
+        self.failed, self.refused, self.full = failed, list(refused), full   # full: no space for a copy
 
 
 REFUSALS = "cycle_refused"   # meta, sealed (#1545): {what was refused at start: how many starts refused it}
@@ -327,7 +334,8 @@ TRIES = 3   # ... and how many starts try it before it's given up at start
 
 def _refusals(db):
     """(#1545) What a start's rewrite was refused, by key ("s<upload id>": strip_old's; "d<upload id>": a deletion's;
-    "a<path in DATA_DIR>": a file a restore set aside, _drop_aside's), and how many starts refused it. Sealed, as _owed
+    "a<path in DATA_DIR>": a file a restore set aside, _drop_aside's), and how many starts refused it; "u<upload id>":
+    one strip_old couldn't read. Sealed, as _owed
     is: a deletion's says which profile tracked its cycle (#935)."""
     v = dbm.meta_get(db, REFUSALS)
     try:
@@ -364,11 +372,11 @@ def _refused_again(db, keys):
 def _tidy_refusals(db, drop=()):
     """(#1545) The refusals noted, less those keys (drop: done since) and those of an upload or a file that's gone."""
     v = _refusals(db)
-    ids = [int(k[1:]) for k in v if k[0] in "sd" and k[1:].isdigit()]
+    ids = [int(k[1:]) for k in v if k[0] in "sdu" and k[1:].isdigit()]
     ready = {str(r[0]) for r in db.execute("SELECT id FROM uploads WHERE state='ready' AND id IN (SELECT value FROM json_each(?))",
                                            (json.dumps(ids),))}
     keep = {k: n for k, n in v.items() if k not in drop and
-            (k[1:] in ready if k[0] in "sd" else os.path.isfile(os.path.join(config.DATA_DIR, k[1:])))}
+            (k[1:] in ready if k[0] in "sdu" else os.path.isfile(os.path.join(config.DATA_DIR, k[1:])))}
     if keep != v:
         _set_refusals(db, keep)
 
@@ -391,7 +399,11 @@ def strip_old(db):
     export called otherwise ("eksport.xml", "export (1).xml"), or a turn-off's rewrite that failed, kept its records
     after a version with #555 had started; every upload is read once again at the first start with #1205, and again
     at the first start with #1239.5 (pregnancy, contraceptive, lactation and the other reproductive records, kept
-    before it whatever tracking was)."""
+    before it whatever tracking was).
+
+    An upload that can't be read or written (its list, a file's key, the file gone or closed to the app, a disk error)
+    holds up no other: noted, and tried again at every start. Only no space for a copy stops here, the rest owed."""
+    from . import repairs
     dbm.meta_set(db, STRIPPED_1, None)
     dbm.meta_set(db, STRIPPED_2, None)
     try:
@@ -402,26 +414,45 @@ def strip_old(db):
     n = 0
     _tidy_refusals(db)
     given_up = {int(x) for x in _given_up(db, "s")}
-    again = [int(k[1:]) for k in _refusals(db) if k[0] == "s" and int(k[1:]) not in given_up]   # (#1545) refused before
+    again = [int(k[1:]) for k in _refusals(db) if k[0] in "su" and int(k[1:]) not in given_up]   # (#1545) refused before
+    left = {k[1:] for k in _refusals(db) if k[0] == "s" and int(k[1:]) in given_up}
     for r in db.execute("SELECT id, profile_id, created FROM uploads WHERE state='ready' AND (id>? AND id<=? OR id IN "
                         "(SELECT value FROM json_each(?))) ORDER BY id", (done, upto, json.dumps(again))).fetchall():
         try:
             if r["id"] not in given_up:
                 n += strip_uploads(db, r["profile_id"], r["id"], on=_kept_on(db, r["profile_id"], r["created"]))
                 if r["id"] in again:   # (written at last)
-                    _tidy_refusals(db, {f"s{r['id']}"})
+                    _tidy_refusals(db, {f"s{r['id']}", f"u{r['id']}"})
         except NotRewritten as e:
-            if set(e.failed) != {REFUSED}:   # (#1205) not passed over: said, and the next start goes on from this one
+            failed = set(e.failed)
+            if e.full:   # (#1205) not passed over: said, and the next start goes on from this one
                 print(f"{e.said} It's tried again at the next start.", flush=True)
+                repairs.tried(db, "cycle.strip", left, owed=True)
                 return n
+            left.add(str(r["id"]))
+            if failed - {REFUSED}:   # noted before the mark passes it
+                v = _refusals(db)
+                if f"u{r['id']}" not in v:
+                    _set_refusals(db, {**v, f"u{r['id']}": 1})
+                print(f"{e.said} It's tried again at the next start.", flush=True)
             # (#1545) refused alone: noted, and the next upload goes on; tried again at the next start, TRIES in all
-            if not _refused_again(db, [f"s{r['id']}"]):
+            elif not _refused_again(db, [f"s{r['id']}"]):
                 print(f"{e.said} It's tried again at the next start.", flush=True)
         if done < r["id"] <= upto:
             dbm.meta_set(db, STRIPPED, f"{upto}:{r['id']}")
     if done < upto:
         dbm.meta_set(db, STRIPPED, f"{upto}:{upto}")
+    repairs.tried(db, "cycle.strip", left)
     return n
+
+
+def repair_state(db):
+    """strip_old's (repairs.py)."""
+    def waiting():
+        upto, _, done = (dbm.meta_get(db, STRIPPED) or "").partition(":")
+        return not done or int(done) < int(upto)
+    from . import repairs
+    return repairs.state(db, {"cycle.strip": waiting})
 
 
 def _kept_on(db, pid, created):

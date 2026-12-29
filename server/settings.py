@@ -2153,7 +2153,8 @@ def migrate_files(db, profile_dir):
     set, so a start that stopped half way does no harm), then delete the file (#934: kept, it outlived the settings
     and every import undone since; versions before kept it as settings-before-v18.json, deleted here too).
     profile_dir(pid) is the profile's folder. Returns the number of profiles whose file was loaded."""
-    n = 0
+    from . import repairs
+    n, left = 0, []
     for r in db.execute("SELECT id FROM profiles ORDER BY id").fetchall():
         pid = r["id"]
         with contextlib.suppress(FileNotFoundError):   # loaded by an older version, which kept it
@@ -2166,13 +2167,23 @@ def migrate_files(db, profile_dir):
         except Exception as e:   # left where it is, for someone to look at; the app still starts
             print(f"Couldn't move profile {pid}'s settings.json into the database ({type(e).__name__}); "
                   f"{path} is left as it was.", flush=True)
+            left.append(f"profile {pid}")
             continue
         with dbm.transaction(db):
             fill_profile(db, pid, from_file(obj, where=f"profile {pid}'s settings.json"))
             db.execute("UPDATE profiles SET settings_seeded=1 WHERE id=?", (pid,))
         os.remove(path)
         n += 1
+    repairs.tried(db, "settings.files", left)
     return n
+
+
+def repair_state(db):
+    """migrate_files' (repairs.py)."""
+    from . import profiles, repairs
+    return repairs.state(db, {"settings.files": lambda: any(
+        os.path.isfile(os.path.join(profiles.profile_dir(r[0]), "settings.json"))
+        for r in db.execute("SELECT id FROM profiles"))})
 
 
 def from_build(db, pid, path):

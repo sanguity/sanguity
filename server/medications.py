@@ -953,10 +953,11 @@ def rekey_old(db):
     changes), keyed as the medication is now (rekeyed(): Vitamin B12 and B6 were one key then). The side effects are
     linked by name, so they need nothing. Profile by profile; one that fails is left as it is, named in the install
     log, and the mark kept for the next start. -> how many profiles changed"""
-    from . import db as dbm, records
+    from . import db as dbm, records, repairs
     if dbm.meta_get(db, OLD_KEYS) == "done":
+        repairs.tried(db, "medications.rekey")
         return 0
-    n, left = 0, False
+    n, left = 0, []
     pids = {r[0] for t in ("med_reminders", "med_doses", "med_entries") for r in db.execute(f"SELECT DISTINCT profile_id FROM {t}")}
     for pid in sorted(pids):
         try:
@@ -965,12 +966,19 @@ def rekey_old(db):
                 if to and _move(db, pid, {k: {"key": v} for k, v in to.items()}, names=False):
                     n += 1
         except Exception as x:   # noqa: BLE001 - one profile's failure leaves the others keyed
-            left = True
+            left.append(f"profile {pid}")
             print(f"Couldn't key profile {pid}'s medication marks as medications are grouped now ({type(x).__name__}); "
                   "tried again at the next start.", flush=True)
     if not left:
         dbm.meta_set(db, OLD_KEYS, "done")
+    repairs.tried(db, "medications.rekey", left)
     return n
+
+
+def repair_state(db):
+    """rekey_old's (repairs.py)."""
+    from . import db as dbm, repairs
+    return repairs.state(db, {"medications.rekey": lambda: dbm.meta_get(db, OLD_KEYS) != "done"})
 
 
 def merged(a, b):

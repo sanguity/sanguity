@@ -620,8 +620,9 @@ class RewriteFailed(OSError):
     for the copy). child_type: the exception's type there, as cycle_tracking.NotRewritten names it (#1205)."""
 
     def __init__(self, child_type):
-        super().__init__(f"The file couldn't be read or written again ({child_type}).")
-        self.child_type = str(child_type)
+        name, _, full = str(child_type).partition(" ")   # (rewritten's: "OSError full" with no space for the copy)
+        super().__init__(f"The file couldn't be read or written again ({name}).")
+        self.child_type, self.full = name, bool(full)
 
 
 def rewritten(send, key_file, path, new, target, args):
@@ -646,7 +647,8 @@ def rewritten(send, key_file, path, new, target, args):
             return 0, 0
         w.close()
     except (crypto.KeyError_, OSError) as e:
-        return None, type(e).__name__
+        full = getattr(e, "errno", None) in (errno.ENOSPC, errno.EDQUOT)
+        return None, type(e).__name__ + (" full" if full else "")
     return n, w.size
 
 

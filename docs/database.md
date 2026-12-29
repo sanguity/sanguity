@@ -910,7 +910,9 @@ in [connected-sources-oauth.md](connected-sources-oauth.md): each install regist
   saying something else (preview.change(): a medication stopped, a problem resolved, a claim processed). A listing or
   fill sent again under another name takes its medication's reminders, doses and side effects along (#960,
   medications.follow), and its "before" says what moved (`"moved"`, as a rename's edit keeps it, #954), put back with
-  the import's undo.
+  the import's undo. Where the start-up merge (`records.merge_copies`, #1068) joined several copies that one import held,
+  its "before" also keeps the words of that import's other copies (`"copies"`); Undo puts back only what was there before
+  the import and doesn't read them.
 - **smart_clients.waiting** (schema version 29, #165): when an admin marked the source as waiting for the vendor's
   review, NULL otherwise. While it is set nobody can connect the source, its client ID may still be empty, and
   Portals and health plans tells people to upload the portal's export meanwhile.
