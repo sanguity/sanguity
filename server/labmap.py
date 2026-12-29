@@ -52,7 +52,7 @@ serum, urine...) is part of it: "Ketones, Blood" isn't "Ketones" written another
 """
 import collections, copy, difflib, json
 
-from . import crypto, db as dbm, kinds, security as sec, units
+from . import clock, crypto, db as dbm, kinds, security as sec, units
 from .importers import common
 
 SUGGESTIONS = 3            # per series, at most
@@ -710,19 +710,35 @@ SCOPE_OLD = "labmaps_scope"   # meta, set by schema step 41: scope_old hasn't ru
 def scope_old(db):
     """At start-up, once (#927): the choices reviews made before schema version 41, given their import's profile by
     that step, keyed with it, so they're found for that profile only (the lookup needs the pepper, which the step
-    hasn't). Returns how many."""
+    hasn't). Returns how many. One that can't be read is left (repair_state), and the mark stays: every start tries it
+    again."""
+    from . import repairs
     if not dbm.meta_get(db, SCOPE_OLD):
+        repairs.tried(db, "labmap.scope")
         return 0
-    n = 0
+    n, left = 0, []
     with dbm.transaction(db):
         for r in db.execute("SELECT id, lookup, importer, source, profile_id FROM labmaps WHERE profile_id IS NOT NULL").fetchall():
-            src = json.loads(crypto.dec(r["source"]))
-            key = lookup(r["importer"], src.get("name"), src.get("unit"), src.get("loinc"), r["profile_id"])
+            try:
+                src = json.loads(crypto.dec(r["source"]))
+                key = lookup(r["importer"], src.get("name"), src.get("unit"), src.get("loinc"), r["profile_id"])
+            except (crypto.KeyError_, ValueError, TypeError, AttributeError):
+                left.append(f"labmaps {r['id']}")
+                continue
             if key != r["lookup"]:
                 n += db.execute("UPDATE labmaps SET lookup=? WHERE id=?", (key, r["id"])).rowcount
-        db.execute("DELETE FROM meta WHERE k=?", (SCOPE_OLD,))
-        _changed(db)   # a review waiting since plans again (recheck also leaves another profile's out)
+        if not left:
+            db.execute("DELETE FROM meta WHERE k=?", (SCOPE_OLD,))
+        if n or not left:
+            _changed(db)   # a review waiting since plans again (recheck also leaves another profile's out)
+    repairs.tried(db, "labmap.scope", left)
     return n
+
+
+def repair_state(db):
+    """scope_old's (repairs.py)."""
+    from . import repairs
+    return repairs.state(db, {"labmap.scope": lambda: dbm.meta_get(db, SCOPE_OLD)})
 
 
 def change(db, mid, target, who):
@@ -1028,7 +1044,7 @@ def check_export(data):
                 _bad()
             maps.append((text(x.get("importer"), 80), text(x.get("name")), text(x.get("unit") or "", 200, True),
                          text(x.get("loinc") or "", 80, True), None if x.get("target") is None else text(x["target"], NAME_MAX),
-                         bool(x.get("checked")), x.get("at") if isinstance(x.get("at"), int) else None,
+                         bool(x.get("checked")), clock.stamp(x.get("at")),
                          x["by"][:200] if isinstance(x.get("by"), str) and x["by"].strip() else None))
         except ValueError:
             raise ValueError(f"The export's lab name match {n + 1} can't be loaded: it isn't one Sanguity writes.") from None

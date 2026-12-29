@@ -544,7 +544,7 @@ def _build(db, link, today, section):
             if isinstance(s, dict) and s.get("name") and s.get("panel") and not s.get("watch"):
                 panel.setdefault(s["name"], _text(s["panel"], 120))
         labs = []
-        for s in summary.each(summary._series(rdata, day=day)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
+        for s in summary.each(summary._series(rdata, day=day, now=today)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
             name = s["name"]
             pts = [{**when(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
                     "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"critical": True} if p.get("critical") else {}), **({"edge": p["edge"]} if p["edge"] else {}),

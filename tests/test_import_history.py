@@ -9,7 +9,7 @@ watch data imported before #24. Fictional data only.
 
   python3 tests/test_import_history.py
 """
-import io, json, os, shutil, sys, tempfile, time, unittest, unittest.mock, zipfile
+import datetime, io, json, os, shutil, sys, tempfile, time, unittest, unittest.mock, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-history-test-")
@@ -22,11 +22,12 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
-                    med_reminders, medications, oop, pdfdoc, profiles as prof, records, rowprint, unitchoices, uploads, watch_store)
+from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, export, history, jobs, labmap, main, med_log,   # noqa: E402
+                    med_reminders, medications, notify, oop, pdfdoc, profiles as prof, records, rowprint, supply, unitchoices, uploads, watch_store)
 from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
+from server import clock   # noqa: E402  (#2139)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 _doc = pdfdoc.Document(title="A fictional letter")   # a real one-page PDF: a file attached is checked as a document's is
@@ -952,6 +953,53 @@ class History(unittest.TestCase):
         self.assertEqual(data["details"][str(e["id"])]["notes"], "cut \ufffd off")
         self.assertEqual(data["source"], "Portal \ufffd")
 
+    def test_undo_where_a_row_holds_another_kind_of_value(self):
+        """As above, of a row that opens but holds a list, a number or a text where an object is kept."""
+        rows = [(t, t, col, "profile_id") for t in brought.TABLES for col in sorted(rowprint.sealed(t)) if col in ("value", "body")]
+        for table, of, col, by in (*rows, ("note", "imports", "note", "id"), ("summary", "jobs", "summary", "import_id")):
+            for odd in ("[1]", "5", '"x"', '{"brought": [1], "hung": 5, "counts": [2], "series": [1]}'):
+                with self.subTest(table=table, col=col, odd=odd):
+                    pid, _ = self.there_before()
+                    iid = self.sent(pid, {**BASE, "events": [EXTRA], "corrections": BROUGHT, "medEntries": [{"key": "fictionamide", "own": False, "hidden": True, "at": 6}],
+                                          "supply": [{"med": "fictionamide", "name": "Fictionamide", "off": True, "at": 7}]})["import_id"]
+                    r = self.db.execute(f"SELECT id FROM {of} WHERE {by}=? AND {col} IS NOT NULL ORDER BY id DESC",
+                                        (pid if by == "profile_id" else iid,)).fetchone()
+                    self.db.execute(f"UPDATE {of} SET {col}=? WHERE id=?", (crypto.enc(odd), r["id"]))
+                    records.forget(pid)
+                    self.assertIn(iid, [e["id"] for e in self.history(pid)["imports"]])
+                    r2 = self.ines.post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+                    self.assertIn(r2.status_code, (200, 409), r2.text[:200])
+                    if of not in ("imports", "jobs"):
+                        self.assertIsNotNone(self.db.execute(f"SELECT 1 FROM {of} WHERE id=?", (r["id"],)).fetchone())
+
+    def test_undo_where_only_the_counts_of_what_was_noted_cant_be_read(self):
+        """The corrections noted are taken back all the same, and the log says that a part couldn't be read."""
+        for odd in (5, [1], {"edits": 5}, {"edits": {"1": "x"}}):
+            with self.subTest(odd=odd):
+                pid, _ = self.there_before()
+                before = self.corrected(pid)
+                iid = self.sent(pid, {**BASE, "events": BASE["events"] + [EXTRA], "corrections": BROUGHT})["import_id"]
+                note = records._dec(self.db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()[0])
+                self.db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({**note, "counts": odd}), iid))
+                with self.assertLogs("sanguity.brought", "WARNING"):
+                    self.undo(pid, iid)
+                self.assertEqual(self.corrected(pid)["edits"], before["edits"])
+
+    def test_a_correction_brought_here_keeps_nothing_of_what_it_moved_there(self):
+        """What a rename took along (moved) names rows of the install it was made on: no correction brought here keeps it, and
+        each can be undone."""
+        pid, _ = self.there_before(own=False)
+        odd = {"reminders": [[1, "a", "b"]], "entries": 5}
+        sent = [{**e, "value": {**e["value"], "moved": odd}} for e in BROUGHT["edits"]]
+        self.sent(pid, {**BASE, "corrections": {"edits": sent}})
+        rows = self.db.execute("SELECT id, action, value FROM edits WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
+        self.assertGreaterEqual({r["action"] for r in rows}, {"hide", "rename", "date", "merge", "kind_rule"})
+        for r in rows:
+            with self.subTest(r["action"]):
+                self.assertNotIn("moved", records._dec(r["value"]))
+                got = self.ines.delete(f"/api/profiles/{pid}/edits/{r['id']}", headers=H)
+                self.assertIn(got.status_code, (200, 404), got.text[:200])   # (404: gone with its rule)
+
     # ---------------------------------------------------------------- the corrections an export brought
 
     TABLES = ("edits", "same_results", "cost_marks", "look_marks", "labmaps", "labmap_changes", "csv_maps", "unit_choices")
@@ -1321,6 +1369,22 @@ class History(unittest.TestCase):
         self.assertEqual((got["n"], got["items"][0]["n"]), (300, 1))
         self.assertLess(len(calls), 1000)
 
+    def test_thousands_of_corrections_of_one_record_dont_hold_up_a_file(self):
+        """Each told apart by what its record held: the review and the save take each once, not with every other."""
+        from server import corrected_here
+        pid, _ = self.there_before(own=False)
+        value = lambda held: {"was": {"title": "x"}, "holds": [held]}   # noqa: E731
+        with dbm.transaction(self.db):
+            for n in range(12000):
+                edits._insert(self.db, pid, None, "hide", "f:v1", value(f"here {n}"))
+        began = time.monotonic()
+        new = export.edits_new(self.db, pid)
+        self.assertEqual([new("hide", "f:v1", None, value(f"{w} {n}")) for w in ("here", "sent", "sent") for n in range(12000)].count(True), 12000, "each of the file's, once")
+        self.assertFalse(new("hide", "f:v1", None, {}), "one that doesn't say what its record held")
+        corrected_here.found(self.db, pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {
+            "edits": [{"action": "hide", "key": "f:v1", "value": value(f"sent {n}"), "at": 1} for n in range(12000)]}})
+        self.assertLess(time.monotonic() - began, 10)
+
     def test_a_correction_made_meanwhile_has_the_review_read_again(self):
         pid, ids = self.there_before(own=False)
         was_ = jobs._stamp(self.db, pid)
@@ -1582,6 +1646,38 @@ class History(unittest.TestCase):
         self.undo(pid, j["import_id"])
         self.assertEqual((on(old), on(other), on(since), on(sup)), (["fictionamide"] * 3, ["otheramide"] * 3, ["fictionamide"] * 3, ["fictionamide"]))
 
+    def test_a_medication_that_ends_on_a_day_no_calendar_has(self):
+        """An export's medication whose days aren't on the calendar: read by their text, as Today counts them, so its schedule's
+        last day is the last real one up to its end, and the calendar feed, the supply count and Today are served."""
+        day = datetime.date.today
+        line = {"times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS), "from": day().isoformat(), "until": None, "tz": "UTC", "on": True}
+        cases = (("2031-13-45", None, ["20311231"]), ("2031-02-30", None, ["20310228"]), ("2031-00-10", None, ["20301231"]),
+                 ("9999-13-45", None, [None]), ("0000-00-00", None, []), ("2020-13-45", None, []),
+                 ("2020-02-30", "2031-02-30", ["20310331"]))   # (listed again from a day that isn't one either)
+        for end, again, untils in cases:
+            with self.subTest(end=end, again=again):
+                pid = self.profile()
+                meds = [("2020-01-05", end)] + ([(again, "2031-03-99")] if again else [])
+                self.sent(pid, {**BASE, "events": [{"id": 90 + i, "t": t, "k": "med", "title": "Fictorin 5 mg tablet", "sub": ""} for i, (t, _) in enumerate(meds)],
+                                "labs": [], "details": {str(90 + i): {"type": "med", "status": "Stopped" if e[:4] < "2031" else "Active", "end": e} for i, (_, e) in enumerate(meds)},
+                                "reminders": [{"med": "fictorin", "name": "Fictorin", "at": 1700000000, **line}],
+                                "supply": [{"med": "fictorin", "name": "Fictorin", "remind": True, "at": 1700000000}]})
+                served = json.loads(records.served(self.db, pid))
+                [m] = served["medications"]
+                [r] = [{**x, "on": True} for x in med_reminders.listing(self.db, pid)]
+                self.db.execute("UPDATE med_reminders SET remind=1, paused=0 WHERE profile_id=?", (pid,))
+                events, _ = med_reminders.feed_events(self.db, pid, True, day())
+                got = [next((p[6:14] for p in x["lines"][-1].split(";") if p.startswith("UNTIL=")), None) for x in events]
+                self.assertEqual(got, untils)
+                if got and got[0]:   # as Today and the counts give it
+                    last = datetime.datetime.strptime(got[0], "%Y%m%d").date()
+                    gives = lambda d: len(med_log.scheduled([r], d, m.get("stop"), medications.gaps(m), m["start"], m.get("ended"), m.get("ended_by")))   # noqa: E731
+                    self.assertEqual([gives(last), gives(last + datetime.timedelta(days=1))], [1, 0])
+                supply.feed_events(self.db, pid, True, day())
+                supply.remind_due(self.db, pid, day())
+                now = time.time()
+                notify._open_doses(self.db, pid, notify._dose_times(self.db, pid, now - 86400, now))
+
     def test_an_exports_journal_and_doses_stay_after_its_undo(self):
         pid, _ = self.there_before()
         j = self.sent(pid, {**BASE, "corrections": BROUGHT, "journal": [{"kind": "note", "t": "2025-05-01T09:00", "title": "A fictional note",
@@ -1589,6 +1685,235 @@ class History(unittest.TestCase):
         self.assertEqual(j["restored"]["journal"], 1, j)
         self.undo(pid, j["import_id"])
         self.assertEqual([x["title"] for x in json.loads(records.served(self.db, pid))["journal"]], ["A fictional note"])
+
+    def ringing(self, pid):
+        """The schedule lines a calendar is given reminders of now, by id."""
+        return {int(e["ident"].split("|")[1]) for e in med_reminders.feed_events(self.db, pid, True, clock.today())[0]}
+
+    def scheduled(self, pid, key, active=True, **more):
+        me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+        with dbm.transaction(self.db):
+            return med_reminders.add(self.db, pid, me, {"med": key, "name": key, "times": ["08:00"], "days": list(med_reminders.DAYS),
+                                                        "from": "2025-04-20", "tz": "UTC", **more}, active=active)
+
+    @staticmethod
+    def renames(key, title):
+        return {"action": "rename", "key": key, "value": {"title": title}, "at": 1}
+
+    def test_the_review_says_whose_reminders_an_exports_rename_stops(self):
+        """#2139: a schedule stays by its medication's old name; every one that no longer reminds is named, and Undo has it remind again."""
+        fic, other = "Fictionamide 10 mg tablet", "Otheramide 5 mg tablet"
+        one, two = [self.MED(fic)], [self.MED(fic), self.MED(other, "f:m2", "21")]
+        older = [self.MED(fic), self.MED(fic, "f:m2", "25")]
+        ended = {**self.MED(fic, "f:m1", "10"), "over": True}
+        gone = {"title": fic, "to": other, "reminds": True}
+        merge = {"action": "merge", "key": "f:m1", "other": "f:m2", "value": {}, "at": 1}
+        for what, events, keys, sent, more, said in (
+                ("a rename", one, ["fictionamide"], [self.renames("f:m1", other)], [], [gone]),
+                ("two under one name, one with a schedule", two, ["fictionamide"], [self.renames("f:m1", other)], [], [gone]),
+                ("two under one name, the other with one", two, ["otheramide"], [self.renames("f:m1", other)], [], []),
+                ("two under one name, both with one", two, ["fictionamide", "otheramide"], [self.renames("f:m1", other)], [], [gone]),
+                ("two merged, both with one", two, ["fictionamide", "otheramide"], [merge], [], None),
+                ("each to the other's name", two, ["fictionamide", "otheramide"], [self.renames("f:m1", other), self.renames("f:m2", fic)], [], []),
+                ("one of its two records", older, ["fictionamide"], [self.renames("f:m2", other)], [], []),
+                ("the one of its two still taken", [ended, older[1]], ["fictionamide"], [self.renames("f:m2", other)], [], [gone]),
+                ("the file lists it by the old name too", one, ["fictionamide"], [self.renames("f:m1", other)], [self.MED(fic, "f:m5", "26")], []),
+                ("another strength", one, ["fictionamide"], [self.renames("f:m1", "Fictionamide 20 mg tablet")], [], []),
+                ("hidden by it", one, ["fictionamide"], [{"action": "hide", "key": "f:m1", "value": {}, "at": 1}], [], [{"title": fic, "reminds": True}]),
+                ("no schedule", one, [], [self.renames("f:m1", other)], [], [])):
+            with self.subTest(what):
+                pid = self.profile()
+                details = {str(e["id"]): {"type": "med", "status": "Stopped", "end": "2025-04-12"} for e in events if e.get("over")}
+                self.sent(pid, {**BASE, "labs": [], "events": [{k: v for k, v in e.items() if k != "over"} for e in events], "details": details})
+                name = {self.scheduled(pid, k): {"fictionamide": fic, "otheramide": other}[k] for k in keys}
+                before = self.meds_now(pid)
+                self.assertEqual(self.ringing(pid), set(name))
+                reviews = []
+                j = self.sent(pid, {**BASE, "labs": [], "events": [EXTRA, *more], "corrections": {"edits": sent}}, reviews=reviews)
+                got = reviews[-1].get("schedules") or []
+                self.assertEqual({x["title"] for x in got if x["reminds"]}, {name[i] for i in set(name) - self.ringing(pid)}, "as it turned out")
+                if said is None:
+                    self.assertEqual(len(got), 1)
+                else:
+                    self.assertEqual(got, said)
+                self.assertNotIn("schedules", j, "the review's alone")
+                self.undo(pid, j["import_id"])
+                self.assertEqual((self.meds_now(pid), self.ringing(pid)), (before, set(name)))
+
+    def test_every_stopped_schedule_is_named_past_the_corrections_named(self):
+        pid = self.profile()
+        titles = [f"Fiction{x}amide 5 mg tablet" for x in "abcdefg"]
+        self.sent(pid, {**BASE, "labs": [], "events": [self.MED(t, f"f:m{n}") for n, t in enumerate(titles, 1)]})
+        for t in titles:
+            self.scheduled(pid, t.split()[0].lower())
+        got = self.review(pid, {**BASE, "labs": [], "events": [EXTRA],
+                                "corrections": {"edits": [self.renames(f"f:m{n}", f"Other{t}") for n, t in enumerate(titles, 1)]}})
+        self.assertEqual((len(got["corrects"]["items"]), [x["title"] for x in got["schedules"]]), (5, titles))
+
+    def test_a_schedule_that_doesnt_remind_is_said_to_stay_not_to_stop_reminding(self):
+        """Hidden here, paused, As needed or with Remind me off: its schedule is left behind all the same. One that's over isn't named."""
+        def hide(pid):
+            me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+            self.scheduled(pid, "fictionamide")
+            with dbm.transaction(self.db):
+                medications.set_change(self.db, pid, me, "fictionamide", medications.record_listed(self.db, pid, "fictionamide"), hidden=True)
+
+        def pause(pid):
+            me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+            med_reminders.change(self.db, pid, self.scheduled(pid, "fictionamide"), me, paused=True)
+            self.db.commit()
+        for what, make, n in (("hidden", hide, 1), ("paused", pause, 1), ("off", lambda pid: self.scheduled(pid, "fictionamide", active=False), 1),
+                              ("as needed", lambda pid: self.scheduled(pid, "fictionamide", times=[], asneeded=True), 1),
+                              ("over", lambda pid: self.scheduled(pid, "fictionamide", until="2025-05-01"), 0)):
+            with self.subTest(what):
+                pid, _ = self.there_before(own=False)
+                make(pid)
+                before, reviews = self.meds_now(pid), []
+                j = self.sent(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {"edits": [BROUGHT["edits"][5]]}}, reviews=reviews)
+                self.assertEqual(reviews[-1].get("schedules") or [], [{"title": "Fictionamide 10 mg tablet", "to": "Otheramide 5 mg tablet", "reminds": False}] * n)
+                self.undo(pid, j["import_id"])
+                self.assertEqual(self.meds_now(pid), before)
+
+    def test_a_record_its_source_renames_takes_its_schedule_and_isnt_named(self):
+        """Updated in place (#960), the schedule goes along; with another renamed by a correction, that one alone is named."""
+        pid = self.profile()
+        self.sent(pid, {**BASE, "labs": [], "events": [self.MED("Fictionamide 10 mg tablet"), self.MED("Stillamide 5 mg tablet", "f:m2")]})
+        ids, reviews = [self.scheduled(pid, k) for k in ("fictionamide", "stillamide")], []
+        self.sent(pid, {**BASE, "labs": [], "events": [self.MED("Otheramide 5 mg tablet")], "corrections": {"edits": [self.renames("f:m2", "Newamide 5 mg tablet")]}},
+                  reviews=reviews)
+        self.assertEqual(reviews[-1]["schedules"], [{"title": "Stillamide 5 mg tablet", "to": "Newamide 5 mg tablet", "reminds": True}])
+        self.assertEqual(self.ringing(pid), {ids[0]})
+
+    def test_a_schedule_changed_before_the_undo_keeps_the_change(self):
+        """A guard: it held before #2139 too, as nothing moves a schedule at an export's import."""
+        pid, _ = self.there_before(own=False)
+        rid = self.scheduled(pid, "fictionamide")
+        j = self.sent(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {"edits": [BROUGHT["edits"][5]]}})
+        self.assertEqual(self.ringing(pid), set())
+        me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+        with dbm.transaction(self.db):
+            med_reminders.change(self.db, pid, rid, me, {**med_reminders.body(self.db, pid, rid), "times": ["21:00"]})
+        self.undo(pid, j["import_id"])
+        (line,) = med_reminders.listing(self.db, pid)
+        self.assertEqual((line["med"], line["times"], self.ringing(pid)), ("fictionamide", ["21:00"], {rid}))
+
+    def test_the_review_says_whose_reminders_anything_else_an_export_brings_stops(self):
+        """Its changes to a medication, its records and corrected dates: whatever the cause, and only for a Sanguity export's."""
+        fic, other = "Fictionamide 10 mg tablet", "Otheramide 5 mg tablet"
+        stopped = {"type": "med", "status": "Stopped", "end": "2025-05-01"}
+        entry = lambda key="fictionamide", **x: {"medEntries": [{"key": key, "own": False, "at": 6, **x}]}   # noqa: E731
+        edit = lambda *x: {"corrections": {"edits": list(x)}}   # noqa: E731
+        date = {"action": "date", "key": "f:m1", "value": {"t": "2031-04-20"}, "at": 1}
+        two = [self.MED(fic), self.MED(fic, "f:m2", "25")]
+        for what, here, file, details, more, said in (
+                ("hidden", None, [], {}, entry(hidden=True), {}),
+                ("stopped", None, [], {}, entry(stop="2025-05-01", status="Stopped"), {}),
+                ("on hold", None, [], {}, entry(status="On hold"), {}),
+                ("stopped, to come", None, [], {}, entry(stop="2031-05-01", status="Stopped"), {"t": "2031-05-01"}),
+                ("renamed, and stopped by the new name", None, [], {}, {**edit(self.renames("f:m1", other)), **entry("otheramide", stop="2025-05-01", status="Stopped")}, {"to": other}),
+                ("another dose", None, [], {}, entry(dose="2 at night"), None),
+                ("a record that says it stopped", None, [self.MED(fic, "f:m5", "26")], {"5": stopped}, {}, {}),
+                ("a record that says it goes on", None, [self.MED(fic, "f:m5", "26")], {}, {}, None),
+                ("one of two strengths stopped", None, [self.MED("Fictionamide 20 mg tablet", "f:m5", "26")], {"5": stopped}, {}, {}),
+                ("its date moved to one to come", None, [], {}, edit(date), {"from": "2031-04-20"}),
+                ("the older hidden, the newer to come", [two[0], {**two[1], "t": "2031-04-25"}], [], {}, edit({"action": "hide", "key": "f:m1", "value": {}, "at": 1}), {"from": "2031-04-25"})):
+            with self.subTest(what):
+                pid = self.profile()
+                self.sent(pid, {**BASE, "labs": [], "events": here or [self.MED(fic)]})
+                rid = self.scheduled(pid, "fictionamide")
+                before, reviews = self.meds_now(pid), []
+                j = self.sent(pid, {**BASE, "labs": [], "events": [EXTRA, *file], "details": details, **more}, reviews=reviews)
+                self.assertEqual(reviews[-1].get("schedules") or [], [] if said is None else [{"title": fic, "reminds": True, **said}])
+                self.undo(pid, j["import_id"])
+                self.assertEqual((self.meds_now(pid), self.ringing(pid)), (before, {rid}))
+
+    def test_what_the_review_says_of_the_reminders_is_right_for_all_the_lines(self):
+        """A date only where it holds for every line; no word of a listing, nor of whether it's still taken."""
+        fic, day = "Fictionamide 10 mg tablet", lambda n: (clock.today() + datetime.timedelta(days=n)).isoformat()
+        start = lambda n: {"corrections": {"edits": [{"action": "date", "key": "f:m1", "value": {"t": day(n)}, "at": 1}]}}   # noqa: E731
+        entry = lambda **x: {"medEntries": [{"key": "fictionamide", "own": False, "at": 6, **x}]}   # noqa: E731
+        ends = [{**self.MED("Fictionamide 20 mg tablet", "f:m5"), "t": day(-1)}]
+        again = entry(stop=day(3), status="Stopped", again=[{"from": day(9), "to": "", "reason": ""}])
+        for what, lines, file, details, more, said in (
+                ("a start past its Until", [{"until": day(20)}], [], {}, start(40), {}),
+                ("a start past one's Until, where the other goes on", [{"until": day(20)}, {}], [], {}, start(40), {"from": day(40)}),
+                ("a new record with an end, beside one still taken", [{}], ends, {"5": {"type": "med", "end": day(20)}}, {}, {"t": day(20)}),
+                ("a stop, then a restart", [{}], [], {}, again, {"some": True}),
+                ("two lines, a start ahead", [{}, {}], [], {}, start(40), {"from": day(40)}),
+                ("two lines, one from later on", [{}, {"from": day(45)}], [], {}, start(40), {"from": day(40)}),
+                ("two lines, one over sooner by itself", [{}, {"until": day(5)}], [], {}, entry(stop=day(9), status="Stopped"), {"t": day(9)}),
+                ("a paused line beside", [{}, {"paused": True, "until": day(20)}], [], {}, start(40), {"from": day(40)})):
+            with self.subTest(what):
+                pid = self.profile()
+                self.sent(pid, {**BASE, "labs": [], "events": [self.MED(fic)]})
+                for line in lines:
+                    rid = self.scheduled(pid, "fictionamide", **{k: v for k, v in line.items() if k != "paused"})
+                    if line.get("paused"):
+                        with dbm.transaction(self.db):
+                            self.db.execute("UPDATE med_reminders SET paused=1 WHERE id=?", (rid,))
+                got = self.review(pid, {**BASE, "labs": [], "events": [EXTRA, *file], "details": details, **more})
+                self.assertEqual(got.get("schedules"), [{"title": fic, "reminds": True, **said}])
+
+    def test_a_schedule_that_stops_only_where_an_update_is_left_out_is_said_so(self):
+        """The file hides Fictionamide and names Stillamide that: with Stillamide's record left as it is, no Fictionamide is listed."""
+        pid = self.profile()
+        self.sent(pid, {**BASE, "labs": [], "events": [self.MED("Fictionamide 10 mg tablet"), self.MED("Stillamide 5 mg tablet", "f:m2")]})
+        self.scheduled(pid, "fictionamide")
+        got = self.review(pid, {**BASE, "labs": [], "events": [EXTRA, self.MED("Fictionamide 5 mg tablet", "f:m2")],
+                                "corrections": {"edits": [{"action": "hide", "key": "f:m1", "value": {}, "at": 1}]}})
+        self.assertEqual(got["schedules"], [{"title": "Fictionamide 10 mg tablet", "reminds": True, "left": True}])
+
+    def test_what_differs_where_an_update_is_left_out_is_said_beside_what_the_save_does(self):
+        """Fictionamide goes, and the file names Otheramide's record that: it goes on by that record, unless that's left as it is."""
+        fic, day = "Fictionamide 10 mg tablet", lambda n: (clock.today() + datetime.timedelta(days=n)).isoformat()
+        hide, away = {"action": "hide", "key": "f:m1", "value": {}, "at": 1}, self.renames("f:m1", "Newamide 5 mg tablet")
+        named = self.MED("Fictionamide 5 mg tablet", "f:m2")
+        ending = {"2": {"type": "med", "end": day(20)}}
+        for what, lines, file, details, edit, said in (
+                ("after", [{}], named, ending, hide, [{"t": day(20)}, {"left": True}]),
+                ("until", [{}], {**named, "t": day(40)}, {}, hide, [{"from": day(40)}, {"left": True}]),
+                ("some", [{}, {"until": day(50)}, {"from": day(45), "until": day(60)}], {**named, "t": day(40)}, {"2": {"type": "med", "end": day(47)}}, hide,
+                 [{"some": True}, {"left": True}]),
+                ("the new name", [{}], named, ending, away, [{"t": day(20)}, {"to": "Newamide 5 mg tablet", "left": True}]),
+                ("the same either way", [{}], self.MED("Stillamide 5 mg tablet", "f:m2"), {}, hide, [{}])):
+            with self.subTest(what):
+                pid = self.profile()
+                self.sent(pid, {**BASE, "labs": [], "events": [self.MED(fic), self.MED("Otheramide 5 mg tablet", "f:m2")]})
+                for line in lines:
+                    self.scheduled(pid, "fictionamide", **line)
+                got = self.review(pid, {**BASE, "labs": [], "events": [EXTRA, file], "details": details, "corrections": {"edits": [edit]}})
+                self.assertEqual(got.get("schedules"), [{"title": fic, "reminds": True, **x} for x in said])
+
+    def test_a_medication_marked_stopped_today_has_no_reminders_left_to_stop(self):
+        pid, _ = self.there_before(own=False)
+        self.scheduled(pid, "fictionamide", times=["23:59"])
+        me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+        with dbm.transaction(self.db):
+            medications.mark_stopped(self.db, pid, me, "fictionamide", clock.today().isoformat())
+        got = self.review(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {"edits": [{"action": "hide", "key": "f:m1", "value": {}, "at": 1}]}})
+        self.assertNotIn("schedules", got)
+
+    def test_a_schedule_set_or_changed_meanwhile_has_the_review_read_again(self):
+        pid, _ = self.there_before(own=False)
+        stamps = [jobs._stamp(self.db, pid)]
+        rid = self.scheduled(pid, "fictionamide")
+        stamps.append(jobs._stamp(self.db, pid))
+        self.db.execute("UPDATE med_reminders SET paused=1, changed=created+60 WHERE id=?", (rid,))
+        self.db.commit()
+        stamps.append(jobs._stamp(self.db, pid))
+        self.assertEqual(len(set(stamps)), 3)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: the page's own words, in node; skipped only off CI
+    def test_the_page_says_whose_reminders_stop(self):
+        items = [{"title": "A", "to": "B", "reminds": True}, {"title": "C", "to": "D", "reminds": False}, *(
+            {"title": f"{n}{r}", "reminds": r == "r", **x} for r in "rs" for n, x in enumerate(({}, {"t": "2031-02-03"}, {"from": "2031-02-03"}, {"some": True}), 1)),
+            {"title": "K", "reminds": True, "left": True}]
+        said, none = self.page("[schedulesLine(%s), schedulesLine(undefined)]" % json.dumps(items))
+        self.assertEqual(said, "The schedule of “A” stays under that name, not “B”, so its reminders stop. The schedule of “C” stays under that name, not “D”. "
+                         "The reminders of “1r” stop. The reminders of “2r” stop after 2031-02-03. The reminders of “3r” stop until 2031-02-03. Some reminders of “4r” stop. "
+                         "The schedule of “1s” stops. The schedule of “2s” stops after 2031-02-03. The schedule of “3s” stops until 2031-02-03. Part of the schedule of “4s” stops. "
+                         "If you leave the records it updates as they are: The reminders of “K” stop. Undoing the import brings them back.")
+        self.assertIsNone(none)
 
     def test_an_undo_that_fails_leaves_the_corrections(self):
         pid, _ = self.there_before()

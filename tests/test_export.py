@@ -840,6 +840,69 @@ class Export(unittest.TestCase):
         again = uploaded(pid)   # the uploaded profile's export, uploaded: the lab's first importer, "csv", kept
         self.assertEqual([(m["name"], m["target"], m["results"], m["importer"]) for m in listed(again)], [("HGB-Y 1549", None, 1, "csv")])
 
+    def test_a_costs_mark_of_another_kind_refuses_the_export(self):
+        def marks(*values):
+            return export.check_parts({"events": [], "corrections": {"marks": [{"key": f"m{n}", "value": v, "at": 5} for n, v in enumerate(values)]}})["marks"]
+        kept = [{"hsa": "HSA"}, {"hsa": "FSA"}, {"hsa": ""}, {"claim": "f:c1"}, {"claim": ""}, {"same": True}, {"same": False, "hsa": "HSA", "claim": "f:c1"}]
+        self.assertEqual([v for _, (_, v) in marks(*kept)], kept, "each the Costs tab makes")
+        for v in ({"hsa": 5}, {"hsa": True}, {"hsa": ["a"]}, {"hsa": {"a": 1}}, {"hsa": "text"}, {"claim": 5}, {"claim": ["a"]}, {"claim": {"a": 1}}, {"same": 1}, {"same": "no"}):
+            with self.subTest(v), self.assertRaises(ValueError) as r:
+                marks({"hsa": "HSA"}, v)
+            self.assertEqual(str(r.exception), "The export's Costs mark 2 can't be loaded: it isn't a mark the Costs tab makes.")
+
+    def test_a_correction_that_says_what_was_there_in_another_kind_refuses_the_export(self):
+        def sent(**value):
+            return export.check_parts({"events": [], "corrections": {"edits": [
+                {"action": "hide", "key": "f:v1", "value": {"was": {"k": "visit", "t": D(-60), "title": "Visit (fictional)"}}, "at": 5},
+                {"action": "hide", "key": "f:v2", "value": value, "at": 5}]}})["edits"]
+        self.assertEqual([len(sent()), len(sent(was=None))], [2, 2], "one that doesn't say loads")
+        for was in ("text", 5, True, ["a"], []):
+            with self.subTest(was), self.assertRaises(ValueError) as r:
+                sent(was=was)
+            self.assertEqual(str(r.exception), "The export's correction 2 can't be loaded: what it changed can't be read.")
+
+    def test_a_saved_time_past_the_calendar_is_left_out(self):
+        """An entry whose "at" or "changed" no date can be made of loads as one that says none: its records open, on a link
+        that ends on a day too."""
+        from server import share_links, summary
+        day, now = int(time.time()) - 9 * 86400, int(time.time())
+        for far in (2**42 - 1, now * 1000, 253402300800):   # (the last: 10000-01-01)
+            with self.subTest(far):
+                pid = self.new_profile(f"Far times {far} (fictional)")
+                who = {"by": "robin", "at": far, "changed": far, "changed_by": "robin"}
+                data = {"events": [{**FILE["events"][4], "imp": 1}], "details": {"5": FILE["details"]["5"]}, "labs": [], "costs": [],
+                        "medEntries": [{"key": "fictionamide", "own": False, "note": "with food", **who}],
+                        "doses": [{"med": "fictionamide", "name": "Fictionamide 10 mg", "t": D(-3) + "T08:08", "status": "taken", "slot": "08:00", **who}],
+                        "familyEntries": [{"key": "own:0123456789abcdef", "own": True, "relation": "Aunt", "conditions": [], "deceased": True, **who}],
+                        "prep": [{"appt": None, "visit": None, "done": False, "items": [], **who}],
+                        "corrections": {"units": [{"test": "Fictionol", "unit": "mg/dL", "loinc": None, "choice": "apart", "to_unit": "g/L", "at": far}],
+                                        "columns": [{"headers": ["When", "Test", "Value"], "columns": {"0": "date", "1": "test", "2": "value"}, "at": far}],
+                                        "labmaps": [{"importer": "csv", "name": "Fictionol", "unit": "mg/dL", "loinc": "", "target": None, "checked": True, "at": far}],
+                                        "look": [{"kind": "date_ok", "of": "event", "key": "f:v1", "at": far,
+                                                  "value": {"batch": "0123456789abcdef", "why": "ahead", "n": 1, "title": "T", "label": "L", "t": "2026-01-02"}}]}}
+                db = dbm.connect()
+                try:
+                    with dbm.transaction(db):
+                        records.store(db, pid, data, "upload", fmt="sanguity")
+                        export.restore(db, pid, data, lambda name: None, [])
+                    for table, column in (("med_entries", "created"), ("med_doses", "created"), ("family_entries", "created"), ("unit_choices", "created"),
+                                          ("csv_maps", "created"), ("labmaps", "created"), ("look_marks", "created")):
+                        (at,), = db.execute(f"SELECT {column} FROM {table} WHERE profile_id=?", (pid,)).fetchall()
+                        self.assertTrue(now <= at < now + 600, f"{table}: when it was loaded")
+                    self.assertEqual(db.execute("SELECT changed FROM med_doses WHERE profile_id=?", (pid,)).fetchone()[0], None)
+                finally:
+                    db.close()
+                p = f"/api/profiles/{pid}"
+                r = self.robin.post(p + "/summary/preview", json={"sections": ["family", "medications"]}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(self.robin.get(p + "/data").status_code, 200)
+                r = self.robin.post(p + "/links", json={"sections": ["medications"], "labs": [], "from": None, "to": D(-1), "hours": 1,
+                                                        "seen_as": None, "label": "far", "internet": False}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                r = client().post("/api/share/view", json={"token": r.json()["path"].split("#", 1)[1]}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(export._who({"by": "robin", "at": day, "changed": now}), ("robin", day, now, None), "an ordinary one is kept")
+
     def test_a_damaged_export_is_refused_whole(self):
         z = zipfile.ZipFile(io.BytesIO(self.export()))
         data = json.loads(z.read("data.json"))

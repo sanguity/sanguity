@@ -203,26 +203,41 @@ def _void(d):
     return "denied" if VOID_STATUS.search(status) else None
 
 
-# (phone mode) a status that says in other words than STOPPED's that a medication is over, and one that says it's taken all the same
-_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed|discontinued|stopped|inactive|cancell?ed|suspended|on hold)\b|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)"
-                   r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed)\b", re.I)
-_TAKEN = re.compile(r"^(?:active|current|taking|ongoing)|\b(?:still|until|not yet|never (?:stopped|ended))\b", re.I)
+# (#2138) a status that says in other words than STOPPED's that a medication is over, wherever it says so ("Active - on hold"); the words that only
+# seem to ("until finished", "resumed after being paused"), left out before it's read; and one that says it's taken all the same
+_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed?|discontinued|stopped|inactive|cancell?ed|suspended|terminated|on hold|paused|ceased|withdrawn|revoked)\b"
+                   r"|^(?:replaced|superseded|historical|removed|deleted|refused|declined|nullified)\b|^(?:discontinue|d/?c(?:'?d)?)$"
+                   r"|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)|\b(?:taking|active|current) ?[:=] ?no\b"
+                   r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed|prescribed)\b", re.I)
+_NOT_OVER = re.compile(r"\bnot yet \w+|\bnever (?:stopped|ended|paused)\b|\buntil (?:finished|completed?|stopped|ended)\b"
+                       r"|(?<!not )(?<!never )\b(?:resumed|restarted)(?: \w+){0,3}? after [^,;.]*", re.I)
+_TAKEN = re.compile(r"\bstill (?:being )?(?:taking|taken|active|current|in use|using|used)\b", re.I)
+# (phone mode) the phone app's own words for both
+_PHONE_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed|discontinued|stopped|inactive|cancell?ed|suspended|on hold)\b|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)"
+                         r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed)\b", re.I)
+_PHONE_TAKEN = re.compile(r"^(?:active|current|taking|ongoing)|\b(?:still|until|not yet|never (?:stopped|ended))\b", re.I)
 
 
 def says_over(status):
-    """(phone mode) Whether a listing's status says that it's over, in STOPPED's words or others: "Expired", "No longer taking". Not one with no status, nor
-    with words nobody knows."""
-    return _stopped(status) or bool(_OVER.search(status[:200])) and not _TAKEN.search(status[:200])
+    """Whether a listing's status says that it's over, in STOPPED's words or others ("Expired", "No longer taking"). Not
+    one with no status, nor with words nobody knows. A phone reads them by its own."""
+    if config.PHONE:
+        return _stopped(status) or bool(_PHONE_OVER.search(status[:200])) and not _PHONE_TAKEN.search(status[:200])
+    words = " ".join(status[:200].replace("-", " ").split())
+    return _stopped(status) or _stopped(words) or bool(_OVER.search(_NOT_OVER.sub("", words))) and not _TAKEN.search(words)
+
+
+def given_end(d, e):
+    """The end a listing's record gives, as it's written (d: its details, e: its event), None with none. (#2138) A day of the year 1 is some portals'
+    "none": another that's given counts before it, and with it alone there's an end only where the status says it's over."""
+    given = [x for x in (d.get("end"), d.get("stop"), e.get("end")) if x]
+    real = [x for x in given if not str(x).startswith("0001-")]
+    return next(iter(real or (given if says_over(_text(d.get("status"))) else [])), None)
 
 
 def _end_of(d, e):
-    """The day a listing's record gives as its end, None with none. (phone mode) A day of the year 1 stands for none: another that's given counts before
-    it, and with it alone there's an end only where the status says it's over."""
-    given = [x for x in (d.get("end"), d.get("stop"), e.get("end")) if x]
-    if config.PHONE and given:
-        real = [x for x in given if not str(x).startswith("0001-")]
-        given = real or (given if says_over(_text(d.get("status"))) else [])
-    return _day(given[0]) if given else None
+    """given_end's day, None with none."""
+    return _day(given_end(d, e))
 
 
 def history(data, keyed=None, ends=()):
@@ -1005,7 +1020,7 @@ def _kept(rows, field="med"):
     out = []
     for r in rows:
         try:
-            b = json.loads(crypto.dec(r["body"]))
+            b = _body(r["body"]) if field == "key" else json.loads(crypto.dec(r["body"]))   # (med_entries: in order)
             if config.PHONE and not isinstance(b.get(field), (str, type(None))):
                 raise ValueError("no medication's key")
         except med_reminders.UNREAD:
@@ -1096,10 +1111,11 @@ def rekey_old(db):
     changes), keyed as the medication is now (rekeyed(): Vitamin B12 and B6 were one key then). The side effects are
     linked by name, so they need nothing. Profile by profile; one that fails is left as it is, named in the install
     log, and the mark kept for the next start. -> how many profiles changed"""
-    from . import db as dbm, records
+    from . import db as dbm, records, repairs
     if dbm.meta_get(db, OLD_KEYS) == "done":
+        repairs.tried(db, "medications.rekey")
         return 0
-    n, left = 0, False
+    n, left = 0, []
     pids = {r[0] for t in ("med_reminders", "med_doses", "med_entries") for r in db.execute(f"SELECT DISTINCT profile_id FROM {t}")}
     for pid in sorted(pids):
         try:
@@ -1108,12 +1124,19 @@ def rekey_old(db):
                 if to and _move(db, pid, {k: {"key": v} for k, v in to.items()}, names=False):
                     n += 1
         except Exception as x:   # noqa: BLE001 - one profile's failure leaves the others keyed
-            left = True
+            left.append(f"profile {pid}")
             print(f"Couldn't key profile {pid}'s medication marks as medications are grouped now ({type(x).__name__}); "
                   "tried again at the next start.", flush=True)
     if not left:
         dbm.meta_set(db, OLD_KEYS, "done")
+    repairs.tried(db, "medications.rekey", left)
     return n
+
+
+def repair_state(db):
+    """rekey_old's (repairs.py)."""
+    from . import db as dbm, repairs
+    return repairs.state(db, {"medications.rekey": lambda: dbm.meta_get(db, OLD_KEYS) != "done"})
 
 
 def sound(rec):
@@ -1279,12 +1302,17 @@ def differs(was, fields):
     return {k: v for k, v in fields.items() if v != was.get(k, "") and (v or k not in ("name", "start"))}
 
 
+def _body(raw):
+    from . import crypto
+    b = json.loads(crypto.dec(raw))
+    return {**b, "again": in_order(b["again"])} if b.get("again") else b
+
+
 def _rows(db, pid, read=None):
     """[(row, its body)]; read: _kept, which can pass one over."""
-    from . import crypto
     rows = db.execute("""SELECT id, body, created_name, created, changed_name, changed FROM med_entries
                          WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()
-    return read(rows, "key") if read else [(r, json.loads(crypto.dec(r["body"]))) for r in rows]
+    return read(rows, "key") if read else [(r, _body(r["body"])) for r in rows]
 
 
 def listing(db, pid):
@@ -1299,9 +1327,8 @@ def listing(db, pid):
 
 
 def get(db, pid, eid):
-    from . import crypto
     r = db.execute("SELECT body FROM med_entries WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
-    return json.loads(crypto.dec(r["body"])) if r else None
+    return _body(r["body"]) if r else None
 
 
 def of_key(db, pid, key):
@@ -1742,6 +1769,30 @@ def restarts(m):
     said |= {s["to"] for s in m.get("spans") or [] if s.get("to") and (s["to"] > listed_on(s) or s.get("until") == s["to"] or s.get("one_day"))}
     ps = periods(m)
     return [{**({"stopped": a[1]} if a[1] in said else {}), "again": b[0]} for a, b in zip(ps, ps[1:]) if a[1] is not None and b[0] in starts]
+
+
+def in_order(v):
+    """Started again's periods as 0.3.7 and before could keep them, overlapping (check_again() refuses those: an export
+    with them couldn't be brought back), each now over by the day the next begins: one still taken when the next began
+    ends there, or goes if they began the same day; one that began before the last one ended begins there, or goes if wholly
+    within it. The days between two of them that were run on count as taken, as the person gave the first day.
+    Those in order, and what isn't such a list, as given."""
+    text = lambda a: isinstance(a, dict) and isinstance(a.get("from"), str) and isinstance(a.get("to") or "", str)   # noqa: E731
+    if not isinstance(v, list) or not all(text(a) and (not a.get("to") or a["to"] >= a["from"]) for a in v):
+        return v
+    out = []
+    for a in v:
+        if out and not out[-1].get("to"):
+            if a["from"] <= out[-1]["from"]:   # (no day of its own: an end made up here would stop what's taken)
+                out.pop()
+            else:
+                out[-1] = {**out[-1], "to": a["from"]}
+        if out and a["from"] < out[-1]["to"]:
+            if a.get("to") and a["to"] <= out[-1]["to"]:
+                continue
+            a = {**a, "from": out[-1]["to"]}
+        out.append(a)
+    return out
 
 
 def check_again(v):

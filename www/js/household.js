@@ -6,6 +6,7 @@
    answer's news, with a link to the profile's Overview. Waiting for you's line (#1671): its look, with a link to Sources. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
+"use strict";
 const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0, away: false, toast: null};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 

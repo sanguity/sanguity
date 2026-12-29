@@ -779,7 +779,8 @@ def apply(db, pid, data, rows=None):
     if dates:
         from . import crossmatch, summary
         zone_of = functools.lru_cache(None)(lambda uid: summary.time_zone(db, uid))
-        event_rows = [r for r in event_rows if all(r is not x[0] for x in dates)]
+        dated = {r["id"] for r, _, _ in dates}
+        event_rows = [r for r in event_rows if r["id"] not in dated]
         held_as = {e["id"]: holds(e["k"], details.get(str(e["id"])), lambda i: details.get(str(i))) for e in events if e.get("k") in LAB_KINDS}
         joins = {}   # the lab days and lab events merged, as folded has them once what's hidden is left out
         for r in (r for r in event_rows if r["action"] == "merge"):
@@ -1356,13 +1357,24 @@ def migrate_corrections(db):
     not_hospital_stays entry {date, org, title} becomes a not_stay edit of the stay that day at that organisation;
     with a title (build.py also renamed that day's "Hospital admission" visit to it), that visit is renamed and the
     stay merged into it, so one visit remains, as before. Returns how many edits it made (None: nothing to do)."""
+    from . import repairs
     if dbm.meta_get(db, MIGRATED):
+        repairs.tried(db, "edits.corrections")
         return None
     path = corrections_file()
     pid = db.execute("SELECT id FROM profiles ORDER BY id LIMIT 1").fetchone()
     if not path or not pid:
+        repairs.tried(db, "edits.corrections", owed=bool(path))   # nothing to move; or a file waiting for a profile
         return None   # tried again on the next start
-    corr = json.loads(crypto.read_file(path).decode("utf-8"))
+    try:
+        corr = json.loads(crypto.read_file(path).decode("utf-8"))
+        if not isinstance(corr, dict) or not isinstance(corr.get("not_hospital_stays") or [], list):
+            raise ValueError("not corrections")
+    except (OSError, ValueError, crypto.KeyError_) as e:   # left as it is; the app still starts
+        print(f"corrections.json can't be read ({type(e).__name__}); its event corrections weren't moved into the app. "
+              "It's tried again at the next start.", flush=True)
+        repairs.tried(db, "edits.corrections", ["corrections.json"])
+        return None
     from .importers.common import _stay_title
     n = 0
     with dbm.transaction(db):
@@ -1383,7 +1395,14 @@ def migrate_corrections(db):
         dbm.meta_set(db, MIGRATED, str(dbm.now()))
         if n:
             _bump(db, pid[0])
+    repairs.tried(db, "edits.corrections")
     return n
+
+
+def repair_state(db):
+    """migrate_corrections' (repairs.py)."""
+    from . import repairs
+    return repairs.state(db, {"edits.corrections": lambda: not dbm.meta_get(db, MIGRATED)})
 
 
 def leftover_corrections():
@@ -1391,6 +1410,6 @@ def leftover_corrections():
     path = corrections_file()
     try:
         corr = json.loads(crypto.read_file(path).decode("utf-8")) if path else {}
-    except (OSError, ValueError):
+        return len(corr.get("not_hospital_stays") or [])
+    except (OSError, ValueError, TypeError, AttributeError, crypto.KeyError_):
         return 0
-    return len(corr.get("not_hospital_stays") or [])

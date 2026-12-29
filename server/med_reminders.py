@@ -230,16 +230,29 @@ def _gives(r):
     return [(t, {**none, **(a or {})}) for t, a in zip(times, amounts)], sorted(r.get("days") or DAYS)
 
 
-def logged_today(db, pid, was, today, meds, sent, read=None, matched=None):
+def earlier(db, pid, rid, was):
+    """(#2137) The lines keeping the days before the changes already made to line rid (keep_before), oldest first: of its
+    medication, made when it was by whoever made it (as an export knows them), changed since, as keep_before writes them (one
+    the person set, in the same second, isn't), and ended before it starts. was: the line."""
+    made = "SELECT created, COALESCE(created_name, '') FROM med_reminders WHERE id=? AND profile_id=?"
+    at = tuple(db.execute(made, (rid, pid)).fetchone() or ())
+    return [x for x in listing(db, pid) if x["id"] != rid and x["med"] == was.get("med") and (x["at"], x["by"] or "") == at
+            and x["changed"] and x["from"] and x["until"] and x["until"] < (was.get("from") or "")]
+
+
+def logged_today(db, pid, was, today, meds, sent, kept=(), read=None, matched=None):
     """Whether a dose of a line's medication is logged today that is one of the line's, or none of another's: matched as
     Today matches them (med_log.match), an As needed one aside. An As needed line has none of its own to be asked for
-    twice: never. was: the line (get()'s); today: a date, on its clock; meds: current()'s; sent: the phone's doses, on
+    twice: never. kept: the lines keeping its days before (earlier()): one that gives today, after a change made today, is
+    the line's too (#2137). was: the line (get()'s); today: a date, on its clock; meds: current()'s; sent: the phone's doses, on
     its clock (med_log.phone_doses). read, matched (phone mode, phone_zones.py): the typed doses as the phone reads them, and
     what's asked in match's place."""
     from . import med_log, medications
-    if was.get("asneeded"):
-        return False
     med, zone, iso = was.get("med"), _zone(was.get("tz")), today.isoformat()
+    kept = [x for x in kept if not x["asneeded"] and x["from"] <= iso <= x["until"]]
+    if was.get("asneeded") and not kept:
+        return False
+    times = {t for x in (was, *kept) for t in x.get("times") or ()}
     m, days = meds.get(med) or {}, [today + timedelta(days=n) for n in (-1, 0, 1)]
     lines = [x for x in listing(db, pid) if x["med"] == med]
     sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
@@ -253,13 +266,29 @@ def logged_today(db, pid, was, today, meds, sent, read=None, matched=None):
     near = {d.isoformat() for d in days}
     doses += [d for d in sent if d["t"][:10] in near and of(d["name"], d["t"][:10]) == med]
     got, other = (matched or med_log.match)(sched, [d for d in doses if d["t"][:10] in near])
-    return any(d and at[:10] == iso and at[11:] in was["times"] for (at, _), d in zip(sched, got)) \
+    return any(d and at[:10] == iso and at[11:] in times for (at, _), d in zip(sched, got)) \
         or any(d["t"][:10] == iso and not d.get("asneeded") for d in other)
+
+
+def after_kept(r, today, logged, kept):
+    """(#2137) A changed line r and the lines keeping the days before its earlier changes (earlier()), so no day is given
+    by both: (r, [(id, its until now, or None: nothing left of it)] of those that end sooner). The days before today, and
+    today with a dose of it logged, keep what they gave: r starts after them, whatever From is given; from then on the
+    days are r's. ReminderError when r would end before it starts."""
+    last = max((x["until"] for x in kept), default="")
+    if r["from"] > last:
+        return r, []
+    keep = min(last, (today - timedelta(days=not logged)).isoformat())
+    start = max(r["from"], (date.fromisoformat(keep) + timedelta(days=1)).isoformat())
+    if r["until"] and r["until"] < start:
+        raise ReminderError("The days before this one starts keep the schedule they had, so its until date can't be before it starts. To end it sooner, remove it.")
+    before = (date.fromisoformat(start) - timedelta(days=1)).isoformat()
+    return {**r, "from": start}, [(x["id"], before if x["from"] <= before else None) for x in kept if x["until"] > before]
 
 
 def counted_from(was, r, today, logged=False):
     """A change to a line counts from the day it's made: (the line as it was for the days before, or None; the line as
-    kept from then on). was: the line before (get()'s); r: as changed (check()'s); today: a date. Its times, amounts or
+    kept from then on). was: the line before (get()'s); r: as changed (check()'s, then after_kept()'s); today: a date. Its times, amounts or
     days changed, the days before keep what it gave, as a line of their own that ended, so what was scheduled then, the
     doses taken of those and the supply count stay as they were. The new line starts today, or on its From when that was
     moved later (a change dated by the person). logged: a dose of today's is logged already (logged_today): today keeps the
@@ -414,6 +443,15 @@ def _real(day):
             return date(y + mo // 12, mo % 12 + 1, 1)
         except ValueError:
             return None
+
+
+def _real_last(day):
+    """The last real day of a time that ends on a "YYYY-MM-DD", itself or the one before it when it names none (2031-02-30:
+    2031-02-28), as the counts read it, by its text; the calendar's last after 9999."""
+    d = _real(day)
+    if d is None:
+        return date.max
+    return d if d == date.min or d.isoformat() == day[:10] else d - timedelta(days=1)
 
 
 def ends(r, med):
@@ -672,7 +710,7 @@ def feed_events(db, pid, full, today):
         again = max((b for _, b in r.get("resumed") or () if b), default=None)   # turned on again: from that day
         begin = max(begin, date.fromisoformat(again)) if again else begin
         last, _ = ends(r, m)
-        last_day = date.fromisoformat(last) if last else None
+        last_day = _real_last(last) if last else None
         if last_day and last_day > calendar.LAST_DAY:   # (#1217) kept until 9999-12-31 before such dates were refused:
             last_day = None                             # no end (its UNTIL in UTC was past the calendar's last day)
         if last_day and last_day < today:
@@ -691,8 +729,8 @@ def feed_events(db, pid, full, today):
         # (#1161) one event for each time it was taken, the days between them left out: those not over
         ps = medications.periods(m)
         windows = [(None, last_day)] if len(ps) < 2 else [
-            (date.fromisoformat(a), min([x for x in (last_day, date.fromisoformat(b) if b else None) if x], default=None))
-            for a, b in ps if not b or date.fromisoformat(b) >= today]
+            (_real(a), min([x for x in (last_day, _real_last(b) if b else None) if x], default=None))
+            for a, b in ps if _real(a) and (not b or _real_last(b) >= today)]
         pressed = stopped_at(m)   # Stopped taking pressed on its last day: its times still to come then aren't listed
         cut = datetime.fromtimestamp(clock.shown(pressed), zone).strftime("%Y-%m-%dT%H:%M") if pressed is not None else None
         for at, amounts in at_times.items():

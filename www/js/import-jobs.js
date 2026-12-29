@@ -579,6 +579,18 @@
     return node("p", {class: "hint imp-corrects", text: `${c.n.toLocaleString("en-US")} of the corrections${items[0].do.startsWith("med_") ? " and changes to medications" : ""} ${c.n === 1 ? "changes a record" : "change records"} you have already: `
       + said.join("; ") + (more > 0 ? `, and ${more.toLocaleString("en-US")} more.` : ".")});
   }
+  // (#2139) the schedules here that end by what the export brings, every one named (server/corrected_here.py schedules)
+  function schedulesLine(items) {
+    if (!items?.length) return null;
+    const one = x => {
+      const it = `“${x.title}”`, stop = x.reminds ? "stop" : "stops", when = x.t ? ` after ${day(x.t)}` : x.from ? ` until ${day(x.from)}` : "";
+      return x.to ? `The schedule of ${it} stays under that name, not “${x.to}”${x.reminds ? ", so its reminders stop" : ""}.`
+        : `${x.some ? (x.reminds ? "Some reminders" : "Part of the schedule") : x.reminds ? "The reminders" : "The schedule"} of ${it} ${stop}${when}.`;
+    };
+    const said = items.filter(x => !x.left).map(one), left = items.filter(x => x.left).map(one);
+    if (left.length) said.push("If you leave the records it updates as they are:", ...left);
+    return node("p", {class: "hint imp-schedules", text: `${said.join(" ")} Undoing the import brings them back.`});
+  }
   // (visit-prep 8) the uploader's own Only me questions and notes put back, which only they are told of, and what of
   // them couldn't be read (prepOwnNote): theirs, not the profile's, so said apart from restoredLine's
   function ownLine(j) {
@@ -1027,6 +1039,38 @@
           return node("p", {class: "imp-signs"}, `${file}: ${x.out} amounts read as paid out${x.chosen ? ", as chosen" : ", as most are"}: ` +
             `${plural(x.payments, ["payment", "payments"])}, ${plural(x.refunds, ["refund", "refunds"])}. `, flip);
         });
+        // (#2032) a spreadsheet's dates that could be read either way, a question for each file and separator: how
+        // they were read ticked, month first listed first; picking the other reads the upload again (jobs.py reread)
+        // and the review is drawn again
+        const asked = Object.entries(j.dates || {});
+        const dates = asked.flatMap(([file, seps], i) => Object.entries(seps).map(([sep, q], n) => {
+          const hint = node("p", {class: "hint", id: `datesHint${j.id}-${i}-${n}`, text: "Picking the other one reads the file again."});
+          const set = node("fieldset", {class: "imp-dates", "aria-describedby": hint.id},
+            node("legend", {text: `Dates such as ${q.sample}${asked.length > 1 ? ` in ${plainText(file)}` : ""} mean`}), hint);
+          const radios = ["month first", "day first"].map((value, k) => {
+            const input = node("input", {type: "radio", name: `dates-${j.id}-${i}-${n}`, value});
+            input.checked = q.as === value;
+            set.append(node("label", {class: "imp-choose-box"}, input, document.createTextNode(`${q.items[k]} (${q.n})`)));
+            return input;
+          });
+          for (const input of radios) input.addEventListener("change", async () => {
+            f.held = card.contains(document.activeElement);
+            busy(true); set.disabled = true; say("Reading it again…");
+            const ok = await act("reread", {dates: {[file]: {[sep]: input.value}}});
+            if (ok === null) return;
+            if (!ok) {   // as it was read, ticked again
+              const was = radios.find(x => x.value === q.as);
+              busy(false); set.disabled = false; was.checked = true; back(was);
+              return;
+            }
+            card.replaceChildren();
+            f.step("find", STAGES.parsing);
+            f.progress(null);
+            f.hold();
+            done(poll(card, pid, j.id, STAGES.parsing));
+          });
+          return set;
+        }));
         cancel.addEventListener("click", async () => {
           f.held = card.contains(document.activeElement);
           busy(true); say("Cancelling…");
@@ -1130,9 +1174,10 @@
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false, true, j.med_changes), correctsLine(j.corrects), prepLeftLine(j.restores, j.prepMost),
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false, true, j.med_changes), correctsLine(j.corrects), schedulesLine(j.schedules), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
-          labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
+          // (#2032: how dates read comes first, as reading them again starts the answers below over)
+          ...dates, labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));

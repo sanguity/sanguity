@@ -19,7 +19,7 @@ folder and served by the real backend. On it this measures, and fails when a bud
   - the app's static files (#253): its stylesheets, fonts and SVG icons, in bytes
   - (#328, #1321; ColdLoad) each page's cold load on a slow connection, on the demo profile: Chromium throttled to
     1.6 Mbps down, 750 kbps up and 150 ms, nothing cached, no service worker, the app served as the published image's
-    nginx sends it (comment-free copies from tools/slim.py, gzipped);
+    nginx sends it (comment-free copies from tools/slim.py, each page's scripts joined by tools/join.py, gzipped);
     each page's first contentful paint, the Overview's ready mark, its API requests and when its scripts ended before
     that mark (#1321, cold-load 3), what a page is sent before its first paint and (the Overview) before its ready mark,
     the ready mark of a deep link to a tab whose scripts load when it's first opened (#1321, cold-load 2: Labs' charts
@@ -126,8 +126,9 @@ SLIM_COPIES = None
 
 
 def slim_copies():
-    """{"/js/<name>": bytes, "/css/<name>": bytes} of tools/slim.py applied in memory to www/'s scripts and stylesheets,
-    made once; {} when tools/slim.py isn't there (a base commit measured with this file)."""
+    """{"/js/<name>": bytes, "/css/<name>": bytes, "/<page>.html": bytes, ...}: what the published image serves where it
+    isn't www/'s own file, the scripts and stylesheets without their comments and the pages with their scripts joined
+    (tools/join.py published), made once; the comment-free copies alone, or {}, on a base commit without either tool."""
     global SLIM_COPIES
     if SLIM_COPIES is not None:
         return SLIM_COPIES
@@ -136,6 +137,12 @@ def slim_copies():
     except ImportError:
         SLIM_COPIES = {}
         return SLIM_COPIES
+    try:
+        from tools import join
+        SLIM_COPIES = {"/" + p: s.encode("utf-8") for p, s in join.published(os.path.join(ROOT, "www")).items()}
+        return SLIM_COPIES
+    except ImportError:
+        pass
     out = {}
     for sub, ext, fn in (("js", ".js", slim.slim_js), ("css", ".css", slim.slim_css)):
         folder = os.path.join(ROOT, "www", sub)
@@ -157,8 +164,8 @@ def nginx_level(path):
 class NginxGzip:
     """main.app as the published image's nginx sends it (#1321), for a cold load's requests only (the sg-cold cookie),
     so every other budget measures the app as before: comment-free copies of the scripts and stylesheets (tools/slim.py,
-    docker/app.Dockerfile's pages stage), the types gzip_types names and the page itself (text/html, which nginx always
-    compresses), 1 KB and more (gzip_min_length), each at its location's level (nginx_level). The app names a script text/javascript,
+    docker/app.Dockerfile's pages stage), each page's scripts joined (tools/join.py), the types gzip_types names and the
+    page itself (text/html, which nginx always compresses), 1 KB and more (gzip_min_length), each at its location's level (nginx_level). The app names a script text/javascript,
     nginx by its mime.types (application/javascript in nginx's own): either in gzip_types counts for both, as #328's
     and #1319's measurements sent the scripts compressed."""
     JS = {"text/javascript", "application/javascript"}
@@ -176,7 +183,9 @@ class NginxGzip:
         h = {k.lower(): v for k, v in scope.get("headers") or []} if scope["type"] == "http" else {}
         if b"gzip" not in h.get(b"accept-encoding", b"") or b"sg-cold=1" not in h.get(b"cookie", b""):
             return await self.app(scope, receive, send)   # (lifespan passes through too)
-        start, body = None, []
+        start, body, path = None, [], "/index.html" if scope["path"] == "/" else scope["path"]
+        if path.startswith("/js/joined-") and path in self.slim:   # not in www/: another script's answer, with its contents
+            scope = {**scope, "path": "/js/util.js", "raw_path": b"/js/util.js"}
 
         async def held(msg):
             nonlocal start
@@ -187,12 +196,15 @@ class NginxGzip:
             if msg.get("more_body"):
                 return
             data, hs = b"".join(body), {k.lower(): v for k, v in start["headers"]}
-            if start["status"] == 200 and scope["path"] in self.slim:
-                data = self.slim[scope["path"]]
-            headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+            if start["status"] == 200 and path in self.slim:
+                data = self.slim[path]
+            mine = {b"content-length", *([b"cache-control"] if path.startswith("/js/joined-") else [])}   # (a joined file's is main.py's own)
+            headers = [(k, v) for k, v in start["headers"] if k.lower() not in mine]
+            if len(mine) > 1 and start["status"] == 200:
+                headers.append((b"cache-control", main.FONT_CACHE.encode()))
             kind = hs.get(b"content-type", b"").split(b";")[0].decode().strip()
             if kind in self.types and len(data) >= self.least and b"content-encoding" not in hs:
-                data = gzip.compress(data, nginx_level(scope["path"]))
+                data = gzip.compress(data, nginx_level(path))
                 headers += [(b"content-encoding", b"gzip"), (b"vary", b"Accept-Encoding")]
             await send({**start, "headers": headers + [(b"content-length", str(len(data)).encode())]})
             await send({"type": "http.response.body", "body": data})
@@ -695,7 +707,7 @@ class StaticBudgets(unittest.TestCase):
 
     def test_what_a_page_sends_first(self):
         """(#1321) what each page's markup links, its stylesheets and scripts, as the published image's nginx sends
-        them (comment-free copies from tools/slim.py, gzip at nginx_level's level at 1 KB or more): all of it arrives before the page
+        them (comment-free, each page's scripts joined: tools/join.py; gzip at nginx_level's level at 1 KB or more): all of it arrives before the page
         is ready, the stylesheets before it paints. Sign-in's (the larger of sign-in's and setup's) and the records
         page's have budgets: the smallest and the largest. sent_source_bytes_by_page keeps the checkout's sizes."""
         slim = slim_copies()
@@ -705,14 +717,17 @@ class StaticBudgets(unittest.TestCase):
                 continue
             with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
                 html = f.read()
-            files = re.findall(r'<link rel="stylesheet" href="([^"]+)"', html) + re.findall(r'<script src="([^"]+)"', html)
+            linked = lambda html: [re.sub(r"^(\.\./)+", "", path)   # (connect-return.html: ../, one deeper)   # noqa: E731
+                                   for path in re.findall(r'<link rel="stylesheet" href="([^"]+)"', html) + re.findall(r'<script src="([^"]+)"', html)]
             total = raw_total = 0
-            for path in files:
-                rel = re.sub(r"^(\.\./)+", "", path)   # (connect-return.html: ../, one deeper)
+            for rel in linked(html):
                 with open(os.path.join(ROOT, "www", rel), "rb") as f:
                     b = f.read()
                 raw_total += len(gzip.compress(b, 1)) if len(b) >= 1024 else len(b)
-                sb = slim.get("/" + rel, b)
+            for rel in linked(slim.get("/" + page, html.encode()).decode()):
+                if (sb := slim.get("/" + rel)) is None:
+                    with open(os.path.join(ROOT, "www", rel), "rb") as f:
+                        sb = f.read()
                 total += len(gzip.compress(sb, nginx_level("/" + rel))) if len(sb) >= 1024 else len(sb)
             sent[page[:-5]] = total
             source[page[:-5]] = raw_total

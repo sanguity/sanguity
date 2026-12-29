@@ -19,7 +19,7 @@ rows with this install's pepper, the maps noting no import (no Undo takes them).
 """
 import json
 
-from . import crypto, db as dbm, security as sec
+from . import clock, crypto, db as dbm, security as sec
 from .importers import csv_labs
 
 MAX_COLUMNS = 500
@@ -172,7 +172,7 @@ def restore(db, pid, checked):
     added = here = 0
     for x, (headers, columns) in checked:
         by = x["by"][:BY_MAX] if isinstance(x.get("by"), str) and x["by"].strip() else None
-        at = x.get("at") if isinstance(x.get("at"), int) and not isinstance(x.get("at"), bool) and 0 <= x["at"] < 2**42 else None
+        at = clock.stamp(x.get("at"))
         n = db.execute("""INSERT INTO csv_maps(profile_id, lookup, mapping, import_id, used, created, created_by)
                           VALUES(?, ?, ?, NULL, 0, ?, NULL) ON CONFLICT(profile_id, lookup) DO NOTHING""",
                        (pid, lookup(headers), _seal(headers, columns, by), at or dbm.now())).rowcount

@@ -148,6 +148,11 @@ filled after it. Schema version 65 (DOC-2, #1401) sets `keydocs_moved`: once, at
 that checks the key), each profile's `keyDocs` setting is moved into the documents' catalogue
 (`doccat.move_keydocs`, see **doc_catalog** under [Records and imports](#records-and-imports)), then it's cleared; a profile whose marks can't
 be moved keeps them in its setting, named in the log by number. Two marks of one file with different legal kinds: the first record's is kept as the document's, and the other is added to the document's note ("Also marked as ...") where the note has room; the log says by number that one was put in a note.
+`ready_for_0.5.0` (no schema step, `server/ready.py`) says whether the start-up repairs have finished, for 0.5.0, which
+opens this database without doing them. Plain JSON, names of repairs and counts only: `schema`, `by` (the version that
+wrote it), `owed` (the repairs still to do), `left` (what each one tried and left as it was) and `background` (documents
+without their hash yet). Each start removes the row before its first repair and writes it after the last, and a restore
+removes it. The install is ready when `schema` is the database's version, `by` is 0.4.2 or later, `owed` is empty, and no `restore-under-way.json` is in the data folder.
 
 **oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
 found by (issuer, subject); none is made automatically.
@@ -911,7 +916,22 @@ in [connected-sources-oauth.md](connected-sources-oauth.md): each install regist
   saying something else (preview.change(): a medication stopped, a problem resolved, a claim processed). A listing or
   fill sent again under another name takes its medication's reminders, doses and side effects along (#960,
   medications.follow), and its "before" says what moved (`"moved"`, as a rename's edit keeps it, #954), put back with
-  the import's undo.
+  the import's undo. Where the start-up merge (`records.merge_copies`, #1068) joined several copies that one import held,
+  its "before" also keeps the words of that import's other copies (`"copies"`); Undo puts back only what was there before
+  the import and doesn't read them. The merge leaves the changes of the one record as if it had been one all along: one
+  for each import that brought a later copy or changed any of them; where a sync wrote a lab row on a copy no longer
+  shown, or a later copy brought one again, in the words the shown one already had, that "before" names the row
+  (`"wrote"`), and undoing an earlier import leaves what came after it as it says. Where an import's list holds two entries of one key
+  (two servers'), a pull writes its own server's, and its "before" says which (`"server"`: the one the entry names
+  since, `""` for the connection's own or none). The merge leaves copies apart wherever a word one of them ever said (a
+  lab copy's: its row and its result) would be in neither the record kept nor its changes. A connection's own record
+  that a sync has since named another server's is joined with one never so named only where that one was last written
+  before the other was brought in, and no copy of another kind is there. The kept lab event says of its report (its line
+  and its details beside the rows), and names the server, what the latest copy says, its changes keeping the earlier
+  ones'; no lab event is made to hold rows of two servers, by the same rule. `"wrote"` names the report's words the same
+  way (`["line"]`, `["details"]`). A row a sync left
+  behind its result (while copies were unmerged, it wrote every result and one copy's row) is paired by what the result
+  said before.
 - **smart_clients.waiting** (schema version 29, #165): when an admin marked the source as waiting for the vendor's
   review, NULL otherwise. While it is set nobody can connect the source, its client ID may still be empty, and
   Portals and health plans tells people to upload the portal's export meanwhile.
@@ -1394,7 +1414,8 @@ a logged period, an ovulation test, cervical mucus, spotting), kept only for a p
 tracking on (`"cycle"` in the secrets file the app writes); for any other the receiver takes them out of each upload
 before it's archived, so they reach neither this table nor `raw/`. Sexual activity is taken out of every upload. The
 records go to the app in `cycle.json` beside `daily.json` (sealed, never in `daily.json`), and `sanguity.db` holds
-only the setting (a sealed `settings` row, `_cycle`). Turning tracking off, or "Delete all cycle data", asks the
+only the setting (a sealed `settings` row, `_cycle`; `purge_upto` in it is the highest upload, import and job id the
+latest deletion covers, so an import confirmed before it and saved after brings none, #1068). Turning tracking off, or "Delete all cycle data", asks the
 receiver (a new `"cycle_purge"` token) to empty the table, vacuum the database and rewrite every upload in `raw/`
 without them; `cycle.json` says which deletion was done. Turned off, the `_cycle` row goes once the receiver has
 done that deletion (#935), so nothing in `sanguity.db` outside sealed fields says tracking was ever on: turning it on

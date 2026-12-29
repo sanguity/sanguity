@@ -109,16 +109,30 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
         # the days before keep what the line gave them: a line of their own, listed in the reply after the one changed
         was, today = mr.get(db, pid, rid) or was, mr.today_of(db, s["id"], r["tz"])
-        logged = mr.logged_today(db, pid, was, today, meds, sent)
+        ended = mr.earlier(db, pid, rid, was) if r["med"] == was.get("med") else []   # (#2137) those of changes made before this one
+        logged = mr.logged_today(db, pid, was, today, meds, sent, ended)
+        try:
+            r, sooner = mr.after_kept(r, today, logged, ended)
+        except mr.ReminderError as x:
+            raise HTTPException(400, str(x))
+        later = logged and body.start <= today.isoformat() < r["from"]
         before, r = mr.counted_from(was, r, today, logged)
-        tomorrow = bool(logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
+        tomorrow = bool(later or logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
         on = was["on"] if body.asneeded else body.on   # (As needed is asked for with no Remind me: today's times keep theirs)
         kept = [mr.keep_before(db, pid, rid, s, before, on)] if before else []
+        for x, until in sooner:
+            if until:
+                mr.change(db, pid, x, s, {**mr.body(db, pid, x), "until": until})
+            else:
+                mr.remove(db, pid, x)
+            _log(db, s, pid, "reminder.change" if until else "reminder.delete", request)
+        kept += [x for x, until in sooner if until]
+        gone = [x for x, until in sooner if not until]
         if mr.change(db, pid, rid, s, r, body.on if r["asneeded"] else on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
     records.stamp(response, db, pid)
-    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"tomorrow": True} if tomorrow else {})}
+    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"removed": gone} if gone else {}), **({"tomorrow": True} if tomorrow else {})}
 
 
 @router.patch("/api/profiles/{pid}/medications/reminders/{rid}")
@@ -166,7 +180,8 @@ class Dose(BaseModel):
     asneeded: bool = False         # logged As needed: never one of the schedule's doses
     day: Optional[str] = None      # (#1206) logged from today's list: the day it was drawn for, which t's day must be
     seen: Optional[List[StrictInt]] = Field(None, max_length=1000)   # (#1669) logging one: the ids of the typed doses of med on
-                                   # t's day that the page showed; another there is said and nothing added; none sent: not asked
+                                   # t's day that the page showed, and any of the day before or after it showed
+                                   # (#2060); another there is said and nothing added; none sent: not asked
     seen_phone: Optional[List[StrictInt]] = Field(None, max_length=1000)   # with seen: the phone's doses of med that the page
                                    # showed, each by its minute (minutes since 1970); one there that isn't among them is said too
     was: Optional[str] = None      # a correction (PUT): the dose's version as the page read it (rev, stale.py; none sent: not asked)
@@ -199,14 +214,14 @@ def add_dose(pid: int, body: Dose, request: Request, response: Response, s=Depen
     zone = med_log.zone_of(db, pid, d, settings.effective(db, None, s["id"])["dates.timeZone"][0] or "")
     if zone:
         d["tz"] = zone
-    # the phone's of that day, by the person's own clock (not set: not asked, as the page's clock isn't known)
+    # the phone's of that day and those beside it, by the person's own clock (not set: not asked, as the page's clock isn't known)
     mine = mr._zone(settings.effective(db, None, s["id"])["dates.timeZone"][0]) if body.seen is not None else None
     known = {*(body.seen or ()), *(-x for x in body.seen_phone or ())}
-    sent = [x for x in med_log.phone_on(db, pid, d["med"], d["t"][:10], mine) if x["id"] not in known] if mine else []
+    sent = med_log.phone_on(db, pid, d["med"], d["t"][:10], mine) if mine else []
     with dbm.transaction(db):
         # (#1669) a dose the page didn't show, another carer's say: "unseen", the ids of those named, tells it from a new
         # day's 409 (_dose), and is what the page knows of when it's pressed again
-        if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen) + sent):
+        if body.seen is not None and (new := med_log.unseen(db, pid, d, known, sent)):
             said, ids = med_log.said_unseen(new, settings.local_now(db, s["id"]).date(), settings.effective(db, None, s["id"])["dates.format"][0] or "")
             return JSONResponse({"detail": said + " If you gave another, log it again.", "said": said, "unseen": ids}, status_code=409)
         did = med_log.add(db, pid, s, d)

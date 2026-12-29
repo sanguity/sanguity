@@ -92,7 +92,8 @@ $("#ltShow").onchange = ev => {
    and said "last taken 2 years ago". Marked New where a result of newIn is (ltNew, #1259: its results in the period in
    Everything, so the tags agree with New alone; the day's in the latest draw day), newIn null in New alone. Its ranges
    said once where two at one time have one (#1027); "ref" said, not shown, as Key labs show a range */
-function ltRow({s, pts, last}, id, newIn) {
+const ltAhead = n => `${n.toLocaleString("en-US")} dated ahead of today`;
+function ltRow({s, pts, last, ahead}, id, newIn) {   // ahead: how many of its results dated ahead of today aren't its latest (#2033), said after the day
   const ranges = [...new Set(last.map(p => refWords(p) ? `${refWords(p)} ${s.unit}` : "no range"))].map((r, i, all) => r !== "no range" ? [el("span", {class: "vh", text: "ref "}), r]
     : all.length === 1 && last.length > 1 ? "no range on their reports" : "no range on its report");
   const sep = () => el("span", {class: "vh", text: ", "}), age = ltAge(last[0].ts), chg = ltChange(pts, last);
@@ -112,7 +113,7 @@ function ltRow({s, pts, last}, id, newIn) {
       el("span", {class: "r"}, ...ranges.flatMap((r, i) => [i ? "; " : "", r].flat()))), sep(),
     el("span", {class: "v"}, ...vals,
       // the day it was taken and how long ago (#1694), with its result: each part kept whole, so a narrow column breaks the line between them
-      el("span", {class: "vh", text: ", "}), el("span", {class: "lt-day"}, el("span", {class: "nw", text: fmtD(last[0].ts)}), " · ", el("span", {class: "nw", text: (age.old ? "last taken " : "") + age.words}))),
+      el("span", {class: "vh", text: ", "}), el("span", {class: "lt-day"}, el("span", {class: "nw", text: fmtD(last[0].ts)}), " · ", el("span", {class: "nw", text: (age.old ? "last taken " : "") + age.words}), ...(ahead ? [" · ", el("span", {class: "nw", text: ltAhead(ahead)})] : []))),
     origs.length ? el("span", {class: "lt-orig"}, el("span", {class: "vh", text: ", "}), ...origs.flatMap((o, i) => [i ? "; " : "", o])) : null,
     el("span", {class: "lt-pos"}, ...cells.map(c => c.pos)), el("span", {class: "vh", text: ", " + cells.map(c => c.posBare).join("; ")}), cells[0].spark,
     el("span", {class: "vh", text: ", " + cells[0].trendWords}), sep(),   // (#1532) said, as the strip and sparkline are aria-hidden
@@ -160,18 +161,24 @@ function renderLatest() {
   if (ltShowing()) ltLooked = true;   // (#1259: seen once it's left)
   const show = ltShow(), f = ltFilters(), rows = [], ids = new Map();
   for (const i of $("#ltShow").querySelectorAll("input")) i.checked = i.value === show;
-  let none = 0, out = 0, day = "";
-  if (show === "day") for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (p.ts >= state.from && p.ts <= state.to && isoDay(p.ts) > day) day = isoDay(p.ts);
+  let none = 0, out = 0, dayAt = null;
+  // (#2033) a result dated ahead of today (a year typed wrong) is a lab's latest only where all of them are: after(t, u),
+  // whether one at t stands as later than one at u; aheadOf: how many of xs are, for a row whose latest isn't
+  const soon = ovTodayEnd(), after = (t, u) => t < soon === u < soon ? t > u : t < soon, aheadOf = (xs, t) => t < soon ? xs.filter(x => x.ts >= soon).length : 0;
+  if (show === "day") for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (p.ts >= state.from && p.ts <= state.to && (dayAt == null || after(p.ts, dayAt))) dayAt = p.ts;
   // (#1236) a result given in words ("Negative", "No growth": a series' txt), listed under the rows for a test with no
   // result in numbers in the period: its latest, its words and day. For New, those an import since brought;
-  // for the latest draw day, that day's (the day of words where no result in numbers is in the period)
+  // for the latest draw day, that day's (the day of words where no result in numbers up to today is in the period)
   const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim(), f: FLAG_OF(x.flag), unknown: !!x.unknown, other: !!x.other, imp: x.imp})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
-  if (show === "day" && !day) for (const s of SERIES) if (!s.watch) for (const w of said(s)) if (isoDay(w.ts) > day) day = isoDay(w.ts);
+  const byNums = dayAt;
+  if (show === "day" && !(byNums < soon && byNums != null)) for (const s of SERIES) if (!s.watch) for (const w of said(s)) if (dayAt == null || (byNums == null || w.ts < soon) && after(w.ts, dayAt)) dayAt = w.ts;
+  const day = dayAt == null ? "" : isoDay(dayAt), wordsDay = dayAt !== byNums;
+  const pick = ws => ws.reduce((a, w) => !a || after(w.ts, a.ts) || w.ts === a.ts && w.f && !a.f ? w : a, null);   // the latest of a test's words
   const words = [];
   for (const s of SERIES) {
     if (s.watch || s.pts.some(p => p.ts >= state.from && p.ts <= state.to && (show !== "new" || ltIsNew(p)))) continue;
     const ws = said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day);
-    if (ws.length) words.push({s, last: ws.reduce((a, w) => w.ts > a.ts || w.ts === a.ts && w.f && !a.f ? w : a)});
+    if (ws.length) { const last = pick(ws); words.push({s, last, ahead: aheadOf(ws, last.ts)}); }
   }
   for (const s of SERIES) {
     if (s.watch || !s.pts.length) continue;
@@ -181,16 +188,18 @@ function renderLatest() {
     ids.set(s, id);
     const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to);
     const of = show === "new" ? pts.filter(ltIsNew) : show === "day" ? pts.filter(p => isoDay(p.ts) === day) : pts;
+    const ws = of.length || wordsDay ? said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day) : [];
     if (of.length) {
-      const last = ckLast(of), w = said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day).reduce((a, w) => !a || w.ts > a.ts || w.ts === a.ts && w.f ? w : a, null);
-      if (w && w.ts > last[0].ts) words.push({s, last: w, before: last});   // its latest is the words: listed by them, the number before it beside them
-      else rows.push({s, pts, last, words: w && (w.f || w.unknown) && w.ts === last[0].ts ? w : null});   // (#1236: listed with the words, as well as its row)
+      const last = ckLast(ovUpToday(of)), w = pick(ws), ahead = aheadOf([...of, ...ws], w && after(w.ts, last[0].ts) ? w.ts : last[0].ts);
+      if (w && after(w.ts, last[0].ts)) words.push({s, last: w, before: last[0].ts < w.ts ? last : null, ahead});   // its latest is the words: listed by them, the number before it beside them
+      else rows.push({s, pts, last, ahead, words: w && (w.f || w.unknown) && w.ts === last[0].ts ? w : null});   // (#1236: listed with the words, as well as its row)
     }
+    else if (wordsDay && ws.length) { if (!words.some(w => w.s === s)) words.push({s, last: pick(ws)}); }   // (its numbers dated ahead, its words of the day shown)
     else if (show === "new") { if (s.pts.some(ltIsNew) && !words.some(w => w.s === s)) out++; }
     else if ((show === "all" || !pts.length) && !words.some(w => w.s === s)) none++;
   }
   // the number before a latest result in words, flagged, said whatever the period or Show leaves out, in the view's line too
-  const flaggedB = flaggedBeforeWords(state.to).filter(x => words.some(w => testOf(w.s) === x.test) && !rows.some(r => testOf(r.s) === x.test && ltFlagged(r)));
+  const flaggedB = flaggedBeforeWords(Math.min(state.to, soon - 1)).filter(x => words.some(w => testOf(w.s) === x.test) && !rows.some(r => testOf(r.s) === x.test && ltFlagged(r)));
   for (const w of words) { const x = flaggedB.find(x => x.test === testOf(w.s) && x.ts === w.last.ts); if (x) [w.before, w.unit, w.flagged] = [ckLast(x.s.pts.filter(p => p.ts <= x.p.ts)), x.s.unit, true]; }
   const wordsShown = words.filter(w => ltMatch(w.s, f.q) && (!f.flagged || w.last.f || w.flagged));   // (#1236: Flagged only keeps those their report flags)
   const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length + words.length, k = shown.length + wordsShown.length;
@@ -236,9 +245,9 @@ function renderLatest() {
       el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltRow(by.get(s), ids.get(s), show === "new" ? null : show === "day" ? by.get(s).last : by.get(s).pts))))].filter(Boolean)));
   wordsShown.push(...shown.filter(r => r.words?.f).map(r => ({s: r.s, last: r.words})));
   $("#ltWordsBox").replaceChildren(...wordsShown.length ? [el("h3", {class: "ov-panel lab-panel", text: "Results given in words"}),
-    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last, before, unit}) =>
+    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last, before, unit, ahead}) =>
       el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), last.f ? [" ", el("span", {class: "st " + last.f.cls, text: `${last.f.mark} ${last.f.word}`})] : "", ", ", el("span", {class: "s", text: fmtD(last.ts)
-      + (before ? ` (before it: ${before.map(p => flaggedNumber(p[5] || fmtNum(p[1]), unit ?? s.unit, p[4], p.crit).trim()).join("; ")}, ${fmtD(before[0].ts)})` : "")}))))] : []);
+      + (before ? ` (before it: ${before.map(p => flaggedNumber(p[5] || fmtNum(p[1]), unit ?? s.unit, p[4], p.crit).trim()).join("; ")}, ${fmtD(before[0].ts)})` : "") + (last.ts >= soon ? " · dated ahead of today" : ahead ? ` · ${ltAhead(ahead)}` : "")}))))] : []);
 }
 /* the latest draw day's line (#1259): its date, and a link to its drawer, each lab day of it (a day of two imports has
    two, each named by where it came from, numbered where that's the same), where its results are and its PDF (#1258) */

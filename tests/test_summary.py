@@ -1671,6 +1671,22 @@ class SayTrue(unittest.TestCase):
         na_row = next(r for r in s["trends"] if r["name"] == "Sodium")   # all of it ahead: no Then, Now or line
         self.assertEqual((na_row["then"], na_row["now"], na_row["since"], na_row["spark"]), (None, None, 0, []))
 
+    def test_a_row_dated_ahead_isnt_listed_as_the_newest(self):   # #2033
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-11-20", 5.6, 3.5, 5.1, "H"]]}
+        c = {"name": "Calcium", "unit": "mg/dL", "panel": "", "pts": [["2099-05-01", 12, 8, 10, "H"]]}
+        z = {"name": "Zinc", "unit": "ug/dL", "panel": "", "pts": [["2026-12-01", 200, 60, 120, "H"]]}
+        s, _ = self.build(self.profile({"events": [self.VISIT], "labs": [k, c, z]}))
+        self.assertEqual([r["name"] for r in s["out_of_range"] if not r["key"]], ["Zinc", "Potassium", "Calcium"])
+
+    def test_the_unit_shown_first_isnt_picked_by_a_result_dated_ahead(self):   # #2033
+        """A lab with a unit in one report and none in another: the one with the latest result up to today is the row's, not one a year typed wrong puts ahead."""
+        old = {"name": "Factor X", "unit": "", "panel": "", "pts": [["2026-10-01", 5.0, 3, 6, ""], ["2099-05-01", 5.2, 3, 6, ""]]}
+        new = {"name": "Factor X", "unit": "mg/dL", "panel": "", "pts": [["2026-10-15", 90, 70, 100, ""], ["2026-11-20", 95, 70, 100, ""]]}
+        ss = summary._series({"labs": [old, new], "events": [], "details": {}}, now="2026-12-19")["Factor X"]
+        self.assertEqual((ss["unit"], [x["unit"] for x in ss["also"]]), ("mg/dL", [""]))
+        s, _ = self.build(self.profile({"events": [self.VISIT], "labs": [old, new]}), labs=["Factor X"])
+        self.assertEqual([r["unit"] for r in s["trends"]], ["mg/dL", ""])
+
     def test_a_result_in_words_dated_ahead_is_never_now(self):
         w = self.words("Detected", "A", name="Urine nitrite", t="2099-05-01T08:00:00")
         w["labs"][0]["pts"] = [["2026-11-20", 1, None, None, ""]]

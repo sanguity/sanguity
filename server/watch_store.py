@@ -59,6 +59,7 @@ READINGS = {"bp_readings": 5, "temp_readings": 3, "glucose_readings": 3, "spo2_r
 READ_DAILY = ("bp_", "body_temp", "glucose_")
 TYPED_ORIGIN = "manual"   # imports.origin of records typed in on Sources (routes_manual.NAME)
 TYPED_MARKED = "watch.typed"   # the meta key once every merged file marks the days typed in (#783; migrate)
+REPAIR = "watch.typed"   # (repairs.py's name) what migrate passed over, as it couldn't be read or written
 # what a file that's damaged, or can't be read or written, raises as it's opened, merged and put away
 BAD = (OSError, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError, EOFError, zlib.error, crypto.KeyError_)
 log = logging.getLogger("sanguity")
@@ -755,14 +756,18 @@ def drop_gone(db, pid, undoing=False, first=lambda: None):
     if not os.path.isdir(d):
         return False
     names = os.listdir(d)
-    live = set(_live(db, pid, names))
-    gone = [name for name in names if (undoing and name.startswith((UNDOING, STALE, SAVING)))
-            or (name.endswith(".json") and name[:-5].isdecimal() and int(name[:-5]) not in live)]
+    gone = _gone(db, pid, names) + [n for n in names if undoing and n.startswith((UNDOING, STALE, SAVING))]
     if gone and first() is False:
         return True
     for name in gone:
         _clear(os.path.join(d, name))
     return bool(gone)
+
+
+def _gone(db, pid, names):
+    """Of these names in the profile's imports folder, those of summaries kept for imports that don't exist."""
+    live = set(_live(db, pid, names))
+    return [n for n in names if n.endswith(".json") and n[:-5].isdecimal() and int(n[:-5]) not in live]
 
 
 _ASIDE = re.compile(r"\.undoing-([0-9]{1,18})-[0-9a-f]+|([0-9]{1,18})\.json\.undoing-[0-9a-f]+")   # forget_import's: a summary, cycle records
@@ -919,7 +924,8 @@ def migrate(db):
     summaries of imports that no longer exist (one whose saving failed after its file was written, an undo stopped
     before it tidied up), rebuilding those profiles' merged files; and once, those with imports typed in, whose days
     merged before #783 weren't marked as typed in. Returns how many profiles were migrated."""
-    n, mark, all_ = 0, not dbm.meta_get(db, TYPED_MARKED), True
+    from . import repairs
+    n, mark, all_, left = 0, not dbm.meta_get(db, TYPED_MARKED), True, []
     for (pid,) in db.execute("SELECT id FROM profiles ORDER BY id").fetchall():
         kept = []
 
@@ -934,13 +940,35 @@ def migrate(db):
         fine = fine and all([_passing_over(pid, lambda: _tidy_cycle(db, pid)), _passing_over(pid, tidied)])   # (#223)
         _made_whole(db, pid)
         n, all_ = n + any(kept), all_ and fine
+        left += [] if fine else [f"profile {pid}"]
     if mark and all_:
         dbm.meta_set(db, TYPED_MARKED, "1")
+    if left:   # tried and left, so never owed: a file nobody can read doesn't keep an install from 0.5.0
+        repairs.tried(db, REPAIR, left)
     return n
 
 
-def _tidy_cycle(db, pid):
-    """At start-up: drop the cycle records (#223) of imports that no longer exist, and of an undo stopped half-way."""
+def tidy_unsaved(db, pid):
+    """After an import's save failed and rolled back: drop what it had written, and the merged file written again without it.
+    Under the write lock, as forget_import's: an import or an undo under way holds it until its own rows are saved. Its summary
+    is set aside first, under a name that's no import's (UNSAVED, which _put_back never takes for an undo's to give back),
+    and removed last: a rebuild that failed is made at the next start (migrate), and the next import, which gets the same id,
+    never has it."""
+    with dbm.transaction(db):
+        _tidy_cycle(db, pid, undoing=False)
+        d, asides = imports_dir(pid), []
+        for name in _gone(db, pid, _listed(d)):
+            asides.append(os.path.join(d, f"{UNSAVED}{secrets.token_hex(4)}"))
+            os.replace(os.path.join(d, name), asides[-1])
+        if asides:
+            rebuild(db, pid)
+        for path in asides:
+            _remove(path)
+
+
+def _tidy_cycle(db, pid, undoing=True):
+    """At start-up: drop the cycle records (#223) of imports that no longer exist, and of an undo stopped half-way (undoing:
+    only when no undo can be running)."""
     from . import cycle_tracking
     d = cycle_tracking.imported_dir(pid)
     names = os.listdir(d) if os.path.isdir(d) else []
@@ -948,7 +976,7 @@ def _tidy_cycle(db, pid):
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
                                      (pid, json.dumps(ids)))} if ids else set()
     for x in names:
-        if not (x.endswith(".json") and x[:-5].isdecimal() and int(x[:-5]) in live):
+        if (undoing or UNDOING not in x) and not (x.endswith(".json") and x[:-5].isdecimal() and int(x[:-5]) in live):
             _clear(os.path.join(d, x))
 
 

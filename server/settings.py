@@ -131,6 +131,8 @@ def lab_list(most=50):
     def check(v):
         if not isinstance(v, list):
             raise SettingError("This must be a list of lab names.")
+        if len(v) > 10 * most:   # (repeats are taken as one below; this many aren't gone through)
+            raise SettingError(f"At most {most} labs.")
         out = []
         for x in v:
             x = _text(x, "A lab name")
@@ -2197,7 +2199,8 @@ def migrate_files(db, profile_dir):
     set, so a start that stopped half way does no harm), then delete the file (#934: kept, it outlived the settings
     and every import undone since; versions before kept it as settings-before-v18.json, deleted here too).
     profile_dir(pid) is the profile's folder. Returns the number of profiles whose file was loaded."""
-    n = 0
+    from . import repairs
+    n, left = 0, []
     for r in db.execute("SELECT id FROM profiles ORDER BY id").fetchall():
         pid = r["id"]
         with contextlib.suppress(FileNotFoundError):   # loaded by an older version, which kept it
@@ -2210,13 +2213,23 @@ def migrate_files(db, profile_dir):
         except Exception as e:   # left where it is, for someone to look at; the app still starts
             print(f"Couldn't move profile {pid}'s settings.json into the database ({type(e).__name__}); "
                   f"{path} is left as it was.", flush=True)
+            left.append(f"profile {pid}")
             continue
         with dbm.transaction(db):
             fill_profile(db, pid, from_file(obj, where=f"profile {pid}'s settings.json"))
             db.execute("UPDATE profiles SET settings_seeded=1 WHERE id=?", (pid,))
         os.remove(path)
         n += 1
+    repairs.tried(db, "settings.files", left)
     return n
+
+
+def repair_state(db):
+    """migrate_files' (repairs.py)."""
+    from . import profiles, repairs
+    return repairs.state(db, {"settings.files": lambda: any(
+        os.path.isfile(os.path.join(profiles.profile_dir(r[0]), "settings.json"))
+        for r in db.execute("SELECT id FROM profiles"))})
 
 
 def from_build(db, pid, path):
@@ -2300,6 +2313,7 @@ def rename(db, key, name, to, pid=None, uid=None, by=None):
 OLD_LAB_NAMES = ("Automated Abs Neutrophil Cnt", "Lymphocytes Absolute", "Platelet Count", "Potassium, Blood",
                  "Sodium, Blood", "Total Bilirubin")   # labNicknames' default's names before #1332
 NAMES_KEPT = "labNicknames.kept"   # meta: keep_record_names has run
+NAMES_REPAIR = "settings.lab_names"   # (repairs.py's name)
 
 
 def record_names_kept(names):
@@ -2314,11 +2328,13 @@ def keep_record_names(db):
     of maps changed. The app's start runs it, and so does every python -m server.manage command that checks the key,
     before it does anything else: a map stored before it runs (an export's, sanguity-settings/3, by manage import before
     the app's first start on this version) is already in today's terms, and must not be filled."""
+    from . import repairs
     if dbm.meta_get(db, NAMES_KEPT):
+        repairs.tried(db, NAMES_REPAIR)
         return 0
-    s, n = SETTINGS["labNicknames"], 0
+    s, n, left = SETTINGS["labNicknames"], 0, []
     with dbm.transaction(db):
-        for r in db.execute("SELECT key, profile_id, user_id, value, sealed FROM settings WHERE key=?", (s.key,)).fetchall():
+        for r in db.execute("SELECT id, key, profile_id, user_id, value, sealed FROM settings WHERE key=?", (s.key,)).fetchall():
             scope = "profile" if r["profile_id"] is not None else "user" if r["user_id"] is not None else "install"
             try:
                 have = _load(r)
@@ -2327,9 +2343,11 @@ def keep_record_names(db):
                 put(db, s.key, record_names_kept(have), scope, r["profile_id"], r["user_id"])
                 n += 1
             except (ValueError, TypeError, crypto.KeyError_) as e:   # SettingError is one; KeyError_: a sealed row that fails its check
+                left.append(f"setting {r['id']}")
                 print(f"Lab names at scope {scope} ({r['profile_id'] or r['user_id'] or 'the install'}) left as they are: "
                       f"{type(e).__name__}", flush=True)
         dbm.meta_set(db, NAMES_KEPT, "1")
+    repairs.tried(db, NAMES_REPAIR, left)
     return n
 
 

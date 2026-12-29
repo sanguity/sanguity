@@ -615,7 +615,7 @@ def _match_csv_maps(sniffed, csv_maps):
 
 
 def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None,
-         csv_maps=None, csv_columns=None, match_again=False, csv_rows=None, zips=None, offered=()):
+         csv_maps=None, csv_columns=None, match_again=False, csv_rows=None, zips=None, offered=(), dates=None, prefer=None):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
@@ -625,10 +625,12 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164; csv_maps, the profile's
     remembered lab spreadsheet column maps, matched inside the child against csv_labs.sniff (#1383); csv_columns,
     {rel: {field: index}} chosen by hand on reread, and csv_rows, {rel: {"line", "headers"}}, the header row each was
-    chosen for: read with that row alone, csv_labs.parse; match_again, True to re-enter column matching) and check(), as
+    chosen for: read with that row alone, csv_labs.parse; match_again, True to re-enter column matching; dates, {rel:
+    {separator: "month first" or "day first"}} chosen in the review, and prefer, the uploader's date format as one of those, only to
+    an importer that ASKS_DATES, #2032) and check(), as
     plain values: {"importer", "problems"} with problems, else {"importer", "tied" (NAMEs), "problems": [], "cycle"
     (whether it was asked to read cycle records), "data", "warnings" (strings), "signs" (a MONEY_OUT importer's, a
-    dict, or None), "choices" and "choice" (a CHOOSES importer's, dicts, else None), and for a READS_SCAN importer
+    dict, or None), "dates" (an ASKS_DATES importer's, a dict, or None), "choices" and "choice" (a CHOOSES importer's, dicts, else None), and for a READS_SCAN importer
     "scan" ({"rows", "unread"}, shape-checked by _scan_ok: SCAN_SHAPE the problem when it isn't)}; or {"importer":
     "csv", "problems": [], "columns": sniffed} when unrecognised spreadsheets go to column matching (#1383), one entry for the files with the
     same header row (ValueError past csv_labs.MAX_LAYOUTS of them); None when
@@ -694,6 +696,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
               else {"money_out": money} if money else {})
         if mod.NAME == "csv" and csv_columns:
             kw.update(mapping=csv_columns, header_rows=csv_rows)
+        if getattr(mod, "ASKS_DATES", False):
+            kw.update(dates=dates, prefer=prefer)
         chooses = getattr(mod, "CHOOSES", None)
         if chooses:
             picked = (choose or {}).get(chooses)
@@ -720,6 +724,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
         return {"importer": mod.NAME, "problems": problems[:5]}
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
+    asked = out.get("dates") if getattr(mod, "ASKS_DATES", False) and isinstance(out.get("dates"), dict) else None
     refused = [w.file for w in out.get("warnings") or [] if getattr(w, "why", False)]
     if config.PHONE:
         left, notes = _left_by(files, mod, reading, out["data"], out.get("warnings") or [], zips)
@@ -731,7 +736,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "withdrawn": out.get("withdrawn") or [],
             **left, "unchecked": unchecked,
-            "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
+            "warnings": [str(w) for w in notes], "signs": signs or None, "dates": asked or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
             "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
             "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,

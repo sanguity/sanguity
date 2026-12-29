@@ -53,6 +53,9 @@ FROM --platform=$BUILDPLATFORM python:3.12-alpine AS pages
 COPY www/ /pages/
 COPY tools/slim.py /slim.py
 RUN python3 -I /slim.py /pages
+# (#1321) then each page's scripts joined into a few files, each named by its contents (tools/join.py)
+COPY tools/join.py /join.py
+RUN python3 -I /join.py /pages
 
 # ---- the published image: one image for every service of compose.release.yaml, or all of them in one container
 FROM app AS release

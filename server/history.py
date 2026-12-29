@@ -138,7 +138,7 @@ def _names(db, pid, upload_id, summary=None):
     from .export import ONLY_ME_IN   # (here: export reads history's neighbours at import)
     try:
         names = _kept(lambda: uploads.manifest(db, pid, upload_id), [], list)
-    except uploads.UploadError:
+    except (uploads.UploadError, crypto.KeyError_, ValueError, TypeError, KeyError):   # (one unreadable list hides no import)
         names = []
     # (visit-prep 8) never an export's prep/only-me.json, its uploader's own Only me items: still there while another
     # job reads the upload (jobs._save takes it out once none does)
@@ -156,8 +156,7 @@ def _entry(db, pid, imp):
     iid, origin = imp["id"], imp["origin"]
     job = db.execute("""SELECT j.id, j.upload_id, j.summary, j.created_by, u.username FROM jobs j
                         LEFT JOIN users u ON u.id = j.created_by WHERE j.import_id=? ORDER BY j.id LIMIT 1""", (iid,)).fetchone()
-    summary = _kept(lambda: _read(job["summary"], records._dec), {}, dict) if job else {}   # (one that can't be read says nothing)
-    summary = summary or {}
+    summary = (_kept(lambda: _object(job["summary"]), {}, dict) if job else None) or {}   # (one that can't be read says nothing)
     if job and (job["username"] or origin != "sync"):
         by = job["username"] or "a removed account"
     elif origin == "manual":   # typed in: no job; the import names its account (imports.created_by, #325). None for one
@@ -176,7 +175,7 @@ def _entry(db, pid, imp):
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()
-        note = _kept(lambda: _read(r["note"], records._dec), None, dict) if r else None
+        note = _kept(lambda: _object(r["note"]), None, dict) if r else None
     if note:
         summary = {**summary, "counts": note.get("counts")}
     counted = lambda: _kept(lambda: _counts(db, iid, origin == "manual"), None, dict) or _counts(db, iid)   # noqa: E731  (by rows, where one typed in can't be read)
@@ -250,7 +249,7 @@ def entries(db, pid):
     also = {}
     for r in db.execute("""SELECT j.summary FROM jobs j JOIN imports i ON i.id = j.import_id
                            WHERE i.profile_id=? AND j.profile_id=? AND j.summary IS NOT NULL""", (pid, pid)):
-        kept = _kept(lambda: _read(r["summary"], records._dec), {}, dict) or {}
+        kept = _kept(lambda: _object(r["summary"]), {}, dict) or {}
         for iid, n in (_kept(lambda: {int(i): n for i, n in kept["held_by"].items()}, {}, dict) if kept.get("held_by") else {}).items():
             n = n if isinstance(n, dict) else {}
             also[iid] = max(also.get(iid, {}), n, key=lambda x: sum(x.values()))
@@ -333,6 +332,12 @@ def _read(text, how):
         return how(text)
     except UNREADABLE:
         return None
+
+
+def _object(text):
+    """_read's, of a job's summary or an import's note: None too where it holds something other than an object."""
+    v = _read(text, records._dec)
+    return v if isinstance(v, dict) else None
 
 
 def _can_show(db, pid):

@@ -48,6 +48,14 @@ def shown(t):
     return t + round(OFFSET) if OFFSET else t
 
 
+STAMP_END = 253370764800   # 9999-01-01T00:00Z: a stamp before it is a day on the calendar in every time zone
+
+
+def stamp(v):
+    """A stamp a file gives (an entry's "at" or "changed"), or None for what isn't one: whole seconds a date can be made of."""
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < STAMP_END else None
+
+
 def time():
     """Seconds since the epoch, as time.time()."""
     return _time.time() + OFFSET

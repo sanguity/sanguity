@@ -26,7 +26,7 @@ FIXTURE = os.path.join(ROOT, "tests", "fixtures", "importers", "sanguity", "expo
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, backup_jobs, db as dbm, importers as reg, jobs, look, main, records, settings, uploads   # noqa: E402
+from server import accounts, activity, backup_jobs, db as dbm, importers as reg, jobs, look, main, records, settings, uploads, watch_store   # noqa: E402
 from server.importers import _payments, csv_labs   # noqa: E402
 import logging   # noqa: E402
 
@@ -1768,6 +1768,103 @@ class Jobs(unittest.TestCase):
                     time.sleep(0.05)
             self.assertEqual(j["state"], "failed", j)
             self.assertTrue(any(f"import job {j['id']} " in m and "failed while" in m for m in logged.output), logged.output)
+
+    def test_a_saved_import_keeps_its_file(self):
+        """An import that's saved is done and keeps its upload and document, whatever fails while tidying up after it."""
+        remove, store = jobs._remove, records.store
+
+        def refuses(path):
+            if os.path.dirname(path) == os.path.dirname(jobs.preview_path(self.pid, 1)):
+                raise OSError("a preview that can't be removed, made up for the test")
+            remove(path)
+
+        def store_then(db, *a, **k):
+            dbm.after_commit(db, lambda: refuses(jobs.preview_path(self.pid, 1)))
+            return store(db, *a, **k)
+
+        # weakened: the failure is injected; the test is that what was saved stays whole
+        for name, patch in (("its preview", lambda: mock.patch.object(jobs, "_remove", side_effect=refuses)),
+                            ("what runs after its commit", lambda: mock.patch.object(records, "store", store_then))):   # weakened: the failure is injected; the real store still runs
+            with self.subTest(name):
+                up = self.upload({"withdoc.txt": "x", "notes/visit.txt": f"Fictional, {name}."})
+                jid = self.start(up)
+                self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+                with patch(), self.assertLogs("sanguity.jobs", "ERROR"):
+                    self.assertEqual(self.wait(jid)["state"], "done")
+                    self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+                self.assertEqual(self.wait(jid)["state"], "done")
+                self.assertEqual(self.upload_state(up), "ready")
+                self.assertTrue(os.listdir(uploads.folder(self.pid, up)))
+
+    def test_a_save_whose_commit_fails_is_a_failure(self):
+        """The commit itself refused, its transaction left open: nothing is saved, and the job fails at once, its upload gone."""
+        store, before = records.store, count(self.pid)
+
+        def store_then(db, *a, **k):   # a row pointing at nothing, found only as it commits
+            db.execute("PRAGMA defer_foreign_keys=ON")
+            db.execute("INSERT INTO imports(profile_id, at, origin, format) VALUES(987654, 0, 'upload', 'x')")
+            return store(db, *a, **k)
+        up = self.upload({"withdoc.txt": "x", "notes/visit.txt": "Fictional, a commit refused."})
+        jid = self.start(up)
+        self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+        # weakened: the failure is injected; the test is how the job ends
+        with mock.patch.object(records, "store", store_then):
+            j = self.wait(jid)
+        self.assertEqual(j["state"], "failed", j)
+        self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+        self.assertEqual(count(self.pid), before)
+        self.assertEqual(self.upload_state(up), "discarded")
+
+    def test_a_saved_import_keeps_the_photos_it_wrote(self):
+        """A journal photo an export brings stays when what runs after the save's commit fails."""
+        from server import export, journal_photos
+        restore, wrote = export.restore, []
+
+        def restore_then(db, pid, data, photo, written, **k):
+            out = restore(db, pid, data, photo, written, **k)
+            name = "fictional-photo"
+            os.makedirs(journal_photos.folder(pid), exist_ok=True)
+            crypto.write_file(os.path.join(journal_photos.folder(pid), name), b"a fictional photo")
+            written.append(name)
+            wrote.append(os.path.join(journal_photos.folder(pid), name))
+
+            def fails():
+                raise OSError("made up for the test")
+            dbm.after_commit(db, fails)
+            return out
+        entry = {"kind": "note", "t": "2025-05-01T09:00", "title": "A fictional note", "note": "Slept well", "at": 1700000000, "by": "robin"}
+        up = self.upload({"data.json": json.dumps({"built": "2026-11-01T00:00:00+00:00", "source": "fictional file", "journal": [entry], "labs": [], "details": {},
+                                                   "events": [{"id": 1, "t": "2019-04-01T09:00:00", "k": "visit", "title": "Fictional visit", "sub": ""}]})})
+        # weakened: the failure is injected; the test is that what was saved stays whole
+        with mock.patch.object(export, "restore", restore_then), self.assertLogs("sanguity.jobs", "ERROR"):
+            j = self.wait(self.start(up))
+            self.assertEqual(j["state"], "done", j)
+            self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+        self.assertEqual([os.path.isfile(p) for p in wrote], [True])
+
+    def test_a_save_that_failed_leaves_none_of_its_activity_data(self):
+        """An import whose save fails after its activity data was written: neither the Health tab nor a later import has it."""
+        def export(day):
+            rec = "".join(f'<Record type="HKQuantityTypeIdentifierStepCount" sourceName="Fictional" unit="count" value="{n}" '
+                          f'startDate="{day} 0{n}:00:00 +0000" endDate="{day} 0{n}:10:00 +0000" creationDate="{day} 09:00:00 +0000"/>' for n in (1, 2))
+            return {"apple_health_export/export.xml": f'<?xml version="1.0"?><HealthData locale="en_US">{rec}</HealthData>'}
+
+        def steps():
+            w = self.robin.get(f"/api/profiles/{self.pid}/watch").json()
+            return {str(d)[:10] for m in w["metrics"] if m["key"] == "steps" for d, _ in m["pts"]}
+        self.assertEqual(self.wait(self.start(self.upload(export("2019-02-03"))))["state"], "done")
+        before = steps()
+        self.assertIn("2019-02-03", before)
+        kept = sorted(os.listdir(watch_store.imports_dir(self.pid)))
+        jid = self.start(self.upload(export("2019-02-04")))
+        self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+        # weakened: the failure is injected; the test is what's left after it
+        with mock.patch.object(jobs.labmap, "remember", side_effect=OSError("disk trouble, made up for the test")):
+            j = self.wait(jid)
+        self.assertEqual(j["state"], "failed", j)
+        self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+        self.assertEqual(steps(), before)
+        self.assertEqual(sorted(os.listdir(watch_store.imports_dir(self.pid))), kept)
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()

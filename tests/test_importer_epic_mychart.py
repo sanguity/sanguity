@@ -410,6 +410,14 @@ class Parse(Tmp):
         meds = self.lists(march, V.visit("20260614", V.meds(aspirin, V.med("Warfarin 2 mg tablet", "20260601", i="m9"))), V.visit("20260914", V.meds()))[0]
         self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): "Last on a visit's list 2026-03-14", ("Aspirin 81 mg", ""): "Active", ("Warfarin 2 mg tablet", ""): "Active"})
 
+    def test_a_medicine_whose_end_is_in_the_year_1_is_still_on_the_newest_list(self):   # #2138
+        """Some portals write "no end date" as 0001-01-01: a list of such medicines is one of what's taken, not of what's over."""
+        warfarin, aspirin = V.med("Warfarin 5 mg tablet", "20250110", "1 daily", i="m1"), V.med("Aspirin 81 mg", "20250110", i="m2", end="00010101")
+        for st, was in (("active", "Last on a visit's list 2026-03-14"), ("completed", "Active")):
+            june = V.visit("20260614", V.meds(aspirin.replace('code="active"', f'code="{st}"')))
+            meds = self.lists(V.visit("20260314", V.meds(warfarin, aspirin)), june)[0]
+            self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): was, ("Aspirin 81 mg", ""): st.capitalize()})
+
     def test_a_visit_counts_by_its_end_and_only_a_later_list_says_what_isnt_on_it(self):
         """A medicine begun at discharge was left off the card by the list of an operation during the stay, and one on a
         summary made since by a visit's list before it. Where it isn't known that the list lacking it is the later one,
@@ -564,6 +572,10 @@ class Parse(Tmp):
         self.assertEqual(self.lists(V.visit("20260314", med("1 daily")), V.visit("20260614", med("half daily", "completed")))[0], {("Warfarin 5 mg", "half daily"): "Completed"})
         none = lambda day: V.visit(day, V.allergies(V.allergy(None, day, never=True)))   # noqa: E731
         self.assertEqual(self.lists(none("20260314"), none("20260614"))[1], [("Allergy: No known allergies", "Active")])
+        more = none("20260314").replace("</observation>", '<entryRelationship typeCode="SUBJ"><act><code code="48767-8"/><text>rash with sulfa</text></act></entryRelationship></observation>')   # #2140
+        for first, then in ((more, none("20260614")), (none("20260314"), more.replace("20260314", "20260614"))):
+            self.assertEqual(self.lists(first, then)[1], [("Allergy: No known allergies", "Active")] * 2, "one whose comment says more isn't the plain one")
+        self.assertEqual(self.lists(more, more.replace("20260314", "20260614"))[1], [("Allergy: No known allergies", "Active")], "the same said twice")
         # two schedules under one id stay two; the one no longer listed is said so
         two = [V.med("Insulin glargine", "20250110", sig, i="m1") for sig in ("10 units every morning", "22 units at bedtime")]
         self.assertEqual(len(self.lists(V.visit("20260314", V.meds(*two)), V.visit("20260614", V.meds(*two)))[0]), 2)

@@ -17,6 +17,7 @@
    (GET …/jobs/{jid}/scan/page/{n}): never stored, and the text is never drawn into a canvas, only said beside it. A
    page with no picture (a TIFF or fax page, a JPEG turned by its EXIF) says to compare with the report itself.
    Plain script after util.js (el, announce, ask); its names stay inside this function. */
+"use strict";
 const SgScanCheck = (() => {
   const PAD = 6;                       // the padding round a line's box, in the page's pixels
   const FLAGS = ["", "H", "L", "HH", "LL", "A"];

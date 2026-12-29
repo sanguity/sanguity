@@ -72,6 +72,7 @@ from .common import MAX_MONEY, Check, NotRead, column, too_much_money, took
 
 NAME = "payments-csv"
 LABEL = "Payments spreadsheet (CSV)"
+ASKS_DATES = True   # (#2032) parse takes dates and prefer and returns "dates", for the review to ask how they read
 MONEY_OUT = True   # parse takes money_out: the review can read a file's signs the other way (#1199, jobs.reread)
 CHOOSES = "csv"   # (finance 7) its rows can be chosen from: the review offers Every row is care, categories and words
 ALL_FIRST = True   # ...and a first read with no choice keeps every row (importers.read gives it {}), as a hand-made file is all care
@@ -279,7 +280,7 @@ def _out_sign(amounts, texts, chosen):
     return ("negative" if said == {False} else "positive"), False
 
 
-def parse(files, mapping=None, money_out=None, choose=None, hints=()):
+def parse(files, mapping=None, money_out=None, choose=None, hints=(), dates=None, prefer=None):
     """Payments from every spreadsheet in the upload, as {"data": data.json shape, "warnings": [...], "signs": {...},
     "choices": what the review offers, "choice": what was applied, read and kept}.
 
@@ -288,7 +289,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     is money paid out in each file (or one of those for every file); else it's read from the file (above). choose
     (finance 7): {"all": bool, "categories": [...], "words": [...]}; with "all" anything but False (no choice, or a
     remembered one) every row is kept, else only the rows in a chosen category or hit by a chosen word, and a row not
-    chosen is never warned about. hints: the profile's own payee words, suggested after the care words. Raises
+    chosen is never warned about. hints: the profile's own payee words, suggested after the care words. dates, prefer
+    and the "dates" returned: how each file's numeric dates read, as csv_labs.parse's (#2032). Raises
     ValueError when no file can be read, or no row of any file."""
     choose = choose if isinstance(choose, dict) else {}
     every_row = choose.get(pay.ALL, True) is not False
@@ -314,7 +316,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
 
     # (#1956) keys from the text as kept, long numbers masked; olds: the key the 0.3 reader gave the row (from the text as
     # read), kept as "before" where it differs, so a file uploaded before is still found as here (preview.find)
-    payments, signs = [], {}
+    payments, signs, asked = [], {}, {}
     put_in = paid_back = 0   # the rows left out as contributions or deposits; the deposits counted as refunds
     seen, twice = set(), 0   # the keys of the files read so far; the rows a later file repeats
     # (finance 7) what the review offers, over every row read whatever is chosen; a row of zero is no payment
@@ -325,11 +327,11 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         grouped = grouped or "group" in cols
         amounts = [get(c, "amount") for _, c in rows]
         decimal_comma = any(re.search(r"\d,\d{2}\)?$", a) for a in amounts) and not any(re.search(r"\d\.\d{2}\)?$", a) for a in amounts)
-        order, guessed = _csv._date_order([get(c, "date") for _, c in rows])
-        for sep in sorted(guessed):
-            how = "day/month" if order[sep] else "month/day"
-            warn.add(Check(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
-                                  f"settles it, so they were read as {how}. Check the dates if that's wrong."))
+        order, guessed, questions = _csv.read_dates([(get(c, "date"),) for _, c in rows], (dates or {}).get(rel), prefer)
+        if questions:
+            asked[rel] = questions
+        for sep in guessed:
+            warn.add(Check(_csv.either_way(rel, sep, order[sep])))
         # a money-in column counts only where a row holds a number in it (not a Yes/No refund flag)
         inflow = "refund" in cols and any(_claims_csv._money(get(c, "refund"), decimal_comma) for _, c in rows)
         read = []   # (day, payee, amount, paid with, memo, for, hsa, sign settled by the row's own columns, amount as written, chosen,
@@ -490,6 +492,6 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     lists = [pay.offer("categories", "Categories", counts)] if grouped and counts else []
     applied = {**{k: choose[k] for k in ("categories", "words") if k in choose}, pay.ALL: every_row}
     return {"data": {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": payments}},
-            "warnings": warn.list(), **({"signs": signs} if signs else {}),
+            "warnings": warn.list(), **({"signs": signs} if signs else {}), **({"dates": asked} if asked else {}),
             "choices": pay.choices(total, days, lists, flags=[ALL_FLAG], words=pay.suggest(texts, hints)),
             "choice": pay.applied(applied, read=total, kept=len(payments), left_out=[(zero, LEFT_OUT[0]), (twice, LEFT_OUT[1]), (put_in, LEFT_OUT[2])])}

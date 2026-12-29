@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""(#1598, #1971) Update now from outside, as an admin's page does it (check.yml's updater job, design §7 paths 1, 2 and 3).
-Stdlib only.
+"""(#1598, #1971) Update now from outside, as an admin's page does it (check.yml's updater job, design §7 paths 1, 2 and 3;
+#2023, deploy-test.yml's update of the release before, whichever version it runs). Stdlib only.
 
   python3 tests/updater_path.py --to 9.0.1 [--expect done|rolled_back] [--base URL]
         sign in (docker_smoke.py's account), turn the update check on, see Update now offered, press it for 9.0.1 and
         follow the run to its end: 0 when it ends as expected (done unless said: path 2's ends rolled_back)
+  python3 tests/updater_path.py --to 0.4.1 --check [--base URL]
+        the same, for a published release: the app asks GitHub now (Check now), again until it has found it
   python3 tests/updater_path.py --to 9.0.4 --start [--run-id-file PATH] [--base URL]
         sign in, turn the update check on, see Update now offered, press it and exit once accepted (path 3's stuck run
         stops the app and web, so the runner's mailbox is polled directly after)
@@ -26,6 +28,7 @@ from docker_smoke import USER, PW, fetch, _wait_for  # noqa: E402
 
 FOLLOW = 40 * 60   # seconds the run is followed at most (path 2's up may wait out its 20 minutes, then go back)
 EVERY = 5
+CHECK_TRIES, CHECK_WAIT = 20, 30   # --check: asked this often, this long apart (GitHub limits a runner's shared address)
 ENDINGS = ("done", "rolled_back", "failed", "cancelled", "stuck")
 UPDATES = "/api/settings/install/updates"
 
@@ -90,11 +93,29 @@ def follow(site, run, expect="done"):
     return 1
 
 
-def start_update(site, to, run_id_file=None):
+def check_now(site, to):
+    """(#2023) The page's Check now, until it has found `to`: True; False after CHECK_TRIES."""
+    for i in range(CHECK_TRIES):
+        st, got = site.req(UPDATES + "/check", {}, "POST")
+        found = (got.get("updates") if isinstance(got, dict) else None) or {}
+        if st == 200 and found.get("latest") == to and not found.get("problem"):
+            print(f"the update check found {to}", flush=True)
+            return True
+        print(f"the update check ({st}) has {found.get('latest')}, not {to} yet: {found.get('problem') or ''}", flush=True)
+        if i + 1 < CHECK_TRIES:
+            time.sleep(CHECK_WAIT)
+    return False
+
+
+def start_update(site, to, run_id_file=None, check=False):
     st, _ = site.req("/api/settings/install/updates.check", {"value": True}, "PUT")
     if st != 200:
         print(f"the update check couldn't be turned on ({st})")
         return None
+    if check:
+        if not check_now(site, to):
+            return None
+        site.sign_in()   # Update now asks for a sign-in of the last few minutes, and the check may have taken longer
     st, got = site.req(UPDATES + "/oneclick")
     if st != 200 or not isinstance(got, dict) or got.get("available") is not True:
         print(f"Update now isn't offered ({st}): {(got or {}).get('why_not') if isinstance(got, dict) else got}")
@@ -150,6 +171,7 @@ def main():
     ap.add_argument("--to", help="the version Update now installs")
     ap.add_argument("--backup", help="the backup archive basename expected for --stuck-words")
     ap.add_argument("--run-id-file", help="write the started run id here")
+    ap.add_argument("--check", action="store_true", help="ask GitHub for the release before pressing Update now")
     what = ap.add_mutually_exclusive_group()
     what.add_argument("--signed-in", action="store_true")
     what.add_argument("--start", action="store_true", help="start the update and exit without polling")
@@ -169,7 +191,7 @@ def main():
         return 0 if st == 200 else 1
     if a.stuck_words:
         return check_stuck_words(site, a.to, a.backup)
-    run = start_update(site, a.to, a.run_id_file)
+    run = start_update(site, a.to, a.run_id_file, a.check)
     if run is None:
         return 1
     if a.start:

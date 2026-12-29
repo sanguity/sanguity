@@ -39,6 +39,15 @@ whole choice is remembered. A file is read with only those keys of the remembere
 written. QIF remembers its categories and its words, never a file ticked as all care or how its dates read; the
 payments spreadsheet its categories and words, never "Every row is care".
 
+`ASKS_DATES = True` (optional, #2032; the lab, claims and payments spreadsheets): `parse` also takes `dates`, `{file:
+{separator: "month first" | "day first"}}` chosen in the review, and `prefer`, the uploader's date format as one of those
+words, and returns `"dates"`, `{file: {separator: {"sample", "items", "n", "as", "chosen"}}}`, a question for each
+separator (`/`, `-`, `.`) of a file whose numeric dates nothing in it settles (`csv_labs.read_dates`). A choice holds for
+that file and separator only, and is dropped when the file's dates are then read from another column. Without one,
+dotted dates read day first, the others as `prefer` says, else slashes month first and dashes day first, and the review's
+note stays. The rows' source keys hold the date, so the same file read the other way adds them again: undo the first
+import first.
+
 `reads(files) -> set` (optional, #1671): the paths `parse` reads of the upload, plus, for an export, what it leaves
 beside them. An upload is read by one importer; what was chosen (a zip, a loose file, a dropped export's folder) that
 it read nothing of, and that some importer would read by itself, is named to the person (`importers.unread`). Without
@@ -515,7 +524,7 @@ To add a layout:
 | Key | Shape |
 |---|---|
 | `upcoming` | `[{"t": "2026-12-01", "title", "who", "where", "dx", "procs"}]`: future appointments |
-| `problems` | `[{"name", "type", "date", "status", "src"}]`: the problem list. An allergy or intolerance (#179) has type `"Allergy"`, name `"Allergy: <substance> (<reactions>)"` and, as recorded, `substance`, `reactions` (a list), `severity`, `criticality`, `code` and `system`: `common.allergy()` builds it, as the C-CDA and FHIR importers do |
+| `problems` | `[{"name", "type", "date", "status", "src"}]`: the problem list. An allergy or intolerance (#179) has type `"Allergy"`, name `"Allergy: <substance> (<reactions>)"` and, as recorded, `substance`, `reactions` (a list), `severity`, `criticality`, `code` and `system`: `common.allergy()` builds it, as the C-CDA and FHIR importers do. One whose words or code say none is known keeps the words its entry says beside them (a note, a comment, a reaction, a second code, or its own code where that has no words) as `note`, so it's listed (`common.with_note()`) |
 | `familyHistory` | `[{"relation", "code", "name", "conditions": [{"name", "code", "system", "onset", "death", "note"}], "deceased", "deathAge", "note", "date", "src", "key"}]`: family history (#1134), one entry per relative as a record says it (`common.family_member()`); keyed like `problems`
 | `milestones` | `[{"date", "label", "primary": true}]`: named dates for chart markers. Since #39 they are a profile setting, changed on the profile's page; an import's are kept but not shown (an older export loaded back in whole brings them into its settings) |
 | `clinicWeights` | `[[time, pounds, where]]`: weights measured at visits, charted with the scale's |
@@ -607,7 +616,7 @@ python -c "from server import importers as i; print(i.run(i.files_in('tests/fixt
 
 | Function | |
 |---|---|
-| `read(found, name, files, cycle, money_out, reported, choose, hints, scan, account_key)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. With no match, an importer's `refusal` is raised as its `ValueError`, after `found(NAME)` (#1383). An importer with `ACCOUNT_LOOKUPS` is also given the profile's account key. |
+| `read(found, name, files, cycle, money_out, reported, choose, hints, scan, account_key, ..., dates, prefer)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. With no match, an importer's `refusal` is raised as its `ValueError`, after `found(NAME)` (#1383). An importer with `ACCOUNT_LOOKUPS` is also given the profile's account key. |
 | `importers()` | Every importer module, by `NAME`. A module that fails to import or lacks `NAME`, `LABEL`, `detect` or `parse` is logged and left out, as is one whose `NAME` doesn't match the pattern or is shared with another module. Modules starting with `_`, and `common`, aren't importers. |
 | `get(name)` | One importer by `NAME`. |
 | `files_in(folder)` | The `files` dict for an unpacked upload. |

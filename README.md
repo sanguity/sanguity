@@ -26,6 +26,8 @@ hospital stays, medications, documents and what your care actually cost. Upload 
 records in, and let your phone send its readings. It runs on hardware you control, encrypts what it keeps, and talks
 to no one you haven't connected.
 
+Sanguity is on Instagram too: [@sanguityapp](https://www.instagram.com/sanguityapp/).
+
 ![Overview: a headline sentence with the latest lab draw's finding and the next appointment, a featured lab trend against its reference range with the milestones over it, and beside it today's medication doses and what's up next](docs/screenshots/overview.png)
 
 > **Not medical advice.** Sanguity shows what your records say. It does not diagnose, interpret results or
@@ -236,7 +238,7 @@ and aren't read from the file after that (see `corrections.example.json`).
 | `docker compose exec app python -m server.manage list` | Accounts, profiles and who has which role |
 | `docker compose exec app python -m server.manage remove-user NAME --hand-to OTHER` | Delete an account for good (also under **Settings → Install → Accounts and sign-in**); profiles only it owned go to OTHER |
 | `docker compose exec app python -m server.manage disable-2fa NAME` | Turn off two-factor sign-in for someone who lost their phone and recovery codes |
-| `docker compose exec app python -m server.manage version` | The version this server runs, as your menu says it (a checkout: its last release, `-dev` and the commit where the server can read the checkout's CHANGELOG.md and `.git`, else "a checkout"; a compose checkout install's app container can't); read-only |
+| `docker compose exec app python -m server.manage version` | The version this server runs, as your menu says it (a checkout: its last release, `-dev` and the commit where the server can read the checkout's CHANGELOG.md and `.git`, else "a checkout"; a compose checkout install's app container can't), then whether this install is ready for 0.5.0; read-only |
 | `docker compose exec app python -m server.manage lab-names [--profile ID] [--names] [--json]` | Each lab name in the records with its units, LOINC codes, result count and the test Labs charts it as, then names that are likely one test, then the names not in Sanguity's list with the name Labs shows each by; names only (no values, dates or sources), read-only, safe while the app runs |
 | `git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d` | Update a checkout install, and the images it runs on |
 
@@ -331,8 +333,11 @@ docker compose pull && docker compose up -d
 
 [Ports and other changes of your own](#ports-and-other-changes-of-your-own) shows what goes in `compose.override.yaml`.
 
-Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Each release image is built on
-the Python and Alpine images of its day, so upgrading also brings their security patches.
+Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Before going to 0.5.0, Settings →
+Install → About (or `server.manage version`) must say **Ready for 0.5.0: yes**; if it's not known, start 0.4.2 or later once.
+Where it says no, the app's log says what is in the way, such as no free disk space
+(**corrections** and **milestones** wait for the first profile); once that is put right, start the app again.
+Each release image is built on the Python and Alpine images of its day, so upgrading also brings their security patches.
 
 **One-click, a release install with the optional updater:** an admin presses **Update now** in the app instead; see [One-click updates](#one-click-updates-optional).
 
@@ -511,7 +516,11 @@ can't be matched (fewer than three columns, no row of column names, or nothing u
 it lacks and which it has, with a template to download (lab-results.csv) and the way to **Sources → Type records in**,
 where rows copied from a spreadsheet can be pasted (#1383). When an import has a lab result in a unit Sanguity can't
 convert to the profile's chart for that test (or a test in two units within one file), the review asks how to handle it
-before anything is saved (#1648; see Units below).
+before anything is saved (#1648; see Units below). Where nothing in a lab, claims or payments spreadsheet settles whether
+dates such as 3/11/2026 are month first or day first, the review asks, with the way they were read ticked: dates with dots
+day first, others as your account's date format writes them, else slashes month first and dashes day first. Choose before
+saving. A file saved one way and uploaded again read the other way adds its rows again under the new dates, so undo the
+first import first (#2032).
 
 Limits, under **Settings → Install → General → Uploads and Health Links** (each applies after a restart):
 `UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload

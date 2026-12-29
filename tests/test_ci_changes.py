@@ -9,6 +9,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
 import changes
 import changelog
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # updater_path.py
 
 try:
     import yaml
@@ -47,6 +48,7 @@ class Changes(unittest.TestCase):
     def test_the_slim_tool_runs_the_image_jobs(self):
         """(#1321, cold-load 3a) tools/slim.py runs in the image's build, so changing it runs the image jobs."""
         self.assertTrue(run("tools/slim.py")["image"])
+        self.assertTrue(run("tools/join.py")["image"], "and joins the pages' scripts")
         self.assertFalse(run("tools/make_icons.py")["image"])
 
     def test_app_code_runs_tests_and_image(self):
@@ -1116,6 +1118,120 @@ class StoreDeployTests(unittest.TestCase):
         self.assertIn('[ "$v" = "$TAG" ]', run)
         step = next(st for st in self.job["steps"] if st.get("run") == run)
         self.assertNotIn("if", step)
+
+
+class UpdateNowDeployTests(unittest.TestCase):
+    """(#2023) deploy-test.yml's third step: the release before, with the updater, updated by its own Update now to this
+    release, with the published images."""
+
+    def setUp(self):
+        self.wf = deploy_test_workflow()
+        self.job = self.wf["jobs"]["deploy"]
+        self.steps = self.job["steps"]
+        self.at = next(i for i, st in enumerate(self.steps) if st.get("name", "").startswith("3. "))
+        self.run_ = self.steps[self.at]["run"]
+
+    def test_the_step(self):
+        self.assertTrue(self.steps[self.at - 1]["name"].startswith("2. "))
+        for said in ('releases/download/v$PREVIOUS/compose.release.yaml', "COMPOSE_PROFILES=updater",
+                     '"https://raw.githubusercontent.com/$REPO/v$PREVIOUS/tests/docker_smoke.py"',
+                     'python3 "$GITHUB_WORKSPACE/src/tests/updater_path.py" --to "$VERSION" --check',
+                     'python3 "$GITHUB_WORKSPACE/src/tests/updater_path.py" --signed-in',
+                     'printenv SANGUITY_IMAGE_VERSION', "diff ../before.txt ../after.txt", '[ "$new" -ge "$old" ]',
+                     "h and h['updater']", '"ghcr.io/sanguity/sanguity-updater:$VERSION"', "Traceback"):
+            self.assertIn(said, self.run_)
+        self.assertNotIn("manage create-user", self.run_)
+        self.assertNotIn("meta_set", self.run_, "nothing faked: the app asks GitHub itself")
+        self.assertLess(self.steps[self.at]["timeout-minutes"], self.job["timeout-minutes"], "its own, so the logs still show")
+
+    def test_the_workflow_stays_safe(self):
+        self.assertEqual(self.wf["permissions"], {"contents": "read"})
+        self.assertNotIn("permissions", self.job)
+        self.assertFalse([st for st in self.steps if "${{" in str(st.get("run"))], "outside text reaches a script as a variable only")
+        out = self.steps[0]
+        self.assertEqual(out["uses"], "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1")
+        self.assertEqual(out["with"], {"persist-credentials": False, "path": "src"})
+
+    def test_a_failure_shows_the_containers_logs(self):
+        last = self.steps[-1]
+        self.assertEqual(last.get("if"), "failure()")
+        for said in ("docker ps -a", "docker logs", "updater-before.log"):
+            self.assertIn(said, last["run"])
+
+    def test_when_it_is_skipped(self):
+        """Versions compared as versions; skipped, saying why, only when Update now can't do it."""
+        stubs = 'gh() { echo "$LATEST"; }\ndocker() { echo REACHED >&2; exit 7; }\n'
+        for previous, version, latest, said in (
+                ("0.3.7", "0.4.0", "0.4.0", "0.3.7 is older than 0.4.0"),
+                ("0.3.10", "0.4.0", "0.4.0", "0.3.10 is older than 0.4.0"),
+                ("0.4.0-rc.1", "0.4.0", "0.4.0", "0.4.0-rc.1 is a prerelease"),
+                ("0.4.0", "0.4.1-rc.1", "0.4.0", "0.4.1-rc.1 is a prerelease"),
+                ("0.4.0", "0.4.1", "0.4.2", "the latest release is 0.4.2"),
+                ("0.9.0", "0.9.1", "0.10.0", "the latest release is 0.10.0"),
+                ("0.4.0", "0.4.1", "0.4.1", None),
+                ("0.4.0", "0.4.1", "0.4.0", None),   # GitHub not answering with the new one yet: the step waits, not skips
+                ("0.10.0", "0.10.1", "0.10.1", None),
+                ("1.0.0", "1.1.0", "1.1.0", None)):
+            with self.subTest(previous=previous, version=version, latest=latest), tempfile.TemporaryDirectory() as d:
+                got = subprocess.run(["bash", "-e", "-c", stubs + self.run_], cwd=d, capture_output=True, text=True, timeout=60,
+                                     env={"PATH": os.environ["PATH"], "PREVIOUS": previous, "VERSION": version, "LATEST": latest,
+                                          "REPO": "x/y", "RUNNER_TEMP": d})
+                if said:
+                    self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+                    self.assertIn("Update now isn't tested: " + said, got.stdout)
+                    self.assertNotIn("REACHED", got.stderr)
+                else:
+                    self.assertEqual((got.returncode, "REACHED" in got.stderr), (7, True), got.stdout + got.stderr)
+
+
+class UpdaterPathCheckTests(unittest.TestCase):
+    """(#2023) tests/updater_path.py --check: Check now until the running app has found the release."""
+
+    def check(self, *answers):
+        import updater_path
+        sent = []
+
+        class Site:
+            def req(_, path, body=None, method=None):
+                sent.append((method, path))
+                latest, problem = answers[min(len(sent), len(answers)) - 1]
+                return 200, {"updates": {"latest": latest, "problem": problem}}
+        with mock.patch.object(updater_path.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            ok = updater_path.check_now(Site(), "0.4.1")
+        self.assertEqual(set(sent), {("POST", "/api/settings/install/updates/check")})
+        return ok, len(sent), updater_path.CHECK_TRIES
+
+    def test_found_after_a_wait(self):
+        ok, n, _ = self.check((None, "GitHub answered 403"), ("0.4.0", None), ("0.4.1", None))
+        self.assertEqual((ok, n), (True, 3))
+
+    def test_it_gives_up(self):
+        ok, n, tries = self.check(("0.4.0", None))
+        self.assertEqual((ok, n), (False, tries))
+
+    def test_a_kept_answer_with_a_problem_is_not_a_find(self):
+        ok, n, _ = self.check(("0.4.1", "GitHub answered 403"), ("0.4.1", None))
+        self.assertEqual((ok, n), (True, 2))
+
+    def test_it_signs_in_again_before_update_now(self):
+        """The check may take longer than the few minutes a sign-in counts as recent for Update now."""
+        import updater_path
+        did = []
+
+        class Site:
+            def sign_in(_, again=False):
+                did.append("sign in")
+                return True
+
+            def req(_, path, body=None, method=None):
+                did.append(path.rsplit("/", 1)[1])
+                return {"check": (200, {"updates": {"latest": "0.4.1", "problem": None}}), "oneclick": (200, {"available": True}),
+                        "apply": (202, {"run": "r1"})}.get(did[-1], (200, {}))
+        for check, between in ((True, ["check", "sign in"]), (False, [])):
+            did.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(updater_path.start_update(Site(), "0.4.1", check=check), "r1")
+            self.assertEqual(did, ["updates.check", *between, "oneclick", "apply"])
 
 
 class UnraidTemplatesJob(unittest.TestCase):

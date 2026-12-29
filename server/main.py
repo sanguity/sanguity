@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, errno, functools, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, errno, functools, hashlib, ipaddress, json, logging, math, os, re, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
 from .tracebacks import places, quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, phone_words, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, cycle_tracking, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, phone_words, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -154,6 +154,8 @@ async def lifespan(app):
         try:
             if config.DEMO:
                 demo.check_install(db)   # (#1176) before anything else: demo mode only on an install that holds nothing but the demo
+            from . import ready   # whether this install is ready for 0.5.0: not known while the repairs below run
+            step(ready.begin, db)
             step(prof.check_folders, db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
@@ -167,7 +169,10 @@ async def lifespan(app):
             step(settings_import.take, db)
             if (gone := phone.clean_up(lambda: prof.sweep(db))):   # what a profile's deletion stopped part-way left (#932)
                 print(f"Removed {gone} folder(s) of deleted profiles that a stop part-way left.", flush=True)
-            sealed = step(atrest.seal_everything, db, True) or {"files": 0, "fields": 0}
+            sealed = step(atrest.seal_everything, db, config.PHONE) or {"files": 0, "fields": 0}   # (a phone's passes over activity data)
+            if (left := atrest.repair_state(db)["left"]):
+                print(f"{left} stored value(s) or file(s) can't be opened, damaged or without the key they were written with: "
+                      "left as they are, and tried again at the next start.", flush=True)
             step(records.backfill_key_hashes, db)   # source keys' hashes for rows from before schema version 13
             if (rekeyed := step(records.rekey_stamped, db)):   # keyed by a meta.source stamped per write, before #1022 (version 44)
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "
@@ -208,7 +213,7 @@ async def lifespan(app):
             if (moved := step(doccat.move_keydocs, db)):   # (#1401) once: the Key documents' marks are the catalogue's since DOC-2
                 print(f"Moved the key document marks of the profiles into the documents' catalogue ({moved}).", flush=True)
             pid = step(prof.bootstrap, db)
-            from . import cycle_tracking   # cycle tracking turned off, its deletion done: its setting goes (#935)
+            # cycle tracking turned off, its deletion done: its setting goes (#935)
             phone.clean_up(lambda: cycle_tracking.restored(db), may())   # (#964) cycle records a restore a stop cut short brought
             # back and doesn't keep, and (#1205) a deletion whose rewrite of the uploads a stop cut short or that failed
             phone.clean_up(lambda: cycle_tracking.forget_done(db), may())
@@ -265,6 +270,7 @@ async def lifespan(app):
                     from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
                     updates.seen(db)
             step(restart_settings.log_start, db)   # (#1121) a start that fell back to the settings before, in the install log
+            ready.note(db)   # last, once every repair above has run
         finally:
             db.close()
         workers = background_workers()
@@ -411,6 +417,12 @@ def _still_signed_in(e):
 async def busy(request: Request, exc: sec.Busy):
     return JSONResponse({"detail": "The server is busy checking other sign-ins. Try again in a moment."},
                         status_code=503, headers={"Retry-After": "2"})
+
+
+@app.exception_handler(cycle_tracking.Unreadable)
+async def cycle_unreadable(request: Request, exc: cycle_tracking.Unreadable):
+    """A profile's cycle tracking setting that can't be read: not said to be off, nor turned on or off over it."""
+    return JSONResponse({"detail": cycle_tracking.NOT_HERE}, status_code=409)
 
 
 @app.exception_handler(OverflowError)
@@ -2954,21 +2966,24 @@ if config.PHONE:   # the phone app's own: a server has none of them
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy": PAGE_CSP, "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex, nofollow"}
 FONT_CACHE = "public, max-age=31536000, immutable"   # nginx.conf's for /fonts/: a font's version is in its name
+JOINED = re.compile(r"/js/joined-[a-z-]+-\d\.[0-9a-f]{12}\.js")   # (#1321) and for a page's joined scripts (tools/join.py): each named by its contents
 STATIC_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
                 ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain",
                 ".webmanifest": "application/manifest+json"}   # every kind of file in www/ (tests/test_pwa.py)
 
 
 class Headed:
-    """(#1159's review) A static folder served with PAGE_HEADERS, as nginx.conf sends every file (fonts kept a year)."""
+    """(#1159's review) A static folder served with PAGE_HEADERS, as nginx.conf sends every file (fonts and a page's joined scripts
+    kept a year)."""
     def __init__(self, inner, cache=None):
         self.inner, self.headers = inner, {**PAGE_HEADERS, **({"Cache-Control": cache} if cache else {})}
 
     async def __call__(self, scope, receive, send):
         async def headed(msg):
             if msg["type"] == "http.response.start":
-                keep = [(k, v) for k, v in msg.get("headers", []) if k.decode().lower() not in {h.lower() for h in self.headers}]
-                msg = {**msg, "headers": keep + [(k.lower().encode(), v.encode()) for k, v in self.headers.items()]}
+                mine = {**self.headers, "Cache-Control": FONT_CACHE} if msg["status"] in (200, 304) and JOINED.fullmatch(scope["path"]) else self.headers
+                keep = [(k, v) for k, v in msg.get("headers", []) if k.decode().lower() not in {h.lower() for h in mine}]
+                msg = {**msg, "headers": keep + [(k.lower().encode(), v.encode()) for k, v in mine.items()]}
             await send(msg)
         await self.inner(scope, receive, headed)
 

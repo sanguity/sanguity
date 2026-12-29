@@ -9,7 +9,59 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-23
+## [0.4.1] - 2026-12-28
+
+### Added
+- Sources → an import's review: where nothing in a lab, claims or payments spreadsheet settles whether dates such as
+  3/11/2026 are month first or day first, it asks, with the way they were read ticked (#2032).
+- README: a link to Sanguity's Instagram, [@sanguityapp](https://www.instagram.com/sanguityapp/) (#2136).
+
+### Changed
+- GitHub's social preview picture (`docs/logo/sanguity-banner.png`): drawn again with 0.4.0's interface, and it names
+  Documents among the features (#2135).
+
+### Fixed
+- Lab results dated after today (a year typed wrong) no longer stand as a test's latest in Labs' headline, Latest list,
+  charts, Compare and a lab's panel, in the visit summary's order, or in the blood type under About this person. They
+  stay in their lists and charts, marked as dated ahead of today, as they now are in a visit's prep too (#2033).
+- Medications and Household: a dose logged from a page that doesn't show one given across midnight for the same
+  scheduled time (the 12:00 AM dose given at 11:55 PM the evening before), typed or sent by the phone, is no longer
+  saved a second time. The page says which dose is logged already, as it does for one logged the same day. (#2060)
+- Medications: a schedule changed more than once in a day, with From set back to today or earlier, no longer asks again
+  for a dose already logged, and the days before the change keep the one schedule they had. Days an earlier version
+  already counted twice stay so until one of the two lines is removed. (#2137)
+- A medication whose end date a portal wrote as 0001-01-01, its way of writing "none", is read as one with no end: it
+  stands under Current with its schedule, unless its status says it ended. A schedule it still has gives doses and
+  reminders again, so look over the medications under Current after updating. (#2138)
+- Import: when loading a Sanguity export would stop the reminders or the schedule of a medication that's here already
+  (it renames, merges, hides or stops it, or changes its dates), the review before saving now names each one, and says
+  after or until which day where one day is right for the whole schedule (#2139).
+- A record that states no allergies are known in other words, such as "NKFA (no known food allergies)", "N.K.D.A.", "No
+  drug allergies" or "Allergies: none known", is read as that and no longer counted among the Overview's allergies.
+  "None recorded" and "Denies allergies", which don't state it, are still listed and counted, and so is one that says
+  anything more: "No known drug allergies except penicillin" was listed on the Overview but left out of its count. A
+  note, comment, reaction or second code beside "No known allergies" in a FHIR, C-CDA or Epic file now keeps it listed
+  and is shown after its name; adding the same file again corrects a record already here, where the file names its
+  source. (#2140)
+- Opening the records on a device for the first time: on a slow connection the records show sooner (6.6 s instead of 7.8
+  s on a large made-up profile), as the browser now waits until they're there before it fetches the app's files for
+  offline use (#2141).
+- Export as FHIR: a pharmacy fill with no line of its own in the records no longer leaves the file empty, and very large
+  records are exported faster (#2150).
+- Import: a Sanguity export with thousands of corrections loads faster, and a value of the wrong kind in one is refused
+  with the words that say which (#2150).
+- Calendar feed: a medication's schedule that ends on a day the calendar doesn't have, such as 2031-02-30, runs to that
+  month's last day, as Today shows it (#2152).
+- Import: one that fails while it's saved leaves nothing half saved, and one that was saved keeps its file and photos
+  when tidying up after it fails (#2152).
+- Undo: an import's corrections are taken back even where their counts can't be read (#2152).
+- Off-site copies: a backup dated ahead of the server's clock is sent once, not at every run (#2152).
+
+### Upgrade notes
+Nothing to do to update. Afterwards, look over the medications under Current: one whose end date a portal wrote as
+0001-01-01 is no longer taken as ended, so a schedule it still has gives doses and reminders again (#2138).
+
+## [0.4.0] - 2026-12-28
 
 ### Added
 - Off-site copies (Settings → Install → Backups → Off-site copies): each backup encrypted again and sent to S3-compatible
@@ -123,6 +175,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - A document's Details say what a rule set on it, and which rule (#1402)
 - A document you added waits in the Inbox with a suggested date, From and title from its text; **Use these** files it with them, **Not these** puts them away (#1402)
 - Documents: **Save this view…** keeps the filters, search and sort shown under a name of your own, on that profile: no one else on it sees your views, and neither a share link nor an export carries them; pin up to three to the Overview, each a card of its five newest documents (#1402)
+- Documents lists 25 at a time, with Show more. The filters that are on are said over the list, each with a button that
+  takes it off, and Clear filters; the number beside each choice counts only what the search and the other filters
+  leave; a filter with many choices shows the most used (years: the newest), then Show all
 - Explanations: `explanations.json` holds plain-language text on what a lab measures and why it is commonly done, five
   labs to start, each run through a wording lint that checks for words about a person's own result, and anyone
   signed in can read it from `GET /api/explanations`. A "?" beside such a lab on Labs, the heatmap, the Overview's key
@@ -333,6 +388,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   is ready in 4,204 ms instead of 4,848 ms (#1321).
 - Pages open sooner on a slow connection: stylesheets and scripts are compressed harder, and the Overview no longer waits
   for what's new and your workout visits after its scripts. At 1.6 Mbps it is ready in 3.8 s instead of 4.2 s (#1321).
+- Pages open sooner on a slow connection from the published image: each page's scripts come as four or five files
+  instead of up to 53, and the browser keeps them until an update changes them. At 1.6 Mbps the Overview is ready in
+  3.3 s instead of 4.0 s, and Settings, Sources and Sharing load 8 to 16% sooner (#1321).
 - Emergency card: the conditions it suggests now include those any record calls current: active, a recurrence or relapse, or
   given no status by any (#1373).
 - Share links: a link's page now opens each section with one short line, such as "Each test's latest result. A test's
@@ -1153,6 +1211,13 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Import history: Undo of an import works in more cases, and says when it can't help (#2105).
 - A medication started again after a stop: a share link says when it was stopped and started again, not its first day alone,
   and its page here no longer lists its status as Stopped.
+- Medications: one stopped, started again and stopped once more is no longer listed as taken when the records list it
+  from a day between the two. One wrongly still listed shows as stopped after the update; its reminders had ended already.
+- Medications: stopping one that the records listed again the day after a stop no longer saves overlapping times, which
+  kept the profile's export from being imported. Times saved that way before are put right, and an export already made
+  with them can now be imported.
+- Medications: Started again now works on the same day the records say it was stopped. If you pressed it before the
+  update and nothing happened, press it again.
 - Medications → Today and the Overview: a medication whose schedule gives no dose today (one taken only on Mondays, on
   the other days; one that starts later) says "Not today", and one whose schedule is paused "Paused". Both used to say
   "Any time" with Mark taken, as one with no schedule does.
@@ -6617,7 +6682,8 @@ From an install whose `.env` sets the server's settings (copied from `.env.examp
 
 Moving an install from a git checkout to the published image: see [Upgrading to a release](README.md#upgrading-to-a-release).
 
-[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.4.0...dev
+[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.4.1...dev
+[0.4.1]: https://github.com/sanguity/sanguity/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/sanguity/sanguity/compare/v0.3.7...v0.4.0
 [0.3.7]: https://github.com/sanguity/sanguity/compare/v0.3.0...v0.3.7
 [0.3.0]: https://github.com/sanguity/sanguity/compare/v0.2.1...v0.3.0

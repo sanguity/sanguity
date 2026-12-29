@@ -81,9 +81,8 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
 
 def anything_encrypted(db):
     """Whether this install already holds encrypted data (so a missing key must not be replaced by a new one)."""
-    for table, _, col in FIELDS:
-        if db.execute(f"SELECT 1 FROM {table} WHERE {col} LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone():
-            return True
+    if _first_sealed(db, FIELDS):
+        return True
     if (dbm.meta_get(db, "pepper") or "").startswith(crypto.FIELD):
         return True
     return any(crypto.file_is_encrypted(p) for p in glob.glob(os.path.join(config.DATA_DIR, "profiles", "*", "data.json")))
@@ -140,13 +139,27 @@ def check_key(db):
         if key_opens(db) is False:
             raise NoKey("The key isn't the one these records were encrypted with.")
         return
-    sample = db.execute("SELECT path FROM documents WHERE path LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone()
-    sample = sample["path"] if sample else dbm.meta_get(db, "pepper")
+    # a document's path that doesn't open is a damaged one (seal_everything's to leave) only where the key opens the
+    # pepper; before there was a pepper, the first value there is says whether the key is this install's
+    pepper = dbm.meta_get(db, "pepper")
     try:
-        if sample:
-            crypto.dec(sample)
-    except crypto.KeyError_ as e:
-        raise NoKey(f"{e} The key file at {config.KEY_FILE} isn't the one this install's records were encrypted with.")
+        crypto.dec(_first_sealed(db, FIELDS[:1]) or pepper or _first_sealed(db, FIELDS))
+    except (crypto.KeyError_, ValueError) as e:
+        try:
+            if pepper is None:
+                raise e
+            crypto.dec(pepper)
+        except (crypto.KeyError_, ValueError) as e:
+            raise NoKey(f"{e} The key file at {config.KEY_FILE} isn't the one this install's records were encrypted "
+                        "with.") from None
+
+
+def _first_sealed(db, fields):
+    for table, _, col in fields:
+        r = db.execute(f"SELECT {col} FROM {table} WHERE {col} LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone()
+        if r:
+            return r[0]
+    return None
 
 
 def read_pepper(stored):
@@ -186,14 +199,41 @@ SEALED_META = "phone.sealed"   # meta, plain: the schema version whose steps' pl
 
 def seal_everything(db, starting=False):
     """Encrypt whatever is still plaintext, or encrypted with an older key, with the current key. Safe to repeat.
-    Returns {"files": n, "fields": n} changed. A phone's records were never in plain, so there a file or a field that isn't
-    sealed is damaged, and stays as it is: sealed, it would open, and nothing could say again that it's no record. So does one
-    that doesn't open, which would stop every start and close the way to all the others. But a schema step may leave a new
-    column in plain: until the first time this has gone through after one (SEALED_META), plain fields are sealed there too.
-    starting: as the app starts, a file of a profile's activity data that can't be read or written stays as it is, for the next start, and stops nothing;
-    server.manage reencrypt, after which an older key may go, stops there."""
+    Returns {"files": n, "fields": n} changed.
+
+    One that can't be opened (damaged, or its key gone) is left as it is and counted (repair_state), and every start
+    tries it again. But where one key the key file lacks sealed more than one of them, it's the key file that isn't
+    whole, not a value that is damaged: SystemExit, as check_key's.
+
+    A phone's records were never in plain, so there a file or a field that isn't sealed is damaged, and stays as it is:
+    sealed, it would open, and nothing could say again that it's no record. So does one that doesn't open, which would
+    stop every start and close the way to all the others; none of a phone's files or records is counted. But a schema step
+    may leave a new column in plain: until the first time this has gone through after one (SEALED_META), plain fields are
+    sealed there too.
+    starting: (phone mode) as the app starts, a file of a profile's activity data that can't be read or written stays as it
+    is, for the next start, and stops nothing; server.manage reencrypt, after which an older key may go, stops there."""
+    from . import cycle_tracking, records, repairs
     stepped = config.PHONE and dbm.meta_get(db, SEALED_META) != str(len(dbm.SCHEMA))
-    damaged = contextlib.suppress(crypto.KeyError_, ValueError) if config.PHONE else contextlib.nullcontext()
+    left, lacking = set(), {}
+
+    def lacks(name, kid):
+        if len(kid) == 4 and not crypto.has_key(kid) and lacking.setdefault(kid, name) != name:
+            raise SystemExit("Some of this install's records were encrypted with a key that isn't in the key file at "
+                             f"{config.KEY_FILE}. Put that key's line back in it, after the first, and start again.")
+
+    def leave(name, kid):
+        """name: the row, file or secret a value that can't be opened is in; kid: the id it says its key has."""
+        lacks(name, kid)
+        left.add(name)
+
+    def resealed(v, name):
+        """A field sealed with the current key, or None: it is already, or it's left."""
+        try:
+            return crypto.enc(crypto.dec(v)) if crypto.field_needs_resealing(v) else None
+        except (crypto.KeyError_, ValueError):
+            leave(name, crypto.field_key_id(v))
+            return None
+    cycle_tracking.reread_notes(db)
     files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
         optional = starting and _WATCH.search(path) is not None
@@ -208,16 +248,21 @@ def seal_everything(db, starting=False):
             continue
         if crypto.file_is_current(head) or config.PHONE and head[:4] not in (crypto.MAGIC, crypto.STREAM):
             continue
-        changed = False
-        with contextlib.suppress(crypto.KeyError_, ValueError, OSError) if optional else damaged:
+        try:
             if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
                 crypto.reseal_stream(path)
             else:
                 crypto.write_file(path, crypto.read_file(path))
-            changed = True
-        if not changed:
-            if optional and not config.PHONE:
-                log.error("a file of watch data couldn't be encrypted with the current key, as it's damaged or there's no room: an older key can't go yet")
+        except (crypto.KeyError_, ValueError, OSError) as e:
+            if optional:
+                if not config.PHONE:
+                    log.error("a file of watch data couldn't be encrypted with the current key, as it's damaged or there's no room: an older key can't go yet")
+            elif not config.PHONE:
+                if not isinstance(e, crypto.KeyError_):
+                    raise
+                leave(f"file {path}", head[4:8])
+            elif isinstance(e, OSError):
+                raise
             continue
         if path.startswith(build):
             # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's
@@ -228,12 +273,16 @@ def seal_everything(db, starting=False):
     fields = 0
     for table, key, col in FIELDS:
         for r in db.execute(f"SELECT {key}, {col} FROM {table} WHERE {col} IS NOT NULL").fetchall():
-            if config.PHONE and not stepped and not str(r[col]).startswith(crypto.FIELD):
-                continue
-            with damaged:
-                if crypto.field_needs_resealing(r[col]):
-                    db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (crypto.enc(crypto.dec(r[col])), r[key]))
-                    fields += 1
+            if config.PHONE:
+                if not stepped and not str(r[col]).startswith(crypto.FIELD):
+                    continue
+                with contextlib.suppress(crypto.KeyError_, ValueError):   # (damaged: it stays as it is)
+                    if crypto.field_needs_resealing(r[col]):
+                        db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (crypto.enc(crypto.dec(r[col])), r[key]))
+                        fields += 1
+            elif (v := resealed(r[col], f"{table} {r[key]}")) is not None:
+                db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (v, r[key]))
+                fields += 1
     if stepped:
         dbm.meta_set(db, SEALED_META, str(len(dbm.SCHEMA)))
     pepper = dbm.meta_get(db, "pepper")
@@ -247,9 +296,8 @@ def seal_everything(db, starting=False):
     # (#156, offsite.SEALED_META, read here at each call)
     for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
               "outside.proxy_password_env") + offsite.SEALED_META:
-        v = dbm.meta_get(db, k)
-        if v is not None and crypto.field_needs_resealing(v):
-            dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))
+        if (v := resealed(dbm.meta_get(db, k), f"meta {k}")) is not None:
+            dbm.meta_set(db, k, v)
             fields += 1
     # the phone app's backup password (phone_backup.PASSWORD_META). One that can't be read stays as it is, also one that
     # was never sealed: a backup says so, and the person can turn it off, which a stopped start would keep them from
@@ -258,7 +306,28 @@ def seal_everything(db, starting=False):
         if isinstance(v, str) and v.startswith(crypto.FIELD) and crypto.field_needs_resealing(v):
             dbm.meta_set(db, "phone.password", crypto.enc(crypto.dec(v)))
             fields += 1
+    # the start-up repairs' own notes: records.rekey_stamped's old keys and new while a row is still to move; what
+    # cycle_tracking was refused or couldn't read, what a deletion still owes and what a restore brought back. One that
+    # can't be opened (its key gone) stays as it is, for its repair to leave, and stops no start
+    for k in (records.MOVES, cycle_tracking.REFUSALS, cycle_tracking.OWED, cycle_tracking.RESTORED):
+        v = dbm.meta_get(db, k)
+        try:
+            if v is None or not crypto.field_needs_resealing(v):
+                continue
+            v = crypto.enc(crypto.dec(v))
+        except (crypto.KeyError_, ValueError):
+            lacks("the repairs' notes", crypto.field_key_id(v))   # (counted by their own repairs, and together one thing here)
+            continue
+        dbm.meta_set(db, k, v)
+        fields += 1
+    repairs.tried(db, "atrest.seal", left)
     return {"files": files, "fields": fields}
+
+
+def repair_state(db):
+    """seal_everything's (repairs.py): it has no mark, every start does it."""
+    from . import repairs
+    return repairs.state(db, {"atrest.seal": lambda: True})
 
 
 def receiver_on_older_keys():

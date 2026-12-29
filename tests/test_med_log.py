@@ -7,7 +7,7 @@ phone's (Apple Health's Medications, through the watch receiver) beside the type
 
   python3 tests/test_med_log.py
 """
-import io, json, os, re, shutil, sys, tempfile, unittest, zipfile
+import io, json, os, re, shutil, sys, tempfile, time, unittest, zipfile
 from datetime import date, datetime, timedelta
 from unittest import mock
 
@@ -25,7 +25,7 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
-from server import accounts, db as dbm, main, measures, med_log, medications, profiles as prof, records, share_links, watch_store   # noqa: E402
+from server import accounts, activity, db as dbm, main, measures, med_log, medications, profiles as prof, records, share_links, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -315,7 +315,8 @@ class Log(unittest.TestCase):
         the next press may say it knows of), and nothing is logged"""
         ids = lambda: [d["id"] for d in self.c["kim"].get(self.path()).json()["doses"]]
         at = {"t": D(-1) + "T08:00", "slot": "08:00", "day": D(-1)}
-        day = lambda n: (lambda x: f"{x:%b} {x.day}")(TODAY + timedelta(days=n))
+        # (with its year when that's another one, as the message gives it; owner OK 2026-12-28)
+        day = lambda n: (lambda x: f"{x:%b} {x.day}" + (f" {x.year}" if x.year != TODAY.year else ""))(TODAY + timedelta(days=n))
         a = self.log("robin", seen=[], **at)["id"]
         no = self.log(code=409, seen=[], **at)
         said = f"Not logged. robin logged a dose of this ({day(-1)}, 8:00 AM, taken), which this page didn't show."
@@ -348,6 +349,134 @@ class Log(unittest.TestCase):
         self.assertEqual(self.log(who="kim", code=403, seen=[]).get("unseen"), None)
         r = self.c["lee"].put(self.path(f"/{c}"), json={"med": "fictionamide", "t": D(-1) + "T08:15", "status": "late"}, headers=H)
         self.assertEqual(r.status_code, 200, "a correction asks nothing")
+
+    def scheduled_at(self, *lines):
+        """The medication's schedule for these tests: lines of times, or {a line's fields}"""
+        left = dbm.connect()
+        self.addCleanup(left.close)
+        self.addCleanup(left.execute, "DELETE FROM med_reminders")
+        left.execute("DELETE FROM med_reminders")
+        for x in lines:
+            x = x if isinstance(x, dict) else {"times": x}
+            r = self.c["lee"].post(f"/api/profiles/{self.pid}/medications/reminders", headers=H, json={
+                "med": "fictionamide", "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": D(-30), "tz": "UTC", "on": False, **x})
+            self.assertEqual(r.status_code, 201, r.text)
+
+    def emptied(self):
+        db = dbm.connect()
+        db.execute("DELETE FROM med_doses")
+        db.close()
+
+    def test_a_dose_given_across_midnight_is_said_too(self):   # #2060
+        """One logged on the day before or after, given for the same scheduled time as Today counts it: refused, saying which"""
+        day = lambda n: (lambda x: f"{x:%b} {x.day}" + (f" {x.year}" if x.year != TODAY.year else ""))(TODAY + timedelta(days=n))   # (its year on 1 and 2 January)
+        midnight = {"t": D(-1) + "T00:00", "slot": "00:00", "day": D(-1)}
+        for zone in ("UTC", "Pacific/Auckland"):
+            self.scheduled_at({"times": ["00:00"], "tz": zone})
+            self.emptied()
+            a = self.log("robin", t=D(-2) + "T23:55")["id"]
+            no = self.log(code=409, seen=[], **midnight)
+            self.assertEqual(no["said"], f"Not logged. robin logged a dose of this ({day(-2)}, 11:55 PM, taken), which this page didn't show.")
+            self.assertEqual(no["unseen"], [a])
+            self.assertEqual(self.log(code=409, seen=[], t=D(-1) + "T00:10")["unseen"], [a], "typed in the form, at no time of the schedule's")
+            self.log(seen=[a], **midnight)                                      # another, having read that
+        self.emptied()
+        b = self.log("robin", **midnight)["id"]
+        self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:55")["unseen"], [b], "the other way round")
+        self.scheduled_at(["23:30"])
+        self.emptied()
+        c = self.log("robin", t=D(-1) + "T00:10", status="skipped")["id"]       # just after midnight, for 11:30 PM
+        self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:30", slot="23:30")["unseen"], [c])
+        e = self.log("robin", t=D(-2) + "T09:00")["id"]
+        self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:30", slot="23:30")["unseen"], [e, c], "with that day's own, in order")
+
+    def test_a_second_dose_near_midnight_isnt_refused_for_another_times(self):   # #2060
+        midnight = {"t": D(-1) + "T00:00", "slot": "00:00"}
+        self.scheduled_at(["00:00"])
+        for kw in ({"t": D(-2) + "T20:00"}, {"t": D(-2) + "T23:55", "asneeded": True}, {"t": D(-2) + "T23:55", "slot": "00:00", "status": "late"}):
+            self.emptied()
+            self.log("robin", **kw)                                             # not near, As needed, or the evening's before's own 12:00 AM
+            self.log(seen=[], **midnight)
+        self.emptied()
+        self.log("robin", t=D(-2) + "T23:55")
+        self.log(seen=[], t=D(-1) + "T00:05", asneeded=True)
+        self.log(seen=[], t=D(-2) + "T12:00", code=409)                         # (the day's own, as before)
+        self.scheduled_at(["23:30"], ["00:00", "01:00"])                        # due close together
+        for slot, t in (("23:30", D(-2) + "T23:30"), (None, D(-2) + "T23:35")):
+            self.emptied()
+            self.log("robin", t=t, slot=slot)
+            m = self.log(seen=[], **midnight)["id"]
+            self.log(seen=[m], t=D(-1) + "T01:00", slot="01:00")
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:50")["id"]                         # the 12:00 AM's, nearer
+        self.log(seen=[], t=D(-1) + "T01:00", slot="01:00")
+        self.assertIn(a, self.log(code=409, seen=[], **midnight)["unseen"])
+        self.scheduled_at()                                                     # none: any two doses are two
+        self.emptied()
+        self.log("robin", t=D(-2) + "T23:55")
+        self.log(seen=[], t=D(-1) + "T00:00")
+        self.log("robin", t="0001-01-02T00:00")
+        self.log(seen=[], t="0001-01-01T23:55")
+
+    def phoned(self, *times):
+        """The phone's file, holding a dose of the medication at each of times ("YYYY-MM-DDTHH:MM", UTC), and the person's zone set"""
+        zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)
+        self.addCleanup(zone, "")
+        self.assertEqual(zone("UTC").status_code, 200)
+        return mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": [[t + ":00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"] for t in times]})   # weakened: stands in for the phone's file; what's tested is which dose is said
+
+    def test_a_phones_dose_across_midnight_is_said_too(self):   # #2060
+        minute = lambda t: int(datetime.fromisoformat(t + "+00:00").timestamp() // 60)
+        midnight = {"t": D(-1) + "T00:00", "slot": "00:00"}
+        self.scheduled_at(["00:00"])
+        with self.phoned(D(-2) + "T23:55"):
+            no = self.log(code=409, seen=[], **midnight)
+            self.assertIn("A dose of this came from Apple Health (", no["said"])
+            self.assertIn("11:55 PM, taken)", no["said"])
+            self.assertEqual(no["unseen"], [-minute(D(-2) + "T23:55")])
+            self.log(seen=no["unseen"], **midnight)                             # pressed again
+            self.emptied()
+            self.log(seen=[], seen_phone=[minute(D(-2) + "T23:55")], **midnight)   # one the page showed
+        self.emptied()
+        with self.phoned(D(-1) + "T00:04"):
+            self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:55")["unseen"], [-minute(D(-1) + "T00:04")], "the other way round")
+        with self.phoned(D(-2) + "T20:00"):
+            self.log(seen=[], **midnight)                                       # not near
+        # beside a typed one: the phone's 10:30 PM leaves 12:00 AM to it, or the phone's is 12:00 AM's own and the typed one another
+        self.scheduled_at(["22:30", "00:00"])
+        for phone, t in ((D(-2) + "T22:30", "T23:20"), (D(-2) + "T23:50", "T23:58")):
+            self.emptied()
+            a = self.log("robin", t=D(-2) + t)["id"]
+            with self.phoned(phone):
+                self.assertEqual(self.log(code=409, seen=[], **midnight)["unseen"], [a] if t == "T23:20" else [-minute(phone)], phone)
+
+    def test_the_time_a_dose_is_for_is_the_one_open_beside_those_shown(self):   # #2060
+        """A form's dose with no time of the schedule's, the page showing the evening's: it's for the next one, given since"""
+        for early, late, t in (("22:30", "00:30", "T23:55"), ("22:00", "00:00", "T23:25"), ("21:00", "00:00", "T22:50")):
+            self.scheduled_at([early, late])
+            self.emptied()
+            a = self.log("robin", t=D(-2) + "T" + early, slot=early)["id"]
+            b = self.log("robin", t=D(-1) + "T" + late, slot=late)["id"]
+            no = self.log(code=409, seen=[a], t=D(-2) + t)
+            self.assertEqual(no["unseen"], [b], (early, late))
+            self.log(seen=[a, b], t=D(-2) + t)
+        self.scheduled_at(["00:00", "02:00"])
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:55")["id"]
+        self.log(seen=[a], t=D(-1) + "T00:50")                                  # 12:00 AM shown as given: for 2:00 AM
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:55")["id"]
+        self.assertEqual(self.log(code=409, seen=[], t=D(-1) + "T00:50")["unseen"], [a], "not shown: for all the page says, 12:00 AM's")
+
+    def test_a_second_press_logs_whatever_its_next_time_holds(self):   # #2060
+        """With the time it was for known as given, a dose moves to the next, given since too: both are said at once"""
+        self.scheduled_at(["23:30", "00:00"])
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:30", slot="23:30")["id"]
+        b = self.log("robin", t=D(-1) + "T00:00", slot="00:00")["id"]
+        no = self.log(code=409, seen=[], t=D(-1) + "T00:05")
+        self.assertEqual(no["unseen"], [a, b])
+        self.log(seen=no["unseen"], t=D(-1) + "T00:05")
 
     def test_two_at_once_that_know_the_same_log_one(self):   # #1669
         import threading, time, unittest.mock
@@ -857,6 +986,138 @@ class Log(unittest.TestCase):
         change(until=D(-10))
         self.assertEqual([x[2:4] for x in change(times=["07:00"], until=None)], [(D(0), None), (D(-30), D(-10))], "taken up again: from today")
 
+    def no_lines(self):
+        db = dbm.connect()
+        db.execute("DELETE FROM med_reminders")
+        db.close()
+
+    def gives(self, *days):
+        """{day n: [the times the schedule gives that day]}, by every line of it"""
+        lines = self.c["kim"].get(f"/api/profiles/{self.pid}/medications/reminders").json()["reminders"]
+        return {n: [t for t, _ in med_log.scheduled(lines, TODAY + timedelta(days=n))] for n in days}
+
+    def changed_again(self, steps):
+        """What each of steps leaves [the times yesterday, today and tomorrow], and at the end those of -30 to -6: "log", "unlog"
+        or a change's {fields}, from one line at 08:00 since 30 days ago"""
+        self.addCleanup(self.no_lines)
+        db = dbm.connect()
+        db.execute("DELETE FROM med_doses")
+        db.close()
+        change, out, ids = self.lines(), [], []
+        for x in steps:
+            if x == "unlog":
+                self.assertEqual(self.c["lee"].delete(self.path(f"/{ids.pop()}"), headers=H).status_code, 200)
+            elif isinstance(x, tuple):
+                ids.append(self.log(t=D(0) + "T00:00", slot=x[1])["id"])
+            else:
+                change(**x)
+            out.append(list(self.gives(-1, 0, 1).values()))
+        self.assertEqual(set(map(tuple, self.gives(*range(-30, -1)).values())), {("08:00",)}, (steps, "the days before keep what they gave"))
+        return out
+
+    def test_a_time_changed_again_the_same_day_never_asks_twice(self):   # #2137
+        """Changed two and three times in a day, From put to today, earlier or tomorrow: each day has one dose, today's once
+        logged stays as it was, and the days before keep what was scheduled then"""
+        log, at, was = ("log", "08:00"), lambda t, **kw: {"times": [t], **kw}, ["08:00"]
+        for n in (0, -5, -40):
+            back = {"start": D(n)}
+            with self.subTest(start=n):
+                self.assertEqual(self.changed_again([log, at("09:00"), at("10:00", **back), at("11:00", **back), at("11:00", **back)]),
+                                 [[was, was, was], [was, was, ["09:00"]], [was, was, ["10:00"]], [was, was, ["11:00"]], [was, was, ["11:00"]]], "logged first")
+                self.assertEqual(self.changed_again([at("09:00"), at("10:00", **back), at("11:00", **back)]),
+                                 [[was, ["09:00"], ["09:00"]], [was, ["10:00"], ["10:00"]], [was, ["11:00"], ["11:00"]]], "none logged")
+                self.assertEqual(self.changed_again([at("09:00"), ("log", "09:00"), at("10:00", **back), at("11:00", **back), at("08:30")]),
+                                 [[was, ["09:00"], ["09:00"]]] * 2 + [[was, ["09:00"], [t]] for t in ("10:00", "11:00", "08:30")], "logged between")
+                self.assertEqual(self.changed_again([log, at("09:00"), "unlog", at("10:00", **back)])[-1], [was, ["10:00"], ["10:00"]], "taken out of the log: today is the change's")
+                self.assertEqual(self.changed_again([at("09:00"), ("log", "09:00"), at("10:00"), "unlog", at("11:00", **back)])[-1], [was, ["11:00"], ["11:00"]])
+        self.assertEqual(self.changed_again([log, at("09:00", start=D(1)), at("10:00", start=D(1))])[-1], [was, was, ["10:00"]], "From tomorrow")
+        self.assertEqual(self.changed_again([at("09:00", start=D(1)), log, at("10:00", start=D(0))])[-1], [was, was, ["10:00"]])
+        self.assertEqual(self.changed_again([at("09:00", start=D(4)), at("09:00", start=D(0))])[-1], [was, ["09:00"], ["09:00"]], "put off, then brought forward: today and on are its")
+        needed = {"times": [], "amounts": None, "asneeded": True}
+        self.assertEqual(self.changed_again([log, needed, at("10:00", start=D(0))]), [[was, was, was], [was, was, []], [was, was, ["10:00"]]], "As needed between")
+
+    def test_a_change_the_same_day_says_from_when_and_what_it_leaves(self):   # #2137
+        self.addCleanup(self.no_lines)
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        def put(code=200, **kw):
+            line = self.c["lee"].get(base).json()["reminders"][0]
+            r = self.c["lee"].put(f"{base}/{line['id']}", headers=H, json={"med": "fictionamide", "times": ["10:00"], "days": line["days"], "start": D(0), "tz": "UTC", "was": line["rev"], **kw})
+            self.assertEqual(r.status_code, code, r.text)
+            return r.json()
+        self.lines()
+        did = self.log(t=D(0) + "T00:00", slot="08:00")["id"]
+        self.assertTrue(put(times=["09:00"]).get("tomorrow"))
+        self.assertTrue(put().get("tomorrow"), "said again")
+        self.assertNotIn("tomorrow", put(start=D(1), times=["10:30"]), "asked for from tomorrow")
+        self.assertEqual(put(400, until=D(0))["detail"], "The days before this one starts keep the schedule they had, so its until date can't be before it starts. To end it sooner, remove it.")
+        self.assertEqual(self.gives(-1, 0, 1), {-1: ["08:00"], 0: ["08:00"], 1: ["10:30"]}, "refused: as it was")
+        self.assertEqual(self.c["lee"].delete(self.path(f"/{did}"), headers=H).status_code, 200)
+        j = put()
+        self.assertNotIn("tomorrow", j)
+        self.assertEqual([(x["times"], x["from"], x["until"]) for x in j["reminders"]], [(["10:00"], D(0), None), (["08:00"], D(-30), D(-1))], "the days before's line, ended sooner, in the reply")
+        did = self.log(t=D(0) + "T00:00", slot="10:00")["id"]
+        gone = next(x["id"] for x in put(times=["11:00"])["reminders"] if x["until"] == D(0))
+        self.assertEqual(self.c["lee"].delete(self.path(f"/{did}"), headers=H).status_code, 200)
+        self.assertEqual(put(times=["12:00"])["removed"], [gone], "the line of today alone, with nothing left to give")
+        self.assertEqual(self.gives(-1, 0, 1), {-1: ["08:00"], 0: ["12:00"], 1: ["12:00"]})
+
+    def test_a_change_leaves_the_medications_other_lines_as_they_were(self):   # #2137
+        """Another line of the medication, set by the person: neither ended sooner nor in the way of a From put earlier"""
+        self.addCleanup(self.no_lines)
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        change = self.lines()
+        db = dbm.connect()
+        db.execute("UPDATE med_reminders SET created=created-60")
+        db.close()
+        r = self.c["lee"].post(base, headers=H, json={"med": "fictionamide", "times": ["20:00"], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": D(-60), "until": D(-20), "tz": "UTC", "on": False})
+        self.assertEqual(r.status_code, 201, r.text)
+        change(start=D(-15))
+        self.assertEqual([x[2:4] for x in change(start=D(-50))], [(D(-50), None)])
+        self.assertEqual(self.gives(-50, -20, -19), {-50: ["08:00", "20:00"], -20: ["08:00", "20:00"], -19: ["08:00"]})
+
+    def test_a_line_the_person_set_is_never_taken_for_the_days_before_anothers(self):   # #2137
+        """Two lines of their own, made in the same second, one after the other: the second's From put to today leaves the first"""
+        self.addCleanup(self.no_lines)
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        self.no_lines()
+        line = {"med": "fictionamide", "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "tz": "UTC", "on": False}
+        first, second = {**line, "times": ["08:00"], "start": D(0), "until": D(10)}, {**line, "times": ["20:00"], "start": D(11)}
+        for x in (first, second):
+            self.assertEqual(self.c["lee"].post(base, headers=H, json=x).status_code, 201)
+        db = dbm.connect()
+        db.execute("UPDATE med_reminders SET created=1")
+        db.close()
+        a, b = self.c["lee"].get(base).json()["reminders"]
+        r = self.c["lee"].put(f"{base}/{b['id']}", headers=H, json={**second, "start": D(0), "was": b["rev"]})
+        self.assertEqual((r.status_code, r.json().get("removed")), (200, None), r.text)
+        self.assertEqual(self.c["lee"].get(base).json()["reminders"][0], a, "as it was")
+        self.assertEqual(self.gives(0, 10, 11), {0: ["08:00", "20:00"], 10: ["08:00", "20:00"], 11: ["20:00"]})
+
+    def test_a_line_cut_or_removed_by_a_change_is_in_the_activity_log(self):   # #2137
+        self.addCleanup(self.no_lines)
+        def logged():
+            db = dbm.connect()
+            try:
+                return [x["detail"]["change"] for x in activity.for_profile(db, self.pid, action="medication", limit=500)]
+            finally:
+                db.close()
+        def last(change, n, **kw):
+            """What a change adds to the log, newest first"""
+            before = len(logged())
+            change(**kw)
+            now = logged()
+            self.assertEqual(len(now) - before, n, now[:4])
+            return sorted(now[:n])
+        change = self.lines()
+        did = self.log(t=D(0) + "T00:00", slot="08:00")["id"]
+        change(times=["09:00"])
+        self.assertEqual(self.c["lee"].delete(self.path(f"/{did}"), headers=H).status_code, 200)
+        self.assertEqual(last(change, 2, times=["10:00"], start=D(0)), ["reminder.change", "reminder.change"], "the days before end sooner")
+        did = self.log(t=D(0) + "T00:00", slot="10:00")["id"]
+        change(times=["11:00"])
+        self.assertEqual(self.c["lee"].delete(self.path(f"/{did}"), headers=H).status_code, 200)
+        self.assertEqual(last(change, 2, times=["12:00"], start=D(0)), ["reminder.change", "reminder.delete"], "today's alone, removed")
+
     def test_a_dose_matches_across_midnight(self):   # #1581
         """A 23:30 dose taken at 00:10 the next day, and a 00:30 dose taken at 23:50 the evening before: each the
         dose it's nearest, within two hours, either side of midnight, so taken and not "other", in the week's counts
@@ -1088,6 +1349,13 @@ class Log(unittest.TestCase):
         watch = {"tz": "UTC", "med_doses": [[D(-n) + "T08:03:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"] for n in range(11, 21)]}
         b = measures.blocks(measures.Ctx(watch, data, {}), ["medlog"], lambda d: D(-20) <= d <= D(-11))["medlog"]
         self.assertEqual(b["lead"], ["Fictionamide 10 mg tablet: 10 of 10 scheduled doses taken"])
+
+    def test_a_name_of_thousands_of_digits_says_no_strength_and_is_read_at_once(self):
+        began = time.monotonic()
+        for name in ("Fictionol " + "1" * 40000, "Fictionol " + "1" * 40000 + " mg", "Fictionol 1." + "1" * 40000 + " mg"):
+            self.assertEqual(med_log.strengths(name), set())
+        self.assertLess(time.monotonic() - began, 3)
+        self.assertEqual(med_log.strengths("Fictionol 123456789012 units and 0.123456789012 ml"), {(123456789012.0, "unit"), (0.123456789012, "ml")})
 
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_the_page_reads_the_strengths_a_name_says_as_the_server(self):
@@ -1579,6 +1847,35 @@ class TodayRows(unittest.TestCase):
         got = page_js(expr, PAGE_FILES, PAGE)
         self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]], ["storePut", "doses"]])
         self.assertEqual(got["said"], ["Not logged. (fictional)", True])
+
+    def test_a_log_knows_of_a_dose_the_page_showed_across_midnight(self):   # #2060
+        """Two due at 12:00 AM, one given the evening before and shown so: the second, logged from its row or the form, says it
+        knows of it; one of the evening before's own times isn't among them"""
+        expr = "(async () => {" + SCENE + """
+          DATA.reminders = [line(1, "a", ["00:00", "00:00", "20:00"])]; MEDS = MEDS.slice(0, 1);
+          const name = "Fictionamide 10 mg tablet";
+          DOSES = [dose(3, "a", name, "2026-12-10T20:00", {slot: "20:00"}), dose(4, "a", name, "2026-12-10T23:55")];
+          find(todayDoses(), x => x.attrs && x.attrs["aria-label"]?.startsWith("Mark taken: " + name + ", 1 tablet at 12:00")).attrs.onclick();
+          await null; const row = CALLS[0][2].seen;
+          return {row, day: doseSeen(DOSES, "a", "2026-12-11"), before: doseSeen(DOSES, "a", "2026-12-10"),
+                  after: doseSeen([dose(5, "a", name, "2026-12-11T00:00", {slot: "00:00"}), dose(6, "a", name, "2026-12-11T20:00", {slot: "20:00"})], "a", "2026-12-10")}; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"row": [4], "day": [3, 4], "before": [3, 4], "after": [5]})
+
+    def test_a_row_says_only_what_it_draws_and_the_form_what_the_drawer_lists(self):   # #2060
+        """The page knows a 23:20 dose, the 22:30's: today's 00:00 row draws none, so says none, while the drawer's form, whose
+        log lists it, does; the phone's 23:50 given for 00:00 is said by both, a typed 23:55 beside it by the form"""
+        expr = "(async () => {" + SCENE + """
+          const name = "Fictionamide 10 mg tablet", at = t => zParse(t) / 6e4;
+          const taps = async (times, ds) => { CALLS.length = 0; DOSE_AT.clear(); DOSE_OWN.clear(); DOSES = ds; MEDS = [m("a", name)]; DATA.reminders = [line(1, "a", times)];
+            find(todayDoses(), x => x.attrs && x.attrs["aria-label"]?.startsWith("Mark taken: " + name + ", 1 tablet at 12:00")).attrs.onclick();
+            await null; const row = CALLS[0][2];
+            drawerForget = () => {}; medAgain = () => {}; drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+            let send; doseSheet = o => { send = o.send; return {form: {}, first: {focus() {}}}; };
+            CALLS.length = 0; doseForm(MEDS[0], null); await send({med: "a", t: "2026-12-11T00:05"}, {}); const form = CALLS[0][2];
+            return [row, form].map(b => [b.seen, (b.seen_phone || []).map(x => x - at("2026-12-10T23:50"))]); };
+          return [await taps(["22:30", "00:00"], [dose(3, "a", name, "2026-12-10T23:20")]),
+                  await taps(["00:00", "00:00"], [dose(null, "a", name, "2026-12-10T23:50+00:00", {phone: true, app: "Apple Health", ts: zParse("2026-12-10T23:50")}), dose(4, "a", name, "2026-12-10T23:55", {asneeded: true})])]; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [[[[], []], [[3], []]], [[[], [0]], [[4], [0]]]])
 
     def test_a_correction_says_which_it_was_and_a_refusal_can_be_loaded_again(self):
         expr = "(async () => {" + SCENE + """

@@ -139,7 +139,7 @@ PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pa
 # every part, smoke too
 QUICK = ("smoke",)
 PART = None   # this run's --part
-SLIM = False   # --slim: serve comment-free copies of www/js and www/css (tools/slim.py, #1321)
+SLIM = False   # --slim: serve www/ as the published image does (tools/slim.py, tools/join.py, #1321)
 
 
 # (review of flakes 18-21) what the filters below drop of `problems`, which holds the checks' FAILs as well: only the
@@ -813,22 +813,34 @@ class AppLog(logging.Handler):
         APP_LOG.append(self.format(record))
 
 
+def published_www():
+    """what the published image serves of www/ where it isn't www/'s own file (tools/join.py): {path: text}"""
+    from tools import join
+    return join.published(os.path.join(ROOT, "www"))
+
+
+def script_at(page, name):
+    """the path page asks for its script name (js/app.js) at: its own, or with --slim the joined file it's in (tools/join.py)"""
+    if not SLIM:
+        return f"js/{name}.js"
+    files = published_www()
+    return next(src for src in re.findall(r'<script src="([^"]+)" defer>', files[page]) if re.search(rf"[ ,]{re.escape(name)}\.js \d", files[src].split("\n", 1)[0]))
+
+
 class SlimPages:
-    """(#1321, cold-load 3a) main.app serving www/'s scripts and stylesheets with every comment blanked (tools/slim.py),
-    as the published image does (--slim)."""
+    """(#1321, cold-load 3a) main.app serving www/ as the published image does (--slim): the scripts and stylesheets with
+    every comment blanked (tools/slim.py), each page's scripts joined into a few files (tools/join.py)."""
     def __init__(self, app):
-        from tools import slim
-        self.app, self.files = app, {}
-        for sub, ext, fn in (("js", ".js", slim.slim_js), ("css", ".css", slim.slim_css)):
-            folder = os.path.join(ROOT, "www", sub)
-            for name in os.listdir(folder):
-                if name.endswith(ext):
-                    with open(os.path.join(folder, name), encoding="utf-8", newline="") as f:
-                        self.files[f"/{sub}/{name}"] = fn(f.read()).encode("utf-8")
+        from server.main import FONT_CACHE
+        self.kept = FONT_CACHE.encode()
+        self.app, self.files = app, {"/" + p: s.encode("utf-8") for p, s in published_www().items()}
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("method") != "GET" or scope["path"] not in self.files:
+        path = "/index.html" if scope.get("path") == "/" else scope.get("path")
+        if scope["type"] != "http" or scope.get("method") != "GET" or path not in self.files:
             return await self.app(scope, receive, send)
+        if path.startswith("/js/joined-"):   # not in www/: another script's answer, with its contents
+            scope = {**scope, "path": "/js/util.js", "raw_path": b"/js/util.js"}
         start, body = None, []
 
         async def held(msg):
@@ -840,8 +852,11 @@ class SlimPages:
             if msg.get("more_body"):
                 return
             if start["status"] == 200:
-                data = self.files[scope["path"]]
-                headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+                data = self.files[path]
+                mine = {b"content-length", *([b"cache-control"] if path.startswith("/js/joined-") else [])}   # (a joined file's is server/main.py's own)
+                headers = [(k, v) for k, v in start["headers"] if k.lower() not in mine]
+                if len(mine) > 1:
+                    headers.append((b"cache-control", self.kept))
                 headers.append((b"content-length", str(len(data)).encode()))
             else:
                 data, headers = b"".join(body), start["headers"]
@@ -2782,6 +2797,9 @@ def general_about_check(browser, base, cookies, check):
               and got[0][6:12] == ["Data", "Backups", "Encryption key", "Record exports", "Phone and watch data", "Configuration"]
               and got[1] == ["https://github.com/sanguity/sanguity/releases", "_blank", "noopener noreferrer"]
               and "Schema version " in got[3] and hosts == {urllib.parse.urlsplit(base).netloc}, [got, hosts])
+        check("…and one line says whether it's ready for 0.5.0, in the server's words (server/ready.py)",
+              pg.evaluate("""fetch('api/settings/install/about').then(r => r.json()).then(a => a.ready.startsWith('Ready for 0.5.0: ') &&
+                [...document.querySelectorAll('#genAbout p')].filter(p => p.textContent === a.ready).length === 1)"""), got[3])
         rows = pg.evaluate("""[...document.querySelectorAll('#genAbout dt')].map(d => [d.textContent, d.nextElementSibling && d.nextElementSibling.textContent])""")
         row = dict(rows[:12])
         want = pg.evaluate("fetch('api/settings/install/about').then(r => r.json()).then(a => a.settings_deployed)")
@@ -7256,7 +7274,10 @@ def news_imports_check(browser, base, cookies, check):
         check("…no word of meaning in it, and axe finds nothing serious, light and dark", not [w for w in DENY if w in words] and not serious, serious)
         pg.keyboard.press("Escape")
         pg.wait_for_function("!document.getElementById('histNews').open", timeout=5000)
-        back = js(f"document.activeElement === document.querySelector('#import-{up} .news-open')")
+        # (the dialog gives focus back in its close event, a task after it's closed: up to 2 s for it)
+        back = js(f"""async () => {{ const it = () => document.activeElement === document.querySelector('#import-{up} .news-open');
+          for (let i = 0; i < 100 && !it(); i++) await new Promise(r => setTimeout(r, 20));
+          return it(); }}""")
         check("…Escape closes it, focus back on its What it brought", back, back)
         # ---- the list drawn again while it's open (another save told it): closed, focus on the import's row, its button gone
         pg.click(f"#import-{up} .news-open")
@@ -8858,7 +8879,7 @@ def early_requests_check(browser, base, cookies, check):
         if hold_app:
             def _hold(r):
                 held_app.append(r)
-            pg.route("**/js/app.js", _hold)
+            pg.route("**/" + script_at("index.html", "app"), _hold)
 
         def on_req(r):
             if "/api/" in r.url and is_records(r.frame.url):
@@ -8884,14 +8905,14 @@ def early_requests_check(browser, base, cookies, check):
                 pg.wait_for_function("() => !!performance.getEntriesByName('sanguity:ready')[0]", timeout=20000)
                 # give any immediate post-ready microtasks a tick without counting post-ready API calls
                 left = pg.evaluate("() => (typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing')")
-                timing = pg.evaluate(r"""() => {
+                timing = pg.evaluate(r"""src => {
                     const res = performance.getEntriesByType('resource');
-                    const app = res.find(r => /\/js\/app\.js(\?|$)/.test(r.name));
+                    const app = res.find(r => new URL(r.name).pathname.endsWith('/' + src));
                     const start = sub => { const e = res.find(r => r.name.includes(sub)); return e ? e.startTime : null; };
                     return {appEnd: app ? app.responseEnd : null,
                             settings: start('/api/settings/user'), me: start('/api/me'),
                             data: start('/data')};
-                }""")
+                }""", script_at("index.html", "app"))
             elif wait_for == "missing":
                 pg.wait_for_selector("#profileMissing", timeout=15000)
                 left, timing = pg.evaluate("() => typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing'"), None
@@ -24926,6 +24947,67 @@ def doc_list_again_1398_check(check, browser, base, cookies):
     return errs
 
 
+def import_dates_asked_check(check, browser, base, cookies):
+    """(#2032) An import's review of a spreadsheet whose dates read either way asks how, the way they were read ticked
+    (the account's date format, set here), month first listed first; by keyboard the other is picked, the upload read
+    again, focus kept in the card and the note gone; saved, the result is on that day. It fits 320 px with text at 200 %
+    with no serious axe finding. On a new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, pid, fmt = [], "Rae 2032 (fictional)", None, None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    card = "document.querySelector('#importer .import-job')"
+    state = f"""(c => [c.querySelector('.imp-dates legend')?.textContent, [...c.querySelectorAll('.imp-dates label')].map(l =>
+        [l.textContent, l.querySelector('input').checked]), c.querySelectorAll('.imp-check').length, c.contains(document.activeElement),
+        !!c.querySelector('.imp-dates')?.closest('details')])({card})"""
+    set_fmt = "v => fetch('api/settings/user/dates.format', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: v})}).then(r => r.status)"
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        fmt = js("api('settings/user').then(r => r.json()).then(u => u['dates.format'])")
+        js(set_fmt, "mdy")
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible", timeout=10000)
+        page.set_input_files("#pickFiles", files=[{"name": "either-2032.csv", "mimeType": "text/csv",
+                                                   "buffer": b"Date,Test,Result,Units\n3/11/2026,Zeta marker,85,U/L\n"}])
+        page.wait_for_function(f"!!{card}?.querySelector('.imp-dates') && /^Ready to import/.test({card}.textContent)", timeout=30000)
+        first = js(state)
+        check("an import's review asks how dates that read either way do, the reading ticked, month first first (#2032)",
+              first[0] == "Dates such as 3/11/2026 mean" and first[1] == [["11 March 2026, month first (1)", True],
+              ["3 November 2026, day first (1)", False]] and first[2] == 1 and not first[4], first)
+        said = js(f"""(c => {{ const s = c.querySelector('.imp-dates'), hint = document.getElementById(s.getAttribute('aria-describedby')),
+            names = c.querySelector('.imp-labs'); return [hint?.textContent, !!hint?.checkVisibility(),
+            !!names && !!(s.compareDocumentPosition(names) & Node.DOCUMENT_POSITION_FOLLOWING)]; }})({card})""")
+        check("…it says picking the other reads the file again, and it's above the lab names, which a reread starts over",
+              said == ["Picking the other one reads the file again.", True, True], said)
+        page.set_viewport_size({"width": 320, "height": 700})
+        js("() => { const r = document.documentElement; for (let i = 1; i <= 7; i++) r.style.setProperty(`--fs-${i}`, "
+           "`${2 * parseFloat(getComputedStyle(r).getPropertyValue(`--fs-${i}`))}px`); }")
+        wide = js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        serious, _ = axe_check(page, "the dates question at 320 px")
+        check("…it fits 320 px with text at 200%, with no serious axe finding", wide <= 0 and not serious, [wide, serious])
+        js(f"{card}.querySelector('.imp-dates input:checked').focus()")
+        page.keyboard.press("ArrowDown")   # the other one, picked by keyboard
+        page.wait_for_function(f"/^Ready to import/.test({card}.textContent) && !{card}.querySelector('.imp-check')", timeout=30000)   # (drawn again: the note gone)
+        read = js(state)
+        check("…the other picked by keyboard: the upload read again, that one ticked, the note gone, focus kept in the card",
+              [x[1] for x in read[1]] == [False, True] and read[2] == 0 and read[3], read)
+        js(f"{card}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({card}.textContent)", timeout=30000)
+        days = js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => j.labs.flatMap(s => s.pts.map(p => p[0].slice(0, 10))))")
+        check("…and added, the result is on the day chosen", days == ["2026-11-03"], days)
+    finally:
+        if fmt is not None:
+            js(set_fmt, fmt)
+        if pid:
+            docs1401_gone(page, base, pid, name)
+        ctx.close()
+    return errs
+
+
 def import_review_said_check(check, browser, base, cookies):
     """(#497, #1383) An import's review says what Add will do and shows what to look at, on a new profile of the owner's
     (deleted after): a spreadsheet whose dates read either way has that note in the open, its others collapsed; a review
@@ -25843,6 +25925,101 @@ def doc_rules_link_1401_check(check, browser, base, cookies):
     return errs
 
 
+# 60 documents drawn from the profile's one, in the page alone: 10 senders (most from Clinic J, then I…), two Kinds, two years
+DOC_MANY = """() => { const d = docList.docs[0], e = byId.get(d.events[0]), docs = [];
+    for (let i = 0; i < 60; i++) { const id = 910000 + i, who = "JJJJJJJJJJJJIIIIIIIIIHHHHHHHHGGGGGGGFFFFFFEEEEEDDDDCCCBBBAAA"[i];
+        byId.set(id, {...e, id, title: "Paper " + i, ts: Date.UTC(i % 2 ? 2025 : 2024, 5, 1 + i % 28, 12), doc: {from: "Clinic " + who, tags: []}});
+        docs.push({...d, doc: "many" + i, kind: i % 3 ? "letter" : "lab", events: [id]}); }
+    docList = {...docList, docs}; docLoad = () => {}; docDraw(); }"""
+
+
+def doc_narrow_check(check, browser, base, cookies):
+    """Many documents on the Documents tab: 25 rows at first and 25 more on asking; a long facet's six values most
+    documents have, then Show all; each count what the search and the other filters leave; what's ticked said over the list, each
+    taken off by its own button, and Clear filters, which leaves the search alone. By keyboard, on a phone and with axe.
+    On a new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Many papers (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    facet = """n => { const f = [...document.querySelectorAll('#docFacets fieldset')].find(f => f.querySelector('legend').textContent === n);
+        return f && [...f.querySelectorAll('label')].map(x => x.textContent); }"""
+    rows, focus = "document.querySelectorAll('#docList .doc-row').length", "document.activeElement.id"
+    count, ons = "document.getElementById('docCount').textContent", "[...document.querySelectorAll('#docOn .doc-on')].map(b => [b.textContent, b.getAttribute('aria-label')])"
+    try:
+        docs1401_profile(page, base, name, ["paper one of many"], held)
+        js(DOC_MANY)
+        first = [js(rows), js("document.getElementById('docMore').textContent"), js("document.getElementById('docOn').checkVisibility()")]
+        page.focus("#docMore")
+        page.keyboard.press("Enter")
+        second = [js(rows), js("document.getElementById('docMore').textContent"), js("[...document.querySelectorAll('#docList li')].findIndex(l => l.contains(document.activeElement))")]
+        check("Documents, 60 of them: 25 rows, “Show 25 more of 35”; pressed by keyboard, 50, focus on the first new row, “Show 10 more of 10”",
+              first == [25, "Show 25 more of 35", False] and second == [50, "Show 10 more of 10", 25], [first, second])
+        few = js(facet, "From")
+        page.focus("#docAll-from")
+        page.keyboard.press("Enter")
+        every = [js(facet, "From"), js(focus), js("document.activeElement.textContent + document.activeElement.getAttribute('aria-expanded')")]
+        page.keyboard.press("Enter")
+        check("…From's ten senders: the six most documents are from, A to Z, then Show all 10, and Show fewer, focus kept",
+              few == ["Clinic E (5)", "Clinic F (6)", "Clinic G (7)", "Clinic H (8)", "Clinic I (9)", "Clinic J (12)"] and len(every[0]) == 10
+              and every[1:] == ["docAll-from", "Show fewertrue"] and js(facet, "From") == few and js(focus) == "docAll-from", [few, every])
+        page.focus("#docAll-from")
+        page.keyboard.press("Enter")
+        page.check("#docF-from-0")
+        page.focus("#docAll-from")
+        page.keyboard.press("Enter")
+        rare = js(facet, "From")
+        page.focus("#docF-from-0")
+        page.keyboard.press("Space")
+        check("…a ticked sender few documents are from (Clinic A) stays when folded; unticked by keyboard it goes, focus on Show all",
+              rare == ["Clinic A (3)", *few] and js(facet, "From") == few and js(focus) == "docAll-from", [rare, js(facet, "From"), js(focus)])
+        page.check("#docFacets label:has-text('Clinic J')")
+        page.check("#docFacets label:has-text('Lab report')")
+        got = [js(count), js(facet, "Kind"), js(facet, "From")[-1], js(facet, "Year"), js(ons), js(rows)]
+        check("…Clinic J and Lab report ticked: 4 of 60; each count what the other filters leave (Letter 8, Clinic J 4, two a year); both said over the list",
+              got == ["4 of 60 documents", ["Letter (8)", "Lab report (4)"], "Clinic J (4)", ["2025 (2)", "2024 (2)"],
+                      [["Kind: Lab report", "Remove filter Kind: Lab report"], ["From: Clinic J", "Remove filter From: Clinic J"]], 4], got)
+        found = []
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            found += axe_check(page, f"Documents, filters on, {scheme}")[0]
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(300)
+        high = js("Math.min(...[...document.querySelectorAll('#docOn button')].map(b => b.getBoundingClientRect().height))")
+        found += phone_fits(page, "Documents, filters on, 320 px") + axe_check(page, "Documents, filters on, 320 px")[0]
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(300)
+        check("…axe finds nothing serious, light or dark; at 320 px they fit, 44 px tall", not found and high >= 44, [found, high])
+        page.focus("#docOn0")
+        page.keyboard.press("Enter")
+        one = [js(count), js(ons), js(focus)]
+        page.keyboard.press("Enter")
+        none = [js(count), js(ons), js(focus)]
+        check("…taken off by keyboard, one by one: focus on the next, then the search",
+              one == ["12 of 60 documents", [["From: Clinic J", "Remove filter From: Clinic J"]], "docOn0"] and none == ["60 documents", [], "docQ"], [one, none])
+        page.fill("#docQ", "paper 1")
+        page.check("#docFacets label:has-text('Lab report')")
+        n = js(count)
+        page.click("#docOnClear")
+        left = [js("document.getElementById('docQ').value"), js(ons), js(focus), js("docFacetsOn()")]
+        page.fill("#docQ", "nothing has this")
+        page.wait_for_timeout(50)
+        zero = js(facet, "Kind")
+        page.check("#docFacets label:has-text('Lab report')")
+        twice = js("[...document.querySelectorAll('#view-documents button')].filter(b => b.textContent === 'Clear filters').length")
+        check("…with a search: the counts follow it, Clear filters leaves it; nothing found, one Clear filters",
+              n.endswith(" of 60 documents") and left == ["paper 1", [], "docQ", 0] and zero == ["Letter (0)", "Lab report (0)"] and twice == 1, [n, left, zero, twice])
+    except Exception as e:
+        check("Many documents, narrowed, ran", False, stopped(e))
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def doc_waiting_1401_check(check, browser, base, cookies):
     """(#1401) The wait for a document still to be read: time away doesn't use up its limit and it asks once on return;
     words being typed in the facets and an open "Text in this PDF" are left as they are; a refused list ends it; the
@@ -26293,7 +26470,7 @@ def main():
                 got = route.fetch()
                 time1028.sleep(1.5)
                 route.fulfill(response=got)
-            p1028.route("**/js/outside.js", late1028)
+            p1028.route("**/" + script_at("settings.html", "outside"), late1028)
             ctx1028.new_cdp_session(p1028).send("Emulation.setCPUThrottlingRate", {"rate": 4})
             p1028.goto(base + "/settings.html?profile=1#outside")
             try:
@@ -33534,6 +33711,13 @@ def main():
               window.fetch = (u, o) => { seen.push(String(u)); return f(u, o); }; PROFILE.role = 'viewer';
               const before = CYCLE.length; await cycleLoad(); const n = CYCLE.length; PROFILE.role = was; window.fetch = f;
               await cycleLoad(); return before > 0 && n === 0 && !seen.some(u => u.includes('/cycle')); })()"""))
+            unread1068 = js("""(async () => { const f = window.fetch, says = () => (document.getElementById('missedSay')?.textContent || '').includes(MISSED_SAYS.cycle);
+              const load = async () => { await cycleLoad(); missedSay(); return says(); };
+              window.fetch = (u, o) => String(u).endsWith('/cycle') ? Promise.resolve(new Response('{"detail": "x"}', {status: 409, headers: {"Content-Type": "application/json"}})) : f(u, o);
+              let bad; try { bad = await load(); } finally { window.fetch = f; }
+              return [bad, await load(), CYCLE.length > 0]; })()""")
+            check("…a setting the server can't read (409) is said at the top of the page as not loaded, never as none, until it loads (#1068)",
+                  unread1068 == [True, False, True], unread1068)
             page.goto(base + "/sharing.html?profile=1#export")
             page.wait_for_selector("#exportCycleWrap:not([hidden])", timeout=10000)
             href = lambda: js("document.getElementById('exportLink').getAttribute('href')")
@@ -33629,6 +33813,22 @@ def main():
                   "Deleting what was kept" in page.inner_text("#cycleState") and js("document.activeElement.id") == "cycleState"
                   and js("fetch('api/profiles/1/cycle').then(r => r.json()).then(c => c.spans.length + c.marks.length)") == 0
                   and keys_doc().get("cycle_purge", {}).get(""), page.inner_text("#cycleState"))
+            said1068 = []
+            for unlisted in (True, False):   # the app's own part still owed, as the server says why
+                def held1068(route, request, unlisted=unlisted):
+                    r = route.fetch()
+                    st = r.json()
+                    st["deletion"].update(done=None, uploads_left=True, unlisted=unlisted)
+                    route.fulfill(response=r, json=st)
+                page.route("**/api/profiles/1/cycle", held1068)
+                page.reload()
+                page.wait_for_selector("#cycleDeleted", timeout=10000)
+                said1068.append(page.inner_text("#cycleDeleted"))
+                page.unroute("**/api/profiles/1/cycle")
+            check("…a deletion held by an upload whose list of files can't be read says so and that removing it finishes the deletion; "
+                  "otherwise the want of room (#1068)",
+                  "list of files can't be read" in said1068[0] and "Undo its import" in said1068[0] and "want of room" not in said1068[0]
+                  and "want of room" in said1068[1] and "can't be read" not in said1068[1], said1068)
             cycle_receiver_sweep()   # the receiver's worker, between uploads
             rx_store = CYCLE_RX["store"]
             page.reload()
@@ -48139,10 +48339,14 @@ def main():
             check("…and no script fails once the sign-in has ended on Documents (#1400)", not errs_doc_signed_out_1400_check, errs_doc_signed_out_1400_check)
             errs_doc_rules_link_1401_check = doc_rules_link_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails in the link to Document rules (#1401)", not errs_doc_rules_link_1401_check, errs_doc_rules_link_1401_check)
+            errs_doc_narrow = doc_narrow_check(check, browser, base, page.context.cookies())
+            check("…and no script fails with many documents narrowed", not errs_doc_narrow, errs_doc_narrow)
             errs1401w = doc_waiting_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails while waiting for a document to be read (#1401)", not errs1401w, errs1401w)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
+            errs2032 = import_dates_asked_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in how an import asks about its dates (#2032)", not errs2032, errs2032)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
             errs1766 = doc_links_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Linked records and the picker (documents 3b, #1766)", not errs1766, errs1766)
@@ -48852,6 +49056,7 @@ def main():
                     if how == "mouse":
                         page.click(undo_toast)
                     else:
+                        page.wait_for_selector(undo_toast, timeout=10000)   # (the toast comes one request after the message)
                         page.keyboard.press("Alt+n")
                         page.keyboard.press("Enter")
                     page.wait_for_function(f"{ov_msg}.startsWith('Undone')", timeout=10000)
@@ -49019,6 +49224,7 @@ def main():
                     if how == "mouse":
                         page.click(undo_toast)
                     else:
+                        page.wait_for_selector(undo_toast, timeout=10000)   # (the toast comes one request after the message)
                         page.keyboard.press("Alt+n")
                         page.keyboard.press("Enter")
                     page.wait_for_function(f"{ov_msg}.startsWith('Undone')", timeout=10000)
@@ -61422,10 +61628,12 @@ def main():
             # the worker keeps the app's own files, and nothing from the API
             kept = dict(ph.evaluate("caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.keys()).then(rs => [k, rs.map(r => r.url)]))))"))
             with open(os.path.join(ROOT, "www", "sw.js"), encoding="utf-8") as f:   # its name as sw.js has it now (v5: #354)
-                shell_name = re.search(r'const SHELL = "([^"]+)"', f.read()).group(1)
+                sw1321 = f.read()
+            sw1321 = published_www()["sw.js"] if SLIM else sw1321   # (the published image's worker)
+            shell_name = re.search(r'const SHELL = "([^"]+)"', sw1321).group(1)
             shell = kept.get(shell_name, [])
             check("PWA: the app's pages, scripts, fonts and icons are kept",
-                  any(u.endswith("/js/app.js") for u in shell) and any(u.endswith("/icons/icon-192.png") for u in shell)
+                  any(u.endswith("/" + script_at("index.html", "app")) for u in shell) and any(u.endswith("/icons/icon-192.png") for u in shell)
                   and sum("/fonts/" in u and u.endswith(".woff2") for u in shell) == 2, len(shell))
             check("PWA: nothing from /api/ is kept, and no records until they're turned on",
                   not any("/api/" in u for u in shell) and "sanguity-offline" not in kept, list(kept))
@@ -62818,7 +63026,7 @@ if __name__ == "__main__":
     ap.add_argument("--checks", metavar="A_CHECK,B_CHECK", help="replay: what every part shares, then only these check functions, in this order (--list-checks lists them)")
     ap.add_argument("--until", metavar="A_CHECK", help="stop once this check function has run (with --part: that part's checks up to it)")
     ap.add_argument("--list-checks", action="store_true", help="print the check functions --checks and --until take, a line each, and stop")
-    ap.add_argument("--slim", action="store_true", help="serve www/'s scripts and stylesheets as the published image does, their comments blanked (tools/slim.py, #1321)")
+    ap.add_argument("--slim", action="store_true", help="serve www/ as the published image does: comments blanked (tools/slim.py), each page's scripts joined (tools/join.py, #1321)")
     args = ap.parse_args()
     SLIM = args.slim
     if args.parts or args.list_checks:

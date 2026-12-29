@@ -640,6 +640,8 @@ def _names(out, org, kind, x, det):
     said = _line(x.get("substance") if allergy else x.get("name"))
     # "no known allergies" is one statement, however each visit dates it
     name = ("allergy" if allergy else "problem", org, said, "" if allergy and said.startswith("no known") else str(x.get("date") or "")[:10])
+    if allergy and x.get("note"):   # (#2140) one that says more than that none is known isn't one that says only that
+        name += (_line(x["note"]),)
     return rid, name, name
 
 
@@ -658,8 +660,9 @@ class _Seen:
 
 
 def _ended(x, det, by="9999"):
-    """Whether the record itself says it's over: by its status, or an end date (by a day)."""
-    return _line((det or x).get("status")) not in ("", "active") or "" < str((det or {}).get("end") or "") <= by
+    """Whether the record itself says it's over: by its status, or an end date (by a day), but for one in the year 1: none (#2138)."""
+    end = str((det or {}).get("end") or "")
+    return _line((det or x).get("status")) not in ("", "active") or "" < end <= by and not end.startswith("0001-")
 
 
 def _same(x, det):
@@ -709,7 +712,7 @@ def _add_lists(out):
                 by_name = (kind, v["org"], name) if day is None else ("bare", (kind, v["org"], name, day))
                 seen.add(n, *([("id", rid)] if rid else []), *([by_name] if name and (day is None or not rid) else []))
         found = [(n, kind, x, det) for n in same for kind, x, det in out.lists[n]["items"]]
-        for n, kind, x, det in sorted(found, key=lambda f: not _ended(f[2], f[3])):
+        for n, kind, x, det in sorted(found, key=lambda f: (not _ended(f[2], f[3]), not f[2].get("note"))):   # (#2140: a noted one first)
             v = out.lists[n]
             rid, whole, name = _names(out, v["org"], kind, x, det)
             taken = seen.had(n, ("id", rid)) or seen.had(n, ("whole", whole)) or seen.had(n, ("bare", name)) or seen.had(n, name[:3]) \

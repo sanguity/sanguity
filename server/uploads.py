@@ -815,8 +815,9 @@ class RewriteFailed(OSError):
     for the copy). child_type: the exception's type there, as cycle_tracking.NotRewritten names it (#1205)."""
 
     def __init__(self, child_type):
-        super().__init__(f"The file couldn't be read or written again ({child_type}).")
-        self.child_type = str(child_type)
+        name, _, full = str(child_type).partition(" ")   # (rewritten's: "OSError full" with no space for the copy)
+        super().__init__(f"The file couldn't be read or written again ({name}).")
+        self.child_type, self.full = name, bool(full)
 
 
 def rewritten(send, key_file, path, new, target, args):
@@ -841,7 +842,8 @@ def rewritten(send, key_file, path, new, target, args):
             return 0, 0
         w.close()
     except (crypto.KeyError_, OSError) as e:
-        return None, type(e).__name__
+        full = getattr(e, "errno", None) in (errno.ENOSPC, errno.EDQUOT)
+        return None, type(e).__name__ + (" full" if full else "")
     return n, w.size
 
 
@@ -1063,7 +1065,13 @@ def kept_from_before(db, upload_id):
     summary doesn't name its files, as each save since does (jobs._save), which deletes them."""
     from . import importers
     choosing = importers.chooses()
-    return any("files" not in (json.loads(crypto.dec(r["summary"])) if r["summary"] else {}) for r in db.execute(
+
+    def names(summary):   # (one that can't be read doesn't say so: kept)
+        try:
+            return "files" in (json.loads(crypto.dec(summary)) if summary else {})
+        except (crypto.KeyError_, ValueError, TypeError):
+            return False
+    return any(not names(r["summary"]) for r in db.execute(
         f"""SELECT summary FROM jobs WHERE upload_id=? AND state='done' AND import_id IS NOT NULL
             AND importer IN ({",".join("?" * len(choosing)) or "''"})""", (upload_id, *choosing)))
 
@@ -1076,7 +1084,8 @@ def orphaned(db, now=None):
     put back from an export (put_back) is kept, as is a typed-in record's file once it's saved (its document). The
     files an upload's read set aside (jobs.aside, #1863) are kept while that job is queued, being read or in review, so
     a review left open over a day still offers them; once it's saved, failed or cancelled, an aside upload nothing was
-    added from is swept a day on. A payments file an earlier version kept with its import is kept (kept_from_before)."""
+    added from is swept a day on. A payments file an earlier version kept with its import is kept (kept_from_before).
+    None of a profile with a document whose path can't be read: it may be stored in any of them."""
     now = now or dbm.now()
     from . import importers   # (#1164) a payments file chosen from isn't held by its saved import: its file is deleted at the save
     choosing = importers.chooses()
@@ -1091,8 +1100,13 @@ def orphaned(db, now=None):
     docs, out = {}, []
     for r in rows:
         if r["profile_id"] not in docs:
-            docs[r["profile_id"]] = [os.path.realpath(crypto.dec(d["path"]))
-                                     for d in db.execute("SELECT path FROM documents WHERE profile_id=?", (r["profile_id"],)) if d["path"]]
+            try:
+                docs[r["profile_id"]] = [os.path.realpath(crypto.dec(d["path"]))
+                                         for d in db.execute("SELECT path FROM documents WHERE profile_id=?", (r["profile_id"],)) if d["path"]]
+            except (crypto.KeyError_, ValueError):
+                docs[r["profile_id"]] = None
+        if docs[r["profile_id"]] is None:
+            continue
         root = os.path.realpath(folder(r["profile_id"], r["id"]))
         if not any(p.startswith(root + os.sep) for p in docs[r["profile_id"]]) and not kept_from_before(db, r["id"]):
             out.append(r["id"])

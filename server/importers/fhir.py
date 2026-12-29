@@ -362,6 +362,33 @@ def _notes(notes):
     return "\n\n".join(n["text"].strip() for n in notes or [] if isinstance(n, dict) and isinstance(n.get("text"), str) and n["text"].strip())
 
 
+def _beside_words(r):
+    """(#2140) The words an AllergyIntolerance holds beside its own, in the places a portal puts them: its notes and comment, its reactions'
+    notes, description, substance and manifestation (R5's concept; DSTU2's and R4's are its reactions already), its onset in words, and the
+    other texts and codings of its code and substance (its own code too, said where it has no words)."""
+    listed = lambda x: x if isinstance(x, list) else [x]   # noqa: E731
+    notes = lambda x: (n.get("text") if isinstance(n, dict) else n for n in listed(x))   # noqa: E731 (Annotations, or plain strings)
+    yield from notes(r.get("note"))
+    yield from notes(r.get("comment"))
+    for x in listed(r.get("reaction")):
+        if not isinstance(x, dict):
+            continue
+        yield from notes(x.get("note"))
+        yield x.get("description")
+        yield _said(x.get("substance"))
+        for m in listed(x.get("manifestation")):
+            yield _said(m.get("concept", m) if isinstance(m, dict) else m)
+    yield r.get("onsetString")
+    for cc in (r.get("code"), r.get("substance")):
+        if not isinstance(cc, dict):
+            continue
+        yield cc.get("text")
+        for c in listed(cc.get("coding")):
+            if isinstance(c, dict):
+                system = str(c.get("system") or "").rstrip("/")
+                yield common.second_code(c.get("display"), c.get("code"), SYSTEMS.get(system, system))
+
+
 UNITS_OF_TIME = {"s": "second", "min": "minute", "h": "hour", "d": "day", "wk": "week", "mo": "month", "a": "year"}
 OFTEN = {"QD": "once a day", "BID": "2 times a day", "TID": "3 times a day", "QID": "4 times a day"}   # HL7's timing codes
 
@@ -1488,6 +1515,7 @@ def parse(files):
                                criticality=CRITICALITY.get(str(r.get("criticality") or ""), r.get("criticality") or ""),
                                status=status_of(r.get("clinicalStatus")) or cap(r.get("status") or ""),
                                date=(iso(onset) or "")[:10] or None, src=org_of(r) or who_of(r), code=code, system=system, written=onset)
+            p = common.with_note(p, _beside_words(r))   # (#2140) why one that says none is known is listed
             problems.append({**p, "key": rkey(r)})
         elif rt == "Immunization":   # #179: a kind of its own (#165 made them procedures)
             if r.get("status") in ("entered-in-error", "not-done") or r.get("wasNotGiven"):

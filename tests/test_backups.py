@@ -3292,6 +3292,66 @@ class Backups(unittest.TestCase):
         finally:
             db.close()
 
+    def test_19b_a_restore_while_a_tracking_setting_cant_be_read(self):
+        """Today's setting unreadable isn't tracking turned off: neither the records the backup holds nor today's, set
+        aside, are deleted until it can be read, and then as it says. The backup's unreadable, today's off: they go."""
+        from server import cycle_tracking as ct, records
+        robin, damaged = self.uids["robin"], crypto.FIELD + "abc"
+        db = dbm.connect()
+        try:
+            pids, iids = {n: prof.create_profile(db, f"Unread {n} (fictional)", owner_id=robin) for n in ("on", "off", "then")}, {}
+            for n, pid in pids.items():
+                with dbm.transaction(db):
+                    ct.turn(db, pid, True, robin)
+                    iids[n] = records.store(db, pid, {"events": []}, "upload")
+                    db.execute("UPDATE imports SET at=at+60 WHERE id=?", (iids[n],))   # after tracking was turned on
+                    ct.save_imported(db, pid, iids[n], [{"kind": "flow", "day": "2026-05-01", "value": "medium", "app": "Apple Health"}])
+            on = db.execute("SELECT sealed FROM settings WHERE key='_cycle' AND profile_id=?", (pids["then"],)).fetchone()[0]
+            db.execute("UPDATE settings SET sealed=? WHERE key='_cycle' AND profile_id=?", (damaged, pids["then"]))
+            path = backup.create(os.path.join(TMP, "backups-unread"))
+            db.execute("UPDATE settings SET sealed=? WHERE key='_cycle' AND profile_id=?", (on, pids["then"]))
+            with dbm.transaction(db):
+                for n in ("off", "then"):
+                    ct.turn(db, pids[n], False, robin)
+            today = {n: db.execute("SELECT sealed FROM settings WHERE key='_cycle' AND profile_id=?", (p,)).fetchone()[0] for n, p in pids.items()}
+        finally:
+            db.close()
+        folder = os.path.join(TMP, "restored-unread")
+        mine = {n: os.path.join("profiles", str(p), "watch", "cycle", f"{iids[n]}.json") for n, p in pids.items()}
+
+        def change(con):   # today's: two unreadable, and its own files, which the restore sets aside
+            con.executemany("UPDATE settings SET sealed=? WHERE key='_cycle' AND profile_id=?", [(damaged, pids[n]) for n in ("on", "off")])
+            for rel in mine.values():
+                os.makedirs(os.path.dirname(os.path.join(folder, rel)))
+                crypto.write_file(os.path.join(folder, rel), b"[]")
+        _, con = self.restore_into(folder, path, today=True, change=change)
+        [aside] = [n for n in os.listdir(folder) if n.startswith("before-restore-")]
+
+        def there():
+            return {n: [os.path.isfile(os.path.join(folder, d, rel)) for d in ("", aside)] for n, rel in mine.items()}
+        # (what this restore itself set aside is left alone until it's finished, whatever the setting: backup._replaced_dir)
+        self.assertEqual(there(), {"on": [True, True], "off": [True, True], "then": [False, True]})
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+            db = dbm.connect()
+            try:
+                ct.restored(db)
+                self.assertEqual(there()["off"], [True, True], "nor at a start, until it can be read")
+                db.executemany("UPDATE settings SET sealed=? WHERE key='_cycle' AND profile_id=?", [(today[n], pids[n]) for n in ("on", "off")])
+                self.assertTrue(ct.owed(db, pids["off"]))
+                ct.restored(db)
+                self.assertFalse(ct.owed(db, pids["off"]))
+                self.assertIsNone(dbm.meta_get(db, ct.RESTORED))
+            finally:
+                db.close()
+        self.assertEqual(there()["off"], [False, False])
+        self.assertEqual(there()["on"], [True, True], "on all along: kept")
+        db = dbm.connect()
+        try:
+            for p in pids.values():
+                prof.delete_profile(db, p)
+        finally:
+            db.close()
+
     def test_20_a_restore_keeps_todays_install_settings(self):   # #1005
         """#917 kept today's two-factor rule through a restore, but the install's other settings came back as the backup
         had them: the backup schedule and how many it keeps, the sync defaults, General's. As #917 keeps today's access,

@@ -11,6 +11,7 @@ activity log and streaming. Fictional data only.
   python3 tests/test_fhir_export.py
 """
 import io, json, logging, os, re, shutil, subprocess, sys, tempfile, time, unittest, urllib.parse, zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-fhir-export-test-")
@@ -25,7 +26,7 @@ import browser_check as bc   # noqa: E402  (its builders of the demo's extra rec
 import fhir_schema_check   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server.importers import common   # noqa: E402
+from server.importers import common, fhir   # noqa: E402
 from server import (accounts, atrest, crypto, cycle_tracking, db as dbm, ecard, export, fhir_export, importers, journal, main, problems, profiles,   # noqa: E402
                     records, settings, watch_store)
 
@@ -624,6 +625,69 @@ class FhirExport(unittest.TestCase):
             with self.subTest(words):
                 self.assertEqual(self.allergy_codes(words), {words: []}, "as recorded")
 
+    def test_none_known_in_other_words_is_coded_only_where_it_says_so(self):   # #2140
+        """One that says it in full, or by its letters, has the code of its kind; "None recorded" and "Denies allergies" go out as recorded, and, as
+        an allergy may be meant, no other record is coded beside them."""
+        self.assertEqual(self.allergy_codes("NKFA (no known food allergies)", "N.K.D.A.", "No known allergies.", "Allergies: none known"),
+                         {"NKFA (no known food allergies)": ["429625007"], "N.K.D.A.": ["409137002"], "No known allergies.": ["716186003"], "Allergies: none known": []})
+        for words in ("None recorded", "Denies allergies", "Denies drug allergies", "None reported for food, peanuts cause hives", "NKFA (no known food allergies except egg)", "NKFA (peanut)"):
+            with self.subTest(words):
+                self.assertEqual(self.allergy_codes("N.K.D.A.", words), {"N.K.D.A.": [], words: []})
+
+    def test_one_listed_though_it_says_none_is_known_stays_listed_when_loaded_back(self):   # #2140
+        """It goes out with its note and no code of none known; a sentence only where nothing else would keep it listed."""
+        sct = {"code": "716186003", "system": "SNOMED CT"}
+        row = lambda **more: {"type": "Allergy", "name": "Allergy: No known allergies", "substance": "No known allergies", "status": "Active", "key": "f:a", **more}   # noqa: E731
+        sentence = "Listed as an allergy in Sanguity."
+        for more, note in (({"note": "rash with sulfa", **sct}, "rash with sulfa"), ({"reactions": ["Hives"], **sct}, None), ({"criticality": "High", **sct}, None),
+                           ({"severity": "Severe", **sct}, "Severity recorded: Severe"), ({"severity": "Severe", "reactions": ["Hives"]}, None),
+                           ({"severity": "Severe", "note": "rash"}, "rash; Severity recorded: Severe"), ({"severity": "Mild", "criticality": "High"}, "Severity recorded: Mild"),
+                           ({"criticality": "High criticality", **sct}, None), ({"criticality": "CRITH"}, None),
+                           ({"code": "7980", "system": "NDC"}, sentence), ({"name": "Allergy: Penicillin"}, sentence)):
+            with self.subTest(more):
+                data = {"problems": [row(**more)]}
+                for _ in range(2):
+                    (r,) = self.allergy_resources(data)
+                    self.assertEqual(r.get("note"), [{"text": note}] if note else None)
+                    self.assertFalse([c for c in r["code"].get("coding") or [] if c.get("code") == "716186003"])
+                    data = self.load_back(r)
+                    self.assertTrue(problems.has_allergy(data))
+                    self.assertFalse(problems.marked(data["problems"])[0]["noneKnown"])
+        (r,) = self.allergy_resources({"problems": [row(code="7980", system="RxNorm")]})
+        self.assertEqual((r.get("note"), problems.allergies(self.load_back(r))[0][0]["note"]), (None, "Coded as RxNorm 7980"), "its code keeps it listed")
+        for more in ({}, {"criticality": "Low"}, {"note": "NKDA"}, sct):
+            with self.subTest("plain", more=more):
+                (r,) = self.allergy_resources({"problems": [row(**more)]})
+                self.assertEqual((r.get("note"), r["code"]["coding"][0]["code"]), (None, "716186003"))
+                self.assertFalse(problems.has_allergy(self.load_back(r)))
+        (r,) = self.allergy_resources({"problems": [row(name="Allergy: Keine bekannten Allergien", substance="Keine bekannten Allergien", **sct)]})
+        self.assertEqual((r.get("note"), r["code"]["coding"][0]["code"]), (None, "716186003"), "in words not read here, nothing beside it: its code stays")
+
+    def allergy_resources(self, data):
+        build = type("B", (), {"rid": lambda self, *a: "a1", "subject": lambda self: {"reference": "Patient/p"}})()
+        return list(fhir_export._problems(build, data))
+
+    def load_back(self, resource):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "b.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": resource}]}, f)
+            return fhir.parse({"b.json": path})["data"]
+
+    def test_the_pages_data_says_which_records_say_none_is_known(self):   # #2140
+        """Worked out as the page loads them, whatever a file says of it; the records as stored don't have it."""
+        pid = profiles.create_profile(self.db, "None known (fictional)", owner_id=self.uids["robin"])
+        try:
+            rows = [{"type": "Allergy", "name": f"Allergy: {w}", "substance": w, "status": "Active", "key": f"f:a{i}", **more} for i, (w, more) in enumerate((
+                ("N.K.D.A.", {}), ("Penicillin", {"noneKnown": True}), ("NKDA; latex", {})))]
+            with dbm.transaction(self.db):
+                records.store(self.db, pid, {"events": [], "details": {}, "problems": rows}, "upload")
+            got = self.login("robin").get(f"/api/profiles/{pid}/data").json()["problems"]
+            self.assertEqual({p["substance"]: p.get("noneKnown") for p in got}, {"N.K.D.A.": True, "Penicillin": None, "NKDA; latex": None})
+            self.assertNotIn("noneKnown", next(p for p in records.assemble(self.db, pid, raw=True)["problems"] if p["substance"] == "N.K.D.A."))
+        finally:
+            profiles.delete_profile(self.db, pid)
+
     def test_none_known_isnt_coded_beside_an_allergy(self):
         """Records that disagree: while any says there's an allergy, one that says none is known goes out in its words alone."""
         rx = {"code": "7980", "system": "RxNorm"}
@@ -668,6 +732,28 @@ class FhirExport(unittest.TestCase):
                     self.assertNotIn("Zinnwaldite", json.dumps(bundle) + readme)
         finally:
             profiles.delete_profile(self.db, pid)
+
+    def test_a_fill_with_no_line_goes_out(self):
+        """A pharmacy fill whose line ("sub") is null, the pharmacy said in its details or nowhere."""
+        ev = lambda n, sub: {"id": n, "t": "2026-01-03T12:00:00", "k": "rx", "title": f"Fictaprin {n}0 mg", "sub": sub, "key": f"x:{n}"}   # noqa: E731
+        pid = profiles.create_profile(self.db, "A fill (fictional)", owner_id=self.uids["robin"])
+        with dbm.transaction(self.db):
+            records.store(self.db, pid, {"events": [ev(1, None), ev(2, "Filled · 30 days · Fictional Pharmacy")], "labs": [], "costs": [],
+                                         "details": {"1": {"type": "med", "status": "Filled"}, "2": {"type": "med", "status": "Filled"}}}, "upload", fmt="sanguity")
+        res = [e["resource"] for e in self.bundle(self.export(pid))[0]["entry"]]
+        fills = {r["medicationCodeableConcept"]["text"]: "performer" in r for r in res if r["resourceType"] == "MedicationDispense"}
+        self.assertEqual(fills, {"Fictaprin 10 mg": False, "Fictaprin 20 mg": True})
+        profiles.delete_profile(self.db, pid)
+
+    def test_many_alike_records_ids_are_worked_out_once_each(self):
+        """The n-th of records with nothing to tell them apart has the id it always had, without trying every one before it."""
+        real, calls = fhir_export.uuid.uuid5, []
+        with mock.patch.object(fhir_export.uuid, "uuid5", lambda *a: calls.append(1) or real(*a)):   # weakened: counts the work, the real one still does it
+            b = fhir_export.Bundle({"pid": 1, "created": 5}, None)
+            got = [b.rid("Procedure", "x|2")] + [b.rid("Procedure", "x") for _ in range(400)]
+        name = lambda n: str(real(fhir_export.NS, "1|5|Procedure|x" + (f"|{n}" if n > 1 else "")))   # noqa: E731
+        self.assertEqual(got, [name(2), name(1), *(name(n) for n in range(3, 402))], "one another record has already is passed over")
+        self.assertLess(len(calls), 1000)
 
     def test_ids_are_stable_and_unique(self):
         a, _, _ = self.bundle(self.export())

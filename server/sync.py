@@ -892,14 +892,16 @@ def _left_out(delta, dups):
     return out
 
 
-def _place(e, detail, here, sent, dropped, fresh=False, amended=()):
+def _place(e, detail, here, sent, dropped, fresh=False, amended=(), beside=None):
     """(#899, #881) Where the rows of e, a labitem as the whole set makes it (a day's, or a report's; detail its
     details), go: each found here by its own record (here: _rows_here), its value as reported the same or its result
     updated in place with the value amended (#877, amended: {(event id, row index)} here of the results find() updates),
     is updated in place there, where it differs; one this pull read (sent: {(own record, n): (event id, row index)} of
     its own labitems), new to the profile, goes in a labitem of this pull's own, unless its result is left out (dropped:
     _left_out). fresh: no labitem here has e's key, so a row with no record of its own (a hash of its content) goes in it
-    too, as an upload's would. -> (that labitem or None, its details, {event id here: {row index: row}})"""
+    too, as an upload's would. beside: {(own record, n): [(event id, row index)]} of every result find() updates: while
+    copies of a record aren't one yet (#1068), each copy's row is written beside its result. -> (that labitem or None,
+    its details, {event id here: {row index: row}})"""
     rows, changes, new = detail.get("rows") or [], {}, []
     for j, own in enumerate(_row_keys(detail)):
         if own in here and (here[own][2][1:2] == rows[j][1:2] or here[own][:2] in amended):
@@ -907,6 +909,8 @@ def _place(e, detail, here, sent, dropped, fresh=False, amended=()):
             changes.setdefault(eid, {})[r] = rows[j]
         elif own in sent and sent[own] not in dropped or fresh and not own:
             new.append(j)
+        for eid, r in (beside or {}).get(own, ()):
+            changes.setdefault(eid, {})[r] = rows[j]
     if not new:
         return None, None, changes
     d = {**detail, "rows": [rows[j] for j in new], "keys": [(detail.get("keys") or [None] * len(rows))[j] for j in new]}
@@ -1070,6 +1074,12 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
         dropped = _left_out(delta, dups)   # (#897) the rows of the results left out, duplicates: left out with them
         # (#877) the rows here of the results the source sent again amended, their value too: updated where they are
         amended = {(u["event"], u["row"]) for us in (dups.get("updates") or {}).values() for ul in us.values() for u in ul}
+        beside = collections.defaultdict(list)   # {own record: its rows beside those results}
+        for eid, r in sorted(amended):
+            d = (labitems.get(eid) or {}).get("detail") or records.detail_of(db.execute("SELECT detail FROM events WHERE id=?", (eid,)).fetchone()[0])
+            owns = _row_keys(d)
+            if r < len(owns) and owns[r]:
+                beside[owns[r]].append((eid, r))
         # events come from the whole set read so far (a lab day groups results across pulls), ids as it numbers them;
         # one only this pull's records have (keyless, or not in the whole set) keeps its own, marked apart
         new_events, updates, src, rows_here, fields = [], [], {}, {}, {}
@@ -1092,7 +1102,7 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
                 if preview._record_key(k):   # a report's own details, in each of its labitems here
                     fields.update({x: {f: v for f, v in (src[i] or {}).items() if f not in ROW_FIELDS}
                                    for x, li in labitems.items() if li["key_hash"] == hashes.get(k)})
-                e, src[i], changes = _place(e, src[i] or {}, here, sent, dropped, hashes.get(k) not in have, amended)
+                e, src[i], changes = _place(e, src[i] or {}, here, sent, dropped, hashes.get(k) not in have, amended, beside)
                 for eid, rs in changes.items():
                     rows_here.setdefault(eid, {}).update(rs)
                 if e:
@@ -1411,9 +1421,26 @@ def _meta_changes(db, pid, delta, base=None):
         for x in items:
             mine = [(iid, old) for iid, old in have.get((path, x.get("key"))) or () if not _theirs(x, old, base, bases, iid)] \
                 if isinstance(x, dict) and isinstance(x.get("key"), str) else []
-            if mine and not _same(mine[-1][1], x):
+            if not mine:
+                continue
+            here = [old for iid, old in mine if iid == mine[-1][0]]   # the one _apply_meta writes, of the latest import's
+            if not _same(here[_slot(here, x["key"], records._server_of(x, base), base)], x):
                 out.append((mine[-1][0], path, x["key"], x))
     return out
+
+
+def _slot(items, key, server, base):
+    """Which of a list's entries of key a change is of, where an import holds more than one (two servers'): the first
+    naming server (records._server_of: "" for its connection's own, base, or none), else the first of its own, else
+    the first; server None (a change kept before it said whose): the first, which is what was written then.
+    -> its index, or None where there's none"""
+    at = [i for i, x in enumerate(items) if isinstance(x, dict) and x.get("key") == key]
+    if server is not None:
+        named = {i: records._server_of(items[i], base) for i in at}
+        for want in (server, ""):
+            if (found := next((i for i in at if named[i] == want), None)) is not None:
+                return found
+    return at[0] if at else None
 
 
 def _meta_list(meta, path):
@@ -1423,20 +1450,27 @@ def _meta_list(meta, path):
 
 
 def _apply_meta(db, iid, changes):
-    n = 0
+    """Write each of changes [(import id, path, key, new entry)] into that import's list, into the entry of its own
+    server (_slot), keeping what it was for undoing import iid. -> how many were written"""
+    n, of = 0, db.execute("SELECT profile_id FROM imports WHERE id=?", (iid,)).fetchone()
+    bases = _bases(db, of[0]) if of else {}
     for target, path, key, entry in changes:
         r = db.execute("SELECT meta FROM imports WHERE id=?", (target,)).fetchone()
         meta = records._dec(r["meta"]) or {}
         items = _meta_list(meta, path)
         if not isinstance(items, list):
             continue
-        for i, x in enumerate(items):
-            if isinstance(x, dict) and x.get("key") == key:
-                db.execute("INSERT INTO sync_changes(import_id, meta_import, previous) VALUES(?, ?, ?)",
-                           (iid, target, records._enc({"path": path, "key": key, "entry": x})))
-                items[i] = entry
-                n += 1
-                break
+        base = bases.get(iid) or bases.get(target)
+        server = records._server_of(entry, base)
+        i = _slot(items, key, server, base)
+        if i is not None:
+            previous = {"path": path, "key": key, "entry": items[i]}
+            if sum(isinstance(x, dict) and x.get("key") == key for x in items) > 1:
+                previous["server"] = server   # which of them this wrote, as it says now
+            db.execute("INSERT INTO sync_changes(import_id, meta_import, previous) VALUES(?, ?, ?)",
+                       (iid, target, records._enc(previous)))
+            items[i] = entry
+            n += 1
         db.execute("UPDATE imports SET meta=? WHERE id=?", (records._enc(meta), target))
     return n
 
@@ -1444,6 +1478,13 @@ def _apply_meta(db, iid, changes):
 # ---------------------------------------------------------------- lab events saved before #885 (#899, schema step 40)
 
 KEYS_TO_GIVE = "labitem_keys"   # meta, set by schema step 40: backfill_keys hasn't run yet
+KEYS_REPAIR = "sync.keys"   # (repairs.py's name)
+
+
+def repair_state(db):
+    """backfill_keys' (repairs.py)."""
+    from . import repairs
+    return repairs.state(db, {KEYS_REPAIR: lambda: dbm.meta_get(db, KEYS_TO_GIVE)})
 
 
 def backfill_keys(db):
@@ -1453,18 +1494,22 @@ def backfill_keys(db):
     Nothing else holds them: a row is [name, value, unit, range, flag] and a result [time, value, low, high, flag...],
     with no Observation id, and an upload's files go once its job ends, so an upload's labitems keep none. A
     connection's store goes at Disconnect: its records take theirs from another connection's to the same server
-    (fhir_base) of the same profile, the same portal connected again. -> how many labitems were given keys"""
+    (fhir_base) of the same profile, the same portal connected again. An event or a store that can't be read is left as it is
+    and counted, and the mark kept, so each start tries it again (a store's until it can be read or its connection goes). -> how many labitems were given keys"""
+    from . import repairs
     if not dbm.meta_get(db, KEYS_TO_GIVE):
+        repairs.tried(db, KEYS_REPAIR)
         return 0
-    n = 0
+    n, left = 0, set()
     for c in db.execute("SELECT * FROM connections ORDER BY id").fetchall():
-        store = _load_store(c["profile_id"], c["id"])
-        if len(store["resources"]) <= 1:
-            continue
         try:
+            store = _load_store(c["profile_id"], c["id"])
+            if len(store["resources"]) <= 1:
+                continue
             full = _whole(c, store) or {}
         except Exception:   # one store that can't be read stops none of the rest, nor the start-up
             log.exception("connection %s: its store couldn't be read to give its lab events their keys", c["id"])
+            left.add(f"connection {c['id']}")
             continue
         made = {e["key"]: full["details"].get(str(e["id"])) for e in full.get("events") or []
                 if isinstance(e, dict) and e.get("k") == "labitem" and isinstance(e.get("key"), str)}
@@ -1475,7 +1520,11 @@ def backfill_keys(db):
             given = 0
             for r in db.execute(f"""SELECT id, body, detail FROM events WHERE import_id IN ({q}) OR id IN
                                     (SELECT event_id FROM sync_changes WHERE import_id IN ({q}))""", imps + imps).fetchall() if imps else []:
-                b, d = records._dec(r["body"]) or {}, records._dec(r["detail"])
+                try:
+                    b, d = records._dec(r["body"]) or {}, records._dec(r["detail"])
+                except Exception:   # weakened: kept as it is, counted as left, and the mark is kept
+                    left.add(f"event {r['id']}")
+                    continue
                 f = made.get(b.get("key")) if b.get("k") == "labitem" else None
                 if not (isinstance(f, dict) and isinstance(d, dict) and isinstance(d.get("rows"), list)) or "keys" in d:
                     continue
@@ -1486,7 +1535,12 @@ def backfill_keys(db):
             if given:
                 records._bump(db, c["profile_id"])
             n += given
-    dbm.meta_set(db, KEYS_TO_GIVE, None)
+    if not left:
+        dbm.meta_set(db, KEYS_TO_GIVE, None)
+    else:
+        print(f"Couldn't read {len(left)} record(s) or source(s) while giving lab events their rows' own records; they were left as "
+              "they were (tried again at the next start-up).", flush=True)
+    repairs.tried(db, KEYS_REPAIR, left)
     return n
 
 
@@ -1572,7 +1626,7 @@ def unapply(db, iid):
     _unapply(db, iid)
     _unapply_out(db, iid)
     gone = {r[0] for r in db.execute("SELECT id FROM events WHERE import_id=?", (iid,))}
-    changed += [x["id"] for x in _listing(db, iid, gone) if x["id"] not in changed]   # (#910) any lab day listing them
+    changed += [x["id"] for x in _listing(db, iid, gone | set(changed)) if x["id"] not in changed]   # (#910) any lab day listing them
     for ch in records._chunks(changed):   # (a later pull's version kept, or what it was put back: iid's labitems go from it)
         for r in db.execute(f"SELECT id, body, detail FROM events WHERE import_id != ? AND id IN ({','.join('?' * len(ch))})", (iid, *ch)).fetchall():
             d = records._dec(r["detail"])
@@ -1580,13 +1634,23 @@ def unapply(db, iid):
                 continue
             there = _there(db, d["ids"]) - gone
             ids = [i for i in d["ids"] if type(i) is int and i in there]
-            if ids == d["ids"]:
+            if ids == d["ids"] and not _miscounted(db, r["body"], ids):
                 continue
             if ids:
                 db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
                            (records._enc(_labday_body(db, _body(r["body"]), ids)), records._enc({**d, "ids": ids}), r["id"]))
             else:
                 db.execute("DELETE FROM events WHERE id=?", (r["id"],))
+
+
+def _miscounted(db, text, ids):
+    """(unapply) Whether a lab day (its stored body) is titled for other rows than its lab events (ids) hold: what an
+    undo put back may count rows a merge of copies took away since (#1068). False where one of them can't be read."""
+    b = records.dec_or_none(text)
+    try:
+        return bool(ids) and isinstance(b, dict) and not _same(_labday_body(db, b, ids), b)
+    except (ValueError, TypeError, crypto.KeyError_):   # weakened: left titled as it is
+        return False
 
 
 def _body(text):
@@ -1630,12 +1694,15 @@ def _hand_over(db, iid):
 
 
 def _unapply(db, iid):
-    """What import iid changed in place (sync_changes) put back, as unapply says."""
+    """What import iid changed in place (sync_changes) put back, as unapply says. A "later" change is another import's:
+    two this one made of a record are both its own, undone the last first."""
+    of = db.execute("SELECT profile_id FROM imports WHERE id=?", (iid,)).fetchone()
+    bases = _bases(db, of[0]) if of else {}
     for r in db.execute("SELECT * FROM sync_changes WHERE import_id=? ORDER BY id DESC", (iid,)).fetchall():
         prev = records._dec(r["previous"])
         if r["event_id"] is not None:
-            later = db.execute("SELECT id, previous FROM sync_changes WHERE event_id=? AND id > ? ORDER BY id LIMIT 1",
-                               (r["event_id"], r["id"])).fetchone()
+            later = db.execute("SELECT id, previous FROM sync_changes WHERE event_id=? AND id > ? AND import_id != ? ORDER BY id LIMIT 1",
+                               (r["event_id"], r["id"], iid)).fetchone()
             if later and _rows_back(db, r, prev):   # (#911) a labitem: row by row, each record's own
                 continue
             if later:
@@ -1658,22 +1725,27 @@ def _unapply(db, iid):
                 if prev.get("moved"):   # (#960) what its rename of a medication took along, back where it was
                     medications.back(db, db.execute("SELECT profile_id FROM imports WHERE id=?", (iid,)).fetchone()[0], prev["moved"])
             continue
-        later = None
-        for x in db.execute("SELECT id, previous FROM sync_changes WHERE meta_import=? AND id > ? ORDER BY id",
-                            (r["meta_import"], r["id"])).fetchall():
-            p = records._dec(x["previous"])
-            if p["path"] == prev["path"] and p["key"] == prev["key"]:
-                later = x
-                break
-        if later:
-            db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (r["previous"], later["id"]))
-            continue
         m = db.execute("SELECT meta FROM imports WHERE id=?", (r["meta_import"],)).fetchone()
         meta = records._dec(m["meta"]) or {}
-        items = _meta_list(meta, prev["path"])
-        for i, x in enumerate(items or []):
-            if isinstance(x, dict) and x.get("key") == prev["key"]:
-                items[i] = prev["entry"]
+        items = _meta_list(meta, prev["path"]) or []
+        base = bases.get(iid) or bases.get(r["meta_import"])
+        held = [x for x in items if isinstance(x, dict) and x.get("key") == prev["key"]]
+        # where the import holds more than one of the key (two servers'), a later change of this one found what it left
+        whose = prev.get("server", records._server_of(held[0], base)) if len(held) > 1 else None
+        later = None
+        for x in db.execute("SELECT id, previous FROM sync_changes WHERE meta_import=? AND id > ? AND import_id != ? ORDER BY id",
+                            (r["meta_import"], r["id"], iid)).fetchall():
+            p = records._dec(x["previous"])
+            if p["path"] == prev["path"] and p["key"] == prev["key"] and (whose is None or records._server_of(p["entry"], base) == whose):
+                later = x, p
+                break
+        if later:
+            kept = {**{k: v for k, v in prev.items() if k != "server"}, **{k: v for k, v in later[1].items() if k == "server"}}
+            db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (records._enc(kept), later[0]["id"]))
+            continue
+        i = _slot(items, prev["key"], prev.get("server"), base)
+        if i is not None:
+            items[i] = prev["entry"]
         db.execute("UPDATE imports SET meta=? WHERE id=?", (records._enc(meta), r["meta_import"]))
     db.execute("DELETE FROM sync_changes WHERE import_id=?", (iid,))
 
@@ -1729,23 +1801,31 @@ def _rows_back(db, r, prev):
     (prev's "results", #869); one it changed keeps its version, and what it says was there before (theirs, and every
     later one's that saw this one's) becomes what this one found. #869's rule applied to the labitem whole: a pull's
     Hemoglobin back from Low to Normal undone under a later pull that changed the report's Platelets kept Normal, while
-    the history said it "gets back the range and flag it had". A report's own details go the same way. -> whether it was
-    a labitem (else the event goes as a whole, as before)"""
+    the history said it "gets back the range and flag it had". A report's own details go the same way. A later change
+    marked "wrote" (merge_copies: its pull wrote those rows' words, which the copy shown already said) keeps them: what
+    came after it saw its words. -> whether it was a labitem (else the event goes as a whole, as before)"""
     old = prev.get("detail")
     e = db.execute("SELECT id, import_id, body, detail FROM events WHERE id=?", (r["event_id"],)).fetchone()
     now = records._dec(e["detail"]) if e else None
     if not (isinstance(old, dict) and isinstance(old.get("rows"), list) and isinstance(now, dict) and isinstance(now.get("rows"), list)):
         return False
     laters = [(x["id"], records._dec(x["previous"])) for x in
-              db.execute("SELECT id, previous FROM sync_changes WHERE event_id=? AND id > ? ORDER BY id", (r["event_id"], r["id"])).fetchall()]
+              db.execute("SELECT id, previous FROM sync_changes WHERE event_id=? AND id > ? AND import_id != ? ORDER BY id",
+                         (r["event_id"], r["id"], r["import_id"])).fetchall()]
     seen = laters[0][1].get("detail") if isinstance(laters[0][1].get("detail"), dict) else {}   # what this one left
     was, left = _by_row(old), _by_row(seen)
     mine = {k for k in left if k not in was or not _same(left[k], was[k])}   # the rows this one changed or added
     nonrow = lambda d: {k: v for k, v in (d or {}).items() if k not in ROW_FIELDS}   # noqa: E731
 
-    def back(d):
+    line = lambda b: {k: v for k, v in b.items() if k != "abn"} if isinstance(b, dict) else b   # noqa: E731
+    was_line, seen_line = prev.get("body"), laters[0][1].get("body")   # the report's line in its body, as its details
+
+    def line_back(b):
+        return was_line if was_line and seen_line and _same(line(b), line(seen_line)) else b
+
+    def back(d, details=True):
         """d with what this one did taken out: each of its rows as it was where d's is what this one left it, one it
-        added gone; its report's details too."""
+        added gone; its report's details too (details)."""
         ids, rows, out = _row_ids(d), d.get("rows") or [], {"rows": [], "keys": []}
         keys = d.get("keys") if isinstance(d.get("keys"), list) else [None] * len(rows)
         for j, k in enumerate(ids):
@@ -1754,13 +1834,19 @@ def _rows_back(db, r, prev):
             row = was[k] if k in mine and _same(rows[j], left.get(k)) else rows[j]
             out["rows"].append(row)
             out["keys"].append(keys[j] if j < len(keys) else None)
-        base = nonrow(old) if _same(nonrow(d), nonrow(seen)) else nonrow(d)
+        base = nonrow(old) if details and _same(nonrow(d), nonrow(seen)) else nonrow(d)
         return {**base, **{k: v for k, v in d.items() if k in ROW_FIELDS and k not in ("rows", "keys")}, "rows": out["rows"],
                 **({"keys": out["keys"]} if isinstance(d.get("keys"), list) else {})}
-    cur = back(now)
-    if not _same(cur, now):
-        db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
-                   (records._enc(_with_abn(records._dec(e["body"]) or {}, cur["rows"])), records._enc(cur), e["id"]))
+    wrote = lambda p: {tuple(k) for k in p.get("wrote") or []}   # noqa: E731
+    changed = mine
+    mine = changed.difference(*(wrote(p) for _, p in laters))   # (now says what the last of them left)
+    # (#1068) "line", "details": a later one wrote the report's words on a copy no longer shown, so they stay
+    kept = lambda part: any((part,) in wrote(p) for _, p in laters)   # noqa: E731
+    body_now = records._dec(e["body"]) or {}
+    cur = back(now, not kept("details"))
+    said = _with_abn(body_now if kept("line") else line_back(body_now), cur["rows"])
+    if not (_same(cur, now) and _same(line(said), line(body_now))):
+        db.execute("UPDATE events SET body=?, detail=? WHERE id=?", (records._enc(said), records._enc(cur), e["id"]))
     # results this one updated in place (#869): back now, unless a later one changed it again, whose "before" it becomes
     mine_res, theirs = dict(prev.get("results") or []), {}
     for xid, p in laters:
@@ -1770,15 +1856,19 @@ def _rows_back(db, r, prev):
         if rid not in theirs:
             edits.follow_result(db, rid, body)
             db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
+    mine, seen_marks = changed, set()
     for xid, p in laters:   # what each later one says was there before: as this one found it, where it saw this one's
         d = p.get("detail")
         if not isinstance(d, dict) or not isinstance(d.get("rows"), list):
             continue
         res = [[rid, mine_res[rid] if theirs.get(rid) == xid and rid in mine_res else body] for rid, body in p.get("results") or []]
-        d = back(d)
-        q = {**p, "detail": d, "body": _with_abn(p.get("body") or {}, d["rows"]), **({"results": res} if res else {})}
+        d = back(d, ("details",) not in seen_marks)
+        body = p.get("body") or {}
+        q = {**p, "detail": d, "body": _with_abn(body if ("line",) in seen_marks else line_back(body), d["rows"]),
+             **({"results": res} if res else {})}
         if not _same(q, p):
             db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (records._enc(q), xid))
+        mine, seen_marks = mine - wrote(p), seen_marks | wrote(p)   # what comes after it saw that one's words
     return True
 
 
