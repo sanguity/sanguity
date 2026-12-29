@@ -82,6 +82,11 @@ def zip_of(entries, level=6, method=zipfile.ZIP_DEFLATED):
     return sink.getvalue()
 
 
+def entry(name, content):
+    """An entry of zip_of's, as canon.zipped writes it."""
+    return [name, content, "0600", "1980-01-01T00:00:00"]
+
+
 TEXT = b"BT /F1 10 Tf 40.00 700.00 Td (Haemoglobin 13.5) Tj ET\n" * 40
 
 
@@ -375,12 +380,32 @@ class PdfAll(unittest.TestCase):
 
 
 class Zipped(unittest.TestCase):
+    def test_each_entry_has_its_permissions_and_date(self):
+        def one(mode=0o600, date=(2026, 11, 15, 12, 0, 2), **kw):
+            sink = io.BytesIO()
+            with zipfile.ZipFile(sink, "w") as zf:
+                info = zipfile.ZipInfo("documents/1/a.txt", date)
+                info.external_attr = mode << 16
+                zf.writestr(info, b"x")
+            return canon.zipped(sink.getvalue(), **kw)["entries"][0]
+        self.assertEqual(one(), ["documents/1/a.txt", "x", "0600", "2026-11-15T12:00:02"])
+        self.assertEqual(one(as_given=lambda name: True), ["documents/1/a.txt", b"x", "0600", "2026-11-15T12:00:02"])
+        self.assertEqual(one(mode=0o100644)[2], "100644")
+        self.assertNotEqual(one(), one(mode=0o644))
+        self.assertNotEqual(one(), one(date=(2026, 11, 15, 12, 0, 4)))
+        inner = io.BytesIO()
+        with zipfile.ZipFile(inner, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(zipfile.ZipInfo("t", (2026, 1, 2, 3, 4, 6)), b"t", compress_type=zipfile.ZIP_DEFLATED)
+        [[_, content, _, _]] = canon.zipped(zip_of([("in.zip", inner.getvalue())]))["entries"]
+        self.assertEqual(content["zip"]["entries"][0][3], "2026-01-02T03:04:06")
+
     def test_entries_in_order_text_and_bytes(self):
         data = zip_of([("b.txt", "é\r\n".encode()), ("a.bin", b"\xff\x00"), ("b.txt", b"again")])
-        self.assertEqual(canon.zipped(data), {"entries": [["b.txt", "é\r\n"], ["a.bin", b"\xff\x00"], ["b.txt", "again"]]})
+        self.assertEqual(canon.zipped(data), {"entries": [entry("b.txt", "é\r\n"), entry("a.bin", b"\xff\x00"),
+                                                          entry("b.txt", "again")]})
 
     def test_a_byte_order_mark_stays(self):
-        self.assertEqual(canon.zipped(zip_of([("t.csv", b"\xef\xbb\xbfa")]))["entries"], [["t.csv", "\ufeffa"]])
+        self.assertEqual(canon.zipped(zip_of([("t.csv", b"\xef\xbb\xbfa")]))["entries"], [entry("t.csv", "\ufeffa")])
 
     def test_two_packings_are_the_same(self):
         entries = [("t.csv", TEXT)]
@@ -392,8 +417,8 @@ class Zipped(unittest.TestCase):
             return canon.zipped(zip_of([("summary.pdf", pdf_of(TEXT, level)), ("in.zip", zip_of([("t", TEXT)], level or 1))],
                                        method=zipfile.ZIP_STORED))
         self.assertEqual(outer(1), outer(9))
-        self.assertEqual(outer(9)["entries"], [["summary.pdf", {"pdf": canon.pdf(pdf_of(TEXT))}],
-                                               ["in.zip", {"zip": {"entries": [["t", TEXT.decode()]]}}]])
+        self.assertEqual(outer(9)["entries"], [entry("summary.pdf", {"pdf": canon.pdf(pdf_of(TEXT))}),
+                                               entry("in.zip", {"zip": {"entries": [entry("t", TEXT.decode())]}})])
 
     def test_a_file_the_user_gave_is_its_bytes(self):
         fast, small = pdf_of(TEXT, 1), pdf_of(TEXT, 9)
@@ -401,7 +426,8 @@ class Zipped(unittest.TestCase):
             return canon.zipped(zip_of([("documents/1/a.pdf", data), ("uploads/1/t.txt", b"text"), ("summary.pdf", data)]), **kw)
         mine = lambda name: name.startswith(("documents/", "uploads/"))
         self.assertEqual(got(fast, as_given=mine)["entries"],
-                         [["documents/1/a.pdf", fast], ["uploads/1/t.txt", b"text"], ["summary.pdf", {"pdf": canon.pdf(fast)}]])
+                         [entry("documents/1/a.pdf", fast), entry("uploads/1/t.txt", b"text"),
+                          entry("summary.pdf", {"pdf": canon.pdf(fast)})])
         self.assertNotEqual(got(fast, as_given=mine), got(small, as_given=mine))
         self.assertEqual(got(fast), got(small))
 
@@ -410,7 +436,7 @@ class Zipped(unittest.TestCase):
         stored = zip_of([("t", b"\xff")], method=zipfile.ZIP_STORED)
         broken = b"%PDF-1.4 /FlateDecode \xff"
         got = canon.zipped(zip_of([("p", plain), ("z", stored), ("x", broken)]))
-        self.assertEqual(got["entries"], [["p", plain], ["z", stored], ["x", broken]])
+        self.assertEqual(got["entries"], [entry("p", plain), entry("z", stored), entry("x", broken)])
 
 
 class Refusals(unittest.TestCase):
