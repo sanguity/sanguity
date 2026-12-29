@@ -36,7 +36,8 @@
                                          no values, dates, sources or notes, and profiles by number (--names: their
                                          names too). Read-only, safe while the app runs
   demo reset                             (demo mode only: SANGUITY_DEMO=1) make the demo again now, its records ending today, as its nightly reset does; safe while the app runs
-  version                                the version this server runs, as the app's menu says it (read-only)
+  version                                the version this server runs, as the app's menu says it, and whether this
+                                         install is ready for 0.5.0 (read-only)
   verify ARCHIVE                         check a backup is complete and undamaged
   check ARCHIVE                          restore a backup into a temporary folder beside it, compare it with what it
                                          says it holds, then delete the copy (the Admin page's Check a backup); safe
@@ -754,9 +755,10 @@ def run(argv):
         backup.refuse_unfinished()   # no command on part of the data, nor on a new database in its place
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
-    if argv and argv[0] == "version":   # (#1405) what the app's menu says; read-only, no database
-        from . import general
-        print(general.version()["label"])
+    if argv and argv[0] == "version":   # (#1405) what the app's menu says, and whether it's ready for 0.5.0; read-only
+        from . import general, ready
+        print(general.version()["label"], flush=True)
+        print(ready.words(ready.on_disk()), file=sys.stderr, flush=True)   # (the output itself stays the version alone)
         return
     if argv and argv[0] == "lab-names":   # read-only: never migrates or writes the database (lab_names.py)
         from . import lab_names

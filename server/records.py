@@ -1336,6 +1336,7 @@ def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
 
 
 EDGES = "lab_edges_kept"   # meta: backfill_edges has run (#812)
+EDGES_REPAIR = "records.edges"   # (repairs.py's name)
 
 
 def backfill_edges(db):
@@ -1344,30 +1345,33 @@ def backfill_edges(db):
     event's row printed, as the importers read it now (common.range_edge, with the point's own low and high: only where
     the printed number, read by the file's decimal commas, is its one limit); a point with an edge, or whose row prints
     none, is left as it is. Said in the app's log. -> how many results were given one; None when it has run before"""
-    from . import db as dbm
+    from . import db as dbm, repairs
     if dbm.meta_get(db, EDGES):
+        repairs.tried(db, EDGES_REPAIR)
         return None
+    left = set()
 
-    def opened(v):   # (a row that can't be read is left as it is: start-up goes on, #1044)
+    def opened(v, what):   # (a row that can't be read is left as it is, and counted: start-up goes on, #1044)
         try:
             return _dec(v)
         except (crypto.KeyError_, ValueError, TypeError):   # not its key or damaged; not base64, UTF-8 or JSON
+            left.add(what)
             return None
     n = 0
     with dbm.transaction(db):
         for (pid,) in db.execute("SELECT DISTINCT profile_id FROM results").fetchall():
-            items = [{**b, "id": r["id"], "imp": r["import_id"], "detail": opened(r["detail"])}
+            items = [{**b, "id": r["id"], "imp": r["import_id"], "detail": opened(r["detail"], f"event {r['id']}")}
                      for r in db.execute("SELECT id, import_id, body, detail FROM events WHERE profile_id=? AND detail IS NOT NULL", (pid,))
-                     if isinstance(b := opened(r["body"]), dict) and b.get("k") == "labitem"]
+                     if isinstance(b := opened(r["body"], f"event {r['id']}"), dict) and b.get("k") == "labitem"]
             details = {str(e["id"]): e["detail"] for e in items}
             rows = crossmatch._rows({"events": items, "details": details})
             if not rows:
                 continue
-            bodies = {r["id"]: (r["import_id"], _series_body(opened(r["body"])))
+            bodies = {r["id"]: (r["import_id"], _series_body(opened(r["body"], f"series {r['id']}")))
                       for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=?", (pid,))}
             changed = 0
             for r in db.execute("SELECT id, series_id, body FROM results WHERE profile_id=?", (pid,)).fetchall():
-                p, (imp, s) = opened(r["body"]), bodies.get(r["series_id"], (None, None))
+                p, (imp, s) = opened(r["body"], f"result {r['id']}"), bodies.get(r["series_id"], (None, None))
                 if not (isinstance(p, list) and len(p) > 3 and isinstance(s, dict)) or (len(p) > 7 and p[7]):
                     continue
                 lo, hi = crossmatch._num(p[2]), crossmatch._num(p[3])
@@ -1386,6 +1390,7 @@ def backfill_edges(db):
                 _bump(db, pid)
                 n += changed
         dbm.meta_set(db, EDGES, "1")
+    repairs.tried(db, EDGES_REPAIR, left)
     if n:
         print(f"Kept the edge of {n} lab result(s)' one-sided ranges from their printed range, as imports have since #780: "
               "a value at a limit that leaves it out (5 against \"<5\") is now flagged.", flush=True)

@@ -238,7 +238,7 @@ and aren't read from the file after that (see `corrections.example.json`).
 | `docker compose exec app python -m server.manage list` | Accounts, profiles and who has which role |
 | `docker compose exec app python -m server.manage remove-user NAME --hand-to OTHER` | Delete an account for good (also under **Settings → Install → Accounts and sign-in**); profiles only it owned go to OTHER |
 | `docker compose exec app python -m server.manage disable-2fa NAME` | Turn off two-factor sign-in for someone who lost their phone and recovery codes |
-| `docker compose exec app python -m server.manage version` | The version this server runs, as your menu says it (a checkout: its last release, `-dev` and the commit where the server can read the checkout's CHANGELOG.md and `.git`, else "a checkout"; a compose checkout install's app container can't); read-only |
+| `docker compose exec app python -m server.manage version` | The version this server runs, as your menu says it (a checkout: its last release, `-dev` and the commit where the server can read the checkout's CHANGELOG.md and `.git`, else "a checkout"; a compose checkout install's app container can't), then whether this install is ready for 0.5.0; read-only |
 | `docker compose exec app python -m server.manage lab-names [--profile ID] [--names] [--json]` | Each lab name in the records with its units, LOINC codes, result count and the test Labs charts it as, then names that are likely one test, then the names not in Sanguity's list with the name Labs shows each by; names only (no values, dates or sources), read-only, safe while the app runs |
 | `git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d` | Update a checkout install, and the images it runs on |
 
@@ -333,8 +333,11 @@ docker compose pull && docker compose up -d
 
 [Ports and other changes of your own](#ports-and-other-changes-of-your-own) shows what goes in `compose.override.yaml`.
 
-Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Each release image is built on
-the Python and Alpine images of its day, so upgrading also brings their security patches.
+Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Before going to 0.5.0, Settings →
+Install → About (or `server.manage version`) must say **Ready for 0.5.0: yes**; if it's not known, start 0.4.2 or later once.
+Where it says no, the app's log says what is in the way, such as no free disk space
+(**corrections** and **milestones** wait for the first profile); once that is put right, start the app again.
+Each release image is built on the Python and Alpine images of its day, so upgrading also brings their security patches.
 
 **One-click, a release install with the optional updater:** an admin presses **Update now** in the app instead; see [One-click updates](#one-click-updates-optional).
 

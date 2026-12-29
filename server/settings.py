@@ -2267,6 +2267,7 @@ def rename(db, key, name, to, pid=None, uid=None, by=None):
 OLD_LAB_NAMES = ("Automated Abs Neutrophil Cnt", "Lymphocytes Absolute", "Platelet Count", "Potassium, Blood",
                  "Sodium, Blood", "Total Bilirubin")   # labNicknames' default's names before #1332
 NAMES_KEPT = "labNicknames.kept"   # meta: keep_record_names has run
+NAMES_REPAIR = "settings.lab_names"   # (repairs.py's name)
 
 
 def record_names_kept(names):
@@ -2281,11 +2282,13 @@ def keep_record_names(db):
     of maps changed. The app's start runs it, and so does every python -m server.manage command that checks the key,
     before it does anything else: a map stored before it runs (an export's, sanguity-settings/3, by manage import before
     the app's first start on this version) is already in today's terms, and must not be filled."""
+    from . import repairs
     if dbm.meta_get(db, NAMES_KEPT):
+        repairs.tried(db, NAMES_REPAIR)
         return 0
-    s, n = SETTINGS["labNicknames"], 0
+    s, n, left = SETTINGS["labNicknames"], 0, []
     with dbm.transaction(db):
-        for r in db.execute("SELECT key, profile_id, user_id, value, sealed FROM settings WHERE key=?", (s.key,)).fetchall():
+        for r in db.execute("SELECT id, key, profile_id, user_id, value, sealed FROM settings WHERE key=?", (s.key,)).fetchall():
             scope = "profile" if r["profile_id"] is not None else "user" if r["user_id"] is not None else "install"
             try:
                 have = _load(r)
@@ -2294,9 +2297,11 @@ def keep_record_names(db):
                 put(db, s.key, record_names_kept(have), scope, r["profile_id"], r["user_id"])
                 n += 1
             except (ValueError, TypeError, crypto.KeyError_) as e:   # SettingError is one; KeyError_: a sealed row that fails its check
+                left.append(f"setting {r['id']}")
                 print(f"Lab names at scope {scope} ({r['profile_id'] or r['user_id'] or 'the install'}) left as they are: "
                       f"{type(e).__name__}", flush=True)
         dbm.meta_set(db, NAMES_KEPT, "1")
+    repairs.tried(db, NAMES_REPAIR, left)
     return n
 
 
