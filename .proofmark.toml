@@ -24,20 +24,74 @@ extra = [
   "Prefer removing surface to adding guards.",
   "A browser_check part runs alone: what it needs from earlier parts comes from an `if PART == ...` prelude through the app, and a module goes in the file's top imports (tests/test_browser_parts.py).",
   "Run a browser_check that takes minutes in a detached worktree at the commit under test: its server reloads files as they change.",
+  "Rust tests go in crates/*/tests/, never in src/; a feature's stub is committed before its failing test.",
 ]
 
 [code]
-paths = ["server/", "www/"]
+paths = ["server/", "www/", "crates/*/src/**"]
+# A Python handler that catches everything; in Rust, a panic on bad input (unwrap, expect, panic!, todo!,
+# unimplemented!) or an error thrown away (let _ =, an empty Err(_) arm, .ok();).
+broad_catch_pattern = 'except *(\(.*)?(Exception|BaseException)|except *:|\.unwrap\(\)|\.expect\(|(panic|todo|unimplemented)!|let _ *=|Err\(_\) *=> *(\{ *\}|\(\))|\.ok\(\);'
 
 [tests]
-files = '^tests/test_.*\.py$'
-run_one = 'rc=0; for f in {files}; do python3 "$f" || rc=1; done; exit $rc'
-run_all = 'rc=0; for f in tests/test_*.py; do python3 "$f" || rc=1; done; exit $rc'
-property_paths = '(?i)server/.*(import|normali[sz])'
+dirs = ["tests/", "crates/*/tests/**"]
+files = '^tests/test_.*\.py$|^crates/[^/]+/tests/[^/]+\.rs$'
+run_one = 'python3 tools/run_tests.py {files}'
+# cargo may be only in ~/.cargo/bin; there is no Rust to test while there is no crates/.
+run_all = 'rc=0; for f in tests/test_*.py; do python3 "$f" || rc=1; done; if [ -d crates ]; then (cd crates && PATH="$PATH:$HOME/.cargo/bin" cargo test --locked --workspace) || rc=1; fi; exit $rc'
+# tools/run_tests.py's words for a file in which no test ran (it didn't build, say) and for no cargo: neither is red.
+build_failure_pattern = '^ran no test: |cargo not found'
+assert_pattern = '(self\.assert|\bassert\b|expect\(|assert[a-z_]*!)'
+# After pytest's and unittest's: a Rust test turned off or made to pass, a lint silenced, code that differs under test,
+# unsafe, a runner in place of the tests' own binary, and a Cargo target without the test harness or without its tests.
+skip_patterns = [
+  '@skip', 'pytest.mark.skip', '\.skip\(', 'xfail',
+  '#\[ignore', '#\[should_panic', '#!?\[(allow|expect)\(', 'cfg!\(test\)', 'cfg\(not\(test\)\)', 'cfg_attr\(.*ignore',
+  '(^|[^A-Za-z_])unsafe *(\{|fn|impl)', 'assert!\(true',
+  '''(^[+]?[ \t]*|[.{,] *)["']?runner["']? *= *["'\[]''', 'harness *= *false|autotests *= *false',
+]
+property_paths = '(?i)(server/.*(import|normali[sz])|crates/.*(import|normali[sz]|pars|read))'
 rules = [
   {paths = '^www/css/', tests = ["tests/test_css_tokens.py", "tests/test_palette.py"], why = "www/css changed"},
   {paths = '^docs/|\.md$', tests = ["tests/test_doc_places.py"], why = "docs changed"},
   {paths = '^\.github/workflows/check\.yml$', tests = ["tests/test_ci_changes.py"], why = "check.yml changed"},
+  # Server files that no tests.map rule or file name leads to a test for, each with a test that calls it.
+  {paths = '^server/(accounts|alerts|atrest|passkeys|twofactor)\.py$|^server/passwords/common\.txt\.gz$', tests = ["tests/test_api.py"], why = "covers it"},
+  {paths = '^server/routes_appeals\.py$', tests = ["tests/test_appeals.py"], why = "covers it"},
+  {paths = '^server/(bidi|routes_followups|routes_requests)\.py$', tests = ["tests/test_calendar.py"], why = "covers it"},
+  {paths = '^server/(routes_connect|smart)\.py$', tests = ["tests/test_connections.py"], why = "covers it"},
+  {paths = '^server/routes_same\.py$', tests = ["tests/test_crossmatch.py"], why = "covers it"},
+  {paths = '^server/demo_limits\.py$', tests = ["tests/test_demo_mode.py"], why = "covers it"},
+  {paths = '^server/(directory/__init__|directory/build|directory/update|routes_directory)\.py$', tests = ["tests/test_directory.py"], why = "covers it"},
+  {paths = '^server/(directory/build|directory/update)\.py$', tests = ["tests/test_outside.py"], why = "covers it"},
+  {paths = '^server/(doccat|routes_doccat)\.py$', tests = ["tests/test_doc_catalog.py"], why = "covers it"},
+  {paths = '^server/(docrules|docsuggest|routes_docrules)\.py$', tests = ["tests/test_doc_rules.py"], why = "covers it"},
+  {paths = '^server/drawdates\.py$', tests = ["tests/test_edits.py"], why = "covers it"},
+  {paths = '^server/problems\.py$', tests = ["tests/test_emergency.py"], why = "covers it"},
+  {paths = '^server/one_import\.py$', tests = ["tests/test_export.py"], why = "covers it"},
+  {paths = '^server/routes_family\.py$', tests = ["tests/test_family.py"], why = "covers it"},
+  {paths = '^server/routes_host\.py$', tests = ["tests/test_general_host.py"], why = "covers it"},
+  {paths = '^server/routes_household\.py$', tests = ["tests/test_household.py"], why = "covers it"},
+  {paths = '^server/(brought|corrected_here|rowprint)\.py$', tests = ["tests/test_import_history.py"], why = "covers it"},
+  {paths = '^server/bidi\.py$', tests = ["tests/test_importer_csv.py"], why = "covers it"},
+  {paths = '^server/importers/epic_mychart\.py$', tests = ["tests/test_importer_epic_mychart.py"], why = "covers it"},
+  {paths = '^server/importers/pdf_layouts/(__init__|labcorp|quest)\.py$', tests = ["tests/test_importer_pdf_labs.py"], why = "covers it"},
+  {paths = '^server/(importers/_people|importers/sanguity)\.py$', tests = ["tests/test_importers.py"], why = "covers it"},
+  {paths = '^server/tracebacks\.py$', tests = ["tests/test_jobs.py"], why = "covers it"},
+  {paths = '^server/journal_photos\.py$', tests = ["tests/test_journal.py"], why = "covers it"},
+  {paths = '^server/(routes_labmaps|unitreview)\.py$', tests = ["tests/test_lab_mapping.py"], why = "covers it"},
+  {paths = '^server/manual_items\.py$', tests = ["tests/test_manual.py"], why = "covers it"},
+  {paths = '^server/med_reminders\.py$', tests = ["tests/test_med_log.py"], why = "covers it"},
+  {paths = '^server/med_reminders\.py$', tests = ["tests/test_medications.py"], why = "covers it"},
+  {paths = '^server/https_guard\.py$', tests = ["tests/test_nesting.py"], why = "covers it"},
+  {paths = '^server/routes_notify\.py$', tests = ["tests/test_notify.py"], why = "covers it"},
+  {paths = '^server/routes_oidc\.py$', tests = ["tests/test_oidc.py"], why = "covers it"},
+  {paths = '^server/(importers/scan_labs|importers/pdf_layouts/quest)\.py$', tests = ["tests/test_scan_labs.py"], why = "covers it"},
+  {paths = '^server/https_guard\.py$', tests = ["tests/test_server_settings.py"], why = "covers it"},
+  {paths = '^server/(routes_watch|watch_keys)\.py$', tests = ["tests/test_settings.py"], why = "covers it"},
+  {paths = '^server/med_supply\.py$', tests = ["tests/test_supply.py"], why = "covers it"},
+  {paths = '^server/routes_uploads\.py$', tests = ["tests/test_uploads.py"], why = "covers it"},
+  {paths = '^server/(routes_prep|stale)\.py$', tests = ["tests/test_visitprep.py"], why = "covers it"},
 ]
 line_rules = [
   {paths = '^server/', lines = '@(app|router|api)\.(get|post|put|patch|delete|route|api_route)\(|APIRouter|add_api_route|\bneed\(|\bSCHEMA\b|FIELDS\b|CREATE TABLE|ALTER TABLE|ADD COLUMN', tests = ["tests/test_security_refresh.py"], why = "adds a route, need() or column"},
@@ -50,6 +104,10 @@ tests = "tests/test_{name}.py"
 [[tests.map]]
 source = '^server/(?P<name>\w+)\.py$'
 tests = "tests/test_{name}_*.py"
+
+[[tests.map]]
+source = '^crates/(?P<name>[^/]+)/src/'
+tests = "crates/{name}/tests/*.rs"
 
 [long_check]
 command = "python3 tests/browser_check.py --part {part}"
@@ -64,14 +122,14 @@ viewports = [375, 412]
 screenshot_widths = [412, 1400]
 
 [selfcheck.paths]
-ACC = '(?i)server/.*(auth|session|login|share|phone|calendar|need)|server/app|server/routes'
-ENC = '(?i)atrest|server/db\.py|server/.*log'
-IN = '(?i)import|upload|phone|watch|fhir|settings|normali[sz]'
+ACC = '(?i)server/.*(auth|session|login|share|phone|calendar|need)|server/app|server/routes|crates/(server|net|phone)'
+ENC = '(?i)atrest|server/db\.py|server/.*log|crates/(vault|store)'
+IN = '(?i)import|upload|phone|watch|fhir|settings|normali[sz]|crates/(records|server|phone)'
 OUT = '(?i)csv|pdf|export|www/.*\.js$|render|template'
-NET = '(?i)server/net\.py'
+NET = '(?i)server/net\.py|crates/(server|net|phone)'
 CFG = '(?i)settings|config'
-FAIL = '^server/'
-DATA = '(?i)delete|undo|backup|export|job|server/db\.py'
+FAIL = '^server/|^crates/'
+DATA = '(?i)delete|undo|backup|export|job|server/db\.py|crates/(store|actions)'
 DOC = '(?i)^docs/|\.md$|^www/.*\.html$|help'
 TEST = '^(?!docs/|tests/)(?!.*\.md$)'
 
@@ -82,7 +140,7 @@ IN = '(?i)request\.(files|form|json)|UploadFile|json\.loads|zipfile|csv\.reader|
 OUT = '(?i)Content-Disposition|HTMLResponse|csv\.writer|innerHTML|textContent|\bel\(|filename'
 NET = '(?i)httpx|requests\.|urllib|socket\.|aiohttp|net\.\w+\('
 CFG = '(?i)getenv|environ|settings\.|config\.|\.env\b'
-FAIL = '(?i)\bexcept\b|\bor \w+\(\)|\bor \[\]|\bor \{\}|\bor None\b|^\s*pass$'
+FAIL = '(?i)\bexcept\b|\bor \w+\(\)|\bor \[\]|\bor \{\}|\bor None\b|^\s*pass$|unwrap_or_default|if let Ok|\?;'
 DATA = '(?i)delete|unlink|rmtree|DROP |remove\(|undo|thread|background'
 
 [selfcheck.notes]
@@ -97,27 +155,31 @@ DOC = "No medical advice wording anywhere."
 [review]
 actors = ["anonymous visitor", "share-link holder", "phone-secret holder", "viewer", "member", "admin",
           "author of an imported file"]
-guard_pattern = '^\s*(if not |if .* is None|raise |need\(|return (None|False|\[\]|\{\})\b|abort\(|HTTPException|assert )'
+guard_pattern = '^\s*(if not |if .* is None|raise |need\(|return (None|False|\[\]|\{\})\b|abort\(|HTTPException|assert |return Err\(|bail!|ensure!)'
 
 [[review.risks]]
 name = "auth"
-paths = '(?i)server/(auth|session|login|security|need)'
+paths = '(?i)server/(auth|session|login|security|need)|crates/server/'
 
 [[review.risks]]
 name = "share links"
-paths = '(?i)share'
+paths = '(?i)share|crates/server/'
 
 [[review.risks]]
 name = "phone receiver"
-paths = '(?i)phone|watch'
+paths = '(?i)phone|watch|crates/phone/'
 
 [[review.risks]]
 name = "importers"
-paths = '(?i)import|normali[sz]'
+paths = '(?i)import|normali[sz]|crates/records/'
 
 [[review.risks]]
 name = "data mutation"
-paths = '(?i)server/db\.py|delete|undo|migrat|backup|export'
+paths = '(?i)server/db\.py|delete|undo|migrat|backup|export|crates/(store|actions)/'
+
+[[review.risks]]
+name = "vault and keys"
+paths = '(?i)crates/(vault|pycompat)/'
 
 [[review.risks]]
 name = "CI"
