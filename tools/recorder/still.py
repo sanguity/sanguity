@@ -28,10 +28,13 @@ def hold(instant, seed):
     """From here on this process's secrets.token_* give out values made from seed, what else draws from the system
     raises (UNHELD), and the app's clock (clock.time, and clock.now and today with it) and db.now() stand at instant.
     A row's version (stale.rev) hashes its sealed body, nonce and all, so it is a random value too: each one is among
-    the values given out. The server has to be on the path."""
+    the values given out. So is what is hashed from a medicine's random key of one's own ("own:…"): the tag in a
+    running-low notification's key (notify._refill_tag) and the UID of its supply's event in a calendar feed
+    (calendar._uid). The server has to be on the path."""
     from server import clock, db
     # before UNHELD: it imports the web framework, which draws a uuid4 as it loads (not in an older server)
-    stale = importlib.import_module("server.stale") if importlib.util.find_spec("server.stale") else None
+    stale, calendar, notify = (importlib.import_module(name) if importlib.util.find_spec(name) else None
+                               for name in ("server.stale", "server.calendar", "server.notify"))
     rng, now = random.Random(seed), [instant]
     draw, given = rng.randbytes, Given(rng, lambda t: now.__setitem__(0, t))
 
@@ -58,19 +61,26 @@ def hold(instant, seed):
     clock.time = lambda: now[0]
     db.now = lambda: int(now[0])
     if stale:
-        _versions(stale, given)
+        _noted(given, stale, "rev", lambda row, more=(): True)
+    if calendar:
+        _noted(given, calendar, "_uid", lambda secret, pid, ident: ident.startswith("supply|own:"),
+               lambda uid: uid.partition("@")[0])
+    if notify and hasattr(notify, "_refill_tag"):
+        _noted(given, notify, "_refill_tag", lambda db, key: str(key).startswith("own:"))
     return given
 
 
-def _versions(stale, given):
-    rev = stale.rev
+def _noted(given, module, name, drawn, part=lambda value: value):
+    """module's function replaced by one that puts what it returns (part of it) among the values given out, each once,
+    where drawn says its arguments were made from a random value."""
+    made = getattr(module, name)
 
-    def noted(row, more=()):
-        value = rev(row, more)
-        if value not in given.values:
-            given.values.append(value)
+    def noted(*args, **kwargs):
+        value = made(*args, **kwargs)
+        if drawn(*args, **kwargs) and part(value) not in given.values:
+            given.values.append(part(value))
         return value
-    stale.rev = noted
+    setattr(module, name, noted)
 
 
 _MODULE = '''"""Written by tools/recorder/still.py: what holds a process the server runs in still, and hears it."""

@@ -83,7 +83,9 @@ recorded. The clock, `db.now()` and `secrets.token_*` are held still
 (`still.py`, which also lists every other use of the clock or randomness in `server/`, each with why it can't matter).
 A row's version (`"rev"`, `stale.rev`) hashes its sealed body, whose nonce is random, so no other writer can make the
 same one: it counts as a random value, each one in `case.json`'s `random` once, and a comparison pairs it like any
-other. `tempfile`'s names are counted; `secrets.choice`, `randbelow`, `randbits`, `SystemRandom` and `uuid4` raise. No socket
+other. So is what is hashed from the random key of a medicine of one's own (`own:…`), since no other writer is given
+the same key: the tag in a running-low notification's key and the 32 hex digits of its supply's event UID in a
+calendar feed. `tempfile`'s names are counted; `secrets.choice`, `randbelow`, `randbits`, `SystemRandom` and `uuid4` raise. No socket
 is reached and no name looked up, text recognition is off, `pdf_labs` has a day where it has 10 and 30 seconds, and a
 case's process that passes `--time-limit` (1,800 seconds) is stopped and counts as died. It refuses to start a case
 whose time zone the system doesn't know, or with a folder of the server's outside the case's work folder.
