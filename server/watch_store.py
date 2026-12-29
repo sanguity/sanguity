@@ -193,12 +193,17 @@ def _remove(path):
         pass
 
 
-def _clear(path):
-    """What nothing needs any more, away; one that can't be now is left for the next time."""
+def _clear(path, why=None):
+    """What nothing needs any more, away; one that can't be now is left for the next time. Returns whether it's gone; why:
+    a list the error of one that isn't is added to."""
     try:
         _remove(path)
     except OSError as e:
         log.error("a file of watch data couldn't be removed: %s", type(e).__name__)
+        if why is not None:
+            why.append(e)
+        return False
+    return True
 
 
 def _target(db, pid):
@@ -441,13 +446,15 @@ def rebuild(db, pid, prune=True):
     return merged
 
 
-def _merged_again(db, pid):
+def _merged_again(db, pid, why=None):
     """rebuild, or False where it can't be done now, as an import's own file can't be read or there's no room: that stops neither a start nor
-    what's done for the others. The marks and what was set aside stay, for the next time."""
+    what's done for the others. The marks and what was set aside stay, for the next time. why: a list the error is added to."""
     try:
         rebuild(db, pid)
     except BAD as e:
         log.error("profile %s: its watch data couldn't be merged again: %s", pid, type(e).__name__)
+        if why is not None:
+            why.append(e)
         return False
     return True
 
@@ -747,11 +754,12 @@ def _migrate_profile(db, pid):
     return True
 
 
-def drop_gone(db, pid, undoing=False, first=lambda: None):
+def drop_gone(db, pid, undoing=False, first=lambda: None, why=None):
     """Remove the summaries of profile pid's imports that no longer exist (one whose saving failed after its file was
     written; demo mode's reset, #1176, each day's replaced import), and with undoing what an undo set aside (UNDOING:
     only when no undo can be running, at start-up) and the marks (STALE, SAVING). Returns whether there were any; the
-    caller rebuilds then, or gives it as first, done before any goes: they're there still if that fails, or gives False."""
+    caller rebuilds then, or gives it as first, done before any goes: they're there still if that fails, or gives False.
+    why: _clear's."""
     d = imports_dir(pid)
     if not os.path.isdir(d):
         return False
@@ -760,7 +768,7 @@ def drop_gone(db, pid, undoing=False, first=lambda: None):
     if gone and first() is False:
         return True
     for name in gone:
-        _clear(os.path.join(d, name))
+        _clear(os.path.join(d, name), why)
     return bool(gone)
 
 
@@ -775,13 +783,16 @@ _ASIDE = re.compile(r"\.undoing-([0-9]{1,18})-[0-9a-f]+|([0-9]{1,18})\.json\.und
 
 def _put_back(db, pid):
     """At start-up, when no undo can be running: what one set aside goes back to its import where that's still there, as the undo
-    never committed (the app ended before). A server's merged file is marked for it (STALE)."""
+    never committed (the app ended before). A server's merged file is marked for it (STALE). Cycle records go back only where
+    tracking is on: what's deleted since stays deleted."""
     from . import cycle_tracking
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,))}
     for d in (imports_dir(pid), cycle_tracking.imported_dir(pid)):
         for name in _names(d):   # (one that can't be listed isn't empty: what comes next would delete what's in it)
             m = _ASIDE.fullmatch(name)
             iid = int(m.group(1) or m.group(2)) if m else None
+            if m and m.group(2) and (cycle_tracking.unreadable(db, pid) or not cycle_tracking.is_on(db, pid)):
+                continue
             if iid in live and not os.path.exists(to := os.path.join(d, f"{iid}.json")):
                 if not config.PHONE and not _marks(pid, STALE):
                     _mark(pid, STALE + secrets.token_hex(4))
@@ -811,15 +822,17 @@ def cut_short(db):
         _made_whole(db, pid)
 
 
-def _passing_over(pid, do):
-    """At a start: whether do() could be done of this profile's watch data. What can't be now is passed over, for the next start: it stops neither this one
-    nor what's done for the others."""
+def _passing_over(pid, do, why=None):
+    """At a start: whether do() could be done of this profile's watch data (it says False where it couldn't, having said why).
+    What can't be now is passed over, for the next start: it stops neither this one nor what's done for the others. why: a
+    list the error is added to."""
     try:
-        do()
+        return do() is not False
     except BAD as e:
         log.error("profile %s: its watch data couldn't be put right at the start: %s", pid, type(e).__name__)
+        if why is not None:
+            why.append(e)
         return False
-    return True
 
 
 def _made_whole(db, pid):
@@ -923,28 +936,31 @@ def migrate(db):
     that never committed set aside (_put_back), and drop the
     summaries of imports that no longer exist (one whose saving failed after its file was written, an undo stopped
     before it tidied up), rebuilding those profiles' merged files; and once, those with imports typed in, whose days
-    merged before #783 weren't marked as typed in. Returns how many profiles were migrated."""
-    from . import repairs
-    n, mark, all_, left = 0, not dbm.meta_get(db, TYPED_MARKED), True, []
+    merged before #783 weren't marked as typed in. Returns how many profiles were migrated. What couldn't be done for want
+    of room is noted as owed (a later start can finish it), and a profile with anything else that couldn't as left."""
+    from . import cycle_tracking, repairs
+    n, mark, all_, left, owed = 0, not dbm.meta_get(db, TYPED_MARKED), True, [], False
     for (pid,) in db.execute("SELECT id FROM profiles ORDER BY id").fetchall():
-        kept = []
+        kept, why = [], []
 
         def tidied():
             if not os.path.isdir(imports_dir(pid)):
                 return
-            again = lambda: _merged_again(db, pid)   # noqa: E731
-            if not drop_gone(db, pid, undoing=True, first=again) and mark and set(layers(db, pid)) & typed_imports(db, pid) and not again():
-                raise Unread("Days typed in couldn't be marked.")
+            again = lambda: _merged_again(db, pid, why)   # noqa: E731
+            if not drop_gone(db, pid, undoing=True, first=again, why=why) and mark and set(layers(db, pid)) & typed_imports(db, pid):
+                again()   # (days typed in are marked by it)
+            return not why
         # (what an undo set aside goes only once it's sure that nothing of it goes back)
-        fine = _passing_over(pid, lambda: kept.append(_migrate_profile(db, pid))) and _passing_over(pid, lambda: _put_back(db, pid))
-        fine = fine and all([_passing_over(pid, lambda: _tidy_cycle(db, pid)), _passing_over(pid, tidied)])   # (#223)
+        fine = _passing_over(pid, lambda: kept.append(_migrate_profile(db, pid)), why) and _passing_over(pid, lambda: _put_back(db, pid), why)
+        fine = fine and all([_passing_over(pid, lambda: _tidy_cycle(db, pid, why=why), why), _passing_over(pid, tidied, why)])   # (#223)
         _made_whole(db, pid)
         n, all_ = n + any(kept), all_ and fine
-        left += [] if fine else [f"profile {pid}"]
+        room = [getattr(e, "errno", None) in cycle_tracking.NO_SPACE or getattr(e, "full", False) for e in why]
+        owed = owed or any(room)
+        left += [f"profile {pid}"] if not all(room) else []
     if mark and all_:
         dbm.meta_set(db, TYPED_MARKED, "1")
-    if left:   # tried and left, so never owed: a file nobody can read doesn't keep an install from 0.5.0
-        repairs.tried(db, REPAIR, left)
+    repairs.tried(db, REPAIR, left, owed)   # a file nobody can read is left, never owed: it doesn't keep an install from 0.5.0
     return n
 
 
@@ -966,18 +982,23 @@ def tidy_unsaved(db, pid):
             _remove(path)
 
 
-def _tidy_cycle(db, pid, undoing=True):
+def _tidy_cycle(db, pid, undoing=True, why=None):
     """At start-up: drop the cycle records (#223) of imports that no longer exist, and of an undo stopped half-way (undoing:
-    only when no undo can be running)."""
+    only when no undo can be running). While the profile's tracking setting can't be read, what an undo set aside of an import
+    that's there stays. Returns False where one couldn't be removed; why: _clear's."""
     from . import cycle_tracking
     d = cycle_tracking.imported_dir(pid)
     names = os.listdir(d) if os.path.isdir(d) else []
     ids = [int(x[:-5]) for x in names if x.endswith(".json") and x[:-5].isdecimal()]
+    asides = {x: int(m[2]) for x in names if (m := _ASIDE.fullmatch(x)) and m[2]}
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
-                                     (pid, json.dumps(ids)))} if ids else set()
+                                     (pid, json.dumps(ids + list(asides.values()))))} if ids or asides else set()
+    keep = {x for x, i in asides.items() if i in live} if asides and cycle_tracking.unreadable(db, pid) else set()
+    done = True
     for x in names:
-        if (undoing or UNDOING not in x) and not (x.endswith(".json") and x[:-5].isdecimal() and int(x[:-5]) in live):
-            _clear(os.path.join(d, x))
+        if (undoing or UNDOING not in x) and x not in keep and not (x.endswith(".json") and x[:-5].isdecimal() and int(x[:-5]) in live):
+            done = _clear(os.path.join(d, x), why) and done
+    return done
 
 
 def exists(db, pid):

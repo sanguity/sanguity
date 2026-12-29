@@ -846,13 +846,16 @@ def drop_imported(db, pid, who=None, ip=None, start=False, full=None):
 
 
 def _drop_files(d, upto):
-    """(drop_imported) The imports' own cycle records in d (imported_dir's), up to import id upto (None: all), and d
-    once it's empty."""
+    """(drop_imported) The imports' own cycle records in d (imported_dir's), up to import id upto (None: all), those an
+    undo set aside too (watch_store._ASIDE), and d once it's empty."""
     if upto is None:
         shutil.rmtree(d, ignore_errors=True)
     elif os.path.isdir(d):
+        from . import watch_store
         for n in os.listdir(d):
-            if n.endswith(".json") and n[:-5].isdecimal() and int(n[:-5]) <= upto:
+            m = watch_store._ASIDE.fullmatch(n)
+            iid = m and m[2] or (n[:-5] if n.endswith(".json") and n[:-5].isdecimal() else None)
+            if iid and int(iid) <= upto:
                 os.remove(os.path.join(d, n))
         if not os.listdir(d):
             os.rmdir(d)

@@ -502,8 +502,83 @@ class Damaged(unittest.TestCase):
         with mock.patch.object(watch_store, "_write", side_effect=OSError(errno.ENOSPC, "full")):   # weakened: a full disk's own error
             self.started()
         self.assertTrue(self.left(pid))
+        self.assertEqual(self.watch_row(), (True, 0), "a later start can finish it")
         self.started()
-        self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+        self.assertEqual((self.shown(pid), self.left(pid), self.watch_row()), ("ab", [], (False, 0)))
+
+    def set_aside(self, pid, a):
+        """Import a's cycle records as an undo that never ended left them (a backup made during it, restored)."""
+        path = cycle_tracking.imported_path(pid, a)
+        os.replace(path, path + ".undoing-ab12cd34")
+
+    def cycle_files(self, pid):
+        d = cycle_tracking.imported_dir(pid)
+        return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+    def watch_row(self):
+        """(whether watch data is owed, how many of it was left), as the last start noted them."""
+        row = json.loads(dbm.meta_get(self.db, ready.ROW))
+        return "watch data" in row["owed"], row["left"].get("watch data", 0)
+
+    def test_deleted_cycle_records_an_undo_set_aside_stay_deleted(self):
+        for how in ("a restore's deletion", "a start alone"):
+            with self.subTest(how):
+                pid, a, b = self.two()
+                self.set_aside(pid, a)
+                cycle_tracking.turn(self.db, pid, False, self.uid)
+                if how == "a restore's deletion":
+                    with dbm.transaction(self.db):
+                        cycle_tracking._set_note(self.db, cycle_tracking.RESTORED, [pid])
+                    cycle_tracking.restored(self.db, start=False)
+                    self.assertEqual(self.cycle_files(pid), [])
+                self.started()
+                self.assertEqual(self.cycle_files(pid), [])
+
+    def test_a_deletion_up_to_an_import_takes_whats_set_aside_of_those(self):
+        pid, a, b = self.two()
+        self.set_aside(pid, a)
+        self.set_aside(pid, b)
+        cycle_tracking._drop_files(cycle_tracking.imported_dir(pid), a)
+        self.assertEqual(self.cycle_files(pid), [f"{b}.json.undoing-ab12cd34"])
+
+    def test_cycle_records_stay_set_aside_while_the_setting_cant_be_read(self):
+        pid, a, b = self.two()
+        self.set_aside(pid, a)
+        was = self.cycle_files(pid)
+        with mock.patch.object(cycle_tracking, "setting", side_effect=cycle_tracking.Unreadable("made up")):
+            self.started()
+        self.assertEqual(self.cycle_files(pid), was)
+        self.started()   # read again, with tracking on: given back
+        self.assertEqual(self.cycle_files(pid), sorted(f"{i}.json" for i in (a, b)))
+
+    def test_a_failed_rebuild_is_counted(self):
+        pid, a, _ = self.two()
+        self.files(pid, a)   # (a mark: the start merges again)
+        path = watch_store.layer_path(pid, a)
+        with open(path, "rb") as f:
+            whole = f.read()
+        flip(path)
+        self.started()
+        self.assertEqual(self.watch_row(), (False, 1))
+        with open(path, "wb") as f:
+            f.write(whole)
+        self.started()
+
+    def test_cycle_records_that_couldnt_be_removed_are_counted(self):
+        pid, a, _ = self.two()
+        with dbm.transaction(self.db):
+            self.db.execute("DELETE FROM imports WHERE id=?", (a,))
+        real = watch_store._remove
+
+        def no(path):
+            if path == cycle_tracking.imported_path(pid, a):
+                raise PermissionError(13, "no")
+            real(path)
+        with mock.patch.object(watch_store, "_remove", no):   # weakened: one file that can't be removed
+            self.started()
+        self.assertEqual(self.watch_row(), (False, 1))
+        self.started()
+        self.assertEqual(self.cycle_files(pid), [f for f in self.cycle_files(pid) if f != f"{a}.json"])
 
     def test_a_server_says_and_counts_the_one_it_passes_over(self):
         pid, a, _ = self.two()
