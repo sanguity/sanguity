@@ -498,10 +498,10 @@ class Settings(unittest.TestCase):
                 settings.forget_saved()
 
     def test_a_note_of_what_was_taken_in_of_any_shape(self):
-        """One that's no object, or holds something else where an object goes, is as an empty one: nothing's taken in again, and
-        what the environment sets is warned about."""
+        """(phone mode; a server's stops at it, tests/test_server_unchanged.py) One that's no object, or holds something else
+        where an object goes, is as an empty one: nothing's taken in again, and what the environment sets is warned about."""
         from server import settings_import
-        with contextlib.closing(dbm.connect()) as db:
+        with contextlib.closing(dbm.connect()) as db, mock.patch.object(config, "PHONE", True):   # weakened: config.PHONE is the switch under test, read at call time
             mark = dbm.meta_get(db, settings_import.MARK)
             try:
                 for odd in ("null", "[]", "5", '"seen"', "true", "not json", "[" * 100_000, '{"names": 5, "adjusted": [1]}', '{"seen": [1], "adjusted": null}', '{"seen": "x", "adjusted": "SESSION_IDLE_MINUTES"}',
@@ -889,9 +889,10 @@ class Settings(unittest.TestCase):
             self.assertEqual(out.getvalue().count("The saved instance.name can't be read back"), 2, "failed again: said again")
 
     def test_the_activity_clean_up_with_a_note_that_is_no_time(self):
-        """The time of the last clean-up that doesn't read as one is as none: the entry is logged, old ones go and the note is a time again."""
+        """(phone mode; a server's stops at it, tests/test_server_unchanged.py) The time of the last clean-up that doesn't
+        read as one is as none: the entry is logged, old ones go and the note is a time again."""
         from server import activity
-        with contextlib.closing(dbm.connect()) as db:
+        with contextlib.closing(dbm.connect()) as db, mock.patch.object(config, "PHONE", True):   # weakened: config.PHONE is the switch under test, read at call time
             for odd in ("x", "", "-5", "1e3", "1.5", " 7", "\uff11", "9" * 16, "9" * 5000):
                 with self.subTest(odd[:20]):
                     old = db.execute("INSERT INTO activity(at, profile_id, actor, action) VALUES(1, NULL, 'fictional', 'view')").lastrowid

@@ -73,12 +73,17 @@ def salvage(s, text):
 
 
 def _mark(db):
-    """MARK's value, {} with none or one that's no object."""
+    """MARK's value, {} with none or one that isn't JSON; on a phone {} too for one that's no object or nested too deep."""
     try:
         m = json.loads(dbm.meta_get(db, MARK) or "{}")
-    except (ValueError, RecursionError):
+    except (ValueError,) + ((RecursionError,) if config.PHONE else ()):
         return {}
-    return m if isinstance(m, dict) else {}
+    return m if isinstance(m, dict) or not config.PHONE else {}
+
+
+def _kind(x, kind):
+    """x, or an empty one of kind for none; on a phone for one of another kind too."""
+    return kind() if not x or config.PHONE and not isinstance(x, kind) else x
 
 
 def take(db, say=print, now=None):
@@ -89,7 +94,7 @@ def take(db, say=print, now=None):
     have = dbm.meta_get(db, MARK)
     if have:
         m = _mark(db)
-        before, adjusted = (x if isinstance(x, dict) else {} for x in (m.get("seen"), m.get("adjusted")))
+        before, adjusted = (_kind(m.get(k), dict) for k in ("seen", "adjusted"))
         for n, t in seen.items():
             if n in adjusted:
                 say(f"Warning: {n} in the environment couldn't be taken in as it's set: {adjusted[n]}. Put it right on "
@@ -143,19 +148,18 @@ def notice(db):
     of what couldn't be taken as it was set (its note: what was used instead), until an admin has seen it (seen());
     else None."""
     m = _mark(db)
-    adjusted, named = m.get("adjusted"), m.get("names")
-    adjusted, named = adjusted if isinstance(adjusted, dict) else {}, named if isinstance(named, list) else []
-    if m.get("shown") or not (named or adjusted):
+    adjusted, named = _kind((m or {}).get("adjusted"), dict), _kind((m or {}).get("names"), list)
+    if not m or m.get("shown") or not (named or adjusted):
         return None
     labels = {s.env: s.label for s in settings.SETTINGS.values() if s.env}
     labels.update({n: f"{d.label} ({d.group})" for n, d in server_settings.DEFS.items()})
-    names = named + [n for n in adjusted if n not in named]
+    names = list(named) + [n for n in adjusted if n not in named]
     return {"at": m.get("at"), "names": [{"name": n, "label": labels.get(n, n), **({"note": adjusted[n]} if n in adjusted else {})}
                                          for n in names]}
 
 
 def seen(db):
     """General's word has been read: not shown again."""
-    m = _mark(db)
+    m = _mark(db) if config.PHONE else json.loads(dbm.meta_get(db, MARK) or "{}")
     if m and not m.get("shown"):
         dbm.meta_set(db, MARK, json.dumps({**m, "shown": True}))

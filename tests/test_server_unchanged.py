@@ -1,0 +1,214 @@
+"""The engine both a server and the phone app run: what only the phone does differently is behind config.PHONE, and a
+server's answer is the one it gave before the phone app (0.4.2). Each case is asked both ways.
+
+  python3 tests/test_server_unchanged.py
+"""
+import atexit, errno, gzip, json, os, shutil, sqlite3, sys, tempfile, unittest, zlib
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+if "server.config" not in sys.modules:   # alone; run with tests/test_api.py, the app is already set up there
+    TMP = tempfile.mkdtemp(prefix="sanguity-unchanged-test-")
+    atexit.register(shutil.rmtree, TMP, True)
+    os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"),
+                      SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), PASSWORD_MIN_LENGTH="12",
+                      SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
+    os.makedirs(os.path.join(TMP, "records"), exist_ok=True)
+
+from fastapi.testclient import TestClient   # noqa: E402
+
+from server import (accounts, activity, config, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, export, fhir_export,   # noqa: E402
+                    history, jobs, kinds, main, profiles as prof, records, settings_import, watch_keys, watch_store)
+
+PW = "copper lantern harbor quietly"
+KEY = "ecg:" + "b" * 16
+
+
+def phone(on=True):
+    return mock.patch.object(config, "PHONE", on)   # weakened: config.PHONE is the switch under test, read at call time
+
+
+def both(do):
+    """(a server's answer, the phone's) of do(), the error's type where it raises."""
+    def one(on):
+        with phone(on):
+            try:
+                return do()
+            except Exception as e:   # weakened: which error is what's compared
+                return type(e)
+    return one(False), one(True)
+
+
+class Rules(unittest.TestCase):
+    """What reads a value nobody wrote: a server stops at it or keeps it as it did, the phone passes over it."""
+
+    def test_an_events_folded_and_a_lab_days_ids(self):
+        self.assertEqual(both(lambda: edits.folded({edits.FOLDED: ["x", [1, "2024-01-01"]]})), (["x", [1, "2024-01-01"]], [[1, "2024-01-01"]]))
+        self.assertEqual(both(lambda: edits.folded({edits.FOLDED: 5})), (5, ()))
+        self.assertEqual(both(lambda: edits.listed({"ids": [1, 1, [2]]})), ([1, 1, [2]], [1]))
+        self.assertEqual(both(lambda: edits.listed("x")), (AttributeError, []))
+        day = {edits.FOLDED: [[1, "2024-01-01", [7]], 3]}
+        self.assertEqual(both(lambda: crossmatch._folded(day)), ([(1, "2024-01-01", [7])], []))
+
+    def test_a_field_only_the_phone_reads(self):
+        data = {"events": [], "details": {}, "labs": [], "costs": [], "problems": [{"name": "x", "dated": 5}]}
+        server, its = both(lambda: kinds.wrong(data))
+        self.assertEqual(server, [])
+        self.assertTrue(its)
+
+    def test_files_left_out_of_an_export(self):
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        db.execute("CREATE TABLE jobs(profile_id, upload_id, state, summary)")
+        db.execute("INSERT INTO jobs VALUES(1, 2, 'done', ?)", (crypto.enc(json.dumps({"left_out": ["a"]})),))
+        self.assertEqual(both(lambda: jobs.not_read(db, 1)), (set(), {(2, "a")}))
+
+
+class Kept(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx, cls.db = TestClient(main.app).__enter__(), dbm.connect()
+        cls.uid, _ = accounts.create(cls.db, "unchanged-ada", password=PW)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.ctx.__exit__(None, None, None)
+
+    def profile(self):
+        return prof.create_profile(self.db, "Unchanged", owner_id=self.uid)
+
+    def store(self, pid, **data):
+        with dbm.transaction(self.db):
+            return records.store(self.db, pid, {"events": [], "details": {}, "labs": [], "costs": [], **data}, "upload", fmt="apple-health")
+
+    def watch(self, pid, day="2024-03-01", waves=False, cycle=False):
+        """An import with a day of steps; waves: and a recording; cycle: and a cycle record."""
+        with dbm.transaction(self.db):
+            iid = records.store(self.db, pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload", fmt="apple-health")
+            summary = {"updated": "2024-01-01T00:00:00+00:00", "tz": "UTC", "exercise": [],
+                       "metrics": [{"key": "steps", "name": "steps", "unit": "u", "group": "Activity", "pts": [[day, 10]]}],
+                       **({"ecg": [{"key": KEY, "start": day}], "ecg_waves": {KEY: {"key": KEY, "samples": [1, 2]}}} if waves else {}),
+                       **({"cycle": [{"kind": "flow", "day": day, "value": "light", "app": "a", "source": "b"}]} if cycle else {})}
+            watch_store.save_import(self.db, pid, summary, import_id=iid)
+        return iid
+
+    def test_the_units_a_hidden_series_was_saved_with(self):
+        pid = self.profile()
+        for _ in range(2):
+            self.store(pid, labs=[{"name": "Glucose", "unit": "mg/dL", "panel": "Chem", "pts": [["2024-01-01T08:00:00", 90]], "txt": []}])
+        a, b = records._assemble(self.db, pid)["labs"]
+        ka, kb = crossmatch.pair_keys(a, 0, b, 0)
+        with dbm.transaction(self.db):   # said to be the same result: the second series' only point shows in the first
+            self.db.execute("INSERT INTO same_results(profile_id, pair, a_key, b_key, same, value, at) VALUES(?, ?, ?, ?, 1, ?, 1)",
+                            (pid, crossmatch.pair_hash(ka, kb), crypto.enc(ka), crypto.enc(kb), crypto.enc("{}")))
+        server, its = both(lambda: records._assemble(self.db, pid))
+        self.assertNotIn(records.LAB_IDS, server)
+        self.assertEqual([k for s in server["labs"] for k in s if k.startswith("_")], [])
+        self.assertEqual([len(x) for x in its[records.LAB_IDS]], [2])
+
+    def test_cycle_records_nested_too_deep(self):
+        pid = self.profile()
+        cycle_tracking.turn(self.db, pid, True, self.uid)
+        iid = self.watch(pid, cycle=True)
+        crypto.write_file(cycle_tracking.imported_path(pid, iid), b"[" * 100_000)
+        self.assertEqual(both(lambda: cycle_tracking.imported(self.db, pid)), (RecursionError, []))
+
+    def test_a_summary_and_a_list_of_the_deleted_nested_too_deep(self):
+        pid = self.profile()
+        iid = self.watch(pid)
+        with mock.patch.object(watch_store, "_read", side_effect=RecursionError):   # weakened: what a file nested past reading raises
+            self.assertEqual(both(lambda: watch_store.shows(pid, iid)), (RecursionError, False))
+        with mock.patch.object(dbm, "meta_get", return_value="[" * 100_000):   # weakened: the note as a damaged one reads
+            self.assertEqual(both(lambda: watch_keys.deleted(self.db)), (RecursionError, {}))
+
+    def test_a_note_of_the_environment_that_is_no_object(self):
+        with mock.patch.object(dbm, "meta_get", return_value="5"):   # weakened: the note as a damaged one reads
+            self.assertEqual(both(lambda: settings_import.notice(self.db)), (AttributeError, None))
+            self.assertEqual(both(lambda: settings_import.seen(self.db)), (AttributeError, None))
+
+    def test_when_the_log_was_last_pruned_is_no_time(self):
+        def prune():
+            with dbm.transaction(self.db):
+                dbm.meta_set(self.db, "activity_pruned", "soon")
+                activity._prune_now_and_then(self.db)
+        self.assertEqual(both(prune), (ValueError, None))
+        dbm.meta_set(self.db, "activity_pruned", None)
+
+    def test_an_edit_and_a_decision_with_something_else_in_them(self):
+        pid = self.profile()
+
+        def edit():
+            eid = self.db.execute("INSERT INTO edits(profile_id, action, target, target_key, value, at) VALUES(?, 'hide', 'x', 'x', ?, 1)",
+                                  (pid, crypto.enc(json.dumps({"was": "text"})))).lastrowid
+            return edits.remove(self.db, pid, eid)["was"]
+        self.assertEqual(both(edit), ("text", None))
+
+        def decision():
+            rid = self.db.execute("INSERT INTO same_results(profile_id, pair, a_key, b_key, same, value, at) VALUES(?, ?, 'a', 'b', 1, ?, 1)",
+                                  (pid, "p", crypto.enc(json.dumps({"sides": ["text"]})))).lastrowid
+            return crossmatch.remove(self.db, pid, rid)["sides"]
+        self.assertEqual(both(decision), (["text"], []))
+
+    def test_a_recording_that_wont_unpack(self):
+        pid = self.profile()
+        self.watch(pid, waves=True)
+        path = os.path.join(watch_store.waves_dir(pid), ecg.file_name(KEY))
+        whole = gzip.compress(b"{}")
+        crypto.write_file(path, whole[:10] + b"\xff" * 8 + whole[-8:])
+        self.assertRaises(zlib.error, gzip.decompress, crypto.read_file(path))
+        self.assertEqual(both(lambda: fhir_export._waveform(path)), (zlib.error, None))
+        plan = export.plan(self.db, pid)
+        server, its = both(lambda: len(b"".join(export.stream(plan, "ada"))) > 0)
+        self.assertEqual((server, its), (zlib.error, True))
+
+    def test_a_write_that_fails_at_a_start(self):
+        pid = self.profile()
+        self.watch(pid, waves=True)
+        second = self.watch(pid, "2024-03-02")
+        with dbm.transaction(self.db):
+            self.db.execute("DELETE FROM imports WHERE id=?", (second,))
+        real = crypto.write_file
+
+        def full(path, data):
+            if path == watch_store.own_path(pid):
+                raise OSError(errno.ENOSPC, "full")
+            real(path, data)
+        with mock.patch.object(crypto, "write_file", full), self.assertLogs("sanguity", "ERROR"):   # weakened: a full disk's own error
+            with phone():
+                watch_store.migrate(self.db)
+        watch_store._mark(pid, watch_store.STALE + "0a1b2c3d")
+        with mock.patch.object(crypto, "write_file", full), self.assertRaises(OSError):   # weakened: the same
+            watch_store.migrate(self.db)
+        watch_store.migrate(self.db)
+
+    def test_a_recording_that_cant_be_removed(self):
+        pid = self.profile()
+        self.watch(pid, waves=True)
+        real, wave = os.remove, os.path.join(watch_store.waves_dir(pid), ecg.file_name(KEY))
+
+        def no(path):
+            if path == wave:
+                raise PermissionError(13, "no")
+            real(path)
+        with mock.patch.object(os, "remove", no), self.assertLogs("sanguity", "ERROR"):   # weakened: one file that can't be removed
+            self.assertEqual(both(lambda: watch_store._prune_waves(pid, {})), (PermissionError, None))
+
+    def test_the_last_imports_undo_on_a_full_disk(self):
+        """It only removes files, so there needs to be no room for it."""
+        pid = self.profile()
+        iid = self.watch(pid)
+        real = crypto.seal
+
+        def full(data, *a):
+            if data == b"":
+                raise OSError(errno.ENOSPC, "full")
+            return real(data, *a)
+        with mock.patch.object(crypto, "seal", full):   # weakened: no room for the mark
+            history.undo(self.db, pid, iid, {"id": self.uid, "username": "unchanged-ada"})
+        self.assertFalse(os.path.exists(watch_store.own_path(pid)))
+
+
+if __name__ == "__main__":
+    unittest.main()

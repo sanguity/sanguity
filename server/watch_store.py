@@ -181,24 +181,45 @@ def _readings(low, high, n):
     return [r for _, r in sorted(out, key=lambda x: x[0])]
 
 
+@contextlib.contextmanager
+def _writing():
+    """A write, rename or removal of watch data: its OSError says that it's one, as a server's start passes over only what
+    can't be read (_unwritten)."""
+    try:
+        yield
+    except OSError as e:
+        e.writing = True
+        raise
+
+
+def _unwritten(e):
+    """Whether e stops a server's start all the same."""
+    return not config.PHONE and getattr(e, "writing", False)
+
+
 def _write(path, obj):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    crypto.write_file(path, json.dumps(obj, separators=(",", ":")).encode())
+    data = json.dumps(obj, separators=(",", ":")).encode()
+    with _writing():
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        crypto.write_file(path, data)
 
 
 def _remove(path):
     try:
-        os.remove(path)
+        with _writing():
+            os.remove(path)
     except FileNotFoundError:
         pass
 
 
 def _clear(path, why=None):
-    """What nothing needs any more, away; one that can't be now is left for the next time. Returns whether it's gone; why:
-    a list the error of one that isn't is added to."""
+    """What nothing needs any more, away. On a server one that can't be raises; on a phone it's left for the next time.
+    Returns whether it's gone; why: a list the error of one that isn't is added to."""
     try:
         _remove(path)
     except OSError as e:
+        if not config.PHONE:
+            raise
         log.error("a file of watch data couldn't be removed: %s", type(e).__name__)
         if why is not None:
             why.append(e)
@@ -286,16 +307,17 @@ def _merged(db, pid):
 def _mark(pid, name):
     """A mark (STALE, SAVING) beside the imports' summaries, on the drive before what it's for is done. Sealed, as all that's kept is."""
     path = os.path.join(imports_dir(pid), name)
-    os.makedirs(imports_dir(pid), exist_ok=True)
-    try:
-        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
-            f.write(crypto.seal(b""))
-            f.flush()
-            os.fsync(f.fileno())
-    except BaseException:   # weakened: raised again (no room for what's in it: an empty one would count as a damaged file)
-        _unmark(path)
-        raise
-    crypto._sync_folder(path)
+    with _writing():
+        os.makedirs(imports_dir(pid), exist_ok=True)
+        try:
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+                f.write(crypto.seal(b""))
+                f.flush()
+                os.fsync(f.fileno())
+        except BaseException:   # weakened: raised again (no room for what's in it: an empty one would count as a damaged file)
+            _unmark(path)
+            raise
+        crypto._sync_folder(path)
     return path
 
 
@@ -452,6 +474,8 @@ def _merged_again(db, pid, why=None):
     try:
         rebuild(db, pid)
     except BAD as e:
+        if _unwritten(e):
+            raise
         log.error("profile %s: its watch data couldn't be merged again: %s", pid, type(e).__name__)
         if why is not None:
             why.append(e)
@@ -623,7 +647,7 @@ def shows(pid, import_id):
         if os.path.getsize(path) > EMPTY_MOST:   # (years of an export's days aren't read only to say so)
             return True
         s = _read(path) or {}
-    except (OSError, ValueError, RecursionError, crypto.KeyError_):
+    except (OSError, ValueError, crypto.KeyError_) + ((RecursionError,) if config.PHONE else ()):
         return False
     return any(m.get("pts") for m in s.get("metrics") or [] if isinstance(m, dict)) \
         or any(isinstance(v, (list, dict)) and v for k, v in s.items() if k != "metrics")
@@ -658,7 +682,9 @@ def forget_import(db, pid, import_id):
     target, was = _target(db, pid)[0], None
     with contextlib.suppress(OSError), open(target, "rb") as f:   # as it is: where the undo doesn't go through and an import's own file can't be read, it's all that has it
         was = f.read()
-    stale = _mark(pid, STALE + secrets.token_hex(4))   # until the merged file is right again, whatever stops this
+    stale = None   # (a server's undo goes on where there's no room for it, as the last import's only removes files)
+    with contextlib.suppress(OSError):
+        stale = _mark(pid, STALE + secrets.token_hex(4))   # until the merged file is right again, whatever stops this
     os.replace(path, aside)
     from . import cycle_tracking   # its cycle records (#223) go with it
     cyc = cycle_tracking.imported_path(pid, import_id)
@@ -671,7 +697,7 @@ def forget_import(db, pid, import_id):
         os.replace(aside, path)
         if cyc_aside and os.path.isfile(cyc_aside):   # unless tracking was turned off meanwhile
             os.replace(cyc_aside, cyc)
-        if isinstance(e, BAD):   # (an import's file couldn't be read, or the merged one written: that's as it was)
+        if stale and isinstance(e, BAD):   # (an import's file couldn't be read, or the merged one written: that's as it was)
             _unmark(stale)
         raise
 
@@ -691,7 +717,8 @@ def forget_import(db, pid, import_id):
             if committed or isinstance(e, OSError) or was is None:
                 raise
             crypto.write_file(target, crypto.unseal(was))   # (the import that stays can't be read: only this had what it brought)
-        _unmark(stale)
+        if stale:
+            _unmark(stale)
     return finish
 
 
@@ -796,7 +823,8 @@ def _put_back(db, pid):
             if iid in live and not os.path.exists(to := os.path.join(d, f"{iid}.json")):
                 if not config.PHONE and not _marks(pid, STALE):
                     _mark(pid, STALE + secrets.token_hex(4))
-                os.replace(os.path.join(d, name), to)
+                with _writing():
+                    os.replace(os.path.join(d, name), to)
 
 
 def summaries(pid):
@@ -829,6 +857,8 @@ def _passing_over(pid, do, why=None):
     try:
         return do() is not False
     except BAD as e:
+        if _unwritten(e):
+            raise
         log.error("profile %s: its watch data couldn't be put right at the start: %s", pid, type(e).__name__)
         if why is not None:
             why.append(e)

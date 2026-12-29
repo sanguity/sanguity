@@ -66,7 +66,7 @@ import bisect, collections, functools, itertools, json, re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from . import crypto, db as dbm, edits, ranges, security as sec, units
+from . import config, crypto, db as dbm, edits, ranges, security as sec, units
 from .importers import common
 
 LISTED = 500   # possible matches listed for the page, at most
@@ -759,7 +759,8 @@ def lab_faults(data, day=None):
 def _folded(e):
     """(#972) Each lab event merged into event e, whose rows it holds (edits.FOLDED, named by records._row_series):
     [(import, day, the series its rows' results are in)]."""
-    return [(x[0], _day(x[1]), x[2]) for x in edits.folded(e) if len(x) == 3 and isinstance(x[2], list) and all(isinstance(n, str) for n in x[2])]
+    return [(x[0], _day(x[1]), x[2]) for x in edits.folded(e) if isinstance(x, list) and len(x) == 3 and isinstance(x[2], list)
+            and (not config.PHONE or all(isinstance(n, str) for n in x[2]))]
 
 
 def _of_draw(labs, days):
@@ -852,7 +853,9 @@ def remove(db, pid, rid):
     db.execute("DELETE FROM same_results WHERE id=?", (rid,))
     _bump(db, pid)
     sides = (_dec(r["value"]) or {}).get("sides")
-    return {"same": bool(r["same"]), "sides": [x for x in sides if isinstance(x, dict)] if isinstance(sides, list) else []}
+    if config.PHONE:
+        sides = [x for x in sides if isinstance(x, dict)] if isinstance(sides, list) else []
+    return {"same": bool(r["same"]), "sides": sides or []}
 
 
 def _bump(db, pid):
@@ -957,7 +960,7 @@ def apply(db, pid, data):
             break
 
     if hidden or same:
-        for i, to in into.items():   # a series left out below: those that show its results are found by its names too
+        for i, to in into.items() if config.PHONE else ():   # a series left out below: those that show its results are found by its names too
             if not labs[i].get("txt") and all((i, n) in hidden for n in range(len(labs[i]["pts"]))):
                 for k in to:
                     labs[k] = {**labs[k], units.IDENTS: [*(labs[k].get(units.IDENTS) or []), *(labs[i].get(units.IDENTS) or [])]}

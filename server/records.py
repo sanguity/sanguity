@@ -1735,7 +1735,7 @@ def _assemble(db, pid, raw=False, left=None, lines=None, marks=True):
     joined = {} if raw else labmap.listed(db, pid, refiled, saved)
     shown = {**refiled, **joined}   # (labmap.charted's)
     labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
-             **({} if raw else {units.IDENTS: [[labmap._reported(b), units._loinc(b) or "", str(b.get("unit") or ""), str(fmt or "")]]}),
+             **({} if raw or not config.PHONE else {units.IDENTS: [[labmap._reported(b), units._loinc(b) or "", str(b.get("unit") or ""), str(fmt or "")]]}),
              **({"name": shown[sid], units.SAVED_AS: b["name"]} if sid in shown else {}),
              **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
             for sid, iid, fmt, b in saved]
@@ -1756,7 +1756,8 @@ def _assemble(db, pid, raw=False, left=None, lines=None, marks=True):
         crossmatch.word_flags(out, hidden)   # (#1236) the results in words their own reports flag
         for s in out.get("labs") or []:
             s.pop(units.SAVED_AS, None)
-        out[LAB_IDS] = [s.pop(units.IDENTS, None) if isinstance(s, dict) else None for s in out.get("labs") or []]
+        if config.PHONE:
+            out[LAB_IDS] = [s.pop(units.IDENTS, None) if isinstance(s, dict) else None for s in out.get("labs") or []]
         _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)

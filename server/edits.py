@@ -970,13 +970,17 @@ def _plain(x):
 
 
 def folded(e):
-    """An event's FOLDED, whatever a file has there: [[import, time, more...]], () for none."""
+    """An event's FOLDED, () for none; on a phone [[import, time, more...]], whatever a file has there."""
     x = e.get(FOLDED)
+    if not config.PHONE:
+        return x or ()
     return [f for f in x if isinstance(f, list) and len(f) > 1 and _plain(f[0]) and _plain(f[1])] if isinstance(x, list) else ()
 
 
 def listed(d):
-    """The ids of the lab events a lab day's details list, each once, whatever a file has there."""
+    """The ids of the lab events a lab day's details list; on a phone each once, whatever a file has there."""
+    if not config.PHONE:
+        return (d or {}).get("ids") or []
     ids = d.get("ids") if isinstance(d, dict) else None
     return list(dict.fromkeys(i for i in ids if isinstance(i, str) or type(i) is int and abs(i) < 2 ** 63)) if isinstance(ids, list) else []
 
@@ -1323,7 +1327,8 @@ def remove(db, pid, edit_id):
                 actions.add(x["action"])
     db.executemany("DELETE FROM edits WHERE id=?", [(i,) for i in gone])
     _bump(db, pid)
-    was = value["was"] if isinstance(value.get("was"), dict) and value["was"] else ({"k": value.get("from"), "title": value.get("title")} if r["action"] == RULE else None)
+    was = value.get("was") if isinstance(value.get("was"), dict) or not config.PHONE else None
+    was = was or ({"k": value.get("from"), "title": value.get("title")} if r["action"] == RULE else None)
     out = {}
     for rec in recs:
         if rec:

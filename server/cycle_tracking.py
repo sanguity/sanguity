@@ -43,7 +43,12 @@ class Unreadable(crypto.KeyError_):
 
 
 NOT_HERE = "The cycle records aren't available to you here."
-UNREAD = (ValueError, TypeError, AttributeError, RecursionError, crypto.KeyError_)
+UNREAD = (ValueError, TypeError, AttributeError, crypto.KeyError_)
+
+
+def _too_deep():
+    """What a value nested too deep raises, passed over as one of UNREAD on a phone alone: a server's stops what reads it."""
+    return (RecursionError,) if config.PHONE else ()
 
 
 def setting(db, pid):
@@ -52,7 +57,7 @@ def setting(db, pid):
         return {}
     try:
         return dict(json.loads(crypto.dec(r["sealed"])).items())
-    except UNREAD:
+    except UNREAD + _too_deep():
         raise Unreadable("A cycle tracking setting can't be read.") from None
 
 
@@ -68,7 +73,7 @@ def _opens(v, read):
     try:
         read(json.loads(crypto.dec(v)))
         return True
-    except UNREAD:
+    except UNREAD + _too_deep():
         return False
 
 
@@ -132,7 +137,7 @@ def _owed(db):
     v = dbm.meta_get(db, OWED)
     try:
         return _owed_in(json.loads(crypto.dec(v))) if v else {}
-    except UNREAD:
+    except UNREAD + _too_deep():
         return {}
 
 
@@ -350,7 +355,7 @@ def _told(slot):
     try:
         doc = json.loads(crypto.read_file(config.WATCH_KEYS))
         return {"on": slot in doc["cycle"], "purge": doc["cycle_purge"].get(slot)}
-    except UNREAD + (OSError, KeyError):
+    except UNREAD + (OSError, KeyError) + _too_deep():
         return {"on": True}
 
 
@@ -395,7 +400,7 @@ def _unlisted(db, pid):
                              (pid,) + (() if upto is None else (upto,))).fetchall():
         try:
             uploads.manifest(db, pid, uid)
-        except UNREAD + (KeyError,):
+        except UNREAD + (KeyError,) + _too_deep():
             return True
     return False
 
@@ -437,7 +442,7 @@ def imported(db, pid):
         if i in live:
             try:
                 v = json.loads(crypto.read_file(imported_path(pid, i)))
-            except (OSError, ValueError, RecursionError, crypto.KeyError_):
+            except (OSError, ValueError, crypto.KeyError_) + _too_deep():
                 continue
             out += [r for r in v if isinstance(r, dict)] if isinstance(v, list) else []
     return out
@@ -543,7 +548,7 @@ def _refusals(db):
     v = dbm.meta_get(db, REFUSALS)
     try:
         return _refusals_in(json.loads(crypto.dec(v))) if v else {}
-    except UNREAD:
+    except UNREAD + _too_deep():
         return {}
 
 
@@ -792,7 +797,7 @@ def drop_imported(db, pid, who=None, ip=None, start=False, full=None):
                 nothing = jobs._holds_nothing(held)
             except FileNotFoundError:   # (none yet: its columns to be matched)
                 continue
-            except (OSError, KeyError) + UNREAD as e:   # it may hold them (not a review's shape neither): not done
+            except (OSError, KeyError) + UNREAD + _too_deep() as e:   # it may hold them (not a review's shape neither): not done
                 unwritten.append(type(e).__name__)
                 continue
             if nothing and r["state"] == "preview" and not jobs._first_pull(db, jid):   # an upload of cycle records only
@@ -913,7 +918,7 @@ def _drop_aside(db, pid, lim, skip=()):
             try:
                 held = json.loads(crypto.read_file(path))
                 had = (held.get("watch") or {}).pop("cycle", None) is not None
-            except (OSError,) + UNREAD as e:   # (as drop_imported: it may hold them)
+            except (OSError,) + UNREAD + _too_deep() as e:   # (as drop_imported: it may hold them)
                 failed.append(type(e).__name__)
                 continue
             if had:

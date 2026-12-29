@@ -358,7 +358,7 @@ def stream(p, exported_by, now=None, uid=None):
     for name, path in sorted((p.get("waves") or {}).items()):   # each ECG's samples, as plain JSON (#225)
         try:
             raw = gzip.decompress(crypto.read_file(path))
-        except (OSError, ValueError, EOFError, zlib.error, crypto.KeyError_):
+        except (OSError, ValueError, EOFError, crypto.KeyError_) + ((zlib.error,) if config.PHONE else ()):
             continue
         yield add_bytes(f"watch/ecg/{name}.json", raw)
     if p.get("cycle"):   # ticked in for this export (#183)

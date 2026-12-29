@@ -496,13 +496,18 @@ class Damaged(unittest.TestCase):
         self.assertTrue(os.path.isfile(watch_store.layer_path(pid, a)))
 
     def test_a_full_disk(self):
-        """A start that can't write the merged file goes on, and the next one that can does it."""
+        """A start that can't write the merged file stops, as a server's always has (only what can't be read is passed
+        over), and the next one that can does it."""
         pid, a, b = self.two()
         self.cut_short(pid, b)
-        with mock.patch.object(watch_store, "_write", side_effect=OSError(errno.ENOSPC, "full")):   # weakened: a full disk's own error
-            self.started()
-        self.assertTrue(self.left(pid))
-        self.assertEqual(self.watch_row(), (True, 0), "a later start can finish it")
+        real = crypto.write_file
+
+        def full(path, data):
+            if path == watch_store.own_path(pid):
+                raise OSError(errno.ENOSPC, "full")
+            real(path, data)
+        with mock.patch.object(crypto, "write_file", full), self.assertRaises(OSError):   # weakened: a full disk's own error
+            watch_store.migrate(self.db)
         self.started()
         self.assertEqual((self.shown(pid), self.left(pid), self.watch_row()), ("ab", [], (False, 0)))
 
@@ -564,21 +569,20 @@ class Damaged(unittest.TestCase):
             f.write(whole)
         self.started()
 
-    def test_cycle_records_that_couldnt_be_removed_are_counted(self):
+    def test_cycle_records_that_cant_be_removed_stop_the_start(self):
         pid, a, _ = self.two()
         with dbm.transaction(self.db):
             self.db.execute("DELETE FROM imports WHERE id=?", (a,))
-        real = watch_store._remove
+        real = os.remove
 
         def no(path):
             if path == cycle_tracking.imported_path(pid, a):
                 raise PermissionError(13, "no")
             real(path)
-        with mock.patch.object(watch_store, "_remove", no):   # weakened: one file that can't be removed
-            self.started()
-        self.assertEqual(self.watch_row(), (False, 1))
+        with mock.patch.object(os, "remove", no), self.assertRaises(PermissionError):   # weakened: one file that can't be removed
+            watch_store.migrate(self.db)
         self.started()
-        self.assertEqual(self.cycle_files(pid), [f for f in self.cycle_files(pid) if f != f"{a}.json"])
+        self.assertNotIn(f"{a}.json", self.cycle_files(pid))
 
     def test_a_server_says_and_counts_the_one_it_passes_over(self):
         pid, a, _ = self.two()

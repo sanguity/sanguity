@@ -239,8 +239,10 @@ _prune_said = []   # (#1735) a clean-up skipped was said, once until one runs
 
 def _prune_now_and_then(db):
     now = dbm.now()
-    last = str(dbm.meta_get(db, "activity_pruned"))
-    last = int(last) if re.fullmatch("[0-9]{1,15}", last) else 0   # (one that's no time is as none)
+    last = dbm.meta_get(db, "activity_pruned")
+    if config.PHONE:   # (one that's no time is as none)
+        last = last if re.fullmatch("[0-9]{1,15}", str(last)) else 0
+    last = int(last or 0)
     if now - last < 86400:
         return
     from . import settings
