@@ -12,6 +12,7 @@ import made, make_samples, record, still
 
 # one of each: a file chosen from before it's saved, the reader with the real clock of its own, and XML
 THREE = ("upload/payments-ofx/sgml-102", "upload/apple-health/health-records", "upload/ccda/maple-grove-ccd")
+LAYERS = sorted(n[:-3] for n in os.listdir(os.path.join(RECORDER, "layers")) if n.endswith(".py"))   # each has its own test file
 
 
 def recorded(out, *args, code=ROOT, seed="0", flags=("-B",), recorder=RECORDER, pinned=False, extra=()):
@@ -97,7 +98,7 @@ class Recording(Temp):
         self.assertIn("data", read["payments-ofx"]["cycle off"])
         self.assertIn("data", read["payments-ofx"]["cycle on"])
         about = value(out, ".", "made")
-        self.assertEqual((about["format"], about["cases"], about["done"]), (1, {THREE[0]: ["read", "review"]}, True))
+        self.assertEqual((about["format"], about["cases"], about["done"]), (1, {THREE[0]: LAYERS}, True))
         self.assertNotIn("private", about)
 
         health = self.path("1", THREE[1].replace("/", "_"))
@@ -143,7 +144,7 @@ class Recording(Temp):
         run = recorded(out, "--case", "upload/*/[sm][ga]*", code=code)
         self.assertEqual(run.returncode, 1, run.stderr)
         about = value(out, ".", "made")
-        self.assertEqual(about["cases"], {THREE[2]: ["read", "review"], THREE[0]: ["read", "review"]})
+        self.assertEqual(about["cases"], {THREE[2]: LAYERS, THREE[0]: LAYERS})
         self.assertNotIn("done", about)
         self.assertNotIn(THREE[0] + "/case.json", tree(out))
         self.assertIn(THREE[2] + "/case.json", tree(out))
