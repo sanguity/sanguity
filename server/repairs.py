@@ -17,6 +17,11 @@ def was_tried(db, name):
     return _at(db, name) in _tried
 
 
+def left(db, name):
+    """The labels of what this start's last run of repair name left; none before it ran."""
+    return _tried.get(_at(db, name), (False, frozenset()))[1]
+
+
 def forget():
     """(tests) As a new process: nothing tried."""
     _tried.clear()
