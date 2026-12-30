@@ -341,6 +341,23 @@ class Rule(Undo):
         for k in before:
             self.assertEqual(after[k], before[k], k)
 
+    def test_a_medication_ended_or_hidden_by_an_import_is_back(self):
+        """The person's own medication, with its schedule: hidden or stopped by a line of an export, there again after Undo."""
+        for what in ({"hidden": True}, {"stop": NEW}):
+            with self.subTest(what):
+                pid = new_profile()
+                visits = [record(i, f"Checkup {i}", f"2026-02-{i:02}") for i in range(2, 27)]
+                self.added(pid, an_export([record(1, "Fictipril 5 mg", OLD, "med"), *visits]))
+                (mine,) = self.medications(pid)
+                self.scheduled(pid, mine["key"])
+                before, n = everything(pid), self.reminders(pid)
+                self.assertGreater(n, 0)
+                iid = self.added(pid, an_export([record(900, "Flu shot", "2026-03-01")], corrections={"edits": [edit("rename", x["id"], x, title=f"Check-up {x['id']}") for x in visits]},
+                                                medEntries=[{"key": medications.med_key(mine["name"]), **what, **BY}]))
+                self.assertEqual((self.medications(pid), self.reminders(pid)), ([], 0))
+                self.assertEqual(self.undone_so(pid, iid), "The schedule of “Fictipril 5 mg” runs again: 1 tablet at 11:58 PM every day.")
+                self.assertEqual((everything(pid), self.reminders(pid)), (before, n))
+
     def test_what_the_person_changed_since_stays_and_is_said(self):
         pid = new_profile()
         self.full(pid, 1)
@@ -472,6 +489,133 @@ class Medications(Undo):
         self.assertEqual((now["name"], before[0]["name"]), ("Otheramide 5 mg", "Fictionamide 5 mg"))
         return iid, now["key"], before[0]["key"]
 
+    def test_a_schedule_set_since_follows_its_medication_back(self):
+        pid = new_profile()
+        iid, key, old = self.renamed(pid)
+        self.scheduled(pid, key)
+        n = self.reminders(pid)
+        self.assertGreater(n, 0)
+        self.assertIsNone(self.undo(pid, iid))
+        self.assertEqual([m["key"] for m in self.medications(pid)], [old])
+        self.assertEqual([json.loads(r["body"])["med"] for r in rows_of(pid, "med_reminders").values()], ["fictionamide"])
+        self.assertEqual(self.reminders(pid), n)
+
+    def test_an_entry_of_ones_own_a_file_brought(self):
+        """It's the person's to remove, changed or not. The import's undo then has nothing left to say of it or its schedule, and
+        the same export brings it again, as its review says; each import's undo takes back its own alone."""
+        by, key = {"at": 1770000000, "by": "rosalind"}, "own:0123456789abcdef"
+        file = lambda: an_export([record(1, "Infusion")], medEntries=[{"key": key, "own": True, "name": "Fictinol", "start": OLD, **by}],   # noqa: E731
+                                 reminders=[{"med": key, "name": "Fictinol", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by}])
+        rows = lambda pid: (len(rows_of(pid, "med_entries")), len(rows_of(pid, "med_reminders")))   # noqa: E731
+        for changed in (False, True):
+            for first_undone_last in (False, True):
+                with self.subTest(changed=changed, first_undone_last=first_undone_last):
+                    pid = new_profile()
+                    first = self.added(pid, file())
+                    page = f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}"
+                    own = inside("GET", page).json()["own"]
+                    at = f"/api/profiles/{pid}/medications/own/{own['id']}"
+                    if changed:
+                        self.assertEqual(inside("PUT", at, {**own["fields"], "note": "Mine", "was": own["was"]}).status_code, 200)
+                    self.assertIsNone(inside("GET", page).json()["own"]["remove"]["refused"])
+                    self.assertEqual((inside("DELETE", at).status_code, rows(pid), self.reminders(pid)), (200, (0, 0), 0))
+                    # the same export again
+                    j = self.reviewed(pid, file())
+                    r = inside("GET", f"/api/profiles/{pid}/jobs/{j['id']}/review").json()
+                    second = adding.saved(pid, j["id"])["import_id"]
+                    self.assertIsNotNone(second)
+                    self.assertEqual((rows(pid), len(self.medications(pid))), ((1, 1), 1))
+                    self.assertGreater(self.reminders(pid), 0)
+                    if first_undone_last:
+                        self.assertIsNone(self.undo(pid, second))
+                        self.assertEqual(rows(pid), (0, 0))
+                        self.assertIsNone(self.undo(pid, first))
+                    else:
+                        self.assertIsNone(self.undo(pid, first))
+                        self.assertEqual((rows(pid), len(self.medications(pid))), ((1, 1), 1), "the second import's stays")
+                        self.assertIsNone(self.undo(pid, second))
+                    self.assertEqual((rows(pid), self.medications(pid), self.hangs(pid)), ((0, 0), [], {}))
+
+    def test_an_entry_of_ones_own_changed_since_whose_schedule_goes(self):
+        """The medication stays, as the person changed it, and Undo says that the file's schedule and doses of it are gone."""
+        key, by = "own:0123456789abcdef", {"at": 1770000000, "by": "rosalind"}
+        line = {"med": key, "name": "Fictinol", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by}
+        dose = lambda day: {"med": key, "name": "Fictinol", "t": f"2026-02-0{day}T08:00", "status": "taken", **by}   # noqa: E731
+        stays = "You changed or used part of what this import brought, and that stays: 1 medication you added or changed."
+        for more, mine, then, since in (
+                ({"reminders": [line]}, False, "Its schedule came from the file and goes, so it won't remind any more.", "Its schedule came from the file and is gone, so it no longer reminds."),
+                ({"reminders": [line], "doses": [dose(1), dose(2)]}, False, "Its schedule and 2 logged doses came from the file and go, so it won't remind any more.",
+                 "Its schedule and 2 logged doses came from the file and are gone, so it no longer reminds."),
+                ({"doses": [dose(1)]}, False, "Its 1 logged dose came from the file and goes.", "Its 1 logged dose came from the file and is gone."),
+                ({"reminders": [{**line, "paused": True}]}, False, "Its schedule came from the file and goes.", "Its schedule came from the file and is gone."),
+                ({"reminders": [line]}, True, "Part of its schedule came from the file and goes.", "Part of its schedule came from the file and is gone."),
+                ({}, False, "", "")):
+            with self.subTest(more, mine=mine):
+                pid = new_profile()
+                iid = self.added(pid, an_export([record(1, "Infusion")], medEntries=[{"key": key, "own": True, "name": "Fictinol", "start": OLD, **by}], **more))
+                page = self.medications(pid)[0]["key"]
+                own = inside("GET", f"/api/profiles/{pid}/phone/medications/{page}").json()["own"]
+                r = inside("PUT", f"/api/profiles/{pid}/medications/own/{own['id']}", {**own["fields"], "strength": "10 mg", "was": own["was"]})
+                self.assertEqual(r.status_code, 200, r.body)
+                if mine:
+                    self.scheduled(pid, page)
+                self.assertEqual(self.told(pid, iid), (f"{stays} {then}".strip(),) * 2)
+                self.assertEqual(self.undo(pid, iid), f"{stays} {since}".strip())
+                self.assertEqual(self.note(pid, iid), f"{stays} {since}".strip(), "in the history too")
+                self.assertEqual((len(self.medications(pid)), len(rows_of(pid, "med_reminders")), len(rows_of(pid, "med_doses"))), (1, int(mine), 0))
+                self.assertEqual(self.reminders(pid) > 0, mine)
+
+    def test_two_of_ones_own_changed_since(self):
+        """Each is named, and a damaged line beside them is no reason to say nothing."""
+        by, keys = {"at": 1770000000, "by": "rosalind"}, {f"own:{n}123456789abcdef": name for n, name in enumerate(("Fictinol", "Fictin"))}
+        pid = new_profile()
+        iid = self.added(pid, an_export([record(1, "Infusion")], medEntries=[{"key": k, "own": True, "name": name, "start": OLD, **by} for k, name in keys.items()],
+                                        reminders=[{"med": k, "name": name, "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by} for k, name in keys.items()]))
+        for m in self.medications(pid):
+            own = inside("GET", f"/api/profiles/{pid}/phone/medications/{m['key']}").json()["own"]
+            self.assertEqual(inside("PUT", f"/api/profiles/{pid}/medications/own/{own['id']}", {**own["fields"], "strength": "10 mg", "was": own["was"]}).status_code, 200)
+        with mode.database() as db, dbm.transaction(db):
+            for body in (SCRAP, records._enc({"med": ["own"]})):
+                db.execute("INSERT INTO med_reminders(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, body))
+        self.assertEqual(self.undo(pid, iid), "You changed or used part of what this import brought, and that stays: 2 medications you added or changed. "
+                         + " ".join(f"“{name} 10 mg”'s schedule came from the file and is gone, so it no longer reminds." for name in keys.values()))
+
+    def test_a_document_linked_to_ones_own(self):
+        """Removing the medication asks with it named, and takes the link alone; the import it's of is undone as ever."""
+        pid = new_profile()
+        iid = self.full(pid, 1)
+        eid, page = inside("POST", f"/api/profiles/{pid}/medications/own", {"name": "Fictizole", "start": OLD}).json().values()
+        links, docs = len(rows_of(pid, "doc_links")), len(rows_of(pid, "doc_catalog"))
+        with mode.database() as db, dbm.transaction(db):
+            doccat.link(db, pid, "f:11", {"type": "med", "id": eid}, db.execute("SELECT id FROM users").fetchone()[0], False)
+            records._bump(db, pid)
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/medications/{page}").json()["own"]["remove"],
+                         {"asks": "It goes from your medications. The document linked to it stays.", "refused": None})
+        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/medications/own/{eid}").status_code, 200)
+        self.assertEqual((len(rows_of(pid, "doc_links")), len(rows_of(pid, "doc_catalog"))), (links, docs))
+        self.assertIsNone(self.undo(pid, iid))
+
+    def test_what_is_left_without_its_medication_is_said_by_name(self):
+        """A schedule or a dose the person set on a medication only the import had; not one there was none of before it."""
+        own = {"key": "own:0123456789abcdef", "own": True, "name": "Fictin", "start": OLD, **BY}
+        for brought, more in ((an_export([record(1, "Fictinol 5 mg", NEW, "med")]), "Fictinol 5 mg"), (an_export(medEntries=[own]), "Fictin")):
+            with self.subTest(more), mode.database() as db:
+                pid = new_profile()
+                me = db.execute("SELECT * FROM users").fetchone()
+                with dbm.transaction(db):
+                    med_reminders.add(db, pid, me, {"med": "long gone", "name": "Long gone", "times": ["08:00"], "days": [], "tz": "UTC"})
+                iid = self.added(pid, brought)
+                (m,) = self.medications(pid)
+                self.scheduled(pid, m["key"])
+                with dbm.transaction(db):
+                    db.execute("INSERT INTO med_doses(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)",
+                               (pid, records._enc({"med": own["key"] if more == "Fictin" else medications.med_key(more), "name": m["name"], "t": f"{NEW}T08:00", "status": "taken"})))
+                said = f"“{more}” isn't among your medications any more. The schedule you made for it and its logged doses stay, but its reminders have stopped."
+                self.assertEqual(self.told(pid, iid), (said.replace("isn't among your medications any more", "goes too").replace("have stopped", "stop"),) * 2)
+                self.assertEqual(self.undo(pid, iid), said)
+                self.assertEqual(self.note(pid, iid), said)
+                self.assertEqual(len(rows_of(pid, "med_reminders")), 2)
+
     WAS = record(1, "Fictionamide 5 mg", OLD, "med")
     NAMED = {"edits": [edit("rename", 1, WAS, title="Otheramide 5 mg")]}
 
@@ -489,6 +633,93 @@ class Medications(Undo):
 
     ALL = lambda key, name: {"med_reminders": [key], "med_doses": [key], "med_entries": [key], "med_supply": [key], "journal": [name]}   # noqa: E731
     THEN, NOW = ALL("fictionamide", "Fictionamide 5 mg"), ALL("otheramide", "Otheramide 5 mg")
+
+    def test_what_hangs_on_a_medication_goes_with_an_exports_rename(self):
+        """And the review says so; Undo puts it back."""
+        pid = new_profile()
+        n, before = self.mine(pid), everything(pid)
+        self.assertGreater(n, 0)
+        jid = self.reviewed(pid, an_export(corrections=self.NAMED))["id"]
+        r = inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
+        self.assertIn("What was set for “Fictionamide 5 mg” will then be under “Otheramide 5 mg”: 1 tablet at 11:58 PM every day; 1 logged dose; 1 medication you added or changed; "
+                      "1 medication's supply settings; 1 journal entry.", [x["said"] for x in r["notes"] if x["open"]])
+        self.assertEqual((everything(pid)["med_reminders"], self.hangs(pid)), (before["med_reminders"], self.THEN), "nothing yet")
+        iid = adding.saved(pid, jid)["import_id"]
+        self.assertEqual([m["name"] for m in self.medications(pid)], ["Otheramide 5 mg"])
+        self.assertEqual((self.hangs(pid), self.reminders(pid)), (self.NOW, n))
+        self.assertEqual(self.told(pid, iid), (None, None))
+        self.assertIsNone(self.undo(pid, iid))
+        after = everything(pid)
+        self.assertEqual((after, self.reminders(pid)), (before, n))
+
+    def test_what_an_export_keeps_by_the_new_name_is_beside_it(self):
+        """The rename undone by hand takes back what was the person's, first in the log and alone in the schedule."""
+        pid, by = new_profile(), {"at": 1770000000, "by": "rosalind"}
+        self.added(pid, an_export([self.WAS]))
+        self.scheduled(pid, self.medications(pid)[0]["key"])
+        self.dosed(pid, "Fictionamide")
+        self.added(pid, an_export(corrections=self.NAMED, doses=[{"med": "otheramide", "name": "Otheramide 5 mg", "t": f"{NEW}T08:00", "status": "taken", **by}]))
+        self.assertEqual([m["name"] for m in self.medications(pid)], ["Otheramide 5 mg"])
+        self.assertEqual((self.hangs(pid)["med_reminders"], self.hangs(pid)["med_doses"]), (["otheramide"], ["otheramide"] * 2))
+        (eid,) = rows_of(pid, "edits")
+        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{eid}").status_code, 200)
+        self.assertEqual(self.hangs(pid)["med_reminders"], ["fictionamide"])
+        self.assertEqual([json.loads(r["body"])["med"] for _, r in sorted(rows_of(pid, "med_doses").items())][0], "fictionamide")
+
+    def test_an_exports_rename_undone_after_the_persons_own(self):
+        """Of the same listing: theirs stays, with what hangs on it. Of a newer one the import brought: that goes, and it's back
+        where it was. Theirs undone first or after ends the same."""
+        newer = record(2, "Fictionamide 5 mg", NEW, "med")
+        both = {"edits": [*self.NAMED["edits"], edit("rename", 2, newer, title="Otheramide 5 mg")]}
+        for brought, name in ((an_export(corrections=self.NAMED), "Mine 57"), (an_export([newer], corrections=both), "Fictionamide 5 mg")):
+            for first in ("import", "own"):
+                with self.subTest(name, first=first):
+                    pid = new_profile()
+                    n = self.mine(pid)
+                    iid = self.added(pid, brought)
+                    own = self.rename(pid, "Otheramide 5 mg", "Mine 57")
+                    self.assertEqual(self.reminders(pid), n)
+                    if first == "own":
+                        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{own}").status_code, 200)
+                    self.undone_so(pid, iid, *([("Mine 57", name)] if first == "import" and name != "Mine 57" else ()))
+                    if first == "import":
+                        self.assertIn(name, [m["name"] for m in self.medications(pid)])
+                        self.assertEqual((set(self.hangs(pid)["med_reminders"]), self.reminders(pid)), ({medications.med_key(name)}, n))
+                        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{own}").status_code, 200)
+                    self.assertEqual((self.hangs(pid), self.reminders(pid)), (self.THEN, n))
+
+    def test_an_exports_rename_undone_by_hand(self):
+        """Each of two takes back what it took along, and no more."""
+        pid = new_profile()
+        n, other = self.mine(pid), record(3, "Fictinol 5 mg", OLD, "med")
+        self.added(pid, an_export([other]))
+        self.dosed(pid, "Fictinol")
+        self.added(pid, an_export(corrections={"edits": [*self.NAMED["edits"], edit("rename", 3, other, title="Newinol 5 mg")]}))
+        self.assertEqual(self.hangs(pid)["med_doses"], ["newinol", "otheramide"])
+        ids = {json.loads(r["value"])["title"]: i for i, r in rows_of(pid, "edits").items()}
+        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{ids['Newinol 5 mg']}").status_code, 200)
+        self.assertEqual(self.hangs(pid)["med_doses"], ["fictinol", "otheramide"])
+        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{ids['Otheramide 5 mg']}").status_code, 200)
+        self.assertEqual((self.hangs(pid)["med_doses"], self.reminders(pid)), (["fictinol", "fictionamide"], n))
+
+    def test_set_under_a_name_the_import_gave(self):
+        """And that's gone since, as the person renamed it: their rename undone, or the import, it goes with the medication."""
+        newer = record(2, "Fictionamide 5 mg", NEW, "med")
+        for brought, first in ((an_export(corrections=self.NAMED), "own"), (an_export([newer], corrections={"edits": [*self.NAMED["edits"], edit("rename", 2, newer, title="Otheramide 5 mg")]}), "import")):
+            with self.subTest(first=first):
+                pid = new_profile()
+                self.added(pid, an_export([self.WAS]))
+                iid = self.added(pid, brought)
+                self.scheduled(pid, self.medications(pid)[0]["key"])
+                n = self.reminders(pid)
+                with mode.database() as db:   # the listing that was here first
+                    i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == "f:1")
+                own = inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": i, "title": "Mine 57"}).json()["id"]
+                if first == "own":
+                    self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{own}").status_code, 200)
+                    self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictionamide"], n))
+                self.undone_so(pid, iid, *([] if first == "own" else [("Otheramide 5 mg", "Mine 57")]))
+                self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictionamide" if first == "own" else "mine"], n))
 
     def test_two_imports_that_rename_it_in_either_order(self):
         """With a dose logged before, between and after them: each that's under another name by that is said."""
@@ -542,6 +773,37 @@ class Medications(Undo):
         self.undone_so(pid, two)
         self.assertEqual(self.hangs(pid)["med_doses"], ["fictinol"])
 
+    def test_what_a_file_says_moved_isnt_taken(self):
+        """A correction in an export says which rows of the other install it took along: they're none of this one's."""
+        pid, own = new_profile(), record(4, "Otheramide 5 mg", OLD, "med")
+        self.mine(pid)
+        self.added(pid, an_export([own]))
+        dose, visit = self.dosed(pid, "Otheramide"), record(9, "Office visit")
+        for moved in (5, [[1]], {"doses": 5}, {"doses": [[dose, "fictionamide", "otheramide"]]}):
+            with self.subTest(moved):
+                before = self.hangs(pid)
+                iid = self.added(pid, an_export([visit], corrections={"edits": [edit("rename", 9, visit, title="Check-up", moved=moved)]}))
+                (i,) = [i for i, r in rows_of(pid, "edits").items()]
+                self.assertNotIn("moved", json.loads(rows_of(pid, "edits")[i]["value"]))
+                self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{i}").status_code, 200)
+                self.assertEqual(self.hangs(pid), before)
+                self.undo(pid, iid)
+                self.assertEqual(self.hangs(pid), before)
+
+    def test_two_medications_an_export_makes_one(self):
+        """What hangs on each goes back to its own, and what hung on the name already stays on it."""
+        pid = new_profile()
+        other, third = record(3, "Fictinol 5 mg", NEW, "med"), record(4, "Otheramide 5 mg", OLD, "med")
+        self.mine(pid)
+        self.added(pid, an_export([other, third]))
+        for name in ("Fictinol", "Otheramide"):
+            self.dosed(pid, name)
+        before = self.hangs(pid)
+        iid = self.added(pid, an_export(corrections={"edits": [*self.NAMED["edits"], edit("rename", 3, other, title="Otheramide 5 mg")]}))
+        self.assertEqual(self.hangs(pid)["med_doses"], ["otheramide"] * 3)
+        self.undone_so(pid, iid, ("Otheramide 5 mg", "Fictinol 5 mg"), ("Otheramide 5 mg", "Fictionamide 5 mg"))
+        self.assertEqual(self.hangs(pid), before)
+
     def hide(self, pid, name):
         """Each listing of the medication of that name hidden, as the app does it. -> the corrections' ids"""
         with mode.database() as db:
@@ -549,6 +811,46 @@ class Medications(Undo):
         got = [inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}) for i in ids]
         self.assertEqual({r.status_code for r in got}, {201}, got[0].body)
         return [r.json()["id"] for r in got]
+
+    def test_one_hidden_while_an_import_is_undone(self):
+        """What hangs on it is back under its own name, there once it's shown again: brought before the import or set since."""
+        for since in (False, True):
+            with self.subTest(since=since):
+                pid = new_profile()
+                n = self.mine(pid)
+                iid = self.added(pid, an_export(corrections=self.NAMED))
+                if since:
+                    self.dosed(pid, "Otheramide")
+                hidden = self.hide(pid, "Otheramide 5 mg")
+                self.assertEqual((self.medications(pid), self.told(pid, iid)), ([], (None, None)))
+                self.assertIsNone(self.undo(pid, iid))
+                for i in hidden:
+                    self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{i}").status_code, 200)
+                self.assertEqual([m["name"] for m in self.medications(pid)], ["Fictionamide 5 mg"])
+                self.assertEqual((self.hangs(pid), self.reminders(pid)), ({**self.THEN, "med_doses": ["fictionamide"] * (1 + since)}, n))
+
+    def test_set_while_an_import_had_made_two_one(self):
+        """It's said with every name, before and at Undo, and a schedule line is paused; what was set before isn't."""
+        pid, other = new_profile(), record(3, "Fictinol 5 mg", NEW, "med")
+        self.added(pid, an_export([self.WAS, other]))
+        self.scheduled(pid, next(m["key"] for m in self.medications(pid) if m["name"] == "Fictionamide 5 mg"))
+        iid = self.added(pid, an_export(corrections={"edits": [edit("rename", x["id"], x, title="Thirdol 5 mg") for x in (self.WAS, other)]}))
+        self.assertEqual(self.told(pid, iid), ("What was set for “Fictionamide 5 mg” will then be under it again, and no longer under “Thirdol 5 mg”: 1 tablet at 11:58 PM every day.",) * 2, "nothing set since")
+        r = inside("POST", f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}/schedule",
+                   {"times": [{"at": "23:57", "amount": 3, "unit": "tablets"}], "days": list(med_reminders.DAYS), "from": OLD, "on": True})
+        self.assertEqual(r.status_code, 201, r.body)
+        self.dosed(pid, "Thirdol")
+        self.dosed(pid, "Thirdol")
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, self.note(pid, iid)), (note, said))
+        for words in (then, said):
+            for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg” and “Fictinol 5 mg”", "3 tablets", "2 logged doses", "under “Fictinol 5 mg”"):
+                self.assertIn(x, words)
+        self.assertTrue(then.startswith("The schedule “3 tablets at 11:57 PM every day” will be paused. It was set when “Fictionamide 5 mg” and “Fictinol 5 mg” were one medication, and it will then be under “Fictinol 5 mg”. If it belongs there, open that medication and resume it. What else was set while they were one will then be under “Fictinol 5 mg”: 2 logged doses. Check then that it belongs there."), then)
+        self.assertTrue(said.startswith("The schedule “3 tablets at 11:57 PM every day” is paused. It was set when “Fictionamide 5 mg” and “Fictinol 5 mg” were one medication, and it's under “Fictinol 5 mg” now. If it belongs there, open that medication and resume it. What else was set while they were one is now under “Fictinol 5 mg”: 2 logged doses. Check that it belongs there."), said)
+        self.assertEqual({(json.loads(r["body"])["med"], r["paused"]) for r in rows_of(pid, "med_reminders").values()}, {("fictionamide", 0), ("fictinol", 1)})
+        self.assertEqual(self.hangs(pid)["med_doses"], ["fictinol"] * 2)
 
     def line(self, pid, name):
         """A schedule line set on the medication of that name. -> its id"""
@@ -560,11 +862,72 @@ class Medications(Undo):
     def lines(self, pid):
         return {i: (json.loads(r["body"])["med"], r["paused"]) for i, r in rows_of(pid, "med_reminders").items()}
 
+    def test_two_imports_that_cross_two_names(self):
+        """Each has what was set before them again, whichever of them is the newer and whichever import goes first."""
+        for days in ((OLD, NEW), (NEW, OLD)):
+            for older_first in (True, False):
+                with self.subTest(days=days, older_first=older_first):
+                    pid, one, two = new_profile(), record(1, "Fictionamide 5 mg", days[0], "med"), record(3, "Fictinol 5 mg", days[1], "med")
+                    self.added(pid, an_export([one, two]))
+                    want = {self.line(pid, x["title"]): (medications.med_key(x["title"]), 0) for x in (one, two)}
+                    self.dosed(pid, "Fictionamide")
+                    iids = [self.added(pid, an_export(corrections={"edits": [edit("rename", i, x, title=y["title"])]})) for i, x, y in ((1, one, two), (3, two, one))]
+                    names = ("Fictinol 5 mg", "Fictionamide 5 mg")
+                    for iid, moves in zip(iids if older_first else reversed(iids), ((names,), (names[::-1],)) if older_first else ((names[::-1],), (names,))):   # (the first makes them one, the other parts them)
+                        self.undone_so(pid, iid, *moves)
+                    self.assertEqual((self.lines(pid), self.hangs(pid)["med_doses"]), (want, ["fictionamide"]))
+
+    def test_two_imports_that_give_one_name(self):
+        """What was set while one alone had it is that one's; while both did, it's said and paused as the name goes."""
+        one, two = self.WAS, record(3, "Fictinol 5 mg", NEW, "med")
+        for older_first in (True, False):
+            with self.subTest(older_first=older_first):
+                pid = new_profile()
+                self.added(pid, an_export([one, two]))
+                before = [self.line(pid, x["title"]) for x in (one, two)]
+                first = self.added(pid, an_export(corrections={"edits": [edit("rename", 1, one, title="Thirdol 5 mg")]}))
+                alone = self.line(pid, "Thirdol 5 mg")
+                last = self.added(pid, an_export(corrections={"edits": [edit("rename", 3, two, title="Thirdol 5 mg")]}))
+                both = self.line(pid, "Thirdol 5 mg")
+                self.dosed(pid, "Thirdol")
+                said = []
+                for iid in (first, last) if older_first else (last, first):
+                    then, note = self.told(pid, iid)
+                    said.append(self.undo(pid, iid))
+                    self.assertEqual((then, done(then)), (note, said[-1]))
+                self.assertIn("What else was set while they were one is now under “Thirdol 5 mg”: ", said[0], "set on both: the name is still there, and it's paused")
+                for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg”" if older_first else "“Fictinol 5 mg”", "1 logged dose", "is paused. It was set when “"):
+                    self.assertIn(x, " ".join(filter(None, said)))
+                got = self.lines(pid)
+                self.assertEqual([got[i] for i in (*before, alone)], [("fictionamide", 0), ("fictinol", 0), ("fictionamide", 0)])
+                self.assertEqual(got[both][1], 1)
+
     ONE, TWO = WAS, record(3, "Fictinol 5 mg", NEW, "med")   # the older, and the newer one
 
     def named(self, *of):
         """An export that renames records: (record, its new name)."""
         return an_export(corrections={"edits": [edit("rename", x["id"], x, title=name) for x, name in of]})
+
+    def test_an_import_of_an_earlier_build(self):
+        """Its note doesn't say what each was set on, and a later one's never overrules where it moved things from."""
+        for then in ([], [(self.TWO, "Thirdol 5 mg")]):
+            for older_first in (True, False):
+                with self.subTest(then=bool(then), older_first=older_first):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.ONE, self.TWO]))
+                    want = {self.line(pid, x["title"]): (medications.med_key(x["title"]), 0) for x in (self.ONE, self.TWO)}
+                    self.dosed(pid, "Fictionamide")
+                    first = self.added(pid, self.named((self.ONE, "Fictinol 5 mg")))
+                    earlier(pid)
+                    last = self.added(pid, self.named(*then) if then else an_export([record(9, "Office visit")]))
+                    went = {first: [("Fictinol 5 mg", "Fictionamide 5 mg")], last: [("Thirdol 5 mg", "Fictinol 5 mg")] if then and not older_first else []}
+                    if then and older_first:   # (it alone goes back, as a whole)
+                        went[first] = []
+                    for iid in (first, last) if older_first else (last, first):
+                        self.undone_so(pid, iid, *went[iid])
+                        if iid == first:
+                            self.assertEqual([m for m, _ in self.lines(pid).values()], ["fictionamide", "thirdol" if then and older_first else "fictinol"])
+                    self.assertEqual((self.lines(pid), self.hangs(pid)["med_doses"]), (want, ["fictionamide"]))
 
     def reviewed_notes(self, pid, files):
         """(what the review of the files says of medications, the import once it's added). What becomes of a schedule is open, and no loss of the file's."""
@@ -572,6 +935,72 @@ class Medications(Undo):
         r = inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
         self.assertEqual((r["left"], [x for x in r["notes"] if not x["open"] and ("chedule" in x["said"] or "was set" in x["said"])]), (None, []))
         return [x["said"] for x in r["notes"]], adding.saved(pid, jid)["import_id"]
+
+    def test_an_end_in_the_year_1_stops_nothing(self):
+        """A newer listing that's Active and has a day of the year 1 as its end, or its start too: the schedule goes on, and nothing is said of an end."""
+        for again in (NEW, "0001-01-01"):
+            pid = new_profile()
+            self.added(pid, an_export([self.ONE]))
+            self.line(pid, "Fictionamide 5 mg")
+            n, it = self.reminders(pid), record(7, "Fictionamide 5 mg", again, "med")
+            notes, _ = self.reviewed_notes(pid, an_export([it], {"7": {"status": "Active", "end": "0001-01-01"}}))
+            self.assertEqual([x for x in notes if re.search("chedule|stop|end", x)], [], again)
+            self.assertEqual((n > 0, self.reminders(pid)), (True, n))
+
+    def test_a_hidden_one_gets_the_name_of_one_thats_shown(self):
+        """Its schedule doesn't go along till the record is shown again: then it's said, and paused, as it reminded nobody; and it comes back at Undo, still paused."""
+        pid = new_profile()
+        self.added(pid, an_export([self.ONE, self.TWO]))
+        self.line(pid, "Fictionamide 5 mg")
+        n, (hidden,) = self.reminders(pid), self.hide(pid, "Fictionamide 5 mg")
+        notes, iid = self.reviewed_notes(pid, self.named((self.ONE, "Fictinol 5 mg")))
+        self.assertFalse([x for x in notes if "What was set" in x or "schedule" in x], notes)   # weakened: nothing changes for it, so nothing is said till then
+        self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictionamide"], 0))
+        self.assertEqual(self.back(pid, hidden), "The schedule “1 tablet at 11:58 PM every day” is paused until you resume it. What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had.")
+        self.assertGreater(n, 0)
+        self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictinol"], 0))
+        self.undone_so(pid, iid, ("Fictinol 5 mg", "Fictionamide 5 mg"))
+        self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictionamide"], 0))
+
+    def test_a_hidden_name_thats_shown_again(self):
+        """By a new record of that name, in any file, or by another one renamed to it: a schedule that would remind again is paused, and the review says so."""
+        new = record(9, "Fictionamide 5 mg", NEW, "med")
+        for what, files in (("a record", an_export([new])), ("a file with more", an_export([new], medEntries=[{"key": "own:0123456789abcdef", "own": True, "name": "Fictin", "start": OLD, **BY}])),
+                            ("a rename", self.named((self.TWO, "Fictionamide 5 mg"))), ("neither", an_export([record(9, "Fictionil 5 mg", NEW, "med")]))):
+            for state in ("on", "paused", "shown"):
+                with self.subTest(what, state=state):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.ONE, self.TWO]))
+                    i = self.line(pid, "Fictionamide 5 mg")
+                    if state == "paused":
+                        with mode.database() as db, dbm.transaction(db):
+                            db.execute("UPDATE med_reminders SET paused=1 WHERE id=?", (i,))
+                    if state != "shown":
+                        self.hide(pid, "Fictionamide 5 mg")
+                    before = self.reminders(pid)
+                    notes, _ = self.reviewed_notes(pid, files)
+                    said = [x for x in notes if "will be paused until you resume it" in x]
+                    self.assertEqual((len(said), self.reminders(pid)), (int(what != "neither" and state == "on" or what == "a rename" and state == "paused"), before if state == "shown" else 0))
+                    if said:
+                        self.assertTrue(said[0].startswith("The schedule “1 tablet"), said)
+                        self.assertIn("What was set for “Fictionamide 5 mg” will then be under another medication of that name." if what == "a rename" else
+                                      "The schedule of “Fictionamide 5 mg” had stopped, and won't start again by itself.", said[0])
+
+    def test_an_import_parts_two_that_another_made_one(self):
+        """What was set on either goes with its own, and what was set on both is said and paused. Undo has all of it as it was."""
+        for days in ((OLD, NEW), (NEW, OLD)):   # whichever is the newer
+            with self.subTest(days):
+                pid, one, two = new_profile(), record(1, "Fictionamide 5 mg", days[0], "med"), record(3, "Fictinol 5 mg", days[1], "med")
+                self.added(pid, an_export([one, two]))
+                a, b = (self.line(pid, x["title"]) for x in (one, two))
+                self.added(pid, self.named((one, "Fictinol 5 mg")))
+                c, before = self.line(pid, "Fictinol 5 mg"), self.lines(pid)
+                notes, iid = self.reviewed_notes(pid, self.named((two, "Thirdol 5 mg")))
+                self.assertEqual(self.lines(pid), {a: ("fictinol", 0), b: ("thirdol", 0), c: ("fictinol", 1)})
+                self.assertTrue([x for x in notes if x.startswith("What was set for “Fictinol 5 mg” will then be under “Thirdol 5 mg”: 1 tablet")], notes)
+                self.assertTrue([x for x in notes if re.fullmatch("The schedule “1 tablet [^”]*” will be paused. It was set when “[^”]*” and “[^”]*” were one medication, and it will then be under “Fictinol 5 mg”. If it belongs there, open that medication and resume it.", x)], notes)
+                self.undo(pid, iid)
+                self.assertEqual(self.lines(pid), before)
 
     def hung(self, pid, name):
         """A schedule line, a dose and a side effect set on the medication of that name. -> [(table, id)]"""
@@ -605,6 +1034,104 @@ class Medications(Undo):
         self.assertEqual(r.status_code, 200, r.body)
         return self.noted(r)
 
+    def test_the_persons_own_rename_parts_two_an_import_made_one(self):
+        """Whichever of them it names, and whichever is the newer: what was set on each stays with it, and what was set on both is said and paused.
+        The rename undone, all is as before it, but that a record the import had renamed has its own name then; the import undone too, or
+        first, each is back on its own."""
+        for days in ((OLD, NEW), (NEW, OLD)):
+            for first in (True, False):
+                for order in ("rename", "import", "rename, set since"):
+                    with self.subTest(days=days, first=first, order=order):
+                        pid, one, two = new_profile(), record(1, "Fictionamide 5 mg", days[0], "med"), record(3, "Fictinol 5 mg", days[1], "med")
+                        self.added(pid, an_export([one, two]))
+                        a, b = self.hung(pid, "Fictionamide 5 mg"), self.hung(pid, "Fictinol 5 mg")
+                        iid = self.added(pid, self.named((one, "Fictinol 5 mg")))
+                        both = self.hung(pid, "Fictinol 5 mg")
+                        eid, note = self.called(pid, one if first else two, "Mine 7 mg")
+                        mine, stays = (["mine"], 0), (["fictinol"], 0)
+                        self.assertEqual((self.under(pid, a), self.under(pid, b)), (mine, stays) if first else (stays, mine))
+                        self.assertEqual(self.under(pid, both), (["fictinol"], 1))
+                        self.assertIn("What else was set while they were one is now under “Fictinol 5 mg”: ", note)
+                        self.assertIn(f"What was set for “{(one if first else two)['title']}” is now under “Mine 7 mg”: ", note)
+                        self.assertRegex(note, "is paused. It was set when “[^”]*” and “[^”]*” were one medication, and it's under “Fictinol 5 mg” now. If it belongs there, open that medication and resume it. What else was set while they were one is now under “Fictinol 5 mg”: ")
+                        self.assertEqual(note.count("1 logged dose; 1 journal entry. Check that it belongs there."), 1, note)
+                        if order == "import":
+                            self.undo(pid, iid)
+                            self.assertEqual((self.under(pid, a), self.under(pid, b)), (mine if first else (["fictionamide"], 0), stays if first else mine))
+                            self.back(pid, eid)
+                        else:
+                            since = self.hung(pid, "Mine 7 mg") if "since" in order else None
+                            said = self.back(pid, eid)   # (the record that the import had renamed is by itself then: what was set on both is paused as it was)
+                            self.assertEqual((" were one medication, and it's under “Fictinol 5 mg” now. If it belongs there, " in said, "The schedule of “Fictinol 5 mg” runs again: " in said), (first, not first), said)
+                            alone = (["fictionamide"], 0)
+                            self.assertEqual([self.under(pid, x) for x in (a, b, both)], [alone, stays, (["fictinol"], 1)] if first else [stays] * 3)
+                            if since:
+                                self.assertEqual(self.under(pid, since), alone if first else stays)
+                            self.undo(pid, iid)
+                            if since:
+                                self.assertEqual(self.under(pid, since), (["fictionamide" if first else "fictinol"], 0))
+                        self.assertEqual((self.under(pid, a), self.under(pid, b)), ((["fictionamide"], 0), (["fictinol"], 0)))
+                        self.assertEqual(self.under(pid, both)[1], 1, "of the two that it was set on")
+
+    def test_the_persons_own_rename_beside_a_hidden_one(self):
+        """One of the two an import made one is hidden, before it or since, and the person names the other."""
+        for first in (True, False):   # which is hidden
+            for since in (True, False):
+                with self.subTest(first=first, since=since):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.ONE, self.TWO]))
+                    a, b = self.hung(pid, "Fictionamide 5 mg"), self.hung(pid, "Fictinol 5 mg")
+                    x, y, kept, goes = (self.ONE, self.TWO, a, b) if first else (self.TWO, self.ONE, b, a)
+
+                    def hide():
+                        with mode.database() as db:
+                            i = next(e["id"] for e in medications.raw(db, pid)["events"] if e["key"] == x["key"])
+                        r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i})
+                        self.assertEqual(r.status_code, 201, r.body)
+                        return r.json()["id"]
+                    hidden = None if since else hide()
+                    iid = self.added(pid, self.named((self.ONE, "Fictinol 5 mg")))
+                    hidden = hidden or hide()
+                    before = self.under(pid, a), self.under(pid, b)
+                    eid, note = self.called(pid, y, "Mine 7 mg")
+                    self.assertEqual(self.under(pid, goes), (["mine"], 0))
+                    self.assertEqual(self.under(pid, kept), before[0 if first else 1], "it stays by its name")
+                    self.assertIn(f"What was set for “{y['title']}” is now under “Mine 7 mg”: ", note)
+                    self.assertNotIn("paused", note)
+                    self.assertEqual(moved(self.back(pid, eid)), [("Mine 7 mg", "Fictinol 5 mg")] if first else [])
+                    self.assertEqual((self.under(pid, a), self.under(pid, b)), before if first else ((["fictionamide"], 0), before[1]))
+                    said = self.back(pid, hidden) or ""   # (hidden before it was of the other's name, it reminded nobody of that one)
+                    self.assertEqual(("runs again" in said, "paused until you resume it" in said), {(True, True): (True, False), (False, False): (False, False)}.get((first, since), (False, True)))
+                    self.undo(pid, iid)
+                    self.assertEqual((self.under(pid, a), self.under(pid, b)), ((["fictionamide"], int(first and not since)), (["fictinol"], int(since and not first))))
+
+    def test_the_persons_own_rename_made_two_one(self):
+        """Undone, it parts them as an import's undo does; a line resumed since stays as the person left it, and one medication renamed says nothing."""
+        pid = new_profile()
+        self.added(pid, an_export([self.ONE, self.TWO]))
+        a, b = self.hung(pid, "Fictionamide 5 mg"), self.hung(pid, "Fictinol 5 mg")
+        eid, note = self.called(pid, self.ONE, "Fictinol 5 mg")
+        self.assertEqual(note, "What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had: 1 tablet at 11:58 PM every day; 1 logged dose; 1 journal entry.")
+        both = self.hung(pid, "Fictinol 5 mg")
+        self.assertIn("What else was set while they were one is now under “Fictinol 5 mg”: ", self.back(pid, eid))
+        self.assertEqual([self.under(pid, x) for x in (a, b, both)], [(["fictionamide"], 0), (["fictinol"], 0), (["fictinol"], 1)])
+        eid, note = self.called(pid, self.TWO, "Mine 7 mg")
+        self.assertIsNone(note)
+        self.assertEqual((self.under(pid, b), self.back(pid, eid), self.under(pid, b)), ((["mine"], 0), None, (["fictinol"], 0)))
+
+    def test_a_line_the_rename_paused_and_the_person_changed(self):
+        """The rename undone, it stays as the person left it."""
+        pid = new_profile()
+        self.added(pid, an_export([self.ONE, self.TWO]))
+        self.added(pid, self.named((self.ONE, "Fictinol 5 mg")))
+        both = self.hung(pid, "Fictinol 5 mg")
+        eid, _ = self.called(pid, self.ONE, "Mine 7 mg")
+        with mode.database() as db, dbm.transaction(db):
+            body = {**json.loads(rows_of(pid, "med_reminders")[both[0][1]]["body"]), "times": ["09:00"]}
+            db.execute("UPDATE med_reminders SET body=?, changed=? WHERE id=?", (records._enc(body), dbm.now(), both[0][1]))
+        self.back(pid, eid)
+        self.assertEqual(self.under(pid, both), (["fictinol"], 1))
+
     def test_paused_as_another_import_brought_it(self):
         """Its undo still takes the schedule line away."""
         pid, other = new_profile(), record(3, "Fictinol 5 mg", NEW, "med")
@@ -616,6 +1143,53 @@ class Medications(Undo):
         self.assertEqual([r["paused"] for r in rows_of(pid, "med_reminders").values()], [1])
         self.assertIsNone(self.undo(pid, two))
         self.assertEqual(rows_of(pid, "med_reminders"), {})
+
+    def test_set_on_a_name_a_hidden_medication_has(self):
+        """An import gives another that name: what's set since goes with the one it was set on, and what hung on the hidden one stays."""
+        for hidden_after in (False, True):
+            with self.subTest(hidden_after=hidden_after):
+                pid, other = new_profile(), record(4, "Otheramide 5 mg", NEW, "med")
+                self.added(pid, an_export([self.WAS, other]))
+                old = self.dosed(pid, "Otheramide")
+                if not hidden_after:
+                    self.hide(pid, "Otheramide 5 mg")
+                iid = self.added(pid, an_export(corrections=self.NAMED))
+                self.scheduled(pid, self.medications(pid)[0]["key"])
+                new, n = self.dosed(pid, "Otheramide"), self.reminders(pid)
+                self.assertGreater(n, 0)
+                if hidden_after:   # (set while both were seen as one: whose it is can't be told)
+                    with mode.database() as db:
+                        i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == "f:4")
+                    self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}).status_code, 201)
+                then = self.told(pid, iid)
+                said = self.undo(pid, iid)
+                self.assertEqual(self.hangs(pid)["med_reminders"], ["fictionamide"])
+                self.assertEqual({i: json.loads(r["body"])["med"] for i, r in rows_of(pid, "med_doses").items()}, {old: "otheramide", new: "fictionamide"})
+                if hidden_after:
+                    self.assertIn(" were one medication, and it will then be under “Fictionamide 5 mg”.", then[0])
+                    self.assertIn(" were one medication, and it's under “Fictionamide 5 mg” now.", said)
+                    self.assertEqual(self.reminders(pid), 0)
+                else:
+                    self.assertEqual((then[0], done(then[0]), moved(said), self.reminders(pid)), (then[1], said, [("Otheramide 5 mg", "Fictionamide 5 mg")], n))
+
+    def test_an_export_renames_a_hidden_medication(self):
+        """What hangs on it stays with it, goes along as it's shown again, and is back at Undo."""
+        for shown in (False, True):
+            with self.subTest(shown=shown):
+                pid = new_profile()
+                n = self.mine(pid)
+                if shown:
+                    self.added(pid, an_export([record(4, "Otheramide 5 mg", NEW, "med")]))
+                hidden = self.hide(pid, "Fictionamide 5 mg")
+                self.assertEqual(self.reminders(pid), 0)
+                iid = self.added(pid, an_export(corrections=self.NAMED))
+                self.assertEqual((self.hangs(pid), self.reminders(pid)), (self.THEN, 0))
+                if not shown:
+                    for i in hidden:
+                        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{i}").status_code, 200)
+                    self.assertEqual(([m["name"] for m in self.medications(pid)], self.hangs(pid), self.reminders(pid)), (["Otheramide 5 mg"], self.NOW, n))
+                self.undone_so(pid, iid)
+                self.assertEqual(self.hangs(pid), self.THEN)
 
     HOLDS = {"med_reminders": "body", "med_doses": "body", "med_entries": "body", "med_supply": "body", "journal": "body", "followups": "body", "edits": "value", "events": "body"}
 
@@ -678,6 +1252,25 @@ class Medications(Undo):
         return {"review": [review["groups"], review["notes"], review["headline"]], "listed": listed, "told": told, "said": said, "hangs": self.hangs(pid),
                 "reminds": self.reminders(pid) > 0, "listed since": sorted(m["name"] for m in self.medications(pid))}
 
+    def test_a_hidden_medication_beside_a_damaged_row(self):
+        """All of it as without the damage: the review, the list, the undo, what hangs on each and what reminds."""
+        for case in ("renamed", "named", "after"):
+            sound = self.beside(case)
+            self.assertEqual(("is paused. It was set when “" in str(sound["said"]), sound["said"] is None), (case == "after", case == "renamed"))
+            self.assertEqual(sound["reminds"], case == "named")
+            for t in self.HOLDS:
+                with self.subTest(case, damaged=t):
+                    got = self.beside(case, t)
+                    if t == "edits":   # (its own row, of the third import)
+                        self.assertIn("1 correction can't be read, and goes with it", got["listed"].pop(0))
+                        got["listed"][0] = None
+                    if t == "events" and case == "named":   # (nothing tells that the record was no medication: what was set since goes on, said)
+                        self.assertRegex(got["said"], "^The schedule “[^”]*” is paused until you resume it. " + DOUBT.format("Otheramide 5 mg", "Fictionamide 5 mg"))
+                        self.assertEqual((got["hangs"], got["reminds"], got["said"].count("paused until")), (sound["hangs"], False, 1))
+                        self.assertEqual(got["told"], (got["listed"][2],) * 2)
+                        continue
+                    self.assertEqual(got, sound)
+
     def damaged(self, pid, t, i, column=None):
         """A value of row i of t no key opens. -> what puts it back"""
         column = column or self.HOLDS[t]
@@ -691,6 +1284,74 @@ class Medications(Undo):
                 db.execute(f"UPDATE {t} SET {column}=? WHERE id=?", (was, i))
                 records._bump(db, pid)
         return mend
+
+    def test_set_on_two_and_one_of_the_renames_is_damaged(self):
+        """What was set while an import had made two one is said as it's undone, and paused, whichever of its renames can't be read by then,
+        and with one of the two hidden as it was set."""
+        for hidden in (None, self.ONE, self.TWO):
+            for n in (0, 1):
+                for column in ("value", "target_key"):
+                    with self.subTest(hidden=hidden and hidden["title"], damaged=n, column=column):
+                        pid = new_profile()
+                        self.added(pid, an_export([self.ONE, self.TWO]))
+                        iid = self.added(pid, self.named((self.ONE, "Thirdol 5 mg"), (self.TWO, "Thirdol 5 mg")))
+                        if hidden:
+                            with mode.database() as db:
+                                i = next(e["id"] for e in medications.raw(db, pid)["events"] if e["key"] == hidden["key"])
+                            self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}).status_code, 201)
+                        hung = self.hung(pid, "Thirdol 5 mg")
+                        self.damaged(pid, "edits", sorted(rows_of(pid, "edits"))[n], column)
+                        then, _ = self.told(pid, iid)
+                        said, (at, paused) = self.undo(pid, iid), self.under(pid, hung)
+                        there = {medications.med_key(m["name"]) for m in self.medications(pid)}
+                        if at == ["thirdol"]:   # (all that can be read of it was hidden then: it stays by its name)
+                            self.assertNotIn("thirdol", there)
+                            self.assertIn("“Thirdol 5 mg” isn't among your medications any more. The schedule you made for it and its logged doses stay.", said)
+                            continue
+                        (key,) = at
+                        name = next(x["title"] for x in (self.ONE, self.TWO) if medications.med_key(x["title"]) == key)
+                        for words in (then, said):
+                            self.assertIn(DOUBT.format("Thirdol 5 mg", name) + ": 1 logged dose; 1 journal entry.", words)
+                            self.assertTrue(words.startswith("The schedule “1 tablet"), words)
+                            self.assertEqual(words.count("paused until you resume it"), 1)
+                        self.assertEqual(paused, 1)
+                        self.assertIn(key, there)
+
+    def test_the_record_it_was_set_on_is_damaged(self):
+        """What was set on a medication before an import made it one with another is by its own name again once that's undone, though its
+        record can't be read, or is lost: never under the other's."""
+        for x, y in ((self.ONE, self.TWO), (self.TWO, self.ONE)):
+            for how in ("damaged", "mended", "lost"):
+                with self.subTest(x["title"], how=how):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.ONE, self.TWO]))
+                    hung, others = self.hung(pid, x["title"]), self.hung(pid, y["title"])
+                    iid = self.added(pid, self.named((x, y["title"])))
+                    with mode.database() as db:
+                        i = next(e["id"] for e in medications.raw(db, pid)["events"] if e["key"] == x["key"])
+                    mend = self.damaged(pid, "events", i)
+                    if how == "lost":
+                        with mode.database() as db, dbm.transaction(db):
+                            db.execute("DELETE FROM events WHERE id=?", (i,))
+                            records._bump(db, pid)
+                    self.told(pid, iid)
+                    self.undo(pid, iid)
+                    if how == "mended":
+                        mend()
+                    self.assertEqual((self.under(pid, hung), self.under(pid, others)), (([medications.med_key(x["title"])], 0), ([medications.med_key(y["title"])], 0)))
+
+    def test_its_record_goes_and_another_has_its_name(self):
+        """What was set on a medication an import brought isn't left, unsaid, under one that a later import has given its name."""
+        pid = new_profile()
+        self.added(pid, an_export([self.ONE]))
+        first = self.added(pid, an_export([record(7, "Newinol 5 mg", NEW, "med")]))
+        hung = self.hung(pid, "Newinol 5 mg")
+        self.added(pid, self.named((self.ONE, "Newinol 5 mg")))
+        then, _ = self.told(pid, first)
+        said = self.undo(pid, first)
+        self.assertEqual(self.under(pid, hung), (["newinol"], 1))
+        self.assertIn("What was set for “Newinol 5 mg” is now under another medication of that name: 1 logged dose; 1 journal entry. Check that it belongs there.", said)
+        self.assertEqual([x.count("paused until you resume it") for x in (then, said)], [1, 1])
 
     def parted_beside(self, t=None):
         """What's said and where each line is, step by step: an earlier build's import made two medications one, another parts them, a
@@ -725,6 +1386,29 @@ class Medications(Undo):
         with mode.database() as db:
             return {i: (records._dec(r["body"])["med"], r["paused"]) for i in ids for r in db.execute("SELECT body, paused FROM med_reminders WHERE id=?", (i,))}
 
+    def test_an_earlier_build_and_two_parted_beside_a_damaged_row(self):
+        """All of it as without the damage."""
+        sound = self.parted_beside()
+        self.assertEqual(sound[0][-1], [("fictinol", 0), ("thirdol", 0), ("fictinol", 1)])
+        self.assertEqual([m for m, _ in sound[-1][-1]], ["fictionamide", "fictinol", "fictinol"])
+        for t in self.HOLDS:
+            with self.subTest(damaged=t):
+                self.assertEqual(self.parted_beside(t), sound)
+
+    def test_one_listing_of_two_hidden(self):
+        """The one that's shown says where what hangs on it goes, though the hidden one is newer."""
+        pid, newer = new_profile(), record(2, "Fictionamide 5 mg", NEW, "med")
+        n = self.mine(pid)
+        self.added(pid, an_export([newer]))
+        with mode.database() as db:
+            i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == "f:2")
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}).status_code, 201)
+        iid = self.added(pid, an_export(corrections=self.NAMED))
+        self.assertEqual((self.hangs(pid), self.reminders(pid)), (self.NOW, n))
+        self.dosed(pid, "Otheramide")
+        self.undone_so(pid, iid, ("Otheramide 5 mg", "Fictionamide 5 mg"))
+        self.assertEqual((self.hangs(pid)["med_doses"], self.reminders(pid)), (["fictionamide"] * 2, n))
+
     def test_the_copy_for_the_save_sheet_goes(self):
         """With its document, and not with another import."""
         from server import phone_documents
@@ -740,6 +1424,18 @@ class Medications(Undo):
         self.assertEqual(len(os.listdir(folder)), 1, "its document is still listed")
         self.undo(pid, kept)
         self.assertFalse(os.path.exists(folder))
+
+    def test_a_name_only_the_import_gives_is_said_to_go_with_it(self):
+        """A medication here takes the name of a newer one the import brought: what's set on it since is that one's."""
+        pid = new_profile()
+        self.added(pid, an_export([self.WAS]))
+        iid = self.added(pid, an_export([record(2, "Otheramide 5 mg", NEW, "med")], corrections=self.NAMED))
+        (m,) = self.medications(pid)
+        self.scheduled(pid, m["key"])
+        self.dosed(pid, "Otheramide")
+        said = "“Otheramide 5 mg” isn't among your medications any more. The schedule you made for it and its logged doses stay, but its reminders have stopped."
+        self.assertEqual(self.told(pid, iid), (said.replace("isn't among your medications any more", "goes too").replace("have stopped", "stop"),) * 2)
+        self.assertEqual(self.undo(pid, iid), said)
 
 
 class Rings(Undo):
@@ -761,6 +1457,336 @@ class Rings(Undo):
         self.assertEqual(self.undo(pid, iid), "“Fictionamide 5 mg” isn't among your medications any more. The schedule you made for it stays, but its reminders have stopped.")
         self.assertEqual((self.reminders(pid), self.lines(pid)[i]), (0, ("fictionamide", 0)))
         return pid, i
+
+    def test_another_gets_the_name_of_one_thats_gone(self):
+        """By the person's own rename, and that taken back; by a hidden record shown again; by a file."""
+        pid, i = self.left_behind()
+        eid, said = self.called(pid, self.O, "Fictionamide 5 mg")
+        self.assertIn("The schedule “1 tablet at 11:58 PM every day” is paused until you resume it. What was set for “Fictionamide 5 mg” is now under another medication of that name. Check that it belongs there.", said)
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid), said.count(self.ONCE)), (("fictionamide", 1), 0, 1))
+        self.back(pid, eid)
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0), "it stays by its name, and paused")
+
+        pid = new_profile()
+        self.added(pid, an_export([self.O]))
+        self.called(pid, self.O, "Fictionamide 5 mg")
+        (hidden,) = self.hide(pid, "Fictionamide 5 mg")
+        iid = self.added(pid, an_export([self.NEWER]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        self.assertIn("Its schedule and its reminders", self.undo(pid, iid).replace("The schedule of “Fictionamide 5 mg” and its reminders have stopped", "Its schedule and its reminders"))
+        self.assertEqual(self.reminders(pid), 0)
+        self.assertIn(self.ONCE, self.back(pid, hidden))
+        self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0))
+
+        pid, i = self.left_behind()
+        notes, _ = self.reviewed_notes(pid, self.named((self.O, "Fictionamide 5 mg")))
+        self.assertEqual(len([x for x in notes if "will be paused until you resume it" in x]), 1, notes)
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
+
+    def test_when_it_was_paused(self):
+        """A line paused under its own medication was paused then, as by the person's hand, which says what a dose logged in another time zone stood on. One that another
+        medication comes to was none of that one's before: nothing says it was."""
+        when = lambda pid, i: rows_of(pid, "med_reminders")[i]["changed"]   # noqa: E731
+        pid, i = self.left_behind()
+        self.called(pid, self.O, "Fictionamide 5 mg")
+        self.assertEqual((self.lines(pid)[i][1], when(pid, i)), (1, None))
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        self.called(pid, self.G, "Fictionamide 5 mg")
+        i = self.line(pid, "Fictionamide 5 mg")
+        self.assertIsNone(when(pid, i))
+        self.called(pid, self.F, "Otheramide 5 mg")
+        self.assertEqual((self.lines(pid)[i][1], when(pid, i) is None), (1, False))
+
+    def test_a_listing_that_ends_it_is_hidden(self):
+        """A schedule has ended where the records shown say so, whatever a hidden one says: the listing that stops the medication is hidden, and it's
+        paused; or the one that has it taken still is, and it stops, till that's shown again."""
+        for ended, day in ((self.NEWER, NEW), (self.F, OLD)):
+            with self.subTest(ended["id"]):
+                pid, detail = new_profile(), {str(ended["id"]): {"type": "med", "end": day}}
+                if ended is self.F:
+                    self.added(pid, an_export([self.F, self.NEWER], detail))
+                    i = self.line(pid, "Fictionamide 5 mg")
+                else:
+                    self.added(pid, an_export([self.F]))
+                    i = self.line(pid, "Fictionamide 5 mg")
+                    self.added(pid, an_export([self.NEWER], detail))
+                self.assertEqual((self.lines(pid)[i][1], bool(self.reminders(pid))), (0, ended is self.F))
+                with mode.database() as db:
+                    event = next(e["id"] for e in medications.raw(db, pid)["events"] if e["key"] == self.NEWER["key"])
+                r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": event}).json()
+                said = " ".join(x["said"] for x in r.get("notes", ()))
+                self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (int(ended is self.NEWER), 0), said)
+                self.assertIn(self.ONCE if ended is self.NEWER else "The schedule of “Fictionamide 5 mg” and its reminders have stopped.", said)
+                said = self.back(pid, r["id"])
+                self.assertEqual(bool(self.reminders(pid)), ended is self.F, said)
+                self.assertEqual("runs again" in (said or ""), ended is self.F)
+
+    def test_the_same_file_again(self):
+        """What was left behind is on the very same medication again: paused, and said, as it gave no reminders before the file."""
+        pid, i = self.left_behind()
+        notes, _ = self.reviewed_notes(pid, an_export([self.F]))
+        self.assertIn("The schedule “1 tablet at 11:58 PM every day” will be paused until you resume it. The schedule of “Fictionamide 5 mg” had stopped, and won't start again by itself.", notes)
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
+
+    def test_paused_until_resumed_holds_at_an_undo(self):
+        """A second import parts two and pauses what was set on both. Undone, it runs again where they're one again, and never where the person
+        has named one of them since."""
+        for who in (None, self.F, self.G):
+            with self.subTest(who and who["title"]):
+                pid = new_profile()
+                self.added(pid, an_export([self.F, self.G]))
+                self.added(pid, self.named((self.G, "Fictionamide 5 mg")))
+                i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+                iid = self.added(pid, self.named((self.F, "Otheramide 5 mg")))
+                self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0))
+                if who:
+                    self.called(pid, who, "Newinol 5 mg")
+                then, _ = self.told(pid, iid)
+                said = self.undo(pid, iid)
+                if who:
+                    self.assertEqual((self.lines(pid)[i][1], self.reminders(pid), then.count("will be paused. It was set when “"), said.count("is paused. It was set when “")), (1, 0, 1, 1))
+                else:
+                    self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
+                    self.assertIn("The schedule of “Fictionamide 5 mg” will run again: 1 tablet", then)
+                    self.assertIn("The schedule of “Fictionamide 5 mg” runs again: 1 tablet", said)
+
+    def test_its_only_record_goes_and_it_moves(self):
+        """To what the person had renamed from that name: said before and after, and paused."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F]))
+        self.called(pid, self.F, "Fictinol 5 mg")
+        iid = self.added(pid, an_export([self.NEWER]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual(then, note)
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictinol", 1), 0))
+        self.assertIn("What was set for “Fictionamide 5 mg” will then be under “Fictinol 5 mg”, which you already have. Check that it belongs there.", then)
+        self.assertIn("What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had. Check that it belongs there.", said)
+        self.assertEqual([x.count("paused until") for x in (then, said)], [1, 1])
+
+    def test_its_only_record_had_another_name(self):
+        """A later import gave the record its name: it never goes to one by that name alone, where its own is there."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.O]))
+        iid = self.added(pid, an_export([record(7, "Otheramide 5 mg", NEW, "med")]))
+        self.added(pid, self.named((record(7, "Otheramide 5 mg", NEW, "med"), "Fictionamide 5 mg"), (self.F, "Newinol 5 mg")))
+        i = self.line(pid, "Fictionamide 5 mg")
+        then, _ = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        at, paused = self.lines(pid)[i]
+        self.assertNotEqual(at, "newinol")
+        self.assertEqual((paused, self.reminders(pid)), (1, 0))
+        self.assertEqual([x.count("paused until") for x in (then, said)], [1, 1])
+
+    def test_the_record_that_goes_was_made_one_with_another(self):
+        """By the person, not by a file: what was set on it stays with that one, runs on, and that's said."""
+        for before in (True, False):
+            with self.subTest(before=before):
+                pid = new_profile()
+                self.added(pid, an_export([self.G]))
+                iid = self.added(pid, an_export([self.F]))
+                i = self.line(pid, "Fictionamide 5 mg") if before else None
+                self.called(pid, self.F, "Fictinol 5 mg")
+                i = i or self.line(pid, "Fictinol 5 mg")
+                n, (then, _), said = self.reminders(pid), self.told(pid, iid), self.undo(pid, iid)
+                self.assertEqual((self.lines(pid)[i], self.reminders(pid), done(then)), (("fictinol", 0), n, said))
+                self.assertEqual(said, "What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”: 1 tablet at 11:58 PM every day." if before else None)
+
+    def test_a_rename_taken_back_moves_only_its_own(self):
+        pid = new_profile()
+        one, four, two, three = record(1, "Fictionamide 5 mg", OLD, "med"), record(4, "Fictionamide 5 mg", NEW, "med"), record(2, "Fictinol 5 mg", NEW, "med"), record(3, "Fictinol 5 mg", OLD, "med")
+        self.added(pid, an_export([one, two, three, four]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        first = self.added(pid, self.named((one, "Fictinol 5 mg")))
+        second = self.added(pid, self.named((two, "Newinol 5 mg"), (three, "Newinol 5 mg")))
+        eid, _ = self.called(pid, two, "Mine 7 mg")
+        for iid in (first, second):
+            self.undo(pid, iid)
+        before = self.lines(pid)[i]
+        self.assertEqual(before[0], "fictionamide")
+        self.back(pid, eid)
+        self.assertEqual(self.lines(pid)[i], before)
+
+    def test_the_newest_listing_renamed(self):
+        """One came in before the schedule was set, or since: it goes along, runs on, and that's said, with another that has the name too."""
+        for since in (True, False):
+            for title in ("Newinol 5 mg", "Fictinol 5 mg"):
+                with self.subTest(since=since, title=title):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.F, self.G]))
+                    if not since:
+                        self.added(pid, an_export([self.NEWER]))
+                    i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+                    if since:
+                        self.added(pid, an_export([self.NEWER]))
+                    eid, said = self.called(pid, self.NEWER, title)
+                    had = ", which you already had" if title == "Fictinol 5 mg" else ""
+                    self.assertEqual(said, f"What was set for “Fictionamide 5 mg” is now under “{title}”{had}: 1 tablet at 11:58 PM every day.")
+                    self.assertEqual((self.lines(pid)[i], self.reminders(pid)), ((medications.med_key(title), 0), n))
+                    self.back(pid, eid)
+                    self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
+
+    def test_the_listing_it_was_set_on_renamed(self):
+        """It stays with a newer one of the same name, and that's said."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F]))
+        i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+        self.added(pid, an_export([self.NEWER]))
+        _, said = self.called(pid, self.F, "Newinol 5 mg")
+        self.assertEqual(said, "What was set for “Fictionamide 5 mg” stays under it, though the record it was set on is now called “Newinol 5 mg”: 1 tablet at 11:58 PM every day.")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
+
+    def test_a_whole_medication_renamed_says_nothing(self):
+        """Nor does taking that back, with whatever hangs on it, but where it's one with another by that."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        self.line(pid, "Fictionamide 5 mg")
+        eid, said = self.called(pid, self.F, "Newinol 5 mg")
+        self.assertEqual((said, self.back(pid, eid)), (None, None))
+        _, said = self.called(pid, self.F, "Fictinol 5 mg")
+        self.assertEqual(said, "What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had: 1 tablet at 11:58 PM every day.")
+
+    def test_only_what_changed_place_is_named(self):
+        pid, recs = new_profile(), [record(n + 1, f"{x}amide 5 mg", (date.today() - timedelta(days=40 - n)).isoformat(), "med") for n, x in enumerate(("Ab", "Bac", "Cad", "Daf", "Eg", "Fag"))]
+        self.added(pid, an_export(recs))
+        for x in recs:
+            self.line(pid, x["title"])
+        self.added(pid, self.named(*((x, recs[-1]["title"]) for x in recs[:-1])))
+        _, said = self.called(pid, recs[0], "Mine 7 mg")
+        self.assertEqual(said, "What was set for “Abamide 5 mg” is now under “Mine 7 mg”: 1 tablet at 11:58 PM every day.")
+
+    def test_hidden_and_shown_again(self):
+        """Its schedule stops and runs again, each said, in whatever order its records are shown; not where another has joined it by then."""
+        for order in (1, -1):
+            for joined in (False, True):
+                with self.subTest(order=order, joined=joined):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.F, self.NEWER, self.G]))
+                    i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+                    with mode.database() as db:
+                        ids = [x["id"] for x in medications.raw(db, pid)["events"] if x["key"] in ("f:1", "f:2")]
+                    got = [inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": x}).json() for x in ids]
+                    self.assertEqual([[x["said"] for x in r.get("notes", [])] for r in got], [[], ["The schedule of “Fictionamide 5 mg” and its reminders have stopped."]])
+                    if joined:
+                        self.added(pid, self.named((self.G, "Fictionamide 5 mg")))
+                    self.assertEqual(self.lines(pid)[i][1], int(joined))
+                    said = [self.back(pid, r["id"]) for r in got[::order]]
+                    if joined:
+                        self.assertEqual((self.lines(pid)[i][1], self.reminders(pid), said), (1, 0, [None, None]))
+                    else:
+                        self.assertEqual(said, ["The schedule of “Fictionamide 5 mg” runs again: 1 tablet at 11:58 PM every day.", None])
+                        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
+
+    def test_a_schedule_whose_end_is_the_last_day_there_is(self):
+        """An end of 9999 is none: what becomes of the schedule says no end; a real one is said."""
+        for until, says in (("9999-12-31", ""), ("2999-12-31", " until Dec 31, 2999")):
+            pid = new_profile()
+            iid = self.added(pid, an_export([self.F]))
+            i = self.line(pid, "Fictionamide 5 mg")
+            with mode.database() as db, dbm.transaction(db):   # (as an export brings it)
+                body = records._dec(db.execute("SELECT body FROM med_reminders WHERE id=?", (i,)).fetchone()[0])
+                db.execute("UPDATE med_reminders SET body=? WHERE id=?", (records._enc({**body, "until": until}), i))
+                records._bump(db, pid)
+            notes, _ = self.reviewed_notes(pid, self.named((self.F, "Newinol 5 mg")))
+            self.assertEqual([x for x in notes if "was set" in x], [f"What was set for “Fictionamide 5 mg” will then be under “Newinol 5 mg”: 1 tablet at 11:58 PM every day{says}."], iid)
+
+    def test_a_stop_of_ones_own_put_right(self):
+        """Named as its page names it: with the strength that was typed in."""
+        pid, name = new_profile(), "Fictizole 1000 IU"
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/medications/own", {"name": "Fictizole", "strength": "1000 IU", "start": OLD}).status_code, 201)
+        i, n, said = self.line(pid, name), self.reminders(pid), []
+        page = self.medications(pid)[0]["key"]
+        for stop in ((date.today() - timedelta(days=5)).isoformat(), ""):
+            own = inside("GET", f"/api/profiles/{pid}/phone/medications/{page}").json()["own"]
+            r = inside("PUT", f"/api/profiles/{pid}/medications/own/{own['id']}", {**own["fields"], "stop": stop, "was": own["was"]})
+            self.assertEqual(r.status_code, 200, r.body)
+            said.append([x["said"] for x in r.json()["notes"]])
+            self.assertEqual(self.reminders(pid), 0 if stop else n)
+        self.assertEqual(said, [[f"The schedule of “{name}” and its reminders have stopped."], [f"The schedule of “{name}” runs again: 1 tablet at 11:58 PM every day."]])
+        self.assertEqual(list(self.lines(pid)[i])[1], 0)
+
+    def test_a_whole_profile_brought_over(self):
+        """Beside a schedule left here of a medication that went (its settings don't come then: the profile has something): it's paused under the one of
+        that name, and said once; the file's own schedule reminds. Undone, that goes, and what was here is as it was."""
+        pid = new_profile()
+        iid = self.added(pid, an_export([self.F]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        self.undo(pid, iid)
+        files = an_export([self.NEWER, self.O], files={"settings.json": json.dumps({"person": {"birthDate": "1986-03-14"}}).encode()},
+                          reminders=[{"med": "otheramide", "name": "Otheramide 5 mg", "times": ["09:00"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "on": True}])
+        jid = self.reviewed(pid, files)["id"]
+        r = inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
+        said = [x["said"] for x in r["notes"] if "Fictionamide" in x["said"]]
+        self.assertEqual(said, ["The schedule “1 tablet at 11:58 PM every day” will be paused until you resume it. "
+                                "What was set for “Fictionamide 5 mg” will then be under another medication of that name. Check that it belongs there."])
+        iid = adding.saved(pid, jid)["import_id"]
+        self.assertEqual(self.lines(pid)[i], ("fictionamide", 1))
+        self.assertGreater(self.reminders(pid), 0, "the file's own line")
+        self.undo(pid, iid)
+        self.assertEqual((self.lines(pid), self.reminders(pid)), ({i: ("fictionamide", 0)}, 0))   # (as that import had found it: of a medication that isn't there)
+
+    def test_reminders_turned_on_set_it_anew(self):
+        """As resuming it does: what's undone later goes by that."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        iid = self.added(pid, self.named((self.F, "Fictinol 5 mg")))
+        at = f"/api/profiles/{pid}/phone/medications/{next(m['key'] for m in self.medications(pid) if m['name'] == 'Fictinol 5 mg')}/schedule/{i}"
+        with mode.database() as db:
+            of = phone_undo.noted(db, iid)["of"]["med_reminders"]
+            for on in (False, True):
+                self.assertEqual(inside("PATCH", at, {"on": on}).status_code, 200)
+            self.assertEqual((of[i][0], phone_undo.noted(db, iid)["of"]["med_reminders"][i][0]), ("fictionamide", "fictinol"))
+
+    def test_a_strength_that_stopped_is_hidden(self):
+        """A schedule ends with a later strength that stopped, though the earlier one goes on: a file says so, and undoing that starts it again; the
+        listing that says it hidden, it's paused, as it reminded nobody, and said."""
+        later, active = record(2, "Fictionamide 10 mg", NEW, "med"), {"1": {"type": "med", "status": "Active"}}
+        for undone_ in (True, False):
+            with self.subTest(undone=undone_):
+                pid = new_profile()
+                self.added(pid, an_export([self.F], active))
+                i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+                notes, iid = self.reviewed_notes(pid, an_export([later], {"2": {"type": "med", "status": "Stopped", "end": NEW}}))
+                self.assertEqual((self.reminders(pid), self.lines(pid)[i][1], bool(n)), (0, 0, True))
+                self.assertEqual(sum("and its reminders stop" in x for x in notes), 1, notes)
+                if undone_:
+                    self.assertIn("runs again", self.undo(pid, iid))
+                    self.assertEqual(self.reminders(pid), n)
+                    continue
+                (event,) = self.event(pid, later)
+                r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": event})
+                self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0), r.body)
+                self.assertIn(self.ONCE, self.noted(r) or "")
+
+    def test_the_same_tried_first_or_not(self):
+        """What's said of the lines, and what's done with them, as a save is tried in a copy and an undo's records are put together before its write
+        lock, is what it is with neither: a line that stops and runs again, and one that's paused."""
+        def all_of(files, first):
+            pid = new_profile()
+            iid = self.added(pid, an_export([self.F, self.O], {"1": {"type": "med", "status": "Active"}}))
+            ids = [self.line(pid, "Fictionamide 5 mg"), self.line(pid, "Otheramide 5 mg")]
+            if first:
+                self.undo(pid, iid)
+            lines = lambda: [self.lines(pid).get(i) for i in ids]   # noqa: E731
+            notes, iid = self.reviewed_notes(pid, files)
+            after = lines()
+            stays = next(x for x in inside("GET", f"/api/profiles/{pid}/imports").json()["imports"] if x["id"] == iid).get("notes")
+            return notes, after, stays, self.undo(pid, iid), lines(), self.reminders(pid)
+        stopped = an_export([record(2, "Fictionamide 10 mg", NEW, "med")], {"2": {"type": "med", "status": "Stopped", "end": NEW}})
+        real = medications._asked
+        for what, files, first in (("a strength that stopped", stopped, False), ("one of that name again", an_export([self.NEWER]), True), ("a rename", self.named((self.F, "Fictinol 5 mg")), False)):
+            with self.subTest(what):
+                kept = []
+                with mock.patch.object(medications, "_asked", lambda *a: kept.append(real(*a) is not None) or real(*a)):   # weakened: the real one, only heard
+                    got = all_of(files, first)
+                self.assertIn(True, kept)
+                with (mock.patch.object(medications, "_asked", return_value=None),   # weakened: nothing kept, as before
+                      mock.patch.object(dbm, "copied", side_effect=sqlite3.OperationalError("unable to open database file"))):   # weakened: no room for the copy
+                    self.assertEqual(all_of(files, first), got)
+                self.assertTrue(any("Fictionamide" in x for x in got[0]), got[0])
 
     def test_what_is_kept_answers_only_the_same_question(self):
         """Not one without a correction, of what was read before, or beside what can't be read, whose doubt is told each time."""
@@ -791,6 +1817,27 @@ class Rings(Undo):
         with mode.database() as db:
             return [e["id"] for e in medications.raw(db, pid)["events"] if e["key"] == x["key"]]
 
+    def test_what_a_file_says_the_person_takes(self):
+        """A file's own change of a medication, on hold or stopped, by a day that's today, yesterday or long gone: its schedule stops, and that's said."""
+        for change in ({"status": "On hold", "stop": TODAY}, {"status": "On hold"}, {"stop": YESTERDAY}, {"stop": NEW}):
+            with self.subTest(change):
+                pid = new_profile()
+                self.added(pid, an_export([self.F]))
+                i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+                notes, iid = self.reviewed_notes(pid, an_export(medEntries=[{"key": "fictionamide", **change}]))
+                self.assertEqual((self.reminders(pid), self.lines(pid)[i][1], bool(n)), (0, 0, True))
+                self.assertEqual([x for x in notes if "schedule" in x], ["The schedule of “Fictionamide 5 mg” and its reminders stop."], notes)
+                self.assertIn("runs again", self.undo(pid, iid))
+                self.assertEqual(self.reminders(pid), n)
+
+    def test_a_stop_of_yesterday(self):
+        pid = new_profile()
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/medications/own", {"name": "Fictizole", "start": OLD}).status_code, 201)
+        self.line(pid, "Fictizole")
+        own = inside("GET", f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}").json()["own"]
+        r = inside("PUT", f"/api/profiles/{pid}/medications/own/{own['id']}", {**own["fields"], "stop": YESTERDAY, "was": own["was"]})
+        self.assertEqual((self.noted(r), self.reminders(pid)), ("The schedule of “Fictizole” and its reminders have stopped.", 0))
+
     def changed(self, pid, name, i, **more):
         """Line i changed as the app does it. -> the answer"""
         at = f"/api/profiles/{pid}/phone/medications/{next(m['key'] for m in self.medications(pid) if m['name'] == name)}/schedule"
@@ -798,6 +1845,95 @@ class Rings(Undo):
         r = inside("PUT", f"{at}/{i}", {**x, **more})
         self.assertEqual(r.status_code, 200, r.body)
         return r.json()
+
+    def test_a_changed_line_and_the_days_before(self):
+        """The days before a change have a line of their own that has ended: it goes along, with its last day said, and is never what's paused or
+        stops. An import undone goes by the change, not by what the line was before it."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.O]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        self.changed(pid, "Fictionamide 5 mg", i, times=[{"at": "23:57", "amount": 1, "unit": "tablet"}])
+        (before,) = set(self.lines(pid)) - {i}
+        n = self.reminders(pid)
+        notes, iid = self.reviewed_notes(pid, self.named((self.F, "Fictinol 5 mg")))
+        self.assertEqual({k for k, _ in self.lines(pid).values()}, {"fictinol"})
+        said, = [x for x in notes if "What was set" in x]
+        self.assertIn("1 tablet at 11:57 PM every day", said)
+        self.assertRegex(said, r"1 tablet at 11:58 PM every day until \w{3} \d+, \d{4}")
+        self.assertEqual((self.reminders(pid), bool(n)), (n, True))
+        self.undo(pid, iid)
+        self.assertEqual((self.lines(pid)[i], self.lines(pid)[before], self.reminders(pid)), (("fictionamide", 0), ("fictionamide", 0), n))
+        (hidden,) = self.hide(pid, "Fictionamide 5 mg")
+        iid = self.added(pid, an_export([self.NEWER]))   # (it's shown again by that, and reminded nobody before it)
+        self.assertEqual((self.lines(pid)[i][1], self.lines(pid)[before][1], self.reminders(pid)), (1, 0, 0), "the one that has ended isn't paused")
+
+    def test_resumed_it_is_set_anew(self):
+        """The person's word that it belongs there: no later change of anything pauses it again for what it was set on before."""
+        for how in ("resumed", "changed"):
+            with self.subTest(how):
+                pid = new_profile()
+                self.added(pid, an_export([self.F, self.G]))
+                self.added(pid, self.named((self.F, "Fictinol 5 mg")))
+                i = self.line(pid, "Fictinol 5 mg")
+                self.added(pid, self.named((self.G, "Newinol 5 mg")))
+                self.assertEqual(self.lines(pid)[i][1], 1)
+                at = next(f"/api/profiles/{pid}/phone/medications/{m['key']}/schedule" for m in self.medications(pid) if medications.med_key(m["name"]) == self.lines(pid)[i][0])
+                if how == "changed":
+                    (was,) = inside("GET", at).json()["lines"]
+                    r = inside("PUT", f"{at}/{i}", {"times": [{"at": "23:57", "amount": 1, "unit": "tablets"}], "days": was["days"], "from": was["from"], "on": True, "was": was["was"]})
+                    self.assertEqual(r.status_code, 200, r.body)
+                self.assertEqual(inside("PATCH", f"{at}/{i}", {"paused": False}).status_code, 200)
+                n = self.reminders(pid)
+                self.assertGreater(n, 0)
+                notes, _ = self.reviewed_notes(pid, an_export([record(9, "Fictinol 5 mg", NEW, "med"), record(8, "Newinol 5 mg", NEW, "med"), record(7, "Office visit")]))
+                self.assertEqual(([x for x in notes if "schedule" in x or "What was set" in x], self.lines(pid)[i][1], self.reminders(pid)), ([], 0, n))
+
+    def test_beside_a_record_that_cant_be_read(self):
+        """Of one of its two: the person hides the other, or gives it another name, and it's paused and said, what's set on another medication not.
+        Resumed it isn't paused again. Beside a visit's damage that says nothing of it, it runs again as its record is shown again."""
+        for what in ("hide", "rename", "visit"):
+            with self.subTest(what):
+                pid, two, visit = new_profile(), record(2, "Fictin 5 mg", NEW, "med"), record(9, "Office visit")
+                self.added(pid, an_export([self.F, two, self.O, visit]))
+                self.added(pid, self.named((two, "Fictionamide 5 mg")))
+                i, other = self.line(pid, "Fictionamide 5 mg"), self.line(pid, "Otheramide 5 mg")
+                self.added(pid, an_export([record(8, "Check-up")]))   # (it's noted here what each was set on)
+                ids = {b["key"]: i_ for i_, x in rows_of(pid, "events").items() if (b := json.loads(x["body"]))}
+                body = {"action": "rename", "event": ids["f:1"], "title": "Newinol 5 mg"} if what == "rename" else {"action": "hide", "event": ids["f:1"]}
+                mend = self.damaged(pid, "events", ids["f:9" if what == "visit" else "f:2"])
+                r = inside("POST", f"/api/profiles/{pid}/edits", body).json()
+                said, doubt = " ".join(x["said"] for x in r.get("notes", ())), DOUBT.split("“")[0]
+                if what == "visit":
+                    self.assertEqual((said, self.lines(pid)[i], self.back(pid, r["id"])), ("", ("fictionamide", 0), None))
+                    continue
+                self.assertEqual((self.lines(pid)[other][1], "Otheramide" in said), (0, False))
+                if what == "hide":   # (none is there that can be read)
+                    self.assertEqual((said, self.lines(pid)[i][1]), ("The schedule of “Fictionamide 5 mg” and its reminders have stopped.", 0))
+                    continue
+                self.assertRegex(said, "^The schedule “[^”]*” is paused until you resume it. " + doubt + "“Fictionamide 5 mg” belongs under “Newinol 5 mg”. Check it.$")
+                self.assertEqual((self.lines(pid)[i], said.count(self.ONCE)), (("newinol", 1), 1))
+                at = f"/api/profiles/{pid}/phone/medications/{phone_meds.ref('newinol')}/schedule/{i}"
+                self.assertEqual(inside("PATCH", at, {"paused": False}).status_code, 409, "its page is shut while that's there")
+                mend()
+                self.assertEqual(inside("PATCH", at, {"paused": False}).status_code, 200)
+                self.damaged(pid, "events", ids["f:2"])
+                self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": ids["f:4"], "title": "Mine 57"}).json().get("notes"), None)
+                self.assertEqual({k: paused for k, (_, paused) in self.lines(pid).items()}, {i: 0, other: 0})
+
+    def test_what_a_files_correction_says_it_stopped(self):
+        """Is of another phone's rows, or made up: it isn't kept, and as it's taken back nothing here goes by it."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        i = self.line(pid, "Fictinol 5 mg")
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE med_reminders SET paused=1 WHERE id=?", (i,))
+            left = phone_undo._of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())
+        for said in ({"paused": [[i, [], left]]}, {"paused": 7}, 7):
+            self.added(pid, an_export(corrections={"edits": [edit("hide", 1, self.F, moved=said)]}))
+            ((eid, r),) = rows_of(pid, "edits").items()
+            self.assertNotIn("moved", json.loads(r["value"]))
+            self.assertEqual(self.back(pid, eid), None)
+        self.assertEqual(self.lines(pid)[i][1], 1)
 
     VISIT = record(9, "Office visit")
 
@@ -809,6 +1945,52 @@ class Rings(Undo):
         """The id of the profile's only correction of that kind."""
         (i,) = (i for i, r in rows_of(pid, "edits").items() if r["action"] == action)
         return i
+
+    def test_records_joined_by_a_file_are_taken_apart(self):
+        """Taken back by itself among the corrections: what hung on the one that's there again doesn't start unsaid, whether it was joined with another
+        medication's record or with a visit's. What an import says beforehand of its undo has nothing of that."""
+        for first in (self.F, self.VISIT):
+            for since in (False, True):
+                with self.subTest(first=first["title"], since=since):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.F, self.G, self.VISIT]))
+                    i, n = self.line(pid, "Fictinol 5 mg"), self.reminders(pid)
+                    notes, _ = self.reviewed_notes(pid, self.joined((first, self.G)))
+                    self.assertEqual((len([x for x in notes if "“Fictinol 5 mg” and its reminders stop" in x]), self.reminders(pid), bool(n)), (1, 0, True), notes)
+                    if since:
+                        iid = self.added(pid, an_export([self.O]))
+                        self.assertIsNone(self.undone_so(pid, iid))
+                    said = self.back(pid, self.edit_of(pid, "merge")) or ""
+                    self.assertEqual((said.count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictinol", 1), 0), said)
+                    self.assertIn("“Fictinol 5 mg”", said)
+
+    def test_one_joined_is_there_again_beside_what_was_left(self):
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G], corrections={"edits": [edit("merge", 1, self.F, other=self.G["key"])]}))
+        iid = self.added(pid, an_export([record(5, "Fictinol 5 mg", NEW, "med")]))
+        i = self.line(pid, "Fictinol 5 mg")
+        self.undone_so(pid, iid)
+        self.assertEqual(self.reminders(pid), 0)
+        said = self.back(pid, self.edit_of(pid, "merge")) or ""
+        self.assertEqual((said.count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictinol", 1), 0), said)
+
+    def test_a_correction_that_says_its_of_a_visit(self):
+        """Its own word for what it's of counts for nothing: a medication's record hidden or renamed by it is taken back as any other's."""
+        visit = {**self.F, "k": "visit"}
+        pid = new_profile()
+        self.added(pid, an_export([self.F]))
+        i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+        self.added(pid, an_export(corrections={"edits": [edit("hide", 1, visit)]}))
+        self.assertEqual(self.reminders(pid), 0)
+        said = self.back(pid, self.edit_of(pid, "hide")) or ""
+        self.assertEqual((said.count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictionamide", 1), 0), said)
+
+        pid = new_profile()
+        self.added(pid, an_export([self.F]))
+        self.added(pid, an_export(corrections={"edits": [edit("rename", 1, visit, title="Newinol 5 mg")]}))
+        i = self.line(pid, "Newinol 5 mg")
+        self.assertIsNone(self.back(pid, self.edit_of(pid, "rename")))
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
 
     def test_a_correction_with_an_odd_note_is_taken_back(self):
         """What a file says a correction took along is kept of none of any kind; and one that was saved with it can be taken back."""
@@ -828,6 +2010,25 @@ class Rings(Undo):
                     self.back(pid, eid)
                     self.assertEqual(rows_of(pid, "edits"), {})
 
+    def test_the_name_of_one_that_goes_was_given_to_it_alone(self):
+        """The person named the import's record as another was called before that import: they were never one, so what was set on it isn't that one's. Nor
+        where the correction that gave that one its other name can't be read: it's then shown by the old one."""
+        for title in ("Fictinol 10 mg", "Fictinol 5 mg"):
+            for hurt in (None, "value", "target_key"):
+                with self.subTest(title, hurt=hurt):
+                    pid, new = new_profile(), record(7, "Newinol 5 mg", NEW, "med")
+                    self.added(pid, an_export([self.G]))
+                    iid = self.added(pid, an_export([new], corrections={"edits": [edit("rename", 3, self.G, title="Otheramide 5 mg")]}))
+                    self.called(pid, new, title)
+                    i = self.line(pid, title)
+                    if hurt:   # (an import since has noted what the line was set on)
+                        self.added(pid, an_export([record(8, "Check-up")]))
+                        self.damaged(pid, "edits", min(rows_of(pid, "edits")), hurt)
+                    then, note = self.told(pid, iid)
+                    said = self.undo(pid, iid)
+                    self.assertEqual((then, done(then)), (note, said))
+                    self.assertEqual(((said or "").count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictinol", 1), 0), said)
+
     ACTIVE, ENDED = {"type": "med", "status": "Active"}, {"type": "med", "status": "Completed", "end": NEW}
 
     def sent_again(self, *of, more=()):
@@ -839,6 +2040,246 @@ class Rings(Undo):
         body = {"med": "fictionamide", "name": "Fictionamide 5 mg", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [], "asneeded": False}
         with mode.database() as db, dbm.transaction(db):
             return db.execute("INSERT INTO med_reminders(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, records._enc(body))).lastrowid
+
+    def test_an_import_that_changed_records_here(self):
+        """A newer export has another status, strength, day or name for a record here: what its undo does with what's set on it is what's said beforehand."""
+        F, G, renamed = self.F, self.G, {**self.F, "title": "Newinol 5 mg"}
+        fresh, line, back = record(7, "Fictionamide 5 mg", NEW, "med"), "The schedule of “Fictionamide 5 mg”", ("fictionamide", 0)
+        for name, sent, more, before, since, want in (
+                ("ended", (F, self.ENDED), (), True, False, (back, True, line + " runs again: 1 tablet at 11:58 PM every day.")),
+                ("ended, set since", (F, self.ENDED), (), False, True, (("fictionamide", 1), False, self.ONCE)),
+                ("strength", ({**F, "title": "Fictionamide 10 mg"}, self.ACTIVE), (), True, False, (back, True, None)),
+                ("strength, set since", ({**F, "title": "Fictionamide 10 mg"}, self.ACTIVE), (), False, True, (back, True, None)),
+                ("day", ({**F, "t": NEW + "T10:00:00"}, self.ACTIVE), (), True, False, (back, True, None)),
+                ("renamed", (renamed, self.ACTIVE), (), True, False, (back, True, None)),
+                ("renamed, set since", (renamed, self.ACTIVE), (), False, True, (back, True, None)),
+                ("one with another", ({**F, "title": G["title"]}, self.ACTIVE), (), True, False, (back, True, "What was set for “Fictionamide 5 mg” is now under it again, and no longer under “Fictinol 5 mg”: ")),
+                ("one with another, set since", ({**F, "title": G["title"]}, self.ACTIVE), (), False, True, (("fictinol", 1), False, " were one medication, and it's under “Fictinol 5 mg” now.")),
+                ("another has its name", (renamed, self.ACTIVE), (fresh,), False, True, (back, True, None))):
+            with self.subTest(name):
+                pid = new_profile()
+                self.added(pid, self.sent_again((F, self.ACTIVE), (G, self.ACTIVE)))
+                i = self.line(pid, F["title"]) if before else None
+                iid = self.added(pid, self.sent_again(sent, (G, self.ACTIVE), more=more))
+                if since:
+                    i = self.line(pid, (fresh if more else sent[0])["title"]) if sent[1] is self.ACTIVE else self.kept_line(pid)
+                then, note = self.told(pid, iid)
+                said = self.undo(pid, iid)
+                self.assertEqual((then, done(then)), (note, said))
+                self.assertEqual((self.lines(pid)[i], bool(self.reminders(pid))), want[:2], said)
+                self.assertIn(want[2] or "", said or "")
+                self.assertTrue(want[2] or said is None, said)
+
+    def test_a_file_renames_only_a_newer_listing(self):
+        """By a correction or in place: what was set on one that's still listed under the old name stays with it and goes on, and nothing's said, nor at
+        its undo. What was set on the newer one alone goes along, and that's said. (The person's own: test_the_newest_listing_renamed.)"""
+        for how in ("correction", "in place"):
+            for title in ("Newinol 5 mg", "Fictinol 5 mg"):
+                for on in ("older", "both", "newer"):
+                    with self.subTest(how=how, title=title, on=on):
+                        pid = new_profile()
+                        self.added(pid, self.sent_again((self.F, self.ACTIVE), (self.G, self.ACTIVE)))
+                        i = self.line(pid, "Fictionamide 5 mg") if on == "older" else None
+                        hidden = self.hide(pid, "Fictionamide 5 mg") if on == "newer" else ()
+                        self.added(pid, self.sent_again((self.NEWER, self.ACTIVE)))
+                        i = i or self.line(pid, "Fictionamide 5 mg")
+                        for x in hidden:
+                            self.back(pid, x)
+                        n = self.reminders(pid)
+                        notes, iid = self.reviewed_notes(pid, self.named((self.NEWER, title)) if how == "correction" else self.sent_again(({**self.NEWER, "title": title}, self.ACTIVE)))
+                        said = [x for x in notes if "What was set" in x or "chedule" in x]
+                        if on == "newer":
+                            self.assertEqual((self.lines(pid)[i][0], len(said)), (medications.med_key(title), 1), notes)
+                        else:
+                            self.assertEqual((self.lines(pid)[i], self.reminders(pid), said), (("fictionamide", 0), n, []))
+                        self.undone_so(pid, iid, *([(title, "Fictionamide 5 mg")] if on == "newer" else []))
+                        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
+
+    def test_a_file_renames_a_newer_listing_and_the_older_has_ended(self):
+        """What stays there stops with it, and that's said."""
+        pid = new_profile()
+        self.added(pid, self.sent_again((self.F, self.ENDED), (self.NEWER, self.ACTIVE)))
+        i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+        notes, _ = self.reviewed_notes(pid, self.named((self.NEWER, "Newinol 5 mg")))
+        self.assertEqual((self.lines(pid)[i][0], self.reminders(pid), bool(n)), ("fictionamide", 0, True))
+        self.assertIn("The schedule of “Fictionamide 5 mg” and its reminders stop.", notes)
+
+    def test_a_medication_that_goes_while_it_cant_be_read(self):
+        """Its record is damaged, or the correction that names it, and it has its old name again as that's undone: that what was set under the other name
+        stays, where nothing reminds of it any more, is said, before an undo too."""
+        renamed, name = {**self.F, "title": "Newinol 5 mg"}, "Newinol 5 mg"
+        gone = f"“{name}” isn't among your medications any more. The schedule you made for it stays."
+        for how, hurt in (("in place", ("events", "body")), ("a file's", ("events", "body")), ("a file's", ("edits", "value")), ("a file's", ("edits", "target_key"))):
+            for since in (False, True):
+                if since and hurt[0] == "edits":   # (then it's known what it was set on, and it goes along)
+                    continue
+                with self.subTest(how=how, hurt=hurt, since=since):
+                    pid = new_profile()
+                    self.added(pid, self.sent_again((self.F, self.ACTIVE), (self.G, self.ACTIVE)))
+                    e = min(rows_of(pid, "events"))
+                    iid = self.added(pid, self.sent_again((renamed, self.ACTIVE), (self.G, self.ACTIVE)) if how == "in place" else self.named((self.F, name)))
+                    i = self.line(pid, name)
+                    if since:
+                        self.added(pid, an_export([record(8, "Check-up")]))
+                    self.damaged(pid, hurt[0], e if hurt[0] == "events" else min(rows_of(pid, "edits")), hurt[1])
+                    then, note = self.told(pid, iid)
+                    said = self.undo(pid, iid)
+                    self.assertEqual((then.endswith(gone.replace("isn't among your medications any more", "goes too").replace("have stopped", "stop")), note), (True, then))
+                    self.assertEqual((said, self.lines(pid)[i], self.reminders(pid)), (gone, ("newinol", 0), 0))
+        for mine in (True, False):
+            for hurt in (("events", "body"), ("edits", "target_key")):
+                for since in (False, True):
+                    with self.subTest("a rename taken back", mine=mine, hurt=hurt, since=since):
+                        pid = new_profile()
+                        self.added(pid, an_export([self.F, self.G]))
+                        if mine:
+                            self.rename(pid, "Fictionamide 5 mg", name)
+                        else:
+                            self.added(pid, self.named((self.F, name)))
+                        i, e = self.line(pid, name), self.edit_of(pid, "rename")
+                        other = self.hide(pid, "Fictinol 5 mg")
+                        if since:
+                            self.added(pid, an_export([record(8, "Check-up")]))
+                        self.damaged(pid, hurt[0], e if hurt[0] == "edits" else min(rows_of(pid, "events")), hurt[1])
+                        self.assertEqual([self.back(pid, x) for x in other], [None])   # (it isn't of this one)
+                        self.assertEqual((self.back(pid, e), self.lines(pid)[i], self.reminders(pid)), (gone, ("newinol", 0), 0))
+
+    def test_a_record_joined_into_a_visit_whose_hiding_cant_be_read(self):
+        """While the visit is hidden the record is a medication's by itself again: where that correction can't be read, which one it's of is in doubt."""
+        for hurt in ("value", "target_key"):
+            with self.subTest(hurt):
+                pid = new_profile()
+                self.added(pid, an_export([self.F, self.G, self.VISIT]))
+                self.added(pid, self.joined((self.VISIT, self.F)))
+                self.added(pid, self.named((self.F, "Fictinol 5 mg")))
+                hide = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": self.event(pid, self.VISIT)[0]}).json()["id"]
+                i = self.line(pid, "Fictinol 5 mg")
+                self.damaged(pid, "edits", hide, hurt)
+                r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": self.event(pid, self.G)[0], "title": "Newinol 5 mg"})
+                self.assertEqual(r.status_code, 201, r.body)
+                said = " ".join(x["said"] for x in r.json().get("notes", ()))
+                self.assertIn(DOUBT.split(",")[0], said)
+                self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0), said)
+
+    def test_a_record_joined_into_one_that_cant_be_read(self):
+        """It's by itself again while that one can't be: what was set on it may remind only once it's looked at, whatever import is undone meanwhile."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        self.added(pid, self.joined((self.G, self.F)))
+        self.assertEqual(self.reminders(pid), 0)
+        iid = self.added(pid, an_export([record(5, "Otheramide 5 mg", NEW, "med")]))
+        self.damaged(pid, "events", self.event(pid, self.G)[0])
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn(DOUBT.split(",")[0], said or "")
+        self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0), said)
+
+    def test_a_record_joined_into_one_that_goes_beside_what_cant_be_read(self):
+        """What it's joined into goes with the import: nothing tells by then whether that's what can't be read, so it's said to be in doubt, before the undo too."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, record(5, "Otheramide 5 mg", NEW, "med")]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        iid = self.added(pid, an_export([self.G]))
+        self.added(pid, self.joined((self.G, self.F)))
+        self.damaged(pid, "events", self.event(pid, record(5, "Otheramide 5 mg", NEW, "med"))[0])
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn(DOUBT.split(",")[0], said or "")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0), said)
+
+    def test_a_record_joined_again_while_its_name_cant_be_read(self):
+        """The person had named it, and it's joined into one that's shown again: that nothing is called so any more is said, though that name can't be read."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        self.added(pid, self.joined((self.G, self.F)))
+        (hide,) = self.hide(pid, "Fictinol 5 mg")
+        self.rename(pid, "Fictionamide 5 mg", "Newinol 5 mg")
+        i = self.line(pid, "Newinol 5 mg")
+        self.damaged(pid, "edits", self.edit_of(pid, "rename"), "value")
+        self.assertEqual(self.back(pid, hide), "“Newinol 5 mg” isn't among your medications any more. The schedule you made for it stays.")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("newinol", 0), 0))
+
+    def test_a_visit_shown_again_that_what_cant_be_read_is_joined_into(self):
+        """So the medication is the visit's again, and its schedule reminds of nothing: that's said, though the record can't be read."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G, self.VISIT]))
+        self.added(pid, self.joined((self.VISIT, self.F)))
+        hide = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": self.event(pid, self.VISIT)[0]}).json()["id"]
+        self.rename(pid, "Fictionamide 5 mg", "Newinol 5 mg")
+        i = self.line(pid, "Newinol 5 mg")
+        self.damaged(pid, "events", self.event(pid, self.F)[0])
+        self.assertEqual(self.back(pid, hide), "“Newinol 5 mg” isn't among your medications any more. The schedule you made for it stays.")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("newinol", 0), 0))
+
+    def test_a_line_that_moves_while_its_name_cant_be_read(self):
+        """A file had named its record, a later one sent it by another name, and the person's own name for it is damaged: undone, the first leaves the line
+        under the name it was set by, where nothing is: that's said, though it was under none that could be seen before either."""
+        pid = new_profile()
+        self.added(pid, self.sent_again((self.O, self.ACTIVE), (self.G, self.ACTIVE)))
+        i = self.line(pid, self.O["title"])
+        iid = self.added(pid, self.named((self.O, "Fictinol 5 mg")))
+        sent = {**self.O, "title": "Newinol 5 mg"}
+        self.added(pid, self.sent_again((sent, self.ACTIVE), (self.G, self.ACTIVE)))
+        eid, _ = self.called(pid, sent, "Mine 57")
+        self.damaged(pid, "edits", eid, "value")
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn("“Otheramide 5 mg” ", said or "")
+        self.assertIn("schedule", said)
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("otheramide", 0), 0))
+
+    def test_what_the_person_called_a_joined_record(self):
+        """A file takes the record that a line was set on to another medication: what's left under the name are records it was never set on, one of them by
+        the person's word alone. That one says nothing of the line, whether it's joined into another or not; one that came in under that name does."""
+        other, its = self.O, record(7, "Fictinol 5 mg", NEW, "med")
+        for title, joined in (("Newinol 5 mg", False), ("Newinol 5 mg", True), ("Fictinol 5 mg", True)):
+            with self.subTest(title, joined=joined):
+                mine, same = record(6, title, OLD, "med"), title == its["title"]
+                pid = new_profile()
+                self.added(pid, an_export([self.F, mine, other]))
+                if joined and not same:
+                    self.called(pid, mine, "Fictinol 10 mg")
+                if joined:
+                    self.added(pid, self.joined((other, mine)))
+                self.added(pid, an_export([its]))
+                i = self.line(pid, "Fictinol 5 mg")
+                if not joined:
+                    self.called(pid, mine, "Fictinol 10 mg")
+                self.added(pid, self.named((other, "Fictinol 5 mg")))
+                self.assertEqual((self.lines(pid)[i], self.reminders(pid) > 0), (("fictinol", 0), True))
+                notes, _ = self.reviewed_notes(pid, self.joined((self.F, its)))
+                self.assertEqual((self.lines(pid)[i], self.reminders(pid) > 0), (("fictinol", 0 if same else 1), same), notes)
+                self.assertEqual("another medication of that name" in str(notes), not same)
+
+    def test_set_on_two_of_one_name_and_one_is_joined_elsewhere(self):
+        """The one that's joined into another medication's is said by that one's name."""
+        pid, its = new_profile(), record(7, "Fictinol 5 mg", NEW, "med")
+        self.added(pid, an_export([self.F, self.O, its]))
+        self.added(pid, self.named((self.O, "Fictinol 5 mg")))
+        i = self.line(pid, "Fictinol 5 mg")
+        notes, _ = self.reviewed_notes(pid, self.joined((self.F, its)))
+        self.assertEqual(self.lines(pid)[i], ("fictinol", 1))
+        (said,) = (x for x in notes if "paused" in x)
+        self.assertRegex(said, "^The schedule “1 tablet [^”]*” will be paused. It was set when “Fictinol 5 mg” and “Fictionamide 5 mg” were one medication, and it will then be under “Fictinol 5 mg”. If it belongs there, open that medication and resume it.$")
+
+    def test_set_on_two_that_the_person_made_one_and_both_are_gone(self):
+        """Each is said by the name it came in under, not both by the one the person gave: another has that by a file."""
+        pid, its = new_profile(), record(7, "Fictinol 5 mg", NEW, "med")
+        self.added(pid, an_export([self.G]))
+        one, two = (self.added(pid, an_export([x])) for x in (record(6, "Fictionamide 5 mg", OLD, "med"), its))
+        self.called(pid, its, "Fictionamide 10 mg")
+        i = self.line(pid, "Fictionamide 10 mg")
+        self.added(pid, self.named((self.G, "Fictionamide 5 mg")))
+        self.undo(pid, one)
+        then, note = self.told(pid, two)
+        said = self.undo(pid, two)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn("The schedule “1 tablet at 11:58 PM every day” is paused. It was set when “Fictionamide 5 mg” and “Fictinol 5 mg” were one medication, and it's under “Fictionamide 5 mg” now. If it belongs there, open that medication and resume it.", said or "")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
 
     def test_the_words_for_what_was_set_on_two(self):
         """As one name, it's said as of that one; where that's the medication it's under, only of a line that's paused."""
@@ -893,16 +2334,52 @@ class Rings(Undo):
             says.doubt(*x, "Secondol", "Fictinol", off)
         self.assertEqual([said for _, said in says.notes()], [f"The schedules “{one}” and “{two}” are paused until you resume them. {DOUBT.format('Secondol', 'Fictinol')}: 1 logged dose. Check it."])
 
+    def test_two_imports_undone_while_a_medication_cant_be_read(self):
+        """Each gave it another name in place: what's put back under the first's, which has gone already, is said to stay there."""
+        one, two = {**self.F, "title": "Newinol 5 mg"}, {**self.F, "title": "Otheramide 5 mg"}
+        for title in (one["title"], two["title"]):
+            with self.subTest(title):
+                pid = new_profile()
+                self.added(pid, self.sent_again((self.F, self.ACTIVE), (self.G, self.ACTIVE)))
+                e, imports = min(rows_of(pid, "events")), []
+                for x in (one, two):
+                    imports.append(self.added(pid, self.sent_again((x, self.ACTIVE), (self.G, self.ACTIVE))))
+                    if x["title"] == title:
+                        i = self.line(pid, title)
+                self.damaged(pid, "events", e)
+                for iid, want in zip(imports, (None, f"“{title}” isn't among your medications any more. The schedule you made for it stays.")):
+                    then, note = self.told(pid, iid)
+                    said = self.undo(pid, iid)
+                    self.assertEqual((then, done(then), said), (note, want, want))
+                self.assertEqual(self.lines(pid)[i], (medications.med_key(title), 0))
+
+    def test_the_list(self):
+        """Its form, the paused ones first, at most so many and the rest counted, each whole however long the names are."""
+        long = lambda n: f"{chr(65 + n)}{chr(97 + n) * 150}ol"   # noqa: E731
+        pid, recs = new_profile(), [record(n + 1, long(n), (date.today() - timedelta(days=60 - n)).isoformat(), "med") for n in range(24)]
+        self.added(pid, an_export(recs))
+        for x in recs[:-1]:
+            self.dosed(pid, x["title"])
+        self.line(pid, long(22))
+        iid = self.added(pid, self.named(*((x, long(23)) for x in recs[:-1])))
+        self.line(pid, long(23))
+        then = next(x for x in inside("GET", f"/api/profiles/{pid}/imports").json()["imports"] if x["id"] == iid)
+        r = undone(pid, iid).json()
+        for x in (then, r):
+            self.assertEqual({tuple(sorted(n)) for n in x["notes"]}, {("open", "read", "said")})
+            said = [n["said"] for n in x["notes"]]
+            self.assertEqual((len(said), x["note"]), (phone_lines.NOTES + 1, " ".join(said)))
+            self.assertRegex(said[0], "^The schedule “[^”]*” (is|will be) paused. .* open that medication and resume it.$")
+            self.assertFalse(any("paused" in y for y in said[1:]), said)
+            self.assertRegex(said[-1], "^And [0-9]+ more")
+            self.assertTrue(all(len(y) <= 400 for y in said), [len(y) for y in said])
+
 
 class Refusal(Exception):
     """The app says that what's damaged is in the way."""
 
 
 class NeverStuck(Undo):
-
-    def damaged(self, iid, note):
-        with mode.database() as db, dbm.transaction(db):
-            db.execute("UPDATE imports SET note=? WHERE id=?", (note, iid))
     def test_a_merge_it_brought(self):
         """Of its own record, with a document, into one that was here; and it hid another."""
         pid = new_profile()
@@ -951,6 +2428,10 @@ class NeverStuck(Undo):
             plan = phone_undo._Plan(db, pid, first, phone_undo.noted(db, first))
         self.assertEqual(len(plan.gone["cost_marks"]), many)
         self.assertLess(Counted.read, 5)
+
+    def damaged(self, iid, note):
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE imports SET note=? WHERE id=?", (note, iid))
 
     def hidden(self):
         """A profile with a visit, and an import that brought another and hid the first."""
@@ -1091,6 +2572,26 @@ class NeverStuck(Undo):
         self.damaged(other, "enc:broken")
         self.undo(pid, iid)
         self.assertEqual(rows_of(pid, "edits"), {})
+
+    def test_records_that_cant_be_put_together(self):
+        """Undo is the way out of an import whose records can't be: with a document, a schedule, and even with no readable note."""
+        for note in (True, False):
+            with self.subTest(note=note):
+                pid = new_profile()
+                self.added(pid, an_export([record(1, "Fictipril 5 mg", OLD, "med")]))
+                (m,) = self.medications(pid)
+                self.scheduled(pid, m["key"])
+                before, n = everything(pid), self.reminders(pid)
+                iid = self.added(pid, an_export([record(2, "A letter", "2026-03-02", "letter")], {"2": {"type": "file", "url": "documents/a.pdf", "ext": "pdf"}}, files={"documents/a.pdf": PDF},
+                                                corrections={} if not note else {"edits": [edit("rename", 1, record(1, "Fictipril 5 mg", OLD, "med"), title="Otheramide 5 mg")]}))
+                with mode.database() as db, dbm.transaction(db):
+                    db.execute("UPDATE events SET body=? WHERE import_id=?", (crypto.enc("[1"), iid))
+                    records._bump(db, pid)
+                    self.assertIsNone(phone_undo.readable(lambda: medications.of_records(db, pid)), "they can't be")
+                if not note:
+                    self.damaged(iid, "enc:broken")
+                self.assertIsNone(self.undo(pid, iid))
+                self.assertEqual((everything(pid), self.reminders(pid)), (before, n))
 
     SHAPES = (3.7, 5, True, "x", {"a": 1}, [1], [[]], [[1]], [None], [[[1], "2026-03-01", ["x"]]], [[1, {"a": 1}, []]], [[1, 2, 3, 4]], [{"a": 1}, 2**70, 1.5])
 
@@ -1473,6 +2974,40 @@ class Damaged(Undo):
             db.execute("UPDATE profiles SET name='' WHERE id=?", (self.pid,))
             self.assertEqual(jobs._explain(KeyError("x"), "saving", db, self.pid), phone_damage.NOT_ADDED_SOME)
 
+    def test_what_the_list_itself_reads(self):
+        """The app's own values of an import: its name, its job's, its upload's, what was typed, and an undone one's. Without them
+        there's less to say; the list, the other entries and the undo are as ever."""
+        self.whole()
+        day = {"kind": "labs", "day": "2026-03-03", "rows": [{"test": "Ferritin", "value": "40", "unit": "ng/mL"}]}
+        ask = lambda **more: inside("POST", f"/api/profiles/{self.pid}/phone/type", {**day, **more}).json()   # noqa: E731
+        typed = ask(save=True, mark=ask()["mark"])["import"]
+        third = self.added(self.pid, an_export([record(99, "Another", "2026-04-01")]))
+        self.undo(self.pid, third)
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE imports SET name=? WHERE id=?", (crypto.enc("Mine"), self.second))
+            row = db.execute("SELECT id, at FROM import_undos WHERE profile_id=?", (self.pid,)).fetchone()
+        self.keep()
+        sound, own = self.entries(), self.second
+        self.assertEqual(sound[own]["name"], "Mine")
+        gone = {"id": third, "at": row["at"], "label": history.NOT_KEPT, "state": "undone", "can_undo": False, "undone_at": row["at"], "undone_by": sound[third]["undone_by"],
+                "files": [], "file_count": 0, "counts": {}, "removal": False, "watch": False, "lab_matches": 0, "file": None}
+        for t, column, one, what in (("imports", "name", own, {"name": None}), ("jobs", "summary", own, {"range": None, "file": None}), ("uploads", "manifest", own, {"files": [], "file_count": 0}),
+                                     ("imports", "note", typed, {}), ("import_undos", "entry", third, {**dict.fromkeys(sound[third]), **gone})):
+            for value in (SCRAP, self.PLAIN, crypto.enc("[1]")) if column != "name" else (SCRAP,):
+                with self.subTest(t, column=column, value=value[:12]):
+                    self.again()
+                    i = row["id"] if one == third else sound[one]["upload"] if t == "uploads" else sound[one]["job"] if t == "jobs" else one
+                    self.damage(t, i, column, value)
+                    now = self.entries()
+                    self.assertEqual({k: x for k, x in now.items() if k != one}, {k: x for k, x in sound.items() if k != one})
+                    self.assertEqual({k: x for k, x in now[one].items() if k != "counts"}, {**{k: x for k, x in sound[one].items() if k != "counts"}, **{k: x for k, x in what.items() if k != "counts"}})
+                    self.assertTrue(isinstance(now[one]["counts"], dict))
+                    if one != third:
+                        files = len(sealed_files(self.pid))
+                        self.assertEqual(undone(self.pid, one).status_code, 200)
+                        self.assertEqual(self.entries()[one]["state"], "undone")
+                        self.assertEqual(len(sealed_files(self.pid)) < files, one == own, "its upload goes")
+
     def test_a_document_whose_path_cant_be_read(self):
         """Its file could be any, so no upload goes; no undo is refused for it."""
         self.whole()
@@ -1489,6 +3024,35 @@ class Damaged(Undo):
 
     BESIDE = ("followups", "cost_bills", "cost_plans", "claim_appeals", "records_requests", "family_entries", "doc_catalog", "doc_links", "doc_rules", "events", "series",
               "results", "imports")
+
+    def test_what_the_person_set_beside_another_imports_damage(self):
+        """Their own schedule goes back with the medication when the import that renamed it is undone, whatever of a third import
+        can't be read."""
+        self.pid = new_profile()
+        was = record(901, "Quillapril 5 mg", OLD, "med")
+        self.added(self.pid, an_export([was]))
+        third = self.full(self.pid, 1)
+        second = self.added(self.pid, an_export([record(902, "A letter", "2026-03-02", "letter")], corrections={"edits": [edit("rename", 901, was, title="Otherol 5 mg")]}))
+        m = next(m for m in self.medications(self.pid) if m["name"] == "Otherol 5 mg")
+        self.scheduled(self.pid, m["key"])
+        self.keep()
+        self.undo(self.pid, second)
+        want = self.hangs(self.pid)["med_reminders"]
+        self.assertIn("quillapril", want)
+        self.assertNotIn("otherol", want)
+        for t in self.BESIDE:
+            with self.subTest(t):
+                self.again()
+                with mode.database() as db:
+                    i = db.execute(f"SELECT max(id) FROM {t} WHERE {'id' if t == 'imports' else 'import_id'}=?", (third,)).fetchone()[0] if t in ("events", "series", "results", "imports") \
+                        else next(iter(phone_undo.noted(db, third)["brought"][t]))
+                self.damage(t, i, "meta" if t == "imports" else "body")
+                said = self.undo(self.pid, second)
+                if t == "events":   # (it could have been a medication of that name)
+                    self.assertRegex(said, "^The schedule “[^”]*” is paused until you resume it. Some of your records can't be read, so .* belongs under “Quillapril 5 mg”. Check it.")
+                else:
+                    self.assertIsNone(said)
+                self.assertEqual(self.hangs(self.pid)["med_reminders"], want)
 
     def test_a_note_that_cant_be_read_beside_damage(self):
         """What the import changed can't be told, and undoing it wouldn't mend the other's: it's refused in the words for that, and
@@ -1711,6 +3275,28 @@ class ByTheEngine(Undo):
                     self.assertTrue(r.json()["detail"].endswith(said), r.json())
                     self.assertEqual(dump(), whole)
 
+    def test_a_document_whose_key_another_record_has_too(self):
+        """A bill that names it holds the undo, whatever else can't be read, unless the record that's left with that key shows a document itself."""
+        for shows, damages in ((False, (False, True)), (True, (True,))):
+            for damaged in damages:
+                with self.subTest(shows=shows, damaged=damaged):
+                    pid = new_profile()
+                    other = self.added(pid, an_export([record(2, "Another", "2026-04-01")]))
+                    iid = self.added(pid, an_export(*self.LETTER))
+                    url = {"type": "file", "url": f"/api/profiles/{pid}/documents/another", "ext": "pdf"}
+                    with mode.database() as db, dbm.transaction(db):
+                        records.store(db, pid, {"events": [record(20, "A letter", "2026-03-02", "letter")], "details": {"20": url} if shows else {}, "labs": [], "costs": []}, "upload", fmt="csv")
+                        there = db.execute("SELECT id FROM events WHERE import_id=?", (other,)).fetchone()[0]
+                    self.naming(pid, "bill", None)
+                    if damaged:
+                        self.harm(pid, "events", there, "body")
+                    whole = dump()
+                    r = undone(pid, iid)
+                    self.assertEqual(r.status_code, 200 if shows else 409, r.body)
+                    if not shows:
+                        self.assertTrue(r.json()["detail"].endswith(history.UNDO_BILL.split("{}")[1]), r.json())
+                        self.assertEqual(dump(), whole)
+
     AGAIN = ("same_results", "cost_marks", "look_marks", "labmaps", "csv_maps", "unit_choices")
 
     def test_what_a_later_import_brought_again(self):
@@ -1740,7 +3326,7 @@ class ByTheEngine(Undo):
                 then, said = self.note(pid, iid), self.undo(pid, iid)
                 self.assertEqual((then, {t: rows_of(pid, t) for t in self.AGAIN}), (said, there))
                 if damaged:
-                    self.assertTrue(said.startswith("You changed or used part of what this import brought, and that stays: "), said)
+                    self.assertTrue(said.startswith("Something that can't be read may use part of what this import brought, and that stays: "), said)
                     for t in self.AGAIN:
                         self.assertIn(f"1 {phone_undo.WORDS[t][0]}", said)
                 else:
@@ -1763,7 +3349,7 @@ class ByTheEngine(Undo):
                     self.harm(pid, "imports", later, "note")
                 said = self.undo(pid, iid)
                 self.assertEqual(set(rows_of(pid, "csv_maps")), {i} if used else set())
-                self.assertEqual(said, "You changed or used part of what this import brought, and that stays: 1 spreadsheet's columns." if used and damaged else None)
+                self.assertEqual(said, "Something that can't be read may use part of what this import brought, and that stays: 1 spreadsheet's columns." if used and damaged else None)
 
     def test_only_what_a_later_import_may_have_brought_stays(self):
         """Beside a later one whose note can't be read: a row under the number it had can't be that one's, where no number is given twice."""
@@ -1773,9 +3359,24 @@ class ByTheEngine(Undo):
         iid = self.full(pid, 2, held)
         later = self.added(pid, an_export([record(51, "Two", "2026-05-21")]))
         self.harm(pid, "imports", later, "note")
-        self.assertEqual(self.undo(pid, iid), "You changed or used part of what this import brought, and that stays: 1 mark on a payment.")
+        self.assertEqual(self.undo(pid, iid), "Something that can't be read may use part of what this import brought, and that stays: 1 mark on a payment.")
         after = everything(pid)
         self.assertEqual({t for t in self.AGAIN + ("edits", "doc_catalog", "doc_tags", "doc_links", "journal", "followups") if after[t] != before[t]}, {"cost_marks"})
+
+    def test_what_the_person_changed_and_what_a_later_import_may_have_brought(self):
+        """Each is said by itself."""
+        pid = new_profile()
+        self.full(pid, 1)
+        before = self.ids(pid, "followups")
+        iid = self.full(pid, 2, self.held(pid))
+        (i,) = self.ids(pid, "followups") - before
+        with mode.database() as db, dbm.transaction(db):
+            body = json.loads(rows_of(pid, "followups")[i]["body"])
+            db.execute("UPDATE followups SET body=?, changed=? WHERE id=?", (records._enc({**body, "note": "In my own words"}), dbm.now(), i))
+        self.harm(pid, "imports", self.added(pid, an_export([record(51, "Two", "2026-05-21")])), "note")
+        then, said = self.note(pid, iid), self.undo(pid, iid)
+        self.assertEqual((then, said), ("You changed or used part of what this import brought, and that stays: 1 follow-up. "
+                                        "Something that can't be read may use part of what this import brought, and that stays: 1 mark on a payment.",) * 2)
 
     def test_a_tag_that_what_cant_be_read_may_hold(self):
         """It stays, and is said; not one that only an earlier import's own document could hold, unwritten since, nor its own damaged one."""

@@ -1135,6 +1135,21 @@ class Meds(unittest.TestCase):
         r = review(pid, jid)
         self.assertEqual((r["can_add"], r["said"], pressed(pid, jid).status_code), (False, phone_review.TOO_MANY_MEDS, 409))
 
+    def test_the_schedule_of_one_made_part_of_another(self):
+        """It stays with the name that goes, and that's said, unless it has ended; one renamed takes it along."""
+        joins = {"action": "merge", "key": "fict:visit:2", "other": "fict:visit:1", "value": {}, **self.BY}
+        renames = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Newmed 5 mg"}, **self.BY}
+        for fix, how, want in ((joins, {}, "The schedule of “Fictipril 5 mg” and its reminders stop."), (joins, {"on": False}, "The schedule of “Fictipril 5 mg” stops."),
+                               (joins, {"until": "2026-10-03"}, None), (renames, {}, "What was set for “Fictipril 5 mg” will then be under “Newmed 5 mg”, which you already have: 1 tablet at 12:07 PM every day.")):
+            with self.subTest(fix["action"], **how):
+                pid = self.here(visit(2, "Newmed 5 mg", "2026-10-02", k="med"))
+                for key in [m["key"] for m in self.page(pid)["now"]]:
+                    r = inside("POST", f"/api/profiles/{pid}/phone/medications/{key}/schedule",
+                               {"times": [{"at": "12:07", "amount": 1, "unit": "tablets"}], "days": list(med_reminders.DAYS), "from": "2026-10-01", "on": True, **how})
+                    self.assertEqual(r.status_code, 201, r.body)
+                notes, _ = self.after(pid, an_export([], {"edits": [fix]}))
+                self.assertEqual([n for n in notes if "chedule of" in n or "was set for" in n], [want] if want else [], notes)
+
     def test_one_of_ones_own_by_its_strength(self):
         """Named as its page names it; the file's own of that name beside it as the file has it."""
         own = lambda n, strength: {"key": f"own:{n * 16}", "own": True, "name": "Vitamin Q", "strength": strength, "start": "2026-01-01", **self.BY}   # noqa: E731
@@ -1316,6 +1331,23 @@ class Meds(unittest.TestCase):
         pid = self.here()
         r = review(pid, added(pid, an_export([], doses=[{**k, "t": "2027-06-01T23:58", **self.BY}])))
         self.assertEqual((r["state"], r["can_add"], said(r)), ("nothing", False, ["1 logged dose of this export can't be kept: it is dated later than now."]))
+
+    def test_what_came_in_a_file_isnt_the_persons_own(self):
+        """A dose and a schedule line of a file say so, whoever the file names; the person's own don't."""
+        pid = self.here()
+        line_ = {"med": "fictipril", "times": ["08:00"], "days": ["mo"], "from": "2026-11-01"}
+        add(pid, added(pid, an_export([], doses=[{"med": "fictipril", "t": "2026-12-01T08:00", "status": "taken", **self.BY},
+                                                 {"med": "fictipril", "t": "2026-12-02T08:00", "status": "taken", "slot": "08:00", "by": "Dr. “Quix”", "at": 5}],
+                                       reminders=[{**line_, **self.BY}])))
+        key = self.page(pid)["now"][0]["key"]
+        at = f"/api/profiles/{pid}/phone/medications/{key}"
+        self.assertEqual(inside("POST", at + "/schedule", {"times": [{"at": "09:00", "amount": 1, "unit": "tablets"}], "days": ["mo"], "from": "2026-11-01", "on": True}).status_code, 201)
+        dose = inside("GET", at).json()["log"]["dose"]
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": dose["id"], "state": "taken", "seen": dose["seen"]}).status_code, 201)
+        page = inside("GET", at).json()
+        self.assertEqual([x["from_said"] for x in page["log"]["rows"]], [None, "From a file, by “Dr. Quix” · scheduled at 8:00\u00a0AM", "From a file"])
+        self.assertEqual([x["from_said"] for x in page["schedule"]], ["From a file", None])
+        self.assertEqual([x["from_said"] for x in inside("GET", at + "/schedule").json()["lines"]], ["From a file", None])
 
 
 GROUP = {"visit": "Visits", "stay": "Visits", "contact": "Calls and chart activity", "procedure": "Procedures", "imaging": "Imaging and other reports",

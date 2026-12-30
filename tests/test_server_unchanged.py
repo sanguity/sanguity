@@ -619,7 +619,7 @@ class Kept(unittest.TestCase):
                     made = jobs._copy_aside(db, j, ["b.pdf"])[0]
                     read(db, pid, up, made)
                 reads = mock.patch.object(jobs, "_import", reading)   # weakened: the read, up to where the disk is full
-                with reads, mock.patch.object(uploads, broken, full), self.assertLogs("sanguity.jobs", "ERROR") as log:
+                with reads, mock.patch.object(uploads, broken, full), self.assertLogs("sanguity.jobs", "ERROR") as log:   # weakened: a full disk at one write
                     jobs.run(self.jid)
                 self.assertEqual(fails, [])
                 self.assertEqual((self.state("jobs", self.jid), self.state("uploads", up)), ("failed", "discarded"))

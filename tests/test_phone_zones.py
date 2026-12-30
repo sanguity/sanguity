@@ -318,6 +318,23 @@ class Flights(Case):
         self.assertEqual((rows(got), coming, came), ([("00:30", "Taken · Dec 5, 2026, 11:30 PM (12:30 AM Kiritimati time) · 1 tablet")], "12-14 00:30", []))
         self.assertEqual(got["week_said"], "This week: 1 of 1 scheduled dose taken")
 
+    def test_a_label_of_another_clock(self):
+        """8:00 PM in Tokyo is never said as if it were tonight's: in the log, and when a line is resumed."""
+        pid = simple(("08:00", "20:00"))
+        noon = line(pid, KEY, ("12:00",), paused=True)
+        dose(pid, "2026-12-10T20:00", TOKYO, slot="20:00")   # 6:00 AM in New York, for 8:00
+        got, page, _, _ = self.seen(pid, "2026-12-10T10:00", NY)
+        self.assertEqual(plain(page["log"]["rows"][0]["from_said"]), "Scheduled at 8:00 PM Tokyo time")
+        path = f"/api/profiles/{pid}/phone/medications/{REF}/schedule"
+        with now("2026-12-10T10:00"):
+            x = mode.inside("GET", path).json()["lines"][0]
+            body = {k: x[k] for k in ("days", "from", "until", "asneeded", "on", "was", "dose") if k in x}
+            r = mode.inside("PUT", f"{path}/{x['id']}", {**body, "from": "2026-12-10", "times": [{"at": "20:00", "amount": 1, "unit": "tablet"}]})
+            self.assertEqual(r.status_code, 200, r.body)
+            r = mode.inside("PATCH", f"{path}/{noon}", {"paused": False})
+        self.assertEqual(r.status_code, 200, r.body)
+        self.assertIn("You logged a dose at 6:00 AM (8:00 PM Tokyo time) today", plain(r.json()["done_said"]))
+
     def test_yesterdays_open_row_says_today(self):
         """Yesterday's 8:00 PM, on the medication's page, with a dose of today after it."""
         pid = simple(("08:00", "20:00"))
@@ -441,6 +458,23 @@ class Flights(Case):
         self.assertEqual({got["week_said"], page["log"]["week_said"]}, {"This week: 4 of 4 scheduled doses taken"})
         got, _, _, _ = self.seen(pid, "2026-12-11T09:00", NY)
         self.assertEqual(got["week_said"], "This week: 4 of 5 scheduled doses taken")
+
+    def test_a_changed_line(self):
+        """It counts from tomorrow where a dose was taken today by the phone's own day, and from today where it wasn't."""
+        for wall, first in (("2026-12-10T21:00", "2026-12-11"), ("2026-12-11T07:00", "2026-12-11")):
+            with self.subTest(wall):
+                self.setUp()
+                with mock.patch.object(dbm, "now", lambda: made.at("2026-12-01T08:00", TOKYO)):   # weakened: when the database notes it was set, and logged
+                    pid = simple(("08:00",))
+                with mock.patch.object(dbm, "now", lambda: made.at("2026-12-11T08:01", TOKYO)):   # weakened: as above
+                    dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")
+                with now(wall):
+                    x = mode.inside("GET", f"/api/profiles/{pid}/phone/medications/{REF}/schedule").json()["lines"][0]
+                    r = mode.inside("PUT", f"/api/profiles/{pid}/phone/medications/{REF}/schedule/{x['id']}",
+                                    {**{k: x[k] for k in ("days", "from", "until", "asneeded", "on", "was", "dose") if k in x}, "times": [{"at": "09:30", "amount": 1, "unit": "tablet"}]})
+                self.assertEqual(r.status_code, 200, r.body)
+                self.assertEqual(r.json()["lines"][0]["from"], first)
+                self.assertEqual("It counts from tomorrow" in r.json()["done_said"], wall < first)
 
     def test_which_dose_a_line_counts_after(self):
         """The days beside today in words, as everywhere on the phone, another by its date; one skipped is never called logged where it's said what was done."""

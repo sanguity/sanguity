@@ -189,6 +189,16 @@ class Named(unittest.TestCase):
             self.assertEqual(history._file(db, pid, {"job": jid, "format": "payments-csv"}), "card …3456.csv")
             self.assertIsNone(history._file(db, other, {"job": jid, "format": "csv"}))   # (another profile's)
 
+    def test_typed_and_scanned(self):
+        self.assertEqual(history.label("documents", "manual"), "Scanned page")
+        self.assertEqual(history.label("manual", "manual"), "Typed in")
+        pid = new_profile()
+        sent_ = {"kind": "labs", "day": "2026-01-05", "rows": [{"test": "Ferritin", "value": "40", "unit": "ng/mL"}]}
+        at = f"/api/profiles/{pid}/phone/type"
+        r = inside("POST", at, {**sent_, "save": True, "mark": inside("POST", at, sent_).json()["mark"]})
+        self.assertEqual(r.status_code, 201, r.body)
+        self.assertEqual(self.listed(pid), [("Typed in", None, "active")])
+
 
 class Adding(unittest.TestCase):
     def setUp(self):
