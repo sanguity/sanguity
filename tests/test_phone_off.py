@@ -6,7 +6,7 @@ Made-up data only; no app is started and nothing is contacted.
 
   python3 tests/test_phone_off.py
 """
-import atexit, base64, gc, json, os, shutil, subprocess, sys, tempfile, traceback, unittest
+import atexit, base64, gc, json, os, pickle, select, shutil, subprocess, sys, tempfile, time, traceback, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +18,8 @@ os.environ.update(SANGUITY_DATA=os.path.join(TMP, "data"), SANGUITY_RECORDS=os.p
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
 sys.path.insert(0, ROOT)
 
-from server import config, crypto, db as dbm, net, phone, steady, tracebacks   # noqa: E402
+from server import config, crypto, db as dbm, net, phone, sandbox, steady, summary, tracebacks   # noqa: E402
+from server.importers import common   # noqa: E402
 
 A, B = bytes(range(32)), bytes(range(32, 64))
 
@@ -278,6 +279,289 @@ class Logged(unittest.TestCase):
         self.assertEqual(said.count("Traceback (most recent call last)"), 2)
         err.__cause__, err.__suppress_context__ = None, True
         self.assertNotIn("KeyError (its", tracebacks.quiet_traceback(err))
+
+
+# what the child process is asked to do here: a module of made-up jobs, which it imports as it does the app's own
+JOBS = """
+import os, signal, sys, time
+
+def says(send, *args):
+    send("one")
+    send({"n": 2})
+    return [args, sys.flags.isolated, sys.flags.dont_write_bytecode]
+
+def refuses(send):
+    raise ValueError("The file has no Quince column.")
+
+def crashes(send):
+    raise KeyError("Qu" + "ince")
+
+def killed(send):
+    os.kill(os.getpid(), signal.SIGKILL)
+
+def sleeps(send):
+    time.sleep(60)
+
+def grows(send):
+    return len(bytearray(2 * 1024 ** 3))
+
+def long(send, n):
+    return "x" * n
+
+def odd(send):
+    import datetime
+    return datetime.date(2026, 1, 2)
+
+def lies(send, n):   # as one that a file has taken over could: on the pipe itself, past the child's own check
+    import struct
+    os.write(sys.modules["__main__"].out, struct.pack("<Q", n) + b"x" * 100)
+
+def holds(send, path):
+    f = open(path, "w")
+    send("up")
+    time.sleep(60)
+
+def starts(send, path):   # one that holds it in its place, and would go on long after this
+    import subprocess
+    p = subprocess.Popen([sys.executable, "-c", "import sys, time; f = open(sys.argv[1], 'w'); print('up', flush=True); time.sleep(120)", path],
+                         stdout=subprocess.PIPE, text=True)
+    send(p.stdout.readline().strip())
+    time.sleep(20)
+
+def around(send):
+    import resource
+    return {"env": dict(os.environ), "memory": resource.getrlimit(resource.RLIMIT_AS), "leads": os.getsid(0) == os.getpid(),
+            "open": sorted(int(n) for n in os.listdir("/proc/self/fd") if os.path.exists("/proc/self/fd/" + n))}
+"""
+
+
+@unittest.skipIf(os.name == "nt", "no child process there")   # weakened: Windows has no such child process; CI and every server run Linux, where it runs
+class Child(unittest.TestCase):
+    """The process a person's file is read in (server/sandbox.py)."""
+    REFUSED = "This file needs more time or memory to read than this server allows."
+
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.mkdtemp(dir=TMP)
+        with open(os.path.join(folder, "made_up_jobs.py"), "w", encoding="utf-8") as f:
+            f.write(JOBS)
+        p = mock.patch.object(sandbox, "PRELOAD", [(folder, "made_up_jobs")])   # weakened: only adds the jobs above; the child is the real one
+        p.start()
+        cls.addClassCleanup(p.stop)
+
+    def refused(self, job, *args, **how):
+        with self.assertRaises(sandbox.Refused) as e:
+            sandbox.run("made_up_jobs:" + job, *args, **how)
+        self.assertEqual((type(e.exception), str(e.exception)), (sandbox.Refused, self.REFUSED))
+
+    def test_what_it_returns_and_says_on_the_way(self):
+        heard = []
+        self.assertEqual(sandbox.run("made_up_jobs:says", 1, "a", on_message=heard.append), [(1, "a"), 1, 1])
+        self.assertEqual(heard, ["one", {"n": 2}])
+        self.assertEqual(sandbox.run("made_up_jobs:says"), [(), 1, 1])   # nobody listens
+
+    def test_a_refused_file(self):
+        with self.assertRaises(ValueError) as e:
+            sandbox.run("made_up_jobs:refuses")
+        self.assertEqual((type(e.exception), str(e.exception)), (ValueError, "The file has no Quince column."))
+        self.refused("grows")                       # past its memory
+        self.refused("long", 64 * 1024 ** 2)        # ... and past what it may send back
+        self.assertEqual((str(sandbox.Refused()), str(sandbox.Refused("Another reason."))), (self.REFUSED, "Another reason."))
+
+    def test_one_that_ran_out_of_time(self):
+        before = time.monotonic()
+        self.refused("sleeps", seconds=1)
+        self.assertLess(time.monotonic() - before, 30)
+
+    def test_one_that_crashed(self):
+        self.refused("killed")
+        with self.assertRaises(sandbox.Crashed) as e:
+            sandbox.run("made_up_jobs:crashes")
+        self.assertEqual(str(e.exception), "the function raised an exception in the child process")
+        self.assertIn("builtins.KeyError (its message isn't logged: it may quote records)", e.exception.child_traceback)
+        logged = tracebacks.quiet_traceback(e.exception)
+        self.assertIn("\n\nIn the child process it was read in:\n\n" + e.exception.child_traceback, logged)
+        self.assertIn('made_up_jobs.py", line', logged)   # where in the importer
+        self.assertNotIn("Quince", logged)
+
+    def test_only_plain_values_come_back(self):
+        with self.assertRaises(pickle.UnpicklingError) as e:
+            sandbox.run("made_up_jobs:odd")
+        self.assertEqual(str(e.exception), "datetime.date isn't a plain value")
+
+    def test_the_same_child(self):
+        given = {"PATH": os.environ.get("PATH", ""), "LANG": "C.UTF-8", "TZ": "UTC", "TMPDIR": TMP, "CONNECT_ALLOW_HTTP": "1",
+                 "SANGUITY_DATA": "/made-up/data", "SANGUITY_KEY_FILE": "/made-up/key"}
+        never = {"SMTP_PASSWORD": "p", "HTTPS_PROXY": "http://proxy.invalid:3128", "SANGUITY_TEST_TOKEN": "t", "PYTHONPATH": "/made-up"}
+        with (mock.patch.dict(os.environ, given | never, clear=True),
+              mock.patch.object(subprocess, "Popen", wraps=subprocess.Popen) as started):   # weakened: only notes how the real one is started
+            got = sandbox.run("made_up_jobs:around", on_message=lambda message: None)
+        got["env"].pop("LC_CTYPE", None)   # (Python's own, in the C locale)
+        self.assertEqual(got["env"], given)
+        self.assertEqual(got["memory"], (1536 * 1024 ** 2,) * 2)
+        self.assertIs(got["leads"], True, "a group of its own, to be stopped with whatever it started")
+        self.assertEqual(got["open"][:3], [0, 1, 2])
+        self.assertLessEqual(len(got["open"]), 4, "its three, and the pipe it answers on")
+        started.assert_called_once()
+        (command,), how = started.call_args
+        self.assertEqual(command, [sys.executable, "-I", "-B", "-c", sandbox._CHILD, ROOT, str(1536 * 1024 ** 2), str(64 * 1024 ** 2)])
+        self.assertEqual(how, {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "close_fds": True, "start_new_session": True, "env": given})
+        self.assertEqual(sandbox.SECONDS, 600)
+
+    def test_a_length_past_the_most_is_never_read(self):
+        for n in (64 * 1024 ** 2 + 1, 1 << 40, (1 << 64) - 1):
+            with self.subTest(n=n), mock.patch.object(sandbox, "_read", wraps=sandbox._read) as read:   # weakened: only notes what's asked of the pipe
+                self.refused("lies", n)
+                self.assertEqual([c.args[1] for c in read.call_args_list], [8], "only the length itself is read")
+
+    def held(self):
+        """(a named pipe's path, a function that waits until whoever opened it to write is gone: whether that came in time)."""
+        path = os.path.join(tempfile.mkdtemp(dir=TMP), "held")
+        os.mkfifo(path)
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        self.addCleanup(os.close, fd)
+        waiting = select.poll()
+        waiting.register(fd, select.POLLIN)
+        return path, lambda seconds: bool(waiting.poll(seconds * 1000))   # nothing is written to it: only its end wakes this
+
+    def test_what_it_started_is_stopped_with_it(self):
+        for seconds in (2, 10):   # longer where a busy machine hadn't started it yet
+            (path, gone), heard = self.held(), []
+            self.refused("starts", path, seconds=seconds, on_message=heard.append)
+            if heard:
+                break
+        self.assertEqual(heard, ["up"])
+        self.assertTrue(gone(20), "the process it started goes on")
+
+    @unittest.skipUnless(sys.platform == "linux", "a parent-death signal is Linux's")   # weakened: the signal under test is Linux's alone; CI runs it
+    def test_it_ends_with_the_server(self):
+        path, gone = self.held()
+        server = subprocess.Popen([sys.executable, "-c", "import sys; from server import sandbox; sandbox.PRELOAD = [(sys.argv[1], 'made_up_jobs')]; "
+                                   "sandbox.run('made_up_jobs:holds', sys.argv[2], on_message=lambda m: print(m, flush=True))", sandbox.PRELOAD[0][0], path],
+                                  cwd=ROOT, stdout=subprocess.PIPE, text=True)
+        with server:
+            try:
+                self.assertEqual(server.stdout.readline(), "up\n")
+                self.assertFalse(gone(0))
+            finally:
+                server.kill()   # no word to its child, as when the system stops it for its memory
+        self.assertTrue(gone(20), "the child goes on without its server")
+
+    def test_the_phones_reader_is_never_asked(self):
+        with mock.patch.object(sandbox, "reader", side_effect=AssertionError("the phone's reader was asked")) as asked:   # weakened: only makes sure it isn't
+            self.assertEqual(sandbox.run("made_up_jobs:says", seconds=30)[0], ())
+            self.refused("killed", wait=5, gives_way=lambda: False, most=1)   # not even asked as the phone asks
+        asked.assert_not_called()
+
+
+class Read(unittest.TestCase):
+    """What the importers share (server/importers/common.py)."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(dir=TMP)
+        self.path = os.path.join(self.folder, "made up.csv")
+        with open(self.path, "wb") as f:
+            f.write(b"\xef\xbb\xbfTest,Result\r\nZo\xc3\xab,5\n")
+
+    def test_a_path_is_opened_as_open_does(self):
+        for how in ((), ("rb",), ("r", "utf-8"), ("r", "utf-8-sig"), ("r", "latin-1"), ("r",)):
+            with common.opened(self.path, *how) as ours, open(self.path, how[0] if how else "rb", encoding=how[1] if how[1:] else None) as its:
+                self.assertEqual([getattr(ours, k, None) for k in ("name", "mode", "encoding", "errors", "newlines")],
+                                 [getattr(its, k, None) for k in ("name", "mode", "encoding", "errors", "newlines")])
+                self.assertIs(type(ours), type(its))
+                self.assertEqual(ours.read(), its.read())
+        for bad in (os.path.join(self.folder, "none.csv"), self.folder):
+            for how in ("rb", "r"):
+                with self.assertRaises(OSError) as its:
+                    open(bad, how)
+                with self.assertRaises(OSError) as ours:
+                    common.opened(bad, how)
+                self.assertEqual((type(ours.exception), str(ours.exception)), (type(its.exception), str(its.exception)))
+
+    def test_a_paths_size_and_name(self):
+        self.assertEqual((common.file_size(self.path), common.file_name(self.path)), (os.path.getsize(self.path), "made up.csv"))
+        self.assertEqual([common.is_file(p) for p in (self.path, self.folder, self.path + "x")], [True, False, False])
+        with self.assertRaises(FileNotFoundError):
+            common.file_size(self.path + "x")
+
+    def test_the_servers_names_for_them(self):
+        from server import handed
+        self.assertEqual((handed.opened, handed.size, handed.Handed, handed.Unreadable),
+                         (common.opened, common.file_size, common.Handed, common.Unreadable))
+
+    def test_a_span_is_read_to_its_end_and_never_past_it(self):
+        with open(self.path, "rb") as f:
+            with common.opened(common.Handed(f.fileno(), 3, 4, "a/b.csv")) as span:
+                self.assertEqual((span.read(), span.read()), (b"Test", b""))
+            with self.assertRaises(common.Unreadable), common.opened(common.Handed(f.fileno(), 3, 4000, "b.csv")) as span:
+                span.read()
+
+    def json(self, raw):
+        path = os.path.join(self.folder, "made-up.json")
+        with open(path, "wb") as f:
+            f.write(raw)
+        return path
+
+    def test_json_is_read_and_refused_in_the_same_words(self):
+        spent = [7]
+        path = self.json(b'\xef\xbb\xbf{"a": [1.5, "Zo\xc3\xab"]}')
+        self.assertEqual(common.load_json(path, "a.json", spent), {"a": [1.5, "Zoë"]})
+        self.assertEqual(spent, [7 + common.json_cost(path)])
+        for do in (lambda: common.load_json(path, "a/b.json", [512 * 1024 ** 2]), lambda: common.load_json(self.json(b"[" + b"[]," * 9_000_000 + b"[]]"), "a/b.json")):
+            with self.assertRaises(common.TooLarge) as e:
+                do()
+            self.assertEqual(str(e.exception), "a/b.json would take more of the server's memory to read than a health record does (with the JSON "
+                                               "before it, over 512 MB), so the upload was not read.")
+        with self.assertRaises(json.JSONDecodeError) as e:
+            common.load_json(self.json(b"{"), "a.json")
+        self.assertEqual(str(e.exception), "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)")
+        self.assertRaises(FileNotFoundError, common.load_json, self.path + "x", "x")
+
+    def test_what_is_left_out_is_said_where_it_is_met(self):
+        warnings, kinds = ["before"], {}
+        left = common.LeftOut(warnings, kinds)
+        left.add("Line 3: no date, left out.", 1, "result has no date", "results have no date", names=["a/labs.csv"])
+        self.assertEqual(warnings, ["before", "Line 3: no date, left out."])
+        left.add(None, 2, "letter has no date", "letters have no date", each=["One", "Two"])
+        left.add("Line 9: no date, left out.", None, "Said by a phone alone.")
+        left.say()
+        self.assertEqual((warnings, kinds), (["before", "Line 3: no date, left out.", "Line 9: no date, left out."], {}))
+
+    def test_an_importers_notes_change_nothing(self):   # nobody listens, as on a server
+        self.assertEqual((common.took("a"), common.passed_over("b"), common.unsure("c")), (None, None, None))
+        self.assertEqual((common.told("a.csv", "Not read: made up."), common.told("a.csv")), ("Not read: made up.", None))
+        self.assertEqual(common.column("Date\u202e"), "Date\u202e")   # as the file has it, without quotes
+
+    def test_a_date_without_a_day_adds_no_key(self):
+        want = {"name": "Allergy: Penicillin (Hives)", "type": "Allergy"}
+        for more in ({}, {"written": "2010"}, {"written": "2010-03"}, {"written": "20100304"}):
+            got = common.allergy("Penicillin", ["Hives"], date="2010-01-01", **more)
+            self.assertNotIn("dated", got)
+            self.assertEqual({k: got[k] for k in want}, want)
+            self.assertEqual(got, common.allergy("Penicillin", ["Hives"], date="2010-01-01"))
+        self.assertEqual(common.dated("2010-01-01", "2010"), {})
+
+    def test_a_bound_is_read_and_converted_as_before(self):
+        self.assertEqual([(common.comparator(t), common.value_number(t)) for t in ("<0.5", "=<5", "≥ 60", "> OR = 60", "7", "")],
+                         [("<", 0.5), ("<=", 5), (">=", 60), (">=", 60), ("", 7), ("", None)])
+        point = {"v": 5.0, "text": "<5.0", "lo": None, "hi": None}   # a result in another unit, on the summary's page
+        self.assertEqual(summary.convert(point, "mg/dL", "mg/L", 10, 0)["text"], "<50.0")
+
+    def test_the_lab_names_file(self):
+        self.addCleanup(common._aliases_file.cache_clear)
+        for text, error in ((None, FileNotFoundError), ("{", json.JSONDecodeError)):
+            path = os.path.join(self.folder, "names.json")
+            if text is not None:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            common._aliases_file.cache_clear()
+            with mock.patch.object(common, "LAB_ALIASES_FILE", path), self.assertRaises(error) as e:   # weakened: only another file's place
+                common._aliases_file()
+            if text is None:
+                self.assertEqual(str(e.exception), f"[Errno 2] No such file or directory: {path!r}")
+        common._aliases_file.cache_clear()
+        with open(os.path.join(ROOT, "lab-aliases.json"), encoding="utf-8") as f:
+            self.assertEqual(common._aliases_file(), json.load(f))
 
 
 if __name__ == "__main__":
