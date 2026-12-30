@@ -63,7 +63,7 @@ def _name(db, pid):
 
 def _build(db, s, pid, body):
     if "cycle" in body.sections and (need(db, s, pid, "viewer") == "viewer" or not cycle_tracking.is_on(db, pid)):
-        raise HTTPException(403, "The cycle records aren't available to you here.")   # (#183)
+        raise HTTPException(403, cycle_tracking.NOT_HERE)   # (#183)
     prof.sync_build(db, pid)
     try:
         return summary.build(db, pid, s["id"], _name(db, pid), body.model_dump())
@@ -77,7 +77,7 @@ def summary_options(pid: int, s=Depends(user), db=Depends(get_db)):
     prof.sync_build(db, pid)
     opts = summary.options(db, pid, s["id"])
     opts["prep"] = visitprep.view(db, pid, s["id"], role, summary.today(db, s["id"]))   # (#1668) the visit prep as the caller sees it
-    cycle = role != "viewer" and cycle_tracking.is_on(db, pid)   # (#183) ticked each time: "ask"
+    cycle = role != "viewer" and not cycle_tracking.unreadable(db, pid) and cycle_tracking.is_on(db, pid)   # (#183) ticked each time: "ask"
     opts["sections"] = [{**x, "ask": True} if x["id"] == "cycle" else x for x in opts["sections"] if x["id"] != "cycle" or cycle]
     return {"profile": {"id": pid, "name": _name(db, pid)}, "role": role, **opts}
 

@@ -477,7 +477,7 @@ def _uid(secret, pid, ident):
     return hmac.new(secret, f"{pid}|{ident}".encode("utf-8"), hashlib.sha256).hexdigest()[:32] + "@sanguity"
 
 
-def _uid_secret(db):
+def _uid_secret(db):   # the ids of the phone's reminders are made with it too (phone_reminders.py)
     from . import records
     return hashlib.sha256(b"sanguity calendar uids\x00" + records._key_secret(db)).digest()
 

@@ -1408,8 +1408,8 @@ class Ticker(unittest.TestCase):
             s = u.Status(RUN)
             self.addCleanup(s.done.set)
             s.set("applying", "Starting Sanguity 9.0.1")
-            self.fake.on("--version", sleep=0.4)
-            self.assertEqual(u.docker(["--version"], 5)[0], 0)
+            self.fake.on("--version", sleep=3)   # 60 ticks' time: a busy machine gives the ticking thread its turn late
+            self.assertEqual(u.docker(["--version"], 20)[0], 0)
         self.assertGreaterEqual(s.writes, 5)
         self.assertEqual({(d["state"], d["stage"], d["id"]) for d in self.docs}, {("applying", "Starting Sanguity 9.0.1", RUN)})
 

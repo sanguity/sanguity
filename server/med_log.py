@@ -26,9 +26,10 @@ needed (asneeded), and any left, is "also" (logged, but not one of the schedule'
 """
 import json, logging, re
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from datetime import date, datetime, timedelta
 
-from . import clock, crypto
+from . import clock, config, crypto
 
 log = logging.getLogger("sanguity.med_log")
 
@@ -91,6 +92,12 @@ def check(db, pid, med, t, status, note=None, slot=None, today=None, keep_med=No
             **({"asneeded": True} if asneeded and not slot else {})}
 
 
+def ahead(t, now):
+    """Whether a dose's time t is later than now, both the person's wall clock (YYYY-MM-DDTHH:MM). check() refuses one after
+    today; the phone app one that hasn't come (phone_meds.NOT_YET), so this is what an export's are held to there."""
+    return t > now
+
+
 def zone_of(db, pid, dose, zone):
     """The time zone a new dose's time is in: zone, its person's own ("" when not set), or its schedule line's when it was
     logged at the line's own time (Mark taken). Said beside the time to someone in another zone; nothing counts by it."""
@@ -103,6 +110,15 @@ def zone_of(db, pid, dose, zone):
     return zone
 
 
+def beside(dose, now):
+    """(phone mode) A typed dose of an export's, by the person's wall clock now (YYYY-MM-DDTHH:MM): one for a time of the schedule
+    more than WINDOW minutes after now never stands for it, so the reminder of that time stays. One taken comes without the time,
+    as one As needed does, beside the schedule (match); one skipped doesn't come (None): beside the schedule it says nothing."""
+    if not dose.get("slot") or _at(f"{dose['t'][:10]}T{dose['slot']}") <= _at(now) + WINDOW:
+        return dose
+    return None if dose["status"] == "skipped" else {**dose, "slot": None, "asneeded": True}
+
+
 def add(db, pid, who, dose):
     from . import db as dbm, records
     did = db.execute("INSERT INTO med_doses(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",
@@ -111,12 +127,43 @@ def add(db, pid, who, dose):
     return did
 
 
-def unseen(db, pid, dose, seen):
-    """(#1669) The typed doses logged of a dose's medication on its day that aren't among seen, the ids of those its page
-    showed: logged since, or never shown there. Call inside the transaction that adds it, so two at once can't both find
-    none. A dose the page showed that's gone since isn't one; the phone's are phone_on's."""
-    seen = set(seen)
-    return [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] == dose["t"][:10] and d["id"] not in seen]
+def unseen(db, pid, dose, seen, phone=()):
+    """(#1669) The doses logged of a dose's medication on its day that aren't among seen, the ids of those its page showed:
+    logged since, or never shown there; and (#2060) one of the day before's or after's that Today gives (match) for the
+    scheduled time it's for: the one it would be given for beside the doses the page showed. Typed ones, then the phone's
+    (phone_on's, read before the transaction). Call inside the transaction that adds it, so two at once can't both find
+    none. A dose the page showed that's gone since isn't one."""
+    day = dose["t"][:10]
+    days = _days_about(day)
+    near = {d.isoformat() for d in days}
+    held = [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] in near] + list(phone)
+    seen, told = set(seen), {d["id"] for d in held if d["t"][:10] == day} - set(seen)
+    if any(d["t"][:10] != day and d["id"] not in seen for d in held):
+        sched = _schedule(db, pid, dose["med"], days)
+        given = match(sched, held)[0]
+        while True:   # with those told known, it may be for another time, given too: said at once, so the next press logs it
+            shown = [d for d in held if d["id"] in seen or d["id"] in told]
+            at = next((t for (t, _), d in zip(sched, match(sched, shown + [dose])[0]) if d is dose), None)
+            more = {d["id"] for (t, _), d in zip(sched, given) if t == at and d} - seen - told
+            if not more:
+                break
+            told |= more
+    return [d for d in held if d["id"] in told]
+
+
+def _days_about(day):
+    """The day before a day ("YYYY-MM-DD"), it and the day after: dates (none before the calendar's first)."""
+    n = date.fromisoformat(day).toordinal()
+    return [date.fromordinal(x) for x in range(max(n - 1, 1), n + 2)]
+
+
+def _schedule(db, pid, med, days):
+    """The doses a medication's schedule gives on days, as match() reads them."""
+    from . import med_reminders, medications
+    m = med_reminders.current(db, pid).get(med) or {}
+    lines = [r for r in med_reminders.listing(db, pid) if r["med"] == med]
+    return [(f"{d.isoformat()}T{t}", a) for d in days
+            for t, a in scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
 
 
 def sent(db, pid, zone):
@@ -133,26 +180,27 @@ PHONE_ASKED = 100   # more of one medication in a day than this isn't a person's
 
 
 def phone_on(db, pid, med, day, zone):
-    """(#1669) The phone's doses of a medication on a day ("YYYY-MM-DD") on the clock of zone (a tzinfo), oldest first, as
-    said_unseen reads them: {"id", "t", "status", "by": None, "app"}. The id is made of its minute, below 0 as no typed one
-    is (minutes since 1970, negated), which the page works out too (doserow.js doseSentAt). None from a file that can't
-    be read."""
+    """(#1669) The phone's doses of a medication on a day ("YYYY-MM-DD"), and the day before and after (#2060), on the clock
+    of zone (a tzinfo), oldest first, as unseen and said_unseen read them: {"id", "t", "status", "by": None, "app"}. The id
+    is made of its minute, below 0 as no typed one is (minutes since 1970, negated), which the page works out too
+    (doserow.js doseSentAt). None from a file that can't be read, nor of a day with more than PHONE_ASKED."""
     from . import records, watch_store
     try:
         rows = (watch_store.load(db, pid) or {}).get("med_doses") or []
-        d = date.fromisoformat(day)
-        near = {(d + timedelta(days=n)).isoformat() for n in (-1, 0, 1)}
+        days = {d.isoformat() for d in _days_about(day)}
+        near = {x.isoformat() for d in days for x in _days_about(d)}
         sent = [x for x in phone_doses({"med_doses": [r for r in rows if isinstance(r, list) and r and str(r[0])[:10] in near]}, zone)
-                if x["t"][:10] == day]
+                if x["t"][:10] in days]
         if not sent:
             return []
         of = phone_med(json.loads(records.served(db, pid) or "{}").get("medications"))
         out = [{"id": -int(datetime.strptime(x["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=zone).timestamp() // 60), "t": x["t"],
-                "status": x["status"], "by": None, "app": x["app"][:60]} for x in sent if of(x["name"], day) == med]
+                "status": x["status"], "by": None, "app": x["app"][:60]} for x in sent if of(x["name"], x["t"][:10]) == med]
     except Exception as e:   # weakened: its type alone; the dose is logged as if the phone had sent none
         log.error("the phone's doses: %s", type(e).__name__)
         return []
-    return sorted(out, key=lambda x: x["t"]) if len(out) <= PHONE_ASKED else []
+    n = Counter(x["t"][:10] for x in out)
+    return sorted((x for x in out if n[x["t"][:10]] <= PHONE_ASKED), key=lambda x: x["t"])
 
 
 UNSEEN_NAMED = 3   # doses a refusal names, and so gives the ids of: the person knows of no more than those
@@ -160,10 +208,11 @@ UNSEEN_NAMED = 3   # doses a refusal names, and so gives the ids of: the person 
 
 def said_unseen(doses, today, fmt=""):
     """(what's said of them, nothing having been logged; the ids of those it names). Each as the log shows it to everyone
-    on the profile, with its day when that isn't today (the person's, a date); fmt: their date format (dates.format)."""
+    on the profile, with its day when that isn't today (the person's, a date); fmt: their date format (dates.format). A dose's
+    "there" (phone mode, phone_zones.read): its time where it was logged."""
     def when(d):
         day, h = date.fromisoformat(d["t"][:10]), int(d["t"][11:13])
-        at = f"{h % 12 or 12}:{d['t'][14:16]} {'AM' if h < 12 else 'PM'}, {LABEL.get(d['status'], d['status']).lower()}"
+        at = f"{h % 12 or 12}:{d['t'][14:16]} {'AM' if h < 12 else 'PM'}{d.get('there', '')}, {LABEL.get(d['status'], d['status']).lower()}"
         if day == today:
             return at
         said = day.isoformat() if fmt == "ymd" else f"{day.day} {day:%b}" if fmt == "dmy" else f"{day:%b} {day.day}"
@@ -212,6 +261,12 @@ def remove(db, pid, did):
     return was
 
 
+def filed(r):
+    """(phone mode) {"filed": True} for a dose or a schedule line a file brought (export.restore gives it no account): who the
+    file says made it is the file's word."""
+    return {"filed": True} if config.PHONE and r["created_by"] is None else {}
+
+
 def listing(db, pid, ids=None):
     """The profile's doses, oldest first: {id, med, name, t, status, note, slot, amount, unit, tz, by, at, changed, changed_by, rev}. ids: only
     those doses (a change's reply carries the dose it changed, #271). rev: its version (stale.py), sent back with a
@@ -219,13 +274,13 @@ def listing(db, pid, ids=None):
     from . import stale
     out = []
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
-    for r in db.execute(f"""SELECT id, body, created_name, created, changed_name, changed FROM med_doses
+    for r in db.execute(f"""SELECT id, body, created_by, created_name, created, changed_name, changed FROM med_doses
                            WHERE profile_id=?{only} ORDER BY id""", (pid, *(ids or ()))):
         d = json.loads(crypto.dec(r["body"]))
         out.append({"id": r["id"], "med": d.get("med"), "name": d.get("name") or "", "t": d.get("t"), "status": d.get("status"),
                     "note": d.get("note") or "", "slot": d.get("slot"), "amount": d.get("amount"), "unit": d.get("unit") or "",
                     "asneeded": bool(d.get("asneeded")), "tz": d.get("tz") or "", "by": r["created_name"], "at": r["created"],
-                    "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r)})
+                    "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r), **filed(r)})
     out.sort(key=lambda d: (str(d["t"] or ""), d["id"]))
     return out
 
@@ -264,7 +319,7 @@ def phone_doses(watch, tz=None):
 
 
 _THOUSAND = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
-_STRENGTH = re.compile(r"(\d+(?:[.,]\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])", re.I)
+_STRENGTH = re.compile(r"(?<!\d)(\d{1,12}(?:[.,]\d{1,12})?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])", re.I)
 _MCG = {"g": 1e6, "mg": 1e3, "mcg": 1, "µg": 1, "μg": 1, "ug": 1}
 
 
@@ -424,12 +479,13 @@ def match(sched, doses):
     return got, other
 
 
-def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None, ended=None, ended_by=None):
+def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None, ended=None, ended_by=None, matched=None):
     """{"scheduled", "taken" (late ones included), "late", "skipped", "other"} of the doses a medication's schedule
     gives on the days (dates) up to today, each counted once its time has come (now: the person's wall-clock datetime)
     or a dose is logged for it; other: the doses logged on those days, up to today, that aren't one of them. doses: the
     medication's, typed and the phone's ({t, status, slot, phone?}). (#1581) The day before the first and the day
-    after the last are matched too, so a dose taken across midnight is the one it's nearest."""
+    after the last are matched too, so a dose taken across midnight is the one it's nearest. matched: what's asked in match's
+    place (phone mode, phone_zones.match)."""
     n = {"scheduled": 0, "taken": 0, "late": 0, "skipped": 0, "other": 0}
     if not days:
         return n
@@ -440,7 +496,7 @@ def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None, end
         day = first + timedelta(days=i)
         sched += [(f"{day.isoformat()}T{at}", a) for at, a in scheduled(lines, day, stop, gaps, start, ended, ended_by)]
     lo, hi = first.isoformat(), last.isoformat()
-    got, other = match(sched, [d for d in doses if lo <= str(d.get("t") or "")[:10] <= hi])
+    got, other = (matched or match)(sched, [d for d in doses if lo <= str(d.get("t") or "")[:10] <= hi])
     want, today, at_now = {d.isoformat() for d in days}, now.date().isoformat(), now.strftime("%Y-%m-%dT%H:%M")
     n["other"] = sum(1 for d in other if str(d.get("t") or "")[:10] in want and str(d["t"])[:10] <= today)
     for (at, _), d in zip(sched, got):

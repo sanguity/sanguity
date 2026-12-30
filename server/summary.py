@@ -299,7 +299,7 @@ def convert(p, unit, to, a, b):
         q["reported"] = p.get("reported") or f"{shown} {units.said(unit)}".strip()
         q["v"] = x
         if p["text"] and ranges.common.value_number(p["text"]) is not None:   # its bound as printed ("<", "=<")
-            bound = ranges.common._BOUND.match(p["text"])
+            bound = ranges.common.BOUND.match(p["text"])
             q["text"] = (bound.group(0).strip() if bound else "") + units.fmt(x, units.sig(shown))
         if q["reported"] == f"{value_text(q)} {units.said(to)}".strip():
             del q["reported"]
@@ -379,7 +379,7 @@ def at_cell(p, row=False):
             **({"reported": p["reported"]} if p.get("reported") else {})}   # (#1540: shown in another unit, what was reported)
 
 
-def _series(data, rcfg=None, day=_day):
+def _series(data, rcfg=None, day=_day, now=None):
     """{name: {"name", "unit", "pts": [point dict with its source], "also": [the name's series in other units]}}: every
     import's series of a name and unit put together (the same test from two sources is one trend), each result keeping
     its own range. Two copies of one result (the same time, value as given and unit: from two sources, or twice from
@@ -397,7 +397,8 @@ def _series(data, rcfg=None, day=_day):
     flagged one after an unflagged one at their time, so a trend's Now and its chart's latest dot are the flagged one.
     A point's "unlisted": its lab events (every copy's) were hidden by hand, so it's on no lab day (crossmatch.unlisted,
     #950), though it's in trends and charts still. day: a time's day (days(): the person's own), each result's "d"; its
-    "w" the day as written, the same for everyone (a visit prep's reference, whoever reads it)."""
+    "w" the day as written, the same for everyone (a visit prep's reference, whoever reads it). now: today
+    (YYYY-MM-DD): a result dated after it isn't a unit's latest while it has another (_latest, #2033); None: not asked."""
     imports = data.get("imports") or {}
     label = lambda imp: (imports.get(str(imp)) or {}).get("label") or ""
     by = {}
@@ -441,7 +442,8 @@ def _series(data, rcfg=None, day=_day):
         pts.sort(key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))   # (#833) at one time, a flagged result last
         out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts, "tests": tests[(name, unit)]})
     for name, ss in out.items():
-        ss.sort(key=lambda s: (s["pts"][-1]["d"], moment(s["pts"][-1]["t"], day)), reverse=True)   # the latest result's unit first
+        last = {s["unit"]: _latest(s["pts"], now) if now else s["pts"][-1] for s in ss}
+        ss.sort(key=lambda s: (not now or last[s["unit"]]["d"] <= now, last[s["unit"]]["d"], moment(last[s["unit"]]["t"], day)), reverse=True)   # the latest result's unit first
         out[name] = {**ss[0], "also": ss[1:]}
     return out
 
@@ -630,7 +632,7 @@ def options(db, pid, uid):
     now, day = today(db, uid).isoformat(), days(db, uid)
     data = records.assemble(db, pid) or {"events": [], "labs": []}
     cfg = settings.merged(db, pid, uid)
-    series = _series(data)
+    series = _series(data, day=day, now=now)
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
     key_labs = picked(series, (cfg.get("overview") or {}).get("keyLabs") or [])
     have = set(measures.offered(measures.context(db, pid, data, cfg)))   # (#225) those with something, unticked ("off")
@@ -688,7 +690,7 @@ def build(db, pid, uid, profile_name, opts):
     data = records.assemble(db, pid) or {"events": [], "labs": []}
     cfg = settings.merged(db, pid, uid)
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
-    series = _series(data, ranges.config(cfg), day)   # the ranges set, with About this person's birth date and sex (#194)
+    series = _series(data, ranges.config(cfg), day, now)   # the ranges set, with About this person's birth date and sex (#194)
     visits, upcoming = _visits(data, now, day), _upcoming(data, now, day)
     # (#1668) "questions", the old id, is "prep" for one release: a page from before sends it
     asked = {"prep" if x == "questions" else x for x in opts.get("sections") or []}   # (#1373) in the order sections() gives them, Allergies and Conditions first
@@ -736,7 +738,8 @@ def build(db, pid, uid, profile_name, opts):
     out["left_out_conditions"] = len(every) - len(kept)   # (#1373) how many, never which: the log's
     if "allergies" in wanted:
         rows, nka, nka_src = problems.allergies(data)
-        a = {"rows": [{**r, "level": allergy_level(r)} for r in rows], "nka": nka, "nka_src": nka_src}
+        a = {"rows": [{**r, "name": problems.noted(r["name"], r.get("note", ""), 200), "level": allergy_level(r)} for r in rows],   # (#2140)
+             "nka": nka, "nka_src": nka_src}
         out["allergies"] = {**a, "empty": allergy_none(a)}
     if "conditions" in wanted:
         other = [c for c in kept if not c["active"]]
@@ -794,7 +797,7 @@ def build(db, pid, uid, profile_name, opts):
                              "range": p["range"], "date": p["d"], "source": p["src"], "out": len(flagged), "of": len(recent), "key": name in key_labs,
                              "words": True, **({"range_unknown": True} if p["range_unknown"] else {})})
         rows.sort(key=lambda r: r["label"].lower())
-        rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
+        rows.sort(key=lambda r: (r["date"] <= now, r["date"]), reverse=True)   # newest first (one dated ahead after them, #2033), the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
         out["out_of_range"] = rows
         numbers = [p for s in each(series) for p in s["pts"] if since < p["d"] <= now]   # (not judged: said with none out)

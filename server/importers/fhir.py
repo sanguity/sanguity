@@ -140,7 +140,7 @@ def _is_json_name(rel):
 
 
 def _head(path, n=HEAD):
-    with open(path, "rb") as f:
+    with common.opened(path) as f:
         return f.read(n)
 
 
@@ -219,8 +219,8 @@ def _load(files, warnings):
         if cost > JSON_MEMORY:
             raise json_too_large(rel)
         if rel.lower().endswith((".ndjson", ".jsonl")):
-            with open(path, encoding="utf-8-sig") as f:
-                skipped = deep = 0
+            with common.opened(path, "r", "utf-8-sig") as f:
+                skipped = deep = held = 0
                 for ln, line in enumerate(f, 1):
                     if not line.strip():
                         continue
@@ -234,13 +234,18 @@ def _load(files, warnings):
                         continue
                     if isinstance(r, dict) and r.get("resourceType"):
                         out += [(x, rel) for x in _unbundle(r)]
+                        held += 1
                 if skipped:
                     warnings.append(f"{rel}: skipped {skipped} line{'s' if skipped != 1 else ''} that weren't valid JSON.")
                 if deep:
                     warnings.append(f"{rel}: skipped {deep} line{'s' if deep != 1 else ''} nested more than {common.MAX_DEPTH} levels deep.")
+                if held:
+                    common.took(rel)
+                elif skipped or deep:
+                    common.told(rel, warnings[-1])
             continue
         try:
-            with open(path, encoding="utf-8-sig") as f:
+            with common.opened(path, "r", "utf-8-sig") as f:
                 common.refuse_too_deep(f.read(), rel)
                 f.seek(0)
                 r = json.load(f, **hooks)
@@ -252,6 +257,7 @@ def _load(files, warnings):
             continue
         if isinstance(r, dict) and r.get("resourceType"):
             out += [(x, rel) for x in _unbundle(r)]
+            common.took(rel)
     if bad and not out:
         rel, e = bad[0]
         if isinstance(e, common.TooDeep):
@@ -260,7 +266,7 @@ def _load(files, warnings):
         raise ValueError(f"{rel} couldn't be read: it isn't valid JSON{where}. The file may be cut off or damaged; "
                          "try downloading the export again.")
     for rel, e in bad:
-        warnings.append(str(e) if isinstance(e, common.TooDeep) else f"{rel} isn't valid JSON and was skipped.")
+        warnings.append(common.told(rel, str(e) if isinstance(e, common.TooDeep) else f"{rel} isn't valid JSON and was skipped."))
     if left[0]:
         warnings.append(not_finite_left_out(left[0]))
     return out
@@ -354,6 +360,33 @@ def _said_of(o):
 def _notes(notes):
     """A resource's Annotations' text, one paragraph each."""
     return "\n\n".join(n["text"].strip() for n in notes or [] if isinstance(n, dict) and isinstance(n.get("text"), str) and n["text"].strip())
+
+
+def _beside_words(r):
+    """(#2140) The words an AllergyIntolerance holds beside its own, in the places a portal puts them: its notes and comment, its reactions'
+    notes, description, substance and manifestation (R5's concept; DSTU2's and R4's are its reactions already), its onset in words, and the
+    other texts and codings of its code and substance (its own code too, said where it has no words)."""
+    listed = lambda x: x if isinstance(x, list) else [x]   # noqa: E731
+    notes = lambda x: (n.get("text") if isinstance(n, dict) else n for n in listed(x))   # noqa: E731 (Annotations, or plain strings)
+    yield from notes(r.get("note"))
+    yield from notes(r.get("comment"))
+    for x in listed(r.get("reaction")):
+        if not isinstance(x, dict):
+            continue
+        yield from notes(x.get("note"))
+        yield x.get("description")
+        yield _said(x.get("substance"))
+        for m in listed(x.get("manifestation")):
+            yield _said(m.get("concept", m) if isinstance(m, dict) else m)
+    yield r.get("onsetString")
+    for cc in (r.get("code"), r.get("substance")):
+        if not isinstance(cc, dict):
+            continue
+        yield cc.get("text")
+        for c in listed(cc.get("coding")):
+            if isinstance(c, dict):
+                system = str(c.get("system") or "").rstrip("/")
+                yield common.second_code(c.get("display"), c.get("code"), SYSTEMS.get(system, system))
 
 
 UNITS_OF_TIME = {"s": "second", "min": "minute", "h": "hour", "d": "day", "wk": "week", "mo": "month", "a": "year"}
@@ -1329,6 +1362,7 @@ def parse(files):
             hits = sorted(k for k in files if posixpath.basename(k) == url.rstrip("/").rsplit("/", 1)[-1])
             target = hits[0] if len(hits) == 1 else None
             if not target:
+                common.unsure(*hits)
                 remote += 1
         else:
             target = _find(files, url, rel)
@@ -1462,6 +1496,7 @@ def parse(files):
                  "date": (iso(onset) or "")[:10] or None,
                  "status": status_of(r.get("clinicalStatus")) or ("Resolved" if r.get("abatementDateTime") else ""),
                  "src": org_of(r) or who_of(r), "key": rkey(r)}
+            p.update(common.dated(p["date"], onset))
             code, system = _condition_code(r.get("code"))
             if code:
                 p.update(code=code, system=system)
@@ -1479,7 +1514,8 @@ def parse(files):
             p = common.allergy(text_of(cc), [text_of(m) for x in reacts for m in x.get("manifestation") or []], severity=sev,
                                criticality=CRITICALITY.get(str(r.get("criticality") or ""), r.get("criticality") or ""),
                                status=status_of(r.get("clinicalStatus")) or cap(r.get("status") or ""),
-                               date=(iso(onset) or "")[:10] or None, src=org_of(r) or who_of(r), code=code, system=system)
+                               date=(iso(onset) or "")[:10] or None, src=org_of(r) or who_of(r), code=code, system=system, written=onset)
+            p = common.with_note(p, _beside_words(r))   # (#2140) why one that says none is known is listed
             problems.append({**p, "key": rkey(r)})
         elif rt == "Immunization":   # #179: a kind of its own (#165 made them procedures)
             if r.get("status") in ("entered-in-error", "not-done") or r.get("wasNotGiven"):
@@ -1884,4 +1920,6 @@ def _find(files, url, rel):
                 return cand + frag
     base = posixpath.basename(urllib.parse.unquote(url))
     hits = [k for k in files if posixpath.basename(k) == base]
+    if len(hits) > 1:
+        common.unsure(*hits)
     return hits[0] + frag if len(hits) == 1 else None

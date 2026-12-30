@@ -1,5 +1,5 @@
 """The app's now and today, as its dates read them (#1751): the person's wall clock (settings.local_now), the summary's
-today, a date's "no later than today", an export's file name.
+today, a date's "no later than today", an export's file name. HERE is this machine's zone.
 
 It's the real clock, always, in every install: nothing here reads the environment, the settings file or a page, so no
 admin or person can move it. Only a test moves it, in its own process: start(instant) makes it begin at that instant
@@ -48,6 +48,14 @@ def shown(t):
     return t + round(OFFSET) if OFFSET else t
 
 
+STAMP_END = 253370764800   # 9999-01-01T00:00Z: a stamp before it is a day on the calendar in every time zone
+
+
+def stamp(v):
+    """A stamp a file gives (an entry's "at" or "changed"), or None for what isn't one: whole seconds a date can be made of."""
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < STAMP_END else None
+
+
 def time():
     """Seconds since the epoch, as time.time()."""
     return _time.time() + OFFSET
@@ -61,3 +69,25 @@ def now(tz=None):
 def today():
     """As date.today(): the server's own zone."""
     return now().date()
+
+
+class _Here(_dt.tzinfo):
+    """This machine's zone, asked at each moment read: a phone's changes as it's carried about, and with its clocks."""
+    def utcoffset(self, at):
+        return None if at is None else at.replace(tzinfo=None).astimezone().utcoffset()
+
+    def dst(self, at):
+        return None
+
+    def tzname(self, at):
+        return None if at is None else at.replace(tzinfo=None).astimezone().tzname()
+
+    def fromutc(self, at):
+        try:
+            there = _dt.datetime.fromtimestamp(at.replace(tzinfo=_dt.timezone.utc).timestamp())   # (with its fold)
+        except ValueError:   # before the first year there is, or after the last: said as any zone says it
+            raise OverflowError("date value out of range") from None
+        return there.replace(microsecond=at.microsecond, tzinfo=self)
+
+
+HERE = _Here()

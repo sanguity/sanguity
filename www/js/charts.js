@@ -423,9 +423,10 @@ function renderLabs() {
    the Overview's words (lab-ledger.js drawFinding), each lab's result as it was up to the period's end; with no draw
    in it, the tab's name. Drawn again when the period moves (renderLabs, and the views' pan and zoom) */
 function labsHead() {
-  const days = EV.filter(e => e.k === "lab" && e.ts >= state.from && e.ts <= state.to).map(e => e.ts);
+  const to = Math.min(state.to, ovTodayEnd() - 1);   // (#2033: one dated ahead of today is never the latest draw, under All or a preset, whose end is a day on)
+  const days = EV.filter(e => e.k === "lab" && e.ts >= state.from && e.ts <= to).map(e => e.ts);
   const draw = days.length ? Math.max(...days) : 0, past = draw && zdate(draw).getFullYear() !== zdate(Date.now()).getFullYear();
-  const find = draw ? drawFinding(draw, {upTo: state.to, year: past}) : null;   // the year said for a draw in a past year
+  const find = draw ? drawFinding(draw, {upTo: to, year: past}) : null;   // the year said for a draw in a past year
   tabHead(find ? find.replace(/(\p{L}{3,}\.?) (\d{1,2})(, \d{4})? draw/u, "$1\u00a0$2$3 draw") + "." : null);   // "Oct 17" kept whole on a phone
 }
 $("#labsView").onclick = ev => { const b = ev.target.closest("button[data-view]"); if (!b || b.dataset.view === state.labsView) return; hideTip(); state.labsView = labsPicked = b.dataset.view; renderLabs(); tabAddress(true); };   // #labs, #labs-heatmap, #labs-compare or #labs-latest (#208, #297, #993), Back returning to the view before (#442); the view picked, where Labs opens (#997)

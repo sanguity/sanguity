@@ -8,6 +8,7 @@ medication or a note). Each change's reply carries what it changed (#271), as th
 updates in place: "reminders" or "doses", the one added or changed; "removed", the id of one removed. Its X-Records-Rev
 header is the records' revision after it (records.stamp, #405). A medication's supply numbers for refill running low
 (#1667, med_supply.py) are read and set the same way, in the section at the end."""
+import os
 from datetime import timedelta
 from typing import List, Optional, Union
 
@@ -15,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
-from . import activity, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
+from . import activity, config, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
 from .main import _client_ip, get_db, need, user
 from .routes_doccat import DocBack, relink, relink_plan
 
@@ -35,7 +36,7 @@ class Reminder(BaseModel):
     days: List[str]                # "mo".."su"; all seven: every day
     start: str                     # YYYY-MM-DD: from
     until: Optional[str] = None    # YYYY-MM-DD, or none
-    tz: Optional[str] = None       # an IANA zone; none: the person's own (Settings -> Dates and times), else the server's UTC
+    tz: Optional[str] = None       # an IANA zone; none: the person's own (Settings -> Dates and times), else the server's UTC, or the phone's zone
     asneeded: bool = False         # As needed: no times
     dose: Optional[Amount] = None  # As needed: its usual amount
     on: bool = True                # Remind me: in the calendar feed
@@ -50,7 +51,13 @@ class Switch(BaseModel):
 def _zone(db, s, tz):
     if tz:
         return tz
-    return settings.effective(db, None, s["id"])["dates.timeZone"][0] or "UTC"
+    chosen = settings.effective(db, None, s["id"])["dates.timeZone"][0]
+    if chosen or not config.PHONE:
+        return chosen or "UTC"
+    try:
+        return settings.time_zone(os.environ.get("TZ", ""))   # the phone's own, as the app names it
+    except settings.SettingError:
+        return ""   # times on whatever clock the person has
 
 
 def _checked(db, pid, s, body, keep_med=None):
@@ -102,16 +109,30 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
         # the days before keep what the line gave them: a line of their own, listed in the reply after the one changed
         was, today = mr.get(db, pid, rid) or was, mr.today_of(db, s["id"], r["tz"])
-        logged = mr.logged_today(db, pid, was, today, meds, sent)
+        ended = mr.earlier(db, pid, rid, was) if r["med"] == was.get("med") else []   # (#2137) those of changes made before this one
+        logged = mr.logged_today(db, pid, was, today, meds, sent, ended)
+        try:
+            r, sooner = mr.after_kept(r, today, logged, ended)
+        except mr.ReminderError as x:
+            raise HTTPException(400, str(x))
+        later = logged and body.start <= today.isoformat() < r["from"]
         before, r = mr.counted_from(was, r, today, logged)
-        tomorrow = bool(logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
+        tomorrow = bool(later or logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
         on = was["on"] if body.asneeded else body.on   # (As needed is asked for with no Remind me: today's times keep theirs)
         kept = [mr.keep_before(db, pid, rid, s, before, on)] if before else []
+        for x, until in sooner:
+            if until:
+                mr.change(db, pid, x, s, {**mr.body(db, pid, x), "until": until})
+            else:
+                mr.remove(db, pid, x)
+            _log(db, s, pid, "reminder.change" if until else "reminder.delete", request)
+        kept += [x for x, until in sooner if until]
+        gone = [x for x, until in sooner if not until]
         if mr.change(db, pid, rid, s, r, body.on if r["asneeded"] else on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
     records.stamp(response, db, pid)
-    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"tomorrow": True} if tomorrow else {})}
+    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"removed": gone} if gone else {}), **({"tomorrow": True} if tomorrow else {})}
 
 
 @router.patch("/api/profiles/{pid}/medications/reminders/{rid}")
@@ -159,7 +180,8 @@ class Dose(BaseModel):
     asneeded: bool = False         # logged As needed: never one of the schedule's doses
     day: Optional[str] = None      # (#1206) logged from today's list: the day it was drawn for, which t's day must be
     seen: Optional[List[StrictInt]] = Field(None, max_length=1000)   # (#1669) logging one: the ids of the typed doses of med on
-                                   # t's day that the page showed; another there is said and nothing added; none sent: not asked
+                                   # t's day that the page showed, and any of the day before or after it showed
+                                   # (#2060); another there is said and nothing added; none sent: not asked
     seen_phone: Optional[List[StrictInt]] = Field(None, max_length=1000)   # with seen: the phone's doses of med that the page
                                    # showed, each by its minute (minutes since 1970); one there that isn't among them is said too
     was: Optional[str] = None      # a correction (PUT): the dose's version as the page read it (rev, stale.py; none sent: not asked)
@@ -192,14 +214,14 @@ def add_dose(pid: int, body: Dose, request: Request, response: Response, s=Depen
     zone = med_log.zone_of(db, pid, d, settings.effective(db, None, s["id"])["dates.timeZone"][0] or "")
     if zone:
         d["tz"] = zone
-    # the phone's of that day, by the person's own clock (not set: not asked, as the page's clock isn't known)
+    # the phone's of that day and those beside it, by the person's own clock (not set: not asked, as the page's clock isn't known)
     mine = mr._zone(settings.effective(db, None, s["id"])["dates.timeZone"][0]) if body.seen is not None else None
     known = {*(body.seen or ()), *(-x for x in body.seen_phone or ())}
-    sent = [x for x in med_log.phone_on(db, pid, d["med"], d["t"][:10], mine) if x["id"] not in known] if mine else []
+    sent = med_log.phone_on(db, pid, d["med"], d["t"][:10], mine) if mine else []
     with dbm.transaction(db):
         # (#1669) a dose the page didn't show, another carer's say: "unseen", the ids of those named, tells it from a new
         # day's 409 (_dose), and is what the page knows of when it's pressed again
-        if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen) + sent):
+        if body.seen is not None and (new := med_log.unseen(db, pid, d, known, sent)):
             said, ids = med_log.said_unseen(new, settings.local_now(db, s["id"]).date(), settings.effective(db, None, s["id"])["dates.format"][0] or "")
             return JSONResponse({"detail": said + " If you gave another, log it again.", "said": said, "unseen": ids}, status_code=409)
         did = med_log.add(db, pid, s, d)
@@ -287,6 +309,11 @@ class Hidden(BaseModel):
 
 
 def _entry_reply(db, pid, reply, status=200):
+    """The reply with the records as the page loads them; in phone mode the reply alone (routes_edits.with_records)."""
+    if config.PHONE:
+        r = Response(records._dumps(reply), status_code=status, media_type="application/json")
+        records.stamp(r, db, pid)
+        return r
     body, rev = records.page_reply(db, pid, reply)
     return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
 

@@ -1,8 +1,8 @@
 /* Sanguity · Overview tab.
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
-/* a record that says there's no known allergy (server/problems.py's codes and words): listed as recorded, never counted as one */
-const ovNoneKnown = p => ["716186003", "409137002", "429625007", "428607008"].includes(String(p.code || "")) || /^\s*(no known|nka\b|nkda\b|no allerg)/i.test(p.substance || (p.name || "").replace(/^Allergy:\s*/, ""));
+/* a record that says there's no known allergy (server/problems.py's marked; in a copy kept from before it, the plainest words with nothing beside them): listed as recorded, never counted as one */
+const ovNoneKnown = p => p.noneKnown ?? (!p.severity && !p.criticality && !p.note && ![].concat(p.reactions ?? []).length && (!p.code || ["716186003", "409137002", "429625007", "428607008"].includes(String(p.code))) && [p.substance, (p.name || "").replace(/^Allergy:\s*/, "")].every((w, i, all) => /^(nka|nkda|nkfa|no known ((drug|food|environmental) )?allerg(y|ies))$/i.test(String(w || all[1 - i] || "").trim())));
 /* ---------------------------------------------------------------- overview */
 // hint text built from the data, so no provider or insurer names live in the page
 const listOf = (xs, sep = " and ") => { const u = [...new Set(xs.filter(Boolean))]; return u.length < 2 ? (u[0] || "") : u.slice(0, -1).join(", ") + sep + u.at(-1); };
@@ -248,7 +248,7 @@ function ovKeyLabs(lastDraw) {
   }
   // (#1236) a test whose latest result is given in words ("Detected") and flagged by its own report: listed in its words;
   // one whose words came after its numbers isn't listed by an older number, whatever the words say
-  const flaggedB = flaggedBeforeWords(ovTodayEnd()), before = flaggedB.filter(x => keyLabs.includes(x.s.name) || keyLabs.includes(x.test) || CFG.overview.keyLabs.includes(x.test) || lastDraw && x.ts >= lastDraw - 14 * DAY);
+  const flaggedB = flaggedBeforeWords(ovTodayEnd() - 1), before = flaggedB.filter(x => keyLabs.includes(x.s.name) || keyLabs.includes(x.test) || CFG.overview.keyLabs.includes(x.test) || lastDraw && x.ts >= lastDraw - 14 * DAY);
   const unsure = [];   // the tests looked at here whose latest is in words that may be flagged or not
   for (const [t, {s, p, ts}] of words) {
     const n = newest.get(t)?.pts.at(-1).ts, picks = [...keyLabs, ...CFG.overview.keyLabs], key = picks.includes(s.name) || picks.includes(t), was = out.find(o => testOf(o.s) === t);
@@ -262,7 +262,12 @@ function ovKeyLabs(lastDraw) {
   const unsureNames = expectedFirst(unsure, x => x.other).map(x => x.name);
   const ovInfo = explainTermsButton("overview-keylabs");
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
-  const outSay = el("p", {class: "ov-out-say", text: RANGES_LOST && !out.length ? rangesUnsaid("anything") + "." : out.length
+  // (#2033) every result dated ahead: none is a latest one, and that's what's said, not that nothing is outside
+  const allAhead = !newest.size && !words.size && SERIES.some(s => !s.watch && (s.pts.length || s.txt?.length));
+  // a key lab with only such results has no tile: named under the line instead
+  const onlyAhead = allAhead ? [] : [...new Set(keyLabs.filter(n => { const of = SERIES.filter(s => !s.watch && (s.name === n || testOf(s) === n));
+    return of.some(s => s.pts.length) && !of.some(s => newest.get(testOf(s)) || words.has(testOf(s))); }).map(nice))];
+  const outSay = el("p", {class: "ov-out-say", text: allAhead ? "Every lab result is dated ahead of today." : RANGES_LOST && !out.length ? rangesUnsaid("anything") + "." : out.length
     ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
     : (bare && bare === looked ? "No latest result here has a reference range to be outside of"
       : `${unsure.length ? `${NONE_IN_NUMBERS} is` : "Nothing"} outside its reference range at its latest result${noRangeWords(bare, looked)}${unplacedWords(vague)}`)
@@ -282,6 +287,7 @@ function ovKeyLabs(lastDraw) {
       el("span", {class: "r", text: refText(o.last)}),
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.last.crit ? `, ${o.streak > 1 ? "the latest " : ""}${CRITICAL_SAID}` : "") + (o.old ? ", not repeated since" : "")})));
   }
+  if (onlyAhead.length) flags.append(el("p", {class: "hint", text: `${listOf(onlyAhead)} ${onlyAhead.length > 1 ? "have" : "has"} only results dated ahead of today.`}));
   for (const x of before) flags.append(el("p", {class: "ov-out-say ov-before"}, ...keepDates(flaggedBeforeSaid([x]).slice(2) + ".")));   // not counted: its latest is the words
   if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsureNames) + "."}));
   if (out.length && bare + vague) flags.append(el("p", {class: "hint ov-bare", text: (noRangeWords(bare, looked) + unplacedWords(vague)).slice(2) + "."}));
@@ -327,7 +333,7 @@ function ovLeftOut(listed, before = 0) {   // before: the labs flagged before a 
    outside its range said first, and the next appointment under it as its lead. Words from the records only: what's
    flagged against the reports' own ranges, never a judgement of it. It fills the header and returns nothing */
 function ovHeadline(lastDraw) {
-  const find = drawFinding(lastDraw, {upTo: ovTodayEnd()});   // lab-ledger.js (#1268); each lab's latest up to today (#1356)
+  const find = drawFinding(lastDraw, {upTo: ovTodayEnd() - 1});   // lab-ledger.js (#1268); each lab's latest up to today (#1356)
   const today = zToday(), up = upFrom(today);
   const first = up.filter(u => upDay(u) === upDay(up[0]));
   const past = MILESTONES.filter(m => m.date <= today).at(-1), months = past ? Math.round((dayTs(today) - dayTs(past.date)) / DAY / 30.44) : 0;
@@ -384,6 +390,10 @@ const ovSpanWords = at => { const sp = ovSpanOf(at); return sp[0] === "all" ? "a
 /* the end of today in this person's time zone (dates.js dayTs is its noon). A result dated after it is never the latest
    draw (#1356: one typed 2028 for 2026 became the headline's "Feb 29 draw"): Labs says it's dated ahead of today */
 const ovTodayEnd = () => dayTs(zToday()) + DAY / 2;
+/* (#2033) of a lab's results xs ({ts}), those its latest is picked from: the ones up to today, or all where every one is
+   dated ahead; and what's said after a result at ts shown as the latest though it's one of those */
+const ovUpToday = xs => { const end = ovTodayEnd(), past = xs.filter(x => x.ts < end); return past.length ? past : xs; };
+const ovAheadSaid = ts => ts >= ovTodayEnd() ? ", dated ahead of today" : "";
 const ovLastDraw = () => { const end = ovTodayEnd(), d = EV.filter(e => e.k === "lab" && e.ts < end).map(e => e.ts); return d.length ? Math.max(...d) : null; };
 /* the bar's segment; a press draws the featured trend and Key labs again, focus kept on the pressed one */
 function ovPeriodSeg(at) {
@@ -606,7 +616,7 @@ function ovRecord() {
     const ac = el("div", {class: "card", id: "ovAllergies"}, el("h2", {text: `Allergies and intolerances (${allergies.length - allergies.filter(ovNoneKnown).length})`}),
       listOf(allergies.map(p => p.src)) ? el("p", {class: "hint", text: "As recorded by " + listOf(allergies.map(p => p.src))}) : null);
     for (const p of allergies) ac.append(el("div", {class: "ov-row still"},
-      el("span", {class: "n plain", text: p.substance || p.name.replace(/^Allergy: /, "")}),
+      el("span", {class: "n plain", text: (p.substance || p.name.replace(/^Allergy: /, "")) + (p.noted ? ` (noted: ${p.noted})` : "")}),   // (#2140) why one that says none is known is listed
       el("span", {class: "r", text: p.date ? fmtD(dayTs(p.date)) : ""}),
       el("span", {class: "s", text: [reactionsOf(p).length ? "Reaction: " + reactionsOf(p).join(", ") : "", p.severity ? "Severity: " + p.severity : "",
         p.criticality ? "Criticality: " + p.criticality : "", p.status && p.status !== "Active" ? p.status : ""].filter(Boolean).join(" · ")})));

@@ -108,6 +108,15 @@ class Relatives(unittest.TestCase):
         self.assertEqual(len(self.both(rec, said("Brother", "b", ("Asthma", "")), typed)), 3)
         self.assertEqual(len(self.both(rec, said("Brother", "b", deceased=False))), 2, "two of one source are two people")
 
+    def test_a_records_entry_never_says_its_your_own(self):
+        """"own" is the app's word for the profile's entries: a file's relative that has it is the record's all the same."""
+        for own in ({"id": 1, "by": "robin", "at": 2**42 - 1, "changed": None}, {"at": "x"}, 5):
+            with self.subTest(own):
+                x = said("Mother", "a", ("Stroke", "70"), deceased=True, own=own)
+                shown = family.with_entries([x], [])[0]
+                self.assertEqual(shown, [{k: v for k, v in x.items() if k != "own"}])
+                self.assertEqual(self.both(*shown), [["Mother", "Stroke (onset age 70)", "Deceased"]])
+
     def test_entries_of_one_relative_are_one(self):
         # a mother is one, whoever says it; so is a brother with a name, or two sources saying the very same of one with none
         self.assertEqual(self.both(said("Mother", "a", ("Stroke", "70")), said("mother", "b", ("Asthma", "9"), src="Lakeside"),

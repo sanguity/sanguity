@@ -17,7 +17,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from . import activity, db as dbm, emergency, hrzones, person, records, settings, targets, watch_store
+from . import activity, db as dbm, emergency, hrzones, person, records, settings, summary, targets, watch_store
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -33,7 +33,7 @@ def _values(db, pid):
     return {k: have.get(key, settings.SETTINGS[key].default) for k, key in KEYS.items()}
 
 
-def view(db, pid, role):
+def view(db, pid, role, uid):
     """What the page shows: the three values, the heights in the records, and whether this person may change them."""
     v = _values(db, pid)
     body = records.served(db, pid)
@@ -41,7 +41,7 @@ def view(db, pid, role):
     heights = person.recorded(json.loads(body) if body else {})
     heights = sorted(heights + person.from_phone(watch_store.load(db, pid)), key=lambda h: h["date"], reverse=True)   # (#223)
     recorded = [{**h, "inHistory": h["date"] in mine} for h in heights]
-    lab = emergency.blood_from_labs(json.loads(body) if body else {})   # #1126: shown instead of the one typed
+    lab = emergency.blood_from_labs(json.loads(body) if body else {}, summary.today(db, uid).isoformat())   # #1126: shown instead of the one typed
     return {**v, "recorded": recorded, "sexes": person.SEXES, "can_change": role in ("owner", "editor"),
             "measures": {k: m[0] for k, m in targets.MEASURES.items()},   # #234
             "bloodTypes": person.BLOOD_TYPES, "bloodLab": lab, "mostContacts": person.MOST_CONTACTS}
@@ -82,7 +82,7 @@ def apply(db, s, pid, update, request, detail=None):
 @router.get("/api/profiles/{pid}/person")
 def about(pid: int, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
-    return view(db, pid, role)
+    return view(db, pid, role, s["id"])
 
 
 class Details(BaseModel):
@@ -126,7 +126,7 @@ def change(pid: int, body: Details, request: Request, s=Depends(user), db=Depend
                 out["targets"] = t
         return out
     _save(db, s, pid, changes, request)
-    return view(db, pid, role)
+    return view(db, pid, role, s["id"])
 
 
 class Height(BaseModel):
@@ -155,7 +155,7 @@ def add_height(pid: int, body: Height, request: Request, s=Depends(user), db=Dep
         raise HTTPException(400, str(e))
     _save(db, s, pid, lambda have: {"heights": [h for h in have["heights"] if h["date"] != entry["date"]] + [entry]},
           request, {"change": "add"})
-    return view(db, pid, role)
+    return view(db, pid, role, s["id"])
 
 
 @router.delete("/api/profiles/{pid}/person/heights/{day}")
@@ -168,4 +168,4 @@ def remove_height(pid: int, day: str, request: Request, s=Depends(user), db=Depe
             raise HTTPException(404, "There's no height on that day.")
         return {"heights": left}
     _save(db, s, pid, without, request, {"change": "remove"})
-    return view(db, pid, role)
+    return view(db, pid, role, s["id"])

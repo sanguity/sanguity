@@ -29,7 +29,7 @@ install's pepper.
 """
 import json, re, secrets
 
-from . import crypto, db as dbm, security as sec
+from . import clock, crypto, db as dbm, security as sec
 
 KINDS = ("date_ok", "not_same_visit")
 OF = {"event": "date", "result": "date-pt", "payment": "paid"}   # what an answer finds its item by -> its hash's kind word (a pair: "event" with its other key, target())
@@ -229,10 +229,6 @@ def check_export(data):
     return out
 
 
-def _stamp(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 2**42 else None
-
-
 def restore(db, pid, checked):
     """Put an export's answers (check_export's) back in profile pid, inside the transaction that loads it: each found
     by its key hashed with this install's pepper, by whom kept by name (their account is on the other install). One
@@ -242,7 +238,7 @@ def restore(db, pid, checked):
         by = x.get("by")[:BY_MAX] if isinstance(x.get("by"), str) and x["by"].strip() else None
         sealed = {"of": of, "key": key, **({"other": other} if other is not None else {}), **value, "by": by}
         n = db.execute("INSERT OR IGNORE INTO look_marks(profile_id, kind, target, value, created, created_by) VALUES(?, ?, ?, ?, ?, NULL)",
-                       (pid, kind, target(of, key, other), _enc(sealed), _stamp(x.get("at")) or dbm.now())).rowcount
+                       (pid, kind, target(of, key, other), _enc(sealed), clock.stamp(x.get("at")) or dbm.now())).rowcount
         added += n
         here += 1 - n
     return added, here

@@ -16,7 +16,7 @@ changes a date, and Draws.mark() say afterwards which lab day each result is on.
     on (edits.ON_DRAW), for the badge of each (util-app.js labDraws, crossmatch._draws).
   - An exact copy, in a lab event hidden before, of a result moved is the one moved, and is left out (_copies()).
 """
-import collections
+import collections, functools, heapq
 
 from . import crossmatch, edits, ranges
 
@@ -144,8 +144,16 @@ class Draws:
         """Whether point x has its own date fixed by an edit later than rid."""
         return self._row_edit(x) > rid
 
+    @functools.cached_property
+    def _rows_from(self):
+        return {i: min(map(self._row_edit, xs)) for i, xs in self.points.items() if xs}
+
+    def _from(self, i):
+        """The first edit that fixed the own date of a result of lab event i; 0 where one of them has none, or it has no results."""
+        return self._rows_from.get(i, 0)
+
     def _stays(self, i, rid):
-        return bool(self.points[i]) and all(self._later(x, rid) for x in self.points[i])
+        return self._from(i) > rid
 
     def _root(self, i):
         while i in self.into:
@@ -204,9 +212,25 @@ class Draws:
                  **{k: self.first[i] for k, i in was_in.items()}}
         at, by, off = dict(first), {}, {}   # each one's time as it goes, the fix that moved it last, and its own fix
         steps = [(self.fix[i][0], i) for i in {*group, *items, *natives} if i in self.fix]
+        # kept as the steps go, so that none looks at every lab event: there, those a row hasn't taken away yet; put, those a
+        # row has put there; bare, those of each with no fix of their own; fixed, those with one, the last fixed first
+        there, put = dict.fromkeys(gone), {}
+        leaving, coming = sorted(gone, key=gone.get, reverse=True), sorted((x for x in items if x not in gone), key=self._from, reverse=True)
+        bare, fixed = (set(gone), set()), ([], [])
+        order = {x: n for n, x in enumerate(dict.fromkeys([*gone, *items]))}
+        homes, listers = collections.defaultdict(list), {self.own[x] for x in items}
+        for x in [*gone, *coming]:
+            homes[home[x]].append(x)
+        # whether one is on the lab day's day: on, one that is; ask, those not looked at since they or the lab day (seen) changed
+        on, ask, seen, as_was = None, [], None, False   # as_was: the group is at its own times
         for rid, i in sorted([*steps, *((r, k) for k, r in gone.items() if r < NEVER)], key=lambda x: x[0]):
-            there = [k for k in gone if gone[k] > rid]
-            put = [x for x in items if x not in gone and not self._stays(x, rid)]
+            while leaving and gone[leaving[-1]] <= rid:
+                there.pop(k := leaving.pop())
+                bare[0].discard(k)
+            while coming and self._from(coming[-1]) <= rid:
+                put[x := coming.pop()] = True
+                bare[1].add(x)
+                ask.append(x)
             if isinstance(i, tuple):
                 if not there:
                     first.update({d: self.base[d] for d in group})
@@ -217,12 +241,17 @@ class Draws:
                 f = self.fix[was_in.get(i, i)]
                 at[i], by[i], off[i] = f[1], f, f
                 self.along.discard(i)
+                bare[i in put].discard(i)
+                heapq.heappush(fixed[i in put], (-f[0], order[i], i))
+                ask.append(i)
+                on = None if on == i else on
             else:
                 _, to, tz = f = self.fix[i]
                 days, was = [a, *went] if i == a else [i], at[i]
-                near = {x for x in [*there, *put] if (x in put or x in off) and (i == a or home[x] in days) and _same_day(at[x], was, tz)}
-                mine = {x for x in there if home[x] in days and x not in off}
-                if not mine and not near and any(self.own[x] in days for x in items):
+                held, those = set(days), [x for x in ([*there, *put] if i == a else homes[i]) if x in there or x in put]
+                near = {x for x in those if (x in put or x in off) and _same_day(at[x], was, tz)}
+                mine = {x for x in those if x in there and home[x] in held and x not in off}
+                if not mine and not near and not listers.isdisjoint(held):
                     continue   # (what it moved was all put elsewhere since)
                 for x in near:
                     at[x], by[x] = moved(at[x], was, to, tz), f
@@ -231,18 +260,32 @@ class Draws:
                     self.along.add(x)
                 for d in days:
                     at[d], by[d] = to if d == i else moved(first[d], first[i], to, tz), f
+                ask += [*near, *mine]
+                on, as_was = None if on in near or on in mine else on, False
                 continue
-            here = there or put
-            if any(_same_day(at[x], at[a], (off.get(x) or by.get(a) or (0, 0, None))[2]) for x in here):
+            here, zone = there or put, (by.get(a) or (0, 0, None))[2]
+            if seen != (now := (bool(there), at[a], zone)):
+                on, ask, seen = None, list(here), now
+            on = on if on in here else None
+            while on is None and ask:
+                x = ask.pop()
+                if x in here and _same_day(at[x], at[a], off[x][2] if x in off else zone):
+                    on = x
+            if on is not None:
                 continue
-            if here and all(x in off for x in here):   # the last takes its lab day along
-                x = max(here, key=lambda x: off[x][0])
+            if here and not bare[not there]:   # the last takes its lab day along
+                last = fixed[not there]
+                while last[0][2] not in here:
+                    heapq.heappop(last)
+                x = last[0][2]
                 tz = off[x][2]
                 at[a], by[a] = moved(first[a], first[x], at[x], tz) if _same_day(first[a], first[x], tz) else at[x], off[x]
-            elif not there:   # what it lists now was put on its own day
+                as_was = False
+            elif not there and not as_was:   # what it lists now was put on its own day
                 for d in group:
                     at[d] = self.base[d]
                     by.pop(d, None)
+                as_was = True
         for i in {*group, *items} & set(by):
             self._set(i, at[i], by[i])
 
@@ -250,6 +293,7 @@ class Draws:
         """The lab days and lab events at their new times, each listed by its lab day or one made up. -> (the made-up lab
         days, the ids of the lab days changed, {edit id: the ids it changed})."""
         changed, made, used = {self.own.get(i, i) for i in self.by}, {}, set(self.ev)
+        nid, away = edits.SYNTH_BASE + 2 * max(self.hits, default=0), collections.defaultdict(set)   # away: {lab day: those off it}
         self.left = {}   # a lab event off its lab day's day -> the edit that took one from the other
         for i, a in self.own.items():
             zone = (self.by.get(i) or self.by.get(a) or (0, None))[1]
@@ -259,7 +303,6 @@ class Draws:
             at = _wall(self.t[i], zone)
             key = (self.ev[i].get("imp"), str(at.date()) if at else _day(self.t[i]))
             if key not in made:
-                nid = edits.SYNTH_BASE + 2 * max(self.hits)
                 while nid in used:
                     nid += 2
                 used.add(nid)
@@ -267,15 +310,20 @@ class Draws:
                 made[key] = {"id": nid, "k": "lab", "imp": key[0], "t": self.t[i], "title": edits.common.lab_day_title(0), "sub": "",
                              "synthetic": True, edits.IDENT: [f"result_day_day:{nid}"]}
                 details[str(nid)] = {"type": "labday", "ids": []}
-            nid = made[key]["id"]
-            details[str(nid)]["ids"].append(i)
-            details[str(a)] = {**details[str(a)], "ids": [c for c in details[str(a)]["ids"] if c != i]}
-            changed.add(nid)
+            to = made[key]["id"]
+            details[str(to)]["ids"].append(i)
+            away[a].add(i)
+            changed.add(to)
+        for a, gone in away.items():
+            details[str(a)] = {**details[str(a)], "ids": [c for c in details[str(a)]["ids"] if c not in gone]}
         for i, e in self.ev.items():
             if self.t[i] != self.base[i]:
                 e["t"] = self.t[i]
         self._results(details)
-        applied = {rid: [*ids, *(i for i, (r, _) in self.by.items() if r == rid and i not in ids)] for rid, ids in self.hits.items()}
+        with_it = collections.defaultdict(list)
+        for i, (r, _) in self.by.items():
+            with_it[r].append(i)
+        applied = {rid: list(dict.fromkeys([*ids, *with_it[rid]])) for rid, ids in self.hits.items()}
         return list(made.values()), {str(i) for i in changed}, applied
 
     def hidden_with(self, a, hid, only):

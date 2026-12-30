@@ -63,9 +63,9 @@ itself stays inside the encrypted body), so an import preview finds records it h
 every row. '' means the record has no key; NULL, not worked out yet (backfill_key_hashes, at start-up).
 """
 import collections, functools, hashlib, hmac, json, re, threading
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
-from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, unitchoices, units
+from . import appeals, config, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, problems, rec_requests, steady, unitchoices, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
@@ -154,12 +154,26 @@ def _set_doses(raw, doses):
     """(#1959) raw (a cached body or page JSON blob) with its "doses" replaced, or omitted when empty."""
     if raw is None:
         return None
-    data = json.loads(raw)
+    data = steady.loads(raw)
     if doses:
         data["doses"] = doses
     else:
         data.pop("doses", None)
-    return _dumps(data)
+    return _all(data)
+
+
+_dosed = {}   # (phone mode) {(profile id, its created): the records_revs a dose's write alone moved it to, since the app started}
+
+
+def rev(db, pid):
+    return db.execute("SELECT records_rev FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+
+
+def only_dosed(db, pid, since):
+    """(phone mode) Whether nothing but doses was written to the profile's records since they were at records_rev since."""
+    now, created = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+    with _cache_lock:
+        return since <= now and all(n in _dosed.get((pid, created), ()) for n in range(since + 1, now + 1))
 
 
 def keep_doses(db, pid):
@@ -171,6 +185,12 @@ def keep_doses(db, pid):
     _bump(db, pid)
     if not r or not db.in_transaction or dbm._after.get(id(db)) is None:
         return
+
+    def noted():   # (once it's saved: one not noted yet reads as any other change)
+        with _cache_lock:
+            _dosed.setdefault((pid, r["created"]), set()).add(r["records_rev"] + 1)
+    if config.PHONE:
+        dbm.after_commit(db, noted)
     old_key = (r["records_rev"], r["created"])
     new_key = (r["records_rev"] + 1, r["created"])
     with _cache_lock:
@@ -219,8 +239,12 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
     if loose:
         meta["costs"] = loose
 
-    iid = db.execute("INSERT INTO imports(profile_id, at, origin, format, meta, created_by) VALUES(?, ?, ?, ?, ?, ?)",
-                     (pid, now or dbm.now(), origin, fmt, _enc(meta), by)).lastrowid
+    number = None   # (the next one the database counts)
+    if config.PHONE:
+        from . import watch_store
+        number = watch_store.new_number(db, pid)
+    iid = db.execute("INSERT INTO imports(id, profile_id, at, origin, format, meta, created_by) VALUES(?, ?, ?, ?, ?, ?, ?)",
+                     (number, pid, now or dbm.now(), origin, fmt, _enc(meta), by)).lastrowid
     rows, secret = [], _key_secret(db)
     for n, e in enumerate(events, start=base + 1):
         key = str(e.get("id"))
@@ -252,6 +276,7 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
     return iid
 
 
+LAB_IDS = "_labIds"   # each lab series' units.IDENTS, in the order of "labs": taken out before anything is served
 SERIES_WORKED_OUT = labmap.WORKED_OUT   # never kept from a file: worked out as the records are put together
 _series_body = labmap.series_body       # a stored series' body as it's read (0.3.0 security pass)
 
@@ -292,16 +317,25 @@ def key_hashes(db, keys):
 
 
 def backfill_key_hashes(db):
-    """Work out key_hash for rows written before schema version 13. Safe to repeat. Returns how many rows."""
-    from . import db as dbm
-    secret, n = _key_secret(db), 0
+    """Work out key_hash for rows written before schema version 13. Safe to repeat. Returns how many rows. One that can't
+    be read keeps none and is left (repair_state): every start tries it again."""
+    from . import db as dbm, repairs
+    secret, n, left = _key_secret(db), 0, []
+
+    def hashed(table, r):
+        try:
+            return _hash(secret, (_dec(r["body"]) or {}).get("key"))
+        except (crypto.KeyError_, ValueError, AttributeError):
+            left.append(f"{'event' if table == 'events' else table} {r['id']}")   # (as rekey_stamped names it: counted once)
+            return None
     for table in ("events", "series"):
         rows = db.execute(f"SELECT id, body FROM {table} WHERE key_hash IS NULL").fetchall()
-        if rows:
+        done = [(h, r["id"]) for r in rows if (h := hashed(table, r)) is not None]
+        if done:
             with dbm.transaction(db):
-                db.executemany(f"UPDATE {table} SET key_hash=? WHERE id=?",
-                               [(_hash(secret, (_dec(r["body"]) or {}).get("key")), r["id"]) for r in rows])
-            n += len(rows)
+                db.executemany(f"UPDATE {table} SET key_hash=? WHERE id=?", done)
+            n += len(done)
+    repairs.tried(db, HASHES, left)
     return n
 
 
@@ -322,9 +356,12 @@ def rekey_stamped(db):
 
     Record by record (#1044): one it can't read or key (an event, a list's entry, an import's lists, a correction,
     Costs mark or appeal) is left as it is, named in the app's log and the install log, and the rest are keyed; the mark is
-    cleared only once none was left, so each start-up tries those again, and the app starts whatever they hold."""
-    from . import activity, db as dbm, doccat, lookmarks, preview
+    cleared only once none was left, so each start-up tries those again, and the app starts whatever they hold. While a
+    correction, mark or other row that finds a record by its key is among those left, the old keys and new are kept
+    sealed (MOVES), so it moves at the start that can read it, its record keyed long before."""
+    from . import activity, db as dbm, doccat, lookmarks, preview, repairs
     if not dbm.meta_get(db, STAMPED_KEYS):
+        repairs.tried(db, REKEY)
         return 0
     secret, n, left = _key_secret(db), 0, []
     with dbm.transaction(db):
@@ -417,7 +454,16 @@ def rekey_stamped(db):
                         changed, n = True, n + 1
             if changed:
                 db.execute("UPDATE imports SET meta=? WHERE id=?", (_enc(meta), imp["id"]))
-        for pid, to in moved.items():
+        kept, broken = {}, False   # kept: {profile id: {old key: new key}} from a start that left a row
+        if (sealed := dbm.meta_get(db, MOVES)):
+            try:
+                kept = {int(p): dict(m) for p, m in json.loads(crypto.dec(sealed)).items()}
+            except (ValueError, TypeError, AttributeError, crypto.KeyError_):   # weakened: left, and not written over
+                left.append("the keys still to move")
+                broken = True
+        moves, rows_at = {p: {**moved.get(p, {}), **kept.get(p, {})} for p in {*moved, *kept}}, len(left)
+        for pid, to in moves.items():
+            changes = db.total_changes
             for r in db.execute("SELECT id, target_key, other_key, value FROM edits WHERE profile_id=?", (pid,)).fetchall():
                 try:
                     tk, ok = crypto.dec(r["target_key"]), crypto.dec(r["other_key"]) if r["other_key"] else None
@@ -441,16 +487,45 @@ def rekey_stamped(db):
             doccat.move_keys(db, pid, to, left)   # (#1879) the documents' catalogue rows, found by the same keys
             lookmarks.move_keys(db, pid, to, left)   # (#1671) and Waiting for you's answers about the records
             appeals.move_keys(db, pid, to, left)   # (#1673) the appeals of claims, by their claim's key
-            _bump(db, pid)
+            if pid in moved or db.total_changes != changes:
+                _bump(db, pid)
+        if not broken and len(left) == rows_at:   # every row moved
+            dbm.meta_set(db, MOVES, None)
+        elif not broken and moves != kept:
+            dbm.meta_set(db, MOVES, crypto.enc(json.dumps(moves, sort_keys=True)))
         if left:   # tried again at the next start-up
             print(f"Couldn't key {len(left)} record(s) saved before #1022 as they are now, so they were left as they were "
                   f"(tried again at the next start-up): {', '.join(left)}.", flush=True)
-            activity.log(db, "records.rekey", detail={"left": left}, actor=activity.START_UP)
+            if n or left != _last_left(db):   # (a start that finds the same ones says it only in the install log)
+                activity.log(db, "records.rekey", detail={"left": left}, actor=activity.START_UP)
         else:
             dbm.meta_set(db, STAMPED_KEYS, None)
+    repairs.tried(db, REKEY, left)
     return n
 
 
+def _last_left(db):
+    """What the app's log last said rekey_stamped left, or None."""
+    r = db.execute("SELECT detail FROM activity WHERE action='records.rekey' ORDER BY id DESC LIMIT 1").fetchone()
+    try:
+        return json.loads(crypto.dec(r[0]))["left"] if r else None
+    except (ValueError, TypeError, KeyError, crypto.KeyError_):
+        return None
+
+
+def repair_state(db):
+    """backfill_key_hashes', rekey_stamped's and merge_copies' (repairs.py)."""
+    from . import db as dbm, repairs
+
+    def unhashed():   # (a start works them out before the copies are merged: once those are, it isn't untried)
+        return not repairs.was_tried(db, MERGE) and any(
+            db.execute(f"SELECT 1 FROM {t} WHERE key_hash IS NULL LIMIT 1").fetchone() for t in ("events", "series"))
+    return repairs.state(db, {HASHES: unhashed,
+                              REKEY: lambda: dbm.meta_get(db, STAMPED_KEYS), MERGE: lambda: dbm.meta_get(db, COPIES)})
+
+
+HASHES, REKEY, MERGE = "records.hashes", "records.rekey", "records.copies"   # (repairs.py's names)
+MOVES = "fhir_stamped_moves"   # meta, sealed (atrest.seal_everything): rekey_stamped's old keys and new, rows still to move
 COPIES = "fhir_stamped_copies"   # meta, set by schema step 45: merge_copies hasn't run yet
 LAB_KINDS = ("lab", "labitem", "labday")   # merged row by row (#1082: _merge_lab_copies), each row its own result's
 
@@ -463,7 +538,7 @@ def _copy_key(k):
 
 
 def merge_copies(db):
-    """Once, at start-up after schema step 45, when rekey_stamped's work is done (#1068): records of one connection
+    """Once, at start-up after schema step 45, when rekey_stamped has run (#1068): records of one connection
     sharing one key, the copies #1022's bug made (each changed record added again at a pull, under a key of its own
     until rekey_stamped keyed them alike), are one record each, as updates in place would have left it: the earliest
     pull's, saying what the latest says, each later pull's version kept as what that pull changed (sync_changes), so
@@ -473,87 +548,242 @@ def merge_copies(db):
     couldn't move onto the kept one's because it had one (the later of the two kept). Corrections find the kept one by
     its key already. Lab results row by row (#1082, _merge_lab_copies). Uploads' records aren't touched. Said in the
     app's log and the install log, with those counts. -> {"events", "results", "entries", "marks"}: how many removed
-    or moved; None when it's not to run now"""
-    from . import activity, db as dbm, preview
-    if not dbm.meta_get(db, COPIES) or dbm.meta_get(db, STAMPED_KEYS):
+    or moved; None when it's not to run now
+
+    What can't be read, or rekey_stamped couldn't key, is left as it is, and the mark is kept while anything is, so each
+    start tries again. Copies are merged without it only where reading it later gives what reading all at once would
+    have: one that may be a copy and lies between two others (by pull) keeps those apart, as merged without it, its
+    older words would later be taken for the latest. Lab results of a connection with such a record are all left.
+    Nor is an earlier copy changed by a pull later than any change of the latest, to other words than the latest's
+    (_newer): merged, that change would be written over. Those are counted as left too. Copies are one record only by the
+    server each names (_server_of), as _by_server says: the connection's own and another's may be two records under one
+    key, and two other servers' always are; one of its own a pull has since named another's (_renamed) is one with an
+    own one never so named only where that one was last written before it was brought. Nor are copies merged where a
+    word one of them said, or says, would be neither in the record kept nor in its changes (_lost, _lab_words). Nor is a
+    list's entry kept in an import that would still hold another of its key, where a change says whose it is only by the
+    server (sync._slot): those are left, and counted.
+
+    The kept one's changes are those of one record from the start (_timeline), so imports are undone in any order, and
+    every pull that changed a copy is one of them, so the next start reads when its source last wrote it (_by_server)."""
+    from . import activity, db as dbm, preview, repairs, sync
+    if not dbm.meta_get(db, COPIES):
+        repairs.tried(db, MERGE)
         return None
-    out, pids = {"events": 0, "results": 0, "entries": 0, "marks": 0}, set()
+    if dbm.meta_get(db, STAMPED_KEYS) and not repairs.was_tried(db, REKEY):
+        return None
+    out, pids, left = {"events": 0, "results": 0, "entries": 0, "marks": 0}, set(), set()
+    held = set()   # copies left apart so that no word of one is lost or written over
     with dbm.transaction(db):
         imps = db.execute("SELECT id, profile_id, connection_id, meta FROM imports WHERE connection_id IS NOT NULL "
                           "ORDER BY id").fetchall()
-        groups = collections.defaultdict(list)   # (profile, connection, key hash) -> [(import id, event id)]
-        for imp in imps:
-            for r in db.execute("SELECT id, key_hash, body FROM events WHERE import_id=?", (imp["id"],)).fetchall():
-                try:
-                    b = _dec(r["body"])
-                except Exception:
-                    continue
-                if isinstance(b, dict) and b.get("k") not in LAB_KINDS and _copy_key(b.get("key")) and r["key_hash"]:
-                    groups[(imp["profile_id"], imp["connection_id"], r["key_hash"])].append((imp["id"], r["id"]))
-        for (pid, _, _), rows in groups.items():
-            if len(rows) < 2:
-                continue
-            rows, was = sorted(rows), {}
-            for _, eid in rows:
-                r = db.execute("SELECT body, detail, cost FROM events WHERE id=?", (eid,)).fetchone()
-                was[eid] = (r, {"body": _dec(r["body"]), "detail": _dec(r["detail"]), "cost": _dec(r["cost"])})
-            keep, last = rows[0][1], rows[-1][1]
-            since = db.execute("SELECT import_id, previous FROM sync_changes WHERE event_id=? ORDER BY id", (last,)).fetchall()
-            for (iid, _), (_, before) in zip(rows[1:], rows):   # each later pull: what it found, the copy before it
-                db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)", (iid, keep, _enc(was[before][1])))
-            db.execute("UPDATE events SET body=?, detail=?, cost=? WHERE id=?",
-                       (was[last][0]["body"], was[last][0]["detail"], was[last][0]["cost"], keep))
-            for _, eid in rows[1:]:
-                db.execute("DELETE FROM events WHERE id=?", (eid,))
-                out["events"] += 1
-            for r in since:   # what pulls since changed of the latest copy, after (undone in turn, the latest first)
-                db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)", (r["import_id"], keep, r["previous"]))
-            pids.add(pid)
-        out["results"] = _merge_lab_copies(db, imps, pids)
-        metas, copies = {}, collections.defaultdict(list)   # import id -> its meta; (profile, connection, path, key) -> [import id]
+        bases = dict(db.execute("SELECT id, fhir_base FROM connections").fetchall())
+        metas = {}   # import id -> (its meta, its lists), where they can be read
         for imp in imps:
             try:
                 meta = _dec(imp["meta"]) or {}
-                lists = preview._meta_lists(meta)
-            except Exception:
+                metas[imp["id"]] = meta, preview._meta_lists(meta)
+            except Exception:   # weakened: kept as it is, counted as left, and nothing is merged across it
+                left.add(f"import {imp['id']}")
+        groups = collections.defaultdict(list)   # (profile, connection, key hash) -> [(import id, event id)]
+        apart = set()   # (profile id, key) of keys two sources' records share, left apart
+        unknown = collections.defaultdict(list)   # (profile, connection) -> [(import id, event id)]: which record, not told
+        for imp in imps:
+            for r in db.execute("SELECT id, key_hash, body, detail FROM events WHERE import_id=?", (imp["id"],)).fetchall():
+                at = (imp["profile_id"], imp["connection_id"])
+                try:
+                    b = _dec(r["body"])
+                    if not isinstance(b, dict):
+                        raise ValueError("not a record")
+                    stamped = isinstance(b.get("key"), str) and _STAMPED.match(b["key"])
+                    if b.get("k") in LAB_KINDS and not stamped:
+                        d = _dec(r["detail"])
+                        stamped = isinstance(d, dict) and any(isinstance(k, str) and _STAMPED.match(k) for k in d.get("keys") or [])
+                except Exception:   # weakened: kept as it is, counted as left, and nothing is merged across it
+                    b, stamped = None, True
+                if stamped:
+                    unknown[at].append((imp["id"], r["id"]))   # (keyed with its import, where that can't be read)
+                    left.add(f"import {imp['id']}" if b is not None and imp["id"] not in metas else f"event {r['id']}")
+                elif b.get("k") not in LAB_KINDS and _copy_key(b.get("key")) and r["key_hash"]:
+                    groups[(*at, r["key_hash"])].append((imp["id"], r["id"]))
+        words = lambda p: {k: p[k] for k in ("body", "detail", "cost") if k in p}   # noqa: E731  an event's change's, alone
+        for (pid, cid, _), rows in groups.items():
+            if len(rows) < 2:
                 continue
-            metas[imp["id"]] = meta
+            was, past, unread = {}, {}, []
+            for iid, eid in sorted(rows):
+                r = db.execute("SELECT body, detail, cost FROM events WHERE id=?", (eid,)).fetchone()
+                try:
+                    now = {"body": _dec(r["body"]), "detail": _dec(r["detail"]), "cost": _dec(r["cost"])}
+                    past[eid] = [(x["import_id"], _dec(x["previous"])) for x in
+                                 db.execute("SELECT import_id, previous FROM sync_changes WHERE event_id=? ORDER BY id", (eid,))]
+                    was[eid] = (r, now)
+                except Exception:   # weakened: as above
+                    unread.append((iid, eid))
+                    left.add(f"event {eid}")
+            members = sorted(x for x in rows if x[1] in was)
+            newest = {eid: max((i for i, _ in past[eid]), default=0) for _, eid in members}
+            renamed = {eid: _renamed([(i, p["body"]) for i, p in past[eid]] + [(None, was[eid][1]["body"])], bases.get(cid))
+                       for _, eid in members}
+            several = _by_server(members, lambda x: _kind(renamed[x[1]], was[x[1]][1]["body"], bases.get(cid)),
+                                 lambda x: (x[0], max(x[0], renamed[x[1]][2] if renamed[x[1]] else newest[x[1]])),
+                                 bool(unread or unknown[(pid, cid)]))
+            if len(several) > 1:
+                apart.add((pid, was[members[0][1]][1]["body"].get("key")))
+            for rows in several:
+                if len(rows) < 2 or any(rows[0] < x < rows[-1] for x in unknown[(pid, cid)] + unread):
+                    continue
+                keep, last = rows[0][1], rows[-1][1]
+                newer = [eid for _, eid in rows[:-1] if _newer(newest[eid], rows[-1][0], newest[last])
+                         and not sync._same(_words(was[eid][1]), _words(was[last][1]))]
+                if newer:
+                    held.update(f"event {eid}" for eid in newer)
+                    continue
+                kept_as = _timeline(rows, past, {eid: was[eid][1] for _, eid in rows}, words, lambda x: x)
+                if _lost([x for _, eid in rows for x in _states(was[eid][1], past[eid], words)],
+                         _states(was[last][1], kept_as, words)):
+                    held.update(f"event {eid}" for _, eid in rows[1:])
+                    continue
+                db.execute("DELETE FROM sync_changes WHERE event_id=?", (keep,))
+                for iid, previous in kept_as:
+                    db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)", (iid, keep, _enc(previous)))
+                db.execute("UPDATE events SET body=?, detail=?, cost=? WHERE id=?",
+                           (was[last][0]["body"], was[last][0]["detail"], was[last][0]["cost"], keep))
+                for _, eid in rows[1:]:
+                    db.execute("DELETE FROM events WHERE id=?", (eid,))   # (with its own changes)
+                    out["events"] += 1
+                pids.add(pid)
+        barred = {at for at, rows in unknown.items() if rows}
+        for pid in dict.fromkeys(imp["profile_id"] for imp in imps):
+            mine = [i for i in imps if i["profile_id"] == pid and (pid, i["connection_id"]) not in barred]
+            db.execute("SAVEPOINT lab_copies")
+            stay = set()   # groups of copies that, merged, would lose a word
+            while True:
+                try:
+                    got, newer = set(), set()
+                    n = _merge_lab_copies(db, mine, got, newer, bases, stay)
+                except _WordsLost as e:
+                    db.execute("ROLLBACK TO lab_copies")
+                    stay |= e.groups
+                    continue
+                except (ValueError, TypeError, KeyError, IndexError, AttributeError, crypto.KeyError_):   # a row unread
+                    db.execute("ROLLBACK TO lab_copies")   # weakened: this profile's lab copies stay, counted as left
+                    if not any(p == pid for p, _ in barred):
+                        left.add(f"lab results of profile {pid}")
+                else:
+                    out["results"] += n
+                    pids |= got
+                    held |= newer
+                break
+            db.execute("RELEASE lab_copies")
+        copies = collections.defaultdict(list)   # (profile, connection, path, key) -> [(import id, entry)]
+        unread_lists = collections.defaultdict(list)   # (profile, connection) -> [import id]
+        for imp in imps:
+            at = (imp["profile_id"], imp["connection_id"])
+            if imp["id"] not in metas:
+                unread_lists[at].append(imp["id"])
+                continue
+            lists = metas[imp["id"]][1]
+            if any(isinstance(x, dict) and isinstance(x.get("key"), str) and _STAMPED.match(x["key"])
+                   for items in lists.values() for x in items):
+                unread_lists[at].append(imp["id"])
+                left.add(f"an entry of import {imp['id']}'s lists")   # (as rekey_stamped names it: counted once)
             for path, items in lists.items():
-                for k in dict.fromkeys(x["key"] for x in items if isinstance(x, dict) and _copy_key(x.get("key"))):
-                    copies[(imp["profile_id"], imp["connection_id"], path, k)].append(imp["id"])
+                for x in items:
+                    if isinstance(x, dict) and _copy_key(x.get("key")):
+                        copies[(imp["profile_id"], imp["connection_id"], path, x["key"])].append((imp["id"], x))
+        read = {}   # import id -> {(path, key): its entry's changes}, or None where they can't all be read
 
-        def entry(iid, path, k):
-            return next(x for x in preview._meta_lists(metas[iid])[path] if isinstance(x, dict) and x.get("key") == k)
+        def changes_of(iid):
+            if iid not in read:
+                try:
+                    read[iid] = collections.defaultdict(list)
+                    for r in db.execute("SELECT id, import_id, previous FROM sync_changes WHERE meta_import=? ORDER BY id", (iid,)).fetchall():
+                        p = _dec(r["previous"])
+                        read[iid][(p.get("path"), p.get("key"))].append((r["id"], r["import_id"], p))
+                except Exception:   # weakened: a change that can't be read can't be carried over, so these stay apart
+                    read[iid] = None
+            return read[iid]
         changed = set()
-        for (pid, _, path, k), iids in copies.items():
-            if len(iids) < 2:
+        for (pid, cid, path, k), found in copies.items():
+            if len(found) < 2:
                 continue
-            keep, last = iids[0], iids[-1]
-            since = [r for r in db.execute("SELECT id, import_id, previous FROM sync_changes WHERE meta_import=? ORDER BY id", (last,)).fetchall()
-                     if (p := _dec(r["previous"])).get("path") == path and p.get("key") == k]
-            for iid, before in zip(iids[1:], iids):
-                db.execute("INSERT INTO sync_changes(import_id, meta_import, previous) VALUES(?, ?, ?)",
-                           (iid, keep, _enc({"path": path, "key": k, "entry": entry(before, path, k)})))
-            items = preview._meta_lists(metas[keep])[path]
-            at = next(i for i, x in enumerate(items) if isinstance(x, dict) and x.get("key") == k)
-            items[at] = entry(last, path, k)
-            for iid in iids[1:]:
-                items = preview._meta_lists(metas[iid])[path]
-                gone = [x for x in items if isinstance(x, dict) and x.get("key") == k]
-                items[:] = [x for x in items if not (isinstance(x, dict) and x.get("key") == k)]
-                out["entries"] += len(gone)
-            for r in since:   # what pulls since changed of the latest copy's entry, now of the one kept
-                db.execute("DELETE FROM sync_changes WHERE id=?", (r["id"],))
-                db.execute("INSERT INTO sync_changes(import_id, meta_import, previous) VALUES(?, ?, ?)", (r["import_id"], keep, r["previous"]))
-            changed.update(iids)
-            pids.add(pid)
+            changes = {id(x): [] for _, x in found}   # id(entry) -> its changes, or None where they can't be read
+            for iid in dict.fromkeys(iid for iid, _ in found):
+                got, here = changes_of(iid), [x for i, x in found if i == iid]
+                if got is None:
+                    changes.update({id(x): None for x in here})
+                    continue
+                # each to the entry it was written into (sync._slot), the newest first: an entry's server is stepped back
+                # to what each change found there. One that said none then wrote the first.
+                servers = [_server_of(x, bases.get(cid)) for x in here]
+                for c in reversed(got.get((path, k), [])):
+                    whose = c[2].get("server")
+                    at = 0 if len(here) == 1 or whose is None else next((j for j, s in enumerate(servers) if s == whose), None)
+                    if at is None:   # whose it is can't be told: these stay apart, as where a change can't be read
+                        changes.update({id(x): None for x in here})
+                        break
+                    changes[id(here[at])].insert(0, c)
+                    servers[at] = _server_of(c[2].get("entry"), bases.get(cid))
+            newest = lambda c: max((i for _, i, _ in changes[id(c[1])] or []), default=0)   # noqa: E731
+            renamed = {id(x): _renamed([(i, p["entry"]) for _, i, p in changes[id(x)] or []] + [(None, x)], bases.get(cid))
+                       for _, x in found}
+            several = _by_server(found, lambda c: _kind(renamed[id(c[1])], c[1], bases.get(cid)),
+                                 lambda c: (c[0], max(c[0], renamed[id(c[1])][2] if renamed[id(c[1])] else newest(c))),
+                                 bool(unread_lists[(pid, cid)]) or None in changes.values())
+            if len(several) > 1:
+                apart.add((pid, k))
+            pending = []
+            for group in several:
+                if len(group) < 2 or any(group[0][0] < i < group[-1][0] for i in unread_lists[(pid, cid)]):
+                    continue
+                (keep, kept), (end, last) = group[0], group[-1]
+                if any(changes[id(x)] is None for _, x in group):
+                    left.add(f"changes of import {keep}'s lists")
+                    continue
+                newer = [i for i, x in group[:-1] if _newer(newest((i, x)), end, newest(group[-1]))
+                         and not sync._same(_words({"body": x}), _words({"body": last}))]
+                if newer:
+                    held.update(f"an entry of import {i}'s lists" for i in newer)
+                    continue
+                pending.append(group)
+            # an import holding another entry of the key tells their changes apart only by server (sync._slot), so these
+            # go only where the one kept will be the only one: once the others have left that import, else counted as left
+            def alone(group):
+                return all(any(y is x for _, x in group) for y in metas[group[0][0]][1][path] if isinstance(y, dict) and y.get("key") == k)
+            while (group := next((g for g in pending if alone(g)), None)):
+                pending.remove(group)
+                (keep, kept), (end, last) = group[0], group[-1]
+                copies_ = [(iid, id(x)) for iid, x in group]
+                past_ = {id(x): [(i, p) for _, i, p in changes[id(x)]] for _, x in group}
+                kept_as = _timeline(copies_, past_, {id(x): x for _, x in group}, lambda p: p["entry"],
+                                    lambda x: {"path": path, "key": k, "entry": x})
+                said = lambda entries: [{"body": x} for x in entries]   # noqa: E731
+                if _lost([x for _, e in group for x in said(_states(e, past_[id(e)], lambda p: p["entry"]))],
+                         said(_states(last, kept_as, lambda p: p["entry"]))):
+                    held.update(f"an entry of import {i}'s lists" for i, _ in group[1:])
+                    continue
+                for _, x in group:
+                    for c in changes[id(x)]:
+                        db.execute("DELETE FROM sync_changes WHERE id=?", (c[0],))
+                for iid, previous in kept_as:
+                    db.execute("INSERT INTO sync_changes(import_id, meta_import, previous) VALUES(?, ?, ?)", (iid, keep, _enc(previous)))
+                for iid, x in group[1:]:   # these entries alone: another of the key may be another server's
+                    items = metas[iid][1][path]
+                    items[:] = [y for y in items if y is not x]
+                    out["entries"] += 1
+                items = metas[keep][1][path]
+                items[next(i for i, y in enumerate(items) if y is kept)] = last
+                changed.update(i for i, _ in group)
+                pids.add(pid)
+            held.update(f"an entry of import {g[0][0]}'s lists" for g in pending)
         for iid in sorted(changed):
-            db.execute("UPDATE imports SET meta=? WHERE id=?", (_enc(metas[iid]), iid))
-        for r in db.execute("SELECT id, profile_id, target_key, value, created_by, at FROM cost_marks").fetchall():
+            db.execute("UPDATE imports SET meta=? WHERE id=?", (_enc(metas[iid][0]), iid))
+        waiting = dbm.meta_get(db, STAMPED_KEYS)   # a mark of a record not keyed yet stays on its own key
+        for r in [] if waiting else db.execute("SELECT id, profile_id, target_key, value, created_by, at FROM cost_marks").fetchall():
             try:   # a mark rekey_stamped's UPDATE OR IGNORE left on a copy's old key, as the kept one had one
                 m = _STAMPED.match(crypto.dec(r["target_key"]))
                 src = m and common.stable_source(m.group(1))
-                there = m and next((t for k in (f"fhir:{m.group(2)}", *([f"fhir:{src}|{m.group(2)}"] if src else []))
+                there = m and (r["profile_id"], f"fhir:{m.group(2)}") not in apart and next((t for k in (f"fhir:{m.group(2)}", *([f"fhir:{src}|{m.group(2)}"] if src else []))
                                     if (t := db.execute("SELECT id, at FROM cost_marks WHERE profile_id=? AND target=?",
                                                         (r["profile_id"], oop.target_hash(k))).fetchone())), None)
             except Exception:
@@ -568,24 +798,223 @@ def merge_copies(db):
             pids.add(r["profile_id"])
         for pid in pids:
             _bump(db, pid)
-        dbm.meta_set(db, COPIES, None)
+        if not (left or held or waiting):
+            dbm.meta_set(db, COPIES, None)
+        if left:
+            print(f"Couldn't read or key {len(left)} record(s) while making a connected source's copies one record each; "
+                  "they were left as they were (tried again at the next start-up).", flush=True)
+        if held:
+            print(f"Left {len(held)} record(s) of a connected source's copies apart, as making them one would have lost or "
+                  "written over what one of them says (tried again at the next start-up).", flush=True)
         if any(out.values()):
             print(f"Made the copies a connected source's changed records were saved as before #1022 one record each, the "
                   f"latest kept: {out['events']} record(s), {out['results']} lab result(s) and {out['entries']} list entries "
                   f"removed, {out['marks']} Costs mark(s) moved.", flush=True)
             activity.log(db, "records.copies", detail=out, actor=activity.START_UP)
+    repairs.tried(db, MERGE, left | held)
     return out
 
 
-def _merge_lab_copies(db, imps, pids):
+def _server_of(x, base):
+    """(merge_copies) The other server a record's (an event's body, a list's entry's) "ver" names, by its stable part;
+    "" where it names none, or its connection's own (base): this source's either way, as a pull has it (sync._theirs,
+    #1021)."""
+    from . import preview
+    v = x.get(VER) if isinstance(x, dict) and isinstance(x.get(VER), dict) else {}
+    server = preview._server(common.stable_source(v.get("server")))
+    return "" if server == preview._server(base) else server
+
+
+def _renamed(said, base):
+    """(merge_copies) A copy that named no other server when brought and was named one's by a pull since (which takes a
+    copy naming none for its own, sync._theirs): said [(the import that changed it, what it said before)], oldest first,
+    then (None, what it says now). -> (the first pull that named one, the server, the latest import that left it naming
+    none, 0 where only the one that brought it did), or None. It was one of the connection's own for as long as it named
+    none, and it says that server's words since: a kind of its own (_by_server)."""
+    if _server_of(said[0][1], base):
+        return None
+    changes = [(i, _server_of(after, base)) for (i, _), (_, after) in zip(said, said[1:])]
+    first = next(((i, server) for i, server in changes if server), None)
+    return first and (*first, max((i for i, server in changes if not server), default=0))
+
+
+def _kind(renamed, x, base):
+    """(_by_server) (the other server a copy is of, "" for none; whether it was brought as the connection's own and a
+    pull named it that server since): x what it says now, renamed as _renamed says."""
+    return (renamed[1], True) if renamed else (_server_of(x, base), False)
+
+
+def _by_server(copies, kind_of, span, unseen=False, also=()):
+    """(merge_copies) One key's copies, oldest first, parted into those that can be one record's, by what each is
+    (kind_of, as _kind says). The connection's own never named another's are one source, each other server is one,
+    and its own since named a server's (the person's record, saying that server's words since) are one for each such
+    server. Two of these kinds, and no other, are joined only where they name one server between them and every copy of
+    the earlier was its own only in imports before the first of the later was brought: its own never named, then its
+    own since named, then that server's (a server that began to say a meta.source, which a pull takes for this
+    source's: sync._theirs, #1021). span(copy): (the import that brought it, the latest that wrote it as the own).
+    also: [(kind, span)] of what isn't merged here and counts in this. unseen: a copy may be among what couldn't be
+    read, so the own join no other's."""
+    spans = collections.defaultdict(list)
+    for kind, at in [*((kind_of(c), span(c)) for c in copies), *also]:
+        spans[kind].append(at)
+    if len(spans) < 2:
+        return [copies]
+    if len(spans) == 2 and len({server for server, _ in spans if server}) == 1 and not unseen:
+        earlier, later = sorted(spans, key=lambda kind: 0 if not kind[0] else 1 if kind[1] else 2)
+        if max(latest for _, latest in spans[earlier]) < min(brought for brought, _ in spans[later]):
+            return [copies]
+    return [some for kind in sorted(spans) if (some := [c for c in copies if kind_of(c) == kind])]
+
+
+def _words(x):
+    """(merge_copies) What a copy {"body", "detail", "cost"} says, without what differs between copies saying the same:
+    its "ver", a file's link and a Costs row's event."""
+    from . import sync
+    strip = lambda v, *out: {k: y for k, y in v.items() if k not in out} if isinstance(v, dict) else v   # noqa: E731
+    return [strip(x.get("body"), VER), sync._comparable(x.get("detail")), strip(x.get("cost"), "id")]
+
+
+def _states(now, changes, words):
+    """(merge_copies) Every state of a record: what it says now, what its changes [(import, previous)] keep, words(previous),
+    and what they keep of its other copies."""
+    return [now, *(words(p) for _, p in changes), *(x for _, p in changes for x in p.get("copies") or [])]
+
+
+def _lost(was, kept):
+    """(merge_copies) Whether something the states was [{"body", "detail", "cost"}, any of them absent] say is in none of
+    the states kept."""
+    said = lambda states: {(n, json.dumps(v, sort_keys=True, default=str))   # noqa: E731
+                           for x in states for n, v in enumerate(_words(x)) if v}
+    return bool(said(was) - said(kept))
+
+
+def _as_of(changes, now, t):
+    """(merge_copies) What a copy said before import t: what the first of its changes [(import, said before it)] from t
+    on found, else what it says now."""
+    return next((before for i, before in changes if i >= t), now)
+
+
+def _timeline(copies, past, now, words, previous):
+    """(merge_copies) The changes one record merged from these copies (oldest first, each (its import, its id)) is kept
+    as, for undo, the oldest first: [(import, what sync_changes keeps of it)]. Each import says what the record said
+    before it, as if it had been one record all along, so imports are undone in any order: an import that brought a
+    later copy, what the copy before it said then; a pull, what the latest copy brought by then said before it (its
+    own change of it, where it made one). past: {id: [(import, previous)]} each copy's changes; now: {id: what it says};
+    words(previous): the words in one; previous(words): the change kept for them. Of an import's other copies the words
+    go inside its change ("copies", which undo ignores), so nothing removed leaves the history; in the kept copy's own
+    import each is a change of its own: undone, they all go with the record. What a rename of a medication took along
+    ("moved") stays with its import's change."""
+    from . import medications
+    said = lambda c, t: next((words(p) for i, p in past[c] if i >= t), now[c])   # noqa: E731  (_as_of)
+    first = copies[0][0]
+    out = [x for x in past[copies[0][1]] if x[0] <= first]
+    out += [(first, previous(said(before[1], first))) for before, c in zip(copies, copies[1:]) if c[0] == first]
+    along = {}   # import -> what renames of a medication took along at it, any copy's
+    for _, c in copies:
+        for i, p in past[c]:
+            if p.get("moved"):
+                along[i] = medications.merged(along.get(i), json.loads(json.dumps(p["moved"])))
+    for t in sorted({c[0] for c in copies} | {i for c in copies for i, _ in past[c[1]]}):
+        if t <= first:
+            continue
+        seen = [c for c in copies if c[0] < t][-1][1]
+        brought = [c[1] for c in copies if c[0] == t]
+        at = [] if brought else [p for i, p in past[seen] if i == t]
+        if not at:
+            at = [previous(said(seen, t))]
+            if len(brought) > 1:
+                at[0]["copies"] = [said(c, t) for c in brought[:-1]]
+        if t in along:
+            at = [{k: v for k, v in p.items() if k != "moved"} for p in at]
+            at[0]["moved"] = along[t]
+        out += [(t, p) for p in at]
+    return out
+
+
+def _without(d, at):
+    """(merge_copies) A labitem's details d without its rows at these places."""
+    from . import sync
+    for f in sync.ROW_FIELDS:
+        if isinstance(d.get(f), list):
+            d[f] = [x for j, x in enumerate(d[f]) if j not in at]
+
+
+def _newer(change, last, newest):
+    """(merge_copies) Whether an earlier copy's newest change (the pull's import id) came after both the latest copy
+    (last, its import) and that one's newest change."""
+    return change > max(last, newest)
+
+
+class _WordsLost(Exception):
+    """(_merge_lab_copies) These groups of copies, merged, would lose a word."""
+
+    def __init__(self, groups):
+        super().__init__()
+        self.groups = groups
+
+
+def _lab_words(db, pid, conn):
+    """(_merge_lab_copies) What the profile's lab events of these imports, their results and their changes say:
+    ({(a row's record and which of its rows, or None; the row)}, {(a result, its point)}, {("row"|"point", of another
+    copy an earlier merge kept)}, {(a report's key, what it says of itself: _report_words)})."""
+    from . import sync
+    rows, points, others, reports = set(), set(), set(), set()
+    text = lambda v: json.dumps(v, sort_keys=True, default=str)   # noqa: E731
+
+    def of(body, d):
+        if isinstance(d, dict) and isinstance(d.get("rows"), list):
+            rows.update((own, text(row)) for own, row in zip(sync._row_keys(d), d["rows"]))
+            reports.update((body.get("key"), text(words)) for words in _report_words(body, d))
+    for e in labitems_of(db, pid, conn):
+        of(_labitem_body(e), e.get("detail"))
+        for r in db.execute("SELECT previous FROM sync_changes WHERE event_id=?", (e["id"],)).fetchall():
+            p = _dec(r["previous"])
+            of(p.get("body") or _labitem_body(e), p.get("detail"))
+            points.update((rid, text(point)) for rid, point in p.get("results") or [])
+            for row, point in p.get("copies") or []:
+                others.update([("row", text(row)), *([("point", text(point))] if point else [])])
+    sids = [r[0] for ch in _chunks(sorted(conn)) for r in
+            db.execute(f"SELECT id FROM series WHERE import_id IN ({','.join('?' * len(ch))})", ch)]
+    points.update((rid, text(q)) for rid, _, _, _, q in series_results(db, pid, sids))
+    return rows, points, others, reports
+
+
+def _labitem_body(e):
+    """(_merge_lab_copies) The body of a lab event as labitems_of gives it."""
+    return {k: v for k, v in e.items() if k not in ("id", "imp", "detail")}
+
+
+def _report_head(d):
+    """(_merge_lab_copies) A labitem's details that are its report's: not those that go row by row."""
+    from . import sync
+    return {k: v for k, v in d.items() if k not in sync.ROW_FIELDS}
+
+
+def _report_words(body, d):
+    """(_merge_lab_copies) What a lab event (its body, its details d) says of its report, beside its rows, field by
+    field: its line's and its details', without its "ver" and its count of flagged rows."""
+    from . import sync
+    return [["line", k, v] for k, v in body.items() if k not in (VER, "abn")] + \
+        [["details", k, v] for k, v in sync._comparable(_report_head(d)).items()]
+
+
+def _merge_lab_copies(db, imps, pids, newer, bases, stay=()):
     """(#1082) merge_copies' lab results: a result #1022's bug doubled is one result in its own series and a row in a
     labitem, each row found by its own record (its Observation's key, the details' "keys"; sync.py, #899). The rows
     of one connection's labitems that are one record (that key, and which of its rows) are one: the earliest pull's
-    result and row, saying what the latest says (each later pull's version kept as what that pull changed, with the
-    result's, sync_changes, so undoing it puts back what the one before brought), in its labitem and lab day; the
-    later copies' results and rows go, a labitem left with none with them (from its lab days too), and a series left
-    with no result. A labitem whose rows came from other lab events (edits.ROWS_FROM, #972) is left. -> how many
-    results removed"""
+    result and row, saying what the latest says (the kept labitem's changes rewritten as if it had held them from the
+    start, as _timeline does, with the results', sync_changes), in its labitem and lab day; the later copies' results and
+    rows go, from their labitems' changes too, so no undo brings one back, a labitem left with none with them (from its
+    lab days too), and a series left
+    with no result. What the kept labitem says of its report, and the server it names, are what the latest copy says
+    (_report_words), its changes keeping the earlier ones'. A row a pull left behind its result (while copies were
+    unmerged, it wrote every result and one copy's row) is paired by what the result said before, and takes the words of
+    a copy's row that agrees with the result, in every state since. A lab day is titled again for what its labitems
+    hold. A labitem whose rows came from other lab events (edits.ROWS_FROM, #972) is left, as are copies of which an
+    earlier one's row a later pull changed (_newer), and those of stay (each the set of its results' ids), named in
+    newer. Where a row, a result's point or a report's words of before would be nowhere after, or one lab event would
+    hold rows of two servers' (_by_server): _WordsLost, naming the groups, for the caller to take it all back and try
+    without them. -> how many results removed"""
     import copy
     from . import sync
     n = 0
@@ -593,74 +1022,346 @@ def _merge_lab_copies(db, imps, pids):
     for imp in imps:
         by_pid[imp["profile_id"]][imp["id"]] = imp["connection_id"]
     for pid, conn in by_pid.items():
-        items = {e["id"]: e for e in labitems_of(db, pid, conn) if isinstance(e.get("detail"), dict)
-                 and isinstance(e["detail"].get("rows"), list) and not e["detail"].get(edits.ROWS_FROM)}
+        every = {e["id"]: e for e in labitems_of(db, pid, conn) if isinstance(e.get("detail"), dict)}
+        items = {i: e for i, e in every.items() if isinstance(e["detail"].get("rows"), list) and not e["detail"].get(edits.ROWS_FROM)}
         if not items:
             continue
+        before = _lab_words(db, pid, conn)
+        history = {}   # labitem -> [(the pull, what it found)] oldest first, then (None, what it says now)
+        for eid, e in items.items():
+            history[eid] = [(r["import_id"], _dec(r["previous"])) for r in
+                            db.execute("SELECT import_id, previous FROM sync_changes WHERE event_id=? ORDER BY id", (eid,))]
+            history[eid].append((None, {"body": _labitem_body(e), "detail": copy.deepcopy(e["detail"])}))
+
+        mapped = {}   # labitem -> ([(the pull, the results it changed, its rows then, its rows after)], its rows now), mapped once
+
+        def mapped_of(eid):
+            if eid not in mapped:
+                by = [sync._by_row(was.get("detail")) for _, was in history[eid]]
+                mapped[eid] = [(imp, dict(was.get("results") or []), then, after)
+                               for (imp, was), then, after in zip(history[eid], by, by[1:])], by[-1]
+            return mapped[eid]
+
+        def changed_by(eid, rec, rid):
+            """The pulls that changed this row of the labitem, or its result."""
+            return [imp for imp, results, then, after in mapped_of(eid)[0]
+                    if rid in results or not sync._same(then.get(rec), after.get(rec))]
         rows = crossmatch._rows({"events": list(items.values()), "details": {str(i): e["detail"] for i, e in items.items()}})
         sids = [r[0] for ch in _chunks(sorted(conn)) for r in
                 db.execute(f"SELECT id FROM series WHERE import_id IN ({','.join('?' * len(ch))})", ch)]
         groups = collections.defaultdict(list)   # (connection, row's record, which of its rows) -> [(import, result, labitem, row)]
         of, emptied = {}, set()   # result -> its series; the series a result went from
+        went = set()   # the results merged away
+        earlier = collections.defaultdict(list)   # result -> [(the labitem, what it said before a change)], oldest first
+        for eid in items:
+            for _, p in history[eid][:-1]:
+                for rid, point in p.get("results") or []:
+                    earlier[rid].append((eid, point))
+        paired, unpaired, stale = [], [], set()   # stale: results whose row says what they did before
         for rid, sid, imp, body, q in series_results(db, pid, sids):
             at = isinstance(q, list) and q and crossmatch._row_of(rows, {**body, "imp": imp}, q)
-            if not at or at[0] not in items:
+            if at:
+                paired.append((at, rid, sid, imp, q))
+            elif isinstance(q, list) and q:
+                unpaired.append((rid, sid, imp, body, q))
+        taken = {at for at, *_ in paired}
+        for rid, sid, imp, body, q in unpaired:
+            if any(crossmatch._rows_of(rows, {**body, "imp": imp}, q)):
+                continue   # (rows that say it, not told apart: none is behind)
+            for eid, before_ in reversed(earlier[rid]):
+                at = crossmatch._row_of({k: [x for x in v if x[0] == eid] for k, v in rows.items()}, {**body, "imp": imp}, before_)
+                if at and at not in taken:
+                    paired.append((at, rid, sid, imp, q))
+                    taken.add(at)
+                    stale.add(rid)
+                    break
+        for at, rid, sid, imp, q in sorted(paired, key=lambda x: x[1]):
+            if at[0] not in items:
                 continue
             own = sync._row_keys(items[at[0]]["detail"])
             rec = own[at[1]] if at[1] < len(own) else None
             if rec and _copy_key(rec[0]):
                 groups[(conn[imp], *rec)].append((imp, rid, at[0], at[1], q))
                 of[rid] = sid
-        gone = collections.defaultdict(set)   # labitem -> its rows that go
-        for copies in groups.values():
+        def state_at(eid, t):
+            """What the labitem's changes say of it before import t (None: as it is)."""
+            now = history[eid][-1][1]
+            return now if t is None else next((p for i, p in history[eid][:-1] if i >= t), now)
+
+        def result_at(c, t):
+            """What a copy's result said before import t (None: as it says)."""
+            return c[4] if t is None else next((point for i, p in history[c[2]][:-1] if i >= t
+                                                for rid, point in p.get("results") or [] if rid == c[1]), c[4])
+
+        for key, copies in groups.items():   # a row left behind its result: in every state since, as a copy's that says it
+            for c in copies:
+                if c[1] not in stale:
+                    continue
+                since = next(n for n, (_, p) in enumerate(history[c[2]]) if any(r == c[1] for r, _ in p.get("results") or []))
+                for t, p in history[c[2]][since + 1:]:
+                    says = result_at(c, t)[1:]
+                    # a copy there by then, its own row written: what it said at that time, else at any time it said it
+                    # (a later sync may no longer have reached this one), every copy's at that time first
+                    for x, u in [*((x, t) for x in reversed(copies)),
+                                 *((x, i) for x in reversed(copies) for i, _ in reversed(history[x[2]]))]:
+                        if x[1] in stale or u is not None and x[0] >= u or not sync._same(result_at(x, u)[1:], says):
+                            continue
+                        d = state_at(x[2], u).get("detail") or history[x[2]][-1][1]["detail"]
+                        ids = sync._row_ids(d)
+                        if key[1:] not in ids:
+                            continue
+                        for into in (p.get("detail"), *([items[c[2]]["detail"]] if t is None else [])):
+                            if isinstance(into, dict) and key[1:] in (there := sync._row_ids(into)):
+                                into["rows"][there.index(key[1:])] = copy.deepcopy(d["rows"][ids.index(key[1:])])
+                        break
+        gone, emptied_items = collections.defaultdict(set), set()   # labitem -> its rows that go; labitems left with none
+        said = lambda c: [items[c[2]]["detail"]["rows"][c[3]], c[4]]   # noqa: E731  a copy's row and result
+        found = {c[1]: (max(changed_by(c[2], key[1:], c[1]), default=0), said(c)) for key, copies in groups.items() for c in copies}   # (before any merge)
+        holds, placed = collections.defaultdict(set), collections.defaultdict(set)   # (connection, record) -> labitems
+        for eid, e in every.items():   # those listing it...
+            for rec in sync._row_keys(e["detail"]):
+                if rec:
+                    holds[(conn[e["imp"]], rec[0])].add(eid)
+        for key, copies in groups.items():   # ...and those a result of it was found in
+            placed[key[:2]] |= {c[2] for c in copies}
+
+        named = {}   # labitem -> (_renamed)
+
+        def renamed(eid):
+            if eid not in named:
+                was = history.get(eid) or [(r["import_id"], _dec(r["previous"])) for r in db.execute(
+                    "SELECT import_id, previous FROM sync_changes WHERE event_id=? ORDER BY id", (eid,))] + [(None, {})]
+                said = [(i, p.get("body") or every[eid]) for i, p in was[:-1]] + [(None, every[eid])]
+                named[eid] = _renamed(said, bases.get(conn[every[eid]["imp"]]))
+            return named[eid]
+
+        def kind(c):
+            return _kind(renamed(c[2]), every[c[2]], bases.get(conn[every[c[2]]["imp"]]))
+
+        def span(c):
+            """(_by_server) A copy's (import, result, labitem, ...), or with no result (None) its labitem's."""
+            latest = found[c[1]][0] if c[1] is not None else \
+                db.execute("SELECT MAX(import_id) FROM sync_changes WHERE event_id=?", (c[2],)).fetchone()[0] or 0
+            if (by := renamed(c[2])):   # (as far as it was the connection's own)
+                latest = by[2]
+            return c[0], max(c[0], latest)
+        several = []
+        for key, copies in groups.items():
+            unplaced = [(every[i]["imp"], None, i) for i in holds[key[:2]] - placed[key[:2]]]   # (a text's, one not told apart)
+            several += [(key[1:], some) for some in _by_server(
+                sorted(copies, key=lambda c: (c[0], c[1])), kind, span, also=[(kind(c), span(c)) for c in unplaced])]
+
+        def row_at(eid, rec, t):
+            """The row of the labitem as it was before import t (None: as it is)."""
+            changes, now = mapped_of(eid)
+            then = now if t is None else _as_of([(i, at) for i, _, at, _ in changes], now, t)
+            return then[rec] if rec in then else now.get(rec)
+
+        def point_at(eid, rid, q, t):
+            """The result's point before import t."""
+            return next((then[rid] for i, then, _, _ in mapped_of(eid)[0] if i >= t and rid in then), q)
+        merges = collections.defaultdict(list)   # the kept labitem -> [(the row's record, its copies, those in the chain)]
+        keeper, tried = {}, []   # result merged away -> the one kept; [(the row's record, its copies' results)]
+        for rec, copies in several:
             if len({c[2] for c in copies}) < 2:
                 continue
-            copies.sort(key=lambda c: (c[0], c[1]))
-            _, rid0, e0, r0, q0 = copies[0]
-            for imp, rid, eid, r, q in copies[1:]:   # each later pull: what it found, then what it says
-                if (eid, r) == (e0, r0):   # (#1516) a copy in the kept copy's own row: its result goes, never the row
-                    db.execute("DELETE FROM results WHERE id=?", (rid,))
-                    emptied.add(of[rid])
-                    n += 1
-                    continue
-                row = db.execute("SELECT body, cost FROM events WHERE id=?", (e0,)).fetchone()
-                db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
-                           (imp, e0, _enc({"body": _dec(row["body"]), "detail": copy.deepcopy(items[e0]["detail"]),
-                                           "cost": _dec(row["cost"]), "results": [[rid0, q0]]})))
-                items[e0]["detail"]["rows"][r0] = copy.deepcopy(items[eid]["detail"]["rows"][r])
-                q0 = q
+            if (group := frozenset(c[1] for c in copies)) in stay:
+                newer.update(f"lab result {c[1]}" for c in copies[1:])
+                continue
+            last = copies[-1]
+            over = [c[1] for c in copies[:-1] if c[2] != last[2] and _newer(found[c[1]][0], last[0], found[last[1]][0])
+                    and not sync._same(found[c[1]][1], found[last[1]][1])]
+            if over:
+                newer.update(f"lab result {rid}" for rid in over)
+                continue
+            tried.append((rec, group))
+            _, rid0, e0, r0, _ = copies[0]
+            keeper.update((c[1], rid0) for c in copies[1:])
+            chain = [copies[0]]
+            for c in copies[1:]:   # the later copies' results and rows go
+                imp, rid, eid, r, _ = c
                 db.execute("DELETE FROM results WHERE id=?", (rid,))
                 emptied.add(of[rid])
-                gone[eid].add(r)
+                went.add(rid)
                 n += 1
-            db.execute("UPDATE results SET body=? WHERE id=?", (_enc(q0), rid0))
-            db.execute("UPDATE events SET detail=? WHERE id=?", (_enc(items[e0]["detail"]), e0))
+                if (eid, r) != (e0, r0):   # (#1516) a copy in the kept copy's own row: its result goes, never the row
+                    chain.append(c)
+                    gone[eid].add(r)
+            merges[e0].append((rec, copies, chain))
+        def report_at(eid, t):
+            """What the labitem said before import t (None: as it says): (its body, its details)."""
+            now, p = history[eid][-1][1], state_at(eid, t)
+            return p.get("body") or now["body"], p.get("detail") or now["detail"]
+
+        def lived(eid):
+            """(_by_server) A labitem's (the import that brought it, the latest that wrote it as its connection's own)."""
+            imp, by = every[eid]["imp"], renamed(eid)
+            return imp, max(imp, by[2] if by else max((i for i, _ in history[eid][:-1]), default=0))
+
+        for e0, held in merges.items():
+            merged = [(rec, chain) for rec, _, chain in held if len(chain) > 1]
+            # the lab events whose rows are one here, the earliest first, and those of them that are e0's report
+            of_one = sorted({e0} | {c[2] for _, chain in merged for c in chain}, key=lambda e: (every[e]["imp"], e != e0, e))
+            report = [e for e in of_one if every[e].get("key") == every[e0].get("key")]
+            if len(_by_server(of_one, lambda e: _kind(renamed(e), every[e], bases.get(conn[every[e]["imp"]])), lived)) > 1:
+                raise _WordsLost({frozenset(c[1] for c in copies) for _, copies, _ in held})
+
+            def said_at(t, words=None, server=None):
+                """The report's words and server before import t (None: as they are), as the latest copy by then says
+                them (words, server: that copy, where the import's own is meant): (body, the report's details)."""
+                brought = lambda es: [e for e in es if t is None or every[e]["imp"] < t][-1]   # noqa: E731
+                body, d = report_at(words if words in report else brought(report), t)
+                of = server or brought(of_one)
+                ver, rows_of = report_at(of, t)[0].get(VER), (report_at(e0, t)[0].get(VER) or {}).get("rows")
+                if rows_of:   # (each row's own version, #2041: e0's kept where the copy has none)
+                    ver = {**(ver or {}), "rows": {**rows_of, **((ver or {}).get("rows") or {})}}
+                return {**{k: v for k, v in body.items() if k != VER}, **({VER: ver} if ver is not None else {})}, _report_head(d)
+            now = history[e0][-1][1]["detail"]
+            first = every[e0]["imp"]
+            own = history[e0][:-1]
+            kept = db.execute("SELECT body, cost FROM events WHERE id=?", (e0,)).fetchone()
+            body, cost = _dec(kept["body"]), _dec(kept["cost"])
+
+            def change(t, swaps, same=(), of=None):
+                """What is kept of import t: the labitem as it was before it, the rows swaps [(row's record, [row, point])]
+                of the merged ones as they were then. same: those t's pull wrote on a copy no longer shown, or a copy t
+                brought says, the shown one saying it already ("wrote": an undo of an earlier import goes no further than
+                t, sync._rows_back).
+                of: the labitem whose report words and server these are, else the latest brought before t."""
+                at = [p for i, p in own if i == t]
+                was = lambda f, is_now: _as_of([(i, x[f]) for i, x in own if f in x], is_now, t)   # noqa: E731
+                p = at[0] if at else {"cost": was("cost", cost)}
+                d = copy.deepcopy(at[0]["detail"] if at else was("detail", now))
+                results = {}
+                for x in at:
+                    for rid, point in x.get("results") or []:
+                        if rid not in went:
+                            results.setdefault(rid, point)
+                ids = sync._row_ids(d)
+                wrote = [x for q in at for x in q.get("wrote") or []]   # (an earlier merge's, kept)
+                wrote += [list(x) for x in same if list(x) not in wrote]
+                others = [x for q in at for x in q.get("copies") or []]
+                for rec, row, rid0, point in swaps:
+                    if rec in ids and row is not None:
+                        d["rows"][ids.index(rec)] = copy.deepcopy(row)
+                    if point is not None:
+                        results[rid0] = point
+                line, head = said_at(t, of, of)
+                d = {**head, **{k: v for k, v in d.items() if k in sync.ROW_FIELDS}}
+                return {**{k: v for k, v in p.items() if k not in ("results", "copies", "wrote")},
+                        "body": sync._with_abn(line, d.get("rows") or []), "detail": d,
+                        **({"wrote": wrote} if wrote else {}), **({"copies": others} if others else {}),
+                        **({"results": [[k, v] for k, v in results.items()]} if results else {})}
+            out = [(i, p) for i, p in own if i <= first]
+            for rec, chain in merged:   # the kept copy's import's others: one each, gone with it
+                rid0 = chain[0][1]
+                out += [(first, change(first, [(rec, row_at(b[2], rec, first), rid0, point_at(b[2], b[1], b[4], first))], of=b[2]))
+                        for b, c in zip(chain, chain[1:]) if c[0] == first]
+            times = {i for i, _ in own} | {c[0] for _, chain in merged for c in chain}
+            written = []   # (each merged row) the pulls that changed any copy of it, or its result
+            for rec, copies, chain in held:
+                if len(chain) > 1:
+                    newest_of = {i for c in copies for i in changed_by(c[2], rec, c[1])}
+                    written.append(newest_of)
+                    times |= newest_of
+            reworded = {}   # labitem -> {"line"|"details": the pulls that changed what it says of its report there}
+            for e in of_one:
+                states = [(p.get("body") or history[e][-1][1]["body"], p.get("detail") or history[e][-1][1]["detail"])
+                          for _, p in history[e]]
+                said = [collections.defaultdict(list) for _ in states]
+                for into, state in zip(said, states):
+                    for part, k, v in _report_words(*state):
+                        into[part].append([k, v])
+                reworded[e] = {part: {i for (i, _), was_, is_ in zip(history[e], said, said[1:]) if not sync._same(was_[part], is_[part])}
+                               for part in ("line", "details")}
+                times |= reworded[e]["line"] | reworded[e]["details"]
+            for t in sorted(x for x in times if x > first):
+                swaps, others, same = [], [], []
+                for (rec, chain), pulls in zip(merged, written):
+                    seen = [c for c in chain if c[0] < t][-1]
+                    brought = [c for c in chain if c[0] == t]
+                    others += [[row_at(c[2], rec, t), point_at(c[2], c[1], c[4], t)] for c in brought[:-1]]
+                    swaps.append((rec, row_at(seen[2], rec, t), chain[0][1],
+                                  point_at(seen[2], seen[1], seen[4], t) if brought or t in pulls else None))
+                    # (written on a copy no longer shown, or brought by a later one, the one shown saying it already)
+                    if brought or t in pulls and t not in changed_by(seen[2], rec, seen[1]):
+                        same.append(rec)
+                shown = [e for e in report if every[e]["imp"] < t][-1]
+                for part in ("line", "details"):   # (the report's words, the same way)
+                    if t not in reworded[shown][part] and any(t in reworded[e][part] or every[e]["imp"] == t for e in report):
+                        same.append((part,))
+                p = change(t, swaps, same)
+                out.append((t, {**p, "copies": [*p.get("copies", []), *others]} if others else p))
+            if merged:
+                db.execute("DELETE FROM sync_changes WHERE event_id=?", (e0,))
+                for i, p in out:
+                    db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)", (i, e0, _enc(p)))
+            for rec, chain in merged:
+                last = chain[-1]
+                ids = sync._row_ids(items[e0]["detail"])
+                items[e0]["detail"]["rows"][ids.index(rec)] = copy.deepcopy(row_at(last[2], rec, None))
+                db.execute("UPDATE results SET body=? WHERE id=?", (_enc(last[4]), chain[0][1]))
+            if merged:
+                body, head = said_at(None)
+                items[e0]["detail"] = {**head, **{k: v for k, v in items[e0]["detail"].items() if k in sync.ROW_FIELDS}}
+            db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
+                       (_enc(sync._with_abn(body, items[e0]["detail"]["rows"])), _enc(items[e0]["detail"]), e0))
             pids.add(pid)
         for eid, at in gone.items():
             d = items[eid]["detail"]
-            for f in sync.ROW_FIELDS:
-                if isinstance(d.get(f), list):
-                    d[f] = [x for j, x in enumerate(d[f]) if j not in at]
+            lost = {k for j, k in enumerate(sync._row_ids(d)) if j in at}
+            _without(d, at)
             if d["rows"]:
-                db.execute("UPDATE events SET detail=? WHERE id=?", (_enc(d), eid))
+                body = _dec(db.execute("SELECT body FROM events WHERE id=?", (eid,)).fetchone()["body"])
+                db.execute("UPDATE events SET body=?, detail=? WHERE id=?", (_enc(sync._with_abn(body, d["rows"])), _enc(d), eid))
+                # what an undo puts back there never brings the rows merged away, or their results
+                for x in db.execute("SELECT id, previous FROM sync_changes WHERE event_id=?", (eid,)).fetchall():
+                    p = _dec(x["previous"])
+                    then = p.get("detail")
+                    if isinstance(then, dict) and isinstance(then.get("rows"), list):
+                        _without(then, {j for j, k in enumerate(sync._row_ids(then)) if k in lost})
+                        p["body"] = sync._with_abn(p.get("body") or body, then["rows"])
+                    if p.get("results"):
+                        p["results"] = [r for r in p["results"] if r[0] not in went]
+                    db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (_enc(p), x["id"]))
                 continue
             db.execute("DELETE FROM events WHERE id=?", (eid,))   # a labitem left holding nothing: from its lab days too
-            for r in db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (pid,)).fetchall():
-                ld = _dec(r["detail"])
-                if isinstance(ld, dict) and ld.get("type") == "labday" and isinstance(ld.get("ids"), list) and eid in ld["ids"]:
-                    ids = [i for i in ld["ids"] if i != eid]
-                    if ids:
-                        db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
-                                   (_enc(sync._labday_body(db, _dec(r["body"]), ids)), _enc({**ld, "ids": ids}), r["id"]))
-                    else:
-                        db.execute("DELETE FROM events WHERE id=?", (r["id"],))
+            emptied_items.add(eid)
+        changed_items = set(merges) | set(gone)
+        for r in db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (pid,)).fetchall() if changed_items else []:
+            ld = detail_of(r["detail"])
+            if not (ld and ld.get("type") == "labday" and isinstance(ld.get("ids"), list) and changed_items & set(ld["ids"])):
+                continue
+            ids = [i for i in ld["ids"] if i not in emptied_items]
+            if ids:   # titled for the rows its lab events hold now
+                db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
+                           (_enc(sync._labday_body(db, _dec(r["body"]), ids)), _enc({**ld, "ids": ids}), r["id"]))
+            else:
+                db.execute("DELETE FROM events WHERE id=?", (r["id"],))
         for ch in _chunks(sorted(emptied)):   # a series a result went from, left with none
             db.execute(f"""DELETE FROM series WHERE profile_id=? AND id IN ({','.join('?' * len(ch))})
                            AND NOT EXISTS(SELECT 1 FROM results WHERE series_id=series.id)""", (pid, *ch))
+        if not tried:
+            continue
+        after = _lab_words(db, pid, conn)
+        there = {"row": {row for _, row in after[0]}, "point": {point for _, point in after[1]}}
+        rows_gone = [(own, row) for own, row in before[0] - after[0] if ("row", row) not in after[2]]
+        points_gone = [(rid, point) for rid, point in before[1]
+                       if (keeper.get(rid, rid), point) not in after[1] and ("point", point) not in after[2]]
+        others_gone = [(what, v) for what, v in before[2] - after[2] if v not in there[what]]
+        reports_gone = before[3] - after[3]
+        if rows_gone or points_gone or others_gone or reports_gone:
+            recs, rids = {own for own, _ in rows_gone}, {rid for rid, _ in points_gone}
+            of_reports = {key for key, _ in reports_gone}
+            bad = {group for rec, group in tried if rec in recs or group & rids}
+            bad |= {frozenset(c[1] for c in copies) for held in merges.values() for _, copies, _ in held
+                    if of_reports & {every[c[2]].get("key") for c in copies}}
+            raise _WordsLost(bad or {group for _, group in tried})   # (not told whose: all of them)
     return n
 
 
 EDGES = "lab_edges_kept"   # meta: backfill_edges has run (#812)
+EDGES_REPAIR = "records.edges"   # (repairs.py's name)
 
 
 def backfill_edges(db):
@@ -669,30 +1370,33 @@ def backfill_edges(db):
     event's row printed, as the importers read it now (common.range_edge, with the point's own low and high: only where
     the printed number, read by the file's decimal commas, is its one limit); a point with an edge, or whose row prints
     none, is left as it is. Said in the app's log. -> how many results were given one; None when it has run before"""
-    from . import db as dbm
+    from . import db as dbm, repairs
     if dbm.meta_get(db, EDGES):
+        repairs.tried(db, EDGES_REPAIR)
         return None
+    left = set()
 
-    def opened(v):   # (a row that can't be read is left as it is: start-up goes on, #1044)
+    def opened(v, what):   # (a row that can't be read is left as it is, and counted: start-up goes on, #1044)
         try:
             return _dec(v)
         except (crypto.KeyError_, ValueError, TypeError):   # not its key or damaged; not base64, UTF-8 or JSON
+            left.add(what)
             return None
     n = 0
     with dbm.transaction(db):
         for (pid,) in db.execute("SELECT DISTINCT profile_id FROM results").fetchall():
-            items = [{**b, "id": r["id"], "imp": r["import_id"], "detail": opened(r["detail"])}
+            items = [{**b, "id": r["id"], "imp": r["import_id"], "detail": opened(r["detail"], f"event {r['id']}")}
                      for r in db.execute("SELECT id, import_id, body, detail FROM events WHERE profile_id=? AND detail IS NOT NULL", (pid,))
-                     if isinstance(b := opened(r["body"]), dict) and b.get("k") == "labitem"]
+                     if isinstance(b := opened(r["body"], f"event {r['id']}"), dict) and b.get("k") == "labitem"]
             details = {str(e["id"]): e["detail"] for e in items}
             rows = crossmatch._rows({"events": items, "details": details})
             if not rows:
                 continue
-            bodies = {r["id"]: (r["import_id"], _series_body(opened(r["body"])))
+            bodies = {r["id"]: (r["import_id"], _series_body(opened(r["body"], f"series {r['id']}")))
                       for r in db.execute("SELECT id, import_id, body FROM series WHERE profile_id=?", (pid,))}
             changed = 0
             for r in db.execute("SELECT id, series_id, body FROM results WHERE profile_id=?", (pid,)).fetchall():
-                p, (imp, s) = opened(r["body"]), bodies.get(r["series_id"], (None, None))
+                p, (imp, s) = opened(r["body"], f"result {r['id']}"), bodies.get(r["series_id"], (None, None))
                 if not (isinstance(p, list) and len(p) > 3 and isinstance(s, dict)) or (len(p) > 7 and p[7]):
                     continue
                 lo, hi = crossmatch._num(p[2]), crossmatch._num(p[3])
@@ -711,6 +1415,7 @@ def backfill_edges(db):
                 _bump(db, pid)
                 n += changed
         dbm.meta_set(db, EDGES, "1")
+    repairs.tried(db, EDGES_REPAIR, left)
     if n:
         print(f"Kept the edge of {n} lab result(s)' one-sided ranges from their printed range, as imports have since #780: "
               "a value at a limit that leaves it out (5 against \"<5\") is now flagged.", flush=True)
@@ -897,16 +1602,18 @@ def _snapshot(db):
         db.execute("COMMIT")
 
 
-def assemble(db, pid, raw=False, left=None):
+def assemble(db, pid, raw=False, left=None, marks=True):
     """The profile's records in the shape the page reads, or None when nothing was ever imported into it and it has no
     medication, follow-up or records request of its own (#1091, #1138, #1133: with one, records of no events, those listed as ever). raw: as they
     were imported, for Export everything (#589): not tidied, no correction or same-result link applied (the export
     carries those apart, to be applied again once loaded), and nothing worked out from them (medications,
     out-of-pocket, units); the journal, doses and reminders listed as ever. left: a list each value that couldn't be read,
-    and isn't there, is added to (kinds.read)."""
+    and isn't there, is added to (kinds.read). marks: False without those and the supply settings."""
     with _snapshot(db):
-        data = _assemble(db, pid, raw, left)
+        data = _assemble(db, pid, raw, left, marks=marks)
     from . import doccat
+    if data is not None:
+        data.pop(LAB_IDS, None)
     doccat.settle_links(data)   # (documents 3b) each document's links: the listing's (_entry), never served
     return data
 
@@ -977,7 +1684,7 @@ def _panels(labs):
             s["panel"] = chosen.get(s.get("name")) or common.lab_panel(s.get("name"))
 
 
-def _assemble(db, pid, raw=False, left=None):
+def _assemble(db, pid, raw=False, left=None, lines=None, marks=True):
     imps = db.execute("SELECT id, at, origin, format, synced, meta, name FROM imports WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not imps and (raw or not (any(r["own"] for r in medications.listing(db, pid))
                                  or any(r["own"] for r in family.listing(db, pid)) or followups.any_(db, pid)
@@ -1028,9 +1735,10 @@ def _assemble(db, pid, raw=False, left=None):
     joined = {} if raw else labmap.listed(db, pid, refiled, saved)
     shown = {**refiled, **joined}   # (labmap.charted's)
     labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
+             **({} if raw else {units.IDENTS: [[labmap._reported(b), units._loinc(b) or "", str(b.get("unit") or ""), str(fmt or "")]]}),
              **({"name": shown[sid], units.SAVED_AS: b["name"]} if sid in shown else {}),
              **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
-            for sid, iid, _, b in saved]
+            for sid, iid, fmt, b in saved]
     if raw:   # #589: the rows as stored, for an export to load again exactly
         oop.stamp(out, pay_imps)   # (#1190) each payment with the import it came from, so an export's are still compared
         out = {**out, "events": events, "details": details, "labs": labs, "costs": costs}
@@ -1048,6 +1756,7 @@ def _assemble(db, pid, raw=False, left=None):
         crossmatch.word_flags(out, hidden)   # (#1236) the results in words their own reports flag
         for s in out.get("labs") or []:
             s.pop(units.SAVED_AS, None)
+        out[LAB_IDS] = [s.pop(units.IDENTS, None) if isinstance(s, dict) else None for s in out.get("labs") or []]
         _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
@@ -1055,10 +1764,12 @@ def _assemble(db, pid, raw=False, left=None):
         from . import doccat
         doccat.annotate(db, pid, out)   # (#1401) each document's catalogue and the key ones' keyDoc (#1135), found by
                                         # their keys before IDENT goes; after oop: a bill's file is Kind "bill"
+        if isinstance(out.get("problems"), list):   # (#2140) which allergy records say only that none is known, for the Overview's count
+            out["problems"] = problems.marked(out["problems"])
         appeals.annotate(db, pid, out)   # (#1673) each appeal's claim found by its key, before IDENT goes
         for e in out.get("events") or []:
             e.pop(edits.IDENT, None)       # (#1190) the keys as imported, kept only for what finds events by key
-    if (entries := journal.listing(db, pid)):   # only when there are some, like edits
+    if marks and (entries := journal.listing(db, pid)):   # only when there are some, like edits
         out["journal"] = entries
     if raw:   # (#1091) the profile's own medications and changes to the records', as kept
         if (mine := medications.listing(db, pid)):
@@ -1084,13 +1795,13 @@ def _assemble(db, pid, raw=False, left=None):
         if hidden:
             out["hiddenFamily"] = hidden
     from . import med_reminders
-    if (rem := med_reminders.listing(db, pid)):   # #162: reminders for the calendar feed, only when there are some
+    if marks and (rem := med_reminders.listing(db, pid) if lines is None else lines):   # #162: reminders for the calendar feed, only when there are some
         out["reminders"] = rem
     from . import med_log
-    if (doses := med_log.listing(db, pid)):   # #235: the medication log, only when there's something in it
+    if marks and (doses := med_log.listing(db, pid)):   # #235: the medication log, only when there's something in it
         out["doses"] = doses
     from . import med_supply
-    if (sup := med_supply.listing(db, pid)):   # (refill 3, #1667) each medication's supply settings, only when there are some
+    if marks and (sup := med_supply.listing(db, pid)):   # (refill 3, #1667) each medication's supply settings, only when there are some
         out["supply"] = sup
     if (fus := followups.listing(db, pid)):   # #1138: follow-ups from a visit, only when there are some
         out["followups"] = fus
@@ -1218,7 +1929,7 @@ def _row_series(data):
             for r, (imp, t) in enumerate(at):
                 if by[e["id"]].get(r):
                     names[(imp, t)].add(by[e["id"]][r])
-            e[edits.FOLDED] = [[imp, t, sorted(names[(imp, t)])] for imp, t, *_ in e[edits.FOLDED]]
+            e[edits.FOLDED] = [[imp, t, sorted(names[(imp, t)])] for imp, t, *_ in edits.folded(e)]
     # (#2041) and of two lab days with lab events of one import and day (an export's, one of them corrected, so not made
     # one as it was loaded: one_import.py), each lab event the same way: its results are the lab day's that lists it
     at, own = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and e.get("k") == "labitem"}, collections.defaultdict(dict)
@@ -1231,7 +1942,7 @@ def _row_series(data):
         came = edits.rows_from(e, details.get(str(e["id"])))
         names = {n for r, n in by[e["id"]].items() if n and r < len(came) and came[r] == (e.get("imp"), e.get("t"))}
         if names:
-            e[edits.FOLDED] = [*(e.get(edits.FOLDED) or []), [e.get("imp"), e.get("t"), sorted(names)]]
+            e[edits.FOLDED] = [*edits.folded(e), [e.get("imp"), e.get("t"), sorted(names)]]
 
 
 # the page asks for a profile's records on every load; putting them together decrypts every row, so the result
@@ -1263,7 +1974,67 @@ def _dumps(obj):
     return crypto.utf8(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))   # (#1892)
 
 
+def _all(data):
+    """_dumps(), of all of a profile's records."""
+    return crypto.utf8(steady.dumps(data, separators=(",", ":"), ensure_ascii=False))
+
+
+_held = {}   # {id(connection): {profile id: its entry}} while once() lasts
+
+
+@contextmanager
+def once(db):
+    """Inside, a profile's records are put together once for this connection however often they're asked for, though they're
+    those of its open transaction, which _entry doesn't keep (phone_try.py)."""
+    _held[id(db)] = {}
+    try:
+        yield
+    finally:
+        del _held[id(db)]
+
+
+_making, MAKING_WAIT = {}, 30   # {what: (the thread that makes it, set once it has)}; seconds
+
+
+@contextmanager
+def _one_makes(what):
+    """(phone mode) Inside, one thread makes what is to be kept; any other that wants the same waits for it first, and then
+    looks whether it's there. As the app opens, its screens and its reminders ask for the same records at once: each putting
+    them together took three times as long as one. A wait has an end, and who waited in vain makes it too, as ever."""
+    me = threading.get_ident()
+    with _cache_lock:
+        other = _making.get(what)
+        if other is None:
+            mine = _making[what] = (me, threading.Event())
+    if other and other[0] != me:
+        other[1].wait(MAKING_WAIT)
+    try:
+        yield
+    finally:
+        if other is None:
+            with _cache_lock:
+                del _making[what]
+            mine[1].set()
+
+
 def _entry(db, pid):
+    """What's kept for the profile (_put_together()), or None when there's no such profile."""
+    from . import db as dbm
+    if not config.PHONE or id(db) in _held or pid in (dbm._bumped.get(id(db)) or ()):   # (the last two: this connection's alone)
+        return _put_together(db, pid)
+    r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()   # (nothing is held open while it waits)
+    if not r:
+        return None
+    key = (r["records_rev"], r["created"])
+    with _cache_lock:
+        hit = _cache.get(pid)
+    if hit and hit["key"] == key:
+        return _put_together(db, pid)   # (most recently used)
+    with _one_makes(("records", pid, key)):
+        return _put_together(db, pid)
+
+
+def _put_together(db, pid):
     """What's kept for the profile: {key, rev, body, page, details: {event id: its details as JSON}}, or None when
     there's no such profile; body and page are None when nothing was ever imported into it."""
     with _snapshot(db):
@@ -1271,6 +2042,9 @@ def _entry(db, pid):
         if not r:
             return None
         key = (r["records_rev"], r["created"])   # created: a new profile may be given a deleted one's id
+        held = _held.get(id(db))
+        if held and pid in held and held[pid]["key"] == key:
+            return held[pid]
         with _cache_lock:
             hit = _cache.get(pid)
             if hit and hit["key"] == key:
@@ -1278,17 +2052,18 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}, "doc_keys": {},
-             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}}
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}, "lab_ids": [], "made": {}}
     if data is not None:
         from . import doccat
         made, entry["doc_keys"] = {}, data.get(doccat.KEYS) or {}
+        entry["lab_ids"] = data.pop(LAB_IDS, None) or []   # (made's: never served)
         links = doccat.settle_links(data, made)   # (documents 3b) taken out before anything is served: the listing's only
         entry["doc_links"] = links
         entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
         entry["appeal_provs"] = appeals.claim_providers(data)   # (claim appeals 2) who each appeal's claim was from: the feed's words
-        entry["body"] = _dumps(data)
+        entry["body"] = _all(data)
         details = data.get("details") or {}
-        entry["page"] = _dumps({**data, "events": kinds.listed(data.get("events") or []), "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
+        entry["page"] = _all({**data, "events": kinds.listed(data.get("events") or []), "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
         entry["details"] = {str(k): _dumps(v) for k, v in details.items() if v is not None}
         doc_list = documents.listed(data)   # one walk over the details for the titles, the events and the list
         for d, x in doc_list.items():
@@ -1301,6 +2076,8 @@ def _entry(db, pid):
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
         entry["bill_events"] = frozenset(documents._bills(data))   # (documents 2) whatever Kind a document is shown as
+    if held is not None:
+        held[pid] = entry
     from . import db as dbm
     moved = dbm._bumped.get(id(db))
     if moved is not None:   # (#1909) read after this connection's open transaction moved the rev: served, not kept
@@ -1382,6 +2159,14 @@ def served(db, pid):
     return e and e["body"]
 
 
+def served_with(db, pid, lines):
+    """served(), with these as its schedule lines, and not kept: for the phone's reminders when one of its own can't be
+    decrypted (phone_reminders.py)."""
+    with _snapshot(db):
+        data = _assemble(db, pid, lines=lines)
+    return data and _all(data)
+
+
 def cached_body(pid, key):
     """(#1669) served()'s body when it's kept for the profile with key ((records_rev, created)), else None: read without
     putting anything together, and without making it the most recently used."""
@@ -1407,6 +2192,22 @@ def page(db, pid):
     revision, which changes whenever they do), or None when the profile has no records (#217)."""
     e = _entry(db, pid)
     return None if not e or e["page"] is None else (e["page"], e["rev"])
+
+
+def made(db, pid, what, stamp, make):
+    """What a reader works out of the records page's data, make(page()'s bytes, LAB_IDS' list), kept with the records, so
+    it goes when they change or are forgotten; made again when stamp, all else it depends on, isn't what it was made
+    with. what names it and whose it is. None when the profile has no records."""
+    e = _entry(db, pid)
+    if not e or e["page"] is None:
+        return None
+    hit = e["made"].get(what)
+    if hit is None or hit[0] != stamp:
+        with _one_makes(("made", id(e), what)) if config.PHONE else nullcontext():
+            hit = e["made"].get(what)
+            if hit is None or hit[0] != stamp:
+                hit = e["made"][what] = (stamp, make(e["page"], e["lab_ids"]))
+    return hit[1]
 
 
 def journal_page(db, pid, watch=False):
@@ -1444,11 +2245,13 @@ def details(db, pid, ids):
 
 
 def forget(pid=None):
-    """Drop what served() kept for a profile (one being deleted), or for all."""
+    """Drop what served() kept for a profile (one being deleted), or for all, and then what's known of doses' revisions too: restored
+    records can have the same ones for other changes."""
     with _cache_lock:
         if pid is None:
             _cache.clear()
-        else:
+            _dosed.clear()
+        else:   # (as something in it wasn't saved, too: that takes no dose back)
             _cache.pop(pid, None)
     from . import household, look, whats_new
     look.forget_total(pid)   # (#1671) and how many are waiting there

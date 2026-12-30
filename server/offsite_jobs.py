@@ -98,6 +98,10 @@ class Refused(Exception):
     STORAGE_DELETES = "Sanguity doesn't delete copies while “My storage does” is chosen."
     LOCKED = "That copy is locked at the storage until {date}."
 
+    def __init__(self, said, field=None):
+        super().__init__(said)
+        self.field = field   # the page's field it's about, or none
+
 
 class Busy(Exception):
     """Another off-site run is queued or running (Refused.BUSY)."""
@@ -288,20 +292,20 @@ def sign_in_for(db, values, secret):
     saved = settings.install_values(db, "offsite.")
     if kind == "webdav":
         if any(values[k] != saved["offsite." + k] for k in ("endpoint", "user")):   # (kind is "off" once turned off)
-            raise Refused(Refused.NEW_PASSWORD)
+            raise Refused(Refused.NEW_PASSWORD, "password")
         kept = offsite.storage_secret(db)
         if kept is None:
-            raise Refused(offsite_webdav.WebDAVError.NO_SIGN_IN)
+            raise Refused(offsite_webdav.WebDAVError.NO_SIGN_IN, "password" if values["user"] else "user")
         if "password" not in kept:
-            raise Refused(Refused.NEW_PASSWORD)
+            raise Refused(Refused.NEW_PASSWORD, "password")
         return kept
     if any(values[k] != saved["offsite." + k] for k in ("endpoint", "bucket", "addressing", "region")):
-        raise Refused(Refused.NEW_SECRET)
+        raise Refused(Refused.NEW_SECRET, "secret")
     kept = offsite.storage_secret(db)
     if kept is None:
-        raise Refused(Refused.NO_SIGN_IN)
+        raise Refused(Refused.NO_SIGN_IN, "access_key_id")
     if "access_key_id" not in kept:
-        raise Refused(Refused.NEW_SECRET)
+        raise Refused(Refused.NEW_SECRET, "secret")
     return kept
 
 
@@ -314,7 +318,7 @@ def test_values(db, values, secret, who=None, ip=None, now=None):
         raise Refused(Refused.OFF if v["kind"] == "off" else Refused.NOT_YET)
     sign_in = sign_in_for(db, v, secret)
     host = net.host_of(v["endpoint"]) if v["endpoint"] else ""
-    steps = None
+    steps, field = None, None
     try:
         p = net.Permit(PURPOSE, {net.host_of(_url_of(v))},
                        lambda h, purpose: outside.record(db, None, h, purpose, who, ip))
@@ -324,9 +328,10 @@ def test_values(db, values, secret, who=None, ip=None, now=None):
             t = offsite_s3.Target(p, v["endpoint"], v["bucket"], v["prefix"], v["region"], v["addressing"],
                                   sign_in["access_key_id"], sign_in["secret"])
     except TARGET_ERRORS as e:
-        steps = [{"step": "write", "ok": False, "said": str(e)}]
+        steps, field = [{"step": "write", "ok": False, "said": str(e)}], e.field
     if steps is None:
         steps = t.test(v["deletes"], v["lock_days"])
+        field = t.failed_field
     for s in steps:
         if s["step"] == "lock":
             s["lock"] = s["ok"] and s["said"] == LOCK_SAID
@@ -338,7 +343,8 @@ def test_values(db, values, secret, who=None, ip=None, now=None):
         _TESTED.pop(k, None)
     if ok:
         _TESTED[_tested_key(v, sign_in)] = (t0, v["deletes"])
-    return {"steps": steps, "ok": ok, "lock_on": lock_on}
+    return {"steps": steps, "ok": ok, "lock_on": lock_on,   # (a failed step's field: beside the steps, as a refusal's is)
+            **({"code": "offsite_field", "field": field} if field else {})}
 
 
 def tested(values, secret, now=None, deletes="sanguity"):
@@ -468,7 +474,15 @@ def _retry_at(db):
 def _to_send(db, cfg, tid, now):
     """The backups due to be sent now, oldest first: the newest alone to a target that has none; then with "every"
     each one newer than the newest copy there; with "daily" or "weekly" the newest, when it's newer than the newest
-    copy there and that was sent SEND_EVERY ago or more."""
+    copy there and that was sent SEND_EVERY ago or more. Never one that's there already (a lone backup dated ahead of the
+    clock, which _newest_sent doesn't count), unless its copy failed its check: that one is sent again."""
+    there = {r["name"] for r in db.execute("""SELECT name FROM offsite_copies WHERE target=? AND state='present'
+                                              AND check_ok IS NOT 0""", (tid,))}
+    return [n for n in _newer(db, cfg, tid, now) if n not in there]
+
+
+def _newer(db, cfg, tid, now):
+    """_to_send's, by the names' dates alone."""
     local = _local(now)
     newest = _newest_sent(db, tid, now)
     if not local:

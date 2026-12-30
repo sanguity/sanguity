@@ -51,13 +51,13 @@ memo, so a key is the same whatever is chosen and a later export overlapping an 
 ":2" for a repeat within a file. A key an earlier file of the upload made is that row listed twice, left out.
 """
 import collections
-import os
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
-from .common import MAX_MONEY, NotRead, says_impossible_dates, too_much_money, ymd
+from .csv_labs import DAY_FIRST, MONTH_FIRST
+from .common import file_size, MAX_MONEY, NotRead, opened, says_impossible_dates, too_much_money, took, ymd
 
 NAME = "payments-qif"
 LABEL = "QIF"
@@ -94,9 +94,6 @@ LEFT_OUT = ("transfers", "listed twice in the upload", "with no category")
 _POINT = re.compile(r"([-+]?)(?=[0-9]|\.[0-9])([0-9]{1,3}(?:,[0-9]{3}){1,4}|[0-9]{0,15})(?:\.([0-9]{0,12}))?")
 _COMMA = re.compile(r"([-+]?)(?=[0-9]|,[0-9])([0-9]{1,3}(?:\.[0-9]{3}){1,4}|[0-9]{0,15})(?:,([0-9]{0,12}))?")
 _CHECK = re.compile(r"[0-9]{1,10}")   # a check's number, as N gives it
-MONTH_FIRST, DAY_FIRST = "month first", "day first"
-MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
-          "December")
 # a date with an apostrophe before its year, as Quicken writes one ("3/2'26", "12/21'2020"), once its padding is out
 _APOSTROPHE = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})'([0-9]{1,2}|[0-9]{4})")
 _LOW_YEAR = re.compile(r"(?<![0-9])0[0-9]{3}(?![0-9])")   # a year written with four digits, below 1000 ("0026", "0000")
@@ -124,7 +121,7 @@ def _first(path):
         text = _csv._read_text(path, limit=4096)
     except UnicodeError:   # (UTF-16 broken in its first 4 KB)
         try:
-            with open(path, "rb") as f:
+            with opened(path) as f:
                 text = f.read(4096).decode("utf-16", errors="replace")
         except OSError:
             return ""
@@ -309,7 +306,7 @@ def _files(files):
         if not _header(_first(path)):
             warn.add(NotRead(NOT_QIF.format(rel=rel), rel))
             continue
-        if os.path.getsize(path) > _csv.MAX_BYTES:
+        if file_size(path) > _csv.MAX_BYTES:
             raise ValueError(TOO_BIG.format(rel=rel))
         try:
             text = _csv._read_text(path)
@@ -329,6 +326,7 @@ def _files(files):
                     raise ValueError(TOO_MANY_CATEGORIES.format(n=MAX_CATEGORIES))
         n, parts = n + len(records), parts + split
         found.append((rel, records))
+        took(rel)
     if not found:
         raise ValueError(NO_QIF)
     if not n:
@@ -434,9 +432,7 @@ def _question(unsure):
     both ways, with how many rows each answer reads. Built here, not by _payments.offer, so month first stays first."""
     a, b, y, sep = unsure[0]["sample"]
     k = len(unsure)
-    return {"key": "dates", "label": f"Dates such as {a}{sep}{b}{sep}{y} mean", "more": 0, "items": [
-        {"name": MONTH_FIRST, "n": k, "label": f"{b} {MONTHS[a - 1]} {y}, month first"},
-        {"name": DAY_FIRST, "n": k, "label": f"{a} {MONTHS[b - 1]} {y}, day first"}]}
+    return {"key": "dates", "label": f"Dates such as {a}{sep}{b}{sep}{y} mean", "more": 0, "items": _csv.date_items(a, b, y, k)}
 
 
 def _answer(v):

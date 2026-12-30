@@ -121,15 +121,54 @@ python tests/test_growth.py            # BMI (#195), and the growth charts' tabl
 python tests/test_condition_presets.py # dashboard presets by condition: the definitions file, matching, children (#186)
 python tests/test_lab_test_pages.py    # "What is this test?" links: the table's addresses and hosts, coverage, the route (#163)
 python tests/test_explanations.py      # what records mean: the file, its wording lint, the route (#1520)
+python tests/test_repairs.py           # start-up repairs of older records: finished past a record that can't be read, nothing changed at a second start, undo as before (#1068)
+python tests/test_ready.py             # whether the install says it's ready for 0.5.0: the repairs still owed, what was left, the same in Settings and on the command line (#1068)
+python tests/test_watch_keys.py        # a phone upload secret whose row can't be read: kept in the receiver's file, ended with its maker's access, logged and counted (#1068)
 python tests/test_backups.py           # backups in Admin: schedule, pruning, late warning, restore check
 python tests/test_offsite.py           # off-site backups (#156): sealing core, phrase, envelope, retention, tables and settings
 python tests/test_offsite_s3.py        # off-site S3 target (#156): signing, parts, lock, listings, a fake S3
 python tests/test_offsite_jobs.py      # off-site thread (#156): send, envelope, lease, prune, check, fetch, manage
 python tests/test_offsite_routes.py    # off-site routes and page (#156): admin only, fresh check, phrase, runs, no leaks
 python tests/test_offsite_recover.py   # off-site recovery (#156): setup.py recover-offsite, key file, copies, no leaks
+python tests/test_error_codes.py       # named errors: a refusal has a code beside its words, listed once, and the pages go by it, not by a sentence (#2172)
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
 python tests/test_sharing_port.py      # the sharing port (#1339): only share links and calendar feeds answer there
 python tests/test_demo_mode.py         # public demo mode (#1176): route verdicts, refusals, a database that can't be written, the visitor, the start checks, no outside contact, the limits
+python tests/test_phone_off.py         # phone mode off, as on every server: what's shared with the phone app answers, stores and logs as before
+python tests/test_server_unchanged.py  # what only the phone app does differently, asked both ways: a server's answer is the one it gave before
+python tests/test_phone_mode.py        # phone mode, the engine inside the phone app: only a caller in its own process is answered, on a few routes, the start checks, no outside contact
+python tests/test_phone_key.py         # phone mode's key, handed over by the app: no key file, a missing or wrong one stops the start; the copy before an update
+python tests/test_phone_backup.py      # the phone app's backup: one encrypted file that opens on its own or with its password, whole or not there; when it's asked for
+python tests/test_phone_restore.py     # the phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path
+python tests/test_phone_meds.py        # the phone app's Medications: the same rows, words and today's doses as the page's own code gives; a dose logged once, taken back
+python tests/test_phone_reminders.py   # the phone app's reminders: the next moments a dose is due over all profiles, across the clocks' changes, by the rule of a server's own notifications
+python tests/test_phone_zones.py       # the phone app after a flight: a dose logged in another time zone counts at the moment it was taken, the same on Today, in the week and for the reminders
+python tests/test_phone_zones_walk.py  # doses, flights and changes of the schedule in any order: none asked for again too soon, none silent, every answer the same
+python tests/test_phone_schedule.py    # the phone app's schedules: the form filled in, refused and sent as the page's own code does; a line added once, changed, paused, removed
+python tests/test_phone_taking.py      # Stopped taking and Started again in the phone app, for a file's medication: offered and saved as on the page, followed at once, each undone
+python tests/test_series.py            # one person's lab series, ready to show: the same as the page's own code gives, on every sample and ten years
+python tests/test_handed.py            # a file handed over open, as the phone app's reader has it: every importer reads it as it reads a path, and none opens a path itself
+python tests/test_phone_reader.py      # the phone app's file reader: the same records as the self-hosted app's, nothing of the app's given to it, and nothing it says taken as it is
+python tests/test_phone_timeline.py    # the phone app's Timeline and one record in words: the same as the page's own code gives; its search, and the corrections made there
+python tests/test_phone_labs.py        # the phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives
+python tests/test_phone_add.py         # files added in the phone app: one import, nothing left of it whatever stops it, one read at a time; its corrections and choices undone in any order
+python tests/test_phone_review.py      # the review of an import in the phone app: all that a file brings and changes said in words, nothing kept before Add, only what was shown saved
+python tests/test_phone_file.py        # what a file may hold on a phone: one the app couldn't show is refused at its review, and nothing of it is kept
+python tests/test_phone_undo.py        # undo in the phone app: every table and file as before, but for what the person changed since; never stuck
+python tests/test_phone_undo_walk.py   # imports, renames, schedules and undos in the phone app in any order: no schedule reminds for another medication, none starts or stops unsaid
+python tests/test_phone_overview.py    # the phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so
+python tests/test_phone_documents.py   # the phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with
+python tests/test_phone_type.py        # results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is
+python tests/test_phone_more.py        # the phone app's More: what was changed and its undo, what has no screen, the profile and its removal; its export, whole or as far as it can be read, what's missing said, and nothing left of it; one damaged record closes no way out
+python tests/test_phone_steady.py      # the phone app when something is wrong or it's elsewhere: a damaged database, another time zone, one damaged row, what's logged
+python tests/test_phone_activity.py    # activity data in the phone app that's damaged, cut short, gone or can't be read: the app opens, and the rest of it works
+python tests/test_phone_full.py        # the phone app with no room at all: said to be full, never damaged, and never that nothing was saved where something was
+python tests/test_phone_big.py         # the phone app with a big file: the rest of it never waits long for what's done with one
+python tests/test_phone_losses.py      # the phone app's whole starts on a database that lost some of what it had: nothing deleted by what it says, no start stopped by damaged records, and a removal that says what stays
+python tests/test_phone_move.py        # a whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked
+python tests/test_phone_words.py       # scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked
+python tests/test_phone_keep.py        # a photo or a PDF that holds no records in the phone app: waits to be kept as a document, kept whole or not at all, and undone
+python tests/test_phone_left.py        # what an import in the phone app leaves unread: every importer's fixtures, alone and mixed; named only where nothing was read of it, and no data left out of an export
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
@@ -173,9 +212,9 @@ docker compose up -d --build && python3 tests/docker_smoke.py --code <setup code
 ```
 
 A new test file needs adding to the compile step and as its own step in `check.yml`, except importer tests
-(`tests/test_importer_<name>.py`), which CI finds by themselves. The tests job runs in three shards at once: mark
-the step `if: matrix.shard == N` with the shard whose run is shortest (each takes about 10-16 minutes; the job's
-comment says what's in each). `tests/test_ci_changes.py` fails on a test step with no shard.
+(`tests/test_importer_<name>.py`), which CI finds by themselves. The tests job runs in seven shards at once: mark
+the step `if: matrix.shard == N` with the shard whose run is shortest (the job's comment says what's in each, and how
+long they take; 4 is the performance budgets', 5 to 7 are the phone app's). `tests/test_ci_changes.py` fails on a test step with no shard.
 
 ## Where things live
 

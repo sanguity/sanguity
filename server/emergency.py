@@ -149,9 +149,12 @@ def allergy_line(a):
         said = (a.get("said") or {}).get(k, [])
         other = [f"“{problems.plain(w).lower()}”, not ranked here" if problems.unranked(said, w) else problems.plain(w).lower() for w, _ in said[1:]]
         return problems.plain(a[k]).lower() + (f" (also recorded as {', '.join(other)})" if other else "")
-    return a["name"] + (f" ({', '.join(a['reactions'])})" if a["reactions"] else "") + (f", {words('severity')}" if a["severity"] else "") \
+    rest = (f" ({', '.join(a['reactions'])})" if a["reactions"] else "") + (f", {words('severity')}" if a["severity"] else "") \
         + (f", criticality {words('criticality')}" if problems.high(a["criticality"]) and not problems.grave(a["severity"]) else "") \
         + (f", {problems.ended_words(a)}" if a.get("ended") else "")
+    # (#2140) why one that says none is known is listed, after its name; only that is cut, so that the line fits the card
+    room = ecard.MOST_TEXT - len(a["name"]) - len(rest) - len(" (noted: )")
+    return problems.noted(a["name"], a.get("note", ""), max(20, min(120, room))) + rest
 
 
 def contact_line(c):

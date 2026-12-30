@@ -31,7 +31,7 @@ removing it, stops the next request even in the middle of a pull.
   proxy_answers()                         whether the proxy in force takes a connection (its settings are kept on it)
 
 In demo mode (#1176, `config.DEMO`) every one of these refuses with `DEMO_SAID` before any lookup, record or connection;
-`proxy_answers` answers True without asking.
+`proxy_answers` answers True without asking. In phone mode (`config.PHONE`, phone.py) the same, with `PHONE_SAID`.
 
 Each host is recorded once per permit and purpose (record(host, purpose)), before anything is sent to it, so an
 attempt that fails is listed too. Only the host is recorded: never a path, query, token or anything else sent.
@@ -67,6 +67,7 @@ class Refused(Exception):
 
 
 DEMO_SAID = "Demo mode makes no outside contact."   # (#1176) demo mode: nothing leaves the server, whatever a permit or a switch says
+PHONE_SAID = "The phone app makes no outside contact."   # phone mode: as demo mode
 
 
 def norm(host):
@@ -140,6 +141,8 @@ def policy(permit, host):
     switch, a blocked host, the permit's kind switched off. Read at each request (outside.refusal)."""
     if config.DEMO:
         raise Refused(DEMO_SAID)
+    if config.PHONE:
+        raise Refused(PHONE_SAID)
     if POLICY is None:   # (outside.py not imported yet: it sets it as it is)
         from . import outside   # noqa: F401
     why = POLICY(permit.purpose, host)
@@ -337,6 +340,8 @@ def open_socket(name, port, ip=None, timeout=20):
     bypassed. Only connection() and probe() use it, once their permit allowed the host."""
     if config.DEMO:
         raise Refused(DEMO_SAID)
+    if config.PHONE:
+        raise Refused(PHONE_SAID)
     p = proxy_for(name, ip)
     if ip:
         address_policy([ip])
@@ -364,8 +369,8 @@ def open_socket(name, port, ip=None, timeout=20):
 
 def proxy_answers(timeout=5):
     """(#1159) Whether the outbound proxy in force takes a connection (nothing is sent to it): tried and kept on that."""
-    if config.DEMO:
-        return True   # (#1176) never used in demo, so never asked
+    if config.DEMO or config.PHONE:
+        return True   # (#1176) never used in demo or phone mode, so never asked
     p = PROXY() if PROXY else None
     if p is None:
         return True

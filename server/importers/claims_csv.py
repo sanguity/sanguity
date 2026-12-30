@@ -31,10 +31,11 @@ import re
 from . import csv_labs as _csv
 from ._claims import DENIED as _DENIED, Claims, currency_cell, currency_of, currency_said, hkey, nice_drug, stage
 from ._payments import REREAD
-from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
+from .common import MAX_MONEY, Check, NotRead, column, number_text, too_much_money, took
 
 NAME = "claims-csv"
 LABEL = "Insurance claims spreadsheet (EOB CSV)"
+ASKS_DATES = True   # (#2032) parse takes dates and prefer and returns "dates", for the review to ask how they read
 INSURER = "Insurance"   # when the file has no insurer column and the caller names none
 
 FIELDS = {
@@ -178,7 +179,7 @@ def _missing_message(rel, header, cols):
     missing = [f for f in REQUIRED if f not in cols]
     names = ", ".join(DESCRIBE[f] for f in missing[:-1]) + (" and " if len(missing) > 1 else "") + DESCRIBE[missing[-1]]
     examples = "; ".join(f"{DESCRIBE[f]}: " + ", ".join(repr(s.title()) for s in FIELDS[f][:3]) for f in missing)
-    found = ", ".join(h.strip() for h in header if h.strip()) or "nothing"
+    found = ", ".join(column(h.strip()) for h in header if h.strip()) or "nothing"
     return (f"{rel} has no column for {names}. Name the column{'s' if len(missing) > 1 else ''} with a header "
             f"such as {examples}, or choose the columns by hand. Columns found: {found}.")
 
@@ -250,12 +251,13 @@ def _money(s, decimal_comma, before=False):
     return round(-float(x) if neg else float(x), 2)
 
 
-def parse(files, mapping=None, insurer=None):
+def parse(files, mapping=None, insurer=None, dates=None, prefer=None):
     """Claims from every spreadsheet in the upload, as {"data": data.json shape, "warnings": [...]}.
 
     mapping: optional {field: header text or column index} for files whose headers aren't recognised, with fields
     date, end, provider, billed, paid, owe, ded, status, claim, desc, code, kind and insurer. insurer: the plan's name
-    for files without an insurer column (default "Insurance"). Raises ValueError when no file can be read."""
+    for files without an insurer column (default "Insurance"). dates, prefer and the "dates" returned: how each file's
+    numeric dates read, as csv_labs.parse's (#2032). Raises ValueError when no file can be read."""
     warn = _csv._Warnings()
     found, errors = [], []
     for rel, path in _csv._candidates(files):
@@ -267,6 +269,7 @@ def parse(files, mapping=None, insurer=None):
         currency = currency_column(header, cols)
         _not_read(warn, rel, header, cols, rows, {currency_read(currency, rows)})
         found.append((rel, rows, cols, currency))
+        took(rel)
     if not found:
         if errors:
             raise ValueError(" ".join(e for _, e in errors))
@@ -275,17 +278,18 @@ def parse(files, mapping=None, insurer=None):
         warn.add(NotRead(f"Not read: {e}", rel, why=True))
 
     claims = collections.OrderedDict()   # claim number (or row) -> rows, in file order
-    currencies = set()
+    currencies, asked = set(), {}
     for rel, rows, cols, currency in found:
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         amounts = [get(c, f) for _, c in rows for f in ("billed", "paid", "owe", "ded")]
         decimal_comma = any(re.search(r"\d,\d{2}\)?$", a) for a in amounts) and \
             not any(re.search(r"\d\.\d{2}\)?$", a) for a in amounts)
-        order, guessed = _csv._date_order([get(c, "date") for _, c in rows] + [get(c, "end") for _, c in rows])
-        for sep in sorted(guessed):
-            how = "day/month" if order[sep] else "month/day"
-            warn.add(Check(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
-                                  f"settles it, so they were read as {how}. Check the dates if that's wrong."))
+        order, guessed, questions = _csv.read_dates([(get(c, "date"), get(c, "end")) for _, c in rows],
+                                                   (dates or {}).get(rel), prefer)
+        if questions:
+            asked[rel] = questions
+        for sep in guessed:
+            warn.add(Check(_csv.either_way(rel, sep, order[sep])))
         for line, cells in rows:
             if not any(c.strip() for c in cells):
                 continue
@@ -344,7 +348,7 @@ def parse(files, mapping=None, insurer=None):
         raise ValueError("No claims could be read from the spreadsheet." + (" " + " ".join(msgs) if msgs else ""))
     res = out.result()
     res["warnings"] = warn.list() + res["warnings"]
-    return res
+    return {**res, "dates": asked} if asked else res
 
 
 def _add(out, rows, default_insurer, void):

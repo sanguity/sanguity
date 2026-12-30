@@ -53,7 +53,7 @@ function prepRefLine(i) {
   const k = PREP_REF[i.kind] || "Record", t = i.target, day = d => d ? fmtD(dayTs(d)) : "";
   if (!t) return `${k} · ${i.gone || "No longer in the records"}`;
   if (i.kind === "journal") return [k, day(t.t), (t.title || "") + (t.severity != null ? ` (severity ${t.severity})` : "")].filter(Boolean).join(" · ");
-  if (i.kind === "result") return [k, day(t.on || t.d), [t.name, t.value, t.unit].filter(Boolean).join(" "), t.flag, t.range && `range ${t.range}`].filter(Boolean).join(" · ");
+  if (i.kind === "result") return [k, day(t.on || t.d) + (t.ahead ? ", dated ahead of today" : ""), [t.name, t.value, t.unit].filter(Boolean).join(" "), t.flag, t.range && `range ${t.range}`].filter(Boolean).join(" · ");
   return [k, t.text, t.due && `by ${day(t.due)}`, t.done && "done"].filter(Boolean).join(" · ");
 }
 /* an item's ⋯ button's name, "Question 2: more": each kind counted on its own, as the list numbers its questions */

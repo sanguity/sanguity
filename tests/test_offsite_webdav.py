@@ -1150,16 +1150,42 @@ class PlainRuns(unittest.TestCase):
         self.assertIsNone(offsite_jobs.view(self.db)["secret_kind"])
 
 
-class PageWords(unittest.TestCase):
-    """admin-offsite.js in node: the field each of WebDAV's sentences is about."""
+class PageWords(WithFake):
+    """The field the server names with each of WebDAV's sentences, for the page."""
 
     def test_a_refusal_s_field(self):
-        from tests.pagejs import page_js
         said = {offsite_jobs.Refused.NEW_PASSWORD: "password", E.UNAUTHORIZED: "password", offsite.BAD_PASSWORD: "password",
                 settings.OFFSITE_ADDRESS_WEBDAV: "endpoint", E.BAD_ADDRESS: "endpoint", E.BAD_NAME: "prefix",
                 E.NO_MOVE.format(status=405): None, E.NO_DATE: None, E.LIST_INCOMPLETE: None}
-        got = page_js(f"{json.dumps(list(said))}.map(s => ofsFieldOf(s))", ["dates.js", "admin-offsite.js"])
-        self.assertEqual(dict(zip(said, got)), said)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        place = {"kind": "webdav", "endpoint": self.fake.url, "prefix": "sanguity", "user": USER, "password": PASSWORD}
+        with TestClient(main.app, base_url="http://testserver") as c:
+            offsite_jobs.stop()
+            offsite_jobs._stop.clear()
+            uid = accounts.create(db, "wdfieldadmin", password=ADMIN_PW, is_admin=True)[0]
+            self.addCleanup(lambda: db.execute("DELETE FROM users WHERE id=?", (uid,)))
+            self.addCleanup(lambda: db.execute("DELETE FROM sessions WHERE user_id=?", (uid,)))
+            self.assertEqual(c.post("/api/login", json={"username": "wdfieldadmin", "password": ADMIN_PW}, headers=H).status_code, 200)
+
+            def ask(**over):
+                """(the sentence, the field) of the answer: a refusal's, or a Test connection's failed step."""
+                r = c.post("/api/offsite/test", json={**place, **over}, headers=H)
+                got = r.json()
+                return (got["steps"][-1]["said"] if r.status_code == 200 else got["detail"]), got.get("field")
+            answers = [ask(password=""), ask(password="zq7-wrong-password"), ask(password="a\nb"),
+                       ask(endpoint="ftp://zq7-typed"), ask(endpoint="sftp://nas.lan")]
+            self.fake.refuse_move = 405
+            answers.append(ask())
+            self.fake.refuse_move, self.fake.no_dates = None, True
+            answers.append(ask())
+            self.fake.no_dates, self.fake.list_as = False, "empty"
+            answers.append(ask())
+        # a folder name the setting takes is one the target takes, so no route says this one: at the target
+        with self.assertRaises(E) as cm:
+            make(self.fake, prefix="sanguity/..")
+        answers.append((cm.exception.said, cm.exception.field))
+        self.assertEqual(dict(answers), said)
 
 
 if __name__ == "__main__":

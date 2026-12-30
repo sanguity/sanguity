@@ -15,7 +15,7 @@ import datetime
 import json
 import re
 
-from . import crypto, db as dbm, edits, records, stale, summary
+from . import clock, crypto, db as dbm, edits, records, stale, summary
 
 KINDS = ("question", "note", "journal", "result", "followup")
 REFS = ("journal", "result", "followup")   # the kinds that point at a record, read live when shown
@@ -201,10 +201,17 @@ def _on(p):
     return {"on": p["d"]} if p["d"] != p["w"] else {}
 
 
-def _resolve(db, pid, uid, data, items):   # data: the records, or a function giving them (read only for a result's reference)
+def _ahead(p, today):
+    """{"ahead": True} for a result dated after today (YYYY-MM-DD, the reader's; None: not asked), else {} (#2033)."""
+    return {"ahead": True} if today and p["d"] > today else {}
+
+
+def _resolve(db, pid, uid, data, items, today=None):   # data: the records, or a function giving them (read only for a result's reference)
     """Each reference item given its "target", read live from this profile's records ({...}, or None with "gone" said):
     a journal entry's kind, day, title and severity; a follow-up's text, due day and done; a result's value on that
-    day (the newest that day), the report's range and its flag, as the visit summary reads them (#752)."""
+    day (the newest that day), the report's range and its flag, as the visit summary reads them (#752),
+    "ahead" where it's dated after today (#2033; a date, the reader's: None marks nothing)."""
+    now = today and today.isoformat()
     from . import followups, journal, ranges, settings   # (here: followups imports calendar, which imports this module)
     refs = [i for i in items if i["kind"] in REFS]
     if not refs:
@@ -233,7 +240,7 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
                 xs = (said.get(name) if isinstance(name, str) else None) or []
                 x = _words_on(xs, d) or _words_on([{**p, "w": d} for p in xs if isinstance(d, str) and was(p) == d], d)
                 if x is not None:
-                    target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on({**x, "w": d})}
+                    target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on({**x, "w": d}), **_ahead(x, now)}
                 i["target"] = target
                 if target is None:
                     i["gone"] = _gone(ref, xs, was)
@@ -242,7 +249,7 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
             pt = next((p for p in ps if p["w"] == d), None) or next((p for p in ps if d and was(p) == d), None)
             if pt is not None and isinstance(d, str):
                 target = {"name": name, "unit": unit, "d": d, "value": summary.value_text(pt), "range": summary.range_text(pt),
-                          "flag": summary.out_of_range(pt), **_on({**pt, "w": d})}
+                          "flag": summary.out_of_range(pt), **_on({**pt, "w": d}), **_ahead(pt, now)}
             if target is None:
                 i["gone"] = _gone(ref, ps, was)
         i["target"] = target
@@ -273,7 +280,7 @@ def preps(db, pid, uid, today, data=None, results=True):
         for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
             i["position"] = n
     _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)),
-             [i for i in general + [i for its in by_prep.values() for i in its] if results or i["kind"] != "result"])
+             [i for i in general + [i for its in by_prep.values() for i in its] if results or i["kind"] != "result"], today)
     for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
         r = dict(zip(_PREP_COLS.split(", "), r))
         b = _open(r["body"])
@@ -302,7 +309,7 @@ def ref_line(i, day):
         return " · ".join(x for x in (k, day(t.get("t")) if t.get("t") else "",
                                       (t.get("title") or "") + (f" (severity {t['severity']})" if t.get("severity") is not None else "")) if x)
     if i["kind"] == "result":
-        return " · ".join(x for x in (k, day(t.get("on") or t["d"]) if t.get("d") else "",
+        return " · ".join(x for x in (k, day(t.get("on") or t["d"]) + (", dated ahead of today" if t.get("ahead") else "") if t.get("d") else "",
                                       " ".join(str(v) for v in (t.get("name"), t.get("value"), t.get("unit")) if v),
                                       t.get("flag"), t.get("range") and f"range {t['range']}") if x)
     return " · ".join(x for x in (k, t.get("text"), t.get("due") and f"by {day(t['due'])}", t.get("done") and "done") if x)
@@ -350,7 +357,8 @@ def _ref_key(kind, ref):
 def candidates(db, pid, uid, prep_id, today):
     """(§5.3) What may be pulled into a prep (prep_id; None: the general one) since the last visit: the journal's
     entries (newest first, at most JOURNAL_MOST), the results (one per lab and unit since then: its newest flagged
-    result, as the visit summary's out of range rows, else its newest; read as _resolve reads a reference to that day,
+    result, as the visit summary's out of range rows, else its newest; either up to today, one dated ahead only without one
+    ("ahead", #2033); read as _resolve reads a reference to that day,
     its newest result that day; the flagged first, then as the summary orders them, at most RESULTS_MOST) and the open
     follow-ups (due first). Each says whether it's in the prep as this person sees it (_visible: another's private one
     never marks it). An appointment's prep starts from its day as the records' upcoming list has it now (_appt: a
@@ -372,28 +380,30 @@ def candidates(db, pid, uid, prep_id, today):
     ents = [e for e in journal.listing(db, pid) if (day_of(e.get("t")) or "") > s["date"]]
     ents.sort(key=lambda e: (str(e["t"]), e["id"]), reverse=True)
     cfg = settings.merged(db, pid, uid)
-    series = summary._series(data, ranges.config(cfg), day_of)
+    series = summary._series(data, ranges.config(cfg), day_of, today.isoformat())
     key_labs = set(summary.picked(series, (cfg.get("overview") or {}).get("keyLabs") or []))   # (#1648) each unit's
     rows, moved = [], _moved(data)
     there = lambda name, unit, d, p, words: any(("result", name, unit, x, words) in have for x in (d, moved.get((name, str(p["t"])))))   # noqa: E731
+    now = today.isoformat()
+    recent = lambda ps: [p for p in ps if p["d"] > s["date"]]   # noqa: E731
     for x in summary.each(series):
-        pts = [p for p in x["pts"] if p["d"] > s["date"]]
+        pts = recent(x["pts"])
         if pts:
             # (review) its newest flagged one, as the summary's out of range row, else its newest; read as a reference to
             # that day reads it (_resolve: the newest result that day)
-            d = next((p["w"] for p in reversed(pts) if summary.out_of_range(p)), pts[-1]["w"])
+            d = summary._latest([p for p in pts if summary.out_of_range(p)] or pts, now)["w"]
             p = next(p for p in reversed(pts) if p["w"] == d)
-            rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), "value": summary.value_text(p),
+            rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), **_ahead(p, now), "value": summary.value_text(p),
                          "range": summary.range_text(p), "flag": summary.out_of_range(p),
                          "in": there(x["name"], x["unit"], d, p, False)})
     for name, ps in summary.words(data, day_of).items():   # (#1236) those given in words, as the numbers: its newest flagged, else its newest
-        ps = [p for p in ps if p["d"] > s["date"]]
+        ps = recent(ps)
         if ps:
-            p = _words_on(ps, next((p["w"] for p in reversed(ps) if p["flag"]), ps[-1]["w"]))
-            rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
+            p = _words_on(ps, summary._latest([p for p in ps if p["flag"]] or ps, now)["w"])
+            rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), **_ahead(p, now), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
                          "words": True, "in": there(name, "", p["w"], p, True)})
     rows.sort(key=lambda r: r["name"].casefold())
-    rows.sort(key=lambda r: r.get("on") or r["d"], reverse=True)
+    rows.sort(key=lambda r: (lambda d: (d <= now, d))(r.get("on") or r["d"]), reverse=True)
     rows.sort(key=lambda r: r["name"] not in key_labs)
     rows.sort(key=lambda r: not r["flag"])   # out of range first (stable: the summary's order within)
     fus = [f for f in followups.listing(db, pid) if not f.get("done")]
@@ -941,10 +951,6 @@ def for_export(db, pid, uid):
     return out, mine
 
 
-def _stamp(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 2 ** 42 else None
-
-
 def _name(v):
     return v[:_NAME_MAX] if isinstance(v, str) else None
 
@@ -961,7 +967,7 @@ def _export_item(x):
             "ref": None if kind not in REFS or ref is None else _ref_shape(kind, ref),
             "state": _state(x.get("state") or "open"), "answer": _answer(x.get("answer")),
             "followup": _id({"id": x.get("followup")}), "carried_from": _id({"id": x.get("carried_from")}),
-            "by": _name(x.get("by")) or "", "at": _stamp(x.get("at")), "changed": _stamp(x.get("changed")),
+            "by": _name(x.get("by")) or "", "at": clock.stamp(x.get("at")), "changed": clock.stamp(x.get("changed")),
             "changed_by": _name(x.get("changed_by"))}
 
 
@@ -1000,8 +1006,8 @@ def from_export(x):
     done = x.get("done", False)
     if not isinstance(done, bool):
         raise PrepError(EXPORT_DONE)
-    return {"appt": appt, "visit": visit, "done": done, "done_at": _stamp(x.get("done_at")) if done else None,
-            "by": _name(x.get("by")) or "", "at": _stamp(x.get("at")), "changed": _stamp(x.get("changed")),
+    return {"appt": appt, "visit": visit, "done": done, "done_at": clock.stamp(x.get("done_at")) if done else None,
+            "by": _name(x.get("by")) or "", "at": clock.stamp(x.get("at")), "changed": clock.stamp(x.get("changed")),
             "changed_by": _name(x.get("changed_by")), "items": _export_items(x)}
 
 

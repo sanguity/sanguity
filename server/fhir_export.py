@@ -54,9 +54,9 @@ Not in it: NOT_MAPPED, which the page and README.txt name too (README.txt with h
 left unticked.
 Written as it's sent, a resource at a time, like Export everything (export.py).
 """
-import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
+import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile, zlib
 
-from . import clock, crossmatch, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
+from . import clock, config, crossmatch, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
 from .importers import common
 
 # what can be ticked, in the order the page lists them (www/js/sharing.js asks for them: GET .../export/fhir)
@@ -403,17 +403,21 @@ class Bundle:
     def __init__(self, p, zone):
         self.zone, self.pid = zone, f"{p['pid']}|{p['created']}"
         self.shared, self.used, self.files, self.left = {}, set(), {}, {}
+        self.numbered = {}   # what named a record -> the last number an id of it was given (rid)
         self.patient = self.rid("Patient", "patient")
 
     def rid(self, rtype, *key):
         """A stable id: a uuid5 of the profile, the resource type and what names the record (the same record twice,
         with nothing to tell them apart, gets "|2" and so on, in the order the records come)."""
         base = "|".join([self.pid, rtype, *map(str, key)])
-        i, n = str(uuid.uuid5(NS, base)), 1
-        while i in self.used:
+        n = self.numbered.get(base, 0)   # (those up to it are all used)
+        while True:
             n += 1
-            i = str(uuid.uuid5(NS, f"{base}|{n}"))
+            i = str(uuid.uuid5(NS, base if n == 1 else f"{base}|{n}"))
+            if i not in self.used:
+                break
         self.used.add(i)
+        self.numbered[base] = n
         return i
 
     def ref(self, rtype, rid, display=None):
@@ -745,15 +749,26 @@ def _problems(b, data, card_allergy=False):
         date = str(p.get("date") or "")[:10] or None
         if p.get("type") == "Allergy":
             sev, told = str(p.get("severity") or "").lower(), problems.reactions(p)
-            crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower())
+            crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower()) \
+                or ("high" if problems.high(str(p.get("criticality") or "")) else None)   # ("High criticality", "CRITH": listed by it, so it goes out)
             system = {"SNOMED CT": "http://snomed.info/sct", "RxNorm": RXNORM}.get(p.get("system"), p.get("system")
                                                                                    if str(p.get("system") or "").startswith(("http", "urn:")) else None)
             none = None if allergic or system and p.get("code") else problems.none_code(p)   # (none known, and no record of one: coded as that)
+            note = None
+            if problems.listed_though_none_known(p):   # (#2140) its note goes out with it, and no code of none known
+                if str(p.get("code")) in common.NONE_CODES:
+                    system = None
+                note = p["note"] if isinstance(p.get("note"), str) and common.says_more(p["note"]) else None
+                if sev and not any(_text(r) for r in told):   # (R4 has nowhere else for a severity without a reaction)
+                    note = "; ".join(x for x in (note, f"Severity recorded: {_text(p['severity'])}") if x)
+                coded = system and common.names_something(p.get("code"), system)
+                if not (note or crit == "high" or coded or any(common.says_more(r) for r in told)):
+                    note = "Listed as an allergy in Sanguity."   # (nothing else that goes out would keep it listed when loaded back)
             yield _clean({"resourceType": "AllergyIntolerance", "id": b.rid("AllergyIntolerance", key),
                           "clinicalStatus": cc(status, coding("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
                                                               ALLERGY_STATUS.get(status.lower()))) if status.lower() in ALLERGY_STATUS else None,
                           "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding("http://snomed.info/sct", none) if none else coding(system, p.get("code")) if system else None),
-                          "patient": b.subject(), "onsetDateTime": date,
+                          "patient": b.subject(), "onsetDateTime": date, "note": [{"text": note}] if note else [],
                           "reaction": [{"manifestation": [cc(r) for r in told if _text(r)],
                                         "severity": sev if sev in ("mild", "moderate", "severe") else None}] if told else []})
             continue
@@ -840,13 +855,14 @@ def _meds(b, data):
             continue
         if e.get("k") == "med" and e.get("id") in changed:
             s = changed[e["id"]]
-            e, d = {**e, "title": s.get("title") or e.get("title")}, {**d, **_med_said(s)}
+            e, d = {**e, "title": s.get("title") or e.get("title"), "end": None}, {**d, "stop": None, **_med_said(s)}
         if e.get("k") == "med":
             med = cc(e.get("title") or "Medication", coding(RXNORM, d.get("rxnorm")))
             last = medications.last_listed(d.get("status"))   # on an earlier visit's list, not the newest
-            if last and e.get("id") not in changed and str(d.get("end") or "")[:10] > last:
-                d = {**d, "end": None}   # (an end after that day: its list since then no longer gives it)
-            end = b.t(d.get("end")) if d.get("end") else None
+            given = medications.given_end(d, e)
+            if last and e.get("id") not in changed and str(given or "")[:10] > last:
+                given = None   # (an end after that day: its list since then no longer gives it)
+            end = b.t(given) if given else None
             unsaid = "unknown" if last else "active"
             contained, based = [], []
             if _text(d.get("prescriber")):   # the prescription it's from, naming who prescribed it
@@ -873,7 +889,8 @@ def _meds(b, data):
                                          "medicationCodeableConcept": cc(e.get("title") or "Medication"), "subject": b.subject(),
                                          "requester": b.party("Practitioner", d.get("prescriber"))}))
                 auth.append({"reference": "#rx"})
-            pharmacy = d.get("pharmacy") or (e.get("sub", "").split(" · ")[1] if e.get("sub", "").count(" · ") >= 2 else None)
+            said = (e.get("sub") or "").split(" · ")
+            pharmacy = d.get("pharmacy") or (said[1] if len(said) > 2 else None)
             yield _clean({"resourceType": "MedicationDispense", "id": b.rid("MedicationDispense", b.keyed(e)), "contained": contained,
                           "status": "completed", "medicationCodeableConcept": cc(e.get("title") or "Medication", coding(RXNORM, d.get("rxnorm"))),
                           "subject": b.subject(), "performer": [{"actor": b.party("Organization", pharmacy)}] if _text(pharmacy) else [],
@@ -1191,7 +1208,7 @@ def _home(b, watch):
 def _waveform(path):
     try:
         w = ecg.unpack(crypto.read_file(path))   # gzipped JSON, sealed (or a receiver's file from before sealing)
-    except (OSError, ValueError, EOFError, TypeError, crypto.KeyError_):
+    except (OSError, ValueError, EOFError, TypeError, crypto.KeyError_) + ((zlib.error,) if config.PHONE else ()):
         return None
     return w if isinstance(w, dict) and w.get("samples") else None
 

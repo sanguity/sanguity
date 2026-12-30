@@ -7,10 +7,9 @@ invented and nothing is judged. Malformed rows are skipped, never raised. Standa
 """
 import re
 
-# SNOMED CT's codes for none known, each in words for a record whose own don't say it (the Overview's ovNoneKnown too)
-NKA_CODES = {"716186003": "No known allergies", "409137002": "No known drug allergies", "429625007": "No known food allergies",
-             "428607008": "No known environmental allergies"}
-_NKA = re.compile(r"^\s*(no known|nka\b|nkda\b|no allerg)", re.I)
+from .importers.common import (NKA_CODES, NONE_CODES, NONE_SAID as _NONE_SAID, all_none as _all_none, allergy_name as _allergy_name, kinds as _kinds,
+                               names_something, no_name as _no_name, none_parts as _none_parts, says_more, says_none_known, spelled as _spelled)
+
 _WRONG = re.compile(r"^(refuted|entered[ -]in[ -]error)$", re.I)
 _ENDED = re.compile(r"^(resolved|inactive)$", re.I)
 
@@ -78,52 +77,79 @@ def _worst(said, grades):
     return sorted(out.values(), key=lambda x: (-_grade(x[0], grades), bool(_NO_WORD.match(plain(x[0]).replace("-", " ")))))
 
 
-def _allergy_name(p):
-    return _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
-
-
-# words that say only that none is known, of all kinds or of some, each part of them read alone: "NKDA (No known drug
-# allergies)", "No known food or drug allergies", "No known allergies to medications". Anything more may name one
-_KIND = r"(?:drug|medication|medicine|food|environmental|medicinal|medical|latex|seasonal|contrast|insect)s?"
-_KINDS = rf"{_KIND}(?:(?:, {_KIND})*,? (?:or|and|&) {_KIND}|(?: ?/ ?{_KIND})+)?"   # (a comma only in a list that ends in "or": "drug, latex allergy" may be one)
-_WHAT = r"(?:allerg(?:y|ies)|intolerances?|sensitivit(?:y|ies)|adverse reactions?)"
-_NONE_SAID = re.compile(rf"nk[df]?a(?:(?:, ?| ?/ ?| and )nk[df]?a)*|no(?: known| current| active| reported| recorded| documented){{0,3}}(?: {_KINDS})? {_WHAT}(?:(?: (?:or|and|&) | ?/ ?){_WHAT})?"
-                        rf"(?: to (?:any )?{_KINDS})?(?: (?:on file|on record|known|reported|recorded|documented|at this time))?"
-                        rf"|situation|finding|confirmed|verified", re.I)
-_PARTS = re.compile(r"[.;:()\[\]–—]| - ")
-_NO_NAME = re.compile(r"\W*(?:none(?: known)?|allerg(?:y|ies)|not on file|unknown|n/?a)?\W*", re.I)
-
-
-def _no_name(words):
-    """Whether these words name nothing ("None", "Allergies", ""). Over 200 characters: no, unread, as a long one is slow."""
-    return len(words) <= 200 and bool(_NO_NAME.fullmatch(words))
-
-
-def _only_none(words):
-    parts = [x for part in _PARTS.split(" ".join(words[:201].split())) if (x := part.strip(" ,"))]
-    return len(words) <= 200 and bool(parts) and all(_NONE_SAID.fullmatch(x) for x in parts)
-
-
 def _reacted(p):
-    """Whether an allergy record gives a reaction, which "None" and the like aren't."""
-    return any(not _no_name(_text(r)) for r in reactions(p))
+    """Whether an allergy record gives a reaction, which "None", "No known reactions" and the like aren't."""
+    return any(says_more(r) for r in reactions(p))
+
+
+def _graded(p):
+    """(#2140) Whether an allergy record says how bad it is, which one of none known has no reason to: a severity, or a high criticality."""
+    severity = plain(_text(p.get("severity"))).replace("-", " ")
+    return bool(severity) and not _NO_WORD.match(severity) or high(_text(p.get("criticality")))
+
+
+def _beside(p):
+    """Whether an allergy record says more than its substance does: in a note, a reaction not in the list, or a name that isn't the substance's."""
+    told = [p.get(k) for k in ("note", "notes", "comment", "comments", "description", "reaction")]
+    if not isinstance(p.get("reactions"), (list, str)):
+        told.append(p.get("reactions"))
+    name = re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
+    if rs := ", ".join(_text(r) for r in reactions(p)):
+        name = name.removesuffix(f" ({rs})")
+    if name.casefold() != _text(p.get("substance")).casefold():
+        told.append(name)
+    return any(says_more(x) for t in told for x in (t if isinstance(t, list) else [t]))
 
 
 def _says_none(p):
     """The words of a record that says only that no allergies are known, or "". One whose words say more ("No known drug
-    allergies except penicillin"), or that gives a reaction, is an allergy's, listed in its own words whatever its code:
-    a line too many is the smaller fault."""
+    allergies except penicillin"), or that gives a reaction, a severity, a note or the code of a substance, is an
+    allergy's, listed in its own words: a line too many is the smaller fault."""
     name, code = _allergy_name(p), NKA_CODES.get(str(p.get("code") or ""), "")
-    if _reacted(p):
+    if _reacted(p) or _graded(p) or names_something(p.get("code"), p.get("system")) or _beside(p):
         return ""
-    if _no_name(name):
+    if code and (_no_name(name) or name.casefold() == "nkfa" and _none_kind(code) == "food"):   # (the letters few know, in words)
         return code
-    return (name if _NKA.match(name) else code) if _only_none(name) else ""
+    return name if _none_parts(name) else code if code and len(name) <= 200 and _all_none(name, _NONE_SAID) else ""
+
+
+def listed_though_none_known(p):
+    """(#2140) Whether an allergy record that says none is known is listed for something beside its words or code saying so, or though its words
+    say so. One only coded so, in words not read here (another language), with nothing beside it, isn't."""
+    return says_none_known(p) and not _says_none(p) and bool(_none_parts(_allergy_name(p)) or _reacted(p) or _graded(p) or _noted(p))
+
+
+def _noted(p):
+    """The note of a record that says none is known, where it says more than that: why it's listed; else ""."""
+    note = p.get("note")
+    return _text(note) if isinstance(note, str) and says_none_known(p) and says_more(note) else ""
+
+
+def noted(name, note, most):
+    """(#2140) "No Known Allergies (noted: Hives with penicillin)": an allergy's name with why it's listed, the note cut to most characters."""
+    return f"{name} (noted: {note if len(note) <= most else note[:most - 1].rstrip() + '…'})" if note else name
+
+
+def marked(rows):
+    """The problem list's rows for the page: each allergy's whose words or code say that none is known with "noneKnown", whether
+    it says only that (#2140), and one that says more with its note as "noted". Any other has neither, whatever a file gave it."""
+    out = []
+    for p in rows:
+        if isinstance(p, dict) and p.get("type") == "Allergy":
+            p = {k: v for k, v in p.items() if k not in ("noneKnown", "noted")}
+            none = bool(_says_none(p))
+            if not none and (note := _noted(p)):   # (for the Overview's row, cut as it prints it)
+                p["noted"] = note if len(note) <= 160 else note[:159].rstrip() + "…"
+            if none or says_none_known(p):
+                p["noneKnown"] = none
+        out.append(p)
+    return out
 
 
 def _none_kind(words):
     """What a record of none known is of, so that two of one kind are one line: food, drug, environment, all; else its words."""
-    kinds = [k for k, rx in (("food", r"food|nkfa"), ("drug", r"drug|medic|nkda"), ("environment", r"environment")) if re.search(rf"\b(?:{rx})", words, re.I)]
+    words = _spelled(words)
+    kinds = _kinds(words)
     if len(kinds) == 1:
         return kinds[0]
     return "all" if re.match(r"(?:no known allerg\w*|no allerg\w*|nka)[^a-z]*$", words, re.I) else words.casefold()
@@ -137,7 +163,8 @@ def none_code(p):
     None where they say anything else or more ("No known drug allergies except penicillin"), or the record was taken back.
     Of the record alone: has_allergy says whether others disagree."""
     words = _allergy_name(p)
-    if not _NONE_ALONE.fullmatch(words) or _WRONG.match(_text(p.get("status"))):
+    parts = _says_none(p) and _none_parts(words)
+    if not parts or not all(_NONE_ALONE.fullmatch(x) for x in parts) or _WRONG.match(_text(p.get("status"))):
         return None
     return {"all": "716186003", "drug": "409137002", "food": "429625007", "environment": "428607008"}.get(_none_kind(words))
 
@@ -147,7 +174,7 @@ def has_allergy(data):
     is known, or a condition named as one ("Allergy to penicillin")."""
     return any(isinstance(p, dict) and not _WRONG.match(_text(p.get("status"))) and not _ENDED.match(_text(p.get("status")))
                and (p.get("type") == "Allergy" or "allerg" in _text(p.get("name")).lower())
-               and (_reacted(p) or not (none_code(p) or _says_none(p) and str(p.get("code") or "") in NKA_CODES)) for p in (data or {}).get("problems") or [])
+               and not _says_none(p) for p in (data or {}).get("problems") or [])
 
 
 def none_known(data):
@@ -191,6 +218,8 @@ def allergies(data):
             r = _text(r)
             if r and r.lower() not in (x.lower() for x in a["reactions"]):
                 a["reactions"].append(r)
+        if note := _noted(p):
+            a.setdefault("note", {})[note] = None   # (each once, joined below)
         d = str(p.get("date") or "")[:10]
         for k, words in a["_said"].items():
             if _text(p.get(k)):
@@ -205,6 +234,8 @@ def allergies(data):
             a["date"], a["src"] = d, src or a["src"]
         a["src"] = a["src"] or src
     for a in seen.values():
+        if "note" in a:
+            a["note"] = "; ".join(a["note"])
         if "ended" in a:
             a["ended"] = list(a["ended"].values())
         given = a.pop("_said")

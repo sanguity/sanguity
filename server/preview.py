@@ -62,7 +62,7 @@ One rule for a result already here (#868), an upload's, a sync's and Type them i
 import collections, functools, copy, json, re
 from datetime import datetime, timezone
 
-from . import crossmatch, edits, oop, ranges, records
+from . import config, crossmatch, edits, oop, ranges, records
 from .importers import common
 from .importers._claims import stage
 from .importers._payments import BEFORE, REREAD
@@ -999,7 +999,10 @@ def _changed(db, pid, data, dups):
             for target, old, base in [y for k in (x.get("key"), was is not None and x.get(BEFORE)) if isinstance(k, str) for y in have.get((path, k)) or []]:
                 if not _same_source(x["key"], sent, old, base, saved=made.get(target)) or was is None and _older(sent, old):
                     continue
-                now = _kept(old, sent) if was is None else _amounts(old, sent, was)
+                # (#2140) an allergy that says none is known is listed for these: what a file known to be newer no longer sends of them goes
+                gone = ("note", "reactions", "severity", "criticality") if x.get("type") == "Allergy" and common.says_none_known(x) and common.says_none_known(old) \
+                    and _age(sent.get(VER) or {}, old.get(VER) or {}) == "newer" else ()
+                now = _kept(old, sent, gone) if was is None else _amounts(old, sent, was)
                 if _canon(_bare(old)) != _canon(_bare(now)):
                     meta.setdefault(path, set()).add(n)
                     entries[(path, n)] = (target, old["key"], now, _what([(old, now)]))
@@ -1683,7 +1686,7 @@ def change(db, pid, iid, data, dups, stored):
     is here), its body, details and Costs row (a document's file kept by stored(url), as an upload's are), or its entry
     of a list (sync._apply_meta), with what each was kept (sync_changes) so undoing import iid puts it back
     (sync.unapply), as a sync's changes are. -> how many records here it updated"""
-    from . import medications, profiles as prof, sync   # (they import this module)
+    from . import medications, phone_undo, profiles as prof, sync   # (they import this module)
     c, n = dups.get("changed") or {}, 0
     rows = []   # (the record here, what it'll be: its body, details and Costs row)
     for i in sorted(c.get("events") or ()):
@@ -1692,7 +1695,9 @@ def change(db, pid, iid, data, dups, stored):
             if r is not None:
                 rows.append((r, body, d, cost))
     # (#960) a medication its source renames: what hangs on it follows it (medications.follow), as a person's rename
-    meds = medications.of_records(db, pid) if medications.renames((records._dec(r["body"]), body) for r, body, *_ in rows) else None
+    meds = None
+    if medications.renames((records._dec(r["body"]), body) for r, body, *_ in rows):
+        meds = phone_undo.without(db, pid, iid) if config.PHONE else medications.of_records(db, pid)
     for r, body, d, cost in rows:
         old_b, old_d = records._dec(r["body"]), records._dec(r["detail"])
         old_c = records._dec(r["cost"]) if r["cost"] is not None else None
@@ -1709,7 +1714,7 @@ def change(db, pid, iid, data, dups, stored):
                    (records._enc(body), None if d is None else records._enc(d), None if cost is None else records._enc(cost), r["id"]))
         n += 1
     if meds is not None:
-        sync.moved(db, iid, medications.follow(db, pid, meds))
+        sync.moved(db, iid, phone_undo.followed(db, pid, iid, meds) if config.PHONE else medications.follow(db, pid, meds))
     entries = [(target, path, key, entry) for (path, k), (target, key, entry, _) in sorted((c.get("entries") or {}).items())
                if k in (c.get("meta") or {}).get(path, ())]
     if entries:

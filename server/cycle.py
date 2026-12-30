@@ -368,18 +368,23 @@ def _together(periods):
     entry: its "from" and "to" the first of them's, its "periods" each app's own [{from, to, app, source}], no dates or
     length made from both. Only where each app has one of them and each shares more than an end day with every other:
     any others stay as logged."""
-    def one(p, q):   # q starts on p's first day or later
-        apps = p["app"] != q["app"] or (p["source"] and q["source"] and p["source"] != q["source"])
-        return bool(apps) and q["from"] < p["to"]
-    periods = sorted(periods, key=lambda p: (p["from"], p["to"]))
-    groups = []   # those that overlap, one another's or through others, together
-    for p in periods:
-        near = [g for g in groups if any(q["from"] <= p["from"] < q["to"] for q in g)]
-        groups = [g for g in groups if not any(g is n for n in near)] + [[q for g in near for q in g] + [p]]
+    def one(g):   # by first day: whether each has the last one's first day before its own last, and no app has two
+        sources = {}
+        for p in g:
+            sources.setdefault(p["app"], []).append(p["source"])
+        return all(g[-1]["from"] < p["to"] for p in g[:-1]) and all(
+            len(xs) == 1 or all(xs) and len(set(xs)) == len(xs) for xs in sources.values())
+    groups, end = [], None   # those that overlap, one another's or through others, together; end: the last day of the last group's
+    for p in sorted(periods, key=lambda p: (p["from"], p["to"])):
+        if groups and p["from"] < end:
+            groups[-1].append(p)
+            end = max(end, p["to"])
+        else:   # (they come by first day: none after it reaches an earlier group either)
+            groups.append([p])
+            end = p["to"]
     out = []
     for g in groups:
-        g.sort(key=lambda p: (p["from"], p["to"]))
-        if len(g) == 1 or not all(one(p, q) for i, p in enumerate(g) for q in g[i + 1:]):
+        if len(g) == 1 or not one(g):
             out += g
             continue
         out.append({**g[0], "app": _names(p["app"] for p in g) or None, "source": _names(p["source"] for p in g) or None,

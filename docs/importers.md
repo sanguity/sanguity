@@ -39,6 +39,15 @@ whole choice is remembered. A file is read with only those keys of the remembere
 written. QIF remembers its categories and its words, never a file ticked as all care or how its dates read; the
 payments spreadsheet its categories and words, never "Every row is care".
 
+`ASKS_DATES = True` (optional, #2032; the lab, claims and payments spreadsheets): `parse` also takes `dates`, `{file:
+{separator: "month first" | "day first"}}` chosen in the review, and `prefer`, the uploader's date format as one of those
+words, and returns `"dates"`, `{file: {separator: {"sample", "items", "n", "as", "chosen"}}}`, a question for each
+separator (`/`, `-`, `.`) of a file whose numeric dates nothing in it settles (`csv_labs.read_dates`). A choice holds for
+that file and separator only, and is dropped when the file's dates are then read from another column. Without one,
+dotted dates read day first, the others as `prefer` says, else slashes month first and dashes day first, and the review's
+note stays. The rows' source keys hold the date, so the same file read the other way adds them again: undo the first
+import first.
+
 `reads(files) -> set` (optional, #1671): the paths `parse` reads of the upload, plus, for an export, what it leaves
 beside them. An upload is read by one importer; what was chosen (a zip, a loose file, a dropped export's folder) that
 it read nothing of, and that some importer would read by itself, is named to the person (`importers.unread`). Without
@@ -50,6 +59,13 @@ named without the advice to add it by itself. A `parse` that leaves out one of s
 `common.NotRead(text, file, why=True)`, `why` where the text says why: the file then counts as not read, whatever `reads`
 says. The first five such notes are shown open where the file is this format's or can't be read by itself either;
 the others are among the closed notes, or dropped where the file only needs to be added by itself.
+
+`parse` also says which files it read, as it reads them (the phone app names the others, and leaves the pictures and
+papers among them out of an export, by this alone): `common.took(path)` for each file it took something from, whatever
+`detect` or `reads` make of it; `common.told(path, words)` for one it couldn't read, `words` the warning that says so
+(`NotRead` with `why` says the same); `common.passed_over(*paths)` for what's always around an export and holds nothing
+it reads; `common.unsure(*paths)` for files of which one may be what a record names. A document a record links counts
+as read. Of an importer that calls none of these, nothing is said to be unread.
 
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
@@ -71,8 +87,13 @@ What was uploaded, unpacked: a dict of **relative POSIX path inside the upload â
 ```
 
 Paths use `/` on every system and never start with `/` or contain `..`. Look files up by the key and open
-them by the value. Never open anything that isn't in `files`. `server.importers.files_in(folder)` builds the dict
-for a folder, which is handy in tests and when trying an importer by hand.
+them by the value, with `common.opened(value)` (`common.opened(value, "r", "utf-8-sig")` for text), never `open()`: in
+the phone app the value is a `common.Handed`, a span of a file that's already open, and there's no path to open.
+`common.file_size` and `common.is_file` stand in for `os.path`'s, and `zipfile.ZipFile` takes what `opened` gives. A
+span that can't be read raises `common.Unreadable`, which isn't an `OSError`: let it through, so the import stops.
+`tests/test_handed.py` fails for an importer that opens a path itself. Never open anything that isn't in `files`.
+`server.importers.files_in(folder)` builds the dict for a folder, which is handy in tests and when trying an importer
+by hand.
 
 ### `detect(files)`
 
@@ -367,6 +388,12 @@ those the person moved, renamed, merged or hid (`server/one_import.py`). It does
 and the Apple Health importer reads an export's Health Records (`clinical-records/`) with the FHIR importer, keeping
 its `fhir:` keys, so the same records uploaded on their own are found as duplicates (#165).
 
+An export's `settings.json` and `watch/` aren't records. On a server the `sanguity` importer names them in a warning, and
+`python -m server.manage import` brings them back. In the phone app, which has no command line, it also returns the first as
+`data["settings"]` and the second as `data["watch"]` (`server/phone_move.py`), each within limits asked before it's parsed; the app
+checks both again and decides what of them goes into the profile. `settings.json` may hold `"_display": {"units": {...}}`, the units
+the person who made the export sees: only the phone app reads it. No other importer returns `settings`.
+
 ### `costs`: one row per claim
 
 `{"id", "d" (date), "ins", "billed", "paid", "owe", "status", "kind" ("medical"/"pharmacy"), "cat", "prov", "title"}`,
@@ -497,7 +524,7 @@ To add a layout:
 | Key | Shape |
 |---|---|
 | `upcoming` | `[{"t": "2026-12-01", "title", "who", "where", "dx", "procs"}]`: future appointments |
-| `problems` | `[{"name", "type", "date", "status", "src"}]`: the problem list. An allergy or intolerance (#179) has type `"Allergy"`, name `"Allergy: <substance> (<reactions>)"` and, as recorded, `substance`, `reactions` (a list), `severity`, `criticality`, `code` and `system`: `common.allergy()` builds it, as the C-CDA and FHIR importers do |
+| `problems` | `[{"name", "type", "date", "status", "src"}]`: the problem list. An allergy or intolerance (#179) has type `"Allergy"`, name `"Allergy: <substance> (<reactions>)"` and, as recorded, `substance`, `reactions` (a list), `severity`, `criticality`, `code` and `system`: `common.allergy()` builds it, as the C-CDA and FHIR importers do. One whose words or code say none is known keeps the words its entry says beside them (a note, a comment, a reaction, a second code, or its own code where that has no words) as `note`, so it's listed (`common.with_note()`) |
 | `familyHistory` | `[{"relation", "code", "name", "conditions": [{"name", "code", "system", "onset", "death", "note"}], "deceased", "deathAge", "note", "date", "src", "key"}]`: family history (#1134), one entry per relative as a record says it (`common.family_member()`); keyed like `problems`
 | `milestones` | `[{"date", "label", "primary": true}]`: named dates for chart markers. Since #39 they are a profile setting, changed on the profile's page; an import's are kept but not shown (an older export loaded back in whole brings them into its settings) |
 | `clinicWeights` | `[[time, pounds, where]]`: weights measured at visits, charted with the scale's |
@@ -589,7 +616,7 @@ python -c "from server import importers as i; print(i.run(i.files_in('tests/fixt
 
 | Function | |
 |---|---|
-| `read(found, name, files, cycle, money_out, reported, choose, hints, scan, account_key)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. With no match, an importer's `refusal` is raised as its `ValueError`, after `found(NAME)` (#1383). An importer with `ACCOUNT_LOOKUPS` is also given the profile's account key. |
+| `read(found, name, files, cycle, money_out, reported, choose, hints, scan, account_key, ..., dates, prefer)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. With no match, an importer's `refusal` is raised as its `ValueError`, after `found(NAME)` (#1383). An importer with `ACCOUNT_LOOKUPS` is also given the profile's account key. |
 | `importers()` | Every importer module, by `NAME`. A module that fails to import or lacks `NAME`, `LABEL`, `detect` or `parse` is logged and left out, as is one whose `NAME` doesn't match the pattern or is shared with another module. Modules starting with `_`, and `common`, aren't importers. |
 | `get(name)` | One importer by `NAME`. |
 | `files_in(folder)` | The `files` dict for an unpacked upload. |
@@ -612,6 +639,10 @@ recording at a time instead (`importers.in_child`), at most `importers.MAX_WAVE_
 `importers.MAX_WAVE_BYTES` packed in all, and stay packed (`ecg.as_text`) until `watch_store` writes their files. It then saves everything in one
 transaction: the records (`origin` "upload", `format` your `NAME`) and their document links. An import from an upload
 adds to the profile's records and never replaces them.
+
+In the phone app the files come as spans of one open file (`handed.Handed`) to a reader of the app's own (`server/reader.py`),
+and what `parse()` returns comes back as JSON, so it must be plain values that JSON has. The app then checks it all again,
+your `NAME` and the kinds of records you bring among it: list those in `importers.BRINGS`.
 
 - A `{"type": "file", "url": "<path in the upload>"}` link is indexed to the stored, sealed copy of that file in the
   upload's folder, so the document still opens after the temporary copies are deleted.

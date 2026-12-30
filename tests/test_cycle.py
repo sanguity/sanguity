@@ -10,7 +10,7 @@ a share link; in an export and the visit summary only when ticked. All data here
 
   python3 tests/test_cycle.py
 """
-import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, unittest, urllib.request, zipfile
+import datetime, errno, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, time, unittest, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-cycle-test-")
@@ -252,6 +252,14 @@ class Records(unittest.TestCase):
             self.assertEqual([(int(s["from"][8:]), int(s["to"][8:])) for s in got], sorted((a, b) for a, b, _ in apart), "each as logged")
             self.assertEqual([cycle.words(s)[0] for s in got], [f"Period, {b - a + 1} days" for a, b in sorted((a, b) for a, b, _ in apart)])
         self.assertEqual(days(period(1, 5, "A"), period(4, 8, "B"), period(7, 11, "C")), [(1, 5), (4, 8), (7, 11)], "a chain isn't one")
+
+    def test_thousands_of_periods_that_overlap_dont_hold_up_the_page(self):
+        day = lambda n: (datetime.date(2020, 1, 1) + datetime.timedelta(days=n)).isoformat()   # noqa: E731
+        recs = [{"kind": "period", "day": day(n % 30), "end": day(30 + n // 30), "app": "Health Connect", "source": f"App {n}"} for n in range(12000)]
+        began = time.monotonic()
+        one, = cycle.view(recs)["spans"]
+        self.assertLess(time.monotonic() - began, 3)
+        self.assertEqual((one["from"], one["to"], len(one["periods"])), (day(0), day(30), 12000))
 
     def test_the_page_says_each_apps_dates(self):
         from tests.pagejs import DOM_PAGE, page_js
@@ -1977,6 +1985,256 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
         self.assertEqual(held(stranger), {"imported", "upload", "preview"}, "another person's with its number: left")
         st = self.c["robin"].get(f"/api/profiles/{pid}/cycle").json()
         self.assertFalse(st["deletion"]["uploads_left"], "the app's part done")
+
+    def test_9l3_a_waiting_review_that_cant_be_written_or_read(self):
+        """A deletion while a waiting review can't be written again without its cycle records (no room), or read, answers
+        as for an upload that can't be: not done, the review as it was, the uploads done all the same. Saved meanwhile it
+        brings none, tracking on or off. Once there's room, a later start does it."""
+        import contextlib
+        from unittest import mock
+        from server import jobs
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Noa (fictional)", owner_id=self.uid["robin"])
+        self.addCleanup(self._drop_uploads, pid)
+        c, url = self.c["robin"], f"/api/profiles/{pid}/cycle"
+        write, read = crypto.write_file, crypto.read_file
+
+        def no_room(path, data):
+            if os.sep + "previews" + os.sep in path:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            write(path, data)
+
+        def not_read(path):
+            if os.sep + "previews" + os.sep in path:
+                raise OSError(errno.EIO, "Input/output error")
+            return read(path)
+
+        def asked(off):
+            """Tracking turned off (or everything deleted), with nothing said to be done. """
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = c.put(url, json={"on": False}, headers=H) if off else c.post(url + "/delete", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual((r.json()["deletion"]["done"], r.json()["deletion"]["uploads_left"]), (None, True))
+        for off in (True, False):
+            for name, fail in (("write_file", no_room), ("read_file", not_read)):
+                with self.subTest(name, off=off):
+                    c.put(url, json={"on": True}, headers=H)
+                    jid = self.import_export(pid, confirm=False)[0]["id"]
+                    path = jobs.preview_path(pid, jid)
+                    before = read(path)
+                    self.assertIn(b'"cycle"', before)
+                    with mock.patch.object(crypto, name, fail):   # weakened: a disk that fails for the review's file alone
+                        asked(off)
+                        with contextlib.redirect_stdout(io.StringIO()) as said:
+                            self.assertEqual(cycle_tracking.restored(db), 0, "a start: still owed, and it goes on")
+                        self.assertIn("tried again at the next start", said.getvalue())
+                    self.assertEqual(read(path), before, "as it was")
+                    for body in self._kept(pid).values():
+                        self.assertFalse(any(w in body.lower() for w in HK_CYCLE), "the uploads done all the same")
+                    self.assertEqual(cycle_tracking.restored(db), 1)
+                    self.assertNotIn(b'"cycle"', read(path))
+                    self.assertFalse(c.get(url).json()["deletion"]["uploads_left"])
+                    self.assertEqual(c.post(f"/api/profiles/{pid}/jobs/{jid}/discard", headers=H).status_code, 200)
+        # saved while its deletion waits, tracking on: it brings none
+        jid = self.import_export(pid, confirm=False)[0]["id"]
+        with mock.patch.object(crypto, "write_file", no_room):   # weakened: as above
+            asked(False)
+        self.assertEqual(c.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", headers=H).status_code, 202)
+        self.assertIn(self.wait_job(pid, jid, ("done", "discarded", "failed"))["state"], ("done", "discarded"))
+        self.assertFalse(os.path.exists(cycle_tracking.imported_dir(pid)))
+        self.assertEqual(cycle_tracking.restored(db), 1)
+
+    def _review(self, db, pid, held=None, counts=None, state="preview", stage=None):
+        """A review of a visit and one cycle record, as its job keeps it. -> (its job's id, its file)"""
+        from server import jobs
+        up = db.execute("INSERT INTO uploads(profile_id, state, created) VALUES(?, 'discarded', ?)", (pid, dbm.now())).lastrowid
+        jid = db.execute("INSERT INTO jobs(profile_id, upload_id, state, stage, importer, created, summary) VALUES(?, ?, ?, ?, 'apple-health', ?, ?)",
+                         (pid, up, state, stage, dbm.now(), crypto.enc(json.dumps({"counts": counts or {"cycle": 1, "events": 1}})))).lastrowid
+        path = jobs.preview_path(pid, jid)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        crypto.write_file(path, json.dumps(held if held is not None else {
+            "data": {"events": [{"id": 1, "t": "2025-03-04", "k": "visit", "title": "Visit"}]}, "watch": {"cycle": [{"kind": "flow"}]}}).encode())
+        return jid, path
+
+    def _counts(self, db, jid):
+        return json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()[0]))["counts"]
+
+    def test_9l4_a_review_being_saved_as_everything_is_deleted(self):   # #1068
+        """A review confirmed and not saved yet when a deletion is asked brings no cycle records, though the deletion is
+        done before it's saved, what it owed can't be read, or tracking is off and on again. One uploaded after keeps its own."""
+        from unittest import mock
+        from server import jobs
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Ines (fictional)", owner_id=self.uid["robin"])
+        self.addCleanup(self._drop_uploads, pid)
+        c, url, recheck = self.c["robin"], f"/api/profiles/{pid}/cycle", jobs.labmap.recheck
+        for how in ("delete", "unread", "off and on"):
+            with self.subTest(how):
+                c.put(url, json={"on": True}, headers=H)
+                jid = self.import_export(pid, confirm=False)[0]["id"]
+                inside, go = threading.Event(), threading.Event()
+
+                def slow(*a, **k):
+                    inside.set()
+                    go.wait(20)
+                    return recheck(*a, **k)
+                with mock.patch.object(jobs.labmap, "recheck", slow):
+                    try:
+                        self.assertEqual(c.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", headers=H).status_code, 202)
+                        self.assertTrue(inside.wait(10))
+                        if how == "off and on":
+                            self.assertEqual(c.put(url, json={"on": False}, headers=H).status_code, 200)
+                            done = {"purged": cycle_tracking.setting(db, pid)["purge"]}
+                            # weakened: stands in for the file the receiver writes; the deletion and the save run as they are
+                            with mock.patch.object(cycle_tracking, "read", lambda *a: done):   # weakened: the receiver, another program, has done its part
+                                self.assertEqual(cycle_tracking.forget_done(db, pid), 0, "its setting stays while the review is saved")
+                            self.assertEqual(c.put(url, json={"on": True}, headers=H).status_code, 200)
+                        else:
+                            self.assertEqual(c.post(url + "/delete", headers=H).status_code, 200)
+                        self.assertFalse(c.get(url).json()["deletion"]["uploads_left"])
+                        if how == "unread":
+                            dbm.meta_set(db, cycle_tracking.OWED, "not sealed")
+                    finally:
+                        go.set()
+                    j = self.wait_job(pid, jid, ("done", "discarded", "failed"))
+                dbm.meta_set(db, cycle_tracking.OWED, None)
+                self.assertIn(j["state"], ("done", "discarded"), j)
+                self.assertNotIn("cycle", j)
+                self.assertFalse(os.path.exists(cycle_tracking.imported_dir(pid)))
+        done = self.import_export(pid)[1]   # tracking on, uploaded after
+        self.assertEqual(done["state"], "done", done)
+        self.assertTrue(os.path.isfile(cycle_tracking.imported_path(pid, done["import_id"])), "what came after it is kept")
+
+    def test_9l5_a_stop_while_a_review_is_saved_or_written_again(self):   # #1068
+        """A stop leaves no cycle records or count of them in a review a finished deletion covers: one being saved then
+        (put back to be confirmed at the next start), nor one whose file was written again and its summary not yet."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Juno (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            cycle_tracking.turn(db, pid, True, None)
+        saving, path = self._review(db, pid, state="running", stage="saving")
+        half, _ = self._review(db, pid, held={"data": {"events": [{"id": 1, "t": "2025-03-04", "k": "visit", "title": "Visit"}]}, "watch": {}})
+        with dbm.transaction(db):
+            cycle_tracking.delete_all(db, pid, None)
+        self.assertTrue(cycle_tracking.drop_imported(db, pid))
+        self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?", (saving,)).fetchone()[0], "running")
+        self.assertNotIn(b'"cycle"', crypto.read_file(path))
+        for jid in (saving, half):
+            self.assertNotIn("cycle", self._counts(db, jid))
+
+    def test_9l5b_a_save_that_fails_as_everything_is_deleted(self):   # #1068
+        """Its failure is written with the summary as it is by then: a deletion just before it stays out of the counts,
+        whether the failure is saved with its upload taken out or, that failing, on its own."""
+        from unittest import mock
+        from server import jobs
+        db, other = dbm.connect(), dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(other.close)
+        real = dbm.transaction
+        for alone in (False, True):
+            with self.subTest(alone=alone):
+                pid = prof.create_profile(db, "Mika (fictional)", owner_id=self.uid["robin"])
+                with real(db):
+                    cycle_tracking.turn(db, pid, True, None)
+                jid, _ = self._review(db, pid, state="running", stage="saving")
+                j = db.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+
+                def deleted_first(con):
+                    if con is db:
+                        with real(other):
+                            cycle_tracking.delete_all(other, pid, None)
+                        self.assertTrue(cycle_tracking.drop_imported(other, pid))
+                        if alone:
+                            raise OSError(errno.EIO, "Input/output error")
+                    return real(con)
+                with mock.patch.object(dbm, "transaction", deleted_first), self.assertLogs(jobs.log, "ERROR"):   # weakened: the deletion is made to come first, then the real transaction runs, or fails as a disk would
+                    jobs._failed(db, j, jobs.Failed("Made to fail."), "saving")
+                self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0], "failed")
+                self.assertEqual(self._counts(db, jid), {"events": 1})
+
+    def test_9l5c_turned_on_as_its_finished_deletion_is_forgotten(self):   # #1068
+        """Tracking turned on just as the setting of a finished deletion goes: it stays, and on."""
+        from unittest import mock
+        db, other = dbm.connect(), dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(other.close)
+        pid = prof.create_profile(db, "Nico (fictional)", owner_id=self.uid["robin"])
+        for on in (True, False):
+            with dbm.transaction(db):
+                cycle_tracking.turn(db, pid, on, None)
+        self.assertTrue(cycle_tracking.drop_imported(db, pid))
+        done, owed, asked = {"purged": cycle_tracking.setting(db, pid)["purge"]}, cycle_tracking.owed, []
+
+        def turned_on(con, p):
+            if not asked:
+                asked.append(p)
+                with dbm.transaction(other):
+                    cycle_tracking.turn(other, pid, True, None)
+            return owed(con, p)
+        # weakened: the receiver's file, and the moment the other change lands; forget_done itself runs as it is
+        with mock.patch.object(cycle_tracking, "read", lambda *a: done), mock.patch.object(cycle_tracking, "owed", turned_on):   # weakened: owed still answers, after the other change
+            self.assertEqual(cycle_tracking.forget_done(db, pid), 0)
+        self.assertEqual(asked, [pid])
+        self.assertTrue(cycle_tracking.is_on(db, pid))
+
+    def test_9l6_a_review_file_of_the_wrong_shape(self):   # #1068
+        """One that opens and isn't a review's stays as it is and the deletion isn't done; the start goes on."""
+        import contextlib
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for held in ([], {"watch": {"cycle": [{"kind": "flow"}]}}, {"data": [], "watch": {}}, {"data": {"events": []}, "watch": ["cycle"]}):
+            with self.subTest(held=held):
+                pid = prof.create_profile(db, "Kai (fictional)", owner_id=self.uid["robin"])
+                with dbm.transaction(db):
+                    cycle_tracking.turn(db, pid, True, None)
+                _, path = self._review(db, pid, held=held)
+                good, _ = self._review(db, pid)
+                before = crypto.read_file(path)
+                with dbm.transaction(db):
+                    cycle_tracking.turn(db, pid, False, None)
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()) as said:
+                        cycle_tracking.restored(db)
+                    self.assertIn("tried again at the next start", said.getvalue())
+                    self.assertTrue(cycle_tracking.owed(db, pid), "not said to be done")
+                    self.assertEqual(crypto.read_file(path), before)
+                    self.assertNotIn("cycle", self._counts(db, good), "the others are done all the same")
+                finally:
+                    db.execute("DELETE FROM jobs WHERE profile_id=?", (pid,))   # (nothing of it left for the next one)
+                self.assertEqual(cycle_tracking.restored(db), 1)
+
+    def test_9l7_which_jobs_a_finished_deletion_covers(self):   # #1068
+        """By its own numbers; an older version's setting, without them, by when it was asked; and after a restore of
+        other records, by the numbers there are then."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Lou (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            cycle_tracking.turn(db, pid, True, None)
+        jid, _ = self._review(db, pid)
+        with dbm.transaction(db):
+            cycle_tracking.delete_all(db, pid, None)
+        self.assertTrue(cycle_tracking.drop_imported(db, pid))
+        after, _ = self._review(db, pid)
+        covered = lambda: [cycle_tracking.covers(db, pid, j) for j in (jid, after)]   # noqa: E731
+        self.assertEqual(covered(), [True, False])
+        v = cycle_tracking.setting(db, pid)
+        asked = v["purge_at"]
+        db.execute("UPDATE jobs SET created=? WHERE id=?", (asked - 60, jid))
+        db.execute("UPDATE jobs SET created=? WHERE id=?", (asked + 60, after))
+        for upto in (None, "damaged", [1, 2]):
+            old = {k: x for k, x in v.items() if k != "purge_upto"}
+            cycle_tracking._store(db, pid, {**old, **({"purge_upto": upto} if upto else {})}, None)
+            self.assertEqual(covered(), [True, False], upto)
+        for upto in ([0, 0, 0], [10**6] * 3):   # another database's numbers
+            cycle_tracking._store(db, pid, {**v, "since": asked, "purge_upto": upto}, None)
+            stood = cycle_tracking.mark(db, pid)
+            cycle_tracking._set_note(db, cycle_tracking.RESTORED, [pid])
+            cycle_tracking.restored(db)
+            self.assertEqual((covered(), cycle_tracking.mark(db, pid)), ([True, False], stood))
 
     def test_9l2_a_set_aside_database_without_uid_or_that_cant_be_read(self):   # #1591
         """The profile a restore set aside is told by backup._same_profiles' identity: profiles.uid, or 'p<id>.<created>'

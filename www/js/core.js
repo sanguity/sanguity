@@ -496,7 +496,7 @@ const TAB_ALIAS = {trends: ["labs", "chart"], heatmap: ["labs", "heatmap"]};
 const LABS_VIEWS = ["latest", "chart", "heatmap", "compare"];
 const tabAlias = (t, view) => TAB_ALIAS[t] || [t, LABS_VIEWS.includes(view) ? view : "chart"];
 /* (#1321, cold-load 2) what the first load uses of the tab scripts, moved here word for word: trends.js, trends-views.js, latest.js, costs.js */
-function latest(s) { return s.pts[s.pts.length - 1]; }
+function latest(s) { return ovUpToday(s.pts).at(-1); }   // (one dated ahead of today only where all are, #2033)
 // the name a lab is shown by: the user's (Settings > Names, or renamed where shown: rename.js), else Sanguity's (the
 // records' labNames, #1332), else the records' own (util-app.js labNameShown)
 const nice = n => labNameShown(n, CFG.labNicknames, DATA && DATA.labNames);

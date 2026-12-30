@@ -391,6 +391,13 @@ class Edges(Tmp):
         self.assertTrue(any("none of the data" in w for w in out["warnings"]), out["warnings"])
         self.assertTrue(any("the Body and activity tab shows" in w for w in out["warnings"]), "the tab by its name")
 
+    def test_a_server_says_nothing_of_what_it_never_read(self):
+        """Only the phone app counts the records of a kind nothing here reads."""
+        steps = self.rec("HKQuantityTypeIdentifierStepCount", "count", 4800, "2024-01-01 12:00:00 +0000")
+        with_, without = (ah.parse(self.write(HEAD + steps + more + "</HealthData>")) for more in (
+            self.rec("HKCategoryTypeIdentifierHighHeartRateEvent", "", "1", "2024-01-01 12:00:00 +0000"), ""))
+        self.assertEqual(with_, without)
+
     def test_steps_over_several_days(self):
         files = self.write(HEAD + self.rec("HKQuantityTypeIdentifierStepCount", "count", 4800,
                                            "2024-01-01 12:00:00 +0000", "2024-01-03 12:00:00 +0000") + "</HealthData>")
