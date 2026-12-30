@@ -740,23 +740,25 @@ def _shows(documents, detail):
 def still_named(db, pid, named):
     """Why a document of an import that's gone already (named: in_use()'s) is still named by something that's left, in history's words,
     or None: asked row by row, as history._still_named asks it of records that can all be read. A row that can't be read says nothing,
-    so damage alone never holds an undo; a key that such a record left has too (by its hash) isn't one of theirs."""
+    so damage alone never holds an undo. A key that a record left has too, by its hash where that can't be read, isn't one of theirs if that
+    one shows a document itself."""
     from . import documents, edits, history
     named, ids = named
-    left, hashed, linked = set(), set(), set()
+    left, hashed, linked = {}, {}, set()   # {a key that's left, or its hash: whether a record with it shows a document}
     for r in db.execute("SELECT body, detail, key_hash FROM events WHERE profile_id=?", (pid,)).fetchall():
         keys = readable(lambda r=r: edits.keys_of(records.body_of(r["body"])))
-        left.update(keys or ())
+        shows = _shows(documents, r["detail"]) if r["detail"] is not None else None
+        linked.add(shows)
+        for k in keys or ():
+            left[k] = left.get(k) or bool(shows)
         if keys is None and r["key_hash"]:
-            hashed.add(r["key_hash"])
-        if r["detail"] is not None:
-            linked.add(_shows(documents, r["detail"]))
+            hashed[r["key_hash"]] = hashed.get(r["key_hash"]) or bool(shows)
     unknown = next((name for name, keys, hashes in named if not keys and not hashes), None)
 
     def find(k):
-        if not isinstance(k, str) or not k or k in left or (h := records.key_hashes(db, [k]).get(k)) in hashed:
+        if not isinstance(k, str) or not k or left.get(k) or hashed.get(h := records.key_hashes(db, [k]).get(k)):
             return None
-        return next((name for name, keys, hashes in named if k in keys or h in hashes), unknown)
+        return next((name for name, keys, hashes in named if k in keys or h in hashes), None if k in left or h in hashed else unknown)
 
     for (body,) in db.execute("SELECT body FROM cost_bills WHERE profile_id=?", (pid,)).fetchall():
         if name := find(readable(lambda body=body: records._dec(body).get("file"))):
@@ -913,7 +915,7 @@ class _Plan:
                 return self._give(held[0], t, row, *held[1][2:])
             found = self._row(t, i, left) if keyed else None
         if found is not None and self._perhaps_later(t, i, found):
-            self.stays.setdefault(t, set()).add(found["id"])
+            self.perhaps.setdefault(t, set()).add(found["id"])
         elif found is not None and row is None:
             self.gone.setdefault(t, {})[found["id"]] = found
         elif found is not None:
@@ -948,7 +950,7 @@ class _Plan:
     def _links(self):
         """A link that goes so isn't said to stay."""
         from . import doccat
-        links = [x["doc_links"] for x in (self.stays, self.unread) if x.get("doc_links")]
+        links = [x["doc_links"] for x in (self.stays, self.unread, self.perhaps) if x.get("doc_links")]
         to = {doccat.rec_hash(self.db, ref) for ref in self.linked()} if links else ()
         for ids in links:
             ids -= {i for i in ids if self.db.execute("SELECT rec_hash FROM doc_links WHERE id=?", (i,)).fetchone()[0] in to}
@@ -999,7 +1001,7 @@ class _Plan:
                 continue
             from . import phone_meds, phone_review as pr
             self.bared.add(key)
-            whose, part = "its" if len(of) == 1 and list(filter(None, self.stays.values())) == [self.stays["med_entries"]] else f"{pr.quoted(phone_meds.called({'name': b.get('name'), 'own': b}))}'s", key in left
+            whose, part = "its" if len(of) == 1 and list(filter(None, (*self.stays.values(), *self.perhaps.values()))) == [self.stays["med_entries"]] else f"{pr.quoted(phone_meds.called({'name': b.get('name'), 'own': b}))}'s", key in left
             what = _and([*([f"{'part of ' if part else ''}{whose} schedule"] if lines else []),
                          *([f"{'' if lines else whose + ' '}{doses:,} {WORDS['med_doses'][doses > 1]}"] if doses else [])])
             one = bool(lines) + doses == 1
