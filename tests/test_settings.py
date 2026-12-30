@@ -888,6 +888,27 @@ class Settings(unittest.TestCase):
             settings.install_value("instance.name")
             self.assertEqual(out.getvalue().count("The saved instance.name can't be read back"), 2, "failed again: said again")
 
+    def test_a_kept_value_that_is_damaged_or_of_another_kind(self):
+        """A server stops at one that can't be decrypted or is nested too deep, and gives one of another kind as it is; a phone
+        has the setting at its default (left out here)."""
+        pid = self.fresh_profile("Damaged settings (fictional)")
+        with contextlib.closing(dbm.connect()) as db:
+            settings.put(db, "person.birthDate", "1980-02-03", pid=pid)
+            sealed = db.execute("SELECT sealed FROM settings WHERE key='person.birthDate' AND profile_id=?", (pid,)).fetchone()[0]
+            blob = bytearray(base64.b64decode(sealed[len(crypto.FIELD):]))
+            blob[-1] ^= 1
+            for kept, server in ((crypto.FIELD + base64.b64encode(bytes(blob)).decode(), crypto.KeyError_),
+                                 (crypto.enc("[" * 100_000), RecursionError), (crypto.enc("[5]"), [5])):
+                db.execute("UPDATE settings SET sealed=? WHERE key='person.birthDate' AND profile_id=?", (kept, pid))
+                with self.subTest(server=server):
+                    if isinstance(server, list):
+                        self.assertEqual(settings.stored(db, "profile", pid), {"person.birthDate": server})
+                    else:
+                        self.assertRaises(server, settings.stored, db, "profile", pid)
+                    with mock.patch.object(config, "PHONE", True):   # weakened: config.PHONE is the switch under test, read at call time
+                        self.assertEqual(settings.stored(db, "profile", pid), {})
+            db.execute("DELETE FROM settings WHERE profile_id=?", (pid,))
+
     def test_the_activity_clean_up_with_a_note_that_is_no_time(self):
         """(phone mode; a server's stops at it, tests/test_server_unchanged.py) The time of the last clean-up that doesn't
         read as one is as none: the entry is logged, old ones go and the note is a time again."""

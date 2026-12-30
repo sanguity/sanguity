@@ -3,7 +3,7 @@ daily.json, served by /api/profiles/{pid}/watch, included in "Export everything"
 
   python3 -m pytest tests/test_watch_store.py
 """
-import atexit, base64, errno, io, json, os, shutil, sys, tempfile, unittest, unittest.mock, zipfile
+import atexit, base64, contextlib, errno, io, json, os, shutil, sys, tempfile, unittest, unittest.mock, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -550,7 +550,7 @@ class Damaged(unittest.TestCase):
         pid, a, b = self.two()
         self.set_aside(pid, a)
         was = self.cycle_files(pid)
-        with mock.patch.object(cycle_tracking, "setting", side_effect=cycle_tracking.Unreadable("made up")):
+        with mock.patch.object(cycle_tracking, "setting", side_effect=cycle_tracking.Unreadable("made up")):   # weakened: a damaged setting
             self.started()
         self.assertEqual(self.cycle_files(pid), was)
         self.started()   # read again, with tracking on: given back
@@ -709,6 +709,341 @@ class Damaged(unittest.TestCase):
         os.chmod(path, 0o600)
         self.started()
         self.assertTrue(crypto.file_is_encrypted(path))
+
+
+    def kept(self, pid):
+        """Every file of the profile's watch data, by its name, as it is."""
+        top, out = os.path.dirname(watch_store.own_path(pid)), {}
+        for root, _, files in os.walk(top):
+            for n in files:
+                with open(os.path.join(root, n), "rb") as f:
+                    out[os.path.relpath(os.path.join(root, n), top)] = f.read()
+        return out
+
+    def leftover(self, pid, n=100, name=".undoing-999999-0a1b2c3d"):
+        """What an undo that was committed, and stopped then, left of an import nobody has any more."""
+        with open(os.path.join(watch_store.imports_dir(pid), name), "wb") as f:
+            f.write(crypto.seal(b"x" * n))
+
+    # an import's own files are in the first two, and those in the last
+    FOLDERS = (watch_store.imports_dir, cycle_tracking.imported_dir, lambda pid: os.path.dirname(watch_store.own_path(pid)))
+
+    @contextlib.contextmanager
+    def mode(self, folder, to):
+        os.chmod(folder, to)
+        try:
+            yield
+        finally:
+            os.chmod(folder, 0o700)
+
+    @unittest.skipIf(os.geteuid() == 0, "root enters any folder")   # weakened: root passes every folder mode, so the case cannot be made as root; CI does not run as root
+    def test_a_folder_that_cant_be_entered(self):
+        """Its start stops with nothing of anyone's touched; and what's in it isn't taken for gone, whatever looks there."""
+        for to in (0o400, 0o100, 0):
+            for of in self.FOLDERS[:2]:
+                for looks in (True, False):
+                    with self.subTest(oct(to), folder=os.path.basename(of(1)), looks=looks):
+                        olive, *_ = self.two()
+                        pid, *_ = self.two()
+                        for p in (olive, pid):
+                            self.leftover(p)
+                        was = [self.kept(p) for p in (olive, pid)]
+                        with self.mode(of(pid), to):
+                            if looks:
+                                self.assertRaises(PermissionError, watch_store.migrate, self.db)
+                            else:
+                                with mock.patch.object(watch_store, "_look_in"), contextlib.suppress(PermissionError):   # weakened: the rest, without that look
+                                    watch_store.migrate(self.db)
+                        now = [self.kept(p) for p in (olive, pid)]
+                        if looks:
+                            self.assertEqual(now, was)
+                        self.assertEqual({n for n in was[1] if ".undoing-" not in n} - set(now[1]), set())
+                        watch_store.migrate(self.db)
+                        self.assertEqual((self.shown(pid), self.left(pid), len(self.cycle_files(pid))), ("ab", [], 2))
+                        self.assertIn(os.path.join("ecg", ecg.file_name(self.KEY)), self.kept(pid))
+
+    @unittest.skipIf(os.geteuid() == 0, "root enters any folder")   # weakened: root passes every folder mode, so the case cannot be made as root; CI does not run as root
+    def test_the_whole_folder_that_cant_be_entered(self):
+        """A server starts all the same, does the others', and leaves all that's in it for the start that can look."""
+        for to in (0o400, 0):
+            with self.subTest(oct(to)):
+                pid, a, b = self.two()
+                self.db.execute("UPDATE imports SET origin=? WHERE id=?", (watch_store.TYPED_ORIGIN, b))
+                dbm.meta_set(self.db, watch_store.TYPED_MARKED, None)
+                self.merged_without(pid, a)
+                self.leftover(pid)
+                was, row = self.kept(pid), self.db.execute("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone()
+                olive, *_ = self.two()
+                self.leftover(olive)
+                with self.mode(self.FOLDERS[2](pid), to):
+                    if to:   # (one that lists has its files opened before, by atrest, which stops there)
+                        watch_store.migrate(self.db)
+                    else:
+                        self.started()
+                        self.assertEqual(self.watch_row(), (False, 1))
+                    self.assertEqual(self.left(olive), [])
+                self.assertEqual((self.kept(pid), self.db.execute("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone()), (was, row))
+                self.assertIsNone(dbm.meta_get(self.db, watch_store.TYPED_MARKED))
+                self.started()
+                self.assertEqual((self.watch_row(), self.shown(pid), self.left(pid)), ((False, 0), "ab", []))
+                self.assertEqual(watch_store.load(self.db, pid)["metrics"][0]["typed"], [self.DAYS["b"]])
+
+    @unittest.skipIf(os.geteuid() == 0, "root enters any folder")   # weakened: root passes every folder mode, so the case cannot be made as root; CI does not run as root
+    def test_an_undo_while_the_whole_folder_cant_be_entered(self):
+        """Done, as ever, with no file touched; the next start takes that import's away, and nothing else."""
+        for to in (0o400, 0):
+            with self.subTest(oct(to)):
+                pid, a, b = self.two()
+                was = self.kept(pid)
+                with self.mode(self.FOLDERS[2](pid), to):
+                    self.undo(pid, b)
+                self.assertEqual(self.kept(pid), was)
+                self.assertEqual(self.db.execute("SELECT COUNT(*) FROM imports WHERE id=?", (b,)).fetchone()[0], 0)
+                self.started()
+                self.assertEqual((self.shown(pid), self.left(pid), self.cycle_files(pid)), ("a", [], [f"{a}.json"]))
+                self.assertIn(os.path.join("ecg", ecg.file_name(self.KEY)), self.kept(pid))
+
+    @unittest.skipIf(os.geteuid() == 0, "root enters any folder")   # weakened: root passes every folder mode, so the case cannot be made as root; CI does not run as root
+    def test_a_folder_of_recordings_that_cant_be_listed(self):
+        """Stops the start that merges again, as it always has: only a file is passed over."""
+        pid, *_ = self.two()
+        self.leftover(pid)
+        was = self.kept(pid)
+        with self.mode(watch_store.waves_dir(pid), 0):
+            self.assertRaises(PermissionError, watch_store.migrate, self.db)
+        self.assertEqual(self.kept(pid), was)
+        watch_store.migrate(self.db)
+        self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+
+    @unittest.skipIf(os.geteuid() == 0, "root enters any folder")   # weakened: root passes every folder mode, so the case cannot be made as root; CI does not run as root
+    def test_an_undo_at_a_folder_that_cant_be_entered(self):
+        """Refused, with all as it was: not said to be done, with the import's days there still."""
+        for to in (0o400, 0, 0o500):
+            for of in self.FOLDERS[:3 if to == 0o500 else 2]:
+                with self.subTest(oct(to), folder=os.path.basename(of(1))):
+                    pid, a, _ = self.two()
+                    was = self.kept(pid)
+                    with self.mode(of(pid), to):
+                        self.assertRaises(PermissionError, self.undo, pid, a)
+                    self.assertEqual(self.kept(pid), was)
+                    self.assertEqual(self.db.execute("SELECT COUNT(*) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0], 2)
+
+    @contextlib.contextmanager
+    def no_room(self, pid, free=10):
+        """The disk has this many bytes free now, as watch data's folder is."""
+        size = lambda: sum(map(len, self.kept(pid).values()))   # noqa: E731
+        most, write, seal = size() + free, crypto.write_file, crypto.seal
+
+        def fits(n):
+            if size() + n > most:
+                raise OSError(errno.ENOSPC, "full")
+
+        def write_file(path, data):
+            if path.startswith(prof.profile_dir(pid) + os.sep):
+                fits(len(seal(data)))   # (beside the one it takes the place of)
+            write(path, data)
+
+        def sealed(data, *a):
+            out = seal(data, *a)
+            data or fits(len(out))
+            return out
+        with mock.patch.object(crypto, "write_file", write_file), mock.patch.object(crypto, "seal", sealed):   # weakened: a full disk's own error
+            yield
+
+    def merged_without(self, pid, a):
+        """The merged file as import a alone makes it."""
+        shutil.copyfile(watch_store.layer_path(pid, a), watch_store.own_path(pid))
+
+    def test_a_full_disk_with_something_nobody_needs_on_it(self):
+        """That goes first, and the merge is made in its room."""
+        for how in ("a merge", "an undo to put back"):
+            with self.subTest(how):
+                pid, a, b = self.two()
+                if how == "a merge":
+                    self.merged_without(pid, a)
+                else:
+                    self.cut_short(pid, b)
+                    for n in self.left(pid):
+                        if n.startswith(watch_store.STALE):
+                            os.remove(os.path.join(watch_store.imports_dir(pid), n))
+                self.leftover(pid, 50_000)
+                with self.no_room(pid):
+                    watch_store.migrate(self.db)
+                self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+
+    def test_a_full_disk_that_stays_full(self):
+        """A server goes on where only the merge is still to be made, which is owed until a start has room for it."""
+        for how in ("a mark alone", "a mark, once what nobody needs is gone"):
+            with self.subTest(how):
+                pid, a, b = self.two()
+                self.merged_without(pid, a)
+                if how == "a mark alone":
+                    watch_store._mark(pid, watch_store.STALE + "0a1b2c3d")
+                else:
+                    self.leftover(pid)
+                with self.no_room(pid):
+                    for _ in range(2):
+                        with self.assertLogs("sanguity", "ERROR") as said:
+                            self.started()
+                        self.assertIn(f"profile {pid}: there's no room to merge its watch data again, so the next start does: OSError", "\n".join(said.output))
+                        self.assertEqual([n[:len(watch_store.STALE)] for n in self.left(pid)], [watch_store.STALE])
+                        self.assertEqual((self.watch_row(), self.shown(pid), len(self.cycle_files(pid))), ((True, 0), "a", 2))
+                if how == "a mark alone":   # an import saved meanwhile merges them all, once there's room
+                    with dbm.transaction(self.db):
+                        iid = records.store(self.db, pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload")
+                        watch_store.save_import(self.db, pid, summary({"steps": {"2024-03-09": 9}}), import_id=iid)
+                    self.assertEqual(sorted(pts(watch_store.load(self.db, pid), "steps")), [*self.DAYS.values(), "2024-03-09"])
+                self.started()
+                self.assertEqual((self.shown(pid), self.left(pid), self.watch_row()), ("ab", [], (False, 0)))
+
+    def test_a_full_disk_and_an_undo_to_put_back(self):
+        """With no room for its mark either, and nothing to make room with, no start goes on without that import."""
+        pid, _, b = self.two()
+        self.cut_short(pid, b)
+        aside = f"{watch_store.UNDOING}{b}-0a1b2c3d"
+        for n in self.left(pid):
+            if n != aside:
+                os.remove(os.path.join(watch_store.imports_dir(pid), n))
+        type(self).ctx.__exit__(None, None, None)
+        try:
+            with self.no_room(pid):
+                for _ in range(2):
+                    with self.assertRaises(OSError):
+                        TestClient(main.app).__enter__()
+                    self.assertEqual((self.left(pid), dbm.meta_get(self.db, ready.ROW)), ([aside], None))
+        finally:
+            type(self).ctx = TestClient(main.app).__enter__()
+        self.assertEqual((self.shown(pid), self.left(pid), self.watch_row()), ("ab", [], (False, 0)))
+
+    @unittest.skipIf(os.geteuid() == 0, "root enters any folder")   # weakened: root passes every folder mode, so the case cannot be made as root; CI does not run as root
+    def test_an_empty_folder_that_cant_be_entered(self):
+        """There's nothing in it to miss: the start goes on."""
+        for of in self.FOLDERS[:2]:
+            with self.subTest(os.path.basename(of(1))):
+                pid = prof.create_profile(self.db, "Watch test", owner_id=self.uid)
+                os.makedirs(of(pid))
+                with self.mode(of(pid), 0o400):
+                    self.started()
+                    self.assertEqual(self.watch_row(), (False, 0))
+
+    def test_a_file_that_cant_be_looked_at_isnt_written_over(self):
+        """An import's own, beside what an undo set aside of it: the start stops, and both stay."""
+        pid, a, _ = self.two()
+        self.leftover(pid, name=f"{watch_store.UNDOING}{a}-0a1b2c3d")
+        was, path, real = self.kept(pid), watch_store.layer_path(pid, a), os.stat
+
+        def no(p, *args, **kw):
+            if p == path:
+                raise PermissionError(13, "no")
+            return real(p, *args, **kw)
+        with mock.patch.object(os, "stat", no), self.assertRaises(PermissionError):   # weakened: one file that can't be looked at
+            watch_store.migrate(self.db)
+        self.assertEqual(self.kept(pid), was)
+        self.started()
+        self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+
+    def test_a_failed_saves_number_given_again(self):
+        """Beside a damaged file, where the start can't merge: the next import, which gets the number, has nothing of that save."""
+        pid, a, _ = self.two()
+        nothing = {"events": [], "details": {}, "labs": [], "costs": []}
+        with self.assertRaises(ZeroDivisionError), dbm.transaction(self.db):
+            failed = records.store(self.db, pid, nothing, "manual")
+            watch_store.save_import(self.db, pid, summary({"steps": {"2024-03-09": 9}}), import_id=failed)
+            1 / 0
+        path = watch_store.layer_path(pid, a)
+        with open(path, "rb") as f:
+            whole = f.read()
+        flip(path)
+        self.started()
+        with dbm.transaction(self.db):
+            self.assertEqual(records.store(self.db, pid, nothing, "manual"), failed)
+        self.assertEqual((watch_store.has_import(pid, failed), watch_store.shows(pid, failed), watch_store.import_counts(pid, failed)), (False, False, {}))
+        with open(path, "wb") as f:
+            f.write(whole)
+        self.started()
+        self.assertEqual((sorted(pts(watch_store.load(self.db, pid), "steps")), self.left(pid)), (sorted(self.DAYS.values()), []))
+        self.assertFalse(watch_store.has_import(pid, failed))
+
+    def test_what_an_undo_set_aside_that_cant_be_put_back_stops_the_start(self):
+        real, seal = os.replace, crypto.seal
+
+        def no(src, dst):
+            if watch_store.UNDOING in os.path.basename(src):
+                raise PermissionError(13, "no")
+            real(src, dst)
+
+        def full(data, *a):
+            if data == b"":
+                raise OSError(errno.ENOSPC, "full")
+            return seal(data, *a)
+        for how, fails in (("the rename", mock.patch.object(os, "replace", no)), ("its mark", mock.patch.object(crypto, "seal", full))):   # weakened: a file's and a full disk's own errors
+            with self.subTest(how):
+                pid, _, b = self.two()
+                self.cut_short(pid, b)
+                aside = f"{watch_store.UNDOING}{b}-0a1b2c3d"
+                for n in self.left(pid):
+                    if n != aside:
+                        os.remove(os.path.join(watch_store.imports_dir(pid), n))
+                with fails:
+                    self.assertRaises(OSError, watch_store.migrate, self.db)
+                self.assertIn(aside, self.left(pid))
+                self.started()
+                self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+
+    def test_typed_days_not_marked_yet_beside_a_damaged_file(self):
+        """An install from before they were marked: what can't be read is left, not owed, and the days are marked once it can be."""
+        pid, a, b = self.two()
+        self.db.execute("UPDATE imports SET origin=? WHERE id=?", (watch_store.TYPED_ORIGIN, b))
+        dbm.meta_set(self.db, watch_store.TYPED_MARKED, None)
+        path = watch_store.layer_path(pid, a)
+        with open(path, "rb") as f:
+            whole = f.read()
+        flip(path)
+        self.started()
+        self.assertEqual((self.watch_row(), dbm.meta_get(self.db, watch_store.TYPED_MARKED), self.shown(pid)), ((False, 1), None, "ab"))
+        with open(path, "wb") as f:
+            f.write(whole)
+        self.started()
+        self.assertEqual((self.watch_row(), dbm.meta_get(self.db, watch_store.TYPED_MARKED)), ((False, 0), "1"))
+        self.assertEqual(watch_store.load(self.db, pid)["metrics"][0]["typed"], [self.DAYS["b"]])
+
+    def taken_back(self, pid, a, meanwhile=lambda: None):
+        """Import a's undo, not saved in the end; meanwhile: what someone else does before its files are back."""
+        self.db.execute("BEGIN IMMEDIATE")
+        self.db.execute("DELETE FROM imports WHERE id=?", (a,))
+        finish = watch_store.forget_import(self.db, pid, a)
+        self.db.execute("ROLLBACK")
+        meanwhile()
+        finish(False)
+
+    def test_an_undo_taken_back_writes_the_merged_file_as_it_was(self):
+        """Under the write lock, also of an import whose file can't be opened."""
+        pid, a, _ = self.two()
+        path, real, held = watch_store.layer_path(pid, a), crypto.write_file, []
+        flip(path)
+
+        def write_file(p, data):
+            held.append(self.db.in_transaction)
+            real(p, data)
+        with mock.patch.object(crypto, "write_file", write_file):   # weakened: the same writes, with whether the lock is held
+            self.taken_back(pid, a)
+        self.assertEqual((self.shown(pid), self.left(pid), set(held)), ("ab", [], {True}))
+        if os.geteuid():
+            pid, a, _ = self.two()
+            os.chmod(path := watch_store.layer_path(pid, a), 0)
+            self.taken_back(pid, a)
+            self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+            os.chmod(path, 0o600)
+
+    def test_an_undo_taken_back_brings_back_nothing_undone_meanwhile(self):
+        pid, a, b = self.two()
+        flip(path := watch_store.layer_path(pid, a))
+        with self.assertRaises(watch_store.BAD):
+            self.taken_back(pid, a, lambda: self.undo(pid, b))
+        self.assertNotIn("b", self.shown(pid))
+        flip(path)   # (as it was: the next start merges it)
+        self.started()
+        self.assertEqual((self.shown(pid), self.left(pid)), ("a", []))
 
 
 if __name__ == "__main__":

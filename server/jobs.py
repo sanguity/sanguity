@@ -1707,12 +1707,18 @@ def _sources_read(scan, pages, lines=None):
 
 def _without(warnings, built):
     """The read's warnings without the build's (each once): what stays the same whatever is decided."""
-    rest, gone = [], collections.Counter(built)
-    for w in warnings:
-        if gone[w]:
-            gone[w] -= 1
-        else:
-            rest.append(w)
+    try:
+        rest, gone = [], collections.Counter(built)
+        for w in warnings:
+            if gone[w]:
+                gone[w] -= 1
+            else:
+                rest.append(w)
+    except TypeError:   # one that can't be counted (an object the child sent in the list): each is searched for
+        rest = list(warnings)
+        for w in built:
+            if w in rest:
+                rest.remove(w)
     return rest
 
 
@@ -2906,7 +2912,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                                 maps or None, csv_columns, match_again, csv_rows, zips, list(offered), dates, None if config.PHONE else _prefer(db, jid),
                                 found=picked)
     if out is None:
-        raise NoMatch(no_match_message())
+        raise (NoMatch if config.PHONE else Failed)(no_match_message())   # (only a phone offers to keep such files)
     if config.PHONE:
         _check_answer(out, name, found, files, bool(mark), scan is not None, choose)
     mod = registry.get(out["importer"])

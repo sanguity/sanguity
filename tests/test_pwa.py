@@ -1481,7 +1481,7 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(out[:4], [[401, words], [401, "Not signed in."], [401, "Wrong username or password."], [200, "x"]])
         self.assertEqual(out[4], ["Not added: Your sign-in has ended. ", ["a", "login.html", "_blank", "Sign in again in a new tab"], ", then try again: this page stays as it is."])
         with open(os.path.join(ROOT, "server", "main.py"), encoding="utf-8") as f:
-            self.assertIn('HTTPException(401, "Not signed in.")', f.read(), "the words util.js knows it by")
+            self.assertIn('said.Coded(401, "Not signed in.", "not_signed_in")', f.read(), "the words util.js knows it by")
 
     # a page of a sign-in: util.js's part above, all of pwa.js, and the two callers with a request of their own. WHO is
     # signed in in this browser (null: nobody; 0: the server isn't reached; 1 is robin, whose page it is, 2 sam); show(): the tab

@@ -199,9 +199,9 @@ docker compose up -d --build && python3 tests/docker_smoke.py --code <setup code
 ```
 
 A new test file needs adding to the compile step and as its own step in `check.yml`, except importer tests
-(`tests/test_importer_<name>.py`), which CI finds by themselves. The tests job runs in three shards at once: mark
-the step `if: matrix.shard == N` with the shard whose run is shortest (each takes about 10-16 minutes; the job's
-comment says what's in each). `tests/test_ci_changes.py` fails on a test step with no shard.
+(`tests/test_importer_<name>.py`), which CI finds by themselves. The tests job runs in seven shards at once: mark
+the step `if: matrix.shard == N` with the shard whose run is shortest (the job's comment says what's in each, and how
+long they take; 4 is the performance budgets', 5 to 7 are the phone app's). `tests/test_ci_changes.py` fails on a test step with no shard.
 
 ## Where things live
 

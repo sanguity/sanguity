@@ -90,6 +90,12 @@
 """
 import datetime, errno, json, os, sys, time, zipfile
 
+if __name__ == "__main__":   # as __main__.refuse_phone_mode, before the app is imported: a backup made so would lack its seal
+    from . import config
+    if config.PHONE:
+        from . import phone
+        sys.exit(phone.SERVER_SAID)
+
 from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, notify, oidc, profiles as prof, records, security as sec, server_settings, settings, uploads, watch_store
 
 

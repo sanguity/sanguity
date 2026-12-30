@@ -313,7 +313,7 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
                 raise
             raise full() from None
         with _Arriving(dest, out, bytes_left) as arriving:
-            for x in _unpacked(plain, zname, prefix, files_left, bytes_left):
+            for x in _unpacked(plain, zname, prefix, files_left, bytes_left, arriving.whole):
                 arriving.take(x)
         return bytes_left - arriving.size
 
@@ -323,9 +323,9 @@ def _named(name):
     return bidi.quoted(name) if config.PHONE else name
 
 
-def _unpacked(file, zname, prefix, files_left, bytes_left):
+def _unpacked(file, zname, prefix, files_left, bytes_left, ended=None):
     """What a zip (a path, or a handed.Handed) holds, as it's unpacked: how many files; then each one's path in the
-    upload, and its bytes a piece at a time.
+    upload, and its bytes a piece at a time. ended: called after each one's last piece, before the next is looked at.
     Symlinks, absolute or .. entries, encrypted entries, and more files or bytes than are left are refused; so is
     an entry that unpacks to more than UPLOAD_MAX_ZIP_RATIO times its compressed size, counting what is actually
     unpacked, not the size its header claims (common.unpacks_too_far, the one rule for every zip). Zips inside are kept as
@@ -339,7 +339,7 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
         with handed.opened(file) as f, zipfile.ZipFile(f) as zf:
             infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
             # (#1437) one with none adds nothing; said to be empty when it's all there is (finish's total)
-            if len(infos) > files_left:
+            if infos and len(infos) > files_left:
                 raise UploadError(f"{zname} holds {len(infos)} files: more than an upload can hold "
                                   f"({config.setting('UPLOAD_MAX_FILES')} files).", 413)
             yield len(infos)
@@ -365,6 +365,8 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
                             raise UploadError(f"{zname} unpacks to far more than its size (at {_named(i.filename[:200])}): "
                                               "it looks like a zip bomb, so it was refused.", 413)
                         yield piece
+                if ended:
+                    ended()
                 bytes_left -= n
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
         raise UploadError(zname + HALF_SAID if config.PHONE else f"{zname} can't be unpacked ({e}).") from None
@@ -410,7 +412,10 @@ class _Arriving:
             except OSError as x:
                 e = x
         if self.w is not None:
-            self.w.abort()
+            try:
+                self.w.abort()
+            except OSError as x:   # a full disk refuses what the file still held, too: said, whatever stopped the zip
+                kind, e = None, x
         # what it holds is written into the data folder, sealed (finish removes any of it)
         if isinstance(e, OSError) and e.errno == errno.ENOSPC:
             if config.PHONE:   # how much it needs in all, nobody knows yet: more than what was free

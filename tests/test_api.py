@@ -3849,6 +3849,24 @@ class Api(unittest.TestCase):
         self.assertEqual(prof.resolve_document("files-mychart/../data.json", base), os.path.realpath(os.path.join(base, "data.json")))
         self.assertIsNone(prof.resolve_document("files-mychart/../../www/data.json", base))
 
+    def test_a_database_with_no_pepper_or_document_is_asked_by_its_other_fields(self):
+        """An old one, from before there was a pepper: the first sealed value of any kind says whose key it is."""
+        from server import atrest, crypto
+        db = sqlite3.connect(":memory:", isolation_level=None)
+        self.addCleanup(db.close)
+        db.row_factory = sqlite3.Row
+        for sql in dbm.SCHEMA:
+            db.executescript(sql)
+        with other_key():
+            theirs = crypto.enc("{}")
+        for detail, right in ((crypto.enc("{}"), True), (theirs, False)):
+            db.execute("DELETE FROM activity")
+            db.execute("INSERT INTO activity(at, actor, action, detail) VALUES(1, 'fictional', 'view', ?)", (detail,))
+            if right:
+                atrest.check_key(db)
+            else:
+                self.assertRaisesRegex(SystemExit, "isn't the one this install's records were encrypted with", atrest.check_key, db)
+
     def test_encryption_at_rest(self):   # after test_a_flow: profile 1 holds the demo build, Ben signs in
         import glob
         from server import atrest, config, crypto, manage, records as rec

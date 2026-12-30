@@ -34,6 +34,17 @@ def _is_watch(path):
     return _WATCH.match(os.path.relpath(path, config.DATA_DIR)) is not None
 
 
+def _in_reach(path):
+    """Whether a file that can't be opened can be looked at, or is gone: else it's its folder that can't be entered."""
+    try:
+        os.stat(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    return True
+
+
 def _reseal(path, stream):
     """path sealed again with the current key; stream: it's an upload's kind of file, possibly large, done a chunk at a
     time. An OSError raised by reading it has .reading, to be told from one of writing it."""
@@ -234,8 +245,9 @@ def seal_everything(db, starting=False):
     sealed there too.
     starting: as the app starts, a file of a profile's activity data stays as it is, for the next start, and stops
     nothing: on a server one that can't be opened or read, which is logged and counted (a key that isn't whole still stops
-    it, and so does a file that can't be written, as for any other); on a phone one that can't be written too.
-    server.manage reencrypt, after which an older key may go, stops there."""
+    it, and so does a file that can't be written, as for any other, or one in a folder that can't be entered); on a phone one that can't be written too.
+    server.manage reencrypt, after which an older key may go, stops at such a file. Neither hears of a folder that can't be
+    listed (_files passes over it)."""
     from . import cycle_tracking, records, repairs
     stepped = config.PHONE and dbm.meta_get(db, SEALED_META) != str(len(dbm.SCHEMA))
     left, lacking = set(), {}
@@ -266,9 +278,9 @@ def seal_everything(db, starting=False):
                 head = f.read(8)
                 st = os.fstat(f.fileno())
         except OSError as e:
-            if not optional:
+            if not optional or not config.PHONE and not _in_reach(path):
                 raise
-            log.error("a file of watch data couldn't be looked at: %s", type(e).__name__)
+            log.error("a file of watch data couldn't be looked at: %s%s", type(e).__name__, "" if config.PHONE else ": an older key can't go yet")
             if not config.PHONE:
                 left.add(f"file {path}")
             continue

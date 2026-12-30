@@ -432,7 +432,7 @@ def imported(db, pid):
     """The cycle records of the profile's imports that still exist, oldest import first; [] while tracking is off."""
     d = imported_dir(pid)
     from . import watch_store
-    ids = sorted(int(n[:-5]) for n in watch_store._listed(d) if n.endswith(".json") and n[:-5].isdecimal())
+    ids = sorted(int(n[:-5]) for n in watch_store._listed(d) if n.endswith(".json") and n[:-5].isdecimal()) if os.path.isdir(d) else []
     if not ids or not is_on(db, pid):
         return []
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",

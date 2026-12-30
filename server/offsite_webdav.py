@@ -109,10 +109,15 @@ class WebDAVError(Exception):
                  "copies, or give the account delete permission.")
     GONE = "That copy isn't at the WebDAV server any more."
     STOPPED = "Stopped: the app is stopping."
+    # the page's field a sentence is about; one with words put in (NOT_LOCAL, UNREACHABLE), and NO_SIGN_IN (the user name
+    # or the password), are given theirs where raised
+    FIELD_OF = {BAD_ADDRESS: "endpoint", NOT_FOUND: "endpoint", CONFLICT: "endpoint", METHOD_NOT_ALLOWED: "endpoint",
+                TOO_LARGE_THERE: "endpoint", UPLOAD_FAILED: "endpoint", UNAUTHORIZED: "password", BAD_NAME: "prefix"}
 
-    def __init__(self, said, code=None, status=None, retry=False):
+    def __init__(self, said, code=None, status=None, retry=False, field=None):
         super().__init__(said)
         self.said, self.code, self.status, self.retry = said, code, status, retry
+        self.field = field or self.FIELD_OF.get(said)
 
 
 class _Unreadable(Exception):
@@ -347,9 +352,9 @@ def _refusal(status, is_put=False):
 def _check_creds(user, password):
     if not (isinstance(user, str) and 1 <= len(user) <= 200 and ":" not in user
             and not any(ord(c) < 32 or ord(c) == 127 for c in user)):
-        raise WebDAVError(WebDAVError.NO_SIGN_IN) from None
+        raise WebDAVError(WebDAVError.NO_SIGN_IN, field="user") from None
     if not offsite._password_ok(password):
-        raise WebDAVError(WebDAVError.NO_SIGN_IN) from None
+        raise WebDAVError(WebDAVError.NO_SIGN_IN, field="password") from None
 
 
 def _basic_auth(user, password):
@@ -384,6 +389,7 @@ class Target:
         self.scheme, self.host, self.base_path = _endpoint(endpoint)
         _check_creds(user, password)
         self.permit = permit
+        self.failed_field = None   # test(): the page's field its failed step is about, or none
         self._user = user
         self._auth = _basic_auth(user, password)
         self._stop, self._clock, self._sleep = stop, clock, sleep
@@ -426,7 +432,7 @@ class Target:
         a = _address_of(name)
         if a is not None:
             if not net.local_address(a):
-                raise WebDAVError(WebDAVError.NOT_LOCAL.format(host=self.host)) from None
+                raise WebDAVError(WebDAVError.NOT_LOCAL.format(host=self.host), field="endpoint") from None
             return None
         why, ips = None, None
         try:
@@ -434,9 +440,9 @@ class Target:
         except net.Errors as e:
             why = net.why(e)
         if why is not None:
-            raise WebDAVError(WebDAVError.UNREACHABLE.format(why=why), retry=True) from None
+            raise WebDAVError(WebDAVError.UNREACHABLE.format(why=why), retry=True, field="endpoint") from None
         if not ips or not all((addr := _address_of(i)) is not None and net.local_address(addr) for i in ips):
-            raise WebDAVError(WebDAVError.NOT_LOCAL.format(host=self.host)) from None
+            raise WebDAVError(WebDAVError.NOT_LOCAL.format(host=self.host), field="endpoint") from None
         return ips[0]
 
     def _request(self, method, path, headers=None, body=None, want=(200,), stream=False, progress=None,
@@ -493,7 +499,7 @@ class Target:
             conn.close()
             if is_put_file:
                 raise WebDAVError(WebDAVError.UPLOAD_FAILED, retry=True) from None
-            raise WebDAVError(WebDAVError.UNREACHABLE.format(why=why), retry=True) from None
+            raise WebDAVError(WebDAVError.UNREACHABLE.format(why=why), retry=True, field="endpoint") from None
         if resp.status not in want:
             _read_most(resp, 4096)
             status = resp.status
@@ -971,6 +977,7 @@ class Target:
             else:
                 step("quota", True, f"Space used: {_bytes_words(q['used'])}.")
         except (WebDAVError, net.Refused) as e:
+            self.failed_field = getattr(e, "field", None)
             step(current, False, str(e))
         finally:
             if left:

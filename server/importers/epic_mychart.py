@@ -345,7 +345,7 @@ def _messages(out, msg, long_full, org):
         xu = (full or {}).get("users") or c.get("users") or {}
         msgs = sorted(msgs, key=lambda x: x.get("deliveryInstantISO") or "")
         dated = [(iso(x.get("deliveryInstantISO")), x) for x in msgs]
-        undated += [c.get("subject") for t, x in dated if not t and not common.says_a_date(x.get("deliveryInstantISO"))]   # (one not on the calendar is said apart)
+        undated += [c.get("subject") if isinstance(c, dict) else None for t, x in dated if not t and not common.says_a_date(x.get("deliveryInstantISO"))]   # (one not on the calendar is said apart)
         msgs = [x for t, x in dated if t]   # one with no date or not on the calendar (#1360) is left out, the rest kept
         if not msgs:
             continue

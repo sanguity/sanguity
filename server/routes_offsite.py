@@ -24,6 +24,8 @@ actions (main.fresh), after the cheap checks and before any change. Long work is
 Secrets are taken in bodies and never returned: the sign-in, and a phrase after its one answer. The fields that may
 hold one are typed loosely and checked here, so a refusal never echoes what was typed. A setting's refusal is its
 check's sentence (settings.SettingError), which never repeats the value.
+A refusal about one field, or one the page does something about, has a code beside its sentence (said.CODES), and
+one about a field also names it (`field`); so does Test connection's answer when the step that failed is about one.
 """
 import hmac, threading, time
 from typing import Any, Literal, Optional
@@ -34,6 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import activity, backup, db as dbm, net, offsite, offsite_jobs as jobs, offsite_s3, offsite_webdav, settings
 from .main import _client_ip, admin, fresh, get_db
+from .said import Coded   # (by name: said is a local name here)
 
 router = APIRouter()
 
@@ -60,8 +63,23 @@ _PLACE = ("kind", "endpoint", "region", "bucket", "prefix", "addressing", "user"
 _POLICY = ("send", "keep_daily", "keep_weekly", "keep_monthly", "deletes", "lock_days", "check", "limit_kbps")
 
 
-def _no(status, said):
-    raise HTTPException(status, said)
+# the page's names whose setting's refusal is about that field on the page
+_FIELDS = ("endpoint", "region", "bucket", "prefix", "user", "keep_daily", "keep_weekly", "keep_monthly", "lock_days",
+           "limit_kbps")
+
+
+def _no(status, detail, code=None, field=None, more=None):
+    """The refusal: with a code (said.CODES), a field and more keys beside its sentence, where given."""
+    if code is None:
+        raise HTTPException(status, detail)
+    raise Coded(status, detail, code, field, more=more)
+
+
+def _field(status, detail, field):
+    """A refusal about the page's field, or (None) a plain one."""
+    if field is None:
+        _no(status, detail)
+    _no(status, detail, "offsite_field", field)
 
 
 def _view(db):
@@ -73,7 +91,7 @@ def _not_turning_off(db):
     as it ends, so a change made meanwhile would be undone."""
     r = jobs._busy(db)
     if r and r["kind"] == "prune" and (jobs._params.get(r["id"]) or {}).get("all"):
-        _no(409, jobs.Refused.BUSY)
+        _no(409, jobs.Refused.BUSY, "offsite_busy")
 
 
 def _saved(db):
@@ -89,7 +107,8 @@ def _clean(name, value, kind=None):
         return settings.get_def(jobs.setting_key(name)).clean(value)
     except settings.SettingError as e:
         said = str(e)
-    _no(400, settings.OFFSITE_ADDRESS_WEBDAV if kind == "webdav" and said == settings.OFFSITE_ADDRESS else said)
+    field = name if name in _FIELDS and said != settings.OFFSITE_SFTP else None   # (SFTP's: about no field here)
+    _field(400, settings.OFFSITE_ADDRESS_WEBDAV if kind == "webdav" and said == settings.OFFSITE_ADDRESS else said, field)
 
 
 def _sign_in(access_key_id, secret):
@@ -99,9 +118,9 @@ def _sign_in(access_key_id, secret):
     if blank(access_key_id) and blank(secret):
         return None
     if blank(access_key_id) or blank(secret):
-        _no(400, NO_SIGN_IN)
+        _field(400, NO_SIGN_IN, "access_key_id")
     if not all(isinstance(v, str) and offsite.SIGN_IN.fullmatch(v) for v in (access_key_id, secret)):
-        _no(400, offsite.BAD_SIGN_IN)
+        _field(400, offsite.BAD_SIGN_IN, "access_key_id")
     return {"access_key_id": access_key_id, "secret": secret}
 
 
@@ -110,22 +129,23 @@ def _sign_in_webdav(password):
     if password is None or (isinstance(password, str) and password == ""):
         return None
     if not offsite._password_ok(password):
-        _no(400, offsite.BAD_PASSWORD)
+        _field(400, offsite.BAD_PASSWORD, "password")
     return {"password": password}
 
 
 def _resolved(db, values, typed):
     """The sign-in to use for values (offsite_jobs.sign_in_for), or the refusal as an HTTP answer."""
-    said, status = None, 400
+    said, status, field = None, 400, None
     try:
         return jobs.sign_in_for(db, values, typed)
     except jobs.Refused as e:
-        said = str(e)
+        said, field = str(e), e.field
     except offsite.Refused as e:   # (the kept one can't be read)
         said, status = str(e), 409
     except ValueError as e:
-        said = offsite.BAD_PASSWORD if str(e) == offsite.BAD_PASSWORD else offsite.BAD_SIGN_IN
-    _no(status, said)
+        said, field = ((offsite.BAD_PASSWORD, "password") if str(e) == offsite.BAD_PASSWORD
+                       else (offsite.BAD_SIGN_IN, "access_key_id"))
+    _field(status, said, field)
 
 
 def _config(db):
@@ -145,7 +165,7 @@ def _submit(db, kind, s, request, **kw):
     try:
         rid = jobs.submit(db, kind, who=s, ip=_client_ip(request), **kw)
     except jobs.Busy as e:
-        _no(409, str(e))
+        _no(409, str(e), "offsite_busy")
     return JSONResponse({"id": rid}, status_code=202)
 
 
@@ -241,16 +261,16 @@ def configure(body: ConfigureIn, request: Request, s=Depends(admin), db=Depends(
     saved = _saved(db)
     if values["kind"] == "webdav":
         if policy.get("lock_days", 0) > 0:
-            _no(400, NO_LOCK_WEBDAV)
+            _field(400, NO_LOCK_WEBDAV, "lock_days")
         policy["lock_days"] = 0
     sign_in = _resolved(db, values, typed)
     moved = any(values[n] != saved[n] for n in _PLACE)
     if (moved or typed is not None) and not jobs.tested(values, sign_in, deletes=policy.get("deletes", saved["deletes"])):
-        _no(409, NOT_TESTED)
+        _no(409, NOT_TESTED, "offsite_not_tested")
     if body.escrow and dbm.meta_get(db, offsite.RECOVERY_META) is None:
-        _no(409, NEED_PHRASE)
+        _no(409, NEED_PHRASE, "offsite_need_phrase")
     if not body.escrow and not body.key_file_kept:
-        _no(400, KEY_FILE_TICK)
+        _no(400, KEY_FILE_TICK, "offsite_tick_key_file")
     first = saved["kind"] == "off"
     kept = dbm.meta_get(db, offsite.RECOVERY_META) is not None
     # (the key envelopes at the storage go before the phrase that opens them is forgotten, wherever the phrase is turned
@@ -263,7 +283,7 @@ def configure(body: ConfigureIn, request: Request, s=Depends(admin), db=Depends(
         if elsewhere:
             _no(409, PHRASE_OFF_FIRST)
         if jobs._busy(db):
-            _no(409, jobs.Refused.BUSY)
+            _no(409, jobs.Refused.BUSY, "offsite_busy")
     fresh(request, s, "set up off-site copies" if first else "change off-site copies")
     new = {**values, **policy, "escrow": body.escrow}
     changed = sorted(n for n, v in new.items() if v != saved[n]) + (["sign_in"] if typed is not None else [])
@@ -325,7 +345,7 @@ def change_policy(body: PolicyIn, request: Request, s=Depends(admin), db=Depends
     given = {n: _clean(n, getattr(body, n)) for n in _POLICY if getattr(body, n) is not None}
     cfg = _config(db)
     if cfg.kind == "webdav" and given.get("lock_days", 0) > 0:
-        _no(400, NO_LOCK_WEBDAV)
+        _field(400, NO_LOCK_WEBDAV, "lock_days")
     old = _saved(db)
     new = {**{n: old[n] for n in _POLICY}, **given}
     changed = sorted(n for n in _POLICY if new[n] != old[n])
@@ -391,9 +411,9 @@ def confirm_phrase(body: ConfirmIn, request: Request, s=Depends(admin), db=Depen
     words = offsite.words_of(p["entropy"])
     for typed, n in zip((body.w1, body.w2), p["positions"]):
         if not _same(typed, words[n - 1]):
-            _no(400, WRONG_WORD.format(n=n))
+            _no(400, WRONG_WORD.format(n=n), "offsite_wrong_word", more={"word": n})
     if not body.saved:
-        _no(400, SAVED_TICK)
+        _no(400, SAVED_TICK, "offsite_tick_saved")
     if jobs.phrase_off_asked(db):   # (the one turned off still opens what is there: gone first, then a new one)
         _no(409, PHRASE_STILL)
     fresh(request, s, "confirm a recovery phrase")

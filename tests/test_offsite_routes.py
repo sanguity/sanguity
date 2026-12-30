@@ -1237,6 +1237,57 @@ class NoLeaks(Base):
                 _assert_no_phrase(self, text, words, where, english)
 
 
+class Fields(Base):
+    """The field the server names with each of its sentences, so the page ties the message to it (aria-describedby)."""
+
+    def said(self, method="POST", path="/api/offsite/test", **over):
+        """(the sentence, the field) of the answer for the place with over: a refusal's, or a Test connection's failed step."""
+        r = self.ada.request(method, path, json=self.place(**over), headers=H)
+        got = r.json()
+        return (got["steps"][-1]["said"] if r.status_code == 200 else got["detail"]), got.get("field")
+
+    def storage(self, status, code, times=1):
+        self.fake.fail("PUT", "object", status, code, times)
+        return self.said()
+
+    def test_a_refusal_s_field(self):
+        from server import net
+        S = offsite_s3.S3Error
+        said = {settings.OFFSITE_ADDRESS: "endpoint", settings.OFFSITE_HTTP: "endpoint", S.ADDRESS_FOLDER: "endpoint",
+                S.UNREACHABLE.format(why="zq7"): "endpoint", S.NOT_LOCAL.format(host="zq7.example"): "endpoint",
+                settings.OFFSITE_REGION: "region", S.WRONG_REGION: "region",
+                settings.OFFSITE_BUCKET: "bucket", S.BUCKET_NAME: "bucket", S.VIRTUAL_DOTS: "bucket", S.NO_BUCKET: "bucket",
+                settings.OFFSITE_PREFIX: "prefix", S.UNKNOWN_KEY: "access_key_id", offsite.BAD_SIGN_IN: "access_key_id",
+                S.NO_SIGN_IN: "access_key_id", S.WRONG_SECRET: "secret", offsite_jobs.Refused.NEW_SECRET: "secret",
+                "Off-site daily copies kept must be a whole number from 0 to 90.": "keep_daily",
+                "Off-site weekly copies kept must be a whole number from 0 to 104.": "keep_weekly",
+                "Off-site monthly copies kept must be a whole number from 0 to 120.": "keep_monthly",
+                "Days each off-site copy is locked must be a whole number from 0 to 365.": "lock_days",
+                "Off-site upload speed limit (KB/s) must be a whole number from 0 to 1000000.": "limit_kbps",
+                S.SLOW_DOWN: None}
+        save = lambda **over: self.said("PUT", "/api/offsite", **over)   # noqa: E731
+        answers = [self.said(endpoint="zq7"), self.said(endpoint="http://s3.example.com"),
+                   self.said(endpoint="https://s3.example.com/folder"), self.said(region="Not A Region"),
+                   self.said(bucket="a/../b"), self.said(bucket="Not A Bucket"),
+                   self.said(endpoint="https://s3.example.com", bucket="zq7.bucket", addressing="virtual"),
+                   self.said(prefix="a b"), self.said(secret="zq7 secret"), self.said(secret=None),
+                   self.said(access_key_id=None, secret=None),
+                   self.storage(400, "AuthorizationHeaderMalformed"), self.storage(404, "NoSuchBucket"),
+                   self.storage(403, "InvalidAccessKeyId"), self.storage(403, "SignatureDoesNotMatch"),
+                   save(keep_daily=-1), save(keep_weekly=-1), save(keep_monthly=-1), save(lock_days=-1), save(limit_kbps=-1)]
+        with mock.patch.object(offsite_s3, "WAITS", (0, 0)):   # weakened: the tries again are made at once, not seconds apart
+            answers.append(self.storage(503, "SlowDown", offsite_s3.TRIES))
+            self.fake.stop()   # nothing listens at its address now
+            with mock.patch.object(net, "why", lambda e: "zq7"):   # weakened: the reason a connection failed, as the pair has it
+                answers.append(self.said())
+        # http:// to a name that isn't local is refused by the setting before any route asks the storage: at the target
+        t = offsite_s3.Target(net.Permit(offsite_jobs.PURPOSE, {"zq7.example"}), "http://zq7.example", fakes3.BUCKET,
+                              access_key_id=fakes3.ACCESS_KEY_ID, secret=fakes3.SECRET)
+        with mock.patch.object(net, "resolve", lambda *a: ["93.184.215.14"]):   # weakened: no name is looked up off this machine
+            answers.append((t.test()[-1]["said"], t.failed_field))
+        self.assertEqual(dict(answers), said)
+
+
 NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 OFS_FILES = ["dates.js", "admin-offsite.js"]
 
@@ -1337,25 +1388,6 @@ class PageJs(unittest.TestCase):
         self.assertEqual(got, {"kind": "s3", "escrow": False, "key_file_kept": True, "send": "daily", "keep_daily": 7, "keep_weekly": 0,
                                "keep_monthly": 12, "deletes": "storage", "lock_days": 30, "check": "off", "limit_kbps": 0})
         self.assertEqual(ofs_js("ofsBody({secret: 'zq7-secret'})"), {"kind": "s3", "access_key_id": "", "secret": "zq7-secret"})
-
-    def test_a_refusal_s_field(self):
-        """ofsFieldOf: the field a server's sentence is about, so its message is tied to it (aria-describedby)."""
-        from server import settings
-        S = offsite_s3.S3Error
-        said = {settings.OFFSITE_ADDRESS: "endpoint", settings.OFFSITE_HTTP: "endpoint", S.ADDRESS_FOLDER: "endpoint",
-                S.UNREACHABLE.format(why="zq7"): "endpoint", S.NOT_LOCAL.format(host="zq7.example"): "endpoint",
-                settings.OFFSITE_REGION: "region", S.WRONG_REGION: "region",
-                settings.OFFSITE_BUCKET: "bucket", S.BUCKET_NAME: "bucket", S.VIRTUAL_DOTS: "bucket", S.NO_BUCKET: "bucket",
-                settings.OFFSITE_PREFIX: "prefix", S.UNKNOWN_KEY: "access_key_id", offsite.BAD_SIGN_IN: "access_key_id",
-                S.NO_SIGN_IN: "access_key_id", S.WRONG_SECRET: "secret", offsite_jobs.Refused.NEW_SECRET: "secret",
-                "Off-site daily copies kept must be a whole number from 0 to 90.": "keep_daily",
-                "Off-site weekly copies kept must be a whole number from 0 to 104.": "keep_weekly",
-                "Off-site monthly copies kept must be a whole number from 0 to 120.": "keep_monthly",
-                "Days each off-site copy is locked must be a whole number from 0 to 365.": "lock_days",
-                "Off-site upload speed limit (KB/s) must be a whole number from 0 to 1000000.": "limit_kbps",
-                S.SLOW_DOWN: None, "": None}
-        got = ofs_js(f"{json.dumps(list(said))}.map(ofsFieldOf)")
-        self.assertEqual(dict(zip(said, got)), said)
 
     def test_the_activity_words(self):
         """Install activity's words for each of the twelve (activity.js), for fictional details: the host, never the bucket."""

@@ -1518,6 +1518,16 @@ class OwnParts(unittest.TestCase):
         self.assertEqual(rep["no_rule"], [])
         self.assertEqual(got["_format"], "sanguity-settings/2")
 
+    def test_the_units_an_export_was_made_with_are_kept(self):
+        units = {"lab": "si", "weight": "lb", "temperature": "F", "height": "ftin"}
+        rep, out = self.anonymised(self.zip_of({"events": [], "details": {}}, "units.zip", settings={
+            "_format": "sanguity-settings/3", "_display": {"units": {**units, "shoe": "Zqbig"}, "note": "Zqsecret words"}}))
+        got = json.loads(out["settings.json"])["_display"]
+        self.assertEqual(got, {"units": {**units, "shoe": A.REMOVED}, "note": A.REMOVED})
+        said = " ".join(rep["no_rule"])
+        for where in ("_display.units.shoe", "_display.note"):
+            self.assertIn(where, said)
+
     def test_the_guide_names_every_rule(self):
         with open(os.path.join(ROOT, "docs", "anonymising-exports.md"), encoding="utf-8") as f:
             guide = f.read()
