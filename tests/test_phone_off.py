@@ -2,11 +2,11 @@
 """A server, where phone mode is off: what the engine shares with the phone app answers, stores and logs as it did before
 there was one. SANGUITY_PHONE isn't set here, as on every install.
 
-Made-up data only; no app is started and nothing is contacted.
+Made-up data only; the app is started without its workers, so nothing is contacted.
 
   python3 tests/test_phone_off.py
 """
-import atexit, base64, contextlib, gc, json, os, pickle, select, shutil, sqlite3, subprocess, sys, tempfile, time, traceback, unittest
+import asyncio, atexit, base64, contextlib, gc, io, json, logging, os, pickle, select, shutil, sqlite3, subprocess, sys, tempfile, time, traceback, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,8 +18,14 @@ os.environ.update(SANGUITY_DATA=os.path.join(TMP, "data"), SANGUITY_RECORDS=os.p
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
 sys.path.insert(0, ROOT)
 
-from server import atrest, config, crypto, db as dbm, net, phone, sandbox, settings, settings_import, steady, summary, tracebacks   # noqa: E402
+from fastapi.testclient import TestClient   # noqa: E402
+from starlette.requests import Request   # noqa: E402
+from starlette.responses import StreamingResponse   # noqa: E402
+from starlette.websockets import WebSocketDisconnect   # noqa: E402
+
+from server import accounts, atrest, config, crypto, db as dbm, main, net, once, phone, profiles, ready, route_policy, sandbox, settings, settings_import, steady, summary, tracebacks   # noqa: E402
 from server.importers import common   # noqa: E402
+import given   # noqa: E402  (a setting as the app holds it)
 
 A, B = bytes(range(32)), bytes(range(32, 64))
 
@@ -739,6 +745,404 @@ class Read(unittest.TestCase):
         common._aliases_file.cache_clear()
         with open(os.path.join(ROOT, "lab-aliases.json"), encoding="utf-8") as f:
             self.assertEqual(common._aliases_file(), json.load(f))
+
+
+PASSWORD = "copper lantern harbor quietly"   # made up
+WRITE = {"X-Sanguity": "1"}
+# the phone app's own addresses (server/routes_phone*.py): no server has one of them
+PHONES = [*("/api/phone/" + x for x in ("backup", "backup/password", "backup/done", "reminders", "reading/stop", "scan/done")),
+          *("/api/profiles/{pid}/phone/" + x for x in (
+              "add", "scan", "words", "timeline", "records/e1", "documents", "documents/1", "documents/1/pages", "documents/1/pages/1", "documents/1/copy",
+              "documents/1/copy/done", "labs", "labs/sodium", "medications", "medications/m1", "medications/m1/taking", "medications/taking/1",
+              "medications/m1/schedule", "medications/m1/schedule/1", "doses", "doses/1", "changes", "also", "profile", "export", "overview", "type")),
+          *("/api/profiles/{pid}/jobs/1/" + x for x in ("review", "add", "keep"))]
+
+
+@contextlib.contextmanager
+def started():
+    """The app as a server has it, started on this file's own folder, without its workers."""
+    with mock.patch.object(main, "background_workers", lambda: []), TestClient(main.app, raise_server_exceptions=False) as client:   # weakened: nothing contacts anyone
+        yield client
+
+
+@contextlib.contextmanager
+def said_in(name):
+    """What the logger says meanwhile, each line as it's written."""
+    out, handler = [], logging.StreamHandler(heard := io.StringIO())
+    logger = logging.getLogger(name)
+    logger.addHandler(handler)
+    try:
+        yield out
+    finally:
+        logger.removeHandler(handler)
+        out += heard.getvalue().splitlines()
+
+
+class Doors(unittest.TestCase):
+    """What answers on a server, and what each other mode lets through (main.py, route_policy.py), is what's listed in fixtures/server-routes.txt."""
+
+    FILE = os.path.join(ROOT, "tests", "fixtures", "server-routes.txt")
+    MODES = ("demo", "sharing", "updating")
+    ASK = """if True:
+        import sys
+        from server import config, main, route_policy as rp
+        def every(routes):
+            for r in routes:
+                yield from every(r.original_router.routes) if hasattr(r, "original_router") else [r]
+        for r in every(main.app.routes):
+            for m in sorted(getattr(r, "methods", None) or ["*"]):
+                said = [f"{mode} {rp.verdict(mode, m, r.path).name}" for mode in sys.argv[1:]] if r.path.startswith("/api/") else ["a page"]
+                print(m, r.path, r.name, "|", ", ".join(said))
+        for mode in sys.argv[1:]:
+            print(mode, "serves", *sorted(rp.MODES[mode].pages), *(f"{d}*" for d in rp.MODES[mode].dirs))
+        assert config.PHONE is False and not [n for n in sys.modules if n.startswith("server.routes_phone")]
+        """
+
+    def test_the_routes_and_who_is_let_through(self):
+        with open(self.FILE, encoding="utf-8") as f:
+            want = f.read().splitlines()
+        for value in (None, "", "0"):
+            env = {k: v for k, v in os.environ.items() if k != "SANGUITY_PHONE"} | {"SANGUITY_SERVE_STATIC": "1"} | ({} if value is None else {"SANGUITY_PHONE": value})
+            r = subprocess.run([sys.executable, "-c", self.ASK, *self.MODES], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            got = r.stdout.splitlines()
+            with self.subTest(SANGUITY_PHONE=value):
+                self.assertEqual([x for x in got if x not in want], [], "new on a server, or changed (if meant: tests/fixtures/server-routes.txt)")
+                self.assertEqual([x for x in want if x not in got], [], "gone from a server, or changed")
+                self.assertEqual(got, want, "asked in another order")
+
+    def test_no_other_mode_on_a_server(self):
+        """Its own listeners' marks are as ever; the phone's is in no table, and nothing a request says is a mark."""
+        self.assertIsNone(route_policy.mode_of({}))
+        self.assertIsNone(route_policy.mode_of({"headers": [(b"sanguity.listener", b"phone")]}))
+        self.assertEqual(route_policy.mode_of({route_policy.LISTENER: "sharing"}), "sharing")
+        self.assertNotIn(route_policy.mode_of({route_policy.LISTENER: "phone"}), route_policy.MODES)
+        self.assertEqual(route_policy.unclassified("demo", main.app), (set(), set()))
+
+    def test_the_workers(self):
+        from server import backup_jobs, jobs, notify, ocr, offsite_jobs, sync, updater
+        from server.directory import update
+        self.assertEqual(main.background_workers(), [jobs, sync, backup_jobs, updater, offsite_jobs, notify, update, ocr])
+
+
+class Asked(unittest.TestCase):
+    """A server's answers, to everyone who can ask: nobody, someone else's account, a viewer, an owner and an admin."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enterClassContext(started())
+        cls.db = dbm.connect()
+        cls.addClassCleanup(cls.db.close)
+        uids = {who: accounts.create(cls.db, f"made-up-{who}", password=PASSWORD, is_admin=who == "admin")[0] for who in ("stranger", "viewer", "owner", "admin")}
+        cls.uids, cls.pid = uids, profiles.create_profile(cls.db, "Made up", owner_id=uids["owner"])
+        cls.db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(?, ?, 'viewer')", (cls.pid, uids["viewer"]))
+        cls.who = {"nobody": TestClient(main.app, raise_server_exceptions=False)}
+        for name in uids:
+            cls.who[name] = c = TestClient(main.app, raise_server_exceptions=False)
+            assert c.post("/api/login", json={"username": f"made-up-{name}", "password": PASSWORD}, headers=WRITE).status_code == 200
+        cls.owner = cls.who["owner"]
+
+    def test_a_phones_address_is_no_address(self):
+        """Each answers what one that never was does, to the byte, whoever asks and however."""
+        for path in PHONES:
+            known = path.format(pid=self.pid)
+            never = known.replace("/phone/", "/never/") if "/phone/" in known else known.rsplit("/", 1)[0] + "/never"
+            for who, c in self.who.items():
+                for method in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
+                    for heads in (WRITE, {}, {**WRITE, "sanguity.listener": "phone", "X-Sanguity-Once": "a-made-up-key"}):
+                        got, want = (c.request(method, p, headers=heads, json={}) for p in (known, never))
+                        said = [(r.status_code, r.content, sorted((k, v) for k, v in r.headers.items() if k != "date")) for r in (got, want)]
+                        self.assertEqual(*said, (who, method, path))
+                        self.assertIn(got.status_code, (404, 403 if heads == {} else 404), (who, method, path))
+
+    def marked(self, c):
+        async def app(scope, receive, send):
+            await main.app({**scope, route_policy.LISTENER: "phone"}, receive, send)
+        got = TestClient(app, raise_server_exceptions=False)
+        got.cookies = c.cookies
+        return got
+
+    def test_the_phones_mark_opens_nothing(self):
+        before = self.db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0]
+        for who, c in self.who.items():
+            its = self.marked(c)
+            for method, path in (("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", f"/api/profiles/{self.pid}/imports"), ("DELETE", f"/api/profiles/{self.pid}")):
+                self.assertEqual(its.request(method, path, headers=WRITE, json={"name": "Ben", "confirm_name": "Made up"}).status_code, 404, (who, method, path))
+            with self.assertRaises(WebSocketDisconnect) as closed, its.websocket_connect("/api/me"):
+                pass
+            self.assertEqual(closed.exception.code, 1008)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0], before)
+        with self.assertRaises(WebSocketDisconnect) as closed, self.owner.websocket_connect("/api/me"):   # unmarked: as ever, there's none
+            pass
+        self.assertEqual(closed.exception.code, 1000)
+
+    def test_no_session_by_a_mark(self):
+        cookie = [(b"cookie", "; ".join(f"{k}={v}" for k, v in self.owner.cookies.items()).encode())]
+        scope = {"type": "http", "method": "GET", "path": "/api/me", "scheme": "http", "query_string": b"", "headers": cookie, "client": ("127.0.0.1", 1)}
+        self.assertEqual(main._session(Request(scope), self.db)["id"], self.uids["owner"])
+        self.assertIsNone(main._session(Request({**scope, route_policy.LISTENER: "phone"}), self.db))
+
+    def test_me(self):
+        self.assertEqual(self.who["nobody"].get("/api/me").status_code, 401)
+        for who, uid in self.uids.items():
+            r = self.who[who].get("/api/me")
+            me = r.json()
+            self.assertEqual((r.status_code, list(me)), (200, [
+                "user", "two_factor_required", "reauth_minutes", "session", "may_create_profiles", "profiles", "household_start", "password_min", "session_ends",
+                "session_left", "session_idle_end", "connected_sources", "sign_in_provider", "version", "label", "stage", "instance_name", "update", "updated",
+                "updating", "update_ended", "calendar_feeds", "https_address", "backups_late", "offsite_kept"]))
+            self.assertEqual((me["user"]["id"], me["user"]["is_admin"]), (uid, who == "admin"))
+            self.assertEqual([(list(p), p["id"], p["role"], p["members"]) for p in me["profiles"]],
+                             [(["id", "name", "role", "members", "demo", "empty"], self.pid, who, 2)] if who in ("viewer", "owner") else [])
+
+    def test_something_damaged_is_an_error(self):   # as ever: a phone's answer would go on without it
+        with mock.patch.object(accounts, "has_second_factor", side_effect=ValueError("made up")):   # weakened: a value that can't be read
+            self.assertEqual(self.owner.get("/api/me").status_code, 500)
+
+    def test_whose_a_profile_is(self):
+        want = {"nobody": 401, "stranger": 404, "viewer": 200, "owner": 200, "admin": 404}
+        self.assertEqual({who: c.get(f"/api/profiles/{self.pid}/imports").status_code for who, c in self.who.items()}, want)
+        self.assertEqual({who: main.role_of(self.db, uid, self.pid) for who, uid in self.uids.items()}, {"stranger": None, "viewer": "viewer", "owner": "owner", "admin": None})
+        # one that's gone and still has someone's access: no such profile
+        try:
+            with contextlib.closing(sqlite3.connect(config.DB_PATH, isolation_level=None)) as db:
+                db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(9999, ?, 'viewer')", (self.uids["stranger"],))
+            self.assertEqual(self.owner.get("/api/profiles/9999/imports").status_code, 404)
+        finally:
+            self.db.execute("DELETE FROM memberships WHERE profile_id=9999")
+
+    def test_a_session_that_ended(self):
+        s = self.db.execute("SELECT id, user_id FROM sessions WHERE user_id=?", (self.uids["owner"],)).fetchone()
+        self.assertIsNone(main._session_still(self.db, s["user_id"], s["id"]))
+        for uid, sid in ((self.uids["viewer"], s["id"]), (s["user_id"], 0), (s["user_id"], 10 ** 6)):
+            with self.assertRaises(main.HTTPException) as e:
+                main._session_still(self.db, uid, sid)
+            self.assertEqual((e.exception.status_code, e.exception.detail), (401, "Not signed in."))
+
+    def test_a_profile_made_named_and_removed(self):
+        c = self.owner
+        for name in ("", "x" * 81):
+            r = c.post("/api/profiles", json={"name": name}, headers=WRITE)
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": "Profile names are 1 to 80 characters."}))
+        pids = [c.post("/api/profiles", content=body, headers={**WRITE, "Content-Type": "application/json"}).json()["id"]
+                for body in ('{"name": "Bo"}', '{"name": "Bo", "x": NaN}')]   # (two of one name, and what a phone couldn't keep passed over)
+        self.assertEqual(c.patch(f"/api/profiles/{pids[0]}", json={"name": "Made up"}, headers=WRITE).status_code, 200)
+        self.assertEqual(self.who["admin"].request("DELETE", f"/api/profiles/{pids[1]}", json={"confirm_name": "Bo"}, headers=WRITE).status_code, 404)
+        for pid, name in zip(pids, ("Made up", "Bo")):
+            r = c.request("DELETE", f"/api/profiles/{pid}", json={"confirm_name": name}, headers=WRITE)
+            self.assertEqual((r.status_code, r.json()), (200, {"ok": True, "unlinked_build": False, "lab_matches": 0}))
+        kept = self.db.execute("SELECT detail FROM activity WHERE action='profile.delete' ORDER BY id DESC LIMIT 1").fetchone()[0]
+        self.assertEqual(json.loads(crypto.dec(kept))["name"], "Bo")   # (on a phone the name goes with it)
+
+    def test_who_may_make_one(self):
+        with mock.patch.object(settings, "install_value", lambda key: {"security.profiles": "admins"}.get(key)):   # weakened: only that rule set
+            self.assertEqual([self.who[w].post("/api/profiles", json={"name": "Bo"}, headers=WRITE).status_code for w in ("nobody", "viewer")], [401, 403])
+            self.assertIs(self.who["viewer"].get("/api/me").json()["may_create_profiles"], False)
+
+    def test_a_fresh_sign_in_is_asked_for(self):
+        old = {"verified_at": 0, "username": "made-up-owner", "id": self.uids["owner"]}
+        for mark in ({}, {route_policy.LISTENER: "phone"}):
+            with self.assertRaises(main.HTTPException) as e:
+                main.fresh(Request({"type": "http", "method": "DELETE", "path": "/", "headers": [], "client": None, "sanguity.verdict": route_policy.ALLOW, **mark}), old, "x")
+            self.assertEqual((e.exception.status_code, e.exception.detail), (403, "reauth_required"))
+
+    def test_cookies_the_page_header_and_the_host(self):
+        c = TestClient(main.app, raise_server_exceptions=False)
+        r = c.post("/api/login", json={"username": "made-up-viewer", "password": PASSWORD}, headers=WRITE)
+        self.assertRegex(r.headers["set-cookie"], r"(^|, )sg_session=[^;]+; HttpOnly; Max-Age=\d+; Path=/; SameSite=strict$")
+        self.assertEqual(c.get("/api/me").json()["user"]["username"], "made-up-viewer")
+        with said_in("sanguity.security") as lines:
+            for heads in ({}, {**WRITE, "Origin": "https://made-up.example"}):
+                r = c.post("/api/profiles", json={"name": "Bo"}, headers=heads)
+                self.assertEqual((r.status_code, r.json()), (403, {"detail": "Request refused (cross-site check)."}))
+            with given.settings(PUBLIC_ORIGINS="https://health.example.org"):
+                self.assertEqual(c.get("/api/profiles/7/imports", headers={"Host": "bo.example.org"}).status_code, 400)
+        kept = [json.loads(x.split(" ", 1)[1]) for x in lines]
+        self.assertEqual([x["event"] for x in kept], ["csrf.refused", "csrf.refused", "host.refused"])
+        self.assertEqual([(x["ip"], x["path"]) for x in kept], [("testclient", "/api/profiles")] * 2 + [("testclient", "/api/profiles/7/imports")])
+        self.assertEqual((kept[1]["origin"], kept[2]["host"]), ("https://made-up.example", "bo.example.org"))
+        self.assertEqual(c.post("/api/logout", headers=WRITE).status_code, 200)
+        self.assertEqual(c.get("/api/me").status_code, 401)
+
+    def test_a_create_sent_twice_is_its_sessions_own(self):
+        """Two sign-ins with one key are answered apart; nothing is remembered under a phone's name."""
+        once.forget()
+        heads = {**WRITE, "X-Sanguity-Once": "one-made-up-key"}
+        tokens = []
+
+        async def handled(request, call_next, token, access, still):
+            tokens.append(token)
+            return await call_next(request)
+        with mock.patch.object(once, "handle", handled):   # weakened: only what it's given is looked at
+            for who in ("nobody", "viewer", "owner"):
+                self.who[who].post("/api/logout-never", headers=heads)
+        self.assertEqual(tokens, [None] + [self.who[w].cookies[config.session_cookie(False)[0]] for w in ("viewer", "owner")])
+
+    def test_a_repeat_whose_sign_in_cant_be_asked_for_is_an_error(self):
+        """As ever: the error itself, never a phone's answer in its place."""
+        once.forget()
+        self.addCleanup(once.forget)
+        request, asked, e = Request({"type": "http", "method": "POST", "path": "/", "headers": [(b"x-sanguity-once", b"one-made-up-key")]}), [], ValueError("made up")
+
+        async def route(_):
+            asked.append(1)
+            return StreamingResponse(iter([b"made"]), status_code=201)
+
+        def send():
+            return asyncio.run(once.handle(request, route, "a-made-up-session", lambda r: None, mock.Mock(side_effect=e)))   # weakened: the database fails
+        self.assertEqual(send().status_code, 201)
+        with self.assertRaises(ValueError) as got:
+            send()
+        self.assertIs(got.exception, e)
+        self.assertEqual(len(asked), 1)
+
+    def test_what_a_server_says_of_an_error(self):
+        """Its own words, and a 500 for a full disk or damage outside SQLite's: none of a phone's."""
+        def sqlite(kind, code, name):
+            e = kind("made up")
+            e.sqlite_errorcode, e.sqlite_errorname = code, name
+            return e
+        full, busy, bad = (sqlite(sqlite3.OperationalError, sqlite3.SQLITE_FULL, "SQLITE_FULL"), sqlite(sqlite3.OperationalError, sqlite3.SQLITE_BUSY, "SQLITE_BUSY"),
+                           sqlite(sqlite3.DatabaseError, sqlite3.SQLITE_CORRUPT, "SQLITE_CORRUPT"))
+        want = ((507, None, '{"detail":"The server\'s disk is full, so nothing can be saved. Free some space on it, then try again."}'),
+                (503, "5", '{"detail":"Something else is being saved. Try again in a moment."}'), None, None, None)
+        for e, words in zip((full, busy, bad, OSError(28, "full"), ValueError("made up")), want):
+            for ask in (lambda: self.owner.get("/api/me"), lambda: self.owner.post("/api/profiles", json={"name": "Bo"}, headers=WRITE)):
+                with self.subTest(type(e).__name__), mock.patch.object(accounts, "two_factor_required", side_effect=e), said_in("sanguity"):   # weakened: where the error comes from
+                    r = ask()
+                self.assertEqual((r.status_code, r.headers.get("retry-after"), r.text), words or (500, None, "Internal Server Error"))
+        self.assertEqual({k.__name__ for k in main.app.exception_handlers if isinstance(k, type)} & {"OSError", "DatabaseError"}, set())
+
+    def test_nothing_is_noted_as_saved(self):
+        """An error after something was saved is that error's: no answer of a phone's in its place."""
+        real = profiles.create_profile
+
+        def made(db, *args, **kwargs):
+            real(db, *args, **kwargs)
+            dbm.after_commit(db, fails)
+
+        def fails():
+            raise ValueError("made up")
+        seen = []
+        with mock.patch.object(profiles, "create_profile", made), mock.patch.object(main.activity, "log", lambda *a, **k: seen.append(dbm.saved.get())), said_in("sanguity"):   # weakened: a bug once it's saved
+            r = self.owner.post("/api/profiles", json={"name": "Made up too"}, headers=WRITE)
+        self.assertEqual((r.status_code, r.text, seen), (500, "Internal Server Error", [None]))
+
+    def test_an_errors_place_is_logged(self):
+        """In the form a server's log has: each file and line, and what was called."""
+        def fails():
+            raise ValueError("made up")
+        try:
+            fails()
+        except ValueError as e:
+            record = logging.LogRecord("sanguity", logging.ERROR, __file__, 1, "x", (), (type(e), e, e.__traceback__))
+            want, never = tracebacks.quiet_traceback(e), tracebacks.places(e)
+        self.assertTrue(main.QuietTracebacks().filter(record))
+        self.assertEqual(record.exc_text, want)
+        self.assertNotEqual(want, never)
+
+
+class StartOrder(unittest.TestCase):
+    """A server's start: each repair once, in this order, and one that raises stops it."""
+
+    ORDER = """atrest.keep_private main.say_settings backup.refuse_unfinished db.init ready.begin profiles.check_folders atrest.check_key atrest.load_pepper
+        server_settings.take_late settings_import.take profiles.sweep atrest.seal_everything atrest.repair_state records.backfill_key_hashes records.rekey_stamped
+        records.merge_copies medications.rekey_old labmap.scope_old sync.backfill_keys profiles.migrate_files profiles.sweep_imported records.backfill_edges
+        settings.migrate_files watch_store.migrate settings.keep_sources_on settings.keep_record_names doccat.move_keydocs profiles.bootstrap
+        cycle_tracking.restored cycle_tracking.forget_done watch_keys.publish edits.migrate_corrections milestones.migrate profiles.sync_build uploads.cleanup
+        uploads.sweep_plain export.strip_all cycle_tracking.strip_old jobs.recover jobs.sweep_waiting journal_photos.sweep_all insurance.sweep_all
+        backup_jobs.recover updater.at_start offsite_jobs.recover ocr.recover accounts.end_lost_access demo.on_start main._setup_code updates.seen
+        server_settings.log_start ready.note main.background_workers""".split()
+    PASSED = {"jobs.sweep_waiting"}   # logged, and tried again at the next start, as ever
+
+    def start(self, fails=None, error=None):
+        """(what the start called, the error that stopped it) with every step looked on, and the one named fails raising error."""
+        import importlib
+        called, depth, own = [], [0], []
+
+        def look_on(name):
+            module, does = name.split(".")
+            module = importlib.import_module(f"server.{module}")
+            real = getattr(module, does)
+
+            def step(*args, **kwargs):
+                if not depth[0]:   # (what one step calls of another's isn't the start's)
+                    called.append(name)
+                    own.append((name, args[1:], kwargs))
+                depth[0] += 1
+                try:
+                    if name == fails:
+                        raise error
+                    return [] if name == "main.background_workers" else real(*args, **kwargs)
+                finally:
+                    depth[0] -= 1
+            return mock.patch.object(module, does, step)   # weakened: each only looked on, or made to fail
+
+        async def go():
+            async with main.lifespan(main.app):
+                pass
+        stopped = None
+        with contextlib.ExitStack() as patched, contextlib.redirect_stdout(io.StringIO()):
+            for name in self.ORDER:
+                patched.enter_context(look_on(name))
+            try:
+                asyncio.run(go())
+            except (Exception, SystemExit) as e:   # weakened: which error stopped it is what's asked
+                stopped = e
+        self.given = own
+        return called, stopped
+
+    @classmethod
+    def setUpClass(cls):
+        """An empty folder of its own: a start on it is a new install's, up to its setup code."""
+        folder = tempfile.mkdtemp(dir=TMP)
+        os.makedirs(os.path.join(TMP, "data"), exist_ok=True)   # (where the settings file is)
+        cls.enterClassContext(mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db"), BUILD_DIR=os.path.join(folder, "build"),   # weakened: its own folder
+                                                  SETUP_CODE_FILE=os.path.join(folder, "setup-code")))
+        cls.enterClassContext(mock.patch.object(main.backup, "LOCK_FILE", os.path.join(folder, "app.lock")))   # weakened: the same
+
+    def test_every_step_once_and_in_order(self):
+        for again in (False, True):
+            called, stopped = self.start()
+            self.assertIsNone(stopped)
+            self.assertEqual(called, self.ORDER, again)
+        first = called.index("ready.begin")
+        self.assertEqual((called[first - 1], called[-2]), ("db.init", "ready.note"))
+        given = {name: (args, kwargs) for name, args, kwargs in self.given if args or kwargs}
+        self.assertEqual(given.pop("atrest.seal_everything"), ((True,), {}))
+        self.assertEqual(given.pop("settings.migrate_files"), ((profiles.profile_dir,), {}))
+        self.assertLessEqual(set(given), {"jobs.recover"})   # (whether it may clear: always on a server)
+        self.assertEqual(given.get("jobs.recover", ((True,), {})), ((True,), {}))
+
+    def test_one_that_fails_stops_it(self):
+        """Damage, a file's error and a full disk alike: nothing is passed over, and the install isn't said to be ready."""
+        bad = sqlite3.DatabaseError("made up")
+        bad.sqlite_errorcode = sqlite3.SQLITE_CORRUPT
+        for name in self.ORDER:
+            for error in (ValueError("made up"), bad, OSError(28, "made up")):
+                with self.subTest(name, error=type(error).__name__), said_in("sanguity") as lines:
+                    called, stopped = self.start(name, error)
+                    if name in self.PASSED:
+                        self.assertEqual((called, stopped), (self.ORDER, None))
+                    else:
+                        self.assertIs(stopped, error)
+                        self.assertEqual(called, self.ORDER[:self.ORDER.index(name) + 1])
+                if name not in self.PASSED:
+                    self.assertEqual(lines, [])
+        self.assertEqual(self.start()[1], None)
+
+    def test_nothing_of_a_phones_is_done(self):
+        """Whatever a phone does at its start before the first step, between them and after the last."""
+        never = mock.Mock(side_effect=AssertionError("a phone's"))
+        with mock.patch.multiple(phone, check_install=never, mend_indexes=never, copy_before_update=never, passed_over=never, _opened=never, _own_or_stop=never,   # weakened: only made to fail if a server gets there
+                                 _quiet=never), mock.patch.object(phone.accounts, "create", never):   # weakened: the same
+            self.assertIsNone(self.start()[1])
+            with mock.patch.object(main.watch_store, "cut_short", never), mock.patch.object(phone, "may_clear", lambda: False):   # weakened: an answer no server gets
+                self.assertIsNone(self.start()[1])
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM users").fetchone()[0], 0)
+            self.assertIsNotNone(dbm.meta_get(db, "setup_code"))
+            self.assertIsNotNone(ready.read(db))
 
 
 if __name__ == "__main__":

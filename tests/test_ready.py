@@ -60,6 +60,13 @@ NOT_REPAIRS = {
     "_setup_code": "the first account's code", "db.execute": "asks whether there is an account",
     "updates.seen": "the version a new install starts on",
     "ready.note": "writes the row",
+    # the phone's own steps: none run on a server, but for may (always yes there) and end_lost_access (noted above)
+    "may": "asks whether a phone's database is sound enough to delete by",
+    "phone_damage.empty_log": "a phone's: the database's log, after a profile was removed",
+    "phone.follow_folder": "a phone's: the paths kept, made to follow a data folder that moved",
+    "watch_store.cut_short": "a phone's: what an undo or a save cut short left, at every start that may not delete",
+    "phone.on_start": "a phone's built-in person",
+    "end_lost_access": "runs accounts.end_lost_access, below",
 }
 
 
@@ -206,9 +213,16 @@ class Ready(unittest.TestCase):
 
     @staticmethod
     def steps(source):
-        """What main.lifespan's source calls from dbm.init() to its yield, in its order."""
-        calls = sorted((c.lineno, c.col_offset, ast.unparse(c.func)) for c in ast.walk(ast.parse(source))
-                       if isinstance(c, ast.Call) and not isinstance(getattr(c.func, "value", None), ast.Call))   # (not a result's own)
+        """What main.lifespan's source calls from dbm.init() to its yield, in its order. What a phone's step() or
+        clean_up() is given to run (a server runs it as it is) counts as called."""
+        def called(c):
+            name = ast.unparse(c.func)
+            if name not in ("step", "phone.clean_up"):
+                return name
+            return None if isinstance(c.args[0], ast.Lambda) else ast.unparse(c.args[0])   # (a lambda's calls are walked themselves)
+        calls = sorted((c.lineno, c.col_offset, called(c)) for c in ast.walk(ast.parse(source))
+                       if isinstance(c, ast.Call) and not isinstance(getattr(c.func, "value", None), ast.Call)   # (not a result's own)
+                       and called(c))
         end = next(y.lineno for y in ast.walk(ast.parse(source)) if isinstance(y, ast.Yield))
         names = [name for line, _, name in calls if line < end]
         return names[names.index("dbm.init"):]
@@ -224,7 +238,7 @@ class Ready(unittest.TestCase):
         self.assertEqual(ours & set(NOT_REPAIRS), set())
         self.assertEqual(calls[calls.index("ready.note"):], ["ready.note", "db.close", "background_workers", "w.start"])
         lines = source.splitlines()
-        for where in ("dbm.init()", "db = dbm.connect()", "prof.check_folders(db)", "workers = background_workers()"):
+        for where in ("dbm.init()", "db = dbm.connect()", "step(prof.check_folders, db)", "workers = background_workers()"):
             with self.subTest("a step nobody named", before=where):
                 n = next(n for n, line in enumerate(lines) if line.strip().startswith(where)) + (where == "dbm.init()")
                 pad = lines[n][:len(lines[n]) - len(lines[n].lstrip())]
