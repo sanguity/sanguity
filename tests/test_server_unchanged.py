@@ -20,7 +20,7 @@ if "server.config" not in sys.modules:   # alone; run with tests/test_api.py, th
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, activity, config, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, export, fhir_export,   # noqa: E402
-                    history, importers, jobs, kinds, main, med_log, med_reminders, med_supply, medications, profiles as prof,
+                    history, importers, jobs, kinds, main, manage, med_log, med_reminders, med_supply, medications, ocr, phone_damage, profiles as prof,
                     records, routes_meds, sandbox, settings, settings_import, supply, uploads, watch_keys, watch_store)
 from server.importers import ccda, epic_mychart, pdf_labs, sanguity   # noqa: E402
 
@@ -191,6 +191,17 @@ class Rules(unittest.TestCase):
                     left.remove(w)
             self.assertEqual(both(lambda: jobs._without(warnings, built)), (left, left), built)
 
+    def test_the_phones_temporary_folder_is_no_setting_of_a_server(self):
+        """Set on the command line it's as unknown as any name that never was; PORT, the container's own, is said to be that."""
+        said = []
+        for name in ("TMPDIR", "NEVER_WAS", "PORT"):
+            with self.assertRaises(SystemExit) as e:
+                manage._config_set(None, name, "x")
+            said.append(str(e.exception).replace(name, "X"))
+        self.assertEqual(said[0], said[1])
+        self.assertIn("no server setting called", said[0])
+        self.assertIn("the container's own", said[2])
+
 
 class Kept(unittest.TestCase):
     @classmethod
@@ -330,6 +341,36 @@ class Kept(unittest.TestCase):
             real(path)
         with mock.patch.object(os, "remove", no):   # weakened: one file that can't be removed
             self.assertEqual(both(lambda: watch_store._prune_waves(pid, {})), (PermissionError, None))
+
+    def test_a_phones_start_with_no_room_for_the_merged_file(self):
+        """It says so and goes on, where a server's stops (above)."""
+        pid = self.profile()
+        self.watch(pid, waves=True)
+        second = self.watch(pid, "2024-03-02")
+        with dbm.transaction(self.db):
+            self.db.execute("DELETE FROM imports WHERE id=?", (second,))
+        real = crypto.write_file
+
+        def full(path, data):
+            if path == watch_store.own_path(pid):
+                raise OSError(errno.ENOSPC, "full")
+            real(path, data)
+        with mock.patch.object(crypto, "write_file", full), self.assertLogs("sanguity", "ERROR"), phone():   # weakened: a full disk's own error
+            watch_store.migrate(self.db)
+        watch_store.migrate(self.db)
+
+    def test_a_recording_a_phone_cant_remove(self):
+        pid = self.profile()
+        self.watch(pid, waves=True)
+        real, wave = os.remove, os.path.join(watch_store.waves_dir(pid), ecg.file_name(KEY))
+
+        def no(path):
+            if path == wave:
+                raise PermissionError(13, "no")
+            real(path)
+        with mock.patch.object(os, "remove", no), self.assertLogs("sanguity", "ERROR"), phone():   # weakened: one file that can't be removed
+            self.assertIsNone(watch_store._prune_waves(pid, {}))
+        self.assertTrue(os.path.exists(wave))
 
     def test_a_dose_of_an_amount_past_any_number(self):
         pid = self.profile()
@@ -481,6 +522,60 @@ class Kept(unittest.TestCase):
                 jobs._work(q)
             return min(len(ran), 2)
         self.assertEqual(both(tries), (1, 2))
+
+    def test_a_job_that_a_full_phone_stopped(self):
+        """On a phone its page says that it failed, though that can't be saved; a server holds nothing, nor a phone for another error."""
+        def held(e):
+            q = queue.Queue()
+
+            def run(jid):
+                raise e
+            stop = threading.Timer(0.3, q.put, [None])
+            q.put(1)
+            # weakened: a failure that can't be recorded, and none held yet
+            with mock.patch.object(jobs, "run", run), mock.patch.dict(jobs._held, clear=True), self.assertLogs("sanguity.jobs", "ERROR"):
+                stop.start()
+                jobs._work(q)
+                return dict(jobs._held)
+        behind = RuntimeError("made up")
+        behind.__cause__ = OSError(errno.ENOSPC, "full")
+        why = "The importer stopped with an error while reading these files. Nothing was saved."
+        for e, phones in ((behind.__cause__, {1: why}), (behind, {1: why}), (RuntimeError("made up"), {})):
+            with self.subTest(repr(e)):
+                self.assertEqual(both(lambda: held(e)), ({}, phones))
+
+    def test_why_a_job_failed_beside_something_damaged(self):
+        """A phone says that, where it's what stopped it; never of a reason the importer gave, of its reader, or with nothing damaged."""
+        pid, said = self.profile(), "Made up: something is damaged."
+        stopped = "The importer stopped with an error while reading these files. Nothing was saved."
+        for e, damage, db, phones in ((RuntimeError("x"), said, self.db, said), (RuntimeError("x"), None, self.db, stopped), (RuntimeError("x"), said, None, stopped),
+                                      (jobs.Failed("Made up."), said, self.db, "Made up. Nothing was saved."), (sandbox.Crashed("x"), said, self.db, None)):
+            with self.subTest(repr(e), damage=damage), mock.patch.object(phone_damage, "not_added", lambda *a: damage):   # weakened: whether it's damage
+                server, there = both(lambda: jobs._explain(e, None, db, pid))
+                self.assertNotIn(said, server)
+                self.assertTrue(server.endswith("Nothing was saved." if isinstance(e, jobs.Failed) else " The details are in the app's log."), server)
+                self.assertEqual(there, phones) if phones else self.assertNotIn(said, there)
+
+    def test_medications_beside_a_value_that_cant_be_read(self):
+        """A phone asks again of what can be read; a server's error is raised as ever, and so is a phone's of another kind."""
+        pid = self.profile()
+
+        def asked(e):
+            def whole(db, pid, but=(), given=None):
+                if db is self.db:
+                    raise e
+                return "the rest", but
+            with mock.patch.object(medications, "_whole", whole):   # weakened: a value that can't be read
+                return medications.whole(self.db, pid, but=(7,))
+        self.assertEqual(both(lambda: asked(ValueError("made up"))), (ValueError, ("the rest", (7,))))
+        self.assertEqual(both(lambda: asked(sqlite3.OperationalError("made up"))), (sqlite3.OperationalError,) * 2)
+
+    def test_the_words_of_a_scan_that_cant_be_opened(self):
+        torn = crypto.enc("made up")[:-8]
+        server, there = both(lambda: ocr._body(torn))
+        self.assertTrue(isinstance(server, type) and issubclass(server, Exception), server)
+        self.assertEqual(there, "")
+        self.assertEqual(both(lambda: ocr._body(crypto.enc("made up"))), ("made up",) * 2)
 
     def test_a_job_left_running_isnt_taken_up_again(self):
         def taken():
