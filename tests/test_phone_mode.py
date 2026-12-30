@@ -198,17 +198,25 @@ class Routes(unittest.TestCase):
                           ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
                           ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"),
                           ("GET", "/api/profiles/{pid}/phone/timeline"), ("GET", "/api/profiles/{pid}/phone/records/{event}"),
+                          ("POST", "/api/profiles/{pid}/edits"), ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"),
+                          ("POST", "/api/profiles/{pid}/same"), ("DELETE", "/api/profiles/{pid}/same/{rid}"),
                           ("GET", "/api/profiles/{pid}/phone/labs"), ("GET", "/api/profiles/{pid}/phone/labs/{key}"),
                           ("PUT", "/api/profiles/{pid}/latest/seen"),
                           ("GET", "/api/profiles/{pid}/phone/overview"), ("PUT", "/api/profiles/{pid}/news/seen"),
+                          ("GET", "/api/profiles/{pid}/phone/documents"), ("GET", "/api/profiles/{pid}/phone/documents/{doc}"),
+                          ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages"), ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"),
+                          *(("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy" + end) for end in ("", "/done")),
                           ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
                           ("POST", "/api/profiles/{pid}/phone/scan"), ("POST", "/api/phone/scan/done"), ("GET", "/api/profiles/{pid}/phone/words"),
                           ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
                           ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),
+                          ("POST", "/api/profiles/{pid}/imports/{iid}/undo"),
                           ("GET", "/api/profiles/{pid}/phone/changes"), ("GET", "/api/profiles/{pid}/phone/also"),
                           ("GET", "/api/profiles/{pid}/phone/profile"), ("PUT", "/api/profiles/{pid}/phone/profile"),
                           ("DELETE", "/api/profiles/{pid}"),
-                          ("POST", "/api/profiles/{pid}/phone/export"), ("DELETE", "/api/profiles/{pid}/phone/export")})
+                          ("POST", "/api/profiles/{pid}/phone/export"), ("DELETE", "/api/profiles/{pid}/phone/export"),
+                          ("GET", "/api/profiles/{pid}/jobs/{jid}/review"), ("POST", "/api/profiles/{pid}/jobs/{jid}/review"),
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/add"), ("POST", "/api/profiles/{pid}/jobs/{jid}/keep")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
@@ -231,7 +239,7 @@ class Routes(unittest.TestCase):
         """NaN, a number too big to be read and levels without end: a 400 wherever a body goes, and nothing of it kept."""
         pid = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
         at = f"/api/profiles/{pid}"
-        paths = (("PUT", f"{at}/news/seen"), ("PUT", f"{at}/latest/seen"), ("POST", f"{at}/phone/doses"), ("POST", f"{at}/phone/add"), ("POST", "/api/profiles"))
+        paths = (("POST", f"{at}/edits"), ("POST", f"{at}/same"), ("PUT", f"{at}/news/seen"), ("PUT", f"{at}/latest/seen"), ("POST", f"{at}/phone/doses"), ("POST", f"{at}/phone/add"), ("POST", f"{at}/jobs/1/review"), ("POST", f"{at}/jobs/1/add"), ("POST", "/api/profiles"))
         bad = (b"NaN", b"-Infinity", b"1e400", b"-1e400", b"9" * 5000, b"[" * 40 + b"]" * 40, b"[" * 100_000, b'{"x":' * 200 + b"1" + b"}" * 200)
         for method, path in paths:
             for value in bad:
@@ -239,7 +247,8 @@ class Routes(unittest.TestCase):
                     with self.subTest(path=path, body=body[:60]):
                         r = inside(method, path, body)
                         self.assertEqual((r.status_code, r.json()), (400, {"detail": "That can't be read."}))
-        self.assertEqual(inside("PUT", f"{at}/latest/seen", b"[1e400]", {"content-type": "application/vnd.x+json; charset=utf-8"}).status_code, 400)
+        for method, path in (("POST", f"{at}/edits"), ("PUT", f"{at}/latest/seen")):
+            self.assertEqual(inside(method, path, b"[1e400]", {"content-type": "application/vnd.x+json; charset=utf-8"}).status_code, 400)
 
     def test_other_bodies_go_to_their_route(self):
         """One that isn't JSON is the route's to refuse, as ever; one with the most an app sends goes through."""

@@ -118,6 +118,34 @@ class Changes(Case):
         path = {"edit": "edits", "same": "same"}[row["undo"]["kind"]]
         self.ok("DELETE", f"/api/profiles/{pid}/{path}/{row['undo']['id']}")
 
+    def test_every_kind_in_words_and_its_undo(self):
+        pid = profile(NAME, CLINIC, OUTSIDE)
+        was, by = json.loads(records.served(DB, pid)), self.ids(pid)
+        ref = next(x["ref"] for x in was["possible"] if x["a"]["name"] == "Hemoglobin")
+        stay = by["stay", "Hospital stay · Northfield General"]
+        self.edit(pid, "hide", by["message", "Iron"])
+        self.edit(pid, "rename", by["immunization", "Influenza vaccine"], title="Flu shot")
+        self.edit(pid, "date", by["med", "Iron 65 mg"], t="2026-03-07")
+        self.edit(pid, "kind", by["letter", "After-visit letter"], k="document")
+        self.edit(pid, "merge", by["visit", "Office visit"], other_id=by["visit", "Visit"])
+        self.edit(pid, "not_stay", stay)
+        self.ok("POST", f"/api/profiles/{pid}/same", {"ref": ref, "same": True}, 201)
+        got = self.rows(pid)
+        self.assertEqual({r["said"] for r in got}, {
+            "Hid “Iron”, Apr 23, 2026", "Renamed “Influenza vaccine” to “Flu shot”", "Date of “Iron 65 mg” changed from Mar 5, 2026 to Mar 7, 2026",
+            "“After-visit letter” moved to Document", "“Visit” merged into “Office visit”",
+            "“Hospital stay · Northfield General” marked as not a hospital stay",
+            "Marked as the same result: Hemoglobin 11.4 g/dL and Hemoglobin 114 g/L"})
+        hid = next(r for r in got if r["said"].startswith("Hid"))
+        self.assertEqual({k: v for k, v in hid.items() if k not in ("id", "said", "undo")},
+                         {"under": "Messages", "day": settings.local_now(DB, UID).date().isoformat(), "again": "Undo shows the record again."})
+        self.assertEqual(set(got[0]), {"id", "said", "under", "day", "undo", "again"})
+        for r in got:
+            self.undo(pid, r)
+        self.assertEqual(self.changes(pid), {"rows": [], "next": None, "said": "You haven't changed anything here.", "unread": None})
+        now = json.loads(records.served(DB, pid))
+        self.assertEqual({k: v for k, v in now.items() if k != "rev"}, {k: v for k, v in was.items() if k != "rev"}, "all as it was")
+
     def test_the_day_of_a_change_is_the_persons(self):
         """Not UTC's, nor this machine's: at half past midnight in UTC it's still the day before in New York."""
         self.addCleanup(tl.seen_as)
@@ -144,6 +172,17 @@ class Changes(Case):
         self.edit(pid, "hide", self.ids(pid)["lab", "4 lab results"])
         self.assertEqual(self.rows(pid)[0]["under"], "Lab results · Its results stay in Labs")
 
+    def test_those_made_at_once_are_one(self):
+        pid = profile(NAME, of(*(ev(i, "visit", f"2026-03-0{i}T09:00:00", "X-ray") for i in range(1, 5))))
+        ids = [i for i, in DB.execute("SELECT id FROM events WHERE profile_id=? ORDER BY id", (pid,))]
+        with dbm.transaction(DB):
+            edits.add_batch(DB, pid, UID, "rename", ids[0], ids[1:], title="Chest X-ray")
+        r, = self.rows(pid)
+        self.assertEqual((r["said"], r["under"]), ("Renamed “X-ray” to “Chest X-ray”", "Visit, Mar 1, 2026 · And 3 more like it"))
+        self.assertEqual(r["again"], "Undo gives back the name “X-ray”. All 4 are undone together.")
+        self.undo(pid, r)
+        self.assertEqual(self.rows(pid), [])
+
     def test_a_rule_kept_for_later_records(self):
         pid = profile(NAME, of(ev(1, "visit", "2026-03-01T09:00:00", "X-ray")))
         i, = [i for i, in DB.execute("SELECT id FROM events WHERE profile_id=?", (pid,))]
@@ -151,6 +190,57 @@ class Changes(Case):
             edits.add_batch(DB, pid, UID, "kind", i, k="imaging", rule=True)
         r, = self.rows(pid)
         self.assertEqual((r["said"], r["under"]), ("“X-ray” moved to Imaging", "Visit, Mar 1, 2026 · Records added later too"))
+
+    def test_one_whose_record_is_gone_and_one_an_export_brought(self):
+        pid = profile(NAME, CLINIC)
+        hid = self.edit(pid, "hide", self.ids(pid)["message", "Iron"])
+        with dbm.transaction(DB):
+            crossmatch.decide(DB, pid, None, "made-up a", "made-up b", False, [{"name": "Sodium", "value": "140", "unit": "mmol/L", "t": "2026-01-02"},
+                                                                               {"name": "Sodium", "value": "141", "unit": "mmol/L", "t": "2026-01-02"}])
+            DB.execute("DELETE FROM imports WHERE profile_id=?", (pid,))   # as its undo does
+            records._bump(DB, pid)
+        rows = {r["id"]: r for r in self.rows(pid)}
+        r = rows[f"edit-{hid}"]
+        self.assertEqual((r["said"], r["under"]), ("Hid “Iron”, Apr 23, 2026", "Messages · Its record isn't here now"))
+        self.assertEqual(r["again"], "Undo takes this off the list. The record is shown again if it's added again.")
+        same = next(r for i, r in rows.items() if i.startswith("same"))
+        self.assertEqual((same["said"], same["under"]), ("Marked as not the same result: Sodium 140 mmol/L and Sodium 141 mmol/L",
+                                                         "Jan 2, 2026 · Came with an export · Its results aren't here now"))
+        for r in rows.values():
+            self.undo(pid, r)
+        self.assertEqual(self.rows(pid), [])
+
+    def test_pages(self):
+        pid = profile(NAME, of(*(ev(i, "visit", "2026-03-01T09:00:00", f"Visit {i} " + "long " * 60) for i in range(1, 131))))
+        ids = [i for i, in DB.execute("SELECT id FROM events WHERE profile_id=? ORDER BY id", (pid,))]
+        for i in ids:
+            self.edit(pid, "hide", i)
+        first = self.changes(pid)
+        self.assertEqual(len(first["rows"]), 50)
+        self.undo(pid, first["rows"][-1])   # the one the page ended at goes meanwhile
+        self.edit(pid, "rename", ids[0], title="New")
+        got = first["rows"] + self.changes(pid, first["next"])["rows"]
+        got += self.changes(pid, self.changes(pid, first["next"])["next"])["rows"]
+        self.assertEqual((len(got), len({r["id"] for r in got})), (130, 130))
+        for after in ("x", "é", "MTIz", "a" * 5000):
+            self.no(400, "Start the list again from the top.", "GET", f"/api/profiles/{pid}/phone/changes?after={urllib.parse.quote(after)}")
+
+    def test_what_a_file_may_hold(self):   # an export someone wrote by hand
+        pid = profile(NAME, CLINIC)
+        with dbm.transaction(DB):
+            for n, (action, value) in enumerate((("hide", {}), ("rename", {"was": 3, "title": ["x"]}), ("merge", {"other": "x"}), ("date", {"t": 5}),
+                                                 ("result_day", {"was": {"name": {}}, "day": []}), ("kind", {"k": [1]}), ("kind_rule", {"title": None}), ("not_stay", {}))):
+                DB.execute("INSERT INTO edits(profile_id, target, target_key, action, value, at) VALUES(?,?,?,?,?,?)",
+                           (pid, f"t{n}", crypto.enc(f"made up {n}"), action, crypto.enc(json.dumps(value)), n))
+            for n, value in enumerate(({}, {"sides": 4}, {"sides": [1, 2]}, {"sides": [{"name": "<b>x</b>", "t": 4}, {}]})):
+                DB.execute("INSERT INTO same_results(profile_id, pair, a_key, b_key, same, value, at) VALUES(?,?,?,?,1,?,?)",
+                           (pid, f"p{n}", crypto.enc("a"), crypto.enc("b"), crypto.enc(json.dumps(value)), n))
+            records._bump(DB, pid)
+        got = self.rows(pid)
+        self.assertEqual(len(got), 12)
+        for r in got:
+            self.assertTrue(r["said"] and "Came with an export" in r["under"], r)
+            self.undo(pid, r)
 
 
 # what's written for test_all_of_it: a watch summary

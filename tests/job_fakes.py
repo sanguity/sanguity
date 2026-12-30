@@ -162,3 +162,25 @@ def importers():
 
 def install():
     reg.importers = importers
+
+
+def spins(send, seconds):
+    """sandbox.run's stand-in for a reading that goes on (tests/test_phone_reader.py), and that passes over any Exception."""
+    send("begun")
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            time.sleep(0.01)
+        except Exception:   # weakened: as an importer passes over a row it can't read; what stops a reader isn't one
+            pass
+    return "ended"
+
+
+def crashes(send, what):
+    """sandbox.run's stand-in for an importer's bug, whose message quotes the file."""
+    raise RuntimeError(what)
+
+
+def hogs(send, n):
+    """sandbox.run's stand-in for a reading that takes n bytes of memory."""
+    return len(bytearray(n))
