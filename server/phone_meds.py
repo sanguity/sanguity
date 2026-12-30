@@ -903,7 +903,9 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
     m = b.med(name)
     if m is None:
         return None
-    return {**_one(b, m, supply.estimate(db, pid, b.today) if _current(b, m) else {}, after, listings, changes, fills, damaged(db, pid, b))}
+    from . import phone_taking   # (as in phone_more)
+    return {**_one(b, m, supply.estimate(db, pid, b.today) if _current(b, m) else {}, after, listings, changes, fills, damaged(db, pid, b)),
+            "taking": phone_taking.form(db, pid, b, m)}
 
 
 def sound(db, pid, uid):

@@ -75,11 +75,11 @@ A body's fields are typed loosely, so a refusal never repeats what was sent, but
 """
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import phone_meds
+from . import phone_meds, phone_own, phone_schedule, phone_taking
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -99,7 +99,25 @@ def medication(pid: int, key: str, after: str = "", listings: From = 0, changes:
     out = phone_meds.one(db, pid, s["id"], key, after, listings, changes, fills)
     if out is None:
         raise HTTPException(404, phone_meds.NO_MED)
-    return out
+    return {**out, "own": phone_own.page(db, pid, s["id"], key)}
+
+
+@router.post("/api/profiles/{pid}/phone/medications/{key}/taking", status_code=201)
+def taking(pid: int, key: str, request: Request, body: Any = Body(None), s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_taking.save(db, pid, s, _client_ip(request), key, body)
+    except phone_meds.Refused as e:
+        return _refused(e)
+
+
+@router.delete("/api/profiles/{pid}/phone/medications/taking/{which}")
+def undo_taking(pid: int, which: str, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_taking.undo(db, pid, s, _client_ip(request), which)
+    except phone_meds.Refused as e:
+        return _refused(e)
 
 
 class DoseIn(BaseModel):
@@ -128,5 +146,71 @@ def undo_dose(pid: int, did: int, request: Request, s=Depends(user), db=Depends(
     need(db, s, pid, "editor")
     try:
         return phone_meds.undo(db, pid, s, _client_ip(request), did)
+    except phone_meds.Refused as e:
+        return _refused(e)
+
+
+# ---------------------------------------------------------------- a medication's schedule (phone_schedule.py)
+
+SCHEDULE = "/api/profiles/{pid}/phone/medications/{key}/schedule"
+
+
+class LineIn(BaseModel):
+    times: Any = None
+    days: Any = None
+    start: Any = Field(None, alias="from")
+    until: Any = None
+    asneeded: Any = None
+    usual: Any = None
+    on: Any = None
+    was: Any = None
+
+
+class SwitchIn(BaseModel):
+    on: Any = None
+    paused: Any = None
+
+
+@router.get(SCHEDULE)
+def schedule(pid: int, key: str, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    try:
+        return phone_schedule.lines(db, pid, s["id"], key)
+    except phone_meds.Refused as e:
+        return _refused(e)
+
+
+@router.post(SCHEDULE, status_code=201)
+def add_line(pid: int, key: str, body: LineIn, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_schedule.add(db, pid, s, _client_ip(request), key, body)
+    except phone_meds.Refused as e:
+        return _refused(e)
+
+
+@router.put(SCHEDULE + "/{rid}")
+def change_line(pid: int, key: str, rid: int, body: LineIn, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_schedule.change(db, pid, s, _client_ip(request), key, rid, body)
+    except phone_meds.Refused as e:
+        return _refused(e)
+
+
+@router.patch(SCHEDULE + "/{rid}")
+def switch_line(pid: int, key: str, rid: int, body: SwitchIn, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_schedule.switch(db, pid, s, _client_ip(request), key, rid, body.on, body.paused)
+    except phone_meds.Refused as e:
+        return _refused(e)
+
+
+@router.delete(SCHEDULE + "/{rid}")
+def remove_line(pid: int, key: str, rid: int, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_schedule.remove(db, pid, s, _client_ip(request), key, rid)
     except phone_meds.Refused as e:
         return _refused(e)
