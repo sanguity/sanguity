@@ -667,7 +667,7 @@ class Making(Case):
 
     def test_a_refusal_keeps_no_error_behind_it(self):   # its words can hold a path
         for code, status in ((errno.EIO, 500), (errno.ENOSPC, 507)):
-            with database() as db, mock.patch.object(backup, "create", side_effect=OSError(code, "failed", config.DB_PATH)):
+            with database() as db, mock.patch.object(backup, "create", side_effect=OSError(code, "failed", config.DB_PATH)):   # weakened: the disk's error is made: what the refusal keeps of it is asked
                 with self.assertRaises(phone_backup.Refused) as e:
                     phone_backup.make(db)
             self.assertEqual((e.exception.status, e.exception.__cause__, e.exception.__context__), (status, None, None))
