@@ -36,7 +36,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from . import _payments as pay
 from . import csv_labs as _csv
 from ._claims import currency_said, hkey
-from .common import MAX_MONEY, NotRead, says_a_date, says_impossible_dates, too_much_money, ymd
+from .common import MAX_MONEY, NotRead, says_a_date, says_impossible_dates, too_much_money, took, ymd
 
 NAME = "payments-firefly"
 LABEL = "Firefly III"
@@ -195,6 +195,7 @@ def parse(files, choose=None, hints=()):
         rows = _rows(rel, files[rel], n)
         n += len(rows)
         found.append((rel, rows))
+        took(rel)
     read, days = _read(found, warn)
 
     counts = {k: collections.Counter() for k, _ in LISTS}

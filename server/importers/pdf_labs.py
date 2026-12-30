@@ -11,7 +11,9 @@ The upload must be PDFs only, so a document that came with another export (a C-C
 portal's documents folder) is left to that export's importer.
 
 PDFs are hostile input: each is read by pypdf in a separate Python process, with a byte and page cap, a time limit,
-and (where the system allows) a memory limit. Nothing is rendered and nothing in the file is run.
+and (where the system allows) a memory limit. Nothing is rendered and nothing in the file is run. One handed over as a
+span of an open file (common.Handed) is read in this process, with the same caps but for memory, which is its reader's to
+limit, and its time looked at between pages.
 
 Records: per report, one `document` event with the PDF itself (left out when built for a scanned read, whose lab
 details carry `"scan": {"doc": <the document's id>}` instead); one hidden `labitem` per panel (or lone test) with
@@ -20,12 +22,12 @@ number>|<panel lower case>" for a labitem (a hash of layout, collection time and
 specimen number), "pdf-labs:labday:<YYYY-MM-DD>" for a day, "pdf-labs:file:<16 hex of the file's SHA-256>" for the
 document, and "loinc:<code>" or "pdf-labs:<test lower case>|<unit>" for a series.
 """
-import collections, hashlib, json, os, re, subprocess, sys
+import collections, hashlib, io, json, logging, os, re, subprocess, sys, time, weakref
 from datetime import datetime
 
 from . import pdf_layouts
-from .common import (Check, canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, series_name,
-                     value_number, whose)
+from .common import (Check, Handed, NotRead, canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, opened, range_part, range_text, series_name,
+                     took, value_number, whose)
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -80,6 +82,7 @@ except Exception:
 """
 
 _cache = collections.OrderedDict()   # (path, size, mtime, pages read) -> pages, so parse doesn't read page 1 twice
+_kept = weakref.WeakKeyDictionary()   # the same for one handed over: {Handed: {(pages read, MAX_PAGES): pages}}, gone with it
 
 
 class _NotRead(ValueError):
@@ -89,13 +92,25 @@ class _NotRead(ValueError):
 def _pages(rel, path, read=None, timeout=None):
     """The text of the first `read` pages of a PDF (all of them by default), as a list (None for a page that
     couldn't be read). Raises _NotRead with the reason when the PDF can't be read at all."""
-    read, timeout = read or MAX_PAGES, timeout or TIMEOUT
+    how = _from_span if isinstance(path, Handed) else _from_path
+    return how(rel, path, read or MAX_PAGES, timeout or TIMEOUT)
+
+
+def _too_big(rel):
+    return _NotRead(f"{rel} is larger than {MAX_BYTES // (1024 * 1024)} MB, which is too big for a lab report.")
+
+
+def _too_slow(rel, timeout):
+    return _NotRead(f"{rel} took more than {timeout} seconds to read, so it was left out.")
+
+
+def _from_path(rel, path, read, timeout):
     try:
         st = os.stat(path)
     except OSError:
         raise _NotRead(f"{rel} couldn't be opened.") from None
     if st.st_size > MAX_BYTES:
-        raise _NotRead(f"{rel} is larger than {MAX_BYTES // (1024 * 1024)} MB, which is too big for a lab report.")
+        raise _too_big(rel)
     key = (path, st.st_size, st.st_mtime_ns, read, MAX_PAGES)
     if key in _cache:
         _cache.move_to_end(key)
@@ -106,9 +121,61 @@ def _pages(rel, path, read=None, timeout=None):
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         out = json.loads(p.stdout.decode("utf-8", "replace") or "{}")
     except subprocess.TimeoutExpired:
-        raise _NotRead(f"{rel} took more than {timeout} seconds to read, so it was left out.") from None
+        raise _too_slow(rel, timeout) from None
     except ValueError:
         out = {"error": "unreadable"}
+    pages = _cache[key] = _text_of(rel, out)
+    while len(_cache) > 16:
+        _cache.popitem(last=False)
+    return pages
+
+
+_spent = time.thread_time   # this thread's work, not the clock: a phone may pause the app halfway through a file
+
+
+def _from_span(rel, file, read, timeout):
+    kept, key = _kept.setdefault(file, {}), (read, MAX_PAGES)
+    if key not in kept:
+        if file.size > MAX_BYTES:
+            raise _too_big(rel)
+        with file.open() as f:   # whole, before pypdf, which passes over errors: a file that can't be read isn't a damaged PDF
+            raw = f.read()
+        kept[key] = _text_of(rel, _read_here(rel, raw, read, timeout))
+    return kept[key]
+
+
+def _read_here(rel, raw, read, timeout):
+    """What _READER prints, for a PDF's bytes, read in this process. Raises _NotRead past the time limit."""
+    try:
+        import pypdf
+    except ImportError:
+        return {"error": "nopypdf"}
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)   # its warnings can quote the file
+    end = _spent() + timeout
+    try:
+        r = pypdf.PdfReader(io.BytesIO(raw))
+        if r.is_encrypted and not r.decrypt(""):
+            return {"error": "encrypted"}
+        n = len(r.pages)
+        if n > MAX_PAGES:
+            return {"error": "pages", "count": n}
+        pages = []
+        for i in range(min(n, read)):
+            if _spent() > end:
+                break
+            try:
+                pages.append((r.pages[i].extract_text(extraction_mode="layout") or "")[:MAX_PAGE_CHARS])
+            except Exception:   # weakened: as in _READER, a page pypdf can't read is said by its number and the others kept
+                pages.append(None)
+    except Exception:   # weakened: as in _READER, whatever pypdf raises on a damaged or crafted PDF, the file is refused
+        return {"error": "unreadable"}
+    if _spent() > end:
+        raise _too_slow(rel, timeout)
+    return {"count": n, "pages": pages}
+
+
+def _text_of(rel, out):
+    """The pages of what _READER or _read_here says of a PDF, or _NotRead with why there are none."""
     err = out.get("error") or ("unreadable" if not isinstance(out.get("pages"), list) else None)
     if err == "nopypdf":
         raise _NotRead("Reading PDFs needs the pypdf package, which isn't installed on this server.")
@@ -118,11 +185,7 @@ def _pages(rel, path, read=None, timeout=None):
         raise _NotRead(f"{rel} has {out.get('count')} pages; lab reports of more than {MAX_PAGES} pages aren't read.")
     if err:
         raise _NotRead(f"{rel} isn't a PDF that can be read (it may be damaged).")
-    pages = out["pages"]
-    _cache[key] = pages
-    while len(_cache) > 16:
-        _cache.popitem(last=False)
-    return pages
+    return out["pages"]
 
 
 def _lines(text):
@@ -142,9 +205,26 @@ def _pdfs(files):
     return out
 
 
+def alone(files):
+    """(phone mode) The PDFs of an upload that may hold other files too: what parse() reads of it. The upload itself where that's all it holds."""
+    out = {rel: path for rel, path in files.items() if rel.lower().endswith(".pdf")}
+    return files if _pdfs(files) is not None else out
+
+
+def any_known(files, most=None):
+    """(phone mode) Whether a layout recognises the first page of any of the PDFs (of the first `most`), whatever else is among the files."""
+    for rel, path in (_pdfs(alone(files)) or [])[:most]:
+        try:
+            if _is_pdf(path) and len(_layout_for(_lines((_pages(rel, path, read=1, timeout=DETECT_TIMEOUT) or [""])[0] or ""))) == 1:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def _is_pdf(path):
     try:
-        with open(path, "rb") as f:
+        with opened(path) as f:
             return b"%PDF-" in f.read(1024)
     except OSError:
         return False
@@ -382,7 +462,7 @@ def _report_warnings(rel, lay, problems, where="the PDF"):
 
 def _sha16(path):
     h = hashlib.sha256()
-    with open(path, "rb") as f:
+    with opened(path) as f:
         for chunk in iter(lambda: f.read(1 << 16), b""):
             h.update(chunk)
     return h.hexdigest()[:16]
@@ -396,9 +476,20 @@ def _labels():
     return ", ".join(lay.LABEL for lay in pdf_layouts.layouts())
 
 
+def _phone():
+    config = sys.modules.get("server.config")   # (as common.LeftOut has it)
+    return bool(config and config.PHONE)
+
+
+class _NoReport(str):
+    """_refusal's words: the PDF opens and has text or pages, and just isn't a report that's known."""
+
+
 def _refusal(rel, pages):
     """Why a PDF was refused: no text at all (a scan), or a layout no template knows."""
     if not any((t or "").strip() for t in pages):
+        if _phone():
+            return f"{rel} has no text in it: it looks like a scan or a photo of a report, and Sanguity reads results only from a PDF with text."
         return (f"{rel} has no text in it: it looks like a scan or a photo of a report. Upload files can't read scanned reports yet: "
                 f"add it as a document and choose “Read lab results from this…” in it, download the report from the lab's patient portal "
                 f"as a PDF, or type the results in.")
@@ -441,17 +532,18 @@ def parse(files):
                 raise _NotRead(f"{rel} isn't a PDF, whatever its name says.")
             pages = _pages(rel, path)
         except ValueError as e:
-            refused.append(str(e))
+            refused.append((rel, str(e)))
             continue
         hits = _layout_for(_lines(pages[0] if pages else ""))
         if len(hits) != 1:
-            refused.append(_refusal(rel, pages) if not hits else
-                           f"{rel} looks like more than one lab's layout ({', '.join(h.LABEL for h in hits)}), so it wasn't read.")
+            refused.append((rel, _NoReport(_refusal(rel, pages)) if not hits else
+                            f"{rel} looks like more than one lab's layout ({', '.join(h.LABEL for h in hits)}), so it wasn't read."))
             continue
         lay = hits[0]
         digest = _sha16(path)
         if digest in seen:
             warnings.append(f"{rel} is the same file as {seen[digest]} and was read once.")
+            took(rel)
             continue
         seen[digest] = rel
         owns = []
@@ -466,14 +558,16 @@ def parse(files):
                         f"{'them' if many else 'it'}")
                 warnings.append(Check(f"{said}, so any results there were left out. Check {'them' if many else 'it'} in the PDF.") if may else said + ".")
         if not results:
-            refused.append(f"{rel} looks like a {lay.LABEL} report, but no results could be read from it."
-                           + ("" if problems["unmatched"] or problems["undated"] else " It has no collection date or results table."))
+            refused.append((rel, f"{rel} looks like a {lay.LABEL} report, but no results could be read from it."
+                            + ("" if problems["unmatched"] or problems["undated"] else " It has no collection date or results table.")))
             continue
         _whose(pages)
         reports.append({"rel": rel, "layout": lay, "results": results, "meta": meta, "digest": digest})
+        took(rel)
     if not reports:
-        raise ValueError(" ".join(refused))
-    warnings = [f"Not read: {r}" for r in refused] + warnings
+        raise ValueError(" ".join(r for _, r in refused))
+    # (on a phone one that just holds no results is told what can be done with it instead: importers.left_over)
+    warnings = [NotRead(f"Not read: {r}", rel, why=not isinstance(r, _NoReport)) if _phone() else f"Not read: {r}" for rel, r in refused] + warnings
     return {"data": _build(reports, warnings), "warnings": warnings}
 
 

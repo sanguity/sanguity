@@ -10,10 +10,12 @@ saved (jobs._save, export.restore), each journal photo pointing at its file in t
 An export holds the records of every import of its profile, which load as one (#2041): two imports' lab days of a date
 become one (one_import.join), and where the records came from more than one, each keeps which ("imp", numbered here), as
 their keys are unique only within it (IMPORTS, importers.check).
+
+In phone mode an export's settings, watch data and home readings come with its records (phone_move.read).
 """
 import json, posixpath
 
-from .common import Check, NOT_FINITE, finite_json, load_json, under, whose
+from .common import Check, NOT_FINITE, finite_json, load_json, opened, took, under, whose
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -35,7 +37,7 @@ def _mentions(path, words):
     """Which of words the file has, read a megabyte at a time: in a big record's data.json (an export of years of
     records, #201) the events come after the profile-wide lists, the payments among them, far past the first 64 KB."""
     found, tail = set(), b""
-    with open(path, "rb") as f:
+    with opened(path) as f:
         while len(found) < len(words) and (piece := f.read(1 << 20)):
             chunk = tail + piece
             found.update(w for w in words if w.encode() in chunk)
@@ -48,7 +50,7 @@ def _exported(files, rel):
     readme = posixpath.join(posixpath.dirname(rel), "README.txt")
     if readme not in files:
         return False
-    with open(files[readme], "rb") as f:
+    with opened(files[readme]) as f:
         return f.read(64).startswith(b"Sanguity export")
 
 
@@ -87,7 +89,7 @@ def detect(files):
     rel = _data_file(files)
     if not rel:
         return 0.0
-    with open(files[rel], "rb") as f:
+    with opened(files[rel]) as f:
         head = f.read(64 * 1024).decode("utf-8", "replace")
     if not head.lstrip().startswith("{"):
         return 0.0
@@ -124,7 +126,7 @@ def _left_out(files, base):
             own = load_json(files[rel], rel, **finite_json([0]))
         except (ValueError, RecursionError):   # (not read: there, so said; never what stops the records)
             own = {"?": None}
-    if isinstance(own, dict) and set(own) - {"_format"}:
+    if isinstance(own, dict) and set(own) - {"_format", "_display"}:
         person = own.get("person") if isinstance(own.get("person"), dict) else {}
         card = own.get("emergency") or person.get("bloodType") or person.get("contacts")
         out.append("settings (milestones and the like" + (", and its emergency card)" if card else ")"))
@@ -135,7 +137,7 @@ def _whose(files, base):
     """Notes the profile an export says it's of (common.whose): its README's first line, and its settings' birth date."""
     name, own = "", {}
     try:
-        with open(files[posixpath.join(base, "README.txt")], encoding="utf-8") as f:
+        with opened(files[posixpath.join(base, "README.txt")], "r", "utf-8") as f:
             first = f.readline(1000)
         name = first.partition(":")[2] if first.startswith("Sanguity export:") else ""
         own = load_json(files[posixpath.join(base, "settings.json")], "settings.json", **finite_json([0]))
@@ -149,9 +151,9 @@ def parse(files):
     rel = _data_file(files)
     if not rel:
         raise ValueError("There's no data.json in this upload.")
-    left = [0]
+    left, spent = [0], [0]
     try:   # refused if it would take too much memory (#1186)
-        data = load_json(files[rel], rel, **finite_json(left))
+        data = load_json(files[rel], rel, spent, **finite_json(left))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"{rel} isn't readable JSON ({e.__class__.__name__}).") from None
     if left[0]:   # (#1217) NaN, Infinity or 1e999 (a payment's amount, say), which no browser's JSON.parse reads
@@ -221,4 +223,7 @@ def parse(files):
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
     _whose(files, base)
+    # an export whole, its uploads of other formats among it, which went out with it so as not to be lost; else what the records name
+    took(rel, *own(files), *(ph["file"] for e in data.get("journal") or [] for ph in e.get("photos") or [] if isinstance(ph, dict) and isinstance(ph.get("file"), str)),
+         *(c[side] for c in data.get("insurance") or [] if isinstance(c, dict) for side in ("front", "back") if isinstance(c.get(side), str)))
     return {"data": data, "warnings": warnings}

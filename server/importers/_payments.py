@@ -27,6 +27,7 @@ MAX_WORDS = 60
 MAX_WORD = 40
 MAX_HINTS = 30
 NAME_MAX = 120
+ENDINGS = (".csv", ".tsv", ".txt", ".ofx", ".qfx", ".qbo", ".qif")   # of the names a payments file has (csv_labs', _ofx's and QIF's)
 PAYEE_MAX = 200
 MEMO_MAX = 500
 ACCOUNT_MAX = 120
@@ -196,6 +197,28 @@ def choices(total, days, lists, flags=(), words=None):
     ok = sorted(d for d in days if isinstance(d, str) and _DAY.match(d))
     return {"total": total, "from": ok[0] if ok else None, "to": ok[-1] if ok else None, "lists": list(lists),
             "flags": [dict(f) for f in flags], "words": words}
+
+
+def offered(v):
+    """Whether v has the shape choices() gives: checked where what read the file isn't trusted (phone mode, jobs._read)."""
+    def count(n):
+        return type(n) is int and n >= 0
+
+    def text(s):
+        return isinstance(s, str) and len(s) <= NAME_MAX
+
+    def items(x, key, most):
+        return isinstance(x, list) and len(x) <= most and all(
+            isinstance(i, dict) and text(i.get(key)) and count(i.get("n")) and text(i.get("label", "")) for i in x)
+
+    words = v.get("words") if isinstance(v, dict) else 0
+    return (isinstance(v, dict) and count(v.get("total")) and isinstance(v.get("lists"), list) and isinstance(v.get("flags"), list)
+            and all(v.get(k) is None or isinstance(v[k], str) and _DAY.match(v[k]) for k in ("from", "to"))
+            and all(isinstance(x, dict) and _KEY.match(str(x.get("key"))) and text(x.get("label")) and count(x.get("more"))
+                    and items(x.get("items"), "name", MAX_OFFERED) for x in v["lists"])
+            and all(isinstance(x, dict) and _KEY.match(str(x.get("key"))) and text(x.get("label")) for x in v["flags"])
+            and (words is None or isinstance(words, dict) and text(words.get("label")) and count(words.get("of"))
+                 and items(words.get("suggested"), "word", MAX_WORDS)))
 
 
 def _words(v):
