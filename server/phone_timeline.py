@@ -409,13 +409,15 @@ def _doc(doc, x):
 def _import(db, pid, uid, imp, n):
     """{"title": what the import is called, "day": when it was added, "said": how much of it is here, and of which file}. n: how many records of it are listed.
     Raises NoImport."""
+    from . import history
     r = db.execute("SELECT i.at, i.origin, i.format, i.name, (SELECT MIN(j.id) FROM jobs j WHERE j.import_id = i.id) AS job FROM imports i WHERE i.id=? AND i.profile_id=?",
                    (imp, pid)).fetchone()
     if r is None:
         raise NoImport(imp)
+    file = line(history._file(db, pid, {"job": r["job"], "format": r["format"]}))
     title = line(crypto.dec(r["name"]) if r["name"] else "") or records.source_label(r["origin"], r["format"])
     return {"title": cut(title, NAME_MOST), "day": _Times(summary.time_zone(db, uid)).day(int(r["at"] * 1000)),
-            "said": f"{n:,} record{'' if n == 1 else 's'}"}
+            "said": f"{n:,} record{'' if n == 1 else 's'}" + (f", from {cut(file, NAME_MOST)}" if file else "")}
 
 
 def timeline(db, pid, uid, kind="", q="", after="", added=None):
