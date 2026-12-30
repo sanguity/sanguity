@@ -1263,6 +1263,29 @@ class Beside(Same):
         d = {"type": "med", "instructions": "", "status": "Stopped" if stop else "Active", **({"end": stop} if stop else {})}
         bring(pid, {"events": [{"id": 1, "t": start, "k": "med", "title": name, **({"end": stop} if stop else {})}], "details": {"1": d}, "labs": []})
 
+    def test_whats_new_till_its_seen(self):
+        seen_as()
+        t = "2026-11-19T08:00:00"
+        pid = profile("New")
+        self.assertIsNone(ask(pid)["new"])
+        data = drawn(t, one("Zinc", t), lab("Iron", "", [], txt=[[t, "Seen"]]))
+        data["events"] += [{"id": 5, "t": t, "k": k, "title": k} for k in ("visit", "claim")]
+        first = bring(pid, data, "ccda")
+        bring(pid, [one("Typed", t)], by=made.UID)   # what they typed in isn't news
+        got = ask(pid)["new"]
+        self.assertEqual(got, {"said": "New: Health summary", "under": "2 lab results, 1 visit", "import": first})
+        self.assertEqual(ask(pid)["new"], got, "looking marks nothing")
+        more = [bring(pid, [one(f"Lab {i}", t)], "ccda") for i in range(4)]
+        self.assertEqual((ask(pid)["new"]["said"], ask(pid)["new"]["import"]), ("New: Health summary, Health summary, Health summary, and 2 more", more[-1]))
+        r = inside("PUT", f"/api/profiles/{pid}/news/seen", {"import": more[-1]})
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(ask(pid)["new"])
+        bring(pid, {"events": [{"id": 1, "t": t, "k": "claim", "title": "Claim"}], "details": {}, "labs": []})
+        self.assertIsNone(ask(pid)["new"], "of a kind with no screen alone")
+        said = bring(pid, [one("Lead", t)], "ccda")
+        bring(pid, {"events": [{"id": 1, "t": t, "k": "claim", "title": "Claim"}], "details": {}, "labs": []})
+        self.assertEqual(ask(pid)["new"]["import"], said, "the newest that was said")
+
     def test_a_letter_and_its_file_are_one(self):
         """What came, and what there is: a file is counted only where no record that's counted is it."""
         seen_as()

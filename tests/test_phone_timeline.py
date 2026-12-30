@@ -387,6 +387,20 @@ class Agrees(unittest.TestCase):
                 for n, (v, u) in enumerate((("250", "10*3/uL"), ("260", "K/uL")))]
         self.agrees({"two ways": profile("Two ways", *made)}, spelled=[("260 10³/µL", "260 K/µL")])
 
+    def test_with_corrections_and_a_result_said_the_same(self):
+        pid = made_up()
+        data = json.loads(records.page(DB, pid)[0])
+        ref = next(x["ref"] for x in data["possible"] if x["a"]["name"] == "Hemoglobin")
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/same", {"ref": ref, "same": True}).status_code, 201)
+        by = {(e["k"], e["title"]): e["id"] for e in data["events"]}
+        with dbm.transaction(DB):   # what a file from the self-hosted app may hold, corrections with no screen here too
+            edits.add(DB, pid, UID, "hide", by["labitem", "GLUCOSE"])
+            edits.add(DB, pid, UID, "merge", by["visit", "Office visit"], other_id=by["visit", "Visit"])
+            edits.add(DB, pid, UID, "not_stay", by["stay", "Hospital stay · Northfield General"])
+            edits.add(DB, pid, UID, "date", by["letter", "After-visit letter"], t="2025-12-31T23:59")
+        self.agrees({"corrected": pid})
+        self.assertNotIn("2026-05", [r["day"][:7] for r in every(pid)], "a draw with nothing left in it")
+
 
 class LookedUp(unittest.TestCase):
     """What stands beside a record is looked up, not gone through for each: the same as going through it all finds."""
@@ -483,6 +497,25 @@ class Pages(unittest.TestCase):
         self.assertEqual((len(all_), len({r["id"] for r in all_})), (250, 250))
         self.assertEqual([r["day"] for r in all_], sorted((r["day"] for r in all_), reverse=True))
         self.assertIsNone(ask(self.many(100))["next"], "a last page that's full")
+
+    def test_records_that_come_go_and_move_between_two_pages(self):
+        pid = self.many()
+        was = [r["id"] for r in every(pid)]
+        anchor, later = was[99], was[180]
+
+        def change(n):
+            if n == 1:   # one more at the top and one of the very time the page ended at; the last one shown hidden, one moved
+                t = next(r["day"] for r in every(pid) if r["id"] == anchor)
+                bring(pid, of(ev(1, "visit", "2026-12-20T09:00:00", "New"), ev(2, "visit", f"{t}T09:00:00", "At the seam")))
+                for body in ({"event": anchor, "action": "hide"}, {"event": later, "action": "date", "t": "2026-12-21"}):
+                    self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", body).status_code, 201)
+        got = every(pid, change)
+        ids = [r["id"] for r in got]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual([i for i in ids if i in was], [i for i in was if i != later], "each that stayed, once, in its place")
+        self.assertIn("At the seam", [r["title"] for r in got])
+        self.assertEqual([r["id"] for r in rows(ask(pid))][0], later, "the one moved is at its new day")
+        self.assertNotIn(anchor, [r["id"] for r in every(pid)])
 
     def test_a_cursor_that_is_none(self):
         pid = self.many(3)
@@ -596,6 +629,23 @@ class Search(unittest.TestCase):
         pid = profile("Many", of(*(ev(i, "visit" if i % 2 else "contact", "2026-03-02T09:00:00", f"Follow-up {i}", "Riverbend") for i in range(1, 251))))
         self.assertEqual(len({r["id"] for r in every(pid, q="riverbend", kind="visit")}), 125)
         self.assertEqual(ask(pid, q="riverbend", kind="visit")["counts"]["all"], 250)
+
+    def test_documents_are_read_once_a_search(self):
+        """The next page of a search opens no document's text again, until the records or a text change."""
+        pid, doc = self.with_text("zebrafish")
+        titles = lambda q="zebrafish": sorted(r["title"] for r in every(pid, q=q))   # noqa: E731
+        both = ["Office visit summary", "Scan 12"]
+        with unittest.mock.patch.object(ocr, "found_texts", wraps=ocr.found_texts) as read:   # weakened: the real one, its calls counted
+            self.assertEqual((titles(), titles(), read.call_count), (both, both, 1))
+            self.assertEqual((titles("walrus"), read.call_count), ([], 2))
+            DB.execute("UPDATE document_text SET body=?, tries=tries+1 WHERE doc_id=?", (crypto.enc("walrus"), doc))
+            self.assertEqual((titles("walrus"), titles(), read.call_count), (both, [], 4), "a text read again")
+            i = one(pid, "Scan 12")["id"]
+            self.assertEqual(titles("walrus"), both)
+            self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"event": i, "action": "hide"}).status_code, 201)
+            self.assertEqual(titles("walrus"), both[:1], "the records changed")
+            DB.execute("DELETE FROM documents WHERE id=?", (doc,))
+            self.assertEqual(titles("walrus"), [], "its document gone")
 
     def test_what_somebody_wrote_is_found(self):
         """Rosa's "recheck" is in a message and in a laboratory's comment; it's in no title."""
@@ -912,6 +962,86 @@ class Corrections(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()), (200, {"ok": True, "n": 1}))
         self.assertEqual(inside("DELETE", f"{self.path}/edits/{eid}").status_code, 404, "undone once")
 
+    def test_rename_date_and_hide_each_undone(self):
+        was = every(self.pid)
+        a = self.edit("Office visit", action="rename", title="Yearly check-up")
+        r = opened(self.pid, "Yearly check-up")
+        self.assertEqual((r["edits"], r["can"]), ([{"id": a, "said": "Renamed “Office visit” to “Yearly check-up”", "n": 1}], ["rename", "date", "hide"]))
+        self.assertEqual([x["title"] for x in every(self.pid, q="yearly")], ["Yearly check-up"])
+        self.undo(a)
+        b = self.edit("Office visit", action="date", t="2026-06-05")
+        r = opened(self.pid, "Office visit")
+        self.assertEqual((r["day"], r["edits"]), ("2026-06-05", [{"id": b, "said": "Date of “Office visit” changed", "n": 1, "from": "2026-03-02T09:00", "to": "2026-06-05T09:00"}]),
+                         "a day alone keeps the record's time")
+        self.assertEqual(every(self.pid)[0]["title"], "Office visit")
+        self.undo(b)
+        c = self.edit("4 lab results", action="hide")
+        self.assertNotIn("4 lab results", [x["title"] for x in every(self.pid)])
+        self.undo(c)
+        self.assertEqual(every(self.pid), was)
+
+    def test_a_day_alone_keeps_the_records_own_time(self):
+        for title, t, at, day in (("1 lab result", "2026-05-20", "2026-05-20T00:30", "2026-05-20"),   # 23:30 five hours behind UTC: 00:30 on their clock
+                                  ("1 lab result", "2026-05-21", "2026-05-21T00:30", "2026-05-21"),
+                                  ("Office visit", "2026-05-20T07:05", "2026-05-20T07:05", "2026-05-20"), ("Office visit", " 2026-05-21 ", "2026-05-21T07:05", "2026-05-21"),
+                                  ("After-visit letter", "2026-05-20", None, "2026-05-20"), ("After-visit letter", "2026-05-21", None, "2026-05-21")):
+            self.edit(title, action="date", t=t)
+            r = opened(self.pid, title)
+            self.assertEqual((r["at"], r["day"], r["edits"][-1]["to"]), (at, day, at or day), (title, t))
+        fill = next(r for r in every(self.pid, kind="med") if r["day"] == "2026-03-06")
+        self.assertEqual(inside("POST", f"{self.path}/edits", {"event": fill["id"], "action": "date", "t": "2026-03-09"}).status_code, 201)
+        self.assertEqual(said(inside("GET", f"{self.path}/phone/records/{fill['id']}").json(), "Filled"), ["2026-03-09"], "no time made up")
+        for t in ("2026-02-30", "2026-13-01", "soon", ""):
+            r = inside("POST", f"{self.path}/edits", {"event": one(self.pid, "Visit")["id"], "action": "date", "t": t})
+            self.assertEqual(r.status_code, 400, t)
+
+    def test_an_undo_says_how_many_it_takes_back(self):
+        """Corrections made at once on a server, as a file from there brings them: undone together."""
+        pid = profile("Batch", of(*(ev(i, "visit", f"2026-03-0{i}", "Office visit") for i in range(1, 4)), ev(4, "visit", "2026-03-09", "Other")))
+        ids = [r["id"] for r in every(pid) if r["title"] == "Office visit"]
+        with dbm.transaction(DB):
+            edits.add_batch(DB, pid, UID, "rename", ids[0], also=ids[1:], title="Check-up")
+            edits.add_batch(DB, pid, UID, "kind", one(pid, "Other")["id"], k="contact", rule=True)
+        for title, n in (("Check-up", 3), ("Other", 2)):
+            x = opened(pid, title)["edits"][0]
+            self.assertEqual(x["n"], n, title)
+            r = inside("DELETE", f"/api/profiles/{pid}/edits/{x['id']}")
+            self.assertEqual((r.status_code, r.json()), (200, {"ok": True, "n": n}))
+        self.assertEqual([r["title"] for r in every(pid)], ["Other", *["Office visit"] * 3])
+
+    def test_the_same_result_or_not_each_undone(self):
+        r = opened(self.pid, "4 lab results")
+        self.assertIn("same", r["can"])
+        x, = [x for x in r["possible"] if x["said"].startswith("Hemoglobin")]
+        got_label, = said(r, "Source")
+        self.assertEqual((x["said"], x["day"]), ("Hemoglobin 11.4 g/dL. Possibly the same result as Hemoglobin 114 g/L, in: " + got_label, "2026-03-02"))
+        for same in (True, False):
+            got = inside("POST", f"{self.path}/same", {"ref": x["ref"], "same": same})
+            self.assertEqual((got.status_code, set(got.json())), (201, {"id"}))
+            now = opened(self.pid, "4 lab results")
+            self.assertNotIn(x["ref"], [y["ref"] for y in now["possible"]])
+            self.assertEqual([(y["id"], y["said"]) for y in now["same"]], [(got.json()["id"], "Hemoglobin. Also in: " + got_label)] if same else [])
+            self.assertEqual(inside("POST", f"{self.path}/same", {"ref": x["ref"], "same": same}).status_code, 409, "said once")
+            r = inside("DELETE", f"{self.path}/same/{got.json()['id']}")
+            self.assertEqual((r.status_code, r.json()), (200, {"ok": True}))
+            self.assertIn(x["ref"], [y["ref"] for y in opened(self.pid, "4 lab results")["possible"]])
+
+    def test_whatever_a_record_offers_is_answered(self):
+        """Each word of "can", of every record, by its address, and its taking back."""
+        met = set()
+        for row in every(self.pid):
+            r = inside("GET", f"{self.path}/phone/records/{row['id']}").json()
+            for word in r["can"]:
+                asks = {"rename": ("edits", {"title": "Another name"}), "date": ("edits", {"t": "2026-05-20"}), "hide": ("edits", {}), "same": ("same", None)}
+                with self.subTest(row["title"], can=word):
+                    path, more = asks[word]
+                    sent = {"ref": r["possible"][0]["ref"], "same": True} if word == "same" else {"event": row["id"], "action": word, **more}
+                    got = inside("POST", f"{self.path}/{path}", sent)
+                    self.assertEqual(got.status_code, 201, got.body)
+                    self.assertEqual(inside("DELETE", f"{self.path}/{path}/{got.json()['id']}").status_code, 200)
+                    met.add(word)
+        self.assertEqual(met, {"rename", "date", "hide", "same"})
+
     def test_nothing_else_of_those_routes(self):
         i, other = one(self.pid, "Office visit")["id"], one(self.pid, "Visit")["id"]
         n = DB.execute("SELECT COUNT(*) FROM edits").fetchone()[0]
@@ -923,6 +1053,14 @@ class Corrections(unittest.TestCase):
             r = inside(method, self.path + path, {"day": "2026-01-01"} if method == "POST" else None)
             self.assertEqual((r.status_code, r.json()), (404, NOT_FOUND), path)
         self.assertEqual(DB.execute("SELECT COUNT(*) FROM edits").fetchone()[0], n)
+
+    def test_another_profiles_record_or_edit(self):
+        eid = self.edit("Office visit", action="rename", title="Mine")
+        other = made_up()
+        self.assertEqual(inside("DELETE", f"/api/profiles/{other}/edits/{eid}").status_code, 404)
+        r = inside("POST", f"/api/profiles/{other}/edits", {"event": one(self.pid, "Mine")["id"], "action": "hide"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(one(self.pid, "Mine")["title"], "Mine")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,162 @@
+{
+ "state": "review",
+ "title": "MyChart export",
+ "from": "2026-02-14",
+ "to": "2026-03-12",
+ "headline": "18 new records",
+ "already": null,
+ "groups": [
+  {
+   "name": "Lab results",
+   "n": 7,
+   "rows": [
+    {
+     "what": "Cellularity",
+     "value": "40%",
+     "day": "2026-03-10",
+     "ahead": false
+    },
+    {
+     "what": "Potassium, Blood",
+     "value": "3.4 mmol/L",
+     "day": "2026-03-09",
+     "ahead": false
+    },
+    {
+     "what": "Potassium, Blood",
+     "value": "3.6 mmol/L",
+     "day": "2026-03-09",
+     "ahead": false
+    }
+   ],
+   "more": 4
+  },
+  {
+   "name": "Visits",
+   "n": 3,
+   "rows": [
+    {
+     "what": "Hospital admission",
+     "value": null,
+     "day": "2026-03-08",
+     "ahead": false
+    },
+    {
+     "what": "Hospital stay · Willowbrook Health System",
+     "value": null,
+     "day": "2026-03-08",
+     "ahead": false
+    },
+    {
+     "what": "Outpatient visit",
+     "value": null,
+     "day": "2026-02-14",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Procedures",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Bone marrow biopsy",
+     "value": null,
+     "day": "2026-03-10",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Imaging and other reports",
+   "n": 1,
+   "rows": [
+    {
+     "what": "XR Chest 2 Views",
+     "value": null,
+     "day": "2026-02-14",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Letters and notes",
+   "n": 3,
+   "rows": [
+    {
+     "what": "Insurance authorization: Bone marrow biopsy (AUTH-55120)",
+     "value": null,
+     "day": "2026-02-20",
+     "ahead": false
+    },
+    {
+     "what": "Lab_Report",
+     "value": null,
+     "day": "2026-02-14",
+     "ahead": false
+    },
+    {
+     "what": "After_Visit_Summary",
+     "value": null,
+     "day": "2026-02-14",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Messages",
+   "n": 3,
+   "rows": [
+    {
+     "what": "(no subject)",
+     "value": null,
+     "day": "2026-03-12",
+     "ahead": false
+    },
+    {
+     "what": "Appointment reminder",
+     "value": null,
+     "day": "2026-03-01",
+     "ahead": false
+    },
+    {
+     "what": "Question about my white count",
+     "value": null,
+     "day": "2026-02-15",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  }
+ ],
+ "later": "Also in the file, and kept, but this version can't show it: 2 weights.",
+ "left": "3 things can't be added. See below.",
+ "notes": [
+  {
+   "open": true,
+   "said": "“Undated order” has no date, so it can't be added.",
+   "read": true
+  },
+  {
+   "open": true,
+   "said": "“Willowbrook Hematology” has no date, so it can't be added.",
+   "read": true
+  },
+  {
+   "open": true,
+   "said": "1 document's file name has no date, so it can't be added: “README.txt”",
+   "read": true
+  }
+ ],
+ "asks": [],
+ "button": "Add 18 records",
+ "can_add": true,
+ "said": null,
+ "stays": null,
+ "import": null,
+ "keep": null
+}

@@ -6,7 +6,7 @@ Made-up data only; the app is started without its workers, so nothing is contact
 
   python3 tests/test_phone_off.py
 """
-import asyncio, atexit, base64, contextlib, gc, io, json, logging, os, pickle, select, shutil, sqlite3, subprocess, sys, tempfile, time, traceback, unittest
+import asyncio, atexit, base64, contextlib, gc, io, json, logging, os, pickle, select, shutil, sqlite3, subprocess, sys, tempfile, time, traceback, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -813,6 +813,13 @@ class Doors(unittest.TestCase):
                 self.assertEqual([x for x in want if x not in got], [], "gone from a server, or changed")
                 self.assertEqual(got, want, "asked in another order")
 
+    def test_a_server_doesnt_load_the_phones_review_of_an_import(self):
+        env = {k: v for k, v in os.environ.items() if k != "SANGUITY_PHONE"}
+        ask = ("import sys; from server import main; print(*sorted(n for n in sys.modules if n in "
+               "('server.phone_keep', 'server.phone_try', 'server.phone_move', 'server.phone_review', 'server.routes_phone_review')))")
+        r = subprocess.run([sys.executable, "-c", ask], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stderr[-2000:])
+
     def test_a_server_doesnt_load_the_phones_more_export_or_overview(self):
         env = {k: v for k, v in os.environ.items() if k != "SANGUITY_PHONE"}
         ask = "import sys; from server import main; print(*sorted(n for n in sys.modules if n in ('server.phone_more', 'server.phone_export', 'server.phone_overview')))"
@@ -1109,6 +1116,159 @@ class Asked(unittest.TestCase):
             with started():
                 pass
         never.assert_not_called()
+
+    def test_an_import_corrections_and_an_undo_ask_nothing_of_the_phones(self):
+        """An export saved, a medication renamed and that taken back, the history and the undo: by a server's own way (brought.py), with none of what a
+        phone's answers have besides. The phone's modules for it are loaded by a server's, and nothing in them is run."""
+        from server import export, med_reminders, medications, phone_lines, phone_review, phone_undo
+        never = mock.Mock(side_effect=AssertionError("a phone's"))
+        pid, day = profiles.create_profile(self.db, "Made up too", owner_id=self.uids["owner"]), "2026-02-14"
+        self.addCleanup(profiles.delete_profile, self.db, pid)
+        meds = [{"id": i, "t": f"2026-02-{i:02}T10:00:00", "k": "med", "title": "Fictionamide 5 mg", "sub": "", "key": f"f:{i}"} for i in (1, 2)]
+
+        def saved(events, corrections=None, **more):
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w") as z:
+                z.writestr("README.txt", "Sanguity export: a fictional one\n")
+                z.writestr("data.json", json.dumps({"events": events, "details": {}, "labs": [], "costs": [], "corrections": corrections or {}, **more}))
+            up = uploads.create(self.db, pid, self.uids["owner"])
+            uploads.add_file(self.db, pid, up, "export.zip", io.BytesIO(out.getvalue()))
+            uploads.finish(self.db, pid, up)
+            jid = jobs.submit(self.db, pid, up, self.uids["owner"])
+            jobs.run(jid)
+            jobs.confirm(self.db, pid, jid, self.uids["owner"])
+            jobs.run(jid)
+            state, iid = self.db.execute("SELECT state, import_id FROM jobs WHERE id=?", (jid,)).fetchone()
+            self.assertEqual(state, "done")
+            return iid
+
+        def set_on():
+            return [json.loads(crypto.dec(r[0]))["med"] for r in self.db.execute("SELECT body FROM med_reminders WHERE profile_id=? ORDER BY id", (pid,))]
+        with contextlib.ExitStack() as stack:
+            for module in (phone_undo, phone_lines, phone_review):
+                its = {name: never for name, x in vars(module).items() if getattr(x, "__module__", None) == module.__name__ and callable(x) and not isinstance(x, type)}
+                self.assertGreater(len(its), 5)
+                stack.enter_context(mock.patch.multiple(module, **its))   # weakened: only made to fail if a server gets there
+            stack.enter_context(mock.patch.object(export, "_follow", never))   # weakened: the same
+            stack.enter_context(mock.patch.multiple(history, _left=never, _document=never, _called=never, _file=never))   # weakened: the same
+            saved(meds[:1])
+            with dbm.transaction(self.db):
+                self.db.execute("INSERT INTO med_reminders(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, crypto.enc(json.dumps(
+                    {"med": "fictionamide", "name": "Fictionamide", "times": ["08:00"], "days": list(med_reminders.DAYS), "from": day, "tz": "UTC"}))))
+            event = medications._newest(medications.of_records(self.db, pid)[0])
+            for body in ({"action": "rename", "title": "Otheramide 5 mg"}, {"action": "date", "t": "2026-03-05"}, {"action": "hide"}):
+                r = self.owner.post(f"/api/profiles/{pid}/edits", json={"event": event, **body}, headers=WRITE)
+                self.assertEqual((r.status_code, list(r.json())), (201, ["id", "records"]), body)
+                self.assertEqual(set_on(), ["otheramide" if "title" in body else "fictionamide"])
+                r = self.owner.delete(f"/api/profiles/{pid}/edits/{r.json()['id']}", headers=WRITE)
+                self.assertEqual((r.status_code, list(r.json())), (200, ["ok", "n", "records"]), body)
+                self.assertEqual(set_on(), ["fictionamide"])
+            fix = [{"action": "rename", "key": x["key"], "value": {"was": {k: x[k] for k in ("k", "t", "title")}, "title": "Otheramide 5 mg"}} for x in meds]
+            iid = saved(meds[1:], {"edits": fix})
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM meta WHERE k LIKE 'phone%'").fetchone()[0], 0)
+            entry = next(x for x in self.owner.get(f"/api/profiles/{pid}/imports").json()["imports"] if x["id"] == iid)
+            self.assertEqual(list(entry), ["id", "name", "at", "origin", "format", "label", "removal", "by", "job", "upload", "files", "file_count", "counts", "range",
+                                           "watch", "lab_matches", "connection", "connection_id", "changed", "takes_back", "state", "can_undo", "note"])
+            self.assertEqual((entry["label"], entry["takes_back"], entry["note"]), (history.label("sanguity", "upload"), 2, None))
+            r = self.owner.post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=WRITE)
+            self.assertEqual((r.status_code, r.json()["state"], "file" in r.json()), (200, "undone", False))
+            self.assertEqual((len(medications.of_records(self.db, pid)), set_on()), (1, ["fictionamide"]))
+        never.assert_not_called()
+
+    def test_an_upload_read_and_saved_asks_nothing_of_the_phones_review(self):
+        """Files with records, with none, and an export with more than records: read, told of and saved in a server's words, no time given for its
+        doses, and none kept as documents."""
+        from server import cycle_tracking, export, phone_keep, phone_move, phone_review, phone_try
+        from server.importers import sanguity
+        never = mock.Mock(side_effect=AssertionError("a phone's"))
+        pid = profiles.create_profile(self.db, "Made up too", owner_id=self.uids["owner"])
+        self.addCleanup(profiles.delete_profile, self.db, pid)
+        csv, later = b"Date,Test,Result,Units\n2026-01-02,Ferritin,41,ng/mL\n", f"{time.gmtime().tm_year + 1}-02-14T08:08"
+        med = {"id": 1, "t": "2026-02-01T10:00:00", "k": "med", "title": "Fictionamide 5 mg", "sub": "", "key": "f:1"}
+        dose = {"med": "fictionamide", "name": "Fictionamide 5 mg", "t": later, "status": "taken", "slot": "08:00", "by": "me", "at": "2026-02-01T10:00:00"}
+        beside = {"settings.json": {"person.sex": "female"}, "watch/daily.json": {"days": []}}
+
+        def an_export(events, files=(), **more):
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w") as z:
+                z.writestr("README.txt", "Sanguity export: a fictional one\n")
+                for name, x in {"data.json": {"events": events, "details": {}, "labs": [], "costs": [], **more}, **dict(files)}.items():
+                    z.writestr(name, json.dumps(x))
+            return out.getvalue()
+
+        def tracking(on):
+            with dbm.transaction(self.db):
+                cycle_tracking.turn(self.db, pid, on, self.uids["owner"])
+
+        def ended(files, waiting=lambda: None):
+            """The job as it was read, and as it ended, saved if it could be; waiting: called while it waits in its review."""
+            up = uploads.create(self.db, pid, self.uids["owner"])
+            for name, data in files.items():
+                uploads.add_file(self.db, pid, up, name, io.BytesIO(data))
+            uploads.finish(self.db, pid, up)
+            jid = jobs.submit(self.db, pid, up, self.uids["owner"])
+            jobs.run(jid)
+            read = jobs.get(self.db, pid, jid)
+            self.assertFalse({"phone", "keep", "keepable", "unread_notes", "unread_files", "left_out"} & set(read), read)
+            if read["state"] == "preview":
+                waiting()
+                jobs.confirm(self.db, pid, jid, self.uids["owner"])
+                jobs.run(jid)
+            return read, jobs.get(self.db, pid, jid)
+        with contextlib.ExitStack() as stack:
+            for module, some in ((phone_keep, {"offer", "beside", "refused"}), (phone_try, {"aside", "saved", "tidy", "last_event"}),
+                                 (phone_move, {"read", "cleaned", "holds", "stamp", "told"}), (phone_review, {"prepared", "beyond", "waiting", "lost"})):
+                its = {name: never for name, x in vars(module).items() if getattr(x, "__module__", None) == module.__name__ and callable(x) and not name.startswith("__")}
+                self.assertLessEqual(some, set(its))
+                stack.enter_context(mock.patch.multiple(module, **its))   # weakened: only made to fail if a server gets there
+            stack.enter_context(mock.patch.multiple(jobs, _save_agreed=never, _tried=never, _left_of=never, _keepable=never, _offer_keep=never, _keep_lost=never))   # weakened: the same
+            restored = stack.enter_context(mock.patch.object(export, "restore", wraps=export.restore))   # weakened: only looked on
+            for files in ({"scan.png": PNG}, {"a.png": PNG, "b.png": PNG}):   # (on a phone they could be kept)
+                with self.assertLogs("sanguity.jobs", "ERROR") as heard:
+                    _, job = ended(files)
+                self.assertEqual((job["state"], job["message"]), ("failed", jobs.no_match_message() + " Nothing was saved."))
+                self.assertIn("server.jobs.Failed: ", "\n".join(heard.output))
+            read, job = ended({"labs.csv": csv, "scan.png": PNG})
+            self.assertEqual((read["warnings"], job["state"]), ([], "done"))
+            _, job = ended({"e.zip": an_export([], beside)})   # nothing but settings: a server adds none of them
+            self.assertEqual((job["state"], job["message"]), ("discarded", jobs.NOTHING))
+            self.assertEqual(job["label"], sanguity.LABEL)
+            restored.assert_not_called()
+            dose.update(amount=1.23456789, unit="tablet")   # (more decimals than a phone keeps)
+            read, job = ended({"e.zip": an_export([med], beside, doses=[dose])})
+            self.assertEqual(job["state"], "done", job)
+            self.assertEqual([w.partition(" aren't added by an upload. The command in the export's README.txt ")[1] != "" for w in read["warnings"]], [True], read["warnings"])
+            self.assertEqual([c.kwargs["until"] for c in restored.call_args_list], [None])
+            kept = [json.loads(crypto.dec(r[0])) for r in self.db.execute("SELECT body FROM med_doses WHERE profile_id=?", (pid,))]
+            self.assertEqual([(d["t"], d["amount"]) for d in kept], [(later, 1.23456789)], "a dose ahead is kept, and its amount as it was")
+            # nothing but cycle records, and tracking turned off while they wait: cancelled as it's saved, with what its importer said of the file still there
+            day = '<Record type="HKCategoryTypeIdentifierMenstrualFlow" sourceName="Made up" startDate="{0} 00:00:00 -0500" endDate="{0} 00:00:00 -0500" value="HKCategoryValueMenstrualFlowMedium"/>'
+            steps = '<Record type="HKQuantityTypeIdentifierStepCount" sourceName="Made up" unit="count" startDate="2026-02-01 08:00:00 -0500" endDate="2026-02-01 08:10:00 -0500" value="inf"/>'
+            tracking(True)
+            read, job = ended({"export.xml": ('<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n<ExportDate value="2026-02-13 09:00:00 -0500"/>\n'
+                                              + day.format("2026-02-01") + day.format("2026-02-02") + steps + "</HealthData>\n").encode()}, lambda: tracking(False))
+            self.assertEqual((read["state"], len(read["warnings"])), ("preview", 1), read)
+            self.assertEqual((job["state"], job["message"], job["warnings"]), ("discarded", jobs.NOTHING, read["warnings"]))
+        never.assert_not_called()
+
+    def test_the_phones_documents_are_never_loaded(self):
+        """A server's start, a profile removed and its end, in a process of its own: a folder of its copy's name is somebody else's."""
+        script = ("import asyncio, contextlib, io, os, sys\nfrom unittest import mock\nfrom server import accounts, config, db as dbm, main, profiles\n"
+                  "main.background_workers = lambda: []\n"
+                  "async def go():\n    async with main.lifespan(main.app):\n        db = dbm.connect()\n"
+                  "        uid, _ = accounts.create(db, 'made-up-ada', password='copper lantern harbor quietly')\n"
+                  "        profiles.delete_profile(db, profiles.create_profile(db, 'Made up', owner_id=uid))\n        db.close()\n"
+                  "with contextlib.redirect_stdout(io.StringIO()):\n    asyncio.run(go())\n"
+                  "print(sorted(n for n in sys.modules if n.endswith('phone_documents')))")
+        folder = tempfile.mkdtemp(dir=TMP)
+        os.makedirs(theirs := os.path.join(folder, "tmp", "document"))   # (somebody else's, of the name the phone's copy has)
+        with open(os.path.join(theirs, "a.pdf"), "wb") as f:
+            f.write(b"made up")
+        env = {**os.environ, "SANGUITY_DATA": os.path.join(folder, "data"), "SANGUITY_RECORDS": os.path.join(folder, "records"), "TMPDIR": os.path.join(folder, "tmp"),
+               "SANGUITY_WATCH_FILE": os.path.join(folder, "watch", "daily.json"), "SANGUITY_KEY_FILE": os.path.join(folder, "keys", "data_key")}
+        r = subprocess.run([sys.executable, "-c", script], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual((r.returncode, r.stdout), (0, "[]\n"), r.stderr[-2000:])
+        self.assertEqual(os.listdir(theirs), ["a.pdf"])
 
     def test_an_import_that_met_a_full_disk(self):   # in no word about a phone
         for e, stage, said in ((OSError(28, "made up"), "reading", "The importer stopped with an error while reading these files."),
