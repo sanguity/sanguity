@@ -210,6 +210,22 @@ class Same(Files):
             said.append(str(e.exception))
         self.assertEqual(said[2], said[3])
 
+    def test_what_is_set_aside_and_an_exports_head(self):
+        from server import jobs
+        upload = (("a.pdf", a_pdf()), ("b.txt", b"words"), ("c.png", b"\x89PNG\r\n\x1a\n" + b"0" * 2000), ("d.pdf", b""), ("e/f.pdf", a_pdf()))
+        paths, spans = self.paths(upload), self.spans(upload)
+        self.assertEqual(jobs.aside_candidates(paths), ["a.pdf", "c.png"])
+        self.assertEqual(jobs.aside_candidates(spans), ["a.pdf", "c.png"])
+        with mock.patch.object(jobs.doc_add, "max_bytes", lambda: 1000):
+            self.assertEqual(jobs.aside_candidates(spans), jobs.aside_candidates(paths))
+        for rel in paths:
+            self.assertEqual(jobs._plain_head(spans[rel]), jobs._plain_head(paths[rel]))
+        self.assertEqual(jobs._head(spans["b.txt"]), b"words")
+        broken = {"a.pdf": handed.Handed(self.fd(b""), 0, 50, "a.pdf")}
+        for read in (jobs.aside_candidates, lambda f: jobs._plain_head(f["a.pdf"]), lambda f: jobs._head(f["a.pdf"])):
+            with self.assertRaises(handed.Unreadable):
+                read(broken)
+
 
 # ------------------------------------------------------------------ who opens a file
 

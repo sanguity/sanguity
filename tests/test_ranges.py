@@ -80,6 +80,11 @@ class Rules(unittest.TestCase):
             with self.assertRaises(ranges.RangeError, msg=bad if isinstance(bad, str) else bad[:2]) as e:
                 ranges.check_overrides(bad)
             self.assertIn(says, str(e.exception))
+        for sex, who in (("any", "anyone"), ("female", "female")):   # a server's words, whole: the phone app's are shorter
+            with self.assertRaises(ranges.RangeError) as e:
+                ranges.check_overrides([row(sex=sex), row(sex=sex)])
+            self.assertEqual(str(e.exception), f"Two ranges for “{row()['lab']}” in {row()['unit']} for {who} cover the same ages; "
+                                               "make their age bands separate (one row per band).")
         # separate bands, or the same band for different sexes, or another unit, are fine
         self.assertEqual(len(ranges.check_overrides([row(ageTo=17), row(ageFrom=18), row(sex="female"), row(sex="male"),
                                                      row(unit="ug/L")])), 5)

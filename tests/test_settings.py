@@ -497,6 +497,26 @@ class Settings(unittest.TestCase):
                 dbm.meta_set(db, settings_import.MARK, mark)
                 settings.forget_saved()
 
+    def test_a_note_of_what_was_taken_in_of_any_shape(self):
+        """(phone mode; a server's stops at it, tests/test_server_unchanged.py) One that's no object, or holds something else
+        where an object goes, is as an empty one: nothing's taken in again, and what the environment sets is warned about."""
+        from server import settings_import
+        with contextlib.closing(dbm.connect()) as db, mock.patch.object(config, "PHONE", True):   # weakened: config.PHONE is the switch under test, read at call time
+            mark = dbm.meta_get(db, settings_import.MARK)
+            try:
+                for odd in ("null", "[]", "5", '"seen"', "true", "not json", "[" * 100_000, '{"names": 5, "adjusted": [1]}', '{"seen": [1], "adjusted": null}', '{"seen": "x", "adjusted": "SESSION_IDLE_MINUTES"}',
+                            '{"seen": 7, "adjusted": ["SESSION_IDLE_MINUTES"]}'):
+                    dbm.meta_set(db, settings_import.MARK, odd)
+                    said = []
+                    with self.subTest(odd[:60]), mock.patch.dict(os.environ, {"SESSION_IDLE_MINUTES": "90"}):
+                        self.assertIsNone(settings_import.notice(db), "nor is anything said on General")
+                        self.assertEqual(settings_import.take(db, say=said.append), [])
+                        self.assertTrue(any("SESSION_IDLE_MINUTES is set in the environment" in s for s in said), said)
+                        self.assertEqual(dbm.meta_get(db, settings_import.MARK), odd)
+                        settings_import.seen(db)
+            finally:
+                dbm.meta_set(db, settings_import.MARK, mark)
+
     def test_a_value_set_past_what_the_page_takes_is_never_taken_weaker(self):
         """#1158's review: each install setting the environment set past what the page takes is taken as near as it goes,
         never weaker: idle sign-out 2880 is 1440 (and 2 is 5, never off), the activity kept 5000 is 3650, the shortest
@@ -729,6 +749,21 @@ class Settings(unittest.TestCase):
             self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")), (False, []))
             self.assertEqual(out.getvalue(), said)
 
+    def test_a_blocked_host_nested_too_deep_is_dropped_as_any_that_doesnt_pass(self):
+        """JSON can read a list nested deeper than its text can be made (Python 3.14, in a thread with a small stack)."""
+        deep = []
+        for _ in range(300_000):
+            deep = [deep]
+        with self.assertRaises(RecursionError):
+            settings.host_list([deep])
+        for hosts, kept, words in ((["records.example.org", deep, "10.0.0.5:8443"], ["records.example.org", "10.0.0.5:8443"], "the other 2 stay blocked"),
+                                   ([deep], [], "the other 0 stay blocked")):
+            with self.subTest(words), mock.patch.object(settings.json, "loads", lambda text: hosts):   # weakened: hands over the list as read, as 3.12 reads none this deep
+                out, failed = settings._read_rows([("outside.blocked", "[]")])
+            self.assertEqual(out, {"outside.blocked": kept})
+            self.assertIn("1 host in it didn't pass and was dropped; " + words, failed["outside.blocked"])
+            self.assertEqual((out, failed), settings._read_rows([("outside.blocked", json.dumps([["x"] if h is deep else h for h in hosts]))]))
+
     def test_an_outside_kind_saved_off_stays_off_when_its_row_doesnt_read_back(self):   # #1735
         """Each of Outside connections' kind switches, saved off and then made unreadable (an unrelated string, then not
         JSON), stays off, its strictest, never its default (on): an admin's "off" never turns back on. The log names the
@@ -852,6 +887,44 @@ class Settings(unittest.TestCase):
             self.put_install_row("instance.name", "{not json")
             settings.install_value("instance.name")
             self.assertEqual(out.getvalue().count("The saved instance.name can't be read back"), 2, "failed again: said again")
+
+    def test_a_kept_value_that_is_damaged_or_of_another_kind(self):
+        """A server stops at one that can't be decrypted or is nested too deep, and gives one of another kind as it is; a phone
+        has the setting at its default (left out here)."""
+        pid = self.fresh_profile("Damaged settings (fictional)")
+        with contextlib.closing(dbm.connect()) as db:
+            settings.put(db, "person.birthDate", "1980-02-03", pid=pid)
+            sealed = db.execute("SELECT sealed FROM settings WHERE key='person.birthDate' AND profile_id=?", (pid,)).fetchone()[0]
+            blob = bytearray(base64.b64decode(sealed[len(crypto.FIELD):]))
+            blob[-1] ^= 1
+            for kept, server in ((crypto.FIELD + base64.b64encode(bytes(blob)).decode(), crypto.KeyError_),
+                                 (crypto.enc("[" * 100_000), RecursionError), (crypto.enc("[5]"), [5])):
+                db.execute("UPDATE settings SET sealed=? WHERE key='person.birthDate' AND profile_id=?", (kept, pid))
+                with self.subTest(server=server):
+                    if isinstance(server, list):
+                        self.assertEqual(settings.stored(db, "profile", pid), {"person.birthDate": server})
+                    else:
+                        self.assertRaises(server, settings.stored, db, "profile", pid)
+                    with mock.patch.object(config, "PHONE", True):   # weakened: config.PHONE is the switch under test, read at call time
+                        self.assertEqual(settings.stored(db, "profile", pid), {})
+            db.execute("DELETE FROM settings WHERE profile_id=?", (pid,))
+
+    def test_the_activity_clean_up_with_a_note_that_is_no_time(self):
+        """(phone mode; a server's stops at it, tests/test_server_unchanged.py) The time of the last clean-up that doesn't
+        read as one is as none: the entry is logged, old ones go and the note is a time again."""
+        from server import activity
+        with contextlib.closing(dbm.connect()) as db, mock.patch.object(config, "PHONE", True):   # weakened: config.PHONE is the switch under test, read at call time
+            for odd in ("x", "", "-5", "1e3", "1.5", " 7", "\uff11", "9" * 16, "9" * 5000):
+                with self.subTest(odd[:20]):
+                    old = db.execute("INSERT INTO activity(at, profile_id, actor, action) VALUES(1, NULL, 'fictional', 'view')").lastrowid
+                    dbm.meta_set(db, "activity_pruned", odd)
+                    activity.log(db, "view", None, 1, actor="fictional")
+                    self.assertIsNone(db.execute("SELECT 1 FROM activity WHERE id=?", (old,)).fetchone())
+                    self.assertLess(abs(int(dbm.meta_get(db, "activity_pruned")) - dbm.now()), 600)
+            old = db.execute("INSERT INTO activity(at, profile_id, actor, action) VALUES(1, NULL, 'fictional', 'view')").lastrowid
+            activity.log(db, "view", None, 1, actor="fictional")
+            self.assertIsNotNone(db.execute("SELECT 1 FROM activity WHERE id=?", (old,)).fetchone(), "once a day")
+            db.execute("DELETE FROM activity WHERE id=?", (old,))
 
     def test_the_activity_clean_up_waits_while_its_days_dont_read_back(self):   # #1735's review
         """While the saved Activity kept for (days) doesn't read back, the daily clean-up deletes nothing (it would go by

@@ -1943,6 +1943,30 @@ class Backups(unittest.TestCase):
         spaced = self.altered("same-words.tar.gz", lambda items: changed(items, text.replace(" ", "  ")), seal="again")
         self.assertTrue(backup.check(spaced)["ok"], backup.check(spaced)["problems"])
 
+    def test_13d5e_a_backup_that_lacks_an_index_is_still_restored(self):
+        """One that's missing changes no answer: only a phone's restore asks for each of the schema's."""
+        def drop(items):
+            p = os.path.join(TMP, "seal-edit4.db")
+            with open(p, "wb") as f:
+                f.write(items["sanguity.db"])
+            con = sqlite3.connect(p)
+            con.execute("DROP INDEX passkeys_user")
+            con.commit()
+            self.assertEqual(backup.foreign_objects(con, con.execute("PRAGMA user_version").fetchone()[0]), [])
+            con.close()
+            with open(p, "rb") as f:
+                items["sanguity.db"] = f.read()
+            os.remove(p)
+        path = self.altered("no-index.tar.gz", drop, seal="again")
+        self.assertTrue(backup.check(path)["ok"], backup.check(path)["problems"])
+        folder = os.path.join(TMP, "no-index-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with self.new_machine(folder):
+            backup.restore(path)
+        with contextlib.closing(sqlite3.connect(os.path.join(folder, "sanguity.db"))) as con:
+            self.assertGreater(con.execute("SELECT COUNT(*) FROM profiles").fetchone()[0], 0)
+
     def test_13d5c_a_backup_exchanged_after_the_checks_is_not_restored(self):
         """The archive is read again after the checks: a different file put in its place then is refused, because what is
         taken out of it is compared with the checksums of the manifest that was checked."""
