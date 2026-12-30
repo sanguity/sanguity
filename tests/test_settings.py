@@ -2950,6 +2950,32 @@ class PageWords(unittest.TestCase):
         self.assertEqual(got, ["Both from a payments file you uploaded", "Typed in by you and from a payments file you uploaded",
                                "From a payments file you uploaded", "Two imports"])
 
+    @NODE
+    def test_a_waiting_import_says_all_in_the_profile_only_when_it_is(self):
+        with open(os.path.join(ROOT, "www", "js", "sources-waiting.js"), encoding="utf-8") as fh:
+            fn = re.search(r"function importSays\(job\) \{.*?\n\}", fh.read(), re.S).group(0)
+        with open(os.path.join(ROOT, "www", "js", "nav.js"), encoding="utf-8") as fh:
+            fn = "".join(re.findall(r"^const (?:sgHere|sgDatesAsked) = .*?;$", fh.read(), re.M | re.S)) + fn
+        none = {"new": False, "stale": False, "duplicates": {"events": 0, "results": 0, "other": 0}}
+        dates = {"lists": [{"key": "dates"}, {"key": "whole"}]}
+        here = {**none, "duplicates": {"events": 0, "results": 2}}
+        rows = [({**none, "columns": {"a.csv": {}}, "question": "columns"}, "Columns to match"),
+                ({**none, "choices": dates}, "Needs your choice"), ({**none, "stale": True, "choices": dates}, "Needs your choice"),
+                ({**none, "choices": dates, "choice": {"applied": {"dates": []}}}, "Needs your choice"),
+                ({**none, "choices": dates, "choice": {"applied": {"dates": ["month first", "day first"]}}}, "Needs your choice"),
+                ({**here, "choices": dates, "choice": {"applied": {"dates": ["month first"]}}}, "All in the profile already"),
+                ({**none, "choices": dates, "choice": {"applied": {"dates": ["month first"]}}}, "Nothing new to add"),
+                ({**none, "choices": {"lists": []}, "choice": {"applied": {"all": True}}}, "Nothing new to add"),
+                (here, "All in the profile already"), ({**none, "duplicates": {"watch": {"days": 3}}}, "All in the profile already"),
+                ({**here, "unread": ["b.csv"]}, "All that was read is in the profile already"), ({**here, "unchecked": True}, "All that was read is in the profile already"),
+                ({**none, "unread": ["b.csv"], "choices": {"lists": []}, "choice": {"applied": {}}}, "Nothing new in what was read"),
+                ({**here, "stale": True}, "Ready to review"), ({**here, "new": True}, "Ready to review"),
+                ({**none, "scan": {"rows": [{"state": "to check"}]}}, "Waiting for your check"),
+                ({**none, "scan": {"rows": [], "unread": [{"state": "left out"}]}}, "Every value left out"), (none, "Nothing new to add")]
+        got = page_js("(() => { %s; return %s.map(importSays); })()" % (fn, json.dumps([j for j, _ in rows])), ["util.js", "scan-check.js"],
+                      DOM_PAGE + "window.matchMedia = () => ({matches: false, addEventListener() {}});")
+        self.assertEqual(got, [w for _, w in rows])
+
     def test_help_answers_sharing_and_adding_someone(self):
         with open(os.path.join(ROOT, "www", "help.html"), encoding="utf-8") as fh:
             text = fh.read()

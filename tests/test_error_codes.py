@@ -959,7 +959,7 @@ def apl_saved(rule, answer):
       ANSWERS["api/profiles/1/appeals/9"] = [400, %s]; await aplForm(%s);
       document.activeElement = document.body; fire(document.body.querySelector("form"), "submit"); await turns();
       const x = document.activeElement; return [x.id && x.tagName !== "input" || x.type !== "radio" ? x.id || "" : x.name, document.getElementById("aplMsg").textContent]; })()"""
-    return page_js(run % (json.dumps(answer), json.dumps(a)), ["util.js", "followups.js", "appeals.js"], APL_PAGE)
+    return page_js(run % (json.dumps(answer), json.dumps(a)), ["util.js", "util-app.js", "followups.js", "appeals.js"], APL_PAGE)
 
 
 class AppealsPage(unittest.TestCase):
@@ -969,6 +969,16 @@ class AppealsPage(unittest.TestCase):
             with self.subTest(field):
                 answer = {"detail": "Reworded.", "code": "appeal_field", "field": field}
                 self.assertEqual(apl_saved("other" if field == "days_file" else "aca", answer), [control, "Reworded."])
+
+    def test_a_group_s_mark_goes_when_another_of_it_is_picked(self):
+        a = {"id": 9, "of": "claim", "claim": 1, "rule": "aca", "level": "internal", "status": "sent", "care": "after", "rev": "r"}
+        got = page_js("""(async () => {
+          ANSWERS["api/profiles/1/appeals/9"] = [400, {detail: "Reworded.", code: "appeal_field", field: "care"}]; await aplForm(%s);
+          fire(document.body.querySelector("form"), "submit"); await turns();
+          const all = document.querySelectorAll("input").filter(i => i.name === "aplCare"), msg = document.getElementById("aplMsg");
+          const said = () => [all.filter(i => i.getAttribute("aria-invalid")).length, msg.textContent, msg.parentNode.lastElementChild === msg], was = said();
+          fire(all.find(i => !i.checked), "input"); return [was, said()]; })()""" % json.dumps(a), ["util.js", "util-app.js", "followups.js", "appeals.js"], APL_PAGE)
+        self.assertEqual(got, [[1, "Reworded.", False], [0, "", True]])
 
     def test_an_older_server_s_refusal_is_still_said(self):
         words = "The status is drafting, sent, decided or withdrawn."

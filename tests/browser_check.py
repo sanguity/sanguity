@@ -2800,6 +2800,16 @@ def general_about_check(browser, base, cookies, check):
         check("…and one line says whether it's ready for 0.5.0, in the server's words (server/ready.py)",
               pg.evaluate("""fetch('api/settings/install/about').then(r => r.json()).then(a => a.ready.startsWith('Ready for 0.5.0: ') &&
                 [...document.querySelectorAll('#genAbout p')].filter(p => p.textContent === a.ready).length === 1)"""), got[3])
+        from server import ready
+        lines = [ready.words({"owed": []}), ready.words({"owed": [], "left": {"record keys": 3}}, counts=True), ready.words({"owed": ["milestones"]}),
+                 ready.words({"owed": ["milestones"], "left": {"record keys": 3}}, counts=True), ready.words(None), ready.words({"owed": []}) + ", nearly"]
+        hints = pg.evaluate("lines => lines.map(readyHint)", lines)
+        shown = pg.evaluate("""fetch('api/settings/install/about').then(r => r.json()).then(a => { const p = [...document.querySelectorAll('#genAbout p')].find(p => p.textContent === a.ready);
+          return p?.nextElementSibling?.className === 'hint' && p.nextElementSibling.textContent === readyHint(a.ready); })""")
+        check("…under it, what that means: a coming version of Sanguity that takes over these records; for yes, nothing needs doing; for no or not known, restart Sanguity",
+              shown and all("0.5.0 is a coming version of Sanguity" in h for h in hints) and "Nothing needs doing" in hints[0]
+              and all("estart Sanguity" in h and "Nothing needs doing" not in h for h in hints[2:])
+              and [hints.index(h) for h in hints] == [0, 0, 2, 2, 4, 4], [shown, lines, hints])   # (words it doesn't know: as not known)
         rows = pg.evaluate("""[...document.querySelectorAll('#genAbout dt')].map(d => [d.textContent, d.nextElementSibling && d.nextElementSibling.textContent])""")
         row = dict(rows[:12])
         want = pg.evaluate("fetch('api/settings/install/about').then(r => r.json()).then(a => a.settings_deployed)")
@@ -4295,7 +4305,7 @@ def oneclick_run_check(browser, base, cookies, check):
         with pg.expect_event("load", timeout=15000):
             pg.unroute("**/api/settings/install/updates/run")
             pg.unroute("**/api/healthz")
-        pg.wait_for_selector("#updatedNotice", timeout=15000)
+        pg.wait_for_selector("#updatedNotice b", timeout=15000)   # (its words come a frame after it)
         upd_txt = pg.evaluate("document.getElementById('updatedNotice')?.textContent || ''")
         # wait briefly for the reloaded page's poll or the background thread to record done and thaw
         st3, frozen3 = None, {"to": "?"}
@@ -6403,6 +6413,14 @@ APL_WIDE_JS = """sel => { const r = document.querySelector(sel), out = [];
 APL_SMALL_JS = """sel => [...document.querySelectorAll(`${sel} button, ${sel} select, ${sel} label:has(input[type=radio])`)]
   .filter(e => e.checkVisibility()).map(e => [e.textContent.trim().slice(0, 30) || e.id, Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 44)"""
 
+# the form's box refused: the words right under it, it marked, red and described by them, in sight, nothing sideways
+APL_BESIDE_JS = """id => { const i = document.getElementById(id), m = document.getElementById('aplMsg'), r = m.getBoundingClientRect();
+    const probe = document.body.appendChild(el('i', {style: 'color:var(--crit)'})), crit = getComputedStyle(probe).color; probe.remove();
+    return {after: i.nextElementSibling === m, invalid: i.getAttribute('aria-invalid'), described: (i.getAttribute('aria-describedby') || '').split(' ').includes('aplMsg'),
+      red: getComputedStyle(i).borderTopColor === crit, seen: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && m.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)),
+      fits: document.documentElement.scrollWidth <= innerWidth}; }"""
+APL_MARKED = {"after": True, "invalid": "true", "described": True, "red": True, "seen": True, "fits": True}
+
 
 def appeals_check(browser, base, cookies, check):
     """(#1673, claim appeals 1b) Appeals of claims on the page, as the owner whose cookies are given, on profile 1, with
@@ -6528,6 +6546,40 @@ def appeals_check(browser, base, cookies, check):
         pg.wait_for_function("(document.getElementById('aplMsg')?.textContent || '').length > 0 && !document.getElementById('aplMsg').textContent.startsWith('Saving')", timeout=10000)
         check("…Save with the day it was sent before the denial notice's: the form's line says so, focus on Sent",
               msg() == "The day it was sent is before the denial notice's date." and focus_id() == "aplFiled", [msg(), focus_id()])
+        pg.wait_for_timeout(200)   # (its words said, before what's heard from here on is kept)
+        js("""() => { window.aplHeard = []; new MutationObserver(() => { const t = document.getElementById('sgAlert').textContent; if (t) aplHeard.push(t); })
+            .observe(document.getElementById('sgAlert'), {childList: true, characterData: true, subtree: true}); }""")
+        beside = [js(APL_BESIDE_JS, "aplFiled")]
+        pg.fill("#aplFiled", D(-19))
+        cleared = js("[document.getElementById('aplFiled').hasAttribute('aria-invalid'), document.getElementById('aplMsg').textContent, document.getElementById('aplMsg') === document.querySelector('#dbody form.apl-form').lastElementChild]")
+        pg.set_viewport_size({"width": 375, "height": 812})
+        for big in ("", "200%"):
+            js("s => { document.documentElement.style.fontSize = s; }", big)
+            pg.fill("#aplAmount", "abc")
+            save()
+            pg.wait_for_function("document.getElementById('aplAmount').getAttribute('aria-invalid') === 'true'", timeout=10000)
+            pg.wait_for_timeout(300)
+            beside.append(js(APL_BESIDE_JS, "aplAmount"))
+        serious, _ = axe_check(pg, "the appeal form with a box refused")
+        pg.route("**/api/profiles/1/appeals", lambda r: r.fulfill(status=400, content_type="application/json", body='{"detail": "Refused, about no box (fictional)."}'))
+        pg.wait_for_timeout(200)
+        heard = js("aplHeard.splice(0)")
+        save()
+        pg.wait_for_function("document.getElementById('aplMsg').textContent.startsWith('Refused')", timeout=10000)
+        pg.wait_for_timeout(300)
+        pg.unroute("**/api/profiles/1/appeals")
+        unfielded = js("""() => { const m = document.getElementById('aplMsg'), r = m.getBoundingClientRect();
+            return [m === document.querySelector('#dbody form.apl-form').lastElementChild, document.querySelectorAll('#dbody [aria-invalid]').length,
+              r.top >= 0 && r.bottom <= innerHeight && m.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)), aplHeard]; }""")
+        check("…a refusal about no box is under Save, in sight at 375 px with text at 200 %, no box marked, heard once",
+              unfielded == [True, 0, True, ["Refused, about no box (fictional)."]], unfielded)
+        js("document.documentElement.style.fontSize = ''")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.fill("#aplAmount", "260.00")
+        pg.fill("#aplFiled", D(-21))
+        check("…the box refused is marked, its edge red, the words right under it and in sight, at 375 px and with text at 200 % too, heard once a Save; "
+              "changed, it's unmarked and the line is back under Save; axe finds nothing serious",
+              beside == [APL_MARKED] * 3 and cleared == [False, "", True] and heard == ["The amount in question isn't an amount."] * 2 and not serious, [beside, cleared, heard, serious])
 
         # ---- 4. a rule switched: the levels and care follow it, said, focus staying on the menu
         pg.focus("#aplRule")
@@ -7245,8 +7297,12 @@ def news_imports_check(browser, base, cookies, check):
               len(held) == 1 and before == ["See them on Labs", "Saved 1 result. See them on Labs"]
               and kept == ["A", "See them on Labs", True, "Saved 1 result. 1 result is outside its reference range. See them on Labs"], [len(held), before, kept])
         # ---- Import history: What it brought on each import here with lab results; its panel lists the summary's results
+        # (a page of its own: only a new # would leave the one that just saved, whose list, drawn again late, takes the button
+        # pressed with it, and focus goes to the import's row, as it should)
+        pg.goto("about:blank")
         pg.goto(base + f"/sources.html?profile={pid}#history")
         pg.wait_for_selector(f"#import-{up} .news-open", timeout=15000)
+        pg.wait_for_load_state("networkidle")
         opens = js("[...document.querySelectorAll('#historyList .news-open')].map(b => [b.closest('li').id, b.textContent, b.getAttribute('aria-label').startsWith('What it brought: ')])")
         pg.focus(f"#import-{up} .news-open")
         pg.keyboard.press("Enter")
@@ -7281,8 +7337,8 @@ def news_imports_check(browser, base, cookies, check):
         # (the dialog gives focus back in its close event, a task after it's closed: up to 2 s for it)
         back = js(f"""async () => {{ const it = () => document.activeElement === document.querySelector('#import-{up} .news-open');
           for (let i = 0; i < 100 && !it(); i++) await new Promise(r => setTimeout(r, 20));
-          return it(); }}""")
-        check("…Escape closes it, focus back on its What it brought", back, back)
+          const a = document.activeElement; return [it(), a.tagName, a.id, a.className]; }}""")
+        check("…Escape closes it, focus back on its What it brought", back[0], back)
         # ---- the list drawn again while it's open (another save told it): closed, focus on the import's row, its button gone
         pg.click(f"#import-{up} .news-open")
         pg.wait_for_selector("#histNews[open] .news-row", timeout=15000)
@@ -7971,7 +8027,21 @@ def appeals_bills_check(browser, base, cookies, check):
         pg.wait_for_function("(document.getElementById('aplMsg')?.textContent || '').length > 0 && !document.getElementById('aplMsg').textContent.startsWith('Saving')", timeout=10000)
         check("…Save with the day it was sent before the bill's: “The day it was sent is before the bill's date.”, focus on Sent",
               [msg(), focus_id()] == ["The day it was sent is before the bill's date.", "aplFiled"], [msg(), focus_id()])
+        marked = [js(APL_BESIDE_JS, "aplFiled")]
         pg.fill("#aplFiled", D(-20))
+        posts.clear()
+        pg.set_viewport_size({"width": 375, "height": 812})
+        for file, decide, wrong in (("180", "400", "aplDaysDecide"), ("0", "30", "aplDaysFile"), ("366", "", "aplDaysFile"), ("", "1.5", "aplDaysDecide")):
+            pg.fill("#aplDaysFile", file)
+            pg.fill("#aplDaysDecide", decide)
+            save()
+            pg.wait_for_timeout(500)
+            marked.append(js(APL_BESIDE_JS, wrong))
+            marked.append([js("[...document.querySelectorAll('#dbody [aria-invalid]')].map(i => i.id)"), focus_id(), msg()] == [[wrong], wrong, "Give your own days as whole numbers from 1 to 365."])
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.fill("#aplDaysFile", "")
+        check("…a dispute's box refused is marked with the words under it; its own days out of 1 to 365 or no whole number are said at the one that's wrong, the other not marked, nothing sent",
+              marked == [APL_MARKED] + [APL_MARKED, True] * 4 and not posts, [marked, posts])
         pg.fill("#aplDaysDecide", "30")
         pg.fill("#aplRef", "PR-3673")
         pg.fill("#aplNote", "Fictional note 3673")
@@ -9806,6 +9876,14 @@ def payments_qif_check(browser, base, cookies, check):
               and asked[1] == ["Dates such as 4/1/2026 mean", "Accounts or files where every payment is care", "Payees with these words"]
               and asked[2] == ["1 April 2026, month first (7)", "4 January 2026, day first (7)"] and asked[4] == []
               and asked[6].startswith("8 transactions. Which are care?") and axe == [], [asked[:7], axe])
+        p2 = ctx.new_page()   # the same upload in Waiting for you, its review left
+        p2.on("pageerror", lambda e: errs.append(str(e)))
+        p2.goto(base + f"/sources.html?profile={pid}#waiting")
+        p2.wait_for_selector("#srcWait li[data-job] p", timeout=10000)
+        waits = p2.evaluate("[...document.querySelectorAll('#srcWait li[data-job] p')].map(p => p.textContent)")
+        p2.close()
+        check("…left at that question, Waiting for you says it needs your choice, never that it's all in the profile, which has none of it",
+              len(waits) == 1 and waits[0].startswith("Needs your choice · ") and "in the profile" not in waits[0], waits)
         pg.locator(".import-job").last.locator('label:has-text("1 April 2026, month first (7)") input').click()
         pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
         pg.wait_for_function(f"{card}?.querySelector('.imp-chosen')", timeout=30000)
@@ -9813,6 +9891,29 @@ def payments_qif_check(browser, base, cookies, check):
         check("…read month first with the words: the review says how its dates were read, two kept",
               chosen == ["Read with your choice for QIF files: dates such as 4/1/2026 mean 1 April 2026, month first; words clinic, lab. Change",
                          "8 transactions read, 2 kept."], chosen)
+
+        def read_again(way):   # Change: no words, its dates answered so (None: not at all), read -> the review's state and what's said under it, and Waiting for you's row
+            pg.evaluate(f"{card}.querySelector('.imp-chosen button').click()")
+            pg.wait_for_function(f"{card}?.querySelector('.imp-choose')", timeout=10000)
+            while pg.locator(".import-job .imp-choose-words li button").count():
+                pg.locator(".import-job .imp-choose-words li button").last.click()
+            for box in pg.locator(".import-job").last.locator(".imp-choose-list").first.locator("label").all():
+                if box.locator("input").is_checked() != (way is not None and way in box.inner_text()):
+                    box.click()
+            pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
+            pg.wait_for_function(f"/ 0 kept/.test({card}?.querySelector('.imp-chosen-counts')?.textContent || '')", timeout=30000)
+            p2 = ctx.new_page()
+            p2.goto(base + f"/sources.html?profile={pid}#waiting")
+            p2.wait_for_selector("#srcWait li[data-job] p", timeout=10000)
+            row = p2.evaluate("document.querySelector('#srcWait li[data-job] p').textContent.split(' · ')[0]")
+            p2.close()
+            return [row, *pg.evaluate(f"[{card}.querySelector('.imp-state').textContent, {card}.querySelector('.imp-from').nextElementSibling.textContent]")]
+        none_kept = read_again("month first")
+        no_way = read_again(None)
+        check("…none of it kept: the review and Waiting for you say there's nothing new to add, never that it's in the profile; its dates answered neither way, that it needs your choice",
+              none_kept == ["Nothing new to add", "Nothing new to add", "None of it was kept with your choice, so there's nothing to add. Press Change to choose again, or cancel."]
+              and no_way == ["Needs your choice", "Needs your choice", "Its dates can be read either way, so the rows with such dates weren't read. Press Change and say which way, or cancel."],
+              [none_kept, no_way])
     except Exception as e:   # weakened: a failed step is reported by check()
         check("the QIF file check (#1164) ran", False, stopped(e))
     finally:
@@ -16599,6 +16700,65 @@ def med_add_form_check(check, browser, base, cookies):
         check("…a reply without records (the page loads again): How often sent before it, saved; refused, the medication added and a toast after "
               "the load says its schedule isn't saved (round 1)",
               lost[0] is True and lost[1] == f"{names[5]} is added, but its schedule isn't saved: Refused for the check (1683). Add a schedule in its drawer sets it.", lost)
+        # a line that ends today, a dose of today logged: the server keeps it as it is, so its Save says nothing changed
+        last = "() => { const m = MEDS.find(m => m.name === 'Lastdaymed'); return (DATA.reminders || []).filter(r => r.med === m.key).sort((a, b) => a.from < b.from ? -1 : 1).map(r => [r.times.join(), r.from, r.until]); }"
+        toasts = "[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent)"
+        names.append("Lastdaymed")
+        js("""async () => { const send = async (p, b) => (await api(`profiles/${PROFILE.id}/medications/${p}`, {method: 'POST', body: JSON.stringify(b)})).json();
+          const k = (await send('own', {name: 'Lastdaymed', start: '2026-01-01'})).key, t = zToday();
+          await send('reminders', {med: k, times: ['00:00'], amounts: [{amount: 1, unit: 'tablet'}], days: MR_DAYS.map(d => d[0]), start: '2026-01-01', on: false, tz: DATES.zone || browserZone()});
+          await send('doses', {med: k, t: t + 'T00:00', status: 'taken', slot: '00:00'}); }""")
+        page.reload()
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && MEDS.some(m => m.name === 'Lastdaymed')", timeout=20000)
+
+        def edit_line(i, time, **more):   # line i's Edit (oldest first): its time, its other fields, saved -> its lines, the toasts since, what was announced
+            page.wait_for_timeout(300)
+            js("document.querySelectorAll('#sgToasts .sg-toast').forEach(t => t.remove()); document.getElementById('sgStatus').textContent = ''")
+            js("""i => { const m = MEDS.find(m => m.name === 'Lastdaymed'), r = DATA.reminders.filter(r => r.med === m.key).sort((a, b) => a.from < b.from ? -1 : 1)[i]; medReminderForm(m, r); }""", i)
+            page.fill("#dbody form .mr-times input[type=time]", time)
+            if more.pop("remind", False):
+                page.click("#dbody form label.toggle:has-text('Remind me')")
+            for k, v in more.items():
+                page.fill(f"#dbody [id^=mr-{k}-]", v)
+            page.click("#dbody form button[type=submit]")
+            page.wait_for_selector("#dbody .mr-item", timeout=10000)
+            page.wait_for_timeout(400)
+            return [js(last), js(toasts), js("document.getElementById('sgStatus').textContent")]
+        day = js("zToday()")
+        split = edit_line(0, "09:30")
+        kept = edit_line(0, "10:15")
+        page.set_viewport_size({"width": 375, "height": 800})
+        fits = []
+        for big in ("", "200%"):
+            js("s => { document.documentElement.style.fontSize = s; }", big)
+            page.wait_for_timeout(300)
+            fits += phone_fits(page, f"a schedule line kept as it was, 375 px {big}")
+            fits += js("""() => { const t = document.querySelector('#sgToasts .sg-toast'), w = t.querySelector('.sg-toast-text'), r = t.getBoundingClientRect(), b = w.getBoundingClientRect();
+              return r.left < 0 || r.right > innerWidth || w.scrollWidth > w.clientWidth + 1 || b.top < 0 || b.bottom > innerHeight ? [['the toast', r.left, r.right, b.top, b.bottom]] : []; }""")
+        js("document.documentElement.style.fontSize = ''")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        next_said = js("() => { const m = MEDS.find(m => m.name === 'Lastdaymed'); return mrSays(DATA.reminders.filter(r => r.med === m.key).sort((a, b) => a.from < b.from ? -1 : 1)[1]); }")
+        check("a schedule changed with today's dose logged counts from tomorrow, as before",
+              [x[0] for x in split[0]] == ["00:00", "09:30"] and split[0][0][2] == day and not split[1] and "It counts from tomorrow" in split[2], split)
+        NOTHING = ["Nothing was changed. This line ends today, and today's dose is already logged, so today stays as it was. "
+                   f"To change the schedule after today, edit this line instead: {next_said}."]
+        check("…its older line, which ends today, changed: nothing is changed, and the page says so and why, and names the line to edit instead, never “Schedule saved.”",
+              kept[0] == split[0] and kept[1] == NOTHING
+              and "Sav" not in kept[2] and "saved" not in kept[2] and not fits, [kept, fits])
+        moved = edit_line(0, "10:15", **{"from": "2026-02-01"})
+        check("…with its From changed too, which the server keeps as it was as well: nothing was changed, said the same", moved[0] == split[0] and moved[1] == NOTHING, moved)
+        on = "() => { const m = MEDS.find(m => m.name === 'Lastdaymed'); return DATA.reminders.find(r => r.med === m.key && r.until).on; }"
+        was_on = js(on)
+        both = edit_line(0, "10:15", remind=True)
+        check("…with its Remind me changed too, that is saved, and its times are said to stay as they were",
+              both[0] == split[0] and js(on) is not was_on
+              and both[1] == ["Schedule saved. Today's dose is already logged, so its times, amounts and days stay as they were."], [both, was_on])
+        from_too = edit_line(0, "10:15", remind=True, **{"from": "2026-02-01"})
+        check("…and its From too: said to stay with them",
+              from_too[0] == split[0] and js(on) is was_on
+              and from_too[1] == ["Schedule saved. Today's dose is already logged, so its times, amounts, days and From stay as they were."], from_too)
+        newer = edit_line(1, "11:00")
+        check("…and the line from tomorrow changes as before", newer[0][1][0] == "11:00" and "Schedule saved." in newer[2] and not newer[1], newer)
     except Exception as e:
         check("…Add a medication's form (#1683): the check ran to its end", False, repr(e)[:400])
     finally:
