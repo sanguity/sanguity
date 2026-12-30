@@ -39,9 +39,9 @@ Checked and cleaned before anything is stored:
     Pictures are never decoded or re-encoded here (no image library): only these blocks are taken out, so the pixels
     are exactly as sent.
 """
-import os, re, secrets, struct
+import collections, contextlib, os, re, secrets, struct
 
-from . import bidi, config, crypto, db as dbm
+from . import bidi, config, crypto, db as dbm, phone
 
 TYPES = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 MAX_PER_ENTRY, MAX_PENDING, ALT_MAX, SPOT_MAX = 6, 30, 300, 80
@@ -285,6 +285,113 @@ def strip(data):
     return clean, kind, [k for k in REMOVED if k in found]
 
 
+Taken = collections.namedtuple("Taken", "data kind why")   # (phone mode) a photo of an export as taken() has it
+
+
+def from_export(raw, what):
+    """(the picture without its metadata, its kind) of a photo an export brings: its bytes, or a Taken. ValueError in words,
+    what naming it, for one that isn't kept."""
+    if isinstance(raw, Taken):
+        clean, kind, why = raw
+    elif len(raw) > max_bytes():
+        why = LARGER
+    else:
+        try:
+            (clean, kind, _), why = strip(raw), None
+        except PhotoError as e:
+            why = f"can't be kept: {e}"
+    if why:
+        raise ValueError(f"{what} {why}")
+    return clean, kind
+
+
+LARGER = "is larger than this server keeps."
+
+
+@contextlib.contextmanager
+def taken(files):
+    """(phone mode) An export's photos ({name: sealed file}) without their metadata, taken out by the phone app's reader
+    (stripping), all in one job: a function from a name to its Taken, None for one not among them. Here only a photo's size
+    and first bytes are looked at, before and after. One it couldn't take has why; sandbox.NoReader and Stopped are raised."""
+    from . import sandbox, uploads
+    why, kinds, sizes, got = {}, {}, {}, []   # got: [kind or None, why, where its bytes start, how many], in the order asked
+    for name, path in files.items():
+        head, sizes[name] = b"", 0
+        with contextlib.closing(crypto.iter_file(path)) as pieces:
+            for piece in pieces:
+                head, sizes[name] = head or piece[:16], sizes[name] + len(piece)
+                if sizes[name] > max_bytes():
+                    break
+        try:
+            if sizes[name] > max_bytes():
+                why[name] = LARGER
+            else:
+                kinds[name] = kind_of(head)
+        except PhotoError as e:
+            why[name] = f"can't be kept: {e}"
+    asked = list(kinds)
+
+    def heard(x):
+        if isinstance(x, bytes):   # (a new orientation block is no longer than the EXIF one it's from)
+            ok = got and got[-1][0] and got[-1][3] + len(x) <= sizes[asked[len(got) - 1]] + 64
+        else:
+            ok = len(got) < len(asked) and (isinstance(x, str) and x == kinds[asked[len(got)]]
+                                            or isinstance(x, list) and len(x) == 1 and isinstance(x[0], str))
+        if not ok:
+            raise sandbox.Refused()
+        if isinstance(x, bytes):
+            f.write(x)
+            got[-1][3] += len(x)
+        else:
+            got.append([x, None, f.tell(), 0] if isinstance(x, str) else [None, sandbox.told(x[0]), 0, 0])
+
+    def photo(name):
+        if name in why:
+            return Taken(None, None, why[name])
+        if name not in kinds:
+            return None
+        kind, _, at, n = got[asked.index(name)]
+        return Taken(os.pread(fd, n, at), kind, None)
+
+    with sandbox.nameless() as (f, fd):
+        if asked:
+            try:
+                with uploads.plain_spans([(name, files[name]) for name in asked]) as spans:
+                    said = sandbox.run("server.journal_photos:stripping", spans, on_message=heard,
+                                       most=sum(sizes[n] + 64 for n in asked) + 4096 * len(asked))
+                f.close()
+                if said is not None or len(got) != len(asked) or any(g[0] and not _is(g[0], os.pread(fd, 16, g[2]) if g[3] else b"") for g in got):
+                    raise sandbox.Refused()
+                why.update((name, f"can't be kept: {g[1]}") for name, g in zip(asked, got) if not g[0])
+            except (sandbox.NoReader, sandbox.Stopped):
+                raise
+            except (ValueError, sandbox.Crashed) as e:
+                words = str(e) if isinstance(e, ValueError) else sandbox.PHONE_REFUSED_SAID
+                why.update((name, f"can't be kept: {words}") for name in asked)
+        yield photo
+
+
+def _is(kind, head):
+    try:
+        return kind_of(head) == kind
+    except PhotoError:
+        return False
+
+
+def stripping(send, files):
+    """In the phone app's reader: each photo in turn, as its kind and then its bytes without the metadata, or as [why not]."""
+    for file in files:
+        with file.open() as f:
+            data = f.read()
+        try:
+            clean, kind, _ = strip(data)
+        except PhotoError as e:
+            send([str(e)])
+            continue
+        send(kind)
+        send(clean)
+
+
 # How far a page is turned (pdfdoc.from_jpegs' rotate) so a JPEG of each EXIF orientation stands upright; a mirrored
 # one (2, 4, 5, 7) is turned as its nearest unmirrored one: a page can be turned, never mirrored (documents 2, #1400).
 ROTATE = {3: 180, 6: 90, 8: 270, 2: 0, 4: 180, 5: 90, 7: 270}
@@ -329,7 +436,10 @@ def _path(pid, file):
 
 
 def _sweep(db, pid):
-    """Remove the profile's pending photos older than PENDING_SECONDS: their form was closed without saving."""
+    """Remove the profile's pending photos older than PENDING_SECONDS: their form was closed without saving. Not on a phone
+    where nothing may be deleted by what the database says (phone.may_clear): it may say so of one that's saved."""
+    if not phone.may_clear():
+        return
     for r in db.execute("SELECT id, file FROM journal_photos WHERE profile_id=? AND entry_id IS NULL AND created < ?",
                         (pid, dbm.now() - PENDING_SECONDS)).fetchall():
         _delete(db, pid, r["id"], r["file"])
@@ -476,7 +586,10 @@ def spot_named(db, pid, name, user_id=None, have=None):
 
 
 def tidy_spots(db, pid):
-    """Remove the profile's spots no photo is of any more (their last photo untagged, or deleted with its entry)."""
+    """Remove the profile's spots no photo is of any more (their last photo untagged, or deleted with its entry). Not on
+    a phone whose database may lack a photo (phone.may_clear)."""
+    if not phone.may_clear():
+        return
     db.execute("""DELETE FROM journal_spots WHERE profile_id=? AND id NOT IN
                   (SELECT spot_id FROM journal_photos WHERE profile_id=? AND spot_id IS NOT NULL)""", (pid, pid))
 
