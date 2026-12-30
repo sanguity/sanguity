@@ -20,7 +20,8 @@ if "server.config" not in sys.modules:   # alone; run with tests/test_api.py, th
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, activity, config, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, export, fhir_export,   # noqa: E402
-                    history, importers, jobs, kinds, main, profiles as prof, records, sandbox, settings_import, supply, watch_keys, watch_store)
+                    history, importers, jobs, kinds, main, profiles as prof, records, sandbox, settings_import, supply,
+                    watch_keys, watch_store)
 from server.importers import ccda, epic_mychart, pdf_labs, sanguity   # noqa: E402
 
 PW = "copper lantern harbor quietly"
@@ -135,6 +136,45 @@ class Rules(unittest.TestCase):
         out = {"data": {"watch": {"ecg_waves": {KEY: "x"}}}}
         with mock.patch.object(sandbox, "run", lambda *a, **kw: out):   # weakened: the answer itself is what's checked
             self.assertEqual(both(lambda: importers.in_child("server.importers:read")), (out, sandbox.Refused))
+
+
+class Kept(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx, cls.db = TestClient(main.app).__enter__(), dbm.connect()
+        cls.uid, _ = accounts.create(cls.db, "unchanged-ada", password=PW)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.ctx.__exit__(None, None, None)
+
+    def profile(self):
+        return prof.create_profile(self.db, "Unchanged", owner_id=self.uid)
+
+    def store(self, pid, **data):
+        with dbm.transaction(self.db):
+            return records.store(self.db, pid, {"events": [], "details": {}, "labs": [], "costs": [], **data}, "upload", fmt="apple-health")
+
+    def watch(self, pid, day="2024-03-01", waves=False, cycle=False):
+        """An import with a day of steps; waves: and a recording; cycle: and a cycle record."""
+        with dbm.transaction(self.db):
+            iid = records.store(self.db, pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload", fmt="apple-health")
+            summary = {"updated": "2024-01-01T00:00:00+00:00", "tz": "UTC", "exercise": [],
+                       "metrics": [{"key": "steps", "name": "steps", "unit": "u", "group": "Activity", "pts": [[day, 10]]}],
+                       **({"ecg": [{"key": KEY, "start": day}], "ecg_waves": {KEY: {"key": KEY, "samples": [1, 2]}}} if waves else {}),
+                       **({"cycle": [{"kind": "flow", "day": day, "value": "light", "app": "a", "source": "b"}]} if cycle else {})}
+            watch_store.save_import(self.db, pid, summary, import_id=iid)
+        return iid
+
+    def test_a_recording_that_wont_unpack(self):
+        pid = self.profile()
+        self.watch(pid, waves=True)
+        path = os.path.join(watch_store.waves_dir(pid), ecg.file_name(KEY))
+        whole = gzip.compress(b"{}")
+        crypto.write_file(path, whole[:10] + b"\xff" * 8 + whole[-8:])
+        self.assertRaises(zlib.error, gzip.decompress, crypto.read_file(path))
+        self.assertEqual(both(lambda: fhir_export._waveform(path)), (zlib.error, None))
 
 
 if __name__ == "__main__":
