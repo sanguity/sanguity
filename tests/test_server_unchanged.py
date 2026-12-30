@@ -525,6 +525,7 @@ class Kept(unittest.TestCase):
 
     def test_a_job_that_a_full_phone_stopped(self):
         """On a phone its page says that it failed, though that can't be saved; a server holds nothing, nor a phone for another error."""
+        from server import phone_add   # (a server runs none of it)
         def held(e):
             q = queue.Queue()
 
@@ -539,7 +540,7 @@ class Kept(unittest.TestCase):
                 return dict(jobs._held)
         behind = RuntimeError("made up")
         behind.__cause__ = OSError(errno.ENOSPC, "full")
-        why = "The importer stopped with an error while reading these files. Nothing was saved."
+        why = phone_add.FULL_SAID
         for e, phones in ((behind.__cause__, {1: why}), (behind, {1: why}), (RuntimeError("made up"), {})):
             with self.subTest(repr(e)):
                 self.assertEqual(both(lambda: held(e)), ({}, phones))

@@ -23,7 +23,7 @@ from starlette.requests import Request   # noqa: E402
 from starlette.responses import StreamingResponse   # noqa: E402
 from starlette.websockets import WebSocketDisconnect   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, main, net, once, phone, profiles, ready, route_policy, sandbox, settings, settings_import, steady, summary, tracebacks   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, doc_add, history, jobs, main, net, once, phone, phone_add, phone_export, phone_more, phone_overview, phone_timeline, phone_words, profiles, ready, records, route_policy, sandbox, settings, settings_import, steady, summary, tracebacks, uploads   # noqa: E402
 from server.importers import common   # noqa: E402
 import given   # noqa: E402  (a setting as the app holds it)
 
@@ -749,10 +749,12 @@ class Read(unittest.TestCase):
 
 PASSWORD = "copper lantern harbor quietly"   # made up
 WRITE = {"X-Sanguity": "1"}
+with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png"), "rb") as f:
+    PNG = f.read()
 # the phone app's own addresses (server/routes_phone*.py): no server has one of them
 PHONES = [*("/api/phone/" + x for x in ("backup", "backup/password", "backup/done", "reminders", "reading/stop", "scan/done")),
           *("/api/profiles/{pid}/phone/" + x for x in (
-              "add", "scan", "words", "timeline", "records/e1", "documents", "documents/1", "documents/1/pages", "documents/1/pages/1", "documents/1/copy",
+              "add", "scan", "words", "timeline", "records/e1", "records/1", "documents", "documents/1", "documents/1/pages", "documents/1/pages/1", "documents/1/copy",
               "documents/1/copy/done", "labs", "labs/sodium", "medications", "medications/m1", "medications/m1/taking", "medications/taking/1",
               "medications/m1/schedule", "medications/m1/schedule/1", "doses", "doses/1", "changes", "also", "profile", "export", "overview", "type")),
           *("/api/profiles/{pid}/jobs/1/" + x for x in ("review", "add", "keep"))]
@@ -810,6 +812,12 @@ class Doors(unittest.TestCase):
                 self.assertEqual([x for x in got if x not in want], [], "new on a server, or changed (if meant: tests/fixtures/server-routes.txt)")
                 self.assertEqual([x for x in want if x not in got], [], "gone from a server, or changed")
                 self.assertEqual(got, want, "asked in another order")
+
+    def test_a_server_doesnt_load_the_phones_more_export_or_overview(self):
+        env = {k: v for k, v in os.environ.items() if k != "SANGUITY_PHONE"}
+        ask = "import sys; from server import main; print(*sorted(n for n in sys.modules if n in ('server.phone_more', 'server.phone_export', 'server.phone_overview')))"
+        r = subprocess.run([sys.executable, "-c", ask], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stderr[-2000:])
 
     def test_no_other_mode_on_a_server(self):
         """Its own listeners' marks are as ever; the phone's is in no table, and nothing a request says is a mark."""
@@ -1041,6 +1049,73 @@ class Asked(unittest.TestCase):
         self.assertEqual(record.exc_text, want)
         self.assertNotEqual(want, never)
 
+    def test_a_document_added_and_undone_is_as_ever(self):
+        """With no note of its upload, whether it's added or stops half-way, and nothing asked of the phone's modules."""
+        never = mock.Mock(side_effect=AssertionError("a phone's"))
+        who = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["owner"],)).fetchone()
+
+        def upload():
+            up = uploads.create(self.db, self.pid, who["id"])
+            uploads.add_file(self.db, self.pid, up, "page.png", io.BytesIO(PNG))
+            uploads.finish(self.db, self.pid, up)
+            return up
+
+        def there():
+            return ([tuple(r) for r in self.db.execute("SELECT id, state FROM uploads WHERE state != 'discarded'")],
+                    self.db.execute("SELECT COUNT(*) FROM meta WHERE k LIKE 'phone%'").fetchone()[0])
+        with mock.patch.multiple(phone_add, new_upload=never, unnoted=never, sweep=never), mock.patch.object(phone_words, "forget", never):   # weakened: only made to fail if a server gets there
+            up = upload()
+            before = there()
+            with mock.patch.object(doc_add, "_store", side_effect=ValueError("made up")), self.assertRaisesRegex(ValueError, "made up"):   # weakened: a stop half-way
+                doc_add.add(self.db, self.pid, who, up, ["page.png"])
+            self.assertEqual(there(), before)
+            got = doc_add.add(self.db, self.pid, who, up, ["page.png"])["added"][0]
+            self.assertEqual(there()[1], 0)
+            history.undo(self.db, self.pid, got["import"], who)
+        self.assertIsNone(self.db.execute("SELECT 1 FROM documents WHERE id=?", (got["doc"],)).fetchone())
+
+    def test_a_date_corrected_is_as_ever(self):
+        """A day alone is kept as it was given, whatever time the record had, and nothing is asked of the phone's Timeline, whose module a server loads."""
+        with dbm.transaction(self.db):
+            records.store(self.db, self.pid, {"events": [{"id": 1, "k": "visit", "t": "2026-03-02T08:30:00", "title": "A made-up visit", "sub": ""}], "details": {}, "labs": []}, "upload", "fhir")
+
+        def there():
+            return next(e for e in json.loads(records.page(self.db, self.pid)[0])["events"] if e["title"] == "A made-up visit")
+        never = mock.Mock(side_effect=AssertionError("a phone's"))
+        its = {name: never for name, x in vars(phone_timeline).items() if getattr(x, "__module__", None) == phone_timeline.__name__ and not name.startswith("__")}
+        self.assertLessEqual({"day_moved", "timeline", "record", "sound", "_ready", "_Ready"}, set(its))
+        with mock.patch.multiple(phone_timeline, **its):   # weakened: only made to fail if a server gets there
+            for given_day, kept in (("2026-03-05", "2026-03-05T00:00:00"), (" 2026-03-05T10:15 ", "2026-03-05T10:15:00")):
+                r = self.owner.post(f"/api/profiles/{self.pid}/edits", json={"event": there()["id"], "action": "date", "t": given_day}, headers=WRITE)
+                self.assertEqual((r.status_code, list(r.json())), (201, ["id", "records"]))
+                self.assertEqual(there()["t"], kept)
+                self.assertEqual(self.owner.delete(f"/api/profiles/{self.pid}/edits/{r.json()['id']}", headers=WRITE).status_code, 200)
+                self.assertEqual(there()["t"], "2026-03-02T08:30:00")
+        never.assert_not_called()
+
+    def test_a_name_a_profile_and_a_start_ask_nothing_of_the_phones_more(self):
+        """Two of one name are made, one is named as the other is, each is removed, and the server starts again."""
+        never, c = mock.Mock(side_effect=AssertionError("a phone's")), self.owner
+        with contextlib.ExitStack() as patched:
+            for module, some in ((phone_more, {"own_name", "begins", "notices"}), (phone_export, {"clear", "done", "make"}), (phone_overview, {"overview"})):
+                its = {name: never for name, x in vars(module).items() if getattr(x, "__module__", None) == module.__name__ and not name.startswith("__")}
+                self.assertLessEqual(some, set(its))
+                patched.enter_context(mock.patch.multiple(module, **its))   # weakened: only made to fail if a server gets there
+            pids = [c.post("/api/profiles", json={"name": name}, headers=WRITE).json()["id"] for name in ("Bo", "Bo", "Ann")]
+            self.assertEqual(c.patch(f"/api/profiles/{pids[2]}", json={"name": "Bo"}, headers=WRITE).status_code, 200)
+            for pid in pids:
+                r = c.request("DELETE", f"/api/profiles/{pid}", json={"confirm_name": "Bo"}, headers=WRITE)
+                self.assertEqual((r.status_code, r.json()), (200, {"ok": True, "unlinked_build": False, "lab_matches": 0}))
+            with started():
+                pass
+        never.assert_not_called()
+
+    def test_an_import_that_met_a_full_disk(self):   # in no word about a phone
+        for e, stage, said in ((OSError(28, "made up"), "reading", "The importer stopped with an error while reading these files."),
+                               (OSError(28, "made up"), "saving", "The records were read but couldn't be saved.")):
+            self.assertEqual(jobs._explain(e, stage), f"{said} Nothing was saved. The details are in the app's log.")
+
+
 
 class StartOrder(unittest.TestCase):
     """A server's start: each repair once, in this order, and one that raises stops it."""
@@ -1143,6 +1218,13 @@ class StartOrder(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM users").fetchone()[0], 0)
             self.assertIsNotNone(dbm.meta_get(db, "setup_code"))
             self.assertIsNotNone(ready.read(db))
+
+    def test_what_is_in_the_temporary_folder_stays(self):
+        """Files there of a phone's names are somebody else's on a server; and no document's words are read by a phone's thread."""
+        never = mock.Mock(side_effect=AssertionError("a phone's"))
+        with mock.patch.multiple(phone_add, clear=never, sweep=never), mock.patch.object(phone_words, "start", never):   # weakened: only made to fail if a server gets there
+            self.assertIsNone(self.start()[1])
+        never.assert_not_called()
 
 
 if __name__ == "__main__":
