@@ -1371,9 +1371,12 @@ def _undecided(scan):
 
 
 class Refused(Exception):
-    def __init__(self, message, status=409):
+    """Refused, in words a person reads, with the answer's status. code and field: the error's name (said.CODES) and the
+    box of the check's form it's about, where it has them."""
+
+    def __init__(self, message, status=409, code=None, field=None):
         super().__init__(message)
-        self.status = status
+        self.status, self.code, self.field = status, code, field
 
 
 def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=None, agreed=None):
@@ -1513,17 +1516,17 @@ def _typed(entry, keys, optional, lay, read_flag=None):
         raise Refused(DECISION_SHAPE, 400)
     out = {k: v.strip() for k, v in entry.items()}
     if "name" in out and not (1 <= len(out["name"]) and _plain(out["name"], 80)):
-        raise Refused("A test name is 1 to 80 characters.", 400)
+        raise Refused("A test name is 1 to 80 characters.", 400, code="scan_field", field="test")
     v = out["value"]
     if len(v) > 200 or not pdf_layouts.is_value(v) \
             or pdf_layouts.is_number(v) and common.value_number(v, getattr(lay, "DECIMAL_COMMA", None)) is None:
-        raise Refused(f'The value "{_shown(v)}" isn\'t a result as a lab prints one.', 400)
+        raise Refused(f'The value "{_shown(v)}" isn\'t a result as a lab prints one.', 400, code="scan_field", field="value")
     if out["range"] and (len(out["range"]) > 200 or not pdf_layouts.is_range(out["range"])):
-        raise Refused(f'The range "{_shown(out["range"])}" isn\'t a range as a lab prints one.', 400)
+        raise Refused(f'The range "{_shown(out["range"])}" isn\'t a range as a lab prints one.', 400, code="scan_field", field="range")
     if out["unit"] and (len(out["unit"]) > 40 or not pdf_layouts.is_unit(out["unit"])):
-        raise Refused(f'The unit "{_shown(out["unit"])}" isn\'t a unit as a lab prints one.', 400)
+        raise Refused(f'The unit "{_shown(out["unit"])}" isn\'t a unit as a lab prints one.', 400, code="scan_field", field="unit")
     if out["flag"] not in FLAGS and (read_flag is None or out["flag"] != read_flag):   # preflight P6: or the flag as read
-        raise Refused("The flag must be blank, H, L, HH, LL or A.", 400)
+        raise Refused("The flag must be blank, H, L, HH, LL or A.", 400, code="scan_field", field="flag")
     if "date" in out:
         _day(out["date"])
     return out
@@ -1535,9 +1538,9 @@ def _day(text):
     from .importers import scan_labs
     day = scan_labs.us_date(text)
     if day is None:
-        raise Refused(f'The date "{_shown(text)}" isn\'t a date as MM/DD/YYYY.', 400)
+        raise Refused(f'The date "{_shown(text)}" isn\'t a date as MM/DD/YYYY.', 400, code="scan_field", field="date")
     if day > (clock.today() + timedelta(days=1)).isoformat():
-        raise Refused(f'The date "{_shown(text)}" is after today.', 400)
+        raise Refused(f'The date "{_shown(text)}" is after today.', 400, code="scan_field", field="date")
     return day
 
 
@@ -1552,9 +1555,9 @@ def _header(entry, head, lay):
         raise Refused(DECISION_SHAPE, 400)
     provider, specimen = entry["provider"].strip(), entry["specimen"].strip()
     if not _plain(provider, 80):
-        raise Refused("The ordering provider is at most 80 characters.", 400)
+        raise Refused("The ordering provider is at most 80 characters.", 400, code="scan_field", field="provider")
     if len(specimen) > 40 or not scan_read.specimen_ok(lay, specimen):
-        raise Refused(f'The specimen number "{_shown(specimen)}" isn\'t one as {lay.LABEL} prints it.', 400)
+        raise Refused(f'The specimen number "{_shown(specimen)}" isn\'t one as {lay.LABEL} prints it.', 400, code="scan_field", field="specimen")
     dates = {k: v.strip() for k, v in entry.get("dates", {}).items()}
     for v in dates.values():
         _day(v)
@@ -1605,7 +1608,7 @@ def _decided(scan, body, by):
             item["state"] = "to check"
             continue
         if item.get("state") != "to check":
-            raise Refused(DECIDED_ALREADY, 400)
+            raise Refused(DECIDED_ALREADY, 400, code="scan_decided_already")
         if part == "confirm":
             if len(body["confirm"]) > 1 and kind == "row" and item["checks"]:
                 raise Refused(MARKED_ALONE, 400)
@@ -1621,7 +1624,7 @@ def _decided(scan, body, by):
         else:
             typed = _typed(body["add"][ref], ("name",) + _RESULT, ("date",), lay)
             if "date" not in typed and (item["why"]["code"] == "undated" or not once):
-                raise Refused(DATE_NEEDED, 400)
+                raise Refused(DATE_NEEDED, 400, code="scan_field", field="date")
             item.update(state="added", typed=typed, by=by)
     return {**scan, "rows": [rows[r["ref"]] for r in scan["rows"]], "unread": [lines[u["ref"]] for u in scan["unread"]],
             "report": head}
