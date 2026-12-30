@@ -21,7 +21,8 @@ import hashlib, threading, time
 
 import anyio
 
-from starlette.responses import Response
+from starlette.background import BackgroundTask
+from starlette.responses import JSONResponse, Response
 
 from . import db as dbm
 
@@ -56,6 +57,16 @@ def _replay(kept):
     r = Response(content=body, status_code=status)
     r.raw_headers = list(headers) + [(b"x-sanguity-repeat", b"1")]
     return r
+
+
+def look(full=False, raises=None):
+    """(phone mode) The answer where something was saved and it can't be shown, for want of space (full) or not: the app has the
+    person look first. raises: the error behind it, a bug, raised once it's sent, as an error's own 500 is, for the log."""
+    from . import phone_backup
+
+    async def fails():
+        raise raises
+    return JSONResponse({"detail": phone_backup.LOOK_SAID if full else MAYBE_SAID}, status_code=500, background=BackgroundTask(fails) if raises else None)
 
 
 def _keep(key, resp, access):
@@ -93,21 +104,34 @@ async def handle(request, call_next, token, access, still):
                 _running.add(key)
                 break
         if kept:
-            return _replay(kept) if await anyio.to_thread.run_sync(still, request, kept[4]) else await call_next(request)
+            try:
+                let_in = await anyio.to_thread.run_sync(still, request, kept[4])
+            except Exception as e:   # weakened: a full phone is answered, any other is raised again, now or once its answer is sent
+                if dbm.saved.get() is None:
+                    raise
+                from . import phone_damage   # (phone mode) it was made, though that can't be asked now
+                full = await anyio.to_thread.run_sync(phone_damage.full, e)
+                return look(bool(full), raises=None if full else e)
+            return _replay(kept) if let_in else await call_next(request)
         if time.monotonic() - began > WAIT:   # the first never answered: this one is tried as sent
             return await call_next(request)
         await anyio.sleep(0.05)
+    ended = False
     try:
         resp = await call_next(request)
         if resp.status_code == 500 and dbm.saved.get():   # look()'s
             _keep(key, resp, access(request))
         if resp.status_code != 201:
+            ended = True
             return resp
         body = b"".join([chunk async for chunk in resp.body_iterator])
         out = Response(content=body, status_code=resp.status_code)
         out.raw_headers = list(resp.raw_headers)
         _keep(key, out, access(request))
+        ended = True
         return out
     finally:
+        if not ended and dbm.saved.get():   # cancelled, once something was saved
+            _keep(key, look(), access(request))
         with _lock:
             _running.discard(key)

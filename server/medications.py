@@ -878,8 +878,13 @@ def ahead(db, pid):
     """(phone mode) Inside, what whole() says of the profile is kept for this connection until it writes something. The first is asked for here,
     so that a transaction begun inside asks only again where the records changed before it: with many, that's what takes long."""
     from . import records
-    with records._snapshot(db):
-        _ahead[id(db)] = pid, records.rev(db, pid), db.total_changes, _whole(db, pid)
+    try:
+        with records._snapshot(db):
+            _ahead[id(db)] = pid, records.rev(db, pid), db.total_changes, _whole(db, pid)
+    except Exception as e:   # weakened: only what a damaged value raises on a phone: it's asked again, and answered for, where it's needed
+        from . import phone_damage
+        if not isinstance(e, phone_damage.VALUES):
+            raise
     try:
         yield
     finally:
@@ -907,10 +912,17 @@ def whole(db, pid, but=(), given=None, lost=None):
     alone = not but and not given and not lost   # (what ahead() keeps was all read: with nothing in doubt)
     if alone and (got := _asked(db, pid)):
         return got
-    got = _whole(db, pid, but, given)
-    if alone and id(db) in _ahead and db.in_transaction:
-        _ahead[id(db)] = pid, None, db.total_changes, copy.deepcopy(got)
-    return got
+    try:
+        got = _whole(db, pid, but, given)
+        if alone and id(db) in _ahead and db.in_transaction:
+            _ahead[id(db)] = pid, None, db.total_changes, copy.deepcopy(got)
+        return got
+    except Exception as e:   # weakened: only what a damaged value raises on a phone is asked again, and all else is raised
+        from . import phone_damage
+        if not config.PHONE or not isinstance(e, phone_damage.VALUES):
+            raise
+    with phone_damage.readable(db, pid) as (rest, _):
+        return _whole(rest, pid, but)
 
 
 def kept(db, pid):

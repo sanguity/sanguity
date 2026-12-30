@@ -225,6 +225,8 @@ def _work(q):
             if config.PHONE:
                 wait = _longer(again.get(jid, (0, 0))[1])
                 again[jid] = time.monotonic() + wait, wait
+                if _full(e):   # (it may not even have begun)
+                    _held.setdefault(jid, _explain(e, None))
         steady.all()
 
 
@@ -351,6 +353,10 @@ def _explain(e, stage, db=None, pid=None):
     """Why a job failed, in words. (phone mode) With db and its profile pid, what's damaged there is told from the files."""
     # ValueError: an importer's own plain-language reason (the contract); in phone mode only one the app's code raised itself
     told = isinstance(e, Failed) or isinstance(e, ValueError) and (not config.PHONE or said_by_the_app(e))
+    if config.PHONE and db and not told and not isinstance(e, sandbox.Crashed):   # (that is its reader, of the file)
+        from .phone_damage import not_added
+        if said := not_added(db, pid, e):
+            return said
     if told:
         msg = (sandbox.told(str(e)) if config.PHONE else str(e)).strip() or "These files couldn't be read."   # (may be its reader's)
     elif stage == "saving":
@@ -362,6 +368,12 @@ def _explain(e, stage, db=None, pid=None):
     if not told and not config.PHONE:   # (a phone's person has no log to look in)
         msg += " The details are in the app's log."
     return msg
+
+
+def _full(e):
+    """(phone mode) Whether e, or what it was raised while handling, says that the phone is full."""
+    from .phone_backup import _is_full
+    return any(map(_is_full, chain(e)))
 
 
 def _plans(db, pid, importer, data, keep=()):

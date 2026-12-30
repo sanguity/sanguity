@@ -402,7 +402,7 @@ def _config(db, args):
 def _config_set(db, name, text):
     """(#1158) config set NAME VALUE: the page's own checks, then saved and logged by the command line. A variable's name
     or an install setting's key; one that needs a restart is saved for the next start (as the page saves one, #1121)."""
-    if name in config.CONTAINER:
+    if name in config.CONTAINER and name != "TMPDIR":   # (that one is the phone app's alone)
         sys.exit(f"{name} is the container's own, not a setting: {config.CONTAINER[name]}.")
     d = settings.SETTINGS.get((config.VARS[name].setting if name in config.VARS else name) or "")
     if d is not None and (no := settings.elsewhere(d)):   # (#156) a page's own: before its value is checked
