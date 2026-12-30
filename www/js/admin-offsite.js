@@ -273,23 +273,6 @@ function ofsBody(f) {
   for (const k of OFS_COUNTS) if (f[k] != null) b[k] = String(f[k]).trim() === "" ? 0 : Number(f[k]);
   return b;
 }
-/* the field a refusal is about (the server's sentences: settings.py's, offsite_s3.py's, offsite_webdav.py's, offsite.py's), or null */
-const OFS_FIELD = [[/^The off-site address|^An S3 address|^The WebDAV address|isn't on the local network|couldn't be reached|folder or copy wasn't found|couldn't create or write|upload size limit|server refused a WebDAV/, "endpoint"],
-  [/^The off-site region|in another region/, "region"],
-  [/^The off-site bucket|^An S3 bucket|bucket with a dot|no bucket of that name/, "bucket"],
-  [/^The off-site folder within it|^That isn't a valid file name or folder for WebDAV/, "prefix"],
-  [/^The off-site user name/, "user"],
-  [/^The WebDAV server refused the user name or password|^The password must be|^Type the password again/, "password"],
-  [/^The WebDAV user name and password/, "user"],
-  [/doesn't know that access key|^An access key id and a secret key|access key and secret key aren't set/, "access_key_id"],
-  [/refused the secret key|^Type the secret key again/, "secret"],
-  [/^Off-site daily copies/, "keep_daily"], [/^Off-site weekly copies/, "keep_weekly"], [/^Off-site monthly copies/, "keep_monthly"],
-  [/^Days each off-site copy is locked|^WebDAV doesn't support object lock/, "lock_days"], [/^Off-site upload speed limit/, "limit_kbps"]];
-const ofsFieldOf = (said, st) => {
-  if (/^The WebDAV user name and password/.test(said || "") && st?.inputs?.user?.value?.trim()) return "password";
-  return (OFS_FIELD.find(([re]) => re.test(said || "")) || [])[1] || null;
-};
-
 const OFS_STEPS = {setup: ["where", "phrase", "how"], "change-where": ["where", "phrase"], "change-how": ["how"], phrase: ["phrase"]};
 const OFS_LEGEND = {where: "Where", phrase: "Getting your records back if this server is lost", how: "How often and how long"};
 let OFS_DLG = null;   // the dialog's state while it's open
@@ -494,7 +477,7 @@ async function ofsTest(st) {
   ofsSay(st, "");
   let r;
   try { r = await call("offsite/test", "POST", body); }
-  catch (e) { const f = ofsFieldOf(e.message, st); f ? ofsErr(st, f, e.message) : ofsSay(st, e.message, true); return; }
+  catch (e) { e.field ? ofsErr(st, e.field, e.message) : ofsSay(st, e.message, true); return; }
   finally { st.testing = false; st.testBtn.textContent = "Test connection"; hold(st.testBtn, false); }
   st.passed = r.ok ? key : null;
   st.lockOn = r.lock_on;
@@ -507,7 +490,7 @@ async function ofsTest(st) {
       ? el("p", {class: "hint"}, `${v.kind === "webdav" ? "An account" : "A key"} without permission to delete works with “My storage does”. `,
         el("button", {class: "btn small", type: "button", text: "Test with “My storage does”", onclick: () => {
           st.form.querySelector("#ofsF-deletes-storage").checked = true; st.typed = true; ofsTest(st); }})) : null));
-  if (failed && ofsFieldOf(failed.said, st)) ofsErr(st, ofsFieldOf(failed.said, st), failed.said);
+  if (failed && r.field) ofsErr(st, r.field, failed.said);
   else announce(st.testOut.querySelector("#ofsTestSaid").textContent, {error: !r.ok});
 }
 
@@ -561,11 +544,12 @@ async function ofsConfirm(st) {
   try { r = await fresh(() => call("offsite/phrase/confirm", "POST", {w1, w2, saved}), $("#ofsDlgReauth"), "confirm the recovery phrase"); }
   catch (e) {
     if (e.superseded) return;
-    const m = /^Word (\d+) /.exec(e.message);
-    if (e.status === 409 && e.message !== "Something off-site is running already. Wait for it to finish, then try again.") {   // (no phrase waiting, or expired: made again; busy: kept, to confirm after)
+    const m = /^Word (\d+) /.exec(e.message);   // (the words: only where an older server's answer has no code, as below)
+    const word = e.code ? e.code === "offsite_wrong_word" && e.word : m && +m[1];
+    if (e.status === 409 && (e.code ? e.code !== "offsite_busy" : e.message !== "Something off-site is running already. Wait for it to finish, then try again.")) {   // (no phrase waiting, or expired: made again; busy: kept, to confirm after)
       st.phrase = st.positions = null; ofsPhraseStart(st); ofsSay(st, e.message, true); $("#ofsMake")?.focus(); return; }
-    if (m) ofsErr(st, +m[1] === st.positions[0] ? "w1" : "w2", e.message);
-    else if (/^Tick/.test(e.message)) ofsErr(st, "saved", e.message);
+    if (word) ofsErr(st, word === st.positions[0] ? "w1" : "w2", e.message);
+    else if (e.code ? e.code === "offsite_tick_saved" : /^Tick/.test(e.message)) ofsErr(st, "saved", e.message);
     else ofsSay(st, e.message, true);
     return;
   }
@@ -703,11 +687,11 @@ async function ofsSave(st) {
       st.mode === "setup" ? "set up off-site copies" : "change off-site copies");
   } catch (e) {
     if (e.superseded) return;
-    const f = ofsFieldOf(e.message, st);
-    if (f && st.inputs[f]) ofsErr(st, f, e.message);
-    else if (/^Tick that you have a copy of the key file/.test(e.message)) ofsErr(st, "key_file_kept", e.message);
-    else {
-      const back = /^Test the connection/.test(e.message) ? "where" : /^Make the recovery phrase/.test(e.message) ? "phrase" : null;
+    if (e.field && st.inputs[e.field]) ofsErr(st, e.field, e.message);
+    else if (e.code ? e.code === "offsite_tick_key_file" : /^Tick that you have a copy of the key file/.test(e.message)) ofsErr(st, "key_file_kept", e.message);
+    else {   // (the words: only where an older server's answer has no code)
+      const back = (e.code ? e.code === "offsite_not_tested" : /^Test the connection/.test(e.message)) ? "where"
+        : (e.code ? e.code === "offsite_need_phrase" : /^Make the recovery phrase/.test(e.message)) ? "phrase" : null;
       if (back && st.steps.includes(back)) ofsShow(st, st.steps.indexOf(back));
       ofsSay(st, e.message, true);
     }

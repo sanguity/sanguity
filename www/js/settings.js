@@ -27,7 +27,7 @@ async function call(path, method = "GET", body, opts = {}) {
   if (!r.ok) {
     const d = j?.detail;
     throw Object.assign(new Error((typeof d === "string" && d) || (Array.isArray(d) ? "Please check the fields." : d && d.message) || noAnswer(r)),
-      {status: r.status, detail: d, code: j?.code});
+      {status: r.status, detail: d, code: j?.code, field: j?.field, word: j?.word});
   }
   return j;
 }

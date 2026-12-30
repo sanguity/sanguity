@@ -175,10 +175,14 @@ class S3Error(Exception):
     NO_DELETE = ("The storage refused to delete an old copy: its key has no permission to delete. Choose “My storage "
                  "does” under who deletes old copies, or give the key that permission.")
     STOPPED = "Stopped: the app is stopping."
+    # the page's field a sentence is about; one with words put in (NOT_LOCAL, UNREACHABLE) is given its field where raised
+    FIELD_OF = {ADDRESS_FOLDER: "endpoint", WRONG_REGION: "region", BUCKET_NAME: "bucket", VIRTUAL_DOTS: "bucket",
+                NO_BUCKET: "bucket", UNKNOWN_KEY: "access_key_id", NO_SIGN_IN: "access_key_id", WRONG_SECRET: "secret"}
 
-    def __init__(self, said, code=None, status=None, retry=False):
+    def __init__(self, said, code=None, status=None, retry=False, field=None):
         super().__init__(said)
         self.said, self.code, self.status, self.retry = said, code, status, retry
+        self.field = field or self.FIELD_OF.get(said)
 
 
 # the error codes S3 gives that are said in words of their own; any other is said by its HTTP status alone
@@ -400,6 +404,7 @@ class Target:
         if not access_key_id or not secret:
             raise S3Error(S3Error.NO_SIGN_IN)
         self.permit, self.bucket, self.addressing = permit, bucket, addressing
+        self.failed_field = None   # test(): the page's field its failed step is about, or none
         self.prefix = (prefix or "").strip("/")
         self.region = region or REGION_DEFAULT
         self.host = f"{bucket}.{self.endpoint_host}" if addressing == "virtual" else self.endpoint_host
@@ -433,7 +438,7 @@ class Target:
         a = _address_of(name)
         if a is not None:
             if not net.local_address(a):
-                raise S3Error(S3Error.NOT_LOCAL.format(host=self.endpoint_host))
+                raise S3Error(S3Error.NOT_LOCAL.format(host=self.endpoint_host), field="endpoint")
             return None
         why, ips = None, None
         try:
@@ -441,9 +446,9 @@ class Target:
         except net.Errors as e:
             why = net.why(e)
         if why is not None:
-            raise S3Error(S3Error.UNREACHABLE.format(why=why), retry=True)
+            raise S3Error(S3Error.UNREACHABLE.format(why=why), retry=True, field="endpoint")
         if not ips or not all((a := _address_of(i)) is not None and net.local_address(a) for i in ips):
-            raise S3Error(S3Error.NOT_LOCAL.format(host=self.endpoint_host))
+            raise S3Error(S3Error.NOT_LOCAL.format(host=self.endpoint_host), field="endpoint")
         return ips[0]
 
     # ---- one request
@@ -497,7 +502,7 @@ class Target:
             raise
         if why is not None:
             conn.close()
-            raise S3Error(S3Error.UNREACHABLE.format(why=why), retry=True)
+            raise S3Error(S3Error.UNREACHABLE.format(why=why), retry=True, field="endpoint")
         if resp.status not in want:
             raw, too_big = _read_most(resp, XML_MOST)
             conn.close()
@@ -737,6 +742,7 @@ class Target:
             else:
                 step("lock", False, LOCK_OFF_ASKED)
         except (S3Error, net.Refused) as e:
+            self.failed_field = getattr(e, "field", None)
             step(current, False, str(e))
         finally:
             if left:   # a step after the write failed: the test file goes all the same, quietly
