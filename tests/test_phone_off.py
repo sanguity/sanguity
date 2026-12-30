@@ -6,7 +6,7 @@ Made-up data only; no app is started and nothing is contacted.
 
   python3 tests/test_phone_off.py
 """
-import atexit, base64, gc, json, os, pickle, select, shutil, subprocess, sys, tempfile, time, traceback, unittest
+import atexit, base64, contextlib, gc, json, os, pickle, select, shutil, sqlite3, subprocess, sys, tempfile, time, traceback, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +18,7 @@ os.environ.update(SANGUITY_DATA=os.path.join(TMP, "data"), SANGUITY_RECORDS=os.p
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"))
 sys.path.insert(0, ROOT)
 
-from server import config, crypto, db as dbm, net, phone, sandbox, steady, summary, tracebacks   # noqa: E402
+from server import atrest, config, crypto, db as dbm, net, phone, sandbox, settings, settings_import, steady, summary, tracebacks   # noqa: E402
 from server.importers import common   # noqa: E402
 
 A, B = bytes(range(32)), bytes(range(32, 64))
@@ -85,6 +85,183 @@ class Phone(unittest.TestCase):
             self.assertIsNone(phone.follow_folder(None))
             with self.assertLogs("sanguity", "ERROR"), self.assertRaises(phone.PhoneBroken):
                 phone.session(None)
+
+
+def install(folder):
+    """An install in folder as a server leaves it, its key file beside its data: a database with an account, its pepper and a
+    profile, and the profile's file of watch data, sealed."""
+    env = {**os.environ, "SANGUITY_DATA": os.path.join(folder, "data"), "SANGUITY_KEY_FILE": os.path.join(folder, "keys", "data_key")}
+    make = ("import os\nfrom server import accounts, atrest, config, crypto, db as dbm, profiles\ndbm.init(); db = dbm.connect()\n"
+            "atrest.check_key(db); atrest.load_pepper(db); uid, _ = accounts.create(db, 'made-up-ada', password='copper lantern harbor quietly')\n"
+            "d = os.path.join(profiles.profile_dir(profiles.create_profile(db, 'Made up', owner_id=uid)), 'watch', 'imports'); os.makedirs(d)\n"
+            "crypto.write_file(os.path.join(d, '1.json'), b'{}'); db.close()")
+    subprocess.run([sys.executable, "-c", make], cwd=ROOT, env=env, check=True, capture_output=True, timeout=60)
+    return env
+
+
+def files(folder):
+    """{path: (kind and rights, when it was last written, what's in it)} of everything in folder, and folder itself."""
+    out = {}
+    for root, dirs, names in os.walk(folder):
+        for path in [root] + [os.path.join(root, n) for n in names]:
+            st = os.stat(path)
+            with contextlib.nullcontext() if os.path.isdir(path) else open(path, "rb") as f:
+                out[os.path.relpath(path, folder)] = (st.st_mode, st.st_mtime_ns, f and f.read())
+    return out
+
+
+class NeverAServer(unittest.TestCase):
+    """python -m server, and server.manage, with SANGUITY_PHONE=1: refused in clear words before anything is read or made."""
+
+    WAYS = (["server"], ["server.manage", "backup"], ["server.manage", "list"], ["server.manage", "create-user", "made-up-bo"])
+
+    def refused(self, folder, env):
+        for way in self.WAYS:
+            with self.subTest(way):
+                self.refuses(folder, env, way)
+
+    def refuses(self, folder, env, way):
+        was = files(folder)
+        r = subprocess.run([sys.executable, "-m", *way], cwd=ROOT, capture_output=True, text=True, timeout=60,
+                           env={**env, "SANGUITY_PHONE": "1", "HOST": "127.0.0.1", "PORT": "0"})
+        self.assertEqual((r.returncode, r.stdout, r.stderr),
+                         (1, "", "Phone mode runs only inside the phone app, never as a server. Take SANGUITY_PHONE out of the environment.\n"))
+        self.assertEqual(files(folder), was)
+
+    def test_an_install_with_records(self):
+        folder = tempfile.mkdtemp(dir=TMP)
+        env = install(folder)
+        self.assertTrue({"data/sanguity.db", "keys/data_key", "data/profiles/1/watch/imports/1.json"} <= set(files(folder)))
+        self.refused(folder, env)
+        with contextlib.closing(sqlite3.connect(os.path.join(folder, "data", "sanguity.db"))) as db:
+            db.execute("PRAGMA user_version = 99999")   # a newer version's: these words come first, before the database is opened
+        self.refused(folder, env)
+
+    def test_an_empty_folder(self):
+        folder = tempfile.mkdtemp(dir=TMP)
+        self.refused(folder, {**os.environ, "SANGUITY_DATA": os.path.join(folder, "data"), "SANGUITY_KEY_FILE": os.path.join(folder, "keys", "data_key")})
+        self.assertEqual(os.listdir(folder), [])
+
+
+class Started(unittest.TestCase):
+    """What a server's start does with an install of its own (atrest.py, settings_import.py), and the settings file it exports."""
+
+    def setUp(self):
+        folder = tempfile.mkdtemp(dir=TMP)
+        install(folder)
+        data = os.path.join(folder, "data")
+        self.watch = os.path.join(data, "profiles", "1", "watch", "imports", "1.json")
+        p = mock.patch.multiple(config, DATA_DIR=data, DB_PATH=os.path.join(data, "sanguity.db"),   # weakened: only an install of this test's own
+                                BUILD_DIR=os.path.join(data, "build"), KEY_FILE=os.path.join(folder, "keys", "data_key"))
+        k = mock.patch.object(crypto, "keyring", crypto.Keyring(os.path.join(folder, "keys", "data_key")))   # weakened: its own key file
+        for x in (p, k):
+            x.start()
+            self.addCleanup(x.stop)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def test_watch_data_that_cant_be_opened(self):
+        """A start goes on, says so and counts it; server.manage reencrypt, after which an older key may go, stops at it."""
+        os.chmod(self.watch, 0)
+        self.addCleanup(os.chmod, self.watch, 0o600)
+        with self.assertRaises(PermissionError):
+            atrest.seal_everything(self.db)
+        with self.assertLogs("sanguity", "ERROR") as said:
+            self.assertEqual(atrest.seal_everything(self.db, True), {"files": 0, "fields": 0})
+        self.assertEqual([r.getMessage() for r in said.records], ["a file of watch data couldn't be looked at: PermissionError: an older key can't go yet"])
+        self.assertEqual(atrest.repair_state(self.db)["left"], 1)
+        os.chmod(self.watch, 0o600)
+        atrest.seal_everything(self.db, True)
+        self.assertEqual(atrest.repair_state(self.db)["left"], 0)
+
+    def test_watch_data_that_cant_be_opened_after_a_new_key(self):
+        """A second, newer key, and the file still on the first, which the log says must stay: without it, it could never be read."""
+        crypto.add_key(config.KEY_FILE)
+        crypto.keyring.reset()
+        os.chmod(self.watch, 0)
+        self.addCleanup(os.chmod, self.watch, 0o600)
+        with self.assertLogs("sanguity", "ERROR") as said:
+            atrest.seal_everything(self.db, True)
+        self.assertEqual([r.getMessage() for r in said.records], ["a file of watch data couldn't be looked at: PermissionError: an older key can't go yet"])
+        self.assertEqual(atrest.repair_state(self.db)["left"], 1)
+        os.chmod(self.watch, 0o600)
+        with open(self.watch, "rb") as f:
+            head = f.read(8)
+        self.assertTrue(crypto.file_is_encrypted(self.watch))
+        self.assertFalse(crypto.file_is_current(head), "still on the older key")
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root enters any folder")   # weakened: root passes every folder mode, so the case cannot be made as root; CI does not run as root
+    def test_a_folder_of_watch_data_that_cant_be_entered_stops_it(self):
+        """Listed, but none of its files can be looked at: the folder's fault, not one file's."""
+        imports = os.path.dirname(self.watch)
+        crypto.write_file(os.path.join(os.path.dirname(imports), "daily.json"), b"{}")
+        self.assertEqual(atrest.seal_everything(self.db, True), {"files": 0, "fields": 0})
+        was = files(config.DATA_DIR)
+        for folder in (os.path.dirname(imports), imports):
+            with self.subTest(os.path.basename(folder)):
+                mode = os.stat(folder).st_mode & 0o777
+                os.chmod(folder, 0o400)
+                try:
+                    with self.assertRaises(PermissionError), self.assertNoLogs("sanguity", "ERROR"):
+                        atrest.seal_everything(self.db, True)
+                finally:
+                    os.chmod(folder, mode)
+                self.assertEqual(files(config.DATA_DIR), was)
+
+    def test_any_other_file_that_cant_be_opened_stops_it(self):
+        path = os.path.join(config.DATA_DIR, "profiles", "1", "data.json")
+        crypto.write_file(path, b"{}")
+        os.chmod(path, 0)
+        with self.assertRaises(PermissionError):
+            atrest.seal_everything(self.db, True)
+
+    def test_watch_data_that_cant_be_written_stops_it(self):
+        """Readable, so a start never leaves it in plain or on an older key: from before encryption, and as a stream on another key."""
+        with open(config.KEY_FILE, "a", encoding="ascii") as f:
+            f.write(line(A))
+        crypto.keyring.reset()
+        full = OSError(28, "full")
+        for how in ("plain", "on an older key"):
+            with self.subTest(how):
+                if how == "plain":
+                    with open(self.watch, "wb") as f:
+                        f.write(b"{}")
+                else:
+                    with crypto.StreamWriter(self.watch, key=A) as w:
+                        w.write(b"{}")
+                with open(self.watch, "rb") as f:
+                    whole = f.read()
+                with (mock.patch.object(crypto, "write_file", side_effect=full), mock.patch.object(crypto.StreamWriter, "write", side_effect=full),   # weakened: a full disk's own error
+                      self.assertRaises(OSError) as raised):
+                    atrest.seal_everything(self.db, True)
+                self.assertIs(raised.exception, full)
+                with open(self.watch, "rb") as f:
+                    self.assertEqual(f.read(), whole)
+                atrest.seal_everything(self.db, True)
+                self.assertEqual(crypto.read_file(self.watch), b"{}")
+                with open(self.watch, "rb") as f:
+                    self.assertTrue(crypto.file_is_current(f.read(8)))
+
+    def test_a_note_of_the_environment_that_is_no_object(self):
+        dbm.meta_set(self.db, settings_import.MARK, "5")
+        with self.assertRaises(AttributeError):
+            settings_import.take(self.db, say=lambda _: None)
+
+    def test_an_install_setting_nested_too_deep_is_at_its_default(self):
+        self.assertEqual(settings._read_rows([("instance.name", "[" * 100_000)]), ({}, {"instance.name": "its default is in force meanwhile"}))
+
+    def test_the_units_beside_an_exports_settings(self):
+        """Only where the account making it chose any; reading the file passes over them, whatever they are."""
+        uid = self.db.execute("SELECT id FROM users").fetchone()[0]
+        plain = settings.to_file(self.db, 1)
+        self.assertEqual((plain, settings.to_file(self.db, 1, uid)), ({"_format": settings.FORMAT},) * 2)
+        settings.put(self.db, "units", settings.SETTINGS["units"].default, uid=uid)
+        self.assertEqual(settings.to_file(self.db, 1, uid), plain, "as reported is no choice")
+        chosen = settings.put(self.db, "units", {**settings.SETTINGS["units"].default, "weight": "kg"}, uid=uid)
+        self.assertEqual(settings.to_file(self.db, 1), plain)
+        self.assertEqual(settings.to_file(self.db, 1, uid), {**plain, "_display": {"units": chosen}})
+        for seen in ({"units": chosen}, {"units": "no units"}, 5, None):
+            self.assertEqual(settings.from_file({**plain, "theme": "x", "_display": seen}), settings.from_file({**plain, "theme": "x"}), seen)
 
 
 class Steady(unittest.TestCase):
