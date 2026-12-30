@@ -33,6 +33,9 @@ THREADS = ("request", "main", "jobs", "sync", "backups", "notify", "ocr", "uploa
 THREAD_NAMES = {"MainThread": "main", "https": "main", "sharing": "main", "sanguity-jobs": "jobs",
                 "sanguity-sync": "sync", "sanguity-backups": "backups", "sanguity-offsite": "backups",
                 "sanguity-notify": "notify", "sanguity-ocr": "ocr",
+                "sanguity-reader": "jobs",   # the phone app's file reader, of the job that asked for it
+                "sanguity-check": "other",   # the phone app's check of its database, asked again (phone.sound)
+                "sanguity-words": "ocr",   # and what has it read documents' words
                 "sanguity-handing-on": "uploads", "sanguity-update-check": "updates", "settings-watch": "settings",
                 "sanguity-directory": "other", "sanguity-demo-reset": "other",
                 "sanguity-updater": "updates"}   # (#1598) one-click update's watcher
