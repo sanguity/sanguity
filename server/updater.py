@@ -1018,9 +1018,14 @@ def _prune(db, now):
 def at_start(db, now=None):
     """(main's lifespan, after backup_jobs.recover) The freeze kept in meta, held again while its run is still backing
     up or applying, else lifted; then the open run moved on as at a poll (a backup this process can't finish fails it,
-    started.json is written for the runner, a run that ended is finished). Nothing in the demo."""
+    started.json is written for the runner, a run that ended is finished). Nothing in the demo. A phone has no such updates: one a
+    restored backup says is under way holds nothing there, and its note goes."""
     global _frozen
     if config.DEMO:
+        return
+    if config.PHONE:
+        if dbm.meta_get(db, META) is not None:
+            thaw(db)
         return
     try:
         kept = json.loads(dbm.meta_get(db, META) or "null")
