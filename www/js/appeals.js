@@ -346,8 +346,9 @@ const APL_FIELD_ID = {status: "#aplStatus", decided: "#aplDecided", filed: "#apl
    this claim…), {next: the decided appeal before it} (Next level…), and with either {doc: a document linked to it as
    it's saved, back: the event id of the drawer it came from} (Link to an appeal…). A new one's rule is the card's of
    the claim's insurer (aplRuleFrom: GET …/insurance, once, as it opens); Next level…'s from the one before
-   (aplNextBody). A refusal says the server's words, focus on the field it names (APL_FIELD_ID); a rule switched draws
-   the levels and care again, keeping those the new rule has, says so, and leaves focus on the menu. (claim appeals 3)
+   (aplNextBody). A refusal says the server's words, under the field it names (APL_FIELD_ID), which is
+   marked and has focus (util-app.js fieldBad); a rule switched draws the levels and care again, keeping those the new
+   rule has, says so, and leaves focus on the menu. (claim appeals 3)
    A dispute of a bill: {bill: its id} (Dispute this bill…, costs.js), a dispute's Change… and Next level…; its rules
    APL_BILL_RULES (No dates first, read from no card), its levels the billing office's then an independent process, no
    care, the bill's amount in question; saved, its own drawer (a bill has none), Cancel on a new one closing the drawer */
@@ -446,11 +447,13 @@ async function aplForm(a, o = {}) {
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: "Save"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }}),   // (Cancel: what's typed is given up, drawer.js)
       a ? el("button", {class: "btn needs-server", type: "button", text: bill ? "Remove this dispute" : "Remove this appeal", onclick: () => aplRemove(a, msg)}) : null), msg);
+  const box = fieldBad(msg);
   form.onsubmit = async ev => {
     ev.preventDefault();
+    box.clear();
     const r = rule.value, st = status.value;
-    const bad = r === "other" ? [fileIn, decideIn].find(x => x.value.trim() !== "" && !Number.isInteger(Number(x.value))) : null;
-    if (bad) { sayIn(msg, "Give your own days as whole numbers from 1 to 365.", true); bad.focus(); return; }
+    const bad = r === "other" ? [fileIn, decideIn].find(x => x.validity.badInput || x.value.trim() !== "" && !(Number.isInteger(Number(x.value)) && x.value >= 1 && x.value <= 365)) : null;   // (appeals.py _days, which names no box)
+    if (bad) return box.at("Give your own days as whole numbers from 1 to 365.", bad);
     const n = x => x.value.trim() === "" ? null : Number(x.value);
     const out = {rule: r, level: picked(levelSet), status: st, care: Object.keys(careOf(r)).length ? picked(careSet) : null,
       days: r === "other" ? {file: n(fileIn), decide: n(decideIn)} : null, outcome: st === "decided" ? outcome.value || null : null,
@@ -465,7 +468,11 @@ async function aplForm(a, o = {}) {
     if (!j) {
       const to = refused?.code === "appeal_field" ? APL_FIELD_ID[refused.field] : null;
       const x = !to ? null : to.startsWith("#") ? form.querySelector(to) : form.querySelector(`input[name=${to}]:checked`) || form.querySelector(`input[name=${to}]`);
-      if (x && x.isConnected && x.checkVisibility()) x.focus();
+      if (x && x.isConnected && x.checkVisibility()) {
+        const words = msg.textContent;
+        announce.unsay(words);   // (said again where it's put: heard once)
+        box.at(words, x, x.type === "radio" ? x.closest("fieldset") : null);
+      } else msg.scrollIntoView({block: "nearest"});
       return;
     }
     if (drawerSaved(form, at)) {   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)

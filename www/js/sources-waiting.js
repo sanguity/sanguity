@@ -49,6 +49,19 @@ function paidFrom(a, b) {
   const low = s => s[0].toLowerCase() + s.slice(1);
   return a && b ? a === b ? `Both ${low(a)}` : `${a} and ${low(b)}` : a || b || "Two imports";
 }
+/* how a waiting import stands, as its review says it (import-jobs.js): a choice its rows wait for, asked and not made, or
+   (its dates, month first or day first) not made with one answer; "All in the profile already" only where the profile
+   has records of it, and of what was read only where some wasn't (unread, unchecked). Stale: read before the profile changed */
+function importSays(job) {
+  if (job.question === "columns") return "Columns to match";
+  if (job.choices && !job.choice) return "Needs your choice";
+  if (job.new !== false || job.stale) return "Ready to review";
+  if (sgDatesAsked(job)) return "Needs your choice";
+  if (job.scan && SgScanCheck.left(job)) return "Waiting for your check";
+  if (job.scan && SgScanCheck.out(job)) return "Every value left out";
+  const part = job.unread || job.unchecked;
+  return sgHere(job) ? part ? "All that was read is in the profile already" : "All in the profile already" : part ? "Nothing new in what was read" : "Nothing new to add";
+}
 (() => {
   const wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview"), msg = $("#lookMsg");
   const none = emptyState("Nothing is waiting for you.");
@@ -144,7 +157,7 @@ function paidFrom(a, b) {
   }
   function importRow(job) {
     const conn = job.conn, r = job.range, cols = job.question === "columns";
-    const said = [cols ? "Columns to match" : job.new === false && !job.stale ? "All in the profile already" : "Ready to review",   // (stale: read before the profile changed, #490)
+    const said = [importSays(job),
       !cols && r ? (r.from === r.to ? `records from ${fmtD(dayTs(r.from))}` : `records from ${fmtD(dayTs(r.from))} to ${fmtD(dayTs(r.to))}`) : null,
       `${conn ? "pulled" : "uploaded"} ${ago(job.created)}`].filter(Boolean).join(" · ");
     const li = el("li", {class: "src-wait-row", "data-job": job.id}, icon(conn ? "plug" : "upload"),
