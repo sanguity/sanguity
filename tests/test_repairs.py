@@ -663,7 +663,7 @@ class Repairs(unittest.TestCase):
             return mock.patch.object(uploads, "rewrite", rewrite)   # weakened: one upload fails as a disk would, the rest are really rewritten
         def no_room(*a, **k):
             raise OSError(errno.ENOSPC, "No space left on device")
-        with mock.patch.object(crypto, "StreamWriter", no_room):   # as the child that writes the copy says it
+        with mock.patch.object(crypto, "StreamWriter", no_room):   # weakened: a full disk is made: how rewritten says it is asked (as the child that writes the copy says it)
             got = uploads.rewritten(None, crypto.keyring.path, "a", "b", "server.cycle_tracking:_stripped", [[]])
         self.assertTrue(uploads.RewriteFailed(got[1]).full)
         with failing(errno.ENOSPC):
@@ -791,7 +791,7 @@ class Repairs(unittest.TestCase):
             self.change_rows(self.pull_import(), [a, b], {"Hemoglobin": 13 + n, "Platelets": 200})
         asked = []
         real = sync._by_row
-        with mock.patch.object(sync, "_by_row", lambda d: (asked.append(1), real(d))[1]):
+        with mock.patch.object(sync, "_by_row", lambda d: (asked.append(1), real(d))[1]):   # weakened: counts its calls and calls the real one
             quiet(records.merge_copies, self.db)
         self.assertLessEqual(len(asked), 2 * 4, "two lab events, each three changes and what it says now")
         self.assertEqual(len(self.results()), 2)

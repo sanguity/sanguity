@@ -658,7 +658,7 @@ class OffsiteRoutes(unittest.TestCase):
         for user, field in (("", "user"), ("robin", "password")):
             values = {"kind": "webdav", "endpoint": "https://dav.example.com/files", "user": user}
             saved = {"offsite." + k: v for k, v in values.items()}
-            with mock.patch.object(settings, "install_values", lambda *a: saved):
+            with mock.patch.object(settings, "install_values", lambda *a: saved):   # weakened: a place kept without its sign-in is given: sign_in_for's own refusal is what is asked
                 db = dbm.connect()
                 try:
                     with self.assertRaises(offsite_jobs.Refused) as got:

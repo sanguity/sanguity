@@ -2150,7 +2150,7 @@ print(next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.sta
                         if alone:
                             raise OSError(errno.EIO, "Input/output error")
                     return real(con)
-                with mock.patch.object(dbm, "transaction", deleted_first), self.assertLogs(jobs.log, "ERROR"):
+                with mock.patch.object(dbm, "transaction", deleted_first), self.assertLogs(jobs.log, "ERROR"):   # weakened: the deletion is made to come first, then the real transaction runs, or fails as a disk would
                     jobs._failed(db, j, jobs.Failed("Made to fail."), "saving")
                 self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0], "failed")
                 self.assertEqual(self._counts(db, jid), {"events": 1})
