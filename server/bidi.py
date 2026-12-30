@@ -12,3 +12,14 @@ CONTROLS = re.compile("[؜‎‏‪-‮⁦-⁩]")
 def strip(text):
     """text without its direction controls."""
     return CONTROLS.sub("", text)
+
+
+# ---------------------------------------------------------------- a name in the app's own words (the phone app's)
+
+QUOTES = re.compile(r'["“”„‟«»＂〝〞]')
+
+
+def quoted(name, most=80):
+    """A name of a file's, or one it gives, told from the app's own words: on one line, in quotes, with none inside to end them."""
+    text = " ".join(strip(QUOTES.sub("", name)).split()) if isinstance(name, str) else ""
+    return f"“{text if len(text) <= most else text[:most - 1].rstrip() + '…'}”"

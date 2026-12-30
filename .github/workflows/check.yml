@@ -219,6 +219,10 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_demo_mode.py
 
+      - name: "Phone mode off, as on every server: what it shares with the phone app answers, stores and logs as before; the key file read as ever"
+        if: matrix.shard == 5
+        run: python tests/test_phone_off.py
+
       # The phone app's engine is landing in parts: each step here waits for its own test file, so it is skipped only
       # while that file isn't in the checkout
       - name: The phone app's test files compile
