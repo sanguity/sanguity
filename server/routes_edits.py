@@ -8,7 +8,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, crossmatch, db as dbm, edits, look, medications, records, units
+from . import activity, config, crossmatch, db as dbm, edits, look, medications, phone_timeline, records, units
 from .importers import common
 from .main import _client_ip, get_db, need, user
 
@@ -62,6 +62,8 @@ def similar_entries(pid: int, event: int, s=Depends(user), db=Depends(get_db)):
 @router.post("/api/profiles/{pid}/edits", status_code=201)
 def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
+    if config.PHONE and body.action == "date":   # a day alone keeps the record's own time there
+        body.t = phone_timeline.day_moved(db, pid, s["id"], body.event, body.t)
     try:
         with dbm.transaction(db):
             # (#954) a medication renamed: what hangs on it by its key follows it (medications.follow)
