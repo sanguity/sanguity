@@ -376,17 +376,38 @@ PHONE_REFUSED = "phone-unmarked"   # never in MODES: everything refused
 PHONE: dict[Route, Verdict] = {
     ("GET", "/api/me"): ALLOW,
     ("POST", "/api/profiles"): ALLOW,
-    # that Labs have been looked at (routes_latest.py)
+    # the backup file and its password (phone_backup.py)
+    ("GET", "/api/phone/backup"): ALLOW, ("POST", "/api/phone/backup"): ALLOW,
+    ("POST", "/api/phone/backup/done"): ALLOW,
+    ("GET", "/api/phone/backup/password"): ALLOW, ("POST", "/api/phone/backup/password"): ALLOW,
+    ("DELETE", "/api/phone/backup/password"): ALLOW,
+    ("GET", "/api/phone/reminders"): ALLOW,   # when the phone's own notifications come, over all profiles (phone_reminders.py)
+    # Medications and today's doses (phone_meds.py)
+    ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/doses"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"): ALLOW,
+    # the Timeline and one record (phone_timeline.py)
+    ("GET", "/api/profiles/{pid}/phone/timeline"): ALLOW, ("GET", "/api/profiles/{pid}/phone/records/{event}"): ALLOW,
+    # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
+    ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
     ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
-    # that what a file brought has been seen on the Overview (routes_news.py)
-    ("PUT", "/api/profiles/{pid}/news/seen"): ALLOW,
+    # the Overview (phone_overview.py), and that what a file brought has been seen there (routes_news.py)
+    ("GET", "/api/profiles/{pid}/phone/overview"): ALLOW, ("PUT", "/api/profiles/{pid}/news/seen"): ALLOW,
+    # files picked, as an import (phone_add.py), then its review, save and undo as any import's
+    ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
+    # pages scanned, as one document, and that they were given up; how many documents' words are being read (phone_words.py)
+    ("POST", "/api/profiles/{pid}/phone/scan"): ALLOW, ("POST", "/api/phone/scan/done"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/words"): ALLOW,
     ("GET", "/api/uploads/limits"): ALLOW,
     ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
     # (saved, and read again, by /add alone, which refuses while something is still asked: never by /confirm or /reread)
     ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
     ("GET", "/api/profiles/{pid}/imports"): ALLOW,
-    # the profile removed, its name typed again
+    # More (phone_more.py): what was changed, what has no screen, the profile's fields, one of a few at a time; the profile
+    # removed, its name typed again; everything in it as a file for the save sheet (phone_export.py)
+    ("GET", "/api/profiles/{pid}/phone/changes"): ALLOW, ("GET", "/api/profiles/{pid}/phone/also"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/profile"): ALLOW, ("PUT", "/api/profiles/{pid}/phone/profile"): ALLOW,
     ("DELETE", "/api/profiles/{pid}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/export"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/export"): ALLOW,
 }
 
 

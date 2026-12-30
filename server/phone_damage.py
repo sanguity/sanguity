@@ -157,7 +157,8 @@ def _theirs(tables):
     of their records (phone_more.NO_RECORDS) that the export has no word for. With the people, who may see what, or meta, where this
     is noted, more may be gone than shows. So is one of a name unknown. That's what's said: whichever it is, the note of it stays, and
     nothing is deleted (phone.may_clear)."""
-    none = {"jobs"}
+    from . import phone_export, phone_more
+    none = {"jobs", *phone_more.NO_RECORDS} - {"users", "memberships", "meta", *phone_export.KINDS}
     return any(not isinstance(t, str) or t not in none for t in tables)
 
 

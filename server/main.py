@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
 from .tracebacks import places, quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, cycle_tracking, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, profiles as prof, records, route_policy, said, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, cycle_tracking, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, phone_words, profiles as prof, records, route_policy, said, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -110,7 +110,7 @@ def background_workers() -> list:
     if config.DEMO:   # (#1176) in demo mode only jobs, OCR and the nightly reset: nothing there contacts anyone
         return [jobs, ocr, demo_reset]
     if config.PHONE:   # inside the phone app only imports and documents' words: nothing there contacts anyone
-        return [jobs]
+        return [jobs, phone_words]
     from .directory import update as directory_update
     return [jobs,
             sync,   # connected sources' scheduled pulls (#91)
@@ -126,7 +126,10 @@ def background_workers() -> list:
 @asynccontextmanager
 async def lifespan(app):
     if config.PHONE:
-        from . import phone_damage
+        phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
+        from . import phone_damage, phone_export, phone_more
+        phone_export.clear()   # and an export that was being made or handed over, plain too
+        phone_more.begins()   # its notices are this opening's, also of what the check below finds
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
         phone.mend_indexes()   # what the database says may be gone by to delete anything only if phone.may_clear says so
         phone.clean_up(phone_damage.copies_left)   # a removed profile's, where they had to stay
@@ -2245,6 +2248,9 @@ def new_profile(body: ProfileIn, request: Request, s=Depends(user), db=Depends(g
         now = db.execute("SELECT is_admin FROM users WHERE id=?", (s["id"],)).fetchone()
         if not may_create_profiles(db, {**dict(s), "is_admin": now["is_admin"] if now else 0}):
             raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
+        if config.PHONE:
+            from . import phone_more
+            phone_more.own_name(db, name)
         pid = prof.create_profile(db, name, owner_id=s["id"])
         activity.log(db, "create", s, pid, ip=_client_ip(request))
         return pid
@@ -2277,9 +2283,11 @@ def _delete_on_a_phone(db, s, pid, name, request):
     """delete_profile's work in phone mode. Whatever stops the deletion itself, nothing is removed. What follows takes the rest of
     it away, and no damage met there says that it didn't work: "said" is a sentence where a copy of the database still has
     their records (phone_damage.clear_copies), else null."""
-    from . import phone_damage
+    from . import phone_damage, phone_export
     from .plainwords import cut, line
     gone = prof.delete_profile(db, pid, phone_damage.removed)
+    phone_export.done(pid)   # its export waiting for the save sheet, or being made
+    phone_words.forget(pid=pid)   # nor is the page being read now read on
     phone.past(watch_keys.publish, db)
     # (its name goes with it: there's nobody else to tell which one it was)
     phone.past(lambda: activity.log(db, "profile.delete", s, detail={"members": gone["members"], **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
@@ -2353,6 +2361,9 @@ def rename_profile(pid: int, body: ProfileIn, request: Request, s=Depends(user),
     with dbm.transaction(db):
         old = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
         if name != old:
+            if config.PHONE:
+                from . import phone_more
+                phone_more.own_name(db, name, pid)
             db.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
             activity.log(db, "rename", s, pid, {"from": old, "to": name}, _client_ip(request))
     return {"ok": True}
@@ -2936,6 +2947,14 @@ app.include_router(__import__("server.routes_news", fromlist=["router"]).router)
 app.include_router(__import__("server.routes_diagnostic", fromlist=["router"]).router)  # the diagnostic report (#1118)
 app.include_router(__import__("server.routes_household", fromlist=["router"]).router)   # Household: today across the profiles one is on (#1669)
 app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)     # visit prep (#1668)
+if config.PHONE:   # the phone app's own: a server has none of them
+    app.include_router(__import__("server.routes_phone", fromlist=["router"]).router)   # its backup file and that file's password
+    app.include_router(__import__("server.routes_phone_meds", fromlist=["router"]).router)   # its Medications, today's doses
+    app.include_router(__import__("server.routes_phone_reminders", fromlist=["router"]).router)   # when its notifications come
+    app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
+    app.include_router(__import__("server.routes_phone_overview", fromlist=["router"]).router)   # its Overview
+    app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
+    app.include_router(__import__("server.routes_phone_more", fromlist=["router"]).router)   # its More: changes, the profile, the export
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving
