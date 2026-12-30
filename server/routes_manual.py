@@ -51,7 +51,7 @@ the profile has another for (#822: the phone's scale's, an export's, or one type
 history (routes_person.apply, in the same transaction, logged as that setting's change), not the import: undo leaves
 it; a save of heights alone makes no import (import_id None). One dated before the birth date is refused here.
 """
-import collections, hashlib, json, os
+import collections, hashlib, json, os, types
 from datetime import timedelta
 from typing import Any, Dict, List, Literal, Optional
 
@@ -59,7 +59,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, oop, person, preview,
+from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, oop, person, phone, preview,
                profiles as prof, records, routes_person, unitchoices, unitreview, uploads, watch_store)
 from . import clock, lab_pages   # "What is this test?" pages (#163)
 from . import explanations   # what records mean, in plain words (#1520)
@@ -330,7 +330,7 @@ def _duplicates(db, pid, data, lab, got, origin, have_watch):
         parts[n].append(i in dups["points"].get(index[name], ()))
     for (path, i), n in origin["meta"].items():
         parts[n].append(i in dups["meta"].get(path, ()))
-    watch_dup = manual_items.watch_duplicates(have_watch, origin["watch"])
+    watch_dup = manual_items.watch_duplicates(have_watch, origin["watch"], phone.zone(db))
     for n, _ in origin["watch"]:
         parts[n].append(n in watch_dup)
     found = {n: "all" if all(xs) else "some" for n, xs in parts.items() if any(xs)}
@@ -455,18 +455,33 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
 
 
 def _manual(pid, body, request, s, db, attached):
+    c = checked(db, pid, body, attached)
+    return save(db, pid, body, s, c, attached, request, _client_ip(request)) if body.save else c.answer
+
+
+def checked(db, pid, body, attached, own=None, codes=None, charted=None):
+    """What body's rows and items became, as save() takes it, "answer" the readback; nothing is saved. own: {row number: the
+    series its results go in whatever the list or a remembered match says of its test's name, which is that series' own}.
+    codes: {row number: (that series' code, its name)} where it's one of several of its name, told apart by their codes.
+    charted: {row number: its test's name} where the test has a chart already, whatever other unit is typed beside it."""
+    own = own or {}
     records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
     if any(len(k) > 20 for k in body.units):
         raise HTTPException(400, "Invalid unit choice reference.")
     got = read(body.rows)
     kept = labmap.as_reported(db, pid)   # (#1337) names typed as a choice remembered for them, never renamed by the list
-    kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])]
+    kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])] + sorted({n for n in own.values() if common.canonical_lab(n) not in (None, n)})
     with common.as_reported(kept):
         matched = _matched(db, pid, got)
         results = [r for _, r, p, _ in got if r and not p]
         raw_lab = csv_labs.build(results, source=SOURCE, sub=SOURCE) if results else {}
         lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, raw_lab) if results else ({}, {}, [])
         row_series = _row_series(got, raw_lab, results)
+        lab = _as_own(lab, raw_lab, row_series, own)
+        if charted:   # (under its test's name the records put it on that chart; by its unit's too, "Neutrophils (k/ul)", it'd have another)
+            lab = labmap.apply(lab, {f"s:{i}": charted[ns[0]] for i, ns in row_series.items() if len({charted.get(n) for n in ns}) == 1 and ns[0] in charted})
+        if codes:
+            lab = _with_codes(lab, row_series, codes)
     unit_plan = _unit_plan(db, pid, lab)
     unit_rows = {e["ref"]: sorted({n for i in e["of"] for n in row_series.get(i, ())}) for e in unit_plan["asked"]}
     unit_keys = {e["ref"]: _unit_key(e) for e in unit_plan["asked"]}
@@ -481,7 +496,7 @@ def _manual(pid, body, request, s, db, attached):
     dups, dup_rows, found, copy_rows = _duplicates(db, pid, data, lab, got, origin, have_watch)
     seen = (dups, dict(found))   # asked again under the write lock before saving (#592)
     found.update(found_heights)
-    for n, notes in manual_items.watch_replaces(have_watch, origin["watch"]).items():   # typed again, other values (#224);
+    for n, notes in manual_items.watch_replaces(have_watch, origin["watch"], phone.zone(db)).items():   # typed again, other values (#224);
         next(r for r in recs if r["n"] == n)["notes"].extend(notes)   # a weight or steps for a day there's one (#822)
 
     with common.as_reported(kept):
@@ -492,8 +507,33 @@ def _manual(pid, body, request, s, db, attached):
     bad += [f"Record {r['n']} ({(r.get('label') or 'record').lower()}) {'; '.join(r['problems'])}." for r in recs if r["problems"]]
     n_dups = sum(1 for d in dup_rows.values() if d) + sum(1 for d in found.values() if d == "all")
     answer = {"rows": shown, "items": items, "units": public_units, "problems": bad, "duplicates": n_dups}
-    if not body.save:
-        return answer
+    return types.SimpleNamespace(answer=answer, got=got, recs=recs, shown=shown, items=items, bad=bad, n_dups=n_dups, results=results, raw_lab=raw_lab, lab=lab,
+                                 matches=matches, row_series=row_series, unit_plan=unit_plan, unit_rows=unit_rows, unit_keys=unit_keys, built=built,
+                                 origin=origin, data=data, dups=dups, dup_rows=dup_rows, copy_rows=copy_rows, found=found, seen=seen)
+
+
+def _as_own(lab, raw_lab, row_series, own):
+    """lab with the series a remembered match named, all of whose rows are own's (checked), under the name they came with."""
+    back = {f"s:{i}": raw_lab["labs"][i]["name"] for i, ns in row_series.items() if all(n in own for n in ns)}
+    return labmap.apply(lab, {ref: name for ref, name in back.items() if lab["labs"][int(ref[2:])]["name"] != name})
+
+
+def _with_codes(lab, row_series, codes):
+    """lab with the series whose rows all go in one series of codes (checked) under its name and with its code, not the one its name was lent."""
+    labs = list(lab["labs"])
+    for i, ns in row_series.items():
+        of = {codes.get(n) for n in ns}
+        if len(of) == 1 and (one := next(iter(of))):
+            labs[i] = {**labs[i], "name": one[1], "loinc": one[0], "key": f"loinc:{one[0]}|{labs[i]['unit']}"}
+    return {**lab, "labs": labs}
+
+
+def save(db, pid, body, s, c, attached, request=None, ip=None):
+    """Save what checked() read of body (c) as one import, for the account s: the answer, or a JSONResponse saying why
+    nothing was saved. request: for a height's entry in the activity log alone, so none where there's no height."""
+    got, recs, shown, items, bad, results, lab, unit_plan = c.got, c.recs, c.shown, c.items, c.bad, c.results, c.lab, c.unit_plan
+    unit_rows, unit_keys, built, origin, data, dups, dup_rows, found = c.unit_rows, c.unit_keys, c.built, c.origin, c.data, c.dups, c.dup_rows, c.found
+    answer, n_dups, raw_lab, matches, seen = c.answer, c.n_dups, c.raw_lab, c.matches, c.seen
     if not got and not recs:
         return JSONResponse({"detail": "There's nothing to save: type a result first.", **answer}, status_code=400)
     if bad:
@@ -587,7 +627,7 @@ def _manual(pid, body, request, s, db, attached):
             activity.log(db, "import", s, pid, {"importer": NAME, "counts": counts,
                                                 **({"skipped": skipped} if skipped else {}),
                                                 **({"units": picks["n"]} if picks["n"] else {})},
-                         ip=_client_ip(request))
+                         ip=ip)
             from . import notify   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it, not to whoever typed it
             notify.imported(db, pid, iid)
     return {"import_id": iid, "counts": counts, "range": summary["range"], "rows": shown, "items": items,
