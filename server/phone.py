@@ -212,6 +212,13 @@ def check_install():
         _own_or_stop("rw")
 
 
+def holds_records():
+    """Whether the phone has records, or may: in the data folder (may_hold), or data moved aside for a restore that hasn't
+    opened yet. The phone app makes a new key only where this says no. Needs no key, and writes nothing."""
+    from . import phone_backup
+    return may_hold() or os.path.lexists(phone_backup.REPLACED)
+
+
 def may_hold():
     """Whether anything in the data folder may be someone's records, which are never cleared (phone_backup.before_start) nor
     given a new key: folder_holds; or, beside a database with no profile, a copy made before an update that has one, or
@@ -267,6 +274,9 @@ def _unfinished(copy, live):
             to = db.execute("PRAGMA application_id").fetchone()[0]
             return to if _version(db) <= live < to else 0
     except sqlite3.DatabaseError as e:
+        from . import phone_backup
+        if not phone_backup._corrupt(e):
+            raise
         return 0
 
 
@@ -319,7 +329,11 @@ def copy_before_update():
         with open(part, "rb+") as f:
             crypto.replace_synced(f, part, copy)
     except (OSError, sqlite3.Error) as e:
+        from . import phone_backup
+        full = phone_backup._is_full(e)   # (before what goes makes some room)
         _remove(*parts)
+        if full:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)) from None
         raise
 
 
@@ -350,8 +364,12 @@ def _quiet():
 
 def _only_found_full(e):
     """Whether e, which stopped the start, or one behind it comes from a full phone though none says so itself."""
+    from . import phone_backup
     from .tracebacks import chain
     behind = chain(e)
+    if full := not any(map(phone_backup._says_full, behind)) and any(map(phone_backup._is_full, behind)):
+        log.error("the start found no room: %s", type(e).__name__)
+    return full
 
 
 def quiet_start(lifespan):
@@ -427,9 +445,12 @@ def past(do, *args, default=None, met=None):
     damaged closes the way to nothing else. Any other error is raised, as every one is on a server."""
     if not config.PHONE:
         return do(*args)
+    from . import phone_damage
     try:
         return do(*args)
     except Exception as e:   # weakened: only damage's own is passed over; any other is raised again
+        if not phone_damage.of_damage(e):
+            raise
         if met:
             met(e)
     return default
@@ -463,9 +484,12 @@ def may_clear():
         return True
     if not sound():
         return False
+    from . import phone_damage
     try:
         if not _size(config.DB_PATH):
             return True   # none yet, so there's nothing it could have lost
+        with _opened("ro") as db:
+            return not phone_damage.any_lost(db)
     except (OSError, MemoryError, sqlite3.Error) as e:
         log.error("whether the database lost anything couldn't be read: %s", type(e).__name__)
         return False
@@ -503,6 +527,15 @@ def faulty():
     """Whether a fault was found in a phone's database, not only that it couldn't be checked: what a person is told of, an undo
     is refused for, and a restored database stops the start for."""
     return not sound() and _sound is False
+
+
+def told(db, uid, hurt=False):
+    """What person uid is to know of damage in what the app keeps, in words, or None (main.me's "damaged"). hurt: whether damage
+    was met on the way here."""
+    from . import phone_damage, settings
+    met = [True] * hurt
+    lost = past(settings.lost_said, db, uid, met=met.append)
+    return " ".join(x for x in (TOLD_SAID if met or faulty() else phone_damage.others_said(), phone_damage.person_said(), lost) if x) or None
 
 
 def _wrong_indexes(db, check="integrity_check"):
@@ -553,12 +586,24 @@ def _mended(mend=True):
     try:
         if not _size(config.DB_PATH):
             return True
+        from . import phone_damage
         with _opened("rw" if mend else "ro") as db:
             if mend:
                 db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
             wrong = _wrong_indexes(db)
+            if mend and wrong is not None and (wrong or phone_damage.nobodys(db) or phone_damage.no_person(db)) and _right_key(db):
+                lost = phone_damage.left_out(db, wrong)   # (what a table lost, only its indexes still tell)
+                if not phone_damage.note(db, lost):   # the index of meta may be a wrong one itself
+                    _made_again(db, wrong & {"sqlite_autoindex_meta_1"})
+                    if not phone_damage.note(db, lost):
+                        log.error("the database isn't sound, so nothing is cleared away")
+                        return False
+                _made_again(db, wrong)
+                wrong = _wrong_indexes(db)
     except (OSError, MemoryError, sqlite3.Error) as e:
         log.error("the check of the database failed: %s", type(e).__name__)
+        from . import phone_backup
+        return False if phone_backup._corrupt(e) else None
     finally:
         _asked = time.monotonic()
     if wrong is None or wrong:
@@ -613,18 +658,26 @@ def on_start(db):
     what a restore replaced is deleted (phone_backup.opened)."""
     if not config.PHONE:
         return
+    from . import phone_backup, phone_damage
     sound(mend=True)
+    if phone_damage.no_person(db) and not phone_damage.note(db, phone_damage.Left({}, False, False, {"users"})):
+        raise sqlite3.DatabaseError(DAMAGED_SAID)   # (with them back, nothing would say later that anything was lost)
     with dbm.transaction(db):
         if _not_own(db):
             raise SystemExit(NOT_OWN_SAID)
         if not db.execute("SELECT 1 FROM users NOT INDEXED").fetchone():
             if (uid := person_id(db)) is None:
                 stop_unless_sound()
+                if phone_damage.named(db):
+                    raise sqlite3.DatabaseError(DAMAGED_SAID)
             try:
                 made = accounts.create(db, PERSON, password=secrets.token_urlsafe(32), uid=uid)[0]
             except accounts.AccountError:   # the name is taken where nobody is: by its index, not made again beside another fault
                 raise sqlite3.DatabaseError(DAMAGED_SAID) from None
             dbm.meta_set(db, PERSON_META, str(made))
+    clean_up(lambda: phone_backup.start_ends(db))
+    phone_backup.opened()
+    clean_up(lambda: phone_damage.opened(db))
 
 
 def stop_unless_sound():

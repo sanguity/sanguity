@@ -269,9 +269,12 @@ def _live(db, pid, names):
 
 def _undone(db, pid):
     """(phone mode) The numbers of the profile's imports that were undone, none where that list is damaged: what may be the person's is shown rather than lost."""
+    from . import phone_damage
     try:
         return {r[0] for r in db.execute("SELECT import_id FROM import_undos NOT INDEXED WHERE profile_id=?", (pid,))}   # (a wrong index could lack one)
     except sqlite3.DatabaseError as e:
+        if phone_damage.passing(e):
+            raise
         return set()
 
 
@@ -1006,6 +1009,7 @@ def _named(db, table, column, where="", how=""):
 def _named_anywhere(db):
     """(phone mode) _named's of each column that names an import, by the schema. A damaged table is asked by its rows and by an index, and what neither
     says is passed over; a phone that's busy, full or out of memory keeps its error."""
+    from . import phone_damage
     out = set()
     for table, column in db.execute("""SELECT m.name, c.name FROM sqlite_master m, pragma_table_info(m.name) c WHERE m.type='table' AND (c.name='import_id'
                                        OR c.name IN (SELECT "from" FROM pragma_foreign_key_list(m.name) WHERE "table"='imports'))""").fetchall():
@@ -1013,6 +1017,8 @@ def _named_anywhere(db):
             try:
                 out |= _named(db, table, column, how=how)
             except sqlite3.DatabaseError as e:
+                if phone_damage.passing(e):
+                    raise
                 log.error("a table couldn't be asked for the imports it names: %s", type(e).__name__)
     return out
 
@@ -1181,6 +1187,7 @@ def load(db, pid, left=None):
 
 
 def _load_on_phone(db, pid, current, side, left):
+    from . import phone_damage
     target, _ = _target(db, pid)
     best, _, all_ = _best(db, pid)
 
@@ -1195,4 +1202,6 @@ def _load_on_phone(db, pid, current, side, left):
     base = kinds.read("watch", read(current), left)
     out = merge(None if _same(current, side) else kinds.read("watch", read(side), left), base)
     (_lacking.discard if all_ else _lacking.add)(pid)
+    if not all_:
+        phone_damage.meets(pid)
     return out

@@ -1643,6 +1643,22 @@ LOST_SAID = ("A setting is damaged and can't be read: {}. It's at its default un
              "Some settings are damaged and can't be read: {}. They're at their defaults until they're set again, so results may read differently.")
 
 
+def lost_said(db, uid):
+    """Which of LOST's are damaged for a phone's person uid and the profiles on it, in words, or ""."""
+    from . import phone_damage
+    out, names = [], {None: "", **{pid: name for pid, name, _ in phone_damage.people(db)[0]}}
+    for r in db.execute(f"""SELECT key, value, sealed, profile_id FROM settings WHERE key IN ({','.join('?' * len(LOST))})
+                            AND (user_id=? OR profile_id IS NOT NULL) ORDER BY profile_id, id""", (*LOST, uid)):
+        if r["profile_id"] not in names:
+            continue
+        try:
+            _value(SETTINGS[r["key"]], r)
+        except _unread():
+            name = names[r["profile_id"]]
+            out.append(LOST[r["key"]] + (f" ({' '.join(name.split())})" if name else ""))
+    return LOST_SAID[len(out) > 1].format(" and ".join(x for x in (", ".join(out[:-1]), out[-1]) if x)) if out else ""
+
+
 def stored(db, scope, pid=None, uid=None):
     """{key: value} set at exactly this scope (keys no longer in the registry, or unreadable, left out)."""
     where, args = _where(scope, pid, uid)

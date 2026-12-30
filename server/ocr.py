@@ -1165,6 +1165,10 @@ def _flat(text):
 def _body(kept):
     """A found text's words, for a search. On a phone one that can't be opened has none, so the others are still found: its
     document's page says so (phone_documents.document)."""
+    if config.PHONE:
+        from . import phone_damage   # (a phone's alone, as in main.guard)
+        if not phone_damage.opens(kept):
+            return ""
     return crypto.dec(kept) or ""
 
 
