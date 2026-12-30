@@ -381,17 +381,30 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/phone/backup/done"): ALLOW,
     ("GET", "/api/phone/backup/password"): ALLOW, ("POST", "/api/phone/backup/password"): ALLOW,
     ("DELETE", "/api/phone/backup/password"): ALLOW,
+    # an import's review in words, its answers, and its save (phone_review.py)
+    ("GET", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/add"): ALLOW,
+    # what holds no records but is a photo or a PDF, kept as a document (phone_keep.py)
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/keep"): ALLOW,
     ("GET", "/api/phone/reminders"): ALLOW,   # when the phone's own notifications come, over all profiles (phone_reminders.py)
     # Medications and today's doses (phone_meds.py)
     ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
     ("POST", "/api/profiles/{pid}/phone/doses"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"): ALLOW,
-    # the Timeline and one record (phone_timeline.py)
+    # the Timeline and one record (phone_timeline.py), and the corrections made there (routes_edits.PHONE_EDITS alone) with
+    # their undo; the same result from two sources, or not, and its undo
     ("GET", "/api/profiles/{pid}/phone/timeline"): ALLOW, ("GET", "/api/profiles/{pid}/phone/records/{event}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/edits"): ALLOW, ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/same"): ALLOW, ("DELETE", "/api/profiles/{pid}/same/{rid}"): ALLOW,
     # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
     ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
     ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
     # the Overview (phone_overview.py), and that what a file brought has been seen there (routes_news.py)
     ("GET", "/api/profiles/{pid}/phone/overview"): ALLOW, ("PUT", "/api/profiles/{pid}/news/seen"): ALLOW,
+    # Documents, one in words, how many pages it has, a page of it as a picture, and a plain copy for the save sheet (phone_documents.py). Deleting
+    # one isn't open: it goes with its import's undo
+    ("GET", "/api/profiles/{pid}/phone/documents"): ALLOW, ("GET", "/api/profiles/{pid}/phone/documents/{doc}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages"): ALLOW, ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy"): ALLOW, ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy/done"): ALLOW,
     # files picked, as an import (phone_add.py), then its review, save and undo as any import's
     ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
     # pages scanned, as one document, and that they were given up; how many documents' words are being read (phone_words.py)
@@ -401,7 +414,7 @@ PHONE: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
     # (saved, and read again, by /add alone, which refuses while something is still asked: never by /confirm or /reread)
     ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
-    ("GET", "/api/profiles/{pid}/imports"): ALLOW,
+    ("GET", "/api/profiles/{pid}/imports"): ALLOW, ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): ALLOW,
     # More (phone_more.py): what was changed, what has no screen, the profile's fields, one of a few at a time; the profile
     # removed, its name typed again; everything in it as a file for the save sheet (phone_export.py)
     ("GET", "/api/profiles/{pid}/phone/changes"): ALLOW, ("GET", "/api/profiles/{pid}/phone/also"): ALLOW,

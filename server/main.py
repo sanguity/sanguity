@@ -127,6 +127,8 @@ def background_workers() -> list:
 async def lifespan(app):
     if config.PHONE:
         phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
+        from . import phone_documents   # and the plain copy of a document that was made for the save sheet
+        phone_documents.clear()
         from . import phone_damage, phone_export, phone_more
         phone_export.clear()   # and an export that was being made or handed over, plain too
         phone_more.begins()   # its notices are this opening's, also of what the check below finds
@@ -281,6 +283,8 @@ async def lifespan(app):
         finally:
             for w in reversed(workers):
                 w.stop()
+            if config.PHONE:
+                phone_documents.forget()   # the pages of documents kept in memory
 
 
 app = FastAPI(title="Sanguity", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -2283,10 +2287,11 @@ def _delete_on_a_phone(db, s, pid, name, request):
     """delete_profile's work in phone mode. Whatever stops the deletion itself, nothing is removed. What follows takes the rest of
     it away, and no damage met there says that it didn't work: "said" is a sentence where a copy of the database still has
     their records (phone_damage.clear_copies), else null."""
-    from . import phone_damage, phone_export
+    from . import phone_damage, phone_documents, phone_export
     from .plainwords import cut, line
     gone = prof.delete_profile(db, pid, phone_damage.removed)
     phone_export.done(pid)   # its export waiting for the save sheet, or being made
+    phone_documents.forget(pid)   # a document's pages kept in memory, and its plain copy
     phone_words.forget(pid=pid)   # nor is the page being read now read on
     phone.past(watch_keys.publish, db)
     # (its name goes with it: there's nobody else to tell which one it was)
@@ -2949,12 +2954,14 @@ app.include_router(__import__("server.routes_household", fromlist=["router"]).ro
 app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)     # visit prep (#1668)
 if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone", fromlist=["router"]).router)   # its backup file and that file's password
+    app.include_router(__import__("server.routes_phone_review", fromlist=["router"]).router)   # an import's review, in words
     app.include_router(__import__("server.routes_phone_meds", fromlist=["router"]).router)   # its Medications, today's doses
     app.include_router(__import__("server.routes_phone_reminders", fromlist=["router"]).router)   # when its notifications come
     app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
     app.include_router(__import__("server.routes_phone_overview", fromlist=["router"]).router)   # its Overview
     app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
     app.include_router(__import__("server.routes_phone_more", fromlist=["router"]).router)   # its More: changes, the profile, the export
+    app.include_router(__import__("server.routes_phone_documents", fromlist=["router"]).router)   # its Documents, one, its pages
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving
