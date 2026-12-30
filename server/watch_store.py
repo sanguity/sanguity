@@ -805,9 +805,6 @@ def _gone(db, pid, names):
     return [n for n in names if n.endswith(".json") and n[:-5].isdecimal() and int(n[:-5]) not in live]
 
 
-# A server too puts back a summary an undo set aside and never committed, where reference deletes it. Not yet ruled (the owner's):
-# False makes it reference's (tests/test_server_unchanged.py asks both).
-SERVER_PUTS_SUMMARIES_BACK = True
 _ASIDE = re.compile(r"\.undoing-([0-9]{1,18})-[0-9a-f]+|([0-9]{1,18})\.json\.undoing-[0-9a-f]+")   # forget_import's: a summary, cycle records
 
 
@@ -821,8 +818,6 @@ def _put_back(db, pid):
         for name in _names(d):   # (one that can't be listed isn't empty: what comes next would delete what's in it)
             m = _ASIDE.fullmatch(name)
             iid = int(m.group(1) or m.group(2)) if m else None
-            if m and m.group(1) and not (config.PHONE or SERVER_PUTS_SUMMARIES_BACK):
-                continue
             if m and m.group(2) and (cycle_tracking.unreadable(db, pid) or not cycle_tracking.is_on(db, pid)):
                 continue
             if iid in live and not os.path.exists(to := os.path.join(d, f"{iid}.json")):

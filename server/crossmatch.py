@@ -960,7 +960,7 @@ def apply(db, pid, data):
             break
 
     if hidden or same:
-        for i, to in into.items() if config.PHONE else ():   # a series left out below: those that show its results are found by its names too
+        for i, to in into.items():   # a series left out below: those that show its results are found by its names too
             if not labs[i].get("txt") and all((i, n) in hidden for n in range(len(labs[i]["pts"]))):
                 for k in to:
                     labs[k] = {**labs[k], units.IDENTS: [*(labs[k].get(units.IDENTS) or []), *(labs[i].get(units.IDENTS) or [])]}

@@ -3,7 +3,7 @@ server's answer is the one it gave before the phone app (0.4.2). Each case is as
 
   python3 tests/test_server_unchanged.py
 """
-import atexit, errno, gzip, json, os, shutil, sqlite3, sys, tempfile, unittest, zlib
+import atexit, errno, gzip, itertools, json, os, shutil, sqlite3, sys, tempfile, unittest, zlib
 from datetime import date
 from unittest import mock
 
@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, activity, config, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, export, fhir_export,   # noqa: E402
                     history, jobs, kinds, main, profiles as prof, records, settings_import, supply, watch_keys, watch_store)
+from server.importers import ccda   # noqa: E402
 
 PW = "copper lantern harbor quietly"
 KEY = "ecg:" + "b" * 16
@@ -63,6 +64,27 @@ class Rules(unittest.TestCase):
         server, its = both(lambda: kinds.read("meta", {"problems": stored}))
         self.assertEqual((server, its), ({"problems": stored}, {"problems": [{"name": "Asthma"}]}))
 
+    def test_a_problems_and_an_allergys_impossible_date_is_said_once(self):
+        """(#1360) Two dates that aren't on the calendar are "2 dates" in the warning, on both, whatever reads them again."""
+        def entry(day, name, more):
+            return (f'<entry><act classCode="ACT" moodCode="EVN"><statusCode code="active"/><entryRelationship typeCode="SUBJ">'
+                    f'<observation classCode="OBS" moodCode="EVN"><effectiveTime><low value="{day}"/></effectiveTime>{name}{more}'
+                    '</observation></entryRelationship></act></entry>')
+
+        def section(code, title, x):
+            return f'<component><section><code code="{code}" codeSystem="2.16.840.1.113883.6.1"/><title>{title}</title>{x}</section></component>'
+        value = '<value xsi:type="CD" code="1" displayName="Made-up ache"/>'
+        body = section("11450-4", "Problems", entry("20230230", value, "")) + section("48765-2", "Allergies", entry(
+            "20230231", value, '<participant typeCode="CSM"><participantRole><playingEntity><name>Quince</name></playingEntity></participantRole></participant>'))
+        with tempfile.TemporaryDirectory() as d:
+            with open(p := os.path.join(d, "made-up.xml"), "w", encoding="utf-8") as f:
+                f.write('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                        '<templateId root="2.16.840.1.113883.10.20.22.1.2"/><effectiveTime value="20260401"/>'
+                        f'<component><structuredBody>{body}</structuredBody></component></ClinicalDocument>')
+            for out in both(lambda: ccda.parse({"made-up.xml": p})):
+                self.assertEqual(len(out["data"]["problems"]), 2, out)
+                self.assertIn("2 dates in the upload don't exist", " ".join(out["warnings"]))
+
     def test_files_left_out_of_an_export(self):
         db = sqlite3.connect(":memory:")
         db.row_factory = sqlite3.Row
@@ -100,7 +122,7 @@ class Kept(unittest.TestCase):
             watch_store.save_import(self.db, pid, summary, import_id=iid)
         return iid
 
-    def test_the_units_a_hidden_series_was_saved_with(self):
+    def test_the_units_a_hidden_series_was_saved_with_are_never_served(self):
         pid = self.profile()
         for _ in range(2):
             self.store(pid, labs=[{"name": "Glucose", "unit": "mg/dL", "panel": "Chem", "pts": [["2024-01-01T08:00:00", 90]], "txt": []}])
@@ -109,10 +131,12 @@ class Kept(unittest.TestCase):
         with dbm.transaction(self.db):   # said to be the same result: the second series' only point shows in the first
             self.db.execute("INSERT INTO same_results(profile_id, pair, a_key, b_key, same, value, at) VALUES(?, ?, ?, ?, 1, ?, 1)",
                             (pid, crossmatch.pair_hash(ka, kb), crypto.enc(ka), crypto.enc(kb), crypto.enc("{}")))
-        server, its = both(lambda: records._assemble(self.db, pid))
+        server, its = both(lambda: records.assemble(self.db, pid))
+        self.assertEqual(server["labs"], its["labs"])
         self.assertNotIn(records.LAB_IDS, server)
         self.assertEqual([k for s in server["labs"] for k in s if k.startswith("_")], [])
-        self.assertEqual([len(x) for x in its[records.LAB_IDS]], [2])
+        records._cache.clear()   # both read them of records kept from a server's reading too (server/series.py's tests do)
+        self.assertEqual(records.made(self.db, pid, "units saved with", None, lambda page, ids: [len(x) for x in ids]), [2])
 
     def test_cycle_records_nested_too_deep(self):
         pid = self.profile()
@@ -218,16 +242,25 @@ class Kept(unittest.TestCase):
             self.assertEqual(both(lambda: supply.estimate(self.db, pid, date(2026, 12, 3), meds=[], data={})), (OverflowError, {}))
 
     def test_a_summary_an_undo_set_aside_and_never_committed(self):
-        """Put back by both, until the owner rules; one line (SERVER_PUTS_SUMMARIES_BACK) makes a server delete it, as reference."""
-        for server_puts_back, on, there in ((True, False, True), (True, True, True), (False, False, False), (False, True, True)):
+        """A server too gives back both (the owner's exception, 2026-12-30); cycle records only where tracking is on."""
+        for on, tracking in itertools.product((False, True), repeat=2):
             pid = self.profile()
-            iid = self.watch(pid)
-            path = os.path.join(watch_store.imports_dir(pid), f"{iid}.json")
-            os.replace(path, os.path.join(watch_store.imports_dir(pid), f"{watch_store.UNDOING}{iid}-ab12cd34"))
-            with mock.patch.object(watch_store, "SERVER_PUTS_SUMMARIES_BACK", server_puts_back), phone(on):   # weakened: the switch under test
-                watch_store.migrate(self.db)
-            self.assertEqual(os.path.exists(path), there, (server_puts_back, on))
-            self.assertEqual([n for n in os.listdir(watch_store.imports_dir(pid)) if watch_store.UNDOING in n], [])
+            cycle_tracking.turn(self.db, pid, True, self.uid)
+            iid = self.watch(pid, cycle=True)
+            own = os.path.join(watch_store.imports_dir(pid), f"{iid}.json")
+            cyc = cycle_tracking.imported_path(pid, iid)
+            self.assertTrue(os.path.isfile(cyc))
+            os.replace(own, os.path.join(watch_store.imports_dir(pid), f"{watch_store.UNDOING}{iid}-ab12cd34"))
+            os.replace(cyc, cyc + watch_store.UNDOING + "ab12cd34")
+            if not tracking:   # the note alone: turning it off removes what's set aside itself
+                with mock.patch.object(cycle_tracking, "is_on", lambda db, p: False), phone(on):   # weakened: tracking as off, the files left
+                    watch_store.migrate(self.db)
+            else:
+                with phone(on):
+                    watch_store.migrate(self.db)
+            self.assertEqual((os.path.isfile(own), os.path.isfile(cyc)), (True, tracking), (on, tracking))
+            self.assertEqual([n for d in (watch_store.imports_dir(pid), cycle_tracking.imported_dir(pid)) if os.path.isdir(d)
+                              for n in os.listdir(d) if watch_store.UNDOING in n], [])
 
     def test_the_last_imports_undo_on_a_full_disk(self):
         """It only removes files, so there needs to be no room for it."""

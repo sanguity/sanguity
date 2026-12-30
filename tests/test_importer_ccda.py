@@ -570,26 +570,6 @@ class Refuse(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
-    def test_a_problems_and_an_allergys_impossible_date_is_said_once(self):
-        """(#1360) Two dates that aren't on the calendar are "2 dates" in the warning, whatever reads them again."""
-        def entry(day, name, more):
-            return (f'<entry><act classCode="ACT" moodCode="EVN"><statusCode code="active"/><entryRelationship typeCode="SUBJ">'
-                    f'<observation classCode="OBS" moodCode="EVN"><effectiveTime><low value="{day}"/></effectiveTime>{name}{more}'
-                    '</observation></entryRelationship></act></entry>')
-        problem = entry("20230230", '<value xsi:type="CD" code="1" displayName="Made-up ache"/>', "")
-        allergy = entry("20230231", VALUE, '<participant typeCode="CSM"><participantRole><playingEntity><name>Quince</name>'
-                                           '</playingEntity></participantRole></participant>')
-        d = tempfile.mkdtemp()
-        try:
-            p = os.path.join(d, "made-up.xml")
-            with open(p, "w", encoding="utf-8") as f:
-                f.write(document(("11450-4", "Problems", problem), ("48765-2", "Allergies", allergy)))
-            out = ccda.parse({"made-up.xml": p})
-            self.assertEqual(len(out["data"]["problems"]), 2, out)
-            self.assertIn("2 dates in the upload don't exist", " ".join(out["warnings"]))
-        finally:
-            shutil.rmtree(d, ignore_errors=True)
-
     def test_malformed_alongside_a_good_file_is_a_warning(self):
         r = ccda.parse(files("truncated.xml", "maple-grove-ccd.xml"))
         self.assertTrue(r["data"]["events"])
