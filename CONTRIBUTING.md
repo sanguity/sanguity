@@ -123,6 +123,7 @@ python tests/test_lab_test_pages.py    # "What is this test?" links: the table's
 python tests/test_explanations.py      # what records mean: the file, its wording lint, the route (#1520)
 python tests/test_repairs.py           # start-up repairs of older records: finished past a record that can't be read, nothing changed at a second start, undo as before (#1068)
 python tests/test_ready.py             # whether the install says it's ready for 0.5.0: the repairs still owed, what was left, the same in Settings and on the command line (#1068)
+python tests/test_watch_keys.py        # a phone upload secret whose row can't be read: kept in the receiver's file, ended with its maker's access, logged and counted (#1068)
 python tests/test_backups.py           # backups in Admin: schedule, pruning, late warning, restore check
 python tests/test_offsite.py           # off-site backups (#156): sealing core, phrase, envelope, retention, tables and settings
 python tests/test_offsite_s3.py        # off-site S3 target (#156): signing, parts, lock, listings, a fake S3

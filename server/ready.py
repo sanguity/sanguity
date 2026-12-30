@@ -8,7 +8,7 @@ The row is plain: names of repairs and counts, never what a record holds, nor wh
 import json, os, re, sqlite3
 
 from . import (atrest, config, cycle_tracking, db as dbm, doccat, edits, export, labmap, medications, milestones, profiles,
-               records, repairs, settings, settings_import, sync, watch_store)
+               records, repairs, settings, settings_import, sync, watch_keys, watch_store)
 
 ROW = "ready_for_0.5.0"
 FIRST = "0.4.2"   # the first version that writes the row
@@ -54,11 +54,14 @@ REPAIRS = {
     "uploaded health data": (["cycle_tracking.strip_old", "cycle_tracking.restored"], _health_data),
 }
 
+# what a start only reads, repairing nothing an older version left, and couldn't: counted in "left" too, never owed
+READ = {"phone upload secrets": watch_keys.repair_state}
+
 
 def look(db):
     """How the repairs stand, read only: {"schema", "owed": [names], "left": {name: how many}, "background": {"documents":
     those without their hash yet (doc_sha)}}. Asked in the process whose start ran them (repairs.py)."""
-    states = {name: state(db) for name, (_, state) in REPAIRS.items()}
+    states = {name: state(db) for name, state in [*((n, s) for n, (_, s) in REPAIRS.items()), *READ.items()]}
     return {"schema": db.execute("PRAGMA user_version").fetchone()[0],
             "owed": [n for n, s in states.items() if s["owed"]],
             "left": {n: s["left"] for n, s in states.items() if s["left"]},

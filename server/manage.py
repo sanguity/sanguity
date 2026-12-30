@@ -945,7 +945,7 @@ def _command(db, argv):
         atrest.check_key(db)
         done = atrest.seal_everything(db)
         # (#1189) the receiver's secrets file, written again from the database with the newest key, as the app's start
-        # does: never read (it may be sealed with a key the key file no longer has)
+        # does: read only for a secret whose own row is damaged (it may be sealed with a key the key file no longer has)
         from . import watch_keys
         watch_keys.publish(db)
         print(f"Re-encrypted {done['files']} files and {done['fields']} database fields with the newest key "

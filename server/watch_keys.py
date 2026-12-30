@@ -11,8 +11,8 @@ Where things are kept:
       goes with the profile when it's deleted and is re-encrypted with a new key; not in the settings registry, so
       it's never in the merged settings, an export, or a reset): {"secret", "slot", "created", "by"}
   config.WATCH_KEYS (compose: WATCH_DIR/keys/receiver-secrets.json), sealed with crypto.write_file: every profile's
-      secret and slot, rewritten by publish() at start-up and after each change; the receiver reads it (and notices
-      when it changes)
+      secret and slot, and its row's "changed" (_carried's), rewritten by publish() at start-up and after each change;
+      the receiver reads it (and notices when it changes)
   the summaries: the receiver writes slot "" to its own top folder, as before (public/daily.json, which
       config.WATCH_FILE names), and any other slot to profiles/<slot>/ (public/profiles/<slot>/daily.json)
   the meta row "watch_deleted": the slots of deleted profiles ({slot: token}), in the file as "deleted", so the
@@ -30,13 +30,25 @@ Installs from before #46 had one secret (auth/watch_secret) and one summary, rea
 watch_file is config.WATCH_FILE). That keeps working: the receiver accepts the old secret for slot "" until the first
 profile makes a secret of its own here ("legacy": false in the file), and that profile keeps slot "", so its watch
 history carries on. Every other profile gets a slot of its own, its id.
+
+A row that can't be read (#1068) is left as it is, said in the log and counted (repair_state). The receiver's file has
+the only other copy of its secret, so publish() carries that over (_carried) until the row can be read, a new secret
+replaces it, or its maker's access ends. On a phone, which has no receiver, none of this is done.
 """
-import json, math, os, secrets, stat, time
+import json, math, os, re, secrets, stat, time
 from urllib.parse import urlsplit
 
-from . import config, crypto, db as dbm, watch_store
+from . import config, crypto, db as dbm, repairs, watch_store
 
 KEY = "_watch.receiver"   # a settings-table row, not a registry setting (settings.py skips keys it doesn't define)
+
+
+REPAIR = "watch_keys.publish"   # in repairs.py: the profiles whose row the last publish() couldn't read
+
+
+def _whole(slot, secret):
+    """Whether they are a slot and a secret as the receiver takes them."""
+    return isinstance(slot, str) and re.fullmatch("[0-9]{0,19}", slot) and isinstance(secret, str) and secret and secret.isascii()
 
 
 def _row(db, pid):
@@ -45,9 +57,59 @@ def _row(db, pid):
         return None
     try:
         v = json.loads(crypto.dec(r["sealed"]))
-    except (ValueError, TypeError, crypto.KeyError_):
+    except (ValueError, TypeError, crypto.KeyError_) + (() if config.PHONE else (RecursionError,)):
         return None
-    return v if isinstance(v, dict) and v.get("secret") else None
+    if not isinstance(v, dict) or not v.get("secret"):
+        return None
+    return v if config.PHONE or _whole(v.get("slot"), v["secret"]) and isinstance(v.get("by"), (int, type(None))) else None
+
+
+def _regular(path, most):
+    """The bytes of a file in a folder the app shares, b"" for more than most: a regular file only, so no link is followed,
+    and a FIFO there doesn't hold up the caller (opened without waiting). Raises OSError."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+    with os.fdopen(fd, "rb") as f:
+        raw = f.read(most + 1) if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else b""
+    return raw if len(raw) <= most else b""
+
+
+KEYS_MAX = 16 * 1024 * 1024   # bytes of the receiver's file _carried reads: under 300 a profile, there or deleted, so 50,000 fit
+
+
+def _damaged(db, pid):
+    """Whether the profile has a row, and it can't be read."""
+    return not config.PHONE and _row(db, pid) is None and bool(db.execute(
+        "SELECT 1 FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, pid)).fetchone())
+
+
+def _carried(db, pid):
+    """The {"slot", "secret"} the receiver's file has for a profile whose row can't be read; None where that file can't
+    be read or doesn't plainly have one of its own, and always for a profile without a row: its secret ended. Nor one
+    from another "changed" than the row's: a secret replaced since, whose maker isn't the row's (the file couldn't be
+    written then, or the row came with a backup). An older version's entry doesn't say, and is taken."""
+    if not _damaged(db, pid):
+        return None
+    try:
+        raw = _regular(config.WATCH_KEYS, KEYS_MAX)
+        doc = json.loads(crypto.unseal(raw)) if crypto.encrypted(raw) else None   # (one in plain isn't publish()'s)
+    except (OSError, ValueError, RecursionError, crypto.KeyError_):
+        return None
+    entries = doc.get("profiles") if isinstance(doc, dict) else None
+    entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+    mine = [e for e in entries if e.get("profile") == pid]
+    if len(mine) != 1 or not _whole(mine[0].get("slot"), mine[0].get("secret")) or mine[0]["slot"] not in ("", str(int(pid))):
+        return None
+    if "changed" in mine[0] and mine[0]["changed"] != db.execute(
+            "SELECT changed FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, pid)).fetchone()[0]:
+        return None
+    if sum(e.get("secret") == mine[0]["secret"] for e in entries) != 1:   # another profile's too: whose, nobody can say
+        return None
+    return {"slot": mine[0]["slot"], "secret": mine[0]["secret"]}
+
+
+def _held(db, pid):
+    """The profile's secret and slot as the receiver is told them: its row's, else what is carried over; or None."""
+    return _row(db, pid) or _carried(db, pid)
 
 
 def _same(a, b):
@@ -70,9 +132,9 @@ def summary_path(slot):
 
 
 def _slot_for(db, pid):
-    row = _row(db, pid)
-    if row is not None:
-        return row["slot"]
+    held = _held(db, pid)
+    if held is not None:
+        return held["slot"]
     return "" if first_profile(db) == pid else str(int(pid))
 
 
@@ -97,12 +159,17 @@ def retire_unused(db):
 def publish(db):
     """Write the receiver's secrets file from the database. Returns True, or False when its folder isn't there
     (an install whose compose file doesn't mount WATCH_DIR/keys yet), saying so in the log."""
-    profiles = []
-    for r in db.execute("SELECT s.profile_id AS pid FROM settings s JOIN profiles p ON p.id=s.profile_id "
+    profiles, damaged = [], {}
+    for r in db.execute("SELECT s.profile_id AS pid, s.changed FROM settings s JOIN profiles p ON p.id=s.profile_id "
                         "WHERE s.key=? AND s.user_id IS NULL ORDER BY s.profile_id", (KEY,)).fetchall():
-        row = _row(db, r["pid"])
-        if row:
-            profiles.append({"profile": r["pid"], "slot": row["slot"], "secret": row["secret"]})
+        held = _held(db, r["pid"])
+        if held:
+            profiles.append({"profile": r["pid"], "slot": held["slot"], "secret": held["secret"],
+                             **({} if config.PHONE else {"changed": r["changed"]})})   # (for _carried; the receiver passes over it)
+        if _damaged(db, r["pid"]):
+            damaged[r["pid"]] = held is not None
+    if not config.PHONE:
+        _say(db, damaged)
     from . import cycle_tracking   # which profiles turned cycle tracking on, and deletions asked for (#183)
     doc = {"version": 1, "legacy": legacy_in_use(db), "profiles": profiles, **cycle_tracking.keys_doc(db),
            "deleted": deleted(db), "slots": read_slots(db)}
@@ -117,6 +184,29 @@ def publish(db):
     return True
 
 
+def _say(db, damaged):
+    """Note the profiles whose row can't be read ({profile: whether its secret is carried over}), each said in the log
+    once a start."""
+    said = repairs.left(db, REPAIR)
+    for pid, carried in damaged.items():
+        if pid not in said:
+            cant = f"The phone upload secret of profile {pid} can't be read, damaged or without the key it was written with"
+            if maker(db, pid) is None:   # end_lost takes it, later in this start
+                print(f"{cant}, and nobody is known to have made it, so it ends: its phone can't upload until a new secret "
+                      "is made on its Sources page (Phone and watch).", flush=True)
+                continue
+            print(f"{cant}: it is left as it is, and tried again at the next start. "
+                  + ("Its phone can go on uploading with the copy the watch receiver has. " if carried else
+                     "The watch receiver has no copy of it either, so its phone can't upload. ")
+                  + "Making a new secret on its Sources page (Phone and watch) mends it.", flush=True)
+    repairs.tried(db, REPAIR, damaged)
+
+
+def repair_state(db):
+    """How many rows the last publish() couldn't read (repairs.py). Never owed: every start tries them again."""
+    return repairs.state(db, {REPAIR: lambda: False})
+
+
 def read_slots(db):
     """Every receiver slot a profile reads, or would with a phone set up (its own, or slot "" for the first), sorted:
     in the file as "slots", so the receiver deletes, after a grace period, a slot none names (#593)."""
@@ -124,13 +214,18 @@ def read_slots(db):
     out = set()
     for r in db.execute("SELECT id, watch_file FROM profiles").fetchall():
         out.add(_slot_for(db, r["id"]))
-        wf = r["watch_file"]
+        wf, named = r["watch_file"], False
         if _same(wf, config.WATCH_FILE):
             out.add("")
+            named = True
         elif wf:
             parts = os.path.relpath(os.path.abspath(wf), pub).split(os.sep)
-            if len(parts) == 3 and parts[0] == "profiles" and parts[1].isdigit() and parts[2] == "daily.json":
+            named = len(parts) == 3 and parts[0] == "profiles" and parts[1].isdigit() and parts[2] == "daily.json"
+            if named:
                 out.add(parts[1])
+        # nothing says which slot a damaged row's is: "" is kept too, unless a profile deleted from it asked for it to go
+        if not named and _damaged(db, r["id"]) and _held(db, r["id"]) is None and "" not in deleted(db):
+            out.add("")
     return sorted(out, key=lambda s: (s != "", int(s) if s else 0))
 
 
@@ -153,7 +248,7 @@ def forget(db, pid):
     slot = _slot_for(db, pid)
     path = summary_path(slot)
     for r in db.execute("SELECT id, watch_file FROM profiles WHERE id != ?", (pid,)).fetchall():
-        if _same(r["watch_file"], path) or (_row(db, r["id"]) or {}).get("slot") == slot:
+        if _same(r["watch_file"], path) or (_held(db, r["id"]) or {}).get("slot") == slot:
             return None
     asked = deleted(db)
     asked[slot] = f"{dbm.now()}-{secrets.token_hex(4)}"   # a new token: slot "" is deleted again
@@ -204,13 +299,13 @@ def addresses(request_host="", origins=None, url=None):
 
 
 def with_secret(db):
-    """How many profiles' phones upload with a secret: their own, or the install's single one from before #46 (the
-    first profile's, once a phone has sent it something). Each needs the new address when the upload address changes
+    """How many profiles' phones upload with a secret: their own (also one carried over, its row damaged), or
+    the install's single one from before #46 (the first profile's, once a phone has sent it something). Each needs the new address when the upload address changes
     (General, #1000, #1003)."""
     n = sum(1 for r in db.execute("SELECT profile_id FROM settings WHERE key=? AND profile_id IS NOT NULL AND user_id IS NULL",
-                                  (KEY,)) if _row(db, r["profile_id"]) is not None)
+                                  (KEY,)) if _held(db, r["profile_id"]) is not None)
     first = first_profile(db)
-    legacy = first is not None and _row(db, first) is None and legacy_in_use(db) and last_upload(None, True) is not None
+    legacy = first is not None and _held(db, first) is None and legacy_in_use(db) and last_upload(None, True) is not None
     return n + legacy
 
 
@@ -258,12 +353,9 @@ def _received(path, seen):
     no note (a receiver from before), or one that isn't its shape, the summary's own time, as before."""
     if seen is None:
         return None
-    try:   # a regular file only: no link followed, and a FIFO there doesn't hold up the request (opened without waiting)
-        fd = os.open(os.path.join(os.path.dirname(path), RECEIVED_NAME),
-                     os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
-        with os.fdopen(fd, "rb") as f:
-            raw = f.read(RECEIVED_MAX + 1) if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else b""
-        doc = json.loads(crypto.unseal(raw)) if raw and len(raw) <= RECEIVED_MAX else None
+    try:
+        raw = _regular(os.path.join(os.path.dirname(path), RECEIVED_NAME), RECEIVED_MAX)
+        doc = json.loads(crypto.unseal(raw)) if raw else None
     except (OSError, ValueError, RecursionError, crypto.KeyError_):
         doc = None
     t = doc.get("received") if isinstance(doc, dict) else None
@@ -312,9 +404,11 @@ def receiver_wrote(row, legacy):
 
 
 def maker(db, pid):
-    """The account that made the profile's secret (its id), or None."""
-    row = _row(db, pid)
-    return row.get("by") if row else None
+    """The account that made the profile's secret (its id), or None. Where the row can't be read, its changed_by: only
+    rotate() writes it, with the same account, and sealing the row again leaves it."""
+    if (row := _row(db, pid)) or not _damaged(db, pid):
+        return row.get("by") if row else None
+    return db.execute("SELECT changed_by FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, pid)).fetchone()[0]
 
 
 def end_lost(db):
@@ -327,7 +421,10 @@ def end_lost(db):
     for r in db.execute("SELECT profile_id FROM settings WHERE key=? AND user_id IS NULL AND profile_id IS NOT NULL",
                         (KEY,)).fetchall():
         pid, by = r["profile_id"], maker(db, r["profile_id"])
-        if by is None or db.execute("""SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.user_id=?
+        # nobody named: a row that can be read is from before #929, and stays. One that can't be read ends: its maker's
+        # account may be gone (which empties changed_by), and carried over, the secret would outlive their access for
+        # good, where ending it costs a new secret
+        if by is None and not _damaged(db, pid) or by is not None and db.execute("""SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.user_id=?
                                        AND m.profile_id=? AND m.role IN ('owner', 'editor') AND u.disabled=0""", (by, pid)).fetchone():
             continue
         name = db.execute("SELECT username FROM users WHERE id=?", (by,)).fetchone()
@@ -345,10 +442,11 @@ def rotate(db, pid, by):
     transaction; call publish() after it commits. Returns the secret, the only time it's given out."""
     slot = _slot_for(db, pid)
     secret = secrets.token_urlsafe(32)
+    # (changed: never the one before's, also in the same second or with the clock set back, as _carried goes by it)
     v = json.dumps({"secret": secret, "slot": slot, "created": dbm.now(), "by": by}, separators=(",", ":"))
     db.execute("""INSERT INTO settings(key, profile_id, user_id, value, sealed, changed, changed_by) VALUES(?, ?, NULL, NULL, ?, ?, ?)
                   ON CONFLICT(key, IFNULL(profile_id, 0), IFNULL(user_id, 0))
-                  DO UPDATE SET sealed=excluded.sealed, changed=excluded.changed, changed_by=excluded.changed_by""",
+                  DO UPDATE SET sealed=excluded.sealed, changed=MAX(excluded.changed, changed + 1), changed_by=excluded.changed_by""",
                (KEY, pid, crypto.enc(v), dbm.now(), by))
     if slot == "":
         dbm.meta_set(db, RETIRED, str(dbm.now()))
