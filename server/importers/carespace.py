@@ -28,7 +28,7 @@ another clinic's export can have a document of the same name. Series: "loinc:<co
 import collections, hashlib, json, posixpath, re
 
 from . import ccda, common
-from .common import text_results, under
+from .common import opened, text_results, under
 from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, kept_flag, lab_day_sub, lab_day_title, loinc_of, number_text,
                      pounds, range_edge, range_text, real, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
                      value_number, ymd)
@@ -89,7 +89,7 @@ def reads(files):
 
 def _head(path, n=4096):
     try:
-        with open(path, "rb") as f:
+        with opened(path) as f:
             return f.read(n).decode("utf-8", "replace")
     except OSError:
         return ""
@@ -109,7 +109,7 @@ def detect(files):
 def _json(files, rel):
     if json_cost(files[rel]) > JSON_MEMORY:   # read whole, into objects (#1186)
         raise json_too_large(rel)
-    with open(files[rel], "rb") as f:
+    with opened(files[rel]) as f:
         raw = f.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{rel} is larger than {MAX_BYTES // 1024 ** 2} MB, too large for a portal export.")
@@ -128,7 +128,7 @@ def _json(files, rel):
 def _ccd(files, rel):
     """The CCD's root, read by ccda's loader with its refusals: a declaration, a document over 25 MB, more tags or a
     larger tree than a health summary has (#1186: read with ET.fromstring, 16 MB of "<a/>" was a tree of 400 MB)."""
-    with open(files[rel], "rb") as f:
+    with opened(files[rel]) as f:
         raw = f.read(ccda.MAX_BYTES + 1)
     return ccda.load_bytes(rel, raw)
 
@@ -185,7 +185,10 @@ def parse(files, org=None, tag=None):
     panels = {p.get("id"): p for p in panels}
     ccd_rel = next((root + c for c in CCDS if root + c in files), None)
     ccd = _ccd(files, ccd_rel) if ccd_rel else None
+    common.passed_over(*(r for r in reads(files) if r[len(root):] not in CCDS and not r.lower().endswith((".csv", ".tsv"))))   # (those hold records)
+    common.took(root + RESULTS, root + PANELS, *([ccd_rel] if ccd_rel else []))
     warnings = []
+    left = common.LeftOut(warnings)
     if ccd is not None:
         ccda.whose(ccd)
     said = _org(ccd) if ccd is not None else None   # (#968) the clinic as the export names it
@@ -217,14 +220,14 @@ def parse(files, org=None, tag=None):
     # ---- lab results
     by_day = collections.defaultdict(lambda: collections.defaultdict(list))
     first_t = {}
-    no_date = no_name = 0
+    no_date, no_name = [], 0
     for r in results:
         v, ref = r.get("value") or {}, r.get("referenceRange") or {}
         if not isinstance(v, dict):
             v = {"value": v}
         t = r.get("observationDateTz") or r.get("observationDate")
         if not t or not says_a_date(t):
-            no_date += 1
+            no_date.append(r.get("name"))
             continue
         if not ymd(t) or not iso(t):   # not on the calendar or the clock (#1360): left out, said once by the parse's own warning
             continue
@@ -259,10 +262,12 @@ def parse(files, org=None, tag=None):
         else:
             s["txt"].append([iso(t), raw])
         panel_votes[name][pan] += 1
-    if no_date:
-        warnings.append(f"{no_date} lab result{'s' if no_date != 1 else ''} had no date and {'were' if no_date != 1 else 'was'} left out.")
+    if n := len(no_date):
+        left.add(f"{n} lab result{'s' if n != 1 else ''} had no date and {'were' if n != 1 else 'was'} left out.",
+                 n, "result has no date", "results have no date", each=no_date)
     if no_name:
-        warnings.append(f"{no_name} lab result{'s' if no_name != 1 else ''} had no test name and {'were' if no_name != 1 else 'was'} left out.")
+        left.add(f"{no_name} lab result{'s' if no_name != 1 else ''} had no test name and {'were' if no_name != 1 else 'was'} left out.",
+                 no_name, "result has no test name", "results have no test name")
     for day, pans in by_day.items():
         ids = []
         for pan, rows in pans.items():
@@ -439,7 +444,9 @@ def parse(files, org=None, tag=None):
 
     if dupes:
         n = sum(dupes.values())
-        warnings.append(f"{n} entr{'ies' if n != 1 else 'y'} repeated another exactly and {'were' if n != 1 else 'was'} left out.")
+        left.add(f"{n} entr{'ies' if n != 1 else 'y'} repeated another exactly and {'were' if n != 1 else 'was'} left out.",
+                 n, "entry repeats another exactly", "entries repeat others exactly", so=("it's added once", "each is added once"))
+    left.say()
     order = sorted(events, key=lambda e: e["t"])
     return {"data": {"source": f"CareSpace export · {org}", "events": order, "details": details, "labs": series,
                      "upcoming": upcoming, "problems": problems, "costs": [],
