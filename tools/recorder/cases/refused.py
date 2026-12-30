@@ -42,6 +42,7 @@ LEFT_OUT = {
     "ocr/make_quest_scan.py": "makes the scan",
     "ocr/quest-scan-tesseract-lines.json": "what text recognition read, for a test",
     "recorder_keys_blind.json": "values the server stores keyed or hashed, for tests/test_recorder_keys.py",
+    "old-installs/": "an install of each older release, packed, for tests/test_recorder_old.py: a data folder, never an upload",
     "payments-choose/": "taken: an Actual Budget export for the tests of choosing from a payments file, with the columns "
                         "of the upload case payments-csv/actual-budget",
     "today_doses.json": "a table of doses for a test",
