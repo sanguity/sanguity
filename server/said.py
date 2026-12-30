@@ -15,6 +15,7 @@ CODES = {   # {code: where it's used}
     "offsite_tick_key_file": "the tick that the key file is kept somewhere else isn't ticked",
     "offsite_not_tested": "a new place or sign-in saved without a passing Test connection",
     "offsite_need_phrase": "off-site copies under a recovery phrase with none confirmed",
+    "appeal_field": "a refusal of an appeal's form about one of its fields, named in field (routes_appeals._said)",
 }
 
 

@@ -339,16 +339,14 @@ async function aplLetterView(id) {
 }
 
 /* ---------------------------------------------------------------- the form: Appeal this claim…, Change…, Next level… */
-// a refusal's words (appeals.py check) -> the field they name, focused: the first that matches, in this order
-const APL_FIELD_OF = [[/^The status/, "#aplStatus"], [/^(The|Give the) decision's date/, "#aplDecided"], [/^(The|Give the) day it was sent/, "#aplFiled"],
-  [/^(The|Give the) denial notice/, "#aplDenied"], [/^(The|Give the) bill's date/, "#aplDenied"], [/^Say what was decided|^The outcome/, "#aplOutcome"], [/^The amount/, "#aplAmount"],
-  [/^The plan's reference/, "#aplRef"], [/^The note/, "#aplNote"], [/^Give your own days/, "#aplDaysFile"], [/^Pick a level/, "aplLevel"],
-  [/^Pick (what the care|a choice of care)|choice of care\.$/, "aplCare"], [/^Pick the rules/, "#aplRule"]];
+// a refusal's field (code appeal_field, appeals.py AppealError) -> its control, focused: an id, or a radio group's name
+const APL_FIELD_ID = {status: "#aplStatus", decided: "#aplDecided", filed: "#aplFiled", denied: "#aplDenied", outcome: "#aplOutcome",
+  amount: "#aplAmount", ref: "#aplRef", note: "#aplNote", days_file: "#aplDaysFile", level: "aplLevel", care: "aplCare", rule: "#aplRule"};
 /* the form, in the drawer. a: the appeal changed (Change…); else a new one, o: {claim: its claim's event id} (Appeal
    this claim…), {next: the decided appeal before it} (Next level…), and with either {doc: a document linked to it as
    it's saved, back: the event id of the drawer it came from} (Link to an appeal…). A new one's rule is the card's of
    the claim's insurer (aplRuleFrom: GET …/insurance, once, as it opens); Next level…'s from the one before
-   (aplNextBody). A refusal says the server's words, focus on the field they name (APL_FIELD_OF); a rule switched draws
+   (aplNextBody). A refusal says the server's words, focus on the field it names (APL_FIELD_ID); a rule switched draws
    the levels and care again, keeping those the new rule has, says so, and leaves focus on the menu. (claim appeals 3)
    A dispute of a bill: {bill: its id} (Dispute this bill…, costs.js), a dispute's Change… and Next level…; its rules
    APL_BILL_RULES (No dates first, read from no card), its levels the billing office's then an independent process, no
@@ -460,10 +458,12 @@ async function aplForm(a, o = {}) {
       prev: a ? a.prev ?? null : next ? next.id : null, amount: amount.value.trim() || null, ref: ref.value.trim() || null,
       note: words.value.trim() || null,
       ...(a ? {was: a.rev} : bill ? {of: "bill", bill: billId} : {claim: claimId, ...(o.doc ? {links: [{doc: o.doc}]} : {})})};   // (#1563) a change refused when someone saved it since
+    let refused = null;
     const at = drawerNow(), j = await ownSend(a ? "PUT" : "POST", a ? `appeals/${a.id}` : "appeals", out, msg,
-      a && (() => aplById(a.id) ? aplForm(aplById(a.id)) : closeDrawer()), bill ? "Couldn't save the dispute" : "Couldn't save the appeal");
+      a && (() => aplById(a.id) ? aplForm(aplById(a.id)) : closeDrawer()), bill ? "Couldn't save the dispute" : "Couldn't save the appeal",
+      answer => { refused = answer; });
     if (!j) {
-      const said = msg.textContent, to = APL_FIELD_OF.find(([re]) => re.test(said))?.[1];
+      const to = refused?.code === "appeal_field" ? APL_FIELD_ID[refused.field] : null;
       const x = !to ? null : to.startsWith("#") ? form.querySelector(to) : form.querySelector(`input[name=${to}]:checked`) || form.querySelector(`input[name=${to}]`);
       if (x && x.isConnected && x.checkVisibility()) x.focus();
       return;

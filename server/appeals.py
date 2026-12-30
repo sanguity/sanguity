@@ -109,35 +109,40 @@ _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class AppealError(ValueError):
-    """Refused, in words a person reads (400)."""
+    """Refused, in words a person reads (400). field: the appeal's form's field they're about, where they name one
+    (appeals.js; the answer's code is then appeal_field)."""
+
+    def __init__(self, words, field=None):
+        super().__init__(words)
+        self.field = field
 
 
 class NotHere(AppealError):
     """What it names isn't this profile's (404)."""
 
 
-def _day(v, what):
+def _day(v, what, field):
     if v is None or v == "":
         return None
     if not isinstance(v, str) or not _DAY.match(v):
-        raise AppealError(f"Give the {what} as a date (YYYY-MM-DD).")
+        raise AppealError(f"Give the {what} as a date (YYYY-MM-DD).", field)
     try:
         d = date.fromisoformat(v)
     except ValueError:
-        raise AppealError(f"The {what} isn't a day on the calendar.") from None
+        raise AppealError(f"The {what} isn't a day on the calendar.", field) from None
     if not calendar.within(d):
-        raise AppealError(f"Give the {what} as a day {calendar.WITHIN}.")
+        raise AppealError(f"Give the {what} as a day {calendar.WITHIN}.", field)
     return d
 
 
-def _text(v, limit, what):
+def _text(v, limit, what, field):
     if v is None or v == "":
         return None
     if not isinstance(v, str):
-        raise AppealError(f"The {what} is text.")
+        raise AppealError(f"The {what} is text.", field)
     v = v.strip()
     if len(v) > limit:
-        raise AppealError(f"The {what} is at most {limit:,} characters.")
+        raise AppealError(f"The {what} is at most {limit:,} characters.", field)
     return v or None
 
 
@@ -145,12 +150,12 @@ def _days(v):
     if v is None:
         return {"file": None, "decide": None}
     if not isinstance(v, dict) or set(v) - {"file", "decide"}:
-        raise AppealError(OWN_DAYS)
+        raise AppealError(OWN_DAYS, "days_file")
     out = {}
     for k in ("file", "decide"):
         n = v.get(k)
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= DAYS_MAX):
-            raise AppealError(OWN_DAYS)
+            raise AppealError(OWN_DAYS, "days_file")
         out[k] = n
     return out
 
@@ -178,9 +183,9 @@ def check(f):
             raise AppealError(BILL_RULE_WORDS)
         level = f.get("level") or BILL_FIRST
         if not isinstance(level, str) or level not in BILL_RULES[rule]:
-            raise AppealError("Pick a level the rule you picked has.")
+            raise AppealError("Pick a level the rule you picked has.", "level")
         if f.get("care") is not None:
-            raise AppealError("The rule you picked has no choice of care.")
+            raise AppealError("The rule you picked has no choice of care.", "care")
         care, notice = None, "bill's date"
     else:
         if f.get("bill") is not None:
@@ -190,48 +195,48 @@ def check(f):
             raise AppealError(SAY_CLAIM)
         rule = f.get("rule") or "aca"
         if not isinstance(rule, str) or rule not in RULES:
-            raise AppealError(RULE_WORDS)
+            raise AppealError(RULE_WORDS, "rule")
         level = f.get("level") or FIRST[rule]
         if not isinstance(level, str) or level not in RULES[rule]:
-            raise AppealError("Pick a level the rule you picked has.")
+            raise AppealError("Pick a level the rule you picked has.", "level")
     status = f.get("status") or "drafting"
     if not isinstance(status, str) or status not in STATUS:
-        raise AppealError("The status is drafting, sent, decided or withdrawn.")
+        raise AppealError("The status is drafting, sent, decided or withdrawn.", "status")
     if of == "claim":
         care = f.get("care") or None
         if CARE[rule] and care is None:
-            raise AppealError("Pick what the care is.")
+            raise AppealError("Pick what the care is.", "care")
         if care is not None and not CARE[rule]:
-            raise AppealError("The rule you picked has no choice of care.")
+            raise AppealError("The rule you picked has no choice of care.", "care")
         if care is not None and (not isinstance(care, str) or care not in CARE[rule]):
-            raise AppealError("Pick a choice of care the rule you picked has.")
+            raise AppealError("Pick a choice of care the rule you picked has.", "care")
         notice = "denial notice's date"
-    denied = _day(f.get("denied"), notice)
-    filed = _day(f.get("filed"), "day it was sent")
-    decided = _day(f.get("decided"), "decision's date")
+    denied = _day(f.get("denied"), notice, "denied")
+    filed = _day(f.get("filed"), "day it was sent", "filed")
+    decided = _day(f.get("decided"), "decision's date", "decided")
     if status in ("sent", "decided") and filed is None:
-        raise AppealError("Give the day it was sent.")
+        raise AppealError("Give the day it was sent.", "filed")
     if filed and denied and filed < denied:
-        raise AppealError(f"The day it was sent is before the {notice}.")
+        raise AppealError(f"The day it was sent is before the {notice}.", "filed")
     if status == "decided" and decided is None:
-        raise AppealError("Give the decision's date.")
+        raise AppealError("Give the decision's date.", "decided")
     if decided and filed and decided < filed:
-        raise AppealError("The decision's date is before the day it was sent.")
+        raise AppealError("The decision's date is before the day it was sent.", "decided")
     outcome = None
     if status == "decided":
         outcome = f.get("outcome")
         if not outcome:
-            raise AppealError("Say what was decided.")
+            raise AppealError("Say what was decided.", "outcome")
         if not isinstance(outcome, str) or outcome not in OUTCOMES:
-            raise AppealError("The outcome is approved, partly approved or upheld.")
+            raise AppealError("The outcome is approved, partly approved or upheld.", "outcome")
     prev = f.get("prev")
     if prev is not None and (isinstance(prev, bool) or not isinstance(prev, int) or prev < 1):
         raise AppealError(NO_PREV)
     try:
         amount = costplan.amount(f.get("amount"), "amount in question", optional=True)
     except costplan.PlanError as x:
-        raise AppealError(str(x)) from None
-    ref, note = _text(f.get("ref"), REF_MAX, "plan's reference"), _text(f.get("note"), NOTE_MAX, "note")
+        raise AppealError(str(x), "amount") from None
+    ref, note = _text(f.get("ref"), REF_MAX, "plan's reference", "ref"), _text(f.get("note"), NOTE_MAX, "note", "note")
     days = _days(f.get("days")) if rule == "other" else None
     iso = lambda d: d.isoformat() if d else None   # noqa: E731
     head = {"of": "bill", "bill": bill} if of == "bill" else {"of": "claim", "claim": claim}
