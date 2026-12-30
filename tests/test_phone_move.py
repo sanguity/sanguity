@@ -345,6 +345,34 @@ class Whose(unittest.TestCase):
         r, _ = brought(pid, files_of(events=[visit(3, "Another")]))   # (an export with none says nothing of them)
         self.assertNotIn(OWN_STAY, said(r))
 
+    def test_what_is_a_record(self):
+        """One result typed in, a line of a schedule, a scan, a note: with any of them the profile keeps its own settings."""
+        who = phone.session(made.DB)
+
+        def do(fn):
+            def one(pid):
+                with dbm.transaction(made.DB):
+                    fn(pid)
+            return one
+
+        def typed(pid):
+            body = {"kind": "labs", "day": "2026-11-18", "rows": [{"test": "Hemoglobin", "value": "13.4", "unit": "g/dL"}]}
+            mark = inside("POST", f"/api/profiles/{pid}/phone/type", body).json()["mark"]
+            self.assertEqual(inside("POST", f"/api/profiles/{pid}/phone/type", {**body, "save": True, "mark": mark}).status_code, 201)
+
+        for name, does in {
+                "typed": typed, "schedule": do(lambda pid: med_reminders.add(made.DB, pid, who, {"text": "Made up", "from": "2026-01-01", "times": ["08:00"]})),
+                "note": do(lambda pid: journal.add(made.DB, pid, who, {"kind": "note", "t": "2026-03-03T10:00", "note": "Slept"})),
+                "own medication": do(lambda pid: medications.add_own(made.DB, pid, who, {"name": "Zinc", "start": "2026-01-05"})),
+                "document": do(lambda pid: made.DB.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?,?,?,'pdf')", (f"doc{pid}", pid, crypto.enc("/nowhere"))))}.items():
+            with self.subTest(name):
+                pid = new_profile()
+                does(pid)
+                was = own(pid)
+                r, _ = brought(pid, files_of(about=ABOUT))
+                self.assertEqual((about_of(r), OWN_STAY in said(r)), (None, True), said(r))
+                self.assertEqual((own(pid), units()), (was, None))
+
     def test_what_they_chose_stays_and_the_rest_comes(self):
         """Settings typed in More before their own export is added: those stay, and are named where the export says something else."""
         want = settings.from_file(ABOUT)

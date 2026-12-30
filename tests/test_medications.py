@@ -2721,7 +2721,7 @@ class InTheRecords(unittest.TestCase):
 
     def test_your_own_started_again_the_day_it_began_and_stopped(self):
         """It's taken from that day; so it is once its stop was undone and once it was removed and put back."""
-        from server import clock, export, profiles
+        from server import clock, export, phone_type, profiles
         day = clock.today().isoformat()
         db = dbm.connect()
         try:
@@ -2740,6 +2740,7 @@ class InTheRecords(unittest.TestCase):
                 (row,) = medications.listing(db, pid)
                 self.assertEqual(row["again"], [{"from": day, "to": "", "reason": "", "anew": True}])
                 self.assertEqual(export._med_entry(row)["again"], row["again"])
+                self.assertEqual(phone_type.own_medication(db, uid, {"key": key, "again": row["again"]})["again"], row["again"])
                 self.assertEqual(medications.check_again(row["again"]), row["again"])   # (what its removal's Undo sends back)
             profiles.delete_profile(db, pid)
         finally:

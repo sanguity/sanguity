@@ -45,6 +45,7 @@ def pages(pid):
             get(at + f"/phone/labs/{r['key']}?span=all")
     for m in [*(meds.get("now") or []), *(meds.get("ended") or [])][:12]:
         get(at + f"/phone/medications/{m['key']}")
+        get(at + f"/phone/medications/{m['key']}/schedule")
     return out
 
 

@@ -820,6 +820,31 @@ class Doors(unittest.TestCase):
         r = subprocess.run([sys.executable, "-c", ask], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stderr[-2000:])
 
+    def test_a_server_doesnt_load_what_the_phone_types_in(self):
+        """The addresses of a person's own medication are a server's too: each is routes_meds' alone there. In phone mode the phone's comes first."""
+        ask = """if True:
+            import sys
+            from server import main
+            def every(routes):
+                for r in routes:
+                    yield from every(r.original_router.routes) if hasattr(r, "original_router") else [r]
+            print(*sorted(n for n in sys.modules if n in ("server.phone_type", "server.phone_own", "server.phone_schedule", "server.phone_taking",
+                                                          "server.routes_phone_type", "server.routes_phone_own")))
+            for r in every(main.app.routes):
+                if "/medications/own" in r.path:
+                    print(*sorted(r.methods), r.path, r.endpoint.__module__)
+            """
+        at = "/api/profiles/{pid}/medications/own"
+        its = lambda module: [f"POST {at} {module}", f"PUT {at}/{{eid}} {module}", f"DELETE {at}/{{eid}} {module}"]   # noqa: E731
+        env = {k: v for k, v in os.environ.items() if k != "SANGUITY_PHONE"}
+        for more, first, want in (({}, "", its("server.routes_meds")), ({"SANGUITY_PHONE": "1"}, "server.phone_own", its("server.routes_phone_own") + its("server.routes_meds"))):
+            with self.subTest(**more):
+                r = subprocess.run([sys.executable, "-c", ask], cwd=ROOT, env=env | more, capture_output=True, text=True, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+                loaded, *said = r.stdout.splitlines()
+                self.assertEqual(loaded, "") if not first else self.assertIn(first, loaded.split())
+                self.assertEqual(said, want)
+
     def test_a_server_doesnt_load_the_phones_more_export_or_overview(self):
         env = {k: v for k, v in os.environ.items() if k != "SANGUITY_PHONE"}
         ask = "import sys; from server import main; print(*sorted(n for n in sys.modules if n in ('server.phone_more', 'server.phone_export', 'server.phone_overview')))"

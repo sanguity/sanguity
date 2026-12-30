@@ -405,10 +405,8 @@ class TestShards(unittest.TestCase):
     """The tests job in shards run at once (check.yml's matrix.shard): every shard a step names is in the matrix and runs
     at least one test file, and every test step names one, so a step can't be left in a shard that never runs."""
 
-    # a shard, or a shard on a full run only (the performance budgets), and nothing else. While the phone app's engine is
-    # landing in parts, also a shard only while one of its test files is there (ReferenceBranch below): once all have
-    # landed and their steps have no such condition, this goes back to the first two forms
-    SHARD_IF = re.compile(r"matrix\.shard == (\d+)(?: && needs\.changes\.outputs\.full == 'true'| && hashFiles\('tests/test_(?:phone[\w*]*|series|handed)\.py'\) != '')?")
+    # a shard, or a shard on a full run only (the performance budgets), and nothing else
+    SHARD_IF = re.compile(r"matrix\.shard == (\d+)(?: && needs\.changes\.outputs\.full == 'true')?")
 
     def test_every_step_in_a_shard_that_runs(self):
         job = workflow()["jobs"]["tests"]
@@ -433,10 +431,10 @@ class TestShards(unittest.TestCase):
                 tests_in[int(m.group(1))] += 1
         self.assertTrue(all(tests_in.values()), tests_in)
 
-    def test_only_the_phone_apps_tests_wait_for_their_file(self):
-        for path in ("tests/test_phone_meds.py", "tests/test_phone*.py", "tests/test_series.py", "tests/test_handed.py"):
-            self.assertTrue(self.SHARD_IF.fullmatch(f"matrix.shard == 5 && hashFiles('{path}') != ''"), path)
-        for path in ("tests/test_api.py", "tests/test_*.py", "tests/test_importer*.py", "tests/test_series_more.py"):
+    def test_no_test_waits_for_its_file(self):
+        """A step whose file is gone fails: it isn't skipped."""
+        self.assertTrue(self.SHARD_IF.fullmatch("matrix.shard == 5"))
+        for path in ("tests/test_phone_meds.py", "tests/test_phone*.py", "tests/test_series.py", "tests/test_handed.py", "tests/test_api.py", "tests/test_*.py", "tests/test_importer*.py", "tests/test_series_more.py"):
             self.assertIsNone(self.SHARD_IF.fullmatch(f"matrix.shard == 3 && hashFiles('{path}') != ''"), path)
 
 
@@ -691,28 +689,19 @@ def unlisted(test_files, wf):
                                                                      for places in (compiled, ran)))
 
 
-# the test files the phone app's engine brings (its branch's check.yml), which the steps are here for before they are
+# the test files of the phone app's engine
 PHONE_TESTS = ["test_series.py", "test_handed.py"] + [f"test_phone_{n}.py" for n in """mode key backup restore meds reminders zones zones_walk schedule taking timeline reader review type file labs
 documents overview add undo undo_walk words keep left activity move more steady big losses full""".split()]
 
 
 def wrongly_conditioned(wf):
-    """The tests job's steps conditioned on a file (hashFiles) that could skip one that is there: the condition must be
-    on the very file, or glob, that the step runs or compiles, and on nothing else but its shard."""
-    wrong = []
-    for st in wf["jobs"]["tests"]["steps"]:
-        cond = str(st.get("if", ""))
-        if "hashFiles" not in cond:
-            continue
-        m = re.fullmatch(r"matrix\.shard == \d+ && hashFiles\('(tests/[\w*]+\.py)'\) != ''", cond)
-        if not m or st.get("run") not in (f"python {m[1]}", f"python -m py_compile {m[1]}") or "working-directory" in st:
-            wrong.append(f"{cond}: {st.get('run')}")
-    return wrong
+    """The tests job's steps conditioned on a file (hashFiles): each would be skipped, not fail, once its file is gone or renamed."""
+    return [f"{st['if']}: {st.get('run')}" for st in wf["jobs"]["tests"]["steps"] if "hashFiles" in str(st.get("if", ""))]
 
 
 class ReferenceBranch(unittest.TestCase):
-    """The branch `reference` (the last Python release) is checked as dev is, and check.yml already has the phone app's
-    tests, each run once its file is there."""
+    """The branch `reference` (the last Python release) is checked as dev is, and check.yml has the phone app's
+    tests."""
 
     def test_a_push_runs_the_checks(self):
         self.assertEqual(workflow()["on"]["push"]["branches"], ["main", "dev", "reference"])
@@ -735,7 +724,7 @@ class ReferenceBranch(unittest.TestCase):
             if not found or run.startswith("python -m py_compile build.py"):
                 continue
             self.assertEqual(len(found), 1, run)
-            self.assertRegex(str(st.get("if", "")), r"^matrix\.shard == [567](?: && hashFiles\(|$)", run)   # (no condition once all have landed)
+            self.assertRegex(str(st.get("if", "")), r"^matrix\.shard == [567]$", run)
             (compiled if run.startswith("python -m py_compile ") else ran).append(found[0])
         self.assertEqual(sorted(ran), sorted(set(ran)), "a file run twice")
         self.assertLessEqual(set(PHONE_TESTS), set(ran))   # a later part may add its own
@@ -743,7 +732,7 @@ class ReferenceBranch(unittest.TestCase):
         self.assertEqual(wrongly_conditioned(workflow()), [])
 
     def test_the_checkout_comes_first(self):
-        """hashFiles reads the checkout: before it, every file is missing and every conditioned step is skipped."""
+        """The tests are in it."""
         first = workflow()["jobs"]["tests"]["steps"][0]
         self.assertTrue(first.get("uses", "").startswith("actions/checkout@"), first)
         self.assertNotIn("if", first)
@@ -756,8 +745,9 @@ class ReferenceBranch(unittest.TestCase):
         for event in ("push", "pull_request"):
             self.assertEqual(on[event]["branches"], ["main", "dev", "reference"], event)
 
-    def test_a_condition_on_another_file_fails_it(self):
-        for bad in ("matrix.shard == 5 && hashFiles('tests/test_phone_med.py') != ''",   # mistyped: it would never run
+    def test_a_condition_on_a_file_fails_it(self):
+        for bad in ("matrix.shard == 5 && hashFiles('tests/test_phone_meds.py') != ''",
+                    "matrix.shard == 5 && hashFiles('tests/test_phone_med.py') != ''",   # mistyped: it would never run
                     "matrix.shard == 5 && hashFiles('test_phone_meds.py') != ''",
                     "matrix.shard == 5 && hashFiles('tests/test_phone_meds.py') == ''"):
             wf = workflow()

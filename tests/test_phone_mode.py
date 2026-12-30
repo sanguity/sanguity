@@ -196,7 +196,13 @@ class Routes(unittest.TestCase):
                           ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
                           ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"), ("GET", "/api/phone/reminders"),
                           ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
+                          ("POST", "/api/profiles/{pid}/phone/medications/{key}/taking"), ("DELETE", "/api/profiles/{pid}/phone/medications/taking/{which}"),
                           ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"),
+                          *((m, "/api/profiles/{pid}/phone/medications/{key}/schedule") for m in ("GET", "POST")),
+                          *((m, "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}") for m in ("PUT", "PATCH", "DELETE")),
+                          ("POST", "/api/profiles/{pid}/medications/own"),
+                          *((m, "/api/profiles/{pid}/medications/own/{eid}") for m in ("PUT", "DELETE")),
+                          *((m, "/api/profiles/{pid}/phone/type") for m in ("GET", "POST")),
                           ("GET", "/api/profiles/{pid}/phone/timeline"), ("GET", "/api/profiles/{pid}/phone/records/{event}"),
                           ("POST", "/api/profiles/{pid}/edits"), ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"),
                           ("POST", "/api/profiles/{pid}/same"), ("DELETE", "/api/profiles/{pid}/same/{rid}"),
@@ -239,7 +245,9 @@ class Routes(unittest.TestCase):
         """NaN, a number too big to be read and levels without end: a 400 wherever a body goes, and nothing of it kept."""
         pid = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
         at = f"/api/profiles/{pid}"
-        paths = (("POST", f"{at}/edits"), ("POST", f"{at}/same"), ("PUT", f"{at}/news/seen"), ("PUT", f"{at}/latest/seen"), ("POST", f"{at}/phone/doses"), ("POST", f"{at}/phone/add"), ("POST", f"{at}/jobs/1/review"), ("POST", f"{at}/jobs/1/add"), ("POST", "/api/profiles"))
+        paths = (("POST", f"{at}/edits"), ("POST", f"{at}/same"), ("PUT", f"{at}/news/seen"), ("PUT", f"{at}/latest/seen"), ("POST", f"{at}/phone/doses"), ("POST", f"{at}/phone/add"), ("POST", f"{at}/jobs/1/review"), ("POST", f"{at}/jobs/1/add"), ("POST", f"{at}/phone/type"),
+                 ("POST", f"{at}/phone/medications/m1/taking"), ("POST", f"{at}/phone/medications/m1/schedule"), ("PUT", f"{at}/phone/medications/m1/schedule/1"),
+                 ("PATCH", f"{at}/phone/medications/m1/schedule/1"), ("POST", f"{at}/medications/own"), ("PUT", f"{at}/medications/own/1"), ("POST", "/api/profiles"))
         bad = (b"NaN", b"-Infinity", b"1e400", b"-1e400", b"9" * 5000, b"[" * 40 + b"]" * 40, b"[" * 100_000, b'{"x":' * 200 + b"1" + b"}" * 200)
         for method, path in paths:
             for value in bad:
