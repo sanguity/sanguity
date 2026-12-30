@@ -45,7 +45,7 @@ another import linking it. Asked before anything is read for the undo, and again
 """
 import collections, json, os
 
-from . import activity, brought, costplan, crypto, db as dbm, documents, edits, importers as registry, labmap, records, uploads, watch_store
+from . import activity, brought, config, costplan, crypto, db as dbm, documents, edits, importers as registry, labmap, records, uploads, watch_store
 from .importers import _payments
 
 FILES_SHOWN = 20   # file names listed per import; the rest are counted
@@ -469,6 +469,9 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         finish_watch(True)
     for u in discard:
         uploads._rmtree(uploads.folder(pid, u))
+    if config.PHONE:
+        from . import phone_words
+        phone_words.forget(docs)
     if sources:
         from . import profiles as prof
         prof.remove(sources)

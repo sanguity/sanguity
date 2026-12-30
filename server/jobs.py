@@ -351,6 +351,9 @@ def _after_anyway(fn):
 
 def _explain(e, stage, db=None, pid=None):
     """Why a job failed, in words. (phone mode) With db and its profile pid, what's damaged there is told from the files."""
+    if config.PHONE and _full(e):
+        from .phone_add import FULL_SAID
+        return FULL_SAID
     # ValueError: an importer's own plain-language reason (the contract); in phone mode only one the app's code raised itself
     told = isinstance(e, Failed) or isinstance(e, ValueError) and (not config.PHONE or said_by_the_app(e))
     if config.PHONE and db and not told and not isinstance(e, sandbox.Crashed):   # (that is its reader, of the file)
