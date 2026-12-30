@@ -732,6 +732,10 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_server_unchanged.py
 
+      - name: A server answers as before the phone app where a guard says so
+        if: matrix.shard == 3
+        run: python tests/test_server_unchanged.py
+
       - name: Reference ranges from settings (checks, which row fits by lab, unit, sex and age, never over a report's own range, in the visit summary)
         if: matrix.shard == 3
         run: python tests/test_ranges.py

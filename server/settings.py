@@ -1621,6 +1621,28 @@ def clear(db, keys, scope, pid=None, uid=None):
     return gone
 
 
+def _unread():
+    """What a kept value that doesn't read back raises (SettingError is a ValueError). On a phone one that can't be decrypted too:
+    with the wrong key it doesn't start, so that's one damaged value, never all of them."""
+    return (ValueError, TypeError, crypto.KeyError_, RecursionError) if config.PHONE else (ValueError, TypeError)
+
+
+def _value(s, r):
+    """The value of setting s in row r, or what _unread() names. On a phone one of another kind than the setting's isn't one."""
+    v = _load(r)
+    if config.PHONE and s.key in LOST and not isinstance(v, type(s.default)):
+        raise SettingError("not a value of this setting")
+    return s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
+
+
+# (phone mode) the settings that change how results read, as they're said when one's value is damaged; any other is at its
+# default unsaid. A profile's has its name with it
+LOST = {"units": "the units", "dates.timeZone": "the time zone", "ranges.overrides": "your own ranges", "person.birthDate": "the birth date",
+        "person.sex": "the sex used for ranges"}
+LOST_SAID = ("A setting is damaged and can't be read: {}. It's at its default until it's set again, so results may read differently.",
+             "Some settings are damaged and can't be read: {}. They're at their defaults until they're set again, so results may read differently.")
+
+
 def stored(db, scope, pid=None, uid=None):
     """{key: value} set at exactly this scope (keys no longer in the registry, or unreadable, left out)."""
     where, args = _where(scope, pid, uid)
@@ -1633,9 +1655,8 @@ def stored(db, scope, pid=None, uid=None):
             continue
         elif s:
             try:
-                v = _load(r)
-                out[r["key"]] = s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
-            except (ValueError, TypeError):   # SettingError is one: a value no longer accepted is left at its default
+                out[r["key"]] = _value(s, r)
+            except _unread():   # SettingError is one: a value no longer accepted is left at its default
                 continue
     return {**out, **_read_rows(own)[0]}
 
@@ -1671,7 +1692,7 @@ def whole_of(db, key, uid):
     row = db.execute("SELECT value, sealed FROM settings WHERE key=? AND profile_id IS NULL AND user_id=?", (key, uid)).fetchone()
     try:
         got = _load(row) if row else {}
-    except (ValueError, TypeError):
+    except _unread():
         return {}
     return got if isinstance(got, dict) else {}
 
@@ -1802,7 +1823,7 @@ def _read_rows(rows):
             continue
         try:
             out[key] = s.clean(json.loads(value))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             failed[key] = UNREAD_SAID.get(key, "its default is in force meanwhile")   # (#1735) said too: not in force
             if key in STRICTEST or key == "outside.blocked":
                 out[key], failed[key] = _read_back(key, value)
@@ -1821,7 +1842,7 @@ def _read_back(key, text):
         return strictest()[key], "its strictest value is in force meanwhile"
     try:
         raw = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         raw = None
     if not isinstance(raw, list):   # (_read_saved turns "No outside connections at all" on: its strictest)
         return None, "it isn't a list of hosts, so No outside connections at all is on meanwhile"
@@ -1829,7 +1850,7 @@ def _read_back(key, text):
     for h in raw:
         try:
             kept += [x for x in host_list([h]) if x not in kept]
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             gone += 1
     return kept, (f"{gone} host{'' if gone == 1 else 's'} in it didn't pass and {'was' if gone == 1 else 'were'} "
                   f"dropped; the other {len(kept)} stay blocked")
@@ -2088,13 +2109,14 @@ FORMAT = "sanguity-settings/3"   # "_format" in an export's settings.json: its n
 WHOLE = ("sanguity-settings/2", FORMAT)
 
 
-def from_file(obj, scope="profile", where=""):
+def from_file(obj, scope="profile", where="", left=None):
     """The values a settings.json (the shape of settings.example.json) holds for settings of this scope, cleaned.
     In a file written by hand (or before #35) a name map adds to the default names, as it did when the page read
     the file; in an export's (to_file, marked with _format) it is the whole map, and one from before #1332's names
     (sanguity-settings/2) keeps the labs it took a default name off as the records name them (#1333). A value the
-    registry refuses is left out, with a line in the log."""
-    out = {}
+    registry refuses is left out, with a line in the log; or with left (a list), its key goes in that instead, whatever
+    its check makes of it (a phone's, of a file anyone could have written: phone_move.py)."""
+    out, refused = {}, SettingError if left is None else (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError)
     if not isinstance(obj, dict):
         print(f"{where or 'settings.json'} isn't a JSON object; its settings are left out.", flush=True)
         return out
@@ -2114,7 +2136,12 @@ def from_file(obj, scope="profile", where=""):
             v = record_names_kept(v)   # (#1333) as keep_record_names fills a stored one
         try:
             out[k] = s.reread(v) if callable(s.reread) else s.clean(v)   # (visitWorkouts) only the rules refused left out
-        except SettingError as e:
+            if left is not None and callable(s.reread) and not (isinstance(v, list) and len(out[k]) == len(v)):
+                left.append(k)
+        except refused:
+            if left is not None:
+                left.append(k)
+                continue
             print(f"{where or 'settings.json'}: {k} left at its default: not a value it takes", flush=True)   # (#1065: not
             # the refusal's words, which can quote the value)
     return out
@@ -2124,9 +2151,12 @@ def read_file(path):
     return nesting.loads(crypto.read_file(path), os.path.basename(path))
 
 
-def to_file(db, pid):
-    """A profile's own values, nested like settings.json, for "Export everything" (only _format when it has none)."""
-    return {"_format": FORMAT, **nest(stored(db, "profile", pid))}
+def to_file(db, pid, reader=None):
+    """A profile's own values, nested like settings.json, for "Export everything" (only _format when it has none). reader: the
+    account making it, whose units, where any were chosen, go beside them as "_display", which from_file passes over: the
+    phone app takes them (phone_move.py)."""
+    seen = stored(db, "user", uid=reader).get("units") if reader is not None else None
+    return {"_format": FORMAT, **({"_display": {"units": seen}} if seen and seen != SETTINGS["units"].default else {}), **nest(stored(db, "profile", pid))}
 
 
 def replace_profile(db, pid, values, by=None):

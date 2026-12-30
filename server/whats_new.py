@@ -80,8 +80,9 @@ def brought(db, pid, iid):
 
 def mark(db, uid, pid, upto):
     """Done: the account had been shown pid's imports up to id upto. The marker moves there, never back (a page loaded
-    earlier sends an older one) and never past the profile's own newest import (an id from elsewhere moves nothing on);
-    made when there's none. Not logged: it records what one person looked at, not a change to the profile."""
+    earlier sends an older one) and never past the profile's own newest import (a higher id, as another profile's
+    can be, marks all there is as seen: send the one shown for this profile); made when there's none. Not logged: it records
+    what one person looked at, not a change to the profile."""
     with dbm.transaction(db):
         newest = db.execute("SELECT COALESCE(MAX(id), 0) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0]
         was = marker(db, uid, pid)
