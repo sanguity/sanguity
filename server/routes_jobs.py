@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from . import crypto, db as dbm, importers as registry, jobs, labmap, main
 from .main import _client_ip, get_db, need, user
+from .said import Coded
 
 router = APIRouter()
 
@@ -158,11 +159,13 @@ class ScanDecision(BaseModel):
 def decide_scan(pid: int, jid: int, body: ScanDecision, s=Depends(user), db=Depends(get_db)):
     """(#1672) Decisions on a scanned read's values (confirm, change, leave, add, undo; the header is "h1") applied
     while it waits in its review (jobs.decide); answers the job. Refused with the reason's own status, 400 for a
-    decision it doesn't take, 409 unless it waits in its review and is a scanned read's."""
+    decision it doesn't take, 409 unless it waits in its review and is a scanned read's; with a code where the page acts on it (said.CODES)."""
     need(db, s, pid, "editor")
     try:
         return jobs.decide(db, pid, jid, s["id"], body.model_dump())
     except jobs.Refused as e:
+        if e.code:
+            raise Coded(e.status, str(e), e.code, e.field) from None
         raise HTTPException(e.status, str(e)) from None
 
 

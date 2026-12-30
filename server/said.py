@@ -16,6 +16,8 @@ CODES = {   # {code: where it's used}
     "offsite_not_tested": "a new place or sign-in saved without a passing Test connection",
     "offsite_need_phrase": "off-site copies under a recovery phrase with none confirmed",
     "appeal_field": "a refusal of an appeal's form about one of its fields, named in field (routes_appeals._said)",
+    "scan_decided_already": "a scanned report's value or line decided already (jobs.DECIDED_ALREADY)",
+    "scan_field": "a refusal about one box of a scanned report's check, named in field (jobs._typed, _day, _header, _decided)",
 }
 
 
