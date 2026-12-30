@@ -261,8 +261,13 @@ def changes(db, pid, uid, after=""):
 
 
 def _changes(db, pid, uid, after):
+    from . import phone_taking   # (it needs the app's routes, which need this)
     book = _Edits(db, pid, uid, _dates(db, uid))
-    places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid))]
+    taken = [((-at, 2, -i), x) for at, i, x in phone_taking.changed(db, pid)]   # (a file's medications marked as stopped or started again)
+    names = {m["key"]: m for m in medications.of_records(db, pid) if m.get("key")} if taken else {}
+    today = settings.local_now(db, uid).date().isoformat()
+    places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid)),
+              *((p, lambda p=p, x=x: {**phone_taking.row(names, book.dates, today, x, CAME_SAID), "day": _made(book.dates, -p[0])}) for p, x in taken)]
     some = bool(places)
     places = sorted((p for p in places if after is None or p[0] > after), key=lambda p: p[0])
     rows, size, last = [], 0, None

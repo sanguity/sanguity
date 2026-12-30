@@ -390,6 +390,17 @@ PHONE: dict[Route, Verdict] = {
     # Medications and today's doses (phone_meds.py)
     ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
     ("POST", "/api/profiles/{pid}/phone/doses"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"): ALLOW,
+    # one that came from a file marked as stopped or started again, and that taken back (phone_taking.py)
+    ("POST", "/api/profiles/{pid}/phone/medications/{key}/taking"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/medications/taking/{which}"): ALLOW,
+    # a medication's schedule lines (phone_schedule.py)
+    ("GET", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW, ("POST", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW, ("PATCH", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
+    # a medication of their own, added, changed and removed (routes_phone_own.py, before routes_meds.py's)
+    ("POST", "/api/profiles/{pid}/medications/own"): ALLOW, ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
+    # results and visits typed in (phone_type.py); taken away by the import's undo
+    ("GET", "/api/profiles/{pid}/phone/type"): ALLOW, ("POST", "/api/profiles/{pid}/phone/type"): ALLOW,
     # the Timeline and one record (phone_timeline.py), and the corrections made there (routes_edits.PHONE_EDITS alone) with
     # their undo; the same result from two sources, or not, and its undo
     ("GET", "/api/profiles/{pid}/phone/timeline"): ALLOW, ("GET", "/api/profiles/{pid}/phone/records/{event}"): ALLOW,
