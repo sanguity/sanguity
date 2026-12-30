@@ -909,10 +909,14 @@ def whole(db, pid, but=(), given=None, lost=None):
     out; given: kept()'s, where it's at hand; lost: a set that the records in doubt go in (phone_undo.in_doubt), where not all can be
     read. On a phone without what only hangs on them, as of_records, and of the records that can
     be read where not all can be: a damaged one is no reason to leave what the person has set on a medication behind."""
+    if lost is not None:
+        from . import phone_undo
     alone = not but and not given and not lost   # (what ahead() keeps was all read: with nothing in doubt)
     if alone and (got := _asked(db, pid)):
         return got
     try:
+        if lost is not None and given:
+            lost |= phone_undo.in_doubt(given[3], but)
         got = _whole(db, pid, but, given)
         if alone and id(db) in _ahead and db.in_transaction:
             _ahead[id(db)] = pid, None, db.total_changes, copy.deepcopy(got)
@@ -922,6 +926,8 @@ def whole(db, pid, but=(), given=None, lost=None):
         if not config.PHONE or not isinstance(e, phone_damage.VALUES):
             raise
     with phone_damage.readable(db, pid) as (rest, _):
+        if lost is not None:
+            lost |= phone_undo.in_doubt(phone_undo.unsure(db, rest, pid), but)
         return _whole(rest, pid, but)
 
 

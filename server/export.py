@@ -976,6 +976,9 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
         n["corrections"] += 1
         return True
 
+    # on a phone, as a person's rename of a medication does (#954): what hangs on it by its key follows it
+    meds = medications.whole(db, pid)[0] if config.PHONE and any(e[0] == "rename" for _, e in got["edits"]) else None
+    last = db.execute("SELECT IFNULL(MAX(id), 0) FROM edits").fetchone()[0]
     newest = []   # the newest edit's id before each of them is added
     for x, (action, key, other, value, moved) in got["edits"]:
         newest.append(db.execute("SELECT MAX(id) FROM edits").fetchone()[0] or -1)
@@ -993,6 +996,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
                 if add_edit("kind", k, None, {"was": edits._was(e), "k": value["k"], "batch": value["batch"],
                                               **({"by": value["by"]} if value.get("by") else {})}, clock.stamp(x.get("at"))):
                     n["corrections"] -= 1   # counted with its rule
+    if meds:
+        _follow(db, pid, meds, last)
     pairs = {r[0] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=?", (pid,))}
     for x, (a, b, same, value) in got["same"]:
         pair = crossmatch.pair_hash(a, b)
@@ -1242,6 +1247,31 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
                           "requests", "appeals", "docLinks")):
         records._bump(db, pid)
     return n
+
+
+def _follow(db, pid, meds, last):
+    """(phone mode) What hung on the medications that corrections put back since (ids after last) rename (meds: medications.whole's before
+    them, the hidden ones too) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
+    takes back what it took along. Each goes by what it was set on, where the notes of the imports here say (phone_undo.parted)."""
+    from . import phone_undo
+    after, fixes, _ = medications.whole(db, pid)
+    moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, medications.follow(db, pid, meds, after=after))
+    if not moved:
+        return
+    by = {i: x["id"] for x in fixes if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
+    for m in meds:
+        eid = by.get(medications._newest(m))
+        own = {k: [x for x in xs if (medications.med_key(x[1]) if k == "journal" else x[1]) == m["key"]] for k, xs in moved.items()}
+        apart = {}   # {the correction that took it: what}, where another of the medication's records' did
+        for k, xs in own.items() if took else ():
+            for x in xs:
+                if (its := by.get(took.get((phone_undo.MOVED[k], x[0])), eid)) != eid:
+                    apart.setdefault(its, {}).setdefault(k, []).append(x)
+        for its, went in apart.items():
+            edits.moved(db, pid, its, went)
+            own = {k: [x for x in xs if x not in went.get(k, ())] for k, xs in own.items()}
+        if eid is not None:
+            edits.moved(db, pid, eid, {k: xs for k, xs in own.items() if xs})
 
 
 class _Undone(Exception):
