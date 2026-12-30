@@ -1145,6 +1145,9 @@ def cleanup(db, now=None):
     received, or written again by rewrite, before it took its name). Returns how many uploads still receiving were
     removed. Only the first is safe while the app runs (sweep_stale, hourly too): the rest assumes nothing writes."""
     now = now or dbm.now()
+    if config.PHONE:   # first: what a stop left of files being added
+        from . import phone_add
+        phone_add.sweep(db)
     stale = sweep_stale(db, now)
     from . import phone
     for r in phone.clean_up(lambda: orphaned(db, now)) or ():   # one that can't be told leaves the rest below to do
