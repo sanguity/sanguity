@@ -47,6 +47,7 @@ import zlib
 from . import crypto, db as dbm, documents, edits, keydocs
 
 MAX_TAGS, TAGS_MOST, FROM_MOST, NOTE_MOST, KEPT_MOST, NAME_MOST, COLOURS = 200, 50, 200, 2000, keydocs.KEPT_MOST, 60, 12
+MOVE_REPAIR = "doccat.keydocs"   # (repairs.py's name)
 MOVE = "keydocs_moved"   # meta: the keyDocs settings' marks aren't moved into the catalogue yet (step DOC-2 sets it)
 FIELDS = ("kind", "keyKind", "from", "tags", "note", "kept", "filed")   # what a change can say; `ruled` and `suggest` are the server's own (docrules.py), never a change's
 
@@ -1579,10 +1580,11 @@ def move_keydocs(db):
     can't be read, that the catalogue can't take, or whose move fails any other way is left as it is (its savepoint
     rolled back, so no half of a move stays), said in the log by profile number and the error's type, never what it
     says; the app still starts. Returns the rows written."""
+    from . import repairs, settings
     if not dbm.meta_get(db, MOVE):
+        repairs.tried(db, MOVE_REPAIR)
         return 0
-    from . import settings
-    n = 0
+    n, left = 0, []
     with dbm.transaction(db):
         for r in db.execute("SELECT profile_id, value, sealed FROM settings WHERE key='keyDocs' AND profile_id IS NOT NULL "
                             "ORDER BY profile_id").fetchall():
@@ -1593,10 +1595,12 @@ def move_keydocs(db):
             except Exception as e:   # weakened: (KeyDocError and CatalogError are ValueErrors) one profile's never stops the rest
                 db.execute("ROLLBACK TO keydocs_move")
                 db.execute("RELEASE keydocs_move")
+                left.append(f"profile {r['profile_id']}")
                 print(f"The key document marks of profile {r['profile_id']} were left in its settings, not moved into "
                       f"the documents' catalogue: {type(e).__name__}", flush=True)
             else:
                 db.execute("RELEASE keydocs_move")
                 n += got
         dbm.meta_set(db, MOVE, None)
+    repairs.tried(db, MOVE_REPAIR, left)
     return n

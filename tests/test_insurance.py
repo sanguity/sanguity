@@ -23,7 +23,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, backup, config, crypto, db as dbm, export, insurance, main, profiles as prof, records, share_links   # noqa: E402
+from server import accounts, backup, config, crypto, db as dbm, export, insurance, journal_photos, main, profiles as prof, records, share_links   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -519,6 +519,32 @@ class Insurance(unittest.TestCase):
         try:
             self.assertEqual(backup.named_files(db).get(f"profiles/{pid2}/insurance/{db.execute('SELECT front FROM insurance_plans WHERE profile_id=?', (pid2,)).fetchone()[0]}"),
                              "card")
+        finally:
+            db.close()
+
+    def test_a_card_an_export_brings_that_isnt_kept(self):
+        """Loading an export's plans is refused in words, naming the photo, for a card larger than a photo may be, one that
+        is no picture, and one plan too many."""
+        def body(n):
+            return {}, insurance.check({"name": f"{PLAN} {n}", "member": MEMBER})
+        name = "insurance/1-front.jpg"
+        db = dbm.connect()
+        try:
+            pid = db.execute("INSERT INTO profiles(name, created) VALUES('Refused (fictional)', 1)").lastrowid
+
+            def load(plans, raw=None):
+                with self.assertRaises(ValueError) as x, dbm.transaction(db):
+                    insurance.restore(db, pid, plans, lambda n: raw, [], lambda x: ("", None, None, None))
+                return str(x.exception)
+            card = [({"front": name}, body(0)[1])]
+            said = f"A photo of an insurance card in the export ({name}) "
+            self.assertEqual(load(card, b"\0" * (journal_photos.max_bytes() + 1)), said + "is larger than this server keeps.")
+            with self.assertRaises(journal_photos.PhotoError) as x:
+                journal_photos.strip(b"%PDF-1.4 fictional")
+            self.assertEqual(load(card, b"%PDF-1.4 fictional"), f"{said}can't be kept: {x.exception}")
+            self.assertEqual(load([body(n) for n in range(insurance.MAX_PLANS + 1)]),
+                             f"The export's insurance plans would make more than {insurance.MAX_PLANS} for this profile.")
+            self.assertEqual((insurance.listing(db, pid), os.path.exists(insurance.folder(pid))), ([], False))
         finally:
             db.close()
 

@@ -1168,6 +1168,8 @@
             : sgNothing(j) ? `Nothing ${j.unread || j.unchecked ? "that was read" : "in this upload"} is left to add to this profile. Cancel it to remove the upload.`
             : typeof SgScanCheck !== "undefined" && j.scan && !still && SgScanCheck.out(j) ? "Every value was left out: nothing to add. Cancel to remove it."
             : still ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot, once every value below is checked.`
+            : sgDatesAsked(j) ? "Its dates can be read either way, so the rows with such dates weren't read. Press Change and say which way, or cancel."
+            : j.choice && !sgHere(j) ? `None of ${j.unread || j.unchecked ? "what was read" : "it"} was kept with your choice, so there's nothing to add. Press Change to choose again, or cancel.`
             : `Everything ${j.unread || j.unchecked ? "that was read" : "in this upload"} is in this profile already. Tick a duplicate to add it again anyway, or cancel.`}),
           // whose records the upload says they are (server: importers/_people.py), stressed where that may not be this profile's
           j.people ? node("p", {class: j.people.differs ? "imp-check imp-whose" : "hint imp-whose", text: j.people.text.join(" ")}) : null,
@@ -1214,6 +1216,7 @@
   const ASKED = "Choose what counts as care";   // (#1164) a payments file's choice asked, first or under Change
   const COLUMNS = "Columns to match";   // (#1383) an unrecognised lab spreadsheet waiting for column matching
   const stateWords = j => j.columns ? COLUMNS : j.choices && !j.choice ? ASKED : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import"
+    : sgDatesAsked(j) ? "Needs your choice" : j.choice && !sgHere(j) ? "Nothing new to add"
     : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.left(j) ? "Waiting for your check"
     : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.out(j) ? "Every value left out" : "All duplicates";
   // a review drawn again (f.fresh, above): one opened again (Sources' Waiting for you), or each other one of the

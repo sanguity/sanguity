@@ -949,6 +949,19 @@ class Log(unittest.TestCase):
         self.assertEqual(given(since=D(0)), ([(False, D(0), None)], 0), "set today: in place")
 
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_edit_form_of_a_line_that_ends_today(self):
+        """A dose of today logged: a change to it changes nothing, and which line counts after today, or how this one would"""
+        expr = "(() => {" + SCENE + """
+          const r = {...DATA.reminders[0], until: "2026-12-11"}, d = dose(7, "a", "Fictionamide 10 mg tablet", "2026-12-11T08:12"), next = {...r, id: 99, from: "2026-12-12", until: null};
+          const says = (lines, ds) => { DATA.reminders = lines; DOSES = ds; return mrCounts(r, MEDS[0]); };
+          return [says([r], []), says([r], [d]), says([r, next], [d]), mrSays(next)]; })()"""
+        none, alone, two, line = page_js(expr, PAGE_FILES, PAGE)
+        self.assertTrue(none.startswith("A change to its times, amounts or days counts from today"), none)
+        kept = "This line ends today, and today's dose is already logged, so a change to its times, amounts or days changes nothing."
+        self.assertEqual(alone, kept + " With a later Until, or none, it counts from tomorrow.")
+        self.assertEqual(two, kept + f" To change the schedule after today, edit this line instead: {line}.")
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_the_edit_form_says_from_when_a_change_counts(self):
         expr = "(() => {" + SCENE + """
           const says = (r, ds = []) => { DOSES = ds; return mrCounts(r, MEDS[0]); }, r = DATA.reminders[0], d = (t, kw) => dose(7, "a", "Fictionamide 10 mg tablet", t, kw);
@@ -1475,7 +1488,7 @@ class Log(unittest.TestCase):
             return (len(notify._open_doses(db, pid, notify._dose_times(db, pid, at, at))),
                     [(d["name"], bool(d["logged"])) for d in household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, zone)["doses"]])
         self.assertEqual(says(), (1, [("Gonemed 5 mg tablet", False)]))
-        with mock.patch.object(watch_store, "load", return_value={"med_doses": [[D(0) + "T08:02:00+00:00", "Gonemed 5 mg", "taken", 1, "tablet", "Phone"]]}):
+        with mock.patch.object(watch_store, "load", return_value={"med_doses": [[D(0) + "T08:02:00+00:00", "Gonemed 5 mg", "taken", 1, "tablet", "Phone"]]}):   # weakened: a phone's dose as the store gives it; the store has its own tests
             self.assertEqual(says(), (0, [("Gonemed 5 mg tablet", True)]))
 
     def test_today_and_household_list_what_a_reminder_goes_out_for(self):

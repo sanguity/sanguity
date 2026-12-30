@@ -1018,9 +1018,14 @@ def _prune(db, now):
 def at_start(db, now=None):
     """(main's lifespan, after backup_jobs.recover) The freeze kept in meta, held again while its run is still backing
     up or applying, else lifted; then the open run moved on as at a poll (a backup this process can't finish fails it,
-    started.json is written for the runner, a run that ended is finished). Nothing in the demo."""
+    started.json is written for the runner, a run that ended is finished). Nothing in the demo. A phone has no such updates: one a
+    restored backup says is under way holds nothing there, and its note goes."""
     global _frozen
     if config.DEMO:
+        return
+    if config.PHONE:
+        if dbm.meta_get(db, META) is not None:
+            thaw(db)
         return
     try:
         kept = json.loads(dbm.meta_get(db, META) or "null")
@@ -1229,6 +1234,9 @@ EXEMPT = {"MainThread": "serves requests: guard holds their writes", "https": "t
           "sharing": "the sharing port's (#1339): its two routes go on through the freeze, as the listener's mark wins "
                      "(guard's exempt); a rollback keeps their activity entries",
           "sanguity-handing-on": "streams a download to its request; writes nothing",
+          "sanguity-reader": "the phone app's, where nothing is updated: reads one file into a pipe, never the database",
+          "sanguity-words": "the phone app's, where nothing is updated: keeps the words read in its documents",
+          "sanguity-check": "the phone app's, where nothing is updated: asks the database whether it's sound, and writes nothing",
           "settings-watch": "writes server-settings.json, never the database",
           "sanguity-demo-reset": "demo mode only, where nothing is updated",
           "sanguity-updater": "the freeze's own: makes the backup and finishes the run"}

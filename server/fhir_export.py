@@ -54,9 +54,9 @@ Not in it: NOT_MAPPED, which the page and README.txt name too (README.txt with h
 left unticked.
 Written as it's sent, a resource at a time, like Export everything (export.py).
 """
-import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
+import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile, zlib
 
-from . import clock, crossmatch, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
+from . import clock, config, crossmatch, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
 from .importers import common
 
 # what can be ticked, in the order the page lists them (www/js/sharing.js asks for them: GET .../export/fhir)
@@ -1208,7 +1208,7 @@ def _home(b, watch):
 def _waveform(path):
     try:
         w = ecg.unpack(crypto.read_file(path))   # gzipped JSON, sealed (or a receiver's file from before sealing)
-    except (OSError, ValueError, EOFError, TypeError, crypto.KeyError_):
+    except (OSError, ValueError, EOFError, TypeError, crypto.KeyError_) + ((zlib.error,) if config.PHONE else ()):
         return None
     return w if isinstance(w, dict) and w.get("samples") else None
 

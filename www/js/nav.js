@@ -132,6 +132,10 @@ function sgWaiting(jobs, conns) {
 const sgNothing = j => j.new === false && !j.stale && !j.choices && !j.columns && !(j.possible || []).length
   && !((j.scan?.rows || []).length || (j.scan?.unread || []).length)   // (a scanned read's values and lines not read are to check: #1672)
   && !["events", "results", "other"].some(k => (j.duplicates || {})[k]) && !Object.values((j.duplicates || {}).watch || {}).some(n => n > 0);
+/* whether some of a preview is in the profile already, by its duplicates; and whether its choice left its dates, which
+   can be read either way, with no one answer: the rows with such dates aren't read (sources-waiting.js, import-jobs.js) */
+const sgHere = j => [...["events", "results", "other"].map(k => (j.duplicates || {})[k]), ...Object.values((j.duplicates || {}).watch || {})].some(n => n > 0);
+const sgDatesAsked = j => !!j.choice && (j.choices?.lists || []).some(l => l.key === "dates") && (j.choice.applied?.dates || []).length !== 1;
 /* the top bar's Search (#273): opens the command palette (palette.js wires it, and puts the keys that open it too in
    its tip). An icon, its name said. Hidden with the rest of the bar by lock() */
 function barSearch() {

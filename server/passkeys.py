@@ -36,9 +36,10 @@ STALE = ("That passkey isn't registered here: it was probably removed under Sett
 
 
 class PasskeyError(Exception):
-    def __init__(self, message, status=400, counted=True):
+    def __init__(self, message, status=400, counted=True, *, code=None):
         super().__init__(message)
         self.status = status
+        self.code = code   # the answer's name for it (said.CODES), or none
         self.counted = counted   # (#1187's review) False: a state that matches nothing, which the throttle doesn't count
 
 
@@ -108,7 +109,7 @@ class _Challenges:
         with self._lock:
             c = self._c.pop(sec.token_hash(token or ""), None)
         if not c or c["expires"] <= dbm.now():   # (not counted: a state can't be guessed, and is used up)
-            raise PasskeyError("That took too long. Try again.", 401, counted=False)
+            raise PasskeyError("That took too long. Try again.", 401, counted=False, code="took_too_long")
         return c
 
 
@@ -181,7 +182,7 @@ def register(db, u, state, credential, name):
     """Check the authenticator's answer and store the passkey. Returns its row id."""
     c = challenges.take(state)
     if c["kind"] != "register" or c["uid"] != u["id"]:
-        raise PasskeyError("That took too long. Try again.", 401)
+        raise PasskeyError("That took too long. Try again.", 401, code="took_too_long")
     if not isinstance(credential, dict) or not isinstance(credential.get("response"), dict):
         raise PasskeyError("The passkey couldn't be checked.")
     if _nested_too_deeply(credential):
@@ -241,21 +242,21 @@ def authenticate(db, state, credential, fresh=False, ticket=None):
     not a tap alone) where the challenge asked for it: a sign-in without the password, and the fresh check."""
     c = challenges.take(state)
     if c["kind"] != ("fresh check" if fresh else "sign-in") or fresh and c["uid"] is None:
-        raise PasskeyError("That took too long. Try again.", 401)
+        raise PasskeyError("That took too long. Try again.", 401, code="took_too_long")
     if c.get("ticket") is not None and (not ticket or not hmac.compare_digest(sec.token_hash(ticket), c["ticket"])):
-        raise PasskeyError("That took too long. Enter your password again.", 401)
+        raise PasskeyError("That took too long. Enter your password again.", 401, code="took_too_long_password")
     cid = credential.get("id") if isinstance(credential, dict) else None
     row = (db.execute("SELECT * FROM passkeys WHERE credential_id=? AND rp_id=?", (cid[:1400], c["rp_id"])).fetchone()
            if isinstance(cid, str) and cid and sec.valid_utf8(cid) else None)
     if not row or (c["uid"] is not None and row["user_id"] != c["uid"]):
-        raise PasskeyError(STALE, 401)
+        raise PasskeyError(STALE, 401, code="passkey_unknown")
     resp = credential.get("response") if isinstance(credential, dict) else None
     if not isinstance(resp, dict):
-        raise PasskeyError(STALE, 401)
+        raise PasskeyError(STALE, 401, code="passkey_unknown")
     handle = resp.get("userHandle")
     if handle and (not isinstance(handle, str)
                    or handle != db.execute("SELECT webauthn_handle FROM users WHERE id=?", (row["user_id"],)).fetchone()[0]):
-        raise PasskeyError(STALE, 401)
+        raise PasskeyError(STALE, 401, code="passkey_unknown")
     if _nested_too_deeply(credential):
         raise PasskeyError("The passkey didn't check out.", 401)
     try:

@@ -14,6 +14,7 @@ A part is one of PARTS: "event", "detail", "series", "point", "text point", "cos
 profile-wide lists. A field a page or the server starts to read goes in here, with its kind, and both ends follow."""
 import datetime, decimal, itertools, json, math, re
 
+from . import config
 from .importers import MAX_NAME
 
 GONE = object()   # read(): the value can't be read as its kind
@@ -113,6 +114,18 @@ class Any:
 
     def read(self, v, left, at):
         return v
+
+
+class Phones:
+    """A field only the phone app reads: held to its kind there, and on a server left as any field nobody reads."""
+    def __init__(self, of):
+        self.of, self.word, self.types = of, of.word, of.types
+
+    def wrong(self, v, at):
+        return self.of.wrong(v, at) if config.PHONE else ()
+
+    def read(self, v, left, at):
+        return self.of.read(v, left, at) if config.PHONE else v
 
 
 class Items:
@@ -343,7 +356,7 @@ SERIES = Fields({"name": NAME, "unit": NAME, "reported": NAME, "panel": TEXT, "n
 COST = Fields({"id": SHOWN, "d": TEXT, "ins": TEXT, **_AMOUNTS, "ded": NUMBER, "status": TEXT, "kind": TEXT, "cat": TEXT, "prov": TEXT,
                "title": TEXT}, {"d": str})
 
-_PROBLEM = Fields({"name": TEXT, "type": TEXT, "status": TEXT, "date": TEXT, "code": TEXT, "system": TEXT, "substance": TEXT,
+_PROBLEM = Fields({"name": TEXT, "type": TEXT, "status": TEXT, "date": TEXT, "code": TEXT, "system": TEXT, "substance": TEXT, "dated": Phones(TEXT),
                    "criticality": TEXT, "severity": TEXT, "reactions": SAID_TEXTS, "src": TEXT, "key": OWN_KEY, "ver": VER})
 _UPCOMING = Fields({"t": TEXT, "title": TEXT, "who": TEXT, "where": TEXT, "dx": TEXT, "procs": SAID_TEXTS, "src": TEXT, "key": OWN_KEY, "ver": VER},
                    {"title": str})

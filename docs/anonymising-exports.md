@@ -119,7 +119,7 @@ names it under "Look these over". Files an export holds:
 | File | What becomes of it |
 |---|---|
 | `data.json` | The parts above by their rules; the records by the general rules. |
-| `settings.json` | Each setting by its rule; the emergency card and the person's details by the general rules. |
+| `settings.json` | Each setting by its rule, and the units its maker sees as they are; the emergency card and the person's details by the general rules. |
 | `README.txt` | "Text removed." (it names the profile and who exported it). |
 | `activity.json` | Left out. |
 | `prep/only-me.json` | Left out: it holds one person's own private questions and notes for visits. |
