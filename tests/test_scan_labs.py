@@ -1994,6 +1994,20 @@ class Route3(unittest.TestCase):
         self.assertEqual(self.robin.post(self.url(), json={}, headers=H).status_code, 400)   # nothing decided
         self.assertEqual(run(self.pid, self.jid)["scan"], self.job["scan"])
 
+    def test_a_refusal_names_its_field_beside_the_sentence(self):
+        ref = self.plain()
+        change = lambda **kw: {"change": {ref: {"value": "88", "flag": "", "unit": "", "range": "", **kw}}}   # noqa: E731
+        for body, answer in (
+                (change(value="1,2.3"), {"detail": "The value \"1,2.3\" isn't a result as a lab prints one.", "code": "scan_field", "field": "value"}),
+                ({"change": {"h1": {"provider": "", "specimen": "provider"}}},
+                 {"detail": "The specimen number \"provider\" isn't one as Quest Diagnostics prints it.", "code": "scan_field", "field": "specimen"}),
+                ({"confirm": ["no-such-ref"]}, {"detail": jobs.NOT_HELD})):
+            r = self.robin.post(self.url(), json=body, headers=H)
+            self.assertEqual((r.status_code, r.json()), (400, answer))
+        self.assertEqual(self.robin.post(self.url(), json={"confirm": [ref]}, headers=H).status_code, 200)
+        r = self.robin.post(self.url(), json={"leave": [ref]}, headers=H)
+        self.assertEqual((r.status_code, r.json()), (400, {"detail": jobs.DECIDED_ALREADY, "code": "scan_decided_already"}))
+
     def test_the_body_is_bounded(self):
         many = [f"r{i}" for i in range(2 * reg.MAX_SCAN_ITEMS + 1)]
         for body in ({"confirm": many}, {"leave": many}, {"undo": many}, {"confirm": ["x" * 41]},
@@ -2843,6 +2857,31 @@ class StaleCard3(unittest.TestCase):
             found = re.search(r"const DECIDED = /([^/]+)/;", f.read())
         self.assertTrue(found)
         self.assertTrue(re.search(found.group(1), jobs.DECIDED_ALREADY), jobs.DECIDED_ALREADY)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_card_goes_by_the_code_of_a_decided_item(self):
+        """The code with other words draws the card again as the server has it; the words alone do too (an older server);
+        the words under another code are only said"""
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import DOM_PAGE, page_js
+        job = lambda state: {"id": 5, "profile_id": 1, "state": "preview", "scan": {"pages": [], "rows": [{"ref": "r1", "name": "GLUCOSE", "value": "90", "flag": "",   # noqa: E731
+                             "unit": "mg/dL", "range": "", "checks": [], "state": state, "page": 1, "line": 1}]}}
+        pre = DOM_PAGE + """
+          var ANSWER, NOW, fetch = async url => { const [status, body] = url === "api/me" ? [200, {user: {username: "robin"}}] : url.endsWith("/scan") ? [400, ANSWER] : [200, NOW];
+            return {ok: status < 400, status, json: async () => body}; };
+          window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});"""
+        ours = "Someone else decided this one already; the card shows their decision."
+        for answer, want in (({"detail": "Reworded.", "code": "scan_decided_already"}, ["Left out", ours]),
+                             ({"detail": jobs.DECIDED_ALREADY}, ["Left out", ours]),
+                             ({"detail": jobs.DECIDED_ALREADY, "code": "updating"}, ["To check", jobs.DECIDED_ALREADY])):
+            with self.subTest(**answer):
+                got = page_js("""(async () => { const turns = async () => { for (let i = 0; i < 100; i++) await null; };
+                  ANSWER = %s; NOW = %s; const box = document.createElement("div"); document.body.append(box);
+                  const show = j => SgScanCheck.draw(j, box, show); show(%s); await turns();
+                  fire(box.querySelectorAll("button").find(b => b.textContent === "Confirm as read"), "click"); await turns();
+                  return [box.querySelector("p.scan-state").textContent, box.querySelector(".scan-err").textContent]; })()"""
+                              % tuple(json.dumps(x) for x in (answer, job("left out"), job("to check"))), ["util.js", "scan-check.js"], pre)
+                self.assertEqual(got, want)
 
 
 class Waiting3(unittest.TestCase):

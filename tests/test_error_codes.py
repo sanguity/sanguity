@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Named errors (server/said.py): an answer carries a code beside its sentence, so no page has to match the words. The
-sign-in refusals by route, off-site copies' refusals and page, the appeal form's, every code listed once, and the pages' matches on a sentence, which may only get fewer.
+sign-in refusals by route, off-site copies' refusals and page, the appeal form's, a scanned report's check, every code listed once, and the pages' matches on a sentence, which may only get fewer.
 
   python3 tests/test_error_codes.py
 """
@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 from fastapi import FastAPI, HTTPException   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (appeals, db as dbm, main, offsite, offsite_jobs, offsite_s3, offsite_webdav, passkeys, routes_appeals, routes_offsite, said,   # noqa: E402
+from server import (appeals, db as dbm, jobs, main, offsite, offsite_jobs, offsite_s3, offsite_webdav, passkeys, routes_appeals, routes_offsite, said,   # noqa: E402
                     settings)
 from tests.pagejs import DOM_PAGE, page_html, page_js   # noqa: E402
 from tests.softkey import SoftKey   # noqa: E402
@@ -139,7 +139,10 @@ SENTENCES = {"Not signed in.": "not_signed_in",
              "That took too long. Try again.": "took_too_long",
              "STALE": "passkey_unknown",
              "BUSY": "offsite_busy", "SAVED_TICK": "offsite_tick_saved", "KEY_FILE_TICK": "offsite_tick_key_file",
-             "NOT_TESTED": "offsite_not_tested", "NEED_PHRASE": "offsite_need_phrase"}
+             "NOT_TESTED": "offsite_not_tested", "NEED_PHRASE": "offsite_need_phrase",
+             "DECIDED_ALREADY": "scan_decided_already", "DATE_NEEDED": "scan_field",
+             "A test name is 1 to 80 characters.": "scan_field", "The flag must be blank, H, L, HH, LL or A.": "scan_field",
+             "The ordering provider is at most 80 characters.": "scan_field"}
 PHRASES = ("Not signed in", "That took too long.", "isn't registered here")
 
 
@@ -322,8 +325,8 @@ def matches(src):
 
 
 # The tables of regexes held against an error's words, which the scan sees only as their one use: each one's rows, which
-# may only fall.
-TABLES = {("scan-check.js", "const k = "): (RX + r"\.test\(why\)", 8)}
+# may only fall. None is left.
+TABLES = {}
 
 
 def table_rows(src, start, row):
@@ -356,14 +359,6 @@ overview.js  ?.textContent !== "Weight"
 palette.js  b.textContent === "New share link"
 ranges.js  said.endsWith(CRITICAL_SAID)
 scan-check.js  DECIDED.test(got.detail)
-scan-check.js  /^The value/.test(why)
-scan-check.js  /^The range/.test(why)
-scan-check.js  /^The unit/.test(why)
-scan-check.js  /^The flag/.test(why)
-scan-check.js  /test name/.test(why)
-scan-check.js  /provider/.test(why)
-scan-check.js  /specimen/.test(why)
-scan-check.js  /date/i.test(why)
 settings-nav.js  msg.textContent === "Saving…"
 settings.js  /^Move /.test(t.textContent)
 sidebar.js  msg.textContent === "Saving…"
@@ -985,6 +980,120 @@ class AppealsPage(unittest.TestCase):
                        {"detail": words, "code": "appeal_field", "field": "nowhere"}):
             with self.subTest(**answer):
                 self.assertEqual(apl_saved("aca", answer), ["", words])
+
+
+# ---------------------------------------------------------------- a scanned report's check: each refused box names its field
+
+# The page's patterns as they were (scan-check.js), the first that matches; `test` is the box it calls name.
+SCAN_TABLE = [(r"^The value", "value"), (r"^The range", "range"), (r"^The unit", "unit"), (r"^The flag", "flag"), (r"test name", "test"),
+              (r"provider", "provider"), (r"specimen", "specimen"), (r"(?i)date", "date")]
+SCAN_ROW = {"value": "88", "flag": "", "unit": "mg/dL", "range": "65-99"}
+SCAN_LINE = {"name": "ALBUMIN", **SCAN_ROW}
+SCAN_HEAD = {"provider": "LIN, AVERY", "specimen": "ZX918273A"}
+SCAN = {"rows": [{"ref": "r1", "t": "2026-03-14T12:00:00", "flag": "", "checks": [], "state": "to check"},
+                 {"ref": "r2", "t": "2026-03-14T12:00:00", "flag": "", "checks": [{"words": "x"}], "state": "to check"},
+                 {"ref": "r3", "t": "2026-03-14T12:00:00", "flag": "", "checks": [], "state": "confirmed"},
+                 {"ref": "r4", "t": "2026-03-14T12:00:00", "flag": "", "checks": [], "state": "as read"}],
+        "unread": [{"ref": "u1", "why": {"code": "undated"}, "state": "to check"}],
+        "report": {"ref": "h1", "layout": "quest", "dates": ["2026-03-14"], "state": "to check"}}
+SCAN_CHANGE = lambda **kw: {"change": {"r1": {**SCAN_ROW, **kw}}}   # noqa: E731
+SCAN_ADD = lambda **kw: {"add": {"u1": {**SCAN_LINE, "date": "03/14/2026", **kw}}}   # noqa: E731
+SCAN_REPORT = lambda **kw: {"change": {"h1": {**SCAN_HEAD, **kw}}}   # noqa: E731
+# what a decision is refused for, one or more for each place that raises, and the field named
+SCAN_REFUSED = [
+    (SCAN_CHANGE(value="1,2.3"), "value"), (SCAN_CHANGE(range="1-2-3"), "range"), (SCAN_CHANGE(unit="mg/dL!"), "unit"),
+    (SCAN_CHANGE(flag="AA"), "flag"), (SCAN_ADD(value=""), "value"), (SCAN_ADD(name=""), "test"), (SCAN_ADD(name="A" * 81), "test"),
+    (SCAN_ADD(date="soon"), "date"), (SCAN_ADD(date="01/01/2999"), "date"), ({"add": {"u1": SCAN_LINE}}, "date"),
+    (SCAN_REPORT(provider="P" * 81), "provider"), (SCAN_REPORT(specimen="zx 9182"), "specimen"),
+    (SCAN_REPORT(dates={"2026-03-14": "soon"}), "date"), (SCAN_REPORT(dates={"2026-03-14": "01/01/2999"}), "date"),
+    (SCAN_CHANGE(more="x"), None), (SCAN_REPORT(more="x"), None), ({"keep": ["r1"]}, None), ({}, None), ({"confirm": ["r9"]}, None),
+    ({"leave": ["h1"]}, None), ({"undo": ["r4"]}, None), ({"confirm": ["r1", "r2"]}, None)]
+
+
+class ScanFields(unittest.TestCase):
+    def refused(self, body):
+        try:   # (assertRaises drops the traceback, read below)
+            jobs._decided(SCAN, body, "robin")
+        except jobs.Refused as e:
+            return e
+        self.fail(f"not refused: {body}")
+
+    def test_scan_fields_as_before(self):
+        raised = set()
+
+        def ask(body):
+            e = self.refused(body)
+            tb = e.__traceback__
+            while tb.tb_next:
+                tb = tb.tb_next
+            raised.add(tb.tb_lineno)
+            self.assertEqual(e.status, 400, body)
+            return e
+        for body, field in SCAN_REFUSED:
+            with self.subTest(body=body):
+                e = ask(body)
+                self.assertEqual(next((f for rx, f in SCAN_TABLE if re.search(rx, str(e))), None), field, "as the page picked it")
+                self.assertEqual((e.code, e.field), ("scan_field" if field else None, field), str(e))
+        e = ask({"confirm": ["r3"]})
+        self.assertEqual((str(e), e.code, e.field), (jobs.DECIDED_ALREADY, "scan_decided_already", None))
+        e = ask({"confirm": ["r1", "h1"]})   # (the page has no form open for it)
+        self.assertEqual((str(e), e.code, e.field), (jobs.HEADER_ALONE, None, None))
+        with open(jobs.__file__, encoding="utf-8") as f:
+            checks = [d for d in ast.parse(f.read()).body if getattr(d, "name", None) in ("_typed", "_day", "_header", "_decided")]
+        self.assertEqual(len(checks), 4)
+        raises = {n.lineno for d in checks for n in ast.walk(d) if isinstance(n, ast.Raise)}
+        self.assertEqual(sorted(raises - raised), [], "lines of jobs.py whose refusal isn't tried here")
+
+    def test_the_box_refused_is_named_whatever_was_typed(self):
+        """The words typed are in the sentence; the field isn't read from them."""
+        for body, field in ((SCAN_REPORT(specimen="provider"), "specimen"), (SCAN_REPORT(dates={"2026-03-14": "specimen"}), "date"),
+                            (SCAN_ADD(date="test name"), "date")):
+            self.assertEqual(self.refused(body).field, field, body)
+
+    def test_a_refusal_with_neither_is_as_before(self):
+        e = jobs.Refused("Words.")
+        self.assertEqual((str(e), e.status, e.code, e.field), ("Words.", 409, None, None))
+
+
+SCAN_PAGE = DOM_PAGE + r"""
+var ANSWER, fetch = async url => { const [status, body] = String(url).endsWith("/scan") ? ANSWER : [200, {user: {username: "robin"}}];
+  return {ok: status < 400, status, json: async () => body}; };
+window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
+var turns = async () => { for (let i = 0; i < 100; i++) await null; };
+"""
+SCAN_JOB = {"id": 5, "profile_id": 1, "state": "preview", "scan": {"pages": [],
+    "rows": [{"ref": "r1", "name": "GLUCOSE", **SCAN_ROW, "checks": [], "state": "to check", "page": 1, "line": 1}],
+    "unread": [{"ref": "u1", "text": "ALBUMIN 4:3", "why": {"code": "undated", "words": "Not read."}, "state": "to check", "page": 1, "line": 2}],
+    "report": {"ref": "h1", **SCAN_HEAD, "dates": ["2026-03-14", "2026-03-15"], "state": "to check"}}}
+
+
+def scan_saved(form, answer):
+    """The n-th item's form (0 the header's, 1 the row's, 2 the line's) opened and saved, answered with answer -> [the
+    box with focus by its id, or the button's words; the boxes tied to the message; the message]."""
+    return page_js("""(async () => { ANSWER = [400, %s]; const box = document.createElement("div"); document.body.append(box);
+      SgScanCheck.draw(%s, box, () => {}); await turns();
+      const opens = box.querySelectorAll("button").filter(b => ["Change…", "Type it in…"].includes(b.textContent));
+      fire(opens[%d], "click"); const form = box.querySelector("form"); fire(form, "submit"); await turns();
+      const x = document.activeElement, all = [...form.querySelectorAll("input"), ...form.querySelectorAll("select")];
+      return [x.id || x.textContent, all.filter(i => i.getAttribute("aria-describedby")).map(i => i.id), form.querySelector(".scan-err").textContent]; })()"""
+                   % (json.dumps(answer), json.dumps(SCAN_JOB), form), ["util.js", "scan-check.js"], SCAN_PAGE)
+
+
+class ScanPage(unittest.TestCase):
+    """The card's forms go by the code and field, never by the sentence, which they say as sent."""
+    def test_the_box_is_focused_by_its_field(self):
+        for form, field, box in ((0, "provider", "sc5h1provider"), (0, "specimen", "sc5h1specimen"), (0, "date", "sc5h1date_2026-03-14"),
+                                 (1, "value", "sc5r1value"), (1, "range", "sc5r1range"), (1, "unit", "sc5r1unit"), (1, "flag", "sc5r1flag"),
+                                 (2, "test", "sc5u1name"), (2, "date", "sc5u1date"), (2, "value", "sc5u1value")):
+            with self.subTest(form=form, field=field):
+                self.assertEqual(scan_saved(form, {"detail": "Reworded.", "code": "scan_field", "field": field}), [box, [box], "Reworded."])
+
+    def test_another_answer_leaves_focus_on_save(self):
+        words = "The value \"x\" isn't a result as a lab prints one."
+        for answer in ({"detail": words}, {"detail": words, "code": "updating", "field": "value"},
+                       {"detail": words, "code": "scan_field", "field": "nowhere"}, {"detail": words, "code": "scan_field", "field": "provider"}):
+            with self.subTest(**answer):
+                self.assertEqual(scan_saved(1, answer), ["Save", [], words])
 
 
 if __name__ == "__main__":
