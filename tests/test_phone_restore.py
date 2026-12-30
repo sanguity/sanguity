@@ -452,6 +452,35 @@ class Restoring(Case):
         self.same(contents(data(home), keys, was), want)
         self.assertEqual(beside(home), [])
 
+    def test_everything_comes_back(self):   # on a phone of another path, as FIRST isn't there any more
+        # a new phone, and one whose key is gone; with the file alone, and with a password, which is kept
+        for source, file, password in ((None, FILE, None), (THEIRS, LOCKED, PASSWORD)):
+            home = phone_like(f"back-{bool(source)}", source)
+            said = run(home, TREE + "before = tree(config.DATA_DIR)\n" + restoring(home, file, password, f"""
+out["untouched"], out["waiting"] = tree(config.DATA_DIR) == before, phone_backup.restored_waiting()
+out["mode"], out["same"] = os.stat(phone_backup.RESTORING).st_mode, (keys, kept) == ([{A!r}], False)
+""" + OPENED))
+            self.assertIsNone(said["stopped"], said)
+            self.assertEqual([said[k] for k in ("untouched", "waiting", "same", "replaced")], [True] * 4)
+            self.assertEqual(stat.S_IMODE(said["mode"]), 0o700)
+            self.assertEqual(said["password"], password)
+            day = pb.datetime.datetime.fromtimestamp(self.made_at(file, password)).date().isoformat()
+            self.assertEqual(said["status"], {"password": password is not None, "saved": day, "ask": False, "lacks_said": None})
+            self.same(contents(data(home), [A]), old_contents())
+            self.assertEqual(beside(home), [])
+            self.assertFalse(os.path.exists(os.path.join(data(home), pb.READY)))
+            self.opens(home)
+
+    def test_a_backup_that_lacked_a_file_still_says_so(self):
+        """It's the last one saved, so what's said of that is said here too."""
+        def change(folder, manifest):
+            with contextlib.closing(sqlite3.connect(os.path.join(folder, "sanguity.db"))) as db:
+                os.remove(os.path.join(folder, next(n for n, kind in sorted(backup.named_files(db).items()) if kind == "upload")))
+        home = phone_like("lacking", None)
+        said = run(home, restoring(home, put_together(change), None, OPENED))
+        self.assertIsNone(said["stopped"], said)
+        self.assertEqual(said["status"]["lacks_said"], "Missing on this phone, so not in this backup: 1 uploaded file.")
+
     def made_at(self, file, password):
         with open(file, "rb") as f:
             return pb._open_file(f, password)[0]["updated"]
@@ -485,6 +514,21 @@ for source, typed in {tries!r}:
 
     def test_a_file_without_one_opens_whatever_was_typed(self):
         self.restored(phone_like("open", None), [(FILE, t) for t in (None, "", PASSWORD, "short", "\ud800", 7)])
+
+    def test_the_password_kept_is_the_one_that_opened_it(self):   # whatever the file's database says
+        planted = []
+
+        def with_one(folder, manifest):
+            planted.append(crypto.enc(THEIR_PASSWORD))
+            in_database(f"INSERT INTO meta(k, v) VALUES('phone.password', '{planted[0]}')")(folder, manifest)
+        home, file = phone_like("hidden", None), put_together(with_one)
+        said = run(home, restoring(home, file, then=f"""
+with open(os.path.join(phone_backup.RESTORING, "sanguity.db"), "rb") as f:
+    out["left"] = {planted[0][:24].encode()!r} in f.read()
+""" + OPENED), "import sqlite3\nreal = sqlite3.connect\ndef connect(*a, **k):\n    db = real(*a, **k)\n"
+                   "    db.execute('PRAGMA secure_delete=OFF')\n    return db\nsqlite3.connect = connect")   # as SQLite is unless built otherwise
+        self.assertEqual((said["stopped"], said["password"], said["status"]["password"]), (None, None, False), said)
+        self.assertIs(said["left"], False)   # nor the start of what it said, in the room it had: the next note is written over the end
 
     def test_a_backup_from_an_older_version_is_brought_up_to_date(self):
         home = phone_like("older", THEIRS)
@@ -532,6 +576,25 @@ for source, typed in {tries!r}:
             with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
                 self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
 
+    def test_a_note_nested_very_deep_is_none(self):
+        """The phone opens, now and later, and what goes by the note works."""
+        deep, put = "[" * 100_000, "INSERT OR REPLACE INTO meta(k, v) VALUES('{}', ?)"
+        asks = """
+from server import cycle_tracking, watch_keys
+made = inside("POST", "/api/profiles", {"name": "Ann"})
+pid = [p["id"] for p in inside("GET", "/api/me").json()["profiles"]][0]
+out["read"] = [watch_keys.deleted(db), cycle_tracking._owed(db), cycle_tracking._refusals(db), dbm.meta_get(db, "cycle_restored")]
+out["did"] = [made.status_code] + [inside(*x).status_code for x in (("GET", f"/api/profiles/{pid}/phone/profile"), ("POST", f"/api/profiles/{pid}/phone/export"))]
+"""
+        for key, sealed in (("settings.taken_from_environment", False), ("watch_deleted", False), ("cycle_owed", True), ("cycle_restored", True), ("cycle_refused", True)):
+            with self.subTest(key):
+                home = phone_like("deep-" + key, None)
+                file = put_together(on_first(put.format(key), *([deep] if sealed else []), plain=() if sealed else (deep,)))
+                said = run(home, restoring(home, file, then="phone_backup.before_start(keys)\n" + opening([A], asks)))
+                self.assertEqual((said["stopped"], said.get("did")), (None, [200, 200, 200]), said)
+                self.assertEqual(said["read"], [{}, {}, {}, None])
+                self.assertIsNone(run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A]))["stopped"])
+
     def test_an_install_setting_nested_very_deep_is_one_that_doesnt_read_back(self):
         """The phone opens, now and later: an ordinary one is at its default, one that guards something at its strictest."""
         asks = """
@@ -547,6 +610,20 @@ out["did"] = [inside("POST", "/api/profiles", {"name": "Ann"}).status_code, insi
                 self.assertEqual((said["stopped"], said.get("did"), said.get("read")), (None, [200, 200], want), said)
                 said = run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A], asks))
                 self.assertEqual((said["stopped"], said.get("read")), (None, want), said)
+
+    def test_a_setting_that_cant_be_read_costs_that_setting_alone(self):
+        home = phone_like("setting", None)
+        own = "INSERT INTO settings(key, user_id, {}, changed) SELECT '{}', id, ?, 0 FROM users"
+
+        def spoilt(folder, manifest):
+            on_first(own.format("value", "household.start"), plain=("[" * 99999,))(folder, manifest)
+            on_first(own.format("value", "theme"), plain=('"dark"',))(folder, manifest)   # one that can, which stays
+            on_first(own.format("sealed", "documents.views"), plain=(damaged(crypto.enc("true")),))(folder, manifest)
+            on_first(own.format("sealed", "textSize"), plain=(damaged(crypto.enc("true")),))(folder, manifest)
+        said = run(home, restoring(home, put_together(spoilt), then=OPENED))
+        self.assertEqual((said["stopped"], said["status"]["password"]), (None, False), said)
+        with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
+            self.assertEqual(db.execute("SELECT key, value FROM settings WHERE user_id IS NOT NULL").fetchall(), [("theme", '"dark"')])
 
     def test_what_a_start_clears_away_never_stops_it(self):   # nor a later one, by when more of it is due
         now, day = pb.dbm.now(), 86400
@@ -1577,6 +1654,15 @@ class Kept(Case):
             self.assertEqual(mode.files(data(home)), files)
             if stays:
                 self.assertEqual(mode.files(os.path.join(home, "data.restoring")), there)
+
+    def test_the_records_kept_keep_their_own_password(self):   # not the file's, nor the one that opened it
+        for n, (own, file, typed) in enumerate(((THEIR_PASSWORD, FILE, None), (THEIR_PASSWORD, LOCKED, PASSWORD), (None, LOCKED, PASSWORD))):
+            home = self.own(f"password-{n}")
+            if own:
+                self.assertIsNone(run(home, opening([A], f"phone_backup.set_password(db, {own!r})"))["stopped"])
+            said = run(home, restoring(home, file, typed, "out['kept'] = kept" + OPENED))
+            self.assertEqual([said.get(k) for k in ("stopped", "kept", "password")], [None, True, own], (n, said))
+            self.assertIs(said["status"]["password"], own is not None)
 
     def test_stopped_at_any_step(self):
         """After any stop the person's own records are whole, in the data folder or beside it, whichever key the app kept (the

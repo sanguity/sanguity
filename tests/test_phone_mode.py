@@ -17,11 +17,14 @@ Fictional data only.
 
   python3 tests/test_phone_mode.py
 """
-import asyncio, contextlib, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, threading, unittest
+import asyncio, atexit, contextlib, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, threading, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-phone-test-")
+atexit.register(shutil.rmtree, TMP, ignore_errors=True)
+TEMP = tempfile.tempdir = tempfile.mkdtemp(prefix="sanguity-phone-temp-")   # the app's temporary folder, this run's own: its start clears
+atexit.register(shutil.rmtree, TEMP, ignore_errors=True)                      # what the last one left there, and /tmp is everybody's
 os.environ["CONNECTED_SOURCES"] = "1"   # connected sources on, so their routes are here to be refused
 KEY = b"k" * 32   # made up, handed over as the app does
 FOLDERS = ("records", "keys", "backups", "watch-keys")
@@ -33,7 +36,7 @@ def data_env(tmp: str) -> dict[str, str]:
                 SANGUITY_WATCH_FILE=os.path.join(tmp, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(tmp, "www"),
                 SANGUITY_BACKUPS=os.path.join(tmp, "backups"), SANGUITY_WATCH_KEYS=os.path.join(tmp, "watch-keys", "keys.json"),
                 SANGUITY_KEY_FILE=os.path.join(tmp, "keys", "data_key"), SANGUITY_PHONE="1", SANGUITY_DEMO="",
-                SANGUITY_SERVE_STATIC="1")   # the app has its pages, so their refusal is the mode's
+                TMPDIR=TEMP, SANGUITY_SERVE_STATIC="1")   # the app has its pages, so their refusal is the mode's
 
 
 os.environ.update(data_env(TMP))
@@ -47,17 +50,20 @@ from starlette.requests import Request   # noqa: E402
 from starlette.responses import StreamingResponse   # noqa: E402
 from starlette.websockets import WebSocketDisconnect   # noqa: E402
 
-from server import accounts, config, crypto, db as dbm, jobs, main, medications, net, once, phone, phone_backup, phone_damage, profiles, route_policy as rp, security as sec, settings, tracebacks, watch_store   # noqa: E402
+from server import accounts, config, crypto, db as dbm, jobs, main, medications, net, once, phone, phone_backup, phone_damage, phone_more, phone_words, profiles, route_policy as rp, security as sec, settings, tracebacks, watch_store   # noqa: E402
 import given   # noqa: E402  (a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
 client = TestClient(main.app, raise_server_exceptions=False)   # a caller without the mark
 NOT_FOUND = {"detail": rp.NOT_FOUND_SAID}
+own_name = phone_more.own_name
 
 
 def setUpModule():
     crypto.keyring.hand_over([KEY])
+    phone_more.own_name = lambda *_: None   # weakened: every test's person has the same name; the rule itself is TwoOfOneName's in tests/test_phone_more.py
     client.__enter__()   # the app's own start, in phone mode
+    phone_words.pause()   # documents' words are read where a test asks for it (test_phone_words.py)
 
 
 def tearDownModule():
@@ -186,12 +192,23 @@ class Mark(unittest.TestCase):
 class Routes(unittest.TestCase):
     def test_only_these_answer(self):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
-                         {("GET", "/api/me"), ("POST", "/api/profiles"),
-                          ("PUT", "/api/profiles/{pid}/latest/seen"), ("PUT", "/api/profiles/{pid}/news/seen"),
-                          ("GET", "/api/uploads/limits"),
+                         {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
+                          ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
+                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"), ("GET", "/api/phone/reminders"),
+                          ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
+                          ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"),
+                          ("GET", "/api/profiles/{pid}/phone/timeline"), ("GET", "/api/profiles/{pid}/phone/records/{event}"),
+                          ("GET", "/api/profiles/{pid}/phone/labs"), ("GET", "/api/profiles/{pid}/phone/labs/{key}"),
+                          ("PUT", "/api/profiles/{pid}/latest/seen"),
+                          ("GET", "/api/profiles/{pid}/phone/overview"), ("PUT", "/api/profiles/{pid}/news/seen"),
+                          ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
+                          ("POST", "/api/profiles/{pid}/phone/scan"), ("POST", "/api/phone/scan/done"), ("GET", "/api/profiles/{pid}/phone/words"),
                           ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
                           ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),
-                          ("DELETE", "/api/profiles/{pid}")})
+                          ("GET", "/api/profiles/{pid}/phone/changes"), ("GET", "/api/profiles/{pid}/phone/also"),
+                          ("GET", "/api/profiles/{pid}/phone/profile"), ("PUT", "/api/profiles/{pid}/phone/profile"),
+                          ("DELETE", "/api/profiles/{pid}"),
+                          ("POST", "/api/profiles/{pid}/phone/export"), ("DELETE", "/api/profiles/{pid}/phone/export")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
@@ -214,7 +231,7 @@ class Routes(unittest.TestCase):
         """NaN, a number too big to be read and levels without end: a 400 wherever a body goes, and nothing of it kept."""
         pid = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
         at = f"/api/profiles/{pid}"
-        paths = (("PUT", f"{at}/news/seen"), ("PUT", f"{at}/latest/seen"), ("POST", "/api/profiles"))
+        paths = (("PUT", f"{at}/news/seen"), ("PUT", f"{at}/latest/seen"), ("POST", f"{at}/phone/doses"), ("POST", f"{at}/phone/add"), ("POST", "/api/profiles"))
         bad = (b"NaN", b"-Infinity", b"1e400", b"-1e400", b"9" * 5000, b"[" * 40 + b"]" * 40, b"[" * 100_000, b'{"x":' * 200 + b"1" + b"}" * 200)
         for method, path in paths:
             for value in bad:
@@ -1018,7 +1035,7 @@ class Outside(unittest.TestCase):
             yield
 
     def test_only_what_reads_files_runs(self):
-        self.assertEqual(main.background_workers(), [jobs])
+        self.assertEqual(main.background_workers(), [jobs, phone_words])
 
 
 class Log(unittest.TestCase):
