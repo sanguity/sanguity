@@ -44,7 +44,7 @@ REPAIRS = {
     "records files": (["prof.migrate_files"], profiles.repair_state),
     "lab range limits": (["records.backfill_edges"], _once(records.EDGES, records.EDGES_REPAIR)),
     "settings files": (["settings.migrate_files"], settings.repair_state),
-    "watch data": (["watch_store.migrate"], _once(watch_store.TYPED_MARKED)),
+    "watch data": (["watch_store.migrate"], _once(watch_store.TYPED_MARKED, watch_store.REPAIR)),
     "connected sources": (["settings.keep_sources_on"], _once(settings.SOURCES_KEPT)),
     "lab names": (["settings.keep_record_names"], _once(settings.NAMES_KEPT, settings.NAMES_REPAIR)),
     "key documents": (["doccat.move_keydocs"], _marked(doccat.MOVE, doccat.MOVE_REPAIR)),

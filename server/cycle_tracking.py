@@ -46,13 +46,18 @@ NOT_HERE = "The cycle records aren't available to you here."
 UNREAD = (ValueError, TypeError, AttributeError, crypto.KeyError_)
 
 
+def _too_deep():
+    """What a value nested too deep raises, passed over as one of UNREAD on a phone alone: a server's stops what reads it."""
+    return (RecursionError,) if config.PHONE else ()
+
+
 def setting(db, pid):
     r = db.execute("SELECT sealed FROM settings WHERE key=? AND profile_id=? AND user_id IS NULL", (KEY, pid)).fetchone()
     if r is None:
         return {}
     try:
         return dict(json.loads(crypto.dec(r["sealed"])).items())
-    except UNREAD:
+    except UNREAD + _too_deep():
         raise Unreadable("A cycle tracking setting can't be read.") from None
 
 
@@ -68,7 +73,7 @@ def _opens(v, read):
     try:
         read(json.loads(crypto.dec(v)))
         return True
-    except UNREAD:
+    except UNREAD + _too_deep():
         return False
 
 
@@ -132,7 +137,7 @@ def _owed(db):
     v = dbm.meta_get(db, OWED)
     try:
         return _owed_in(json.loads(crypto.dec(v))) if v else {}
-    except UNREAD:
+    except UNREAD + _too_deep():
         return {}
 
 
@@ -350,7 +355,7 @@ def _told(slot):
     try:
         doc = json.loads(crypto.read_file(config.WATCH_KEYS))
         return {"on": slot in doc["cycle"], "purge": doc["cycle_purge"].get(slot)}
-    except UNREAD + (OSError, KeyError):
+    except UNREAD + (OSError, KeyError) + _too_deep():
         return {"on": True}
 
 
@@ -395,7 +400,7 @@ def _unlisted(db, pid):
                              (pid,) + (() if upto is None else (upto,))).fetchall():
         try:
             uploads.manifest(db, pid, uid)
-        except UNREAD + (KeyError,):
+        except UNREAD + (KeyError,) + _too_deep():
             return True
     return False
 
@@ -426,7 +431,8 @@ def save_imported(db, pid, import_id, recs):
 def imported(db, pid):
     """The cycle records of the profile's imports that still exist, oldest import first; [] while tracking is off."""
     d = imported_dir(pid)
-    ids = sorted(int(n[:-5]) for n in os.listdir(d) if n.endswith(".json") and n[:-5].isdigit()) if os.path.isdir(d) else []
+    from . import watch_store
+    ids = sorted(int(n[:-5]) for n in watch_store._listed(d) if n.endswith(".json") and n[:-5].isdecimal()) if os.path.isdir(d) else []
     if not ids or not is_on(db, pid):
         return []
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
@@ -436,7 +442,7 @@ def imported(db, pid):
         if i in live:
             try:
                 v = json.loads(crypto.read_file(imported_path(pid, i)))
-            except (OSError, ValueError, crypto.KeyError_):
+            except (OSError, ValueError, crypto.KeyError_) + _too_deep():
                 continue
             out += [r for r in v if isinstance(r, dict)] if isinstance(v, list) else []
     return out
@@ -513,16 +519,20 @@ class NotRewritten(uploads.UploadError):
     """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept: most often no
     room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
     def __init__(self, failed, refused=(), full=False):
+        from . import sandbox
         files, untold = [f for f in failed if f != UNTOLD], failed.count(UNTOLD)
-        why = (["most often there isn't room on the server's disk for the copy"] if set(files) - {REFUSED, UNSET, UNLISTED} else []) + \
-            (["the file needed more time or memory than this server allows"] if REFUSED in files else [])
+        on = "phone" if config.PHONE else "server"
+        why = ([f"most often there isn't room on the {on}'s disk for the copy"] if set(files) - {REFUSED, UNSET, UNLISTED} else []) + \
+            ([f"the file needed more time or memory than this {on} allows"] if REFUSED in files else [])
+        # (phone mode) no reader, or it was stopped: nothing to do with the file, and more room is no help
+        unread = next((say for name, say in (("NoReader", sandbox.NO_READER_SAID), ("Stopped", sandbox.STOPPED_SAID)) if name in files), None)
         said = [f"{len(files)} uploaded Apple Health export(s) couldn't be written again without the records they "
                 f"mustn't keep ({', '.join(sorted(set(files)))}){': ' if why else ''}{', or '.join(why)}."] if files else []
         if untold:   # (#1591) (its words are the app's own: only the failures' types)
             said.append(f"The data a restore set aside in {untold} folder(s) wasn't reached: the database set aside with "
                         "it can't be read, so whose it is can't be told.")
-        self.said = " ".join(said)
-        super().__init__(self.said, 507 if set(failed) - {REFUSED} else 422)
+        self.said = unread or " ".join(said)
+        super().__init__(self.said, 507 if set(failed) - {REFUSED} and not unread else 422)
         self.failed, self.refused, self.full = failed, list(refused), full   # full: no space for a copy
 
 
@@ -538,7 +548,7 @@ def _refusals(db):
     v = dbm.meta_get(db, REFUSALS)
     try:
         return _refusals_in(json.loads(crypto.dec(v))) if v else {}
-    except UNREAD:
+    except UNREAD + _too_deep():
         return {}
 
 
@@ -736,9 +746,12 @@ def _handed(pieces, types):
 
 
 def _cut(pieces):
+    from . import sandbox
     try:
         yield from pieces
-    except ValueError:
+    except ValueError as e:
+        if isinstance(e, (sandbox.NoReader, sandbox.Stopped)):   # (phone mode) not the file's doing: never a shorter export
+            raise
         return
 
 
@@ -784,7 +797,7 @@ def drop_imported(db, pid, who=None, ip=None, start=False, full=None):
                 nothing = jobs._holds_nothing(held)
             except FileNotFoundError:   # (none yet: its columns to be matched)
                 continue
-            except (OSError, KeyError) + UNREAD as e:   # it may hold them (not a review's shape neither): not done
+            except (OSError, KeyError) + UNREAD + _too_deep() as e:   # it may hold them (not a review's shape neither): not done
                 unwritten.append(type(e).__name__)
                 continue
             if nothing and r["state"] == "preview" and not jobs._first_pull(db, jid):   # an upload of cycle records only
@@ -838,13 +851,16 @@ def drop_imported(db, pid, who=None, ip=None, start=False, full=None):
 
 
 def _drop_files(d, upto):
-    """(drop_imported) The imports' own cycle records in d (imported_dir's), up to import id upto (None: all), and d
-    once it's empty."""
+    """(drop_imported) The imports' own cycle records in d (imported_dir's), up to import id upto (None: all), those an
+    undo set aside too (watch_store._ASIDE), and d once it's empty."""
     if upto is None:
         shutil.rmtree(d, ignore_errors=True)
     elif os.path.isdir(d):
+        from . import watch_store
         for n in os.listdir(d):
-            if n.endswith(".json") and n[:-5].isdigit() and int(n[:-5]) <= upto:
+            m = watch_store._ASIDE.fullmatch(n)
+            iid = m and m[2] or (n[:-5] if n.endswith(".json") and n[:-5].isdecimal() else None)
+            if iid and int(iid) <= upto:
                 os.remove(os.path.join(d, n))
         if not os.listdir(d):
             os.rmdir(d)
@@ -902,7 +918,7 @@ def _drop_aside(db, pid, lim, skip=()):
             try:
                 held = json.loads(crypto.read_file(path))
                 had = (held.get("watch") or {}).pop("cycle", None) is not None
-            except (OSError,) + UNREAD as e:   # (as drop_imported: it may hold them)
+            except (OSError,) + UNREAD + _too_deep() as e:   # (as drop_imported: it may hold them)
                 failed.append(type(e).__name__)
                 continue
             if had:
