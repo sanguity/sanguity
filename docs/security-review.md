@@ -157,9 +157,9 @@ makes the connection due, and the pull is a write no request makes.
 Through the sharing port (#1339, off by default) only the last two columns' routes answer, for links and feeds
 marked for the internet alone (`share_links.internet`, `calendar_feeds.internet`; any other is a wrong token there),
 and the share page's own files (`route_policy.SHARING`, `route_policy.pages("sharing")`:
-`server/route_policy.py:348`, `:356`, matched by `server/sharing.py:150` `Only.kind`): every other cell is the bare
+`server/route_policy.py:352`, `:360`, matched by `server/sharing.py:150` `Only.kind`): every other cell is the bare
 404 there (`server/sharing.py:117` `refusal`), a session's cookie is neither read nor set (`server/sharing.py:134`,
-`:138`; `server/main.py:576` `_session`), and an admin is no one (row 10 below).
+`:138`; `server/main.py:806` `_session`), and an admin is no one (row 10 below).
 
 Someone signed in to an account a profile isn't shared with gets 404 on every route of that profile. A share link
 or a feed address opens nothing but itself: with it and no session, every other route answers 401, and a feed's
@@ -176,19 +176,19 @@ server's is refused once public addresses are set (`main._foreign_host`), and a 
 body model, FastAPI reads the request's body and decodes its JSON before the session dependency answers 401 (the
 model's own checks come after it): so anyone can make the server decode up to 64 KB of JSON (nginx's cap for `/api/`,
 and built-in HTTPS's; at an address that takes a photo by another method `main._body_refused` keeps JSON to the same) at any such route, signed in or not; nothing is written. The sizes are nginx's, and built-in HTTPS's own (`https_guard.Limits`,
-the same table). Built-in HTTPS (`server/__main__.py:200` `https_server`, its protocol `HeadInTime` at `:209`):
-- closes a connection whose request head hasn't arrived within 60 seconds (#1519) (`:24`, `:113`);
-- closes one whose request body stops arriving for 60 seconds (#1640) (`:25`, `:118`);
+the same table). Built-in HTTPS (`server/__main__.py:207` `https_server`, its protocol `HeadInTime` at `:216`):
+- closes a connection whose request head hasn't arrived within 60 seconds (#1519) (`:25`, `:120`);
+- closes one whose request body stops arriving for 60 seconds (#1640) (`:26`, `:125`);
 - closes one whose whole request body hasn't arrived in its time, however its parts arrive: 60 seconds and a second
   for each 16 KB (16,384 bytes, the phone receiver's own floor) its Content-Length says, at most its route's cap, or
-  the cap's time without a length (`:31-32`, `:91` `body_seconds`, `:127`). That is about a minute for 64 KB or less,
+  the cap's time without a length (`:32-33`, `:98` `body_seconds`, `:134`). That is about a minute for 64 KB or less,
   every route's but the photos', a text recognition language's and an upload's, about 28 minutes for a 25 MB photo,
   and about 73 hours for a 4 GB upload;
-- once a request is answered, waits for the rest of its body 30 seconds at most, then closes it (`:33`, `:100`);
+- once a request is answered, waits for the rest of its body 30 seconds at most, then closes it (`:34`, `:107`);
 - gives sending an answer a time of its own: closes a connection whose answer waits 60 seconds with its client taking
-  none of it, as nginx's `send_timeout`, timed again each time the client takes some (`:34`, `:132-169`): while
+  none of it, as nginx's `send_timeout`, timed again each time the client takes some (`:35`, `:139-176`): while
   writing waits for the client, and while the connection closes with some of its answer unsent, once answered or
-  once its keep-alive is over, however little is left (`:102`, `:140`, `:142-150`), on built-in HTTPS and on any plain
+  once its keep-alive is over, however little is left (`:109`, `:147`, `:149-157`), on built-in HTTPS and on any plain
   listener using `HeadInTime`;
 - sends its own 400 and 413 with `Connection: close`, so the connection closes once it's sent
   (`server/https_guard.py:59`);
@@ -197,7 +197,7 @@ the same table). Built-in HTTPS (`server/__main__.py:200` `https_server`, its pr
   recent errors (`server/https_guard.py:45`, `:66` `whole_body`, `:117-121`). A larger body (a photo's, a text
   recognition language's, an upload's) reaches its route as it arrives; its client going before it all came is no
   error either (`:132`);
-- closes a connection past its 1,024 as it's made, without an answer (#1640) (`server/__main__.py:35`, `:58`).
+- closes a connection past its 1,024 as it's made, without an answer (#1640) (`server/__main__.py:36`, `:65`).
 
 Tests: `tests/test_server_settings.py` `test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections`,
 `test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap`,
@@ -211,7 +211,7 @@ In public demo mode (#1176) the visitor needs no account: every request is the b
 | Rank | Entry point | Untrusted input it parses | What it can write | Size and rate limits | Test |
 |---|---|---|---|---|---|
 | 1 | A SMART Health Link's server (whoever runs the host a pasted link names), once an editor has pasted the link and confirmed each host (`routes_shl.import_link`) | The manifest (JSON), compact JWEs (AES-256-GCM, DEFLATE inflated under the cap), FHIR JSON and SMART Health Cards (JWS, ES256, their issuer's JWKS) (`shl.fetch`, `shl.read_cards`); the import then reads the files in a child process (`server/sandbox.py`) | An upload, sealed, and its import job; nothing is saved until the editor saves the preview. Each host is recorded before it's contacted (`outside.record`) | HTTPS only (TLS 1.2 or later), public addresses only, the checked address connected to, redirects only on the same host, at most 3; `SHL_MAX_MB` (64) and `SHL_MAX_FILES` (50) for the whole link; each request within 4 x `SHL_TIMEOUT` (80 s), the link within 8 x (`shl._request`, `shl.LINK_WAITS`, #1550) | `tests/test_shl.py` `test_size_and_file_caps`, `test_unpacking_is_capped`, `test_private_and_http_targets_refused`, `test_redirect_to_another_host_not_followed`, `test_a_server_that_dribbles_is_cut_off_at_the_deadline`, `test_a_file_on_another_host_is_asked_about_first` |
-| 2 | The phone receiver's `POST /ingest`, on `RECEIVER_PORT` (plain HTTP by default, A1) | Without a right secret: its headers, and a signed body read only to check its HMAC, never parsed. With a profile's secret (the phone, or whoever has it): the JSON of Life Dashboard or Health Auto Export (`watch/receiver.py` `H.do_POST`, `H._keep`) | Without a secret: nothing but in-memory counts and a log line by address. With one: that profile's slot alone: the upload archived sealed under `raw/`, folded into its sealed database and summary (a Life Dashboard upload whatever its `source` but `screen_time`, which is left out as before, since #1701, R4: no more than the secret already allowed, since one naming `health_connect` was always folded in); an upload it already has (the newest 10,000 a slot) is answered `ok` and not kept again (#1481) | `MAX_BODY` 32 MB; at most 256 connections open at once (`MOST_CONNECTIONS`: another is closed as it comes, said in the log once a minute with a count), a request's head all there within 60 seconds (`HEAD_SECONDS`), the body timed as below, so a 32 MB upload may still take up to about 35 minutes; an upload's JSON is refused (413) when its estimated parse (`common.json_cost`'s rule, `PARSE_MEMORY`, 768 MB) is more than that, before it is parsed, and with less than 256 MB or four times its size free on the data disk it is answered 503 with `Retry-After`, nothing kept; no header: 401 before the body; at most 4 unchecked bodies read at once (503), each averaging 16 KB a second after 30 s (408); 10 bad signatures an address in 15 minutes, then waits doubling to 15 minutes; wrong bearer secrets counted apart; at most 4 uploads with a right secret read and parsed at once, 2 of one profile's (#1482); (#1701) any body with a right secret, signed or bearer, nested past 64 levels: 400, nothing archived, its nesting counted before anything parses it (`server/nesting.py` `depth`: a pattern and a sum, no recursion; checked in `watch/receiver.py`, `strict_json` for a signed body and `bearer_json` for a bearer one, through `refusal`); its threads have the app's 4 MiB of stack (`server/__init__.py`); the strict parse is a signed upload's alone, and one's with `X-Signature` beside a right bearer secret (`:2330`: a sender that signs has said it speaks the protocol): a signed body that isn't JSON as the Life Dashboard Protocol reads it (not UTF-8, NaN or Infinity, a number no double holds, half a surrogate pair, a name twice) or isn't an object: 400, nothing archived (`:436` `strict_json`, `:460`); a signed upload of another major version (`"protocol"` other than none, null or `"1.x"`): 400, nothing archived (`:475` `protocol_1`); a bearer (Health Auto Export) body that isn't a JSON object: 400, nothing archived (`:466` `bearer_json`, `:471`); a right bearer secret picks the profile and the signature isn't checked (`:2275-2279`), but with `X-Signature` sent its body is read strictly all the same (`:2330`); each of these 400s is logged with why and from where, none of the upload's words (`:2345`); a bearer body is otherwise read as before, by `cycle.keep` at `:2348` (one that isn't JSON: 400, as before) | `tests/test_receiver_hae.py` `test_unsigned_refused_before_reading_its_body`, `test_bad_signatures_slow_the_address`, `test_a_flood_of_unchecked_bodies_is_answered_503`, `test_uploads_past_the_reads_at_once_are_answered_503`, `test_one_profiles_slow_uploads_dont_refuse_another_profiles`, `test_the_same_upload_sent_again_is_archived_once`, `test_a_signed_body_that_isnt_json_as_the_protocol_reads_it_is_refused_and_not_kept`, `test_a_signed_upload_of_another_major_version_is_refused_and_not_kept`, `test_a_health_auto_export_body_nested_past_64_levels_or_not_an_object_is_refused_and_not_kept`, `test_a_body_nested_ten_thousand_levels_is_answered_where_a_thread_has_1_mib_of_stack`, `test_each_upload_refused_400_is_logged_without_its_words`, `test_a_bearer_upload_that_also_signs_is_read_strictly`; `tests/test_receiver_poison.py` `test_an_upload_that_fails_part_way_leaves_nothing` |
+| 2 | The phone receiver's `POST /ingest`, on `RECEIVER_PORT` (plain HTTP by default, A1) | Without a right secret: its headers, and a signed body read only to check its HMAC, never parsed. With a profile's secret (the phone, or whoever has it): the JSON of Life Dashboard or Health Auto Export (`watch/receiver.py` `H.do_POST`, `H._keep`) | Without a secret: nothing but in-memory counts and a log line by address. With one: that profile's slot alone: the upload archived sealed under `raw/`, folded into its sealed database and summary (a Life Dashboard upload whatever its `source` but `screen_time`, which is left out as before, since #1701, R4: no more than the secret already allowed, since one naming `health_connect` was always folded in); an upload it already has (the newest 10,000 a slot) is answered `ok` and not kept again (#1481) | `MAX_BODY` 32 MB; at most 256 connections open at once (`MOST_CONNECTIONS`: another is closed as it comes, said in the log once a minute with a count), a request's head all there within 60 seconds (`HEAD_SECONDS`), the body timed as below, so a 32 MB upload may still take up to about 35 minutes; an upload's JSON is refused (413) when its estimated parse (`common.json_cost`'s rule, `PARSE_MEMORY`, 768 MB) is more than that, before it is parsed, and with less than 256 MB or four times its size free on the data disk it is answered 503 with `Retry-After`, nothing kept; no header: 401 before the body; at most 4 unchecked bodies read at once (503), each averaging 16 KB a second after 30 s (408); 10 bad signatures an address in 15 minutes, then waits doubling to 15 minutes; wrong bearer secrets counted apart; at most 4 uploads with a right secret read and parsed at once, 2 of one profile's (#1482); (#1701) any body with a right secret, signed or bearer, nested past 64 levels: 400, nothing archived, its nesting counted before anything parses it (`server/nesting.py` `depth`: a pattern and a sum, no recursion; checked in `watch/receiver.py`, `strict_json` for a signed body and `bearer_json` for a bearer one, through `refusal`); its threads have the app's 4 MiB of stack (`server/__init__.py`); the strict parse is a signed upload's alone, and one's with `X-Signature` beside a right bearer secret (`watch/receiver.py:2445`: a sender that signs has said it speaks the protocol): a signed body that isn't JSON as the Life Dashboard Protocol reads it (not UTF-8, NaN or Infinity, a number no double holds, half a surrogate pair, a name twice) or isn't an object: 400, nothing archived (`:448` `strict_json`, `:472`); a signed upload of another major version (`"protocol"` other than none, null or `"1.x"`): 400, nothing archived (`:487` `protocol_1`); a bearer (Health Auto Export) body that isn't a JSON object: 400, nothing archived (`:478` `bearer_json`, `:484`); a right bearer secret picks the profile and the signature isn't checked (`:2390-2393`), but with `X-Signature` sent its body is read strictly all the same (`:2445`); each of these 400s is logged with why and from where, none of the upload's words (`:2467`); a bearer body is otherwise read as before, by `cycle.keep` at `:2470` (one that isn't JSON: 400, as before) | `tests/test_receiver_hae.py` `test_unsigned_refused_before_reading_its_body`, `test_bad_signatures_slow_the_address`, `test_a_flood_of_unchecked_bodies_is_answered_503`, `test_uploads_past_the_reads_at_once_are_answered_503`, `test_one_profiles_slow_uploads_dont_refuse_another_profiles`, `test_the_same_upload_sent_again_is_archived_once`, `test_a_signed_body_that_isnt_json_as_the_protocol_reads_it_is_refused_and_not_kept`, `test_a_signed_upload_of_another_major_version_is_refused_and_not_kept`, `test_a_health_auto_export_body_nested_past_64_levels_or_not_an_object_is_refused_and_not_kept`, `test_a_body_nested_ten_thousand_levels_is_answered_where_a_thread_has_1_mib_of_stack`, `test_each_upload_refused_400_is_logged_without_its_words`, `test_a_bearer_upload_that_also_signs_is_read_strictly`; `tests/test_receiver_poison.py` `test_an_upload_that_fails_part_way_leaves_nothing` |
 | 3 | The OIDC callback, `POST /api/login/oidc/return` (and `/start`, which takes no body), while a provider is set up | From the browser: `state` (at most 200 characters), `code` (at most 2,000), `error` (shown only when it's valid UTF-8, at most 60), and the browser cookie. From the provider: the token answer and its ID token (a JWT: RS256 with a key of 2,048 bits or more, or ES256; every claim checked), and the JWKS (`oidc.finish`, `oidc.verify`) | A session and the device row, as a password's sign-in; the identity's last use and the name its provider gives (`oidc.used`); a failed sign-in's row (`alerts.record`) once the code reached the provider | 64 KB; a state used up as it comes back, 10 minutes, bound to the browser that started it; at most 10,000 waiting, the adding address group's oldest dropped first; the provider's answers at most 1 MB each (`oidc.MAX_BODY`) within `OIDC_TIMEOUT`; failures past the code throttled as a passkey's (`security.oidc_keys`); a failed discovery answered from memory for 30 s (#1551) | `tests/test_oidc.py` `test_every_bad_token_is_refused`, `test_a_state_is_good_once_in_the_browser_it_was_started_in`, `test_a_full_store_drops_the_flooding_addresss_own_never_anothers`, `test_made_up_returns_dont_count_and_a_known_browser_counts_on_its_own`, `test_lone_surrogate_in_return_error_or_code_is_refused`, `test_a_failed_discovery_is_remembered_for_a_while` |
 | 4 | Passkey sign-in, `POST /api/login/passkey/options` and `/api/login/passkey` | A WebAuthn assertion (`credential`: its authenticator data, client data JSON and signature, checked by py_webauthn), its `state` (at most 200 characters) and, after a first step, its ticket (`passkeys.authenticate`) | A challenge kept in memory; on success a session and the device row; a failed sign-in's row | 64 KB; options throttled per account, known browser or address group (an IPv6 address's /64), and challenges capped per account or address group, 10,000 in all, 5 minutes each (#1569); answers throttled as sign-ins; a state that matches nothing isn't counted (#1187). Refused before anything is checked while Sign in with OIDC only is on and no first step was made (`main._oidc_only`) | `tests/test_api.py` `test_malformed_passkey_answer_and_options_flood_throttled`, `test_made_up_passkey_answers_dont_count_and_a_known_browser_counts_on_its_own`, `test_passkeys` |
 | 5 | Password and code sign-in, `POST /api/login` and `/api/login/code`; and Log out, `POST /api/logout`, which reads only the session cookie and deletes that session | A username (cut at 64 characters) and a password (cut at 256), checked with Argon2id; a ticket and a 6-digit code or a recovery code (`main.login`, `main.login_code`) | On success a session, the device row and a rehashed password; a code's step, or a recovery code used; on failure a failed sign-in's row, kept 30 days | 64 KB; free tries 5 per account and address, 20 per address, 30 per account, then waits doubling to 15 minutes, and at most 100 wrong passwords an account in any hour (`security.Throttle`); a ticket lasts 5 minutes and 5 wrong codes; an account's codes stop after 100 wrong ones; at most `HASH_PARALLEL` hashes at once (503 past 2 s) | `tests/test_api.py` `test_throttle`, `test_wrong_passwords_sent_together_are_throttled_after_the_free_tries`, `test_one_account_guessed_at_from_ever_changing_addresses_gets_no_more_than_100_wrong_passwords_an_hour`, `test_wrong_codes_since_the_last_right_one_stop_code_sign_in`, `test_lone_surrogate_auth_is_refused_and_counted` |
@@ -219,7 +219,7 @@ In public demo mode (#1176) the visitor needs no account: every request is the b
 | 7 | Share links, `POST /api/share/view` | A JSON body: the token (20 to 100 URL-safe characters), and a photo's, a card's or a section's id (`routes_share_links._ask`, `share_links.find`) | The link's view count and last view, and one activity entry for each view and Show all, never for its photos (`share_links.viewed`) | 1 KB at nginx and as the app reads it; any refusal the same bare 404; 10 wrong tokens an address, 60 views and 60 photos a link in 15 minutes, then waits doubling; a working token is never held up by others' wrong ones (#203); on the sharing port (row 10) a link not marked for the internet is a wrong token, answered, counted and logged as one, its view neither counted nor logged (`routes_share_links.view`), and a view there is logged with "via": "internet" | `tests/test_share_links.py` `test_wrong_malformed_and_missing_tokens`, `test_throttled`, `test_no_cookie_is_set_and_none_is_read`, `test_checks_what_it_is_asked_for`, `test_revoked_expired_and_maker_no_longer_owner`; `tests/test_security_refresh.py` `Reach.test_a_share_link_or_feed_opens_only_itself`; `tests/test_sharing_port.py` `test_a_link_not_marked_is_a_wrong_token_there`, `test_counted_as_a_wrong_token`, `test_nothing_counted_or_logged_for_it`, `test_a_view_through_the_sharing_port_says_so` |
 | 8 | Calendar feeds, `GET` or `HEAD /api/profiles/{pid}/calendar.ics?token=` | The profile's id and the token (20 to 100 characters) (`calendar.find`) | The feed's last fetch; a feed whose person can't view the profile any more is deleted | 1 KB at nginx; GET and HEAD only; 10 wrong tokens an address and 30 fetches a feed in 15 minutes, then waits doubling; on the sharing port a feed not marked for the internet is a wrong token, its fetch not kept (`routes_calendar.feed`), and its events link back only to the public address, else not at all | `tests/test_calendar.py` `test_wrong_token_tells_nothing`, `test_wrong_tokens_are_throttled`, `test_feed_stops_when_access_ends`; `tests/test_sharing_port.py` `test_a_feed_not_marked_is_a_wrong_token_there`, `test_without_a_public_address_none`, `test_at_the_public_address_where_one_is_set` |
 | 9 | Static files and healthz: the pages, `css/`, `js/`, `fonts/`, `icons/`, the manifest, the service worker and `/connect/return`; `GET /api/healthz`; the receiver's `GET /healthz` | The path and the method only | Nothing | GET and HEAD with no body (nginx's allow-list; `https_guard.RULES` where the app serves them, `main.Headed`); any other path 404, any other method refused | `tests/test_pwa.py` `test_nginx_serves_them_with_the_same_types_and_headers`, `test_dev_server_sends_the_types_and_page_headers`; `tests/test_server_settings.py` `test_b3b_the_https_listener_serves_every_page_nginx_names`; `tests/test_outside.py` `test_static_files_have_the_pages_headers` |
-| 10 | The sharing port (#1339), `SHARING_PORT`, off by default: reached from the internet, through a tunnel or reverse proxy or directly (`server/sharing.py:180` `sharing_app`, `server/__main__.py:212` `sharing_server`) | The method, the path and the Host; `X-Forwarded-For` only from a proxy named in `SHARING_TRUSTED_PROXIES`, read from the right (`server/sharing.py:51` `client_of`); past those, only rows 7 and 8 (`route_policy.SHARING`, `server/route_policy.py:348`), for links and feeds marked for the internet, the share page and the files it loads (`route_policy.pages("sharing")`, `:356`) and `robots.txt` (`server/sharing.py:150` `Only.kind`) | Nothing of its own; rows 7 and 8's | 120 requests a minute an address, every path counted, in memory (`sharing.Window`, `server/sharing.py:83`, counted at `:141`), then 429; nginx's caps on what it serves (`https_guard.Limits`, `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); a request head within 60 seconds, each part of a body within 60 seconds of the one before, and 1,024 connections (`HeadInTime`, `server/__main__.py:38`, `:24-25`, `:35`, given at `:219-220`); no WebSocket (`ws="none"`, `server/__main__.py:219`; a WebSocket scope closed at `server/sharing.py:131`); any other path or method the bare 404, logged nowhere but its method at Debug (`server/sharing.py:145-147`); a name that isn't the sharing address's 400, unlogged (`server/sharing.py:143`); a cross-site refusal 403, unlogged too (`server/main.py:448`) | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_each_address_gets_120_requests_a_minute`, `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_a_websocket_is_closed_unanswered`, `test_a_cross_site_refusal_is_logged_nowhere`, `test_nginxs_caps_on_what_it_serves`, `test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere`, `test_a_link_not_marked_is_a_wrong_token_there`; `tests/test_server_settings.py` `test_g_python_m_server_opens_it_once_start_up_is_done` |
+| 10 | The sharing port (#1339), `SHARING_PORT`, off by default: reached from the internet, through a tunnel or reverse proxy or directly (`server/sharing.py:184` `sharing_app`, `server/__main__.py:233` `sharing_server`) | The method, the path and the Host; `X-Forwarded-For` only from a proxy named in `SHARING_TRUSTED_PROXIES`, read from the right (`server/sharing.py:51` `client_of`); past those, only rows 7 and 8 (`route_policy.SHARING`, `server/route_policy.py:352`), for links and feeds marked for the internet, the share page and the files it loads (`route_policy.pages("sharing")`, `:360`) and `robots.txt` (`server/sharing.py:150` `Only.kind`) | Nothing of its own; rows 7 and 8's | 120 requests a minute an address, every path counted, in memory (`sharing.Window`, `server/sharing.py:83`, counted at `:141`), then 429; nginx's caps on what it serves (`https_guard.Limits`, `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); a request head within 60 seconds, each part of a body within 60 seconds of the one before, and 1,024 connections (`HeadInTime`, `server/__main__.py:39`, `:25-26`, `:36`, given at `:240-241`); no WebSocket (`ws="none"`, `server/__main__.py:240`; a WebSocket scope closed at `server/sharing.py:131`); any other path or method the bare 404, logged nowhere but its method at Debug (`server/sharing.py:145-147`); a name that isn't the sharing address's 400, unlogged (`server/sharing.py:143`); a cross-site refusal 403, unlogged too (`server/main.py:642`) | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_each_address_gets_120_requests_a_minute`, `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_a_websocket_is_closed_unanswered`, `test_a_cross_site_refusal_is_logged_nowhere`, `test_nginxs_caps_on_what_it_serves`, `test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere`, `test_a_link_not_marked_is_a_wrong_token_there`; `tests/test_server_settings.py` `test_g_python_m_server_opens_it_once_start_up_is_done` |
 
 Other servers' answers are parsed too, but only once an admin has set them up or turned them on: the update check's
 release notes (shown as text, `updates.py`), the notification server's answers, Epic's and Oracle Health's directory
@@ -250,16 +250,16 @@ The settings that touch access, outside connections or encryption, and for each 
 | Outbound proxy, and Health Links' public-address rule (`shl.ALLOW_PRIVATE`) | `shl._addresses` looks the link's host up on this server, refuses any address that isn't global (`shl._allowed`: 100.64.0.0/10 included, an IPv6 address carrying an IPv4 one judged by it), then asks the proxy for that address | A Health Link never reaches this network through the proxy. `ALLOW_PRIVATE` is a module constant, `False`, set only by the tests' own server (`tests/shl_server.py`): no setting or variable turns it on | `tests/test_shl.py` `test_http_and_private_addresses_refused_before_any_connection`, `test_ipv6_addresses_carrying_an_ipv4_address_are_judged_by_it`; `tests/test_outside.py` `test_the_proxys_help_and_the_readme_say_a_health_links_host_is_looked_up_here` |
 | Outbound proxy, and "No outside connections at all", each kind's switch and the blocked hosts | `net.policy` asks `outside.refusal` before any socket is opened, proxy or not; at start, a changed `OUTBOUND_PROXY` is kept only once the proxy takes a connection (`server/__main__.py` `healthy`, `net.proxy_answers`) | The proxy carries only what the switches let through; a new proxy that doesn't answer at start is given up for the settings that last worked | `tests/test_outside.py` `test_each_kind_off_the_master_switch_and_a_blocked_host_refused_in_the_gateway`, `test_a_blocked_host_whatever_its_port_and_its_addresses` |
 | A secret from the environment, and where it's sent: the proxy's password, the provider's client secret, the notification token | `outside.proxy`, `oidc.client_secret` and `notify.py` send each only to the proxy, issuer origin or server origin it was first sent to (#1553) | An admin who points one elsewhere gets no secret; `python -m server.manage secrets-rebind` binds them again | `tests/test_server_settings.py` `test_d_the_environments_proxy_password_goes_to_the_first_proxy_alone`; `tests/test_oidc.py` `test_the_client_secret_goes_to_its_issuers_origin_alone`; `tests/test_notify.py` `test_the_environment_token_goes_to_the_first_scheme_and_host_alone` |
-| An update's freeze (#1598), and a run its runner took and never finished | `updater.step` leaves a run in `applying` (or one whose `taken.json` names it) to the runner, with no timeout, and `at_start` holds its freeze again after a restart; a restore that keeps today's access keeps today's run and freeze | Every write waits (503) until the run ends; `python -m server.manage update --end` is the way out (`server/manage.py:869`, `_update_end` `:648`; `server/updater.py:1087` `to_end`, `:1114` `end_by_hand`): after a typed yes it marks the run failed, lifts the freeze (a running app at its next poll), tells the updater to stand down (`cancel.json`) and clears the run's files, with one Install activity entry by the command line; never while the run showed a sign of life in the last 15 minutes, or 30 once it applies or goes back (longer than any silence of a runner at work: it writes its status every minute, through the restore and up too), its signs its start, the updater's status, the backup handed over and taken, and `started.json` (a time over a minute ahead of the server's clock left out, and said); nor once the updater has said how it ended (the app records that); nor while the folder isn't there or isn't as setup makes it, or a sign in it can't be read (never skipped) | `tests/test_updater.py` `EndByHand` |
+| An update's freeze (#1598), and a run its runner took and never finished | `updater.step` leaves a run in `applying` (or one whose `taken.json` names it) to the runner, with no timeout, and `at_start` holds its freeze again after a restart; a restore that keeps today's access keeps today's run and freeze | Every write waits (503) until the run ends; `python -m server.manage update --end` is the way out (`server/manage.py:984`, `_update_end` `:713`; `server/updater.py:1113` `to_end`, `:1140` `end_by_hand`): after a typed yes it marks the run failed, lifts the freeze (a running app at its next poll), tells the updater to stand down (`cancel.json`) and clears the run's files, with one Install activity entry by the command line; never while the run showed a sign of life in the last 15 minutes, or 30 once it applies or goes back (longer than any silence of a runner at work: it writes its status every minute, through the restore and up too), its signs its start, the updater's status, the backup handed over and taken, and `started.json` (a time over a minute ahead of the server's clock left out, and said); nor once the updater has said how it ended (the app records that); nor while the folder isn't there or isn't as setup makes it, or a sign in it can't be read (never skipped) | `tests/test_updater.py` `EndByHand` |
 | The notification server's address, and the local network | `settings.notify_url` takes `http://` only for a local host (`settings.local_host`, `net.local_address`) | Anywhere else it must be HTTPS; a name sent to over HTTP is resolved first and connected to at the address checked | `tests/test_notify.py` `test_https_only_unless_the_server_is_on_the_local_network` |
 | Connected sources (off by default), and their routes, syncs and hosts | `settings.connected_sources` is read by `main.connected` (404 on every connections, sync and directory route) and, as the kinds "sources" and "directory", by `outside.kind_on` | Off: no route, no sync, no host of theirs contacted; what they brought is kept. `http://` to a source only with `CONNECT_ALLOW_HTTP`, an environment variable for a local test server | `tests/test_outside.py` `test_connected_sources_off_contact_nobody_and_keep_what_they_had`; `tests/test_settings.py` `test_connected_sources_start_off_and_an_upgrade_keeps_them_on_where_it_finds_them` |
 | The demo profile, and share links and admins | `demo.py` makes an ordinary profile; `main.demo_remove` needs its owner, as deleting any profile (#1474) | Only its members see it and only its owner removes it; an admin it isn't shared with is told there's one, nothing of it. Share links and calendar feeds have no rule of their own for it (`share_links.py` and `calendar.py` never read the demo's mark); no test makes a link of the demo | `tests/test_first_run.py` `test_3b_only_its_members_see_the_demo_and_only_its_owner_removes_it` |
-| The receiver's trusted proxies (`RECEIVER_TRUSTED_PROXIES`), and its bad-upload counts | `receiver.caller` believes `X-Forwarded-For` only from a proxy named there (none by default). The setting, as the sharing port's (`SHARING_TRUSTED_PROXIES`, `server/server_settings.py:578`), takes no list that is every address (`:369-371`) nor a network wider than an IPv4 /8 or an IPv6 /29, alone or as networks that together make one (`:335`, `:351` `_too_wide`, `:374-383`), but a private IPv6 network, inside `fc00::/7`, at any width, as the widest private IPv4 one, `10.0.0.0/8`, is taken (`:336`); an IPv6 network of IPv4 addresses, IPv4-mapped (`::ffff:0:0/96`) or NAT64's (`64:ff9b::/96`), counts as its IPv4 one, and one holding all of either as every IPv4 address (`:337`, `:340` `_as_ipv4`). A value saved before that it doesn't take now keeps the entries that pass, one by one in its order, so never more than it held, and none when none does (`:827`, `:830` `passing`, `:863` `clean`, `:873-877`); each start says in the log what's left out, what's used, and where to set it again (`:846` `left_out`, `:946-952`), and the receiver's copy is written with what's kept (`:953-954`) | Behind a named proxy a stranger's bad uploads hold up only the stranger; with none named, every upload counts by the address it comes from | `tests/test_receiver_hae.py` `test_behind_a_named_proxy_a_strangers_bad_uploads_hold_up_only_the_stranger`, `test_with_no_proxy_named_every_upload_counts_by_the_address_it_comes_from`; `tests/test_server_settings.py` `test_e_trusted_proxies_never_every_address`, `test_e2_trusted_proxies_never_a_network_wider_than_a_proxys` |
-| The sharing port (`SHARING_PORT`, #1339), and every route and page | `sharing.Only` (`server/sharing.py:124`) serves only what `route_policy.SHARING` allows (`route_of`, `verdict`: `server/sharing.py:157-160`), `route_policy.pages("sharing")` (`:155`) and `robots.txt` (`:153`), and strips `Cookie` in and `Set-Cookie` out (`:134`, `:138`); behind it `main.guard` refuses anything else again by the listener's mark (`route_policy.mode_of`, `server/main.py:432`, `:439`) and `main._session` reads no cookie there (`server/main.py:576`) | Off by default. On, every other route, page, method and WebSocket is the share route's bare 404 (on an `/api/` path byte for byte a wrong token's, `server/sharing.py:117-121`), whoever's cookie comes with it, an admin's with a second factor included. Links and feeds are marked for the internet only while it's in force and opens (`server_settings.sharing_address_in_force`, `__main__.sharing_listener`'s rule), else 400; a link or feed not marked is a wrong token there; General's Check now opens the address's robots.txt in a new tab once it's on, a link, never a fetch | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_only_refuses_whatever_the_app_behind_would_answer`, `test_a_session_cookie_is_neither_read_nor_set`, `test_every_other_route_and_page_is_refused_with_an_admin_signed_in`, `test_refused_without_a_sharing_port_in_force`, `test_whoever_may_not_make_one_learns_nothing_of_the_port`; `tests/test_server_settings.py` `test_h_links_and_feeds_are_marked_only_while_it_opens`, `test_i_the_page_is_told_the_address_in_force` |
-| The sharing port's trusted proxies (`SHARING_TRUSTED_PROXIES`), and its per-address limit and the share-link and feed throttles | `sharing.Peer` (`server/sharing.py:67`) believes `X-Forwarded-For` only from a peer in the list (`server/sharing.py:56`), then drops every `X-Forwarded-*` and `Forwarded` header (`:78-79`); uvicorn's `proxy_headers` is off on that port (`server/__main__.py:218`), so `FORWARDED_ALLOW_IPS` doesn't apply there; the list is never every address (`server_settings.sharing_proxies`, `server/server_settings.py:358`) | Named, a stranger's tries hold up only the stranger; with none named, everyone a proxy in front passes on shares its address's counts | `tests/test_sharing_port.py` `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_peer_sets_the_client_and_drops_every_forwarded_header` |
-| The sharing address (`SHARING_ADDRESS`), and the host check and the cross-site check on the sharing port | `main.guard` gives `_foreign_host` and `_same_site` `[SHARING_ADDRESS]` in place of `PUBLIC_ORIGINS` in sharing mode (`main.sharing_origins`, `server/main.py:336`, given at `:434-435` and `:447`); `sharing.Only` checks the host first, without a security-log line (`server/sharing.py:143`) | Its name, an IP address, a name without a dot and the network-only names pass; any other name is 400, the public addresses' included; an Origin equal to it is this site's. Without it the port isn't opened (`server/__main__.py:232-234`); in sharing mode without it every name with a dot is refused (`server/main.py:339`) | `tests/test_sharing_port.py` `test_the_host_check_takes_the_sharing_address`, `test_the_cross_site_check_takes_the_sharing_address`, `test_a_name_not_the_sharing_addresss_is_refused_unlogged`, `test_without_a_sharing_address_a_name_is_refused` |
-| The sharing port's HTTPS (`SHARING_TLS`), and built-in HTTPS's certificate and HSTS | `__main__.sharing_listener` gives uvicorn the certificate only with Built-in certificate (`server/__main__.py:236`, `:217`); `sharing.sharing_app` adds `Hsts` only then, and only with `HTTPS_HSTS` on (`server/sharing.py:185-186`) | Off: plain HTTP, for a tunnel or proxy in front that serves HTTPS, and never HSTS | `tests/test_server_settings.py` `test_d_with_built_in_https_it_serves_https_and_hsts_when_on` |
-| Demo mode, and the sharing port | `demo.check_sharing` (`server/demo.py:331`), first in `server_settings.start` (`server/server_settings.py:910`, before the environment is taken in) and in `main.lifespan` (`server/main.py:128`) | Demo mode doesn't start with a sharing port, in the setting in force or the environment; nothing is taken in, so taking it out (or `config reset SHARING_PORT`) clears it | `tests/test_demo_mode.py` `test_python_m_servers_first_step_refuses_it_and_takes_nothing`, `test_a_value_set_for_the_next_start_is_refused_until_reset`, `test_the_app_refuses_it_too` |
+| The receiver's trusted proxies (`RECEIVER_TRUSTED_PROXIES`), and its bad-upload counts | `receiver.caller` believes `X-Forwarded-For` only from a proxy named there (none by default). The setting, as the sharing port's (`SHARING_TRUSTED_PROXIES`, `server/server_settings.py:578`), takes no list that is every address (`:369-371`) nor a network wider than an IPv4 /8 or an IPv6 /29, alone or as networks that together make one (`:335`, `:351` `_too_wide`, `:374-383`), but a private IPv6 network, inside `fc00::/7`, at any width, as the widest private IPv4 one, `10.0.0.0/8`, is taken (`:336`); an IPv6 network of IPv4 addresses, IPv4-mapped (`::ffff:0:0/96`) or NAT64's (`64:ff9b::/96`), counts as its IPv4 one, and one holding all of either as every IPv4 address (`:337`, `:340` `_as_ipv4`). A value saved before that it doesn't take now keeps the entries that pass, one by one in its order, so never more than it held, and none when none does (`:827`, `:830` `passing`, `:863` `clean`, `:873-877`); each start says in the log what's left out, what's used, and where to set it again (`:846` `left_out`, `:950-954`), and the receiver's copy is written with what's kept (`:955-956`) | Behind a named proxy a stranger's bad uploads hold up only the stranger; with none named, every upload counts by the address it comes from | `tests/test_receiver_hae.py` `test_behind_a_named_proxy_a_strangers_bad_uploads_hold_up_only_the_stranger`, `test_with_no_proxy_named_every_upload_counts_by_the_address_it_comes_from`; `tests/test_server_settings.py` `test_e_trusted_proxies_never_every_address`, `test_e2_trusted_proxies_never_a_network_wider_than_a_proxys` |
+| The sharing port (`SHARING_PORT`, #1339), and every route and page | `sharing.Only` (`server/sharing.py:124`) serves only what `route_policy.SHARING` allows (`route_of`, `verdict`: `server/sharing.py:157-164`), `route_policy.pages("sharing")` (`:155`) and `robots.txt` (`:153`), and strips `Cookie` in and `Set-Cookie` out (`:134`, `:138`); behind it `main.guard` refuses anything else again by the listener's mark (`route_policy.mode_of`, `server/main.py:626`, `:633`) and `main._session` reads no cookie there (`server/main.py:806`) | Off by default. On, every other route, page, method and WebSocket is the share route's bare 404 (on an `/api/` path byte for byte a wrong token's, `server/sharing.py:117-121`), whoever's cookie comes with it, an admin's with a second factor included. Links and feeds are marked for the internet only while it's in force and opens (`server_settings.sharing_address_in_force`, `__main__.sharing_listener`'s rule), else 400; a link or feed not marked is a wrong token there; General's Check now opens the address's robots.txt in a new tab once it's on, a link, never a fetch | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_only_refuses_whatever_the_app_behind_would_answer`, `test_a_session_cookie_is_neither_read_nor_set`, `test_every_other_route_and_page_is_refused_with_an_admin_signed_in`, `test_refused_without_a_sharing_port_in_force`, `test_whoever_may_not_make_one_learns_nothing_of_the_port`; `tests/test_server_settings.py` `test_h_links_and_feeds_are_marked_only_while_it_opens`, `test_i_the_page_is_told_the_address_in_force` |
+| The sharing port's trusted proxies (`SHARING_TRUSTED_PROXIES`), and its per-address limit and the share-link and feed throttles | `sharing.Peer` (`server/sharing.py:67`) believes `X-Forwarded-For` only from a peer in the list (`server/sharing.py:56`), then drops every `X-Forwarded-*` and `Forwarded` header (`:78-79`); uvicorn's `proxy_headers` is off on that port (`server/__main__.py:239`), so `FORWARDED_ALLOW_IPS` doesn't apply there; the list is never every address (`server_settings.sharing_proxies`, `server/server_settings.py:358`) | Named, a stranger's tries hold up only the stranger; with none named, everyone a proxy in front passes on shares its address's counts | `tests/test_sharing_port.py` `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_peer_sets_the_client_and_drops_every_forwarded_header` |
+| The sharing address (`SHARING_ADDRESS`), and the host check and the cross-site check on the sharing port | `main.guard` gives `_foreign_host` and `_same_site` `[SHARING_ADDRESS]` in place of `PUBLIC_ORIGINS` in sharing mode (`main.sharing_origins`, `server/main.py:380`, given at `:628-629` and `:641`); `sharing.Only` checks the host first, without a security-log line (`server/sharing.py:143`) | Its name, an IP address, a name without a dot and the network-only names pass; any other name is 400, the public addresses' included; an Origin equal to it is this site's. Without it the port isn't opened (`server/__main__.py:260-262`); in sharing mode without it every name with a dot is refused (`server/main.py:383`) | `tests/test_sharing_port.py` `test_the_host_check_takes_the_sharing_address`, `test_the_cross_site_check_takes_the_sharing_address`, `test_a_name_not_the_sharing_addresss_is_refused_unlogged`, `test_without_a_sharing_address_a_name_is_refused` |
+| The sharing port's HTTPS (`SHARING_TLS`), and built-in HTTPS's certificate and HSTS | `__main__.sharing_listener` gives uvicorn the certificate only with Built-in certificate (`server/__main__.py:264`, `:238`); `sharing.sharing_app` adds `Hsts` only then, and only with `HTTPS_HSTS` on (`server/sharing.py:189-190`) | Off: plain HTTP, for a tunnel or proxy in front that serves HTTPS, and never HSTS | `tests/test_server_settings.py` `test_d_with_built_in_https_it_serves_https_and_hsts_when_on` |
+| Demo mode, and the sharing port | `demo.check_sharing` (`server/demo.py:333`), first in `server_settings.start` (`server/server_settings.py:910`, before the environment is taken in) and in `main.lifespan` (`server/main.py:149`) | Demo mode doesn't start with a sharing port, in the setting in force or the environment; nothing is taken in, so taking it out (or `config reset SHARING_PORT`) clears it | `tests/test_demo_mode.py` `test_python_m_servers_first_step_refuses_it_and_takes_nothing`, `test_a_value_set_for_the_next_start_is_refused_until_reset`, `test_the_app_refuses_it_too` |
 | Phone mode (`SANGUITY_PHONE=1`), and every route and page, and demo mode | `route_policy.mode_of` answers `phone` only for a request whose ASGI scope carries the mark, and a mode with no table for any other; `phone.check_install` first in `main.lifespan`; `__main__.refuse_phone_mode` first in `python -m server` | Set on a server by mistake, it opens nothing: every request is a 404 and `python -m server` doesn't start. It doesn't start with demo mode, nor on a folder with other accounts, or a server's with none yet | `tests/test_phone_mode.py` `test_without_the_mark_every_route_is_refused`, `test_python_m_server_refuses`, `test_refuses_with_demo_mode`, `test_refuses_a_folder_that_has_other_accounts`, `test_refuses_a_servers_install_with_no_account_yet` |
 
 **Which wins when the settings file and a default disagree** (`config.lookup`, `server_settings.lookup`):
@@ -281,7 +281,7 @@ The settings that touch access, outside connections or encryption, and for each 
 | `data/server-settings.json` can't be read | Refuses (#1713): a running server keeps the last good values and refuses a change and Restart now until it can be read; a server starting with no good copy refuses to start, saying why (`server_settings.start`). Another process (the command line, a development server) uses the defaults then (A12) | `tests/test_server_settings.py` `test_g_an_unreadable_file_never_loosens_them`, `test_g_the_file` |
 | An environment-managed `OIDC_ONLY_FILE`, `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` that's empty or can't be read, or an `OIDC_ONLY`, issuer or client ID the page wouldn't take | Refuses (#1714): OIDC only stays on; an issuer or client ID file keeps the value last read, else the provider is off for signing in while passwords are still refused, the sign-in page naming the variable (`config.managed_state`). A blank `OIDC_ISSUER` counts as unset (A14) | `tests/test_oidc.py` `test_a_named_file_that_cant_be_read_never_lets_passwords_back_in`, `test_a_value_that_fails_its_check_or_an_empty_file_never_lets_passwords_back_in` |
 | The receiver's secrets file can't be read | Refuses (#1712): the secrets read last stay in force, and with none read yet every upload is refused, never the retired shared secret; a file deleted after it existed is A13 | `tests/test_receiver_hae.py` `test_an_unreadable_secrets_file_refuses_the_retired_shared_secret` |
-| The sharing port set without its address, or with Built-in certificate and no certificate (the page refuses both; the environment or a reset can leave them so) | Refuses: the port isn't opened, and the log says why (`server/__main__.py:232-238`); the app's own port starts as before | `tests/test_server_settings.py` `test_b_not_opened_without_its_address_or_its_certificate` |
+| The sharing port set without its address, or with Built-in certificate and no certificate (the page refuses both; the environment or a reset can leave them so) | Refuses: the port isn't opened, and the log says why (`server/__main__.py:260-266`); the app's own port starts as before | `tests/test_server_settings.py` `test_b_not_opened_without_its_address_or_its_certificate` |
 
 ### What writing these found (0.3.7)
 
@@ -582,7 +582,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 5.2.1–5.2.3 | Rich text, unstructured input, SMTP | N/A | Journal entries, questions and notes are plain text, shown with `textContent`. No email. |
 | 5.2.4 | No eval of user data | Met | None in the server or the pages; the CSP forbids inline script and eval. Milestone rules are regular expressions, length-limited and checked for catastrophic backtracking (`tests/test_milestones.py`), and run only on the server, within a time limit; the page never runs one (#1468). |
 | 5.2.5 | Template injection | N/A | No server-side templates. The PDF is drawn by `pdfdoc.py` from text. |
-| 5.2.6 | SSRF | Met (was N/A); see A9 | The server's only way out is `server/net.py`, with a permit per purpose naming the hosts allowed (`outside.py`): a connected source's hosts as an admin set it up and tested it, or a Health Link's host after an editor confirmed it. Any other host is refused, and a disconnected source's hosts at once, even mid-pull. Health Links: HTTPS only, public addresses only, the checked address connected to, same-host redirects only. `tests/test_outside.py` checks that nothing in `server/` opens a connection any other way. Off-site copies (#156): only the storage host an admin set, read before each request (`offsite_jobs.hosts`, `server/offsite_jobs.py:183-206`); `http://` only when every address of the name is local, connected to the checked address (`server/offsite_s3.py:421-439`, `:466`). |
+| 5.2.6 | SSRF | Met (was N/A); see A9 | The server's only way out is `server/net.py`, with a permit per purpose naming the hosts allowed (`outside.py`): a connected source's hosts as an admin set it up and tested it, or a Health Link's host after an editor confirmed it. Any other host is refused, and a disconnected source's hosts at once, even mid-pull. Health Links: HTTPS only, public addresses only, the checked address connected to, same-host redirects only. `tests/test_outside.py` checks that nothing in `server/` opens a connection any other way. Off-site copies (#156): only the storage host an admin set, read before each request (`offsite_jobs.hosts`, `server/offsite_jobs.py:187-210`); `http://` only when every address of the name is local, connected to the checked address (`server/offsite_s3.py:433-451`, `:478`). |
 | 5.2.7 | SVG scriptable content | Met | Uploaded SVG isn't served (not in `DOC_TYPES` or `PART_TYPES`). |
 | 5.2.8 | Template languages | N/A | None. |
 | 5.3.1 | Output encoded for its context | Met | The pages build the DOM with `textContent` and attributes (`el()` in `www/js/util.js`); no `innerHTML` in `www/js`. The calendar feed escapes and folds each value (RFC 5545, `calendar.escape`). The PDF writes text, not markup. |
@@ -591,33 +591,33 @@ Not opened as issues; written up here for the owner to file or drop:
 | 5.3.6–5.3.7, 5.3.10 | JSON, LDAP and XPath injection | N/A | None. |
 | 5.3.8 | OS command injection | Met | No shell, ever: the programs the app runs are its own Python readers in a child process (`python -I -B`: `server/sandbox.py`, `importers/pdf_labs.py`, `ocr.py`'s PDF reader, `directory/build.py`), Tesseract for text recognition, and the demo's generator, each with an argument list fixed in the code; a language's name is a code matched to `[a-z_]{3,16}` before it's a file's name (`ocr.LANG_FILE`). Text recognition's picture goes on Tesseract's standard input (#1129). |
 | 5.3.9 | Local file inclusion | Met | Document paths are fixed at import and checked to be inside the profile's or exports folder (`profiles.resolve_document`, `_inside` with `realpath`). A backup is named, never given as a path (`backup.NAME`). |
-| 5.5.1–5.5.3 | Deserialization | Met | JSON only; no pickle or YAML. JSON from outside (a request's body, a passkey's client data, a health link's files and cards, a sign-in provider's tokens and answers, a FHIR server's, an uploaded file, an export loaded back) nested past 100 levels is refused in words before it's parsed (`server/nesting.py`; a phone's upload past 64, `watch/receiver.py`); JSON inside a passkey's attestation, which the WebAuthn library reads, is refused as it's read (`passkeys.register`); and every thread has 4 MiB of stack, the updater's too (`server/__init__.py`, `docker/updater.py`; `tests/test_nesting.py`, `tests/test_updater_container.py`). XML importers refuse a document that declares a `DOCTYPE` or `ENTITY` before reading it into a tree (C-CDA, CareSpace: expat itself reads the prolog, in whatever encoding it will read the document in, UTF-16 without a byte-order mark included) and OFX 2.x bank statements (first refused past 100,000 `=`, a bound on the attributes expat builds whole for one element, then the same check, `common.refuse_xml_decls`, then a parser target that builds no tree), or any `<!ENTITY` (Apple Health, whose own DOCTYPE only declares elements); Python's expat doesn't load external entities, and the image's is current (Alpine's, with its protection against entity expansion). OFX 1.x (SGML) is read by the importer's own linear tokenizer, with no DTD and no entities but OFX's five named ones and numeric references, each text capped at 4,096 characters. A backup's tar is checked member by member, regular files with safe names only, against its manifest, before anything is read (`backup.verify`). An S3 storage's answers (#156) are read with expat refusing a `DOCTYPE` or `ENTITY`, at most 1 MiB, and only their fields are kept (`offsite_s3._xml`, `server/offsite_s3.py:202-232`, `:118`, `:235-244`). |
+| 5.5.1–5.5.3 | Deserialization | Met | JSON only; no pickle or YAML. JSON from outside (a request's body, a passkey's client data, a health link's files and cards, a sign-in provider's tokens and answers, a FHIR server's, an uploaded file, an export loaded back) nested past 100 levels is refused in words before it's parsed (`server/nesting.py`; a phone's upload past 64, `watch/receiver.py`); JSON inside a passkey's attestation, which the WebAuthn library reads, is refused as it's read (`passkeys.register`); and every thread has 4 MiB of stack, the updater's too (`server/__init__.py`, `docker/updater.py`; `tests/test_nesting.py`, `tests/test_updater_container.py`). XML importers refuse a document that declares a `DOCTYPE` or `ENTITY` before reading it into a tree (C-CDA, CareSpace: expat itself reads the prolog, in whatever encoding it will read the document in, UTF-16 without a byte-order mark included) and OFX 2.x bank statements (first refused past 100,000 `=`, a bound on the attributes expat builds whole for one element, then the same check, `common.refuse_xml_decls`, then a parser target that builds no tree), or any `<!ENTITY` (Apple Health, whose own DOCTYPE only declares elements); Python's expat doesn't load external entities, and the image's is current (Alpine's, with its protection against entity expansion). OFX 1.x (SGML) is read by the importer's own linear tokenizer, with no DTD and no entities but OFX's five named ones and numeric references, each text capped at 4,096 characters. A backup's tar is checked member by member, regular files with safe names only, against its manifest, before anything is read (`backup.verify`). An S3 storage's answers (#156) are read with expat refusing a `DOCTYPE` or `ENTITY`, at most 1 MiB, and only their fields are kept (`offsite_s3._xml`, `server/offsite_s3.py:207-239`, `:118`, `:242-251`). |
 
 ## V6 Stored cryptography
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 6.1.1–6.1.2 | Private and health data encrypted at rest | Met; see A3 | AES-256-GCM for every file Sanguity writes and every sensitive database field (`crypto.py`, `atrest.FIELDS`). Since Phase 1 that includes uploads and their file names, previews, import names, corrections, typed-in records, settings, the journal, cost marks, "same result" decisions, share links' names and scope, visit prep (#1668), outside contacts' hosts, a connection's tokens, patient id, errors and attachments, and each profile's upload secret. `tests/test_security_refresh.py` fails on any new text column that is neither encrypted nor listed as plain with why. Plain on purpose: usernames and profile names, ids, hashes, states and times, install configuration (connected-source apps, backup runs), your own original exports (read-only) and downloads from "Export everything". Off-site copies (#156) are sealed again under a key derived from the data key (HKDF, `offsite.outer_key`, `server/offsite.py:103-106`) before they leave, and the key envelope under the recovery phrase's scrypt key (`server/offsite.py:391`, `:406`). |
+| 6.1.1–6.1.2 | Private and health data encrypted at rest | Met; see A3 | AES-256-GCM for every file Sanguity writes and every sensitive database field (`crypto.py`, `atrest.FIELDS`). Since Phase 1 that includes uploads and their file names, previews, import names, corrections, typed-in records, settings, the journal, cost marks, "same result" decisions, share links' names and scope, visit prep (#1668), outside contacts' hosts, a connection's tokens, patient id, errors and attachments, and each profile's upload secret. `tests/test_security_refresh.py` fails on any new text column that is neither encrypted nor listed as plain with why. Plain on purpose: usernames and profile names, ids, hashes, states and times, install configuration (connected-source apps, backup runs), your own original exports (read-only) and downloads from "Export everything". Off-site copies (#156) are sealed again under a key derived from the data key (HKDF, `offsite.outer_key`, `server/offsite.py:104-107`) before they leave, and the key envelope under the recovery phrase's scrypt key (`server/offsite.py:392`, `:407`). |
 | 6.1.3 | Financial data encrypted | Met | Claims, payments and cost marks are encrypted with the records. |
 | 6.2.1 | Fails securely | Met | A failed GCM tag check raises an error, and nothing is returned. Start-up stops with a reason if the key is missing or wrong (`atrest.check_key`). |
 | 6.2.2 | Proven primitives | Met | AES-GCM, HKDF and scrypt from `cryptography` (OpenSSL); Python's `secrets`, `hashlib` and `hmac` (and HMAC-SHA256 for S3's SigV4, `server/offsite_s3.py:83-95`). |
 | 6.2.3 | Safe modes, IVs and padding | Met | GCM with a random 96-bit nonce for each encryption, and a 128-bit tag. |
-| 6.2.4 | Algorithms can be replaced | Met | Formats carry a version marker (`SGE1`, `enc:1:`) and a key id. Keys rotate with `setup new-key` and re-encryption at start-up. An off-site copy's header names its outer key's id, so after a rotation the right data key is found (#156; `server/offsite.py:170`, `:224`). |
-| 6.2.5 | No weak algorithms | Met | SHA-1 only inside HMAC for TOTP, as RFC 6238 specifies. MD5 only as S3's `Content-MD5` transfer check, which object lock requires, never for security (`hashlib.md5(usedforsecurity=False)`, #156; `server/offsite_s3.py:279`, `:557`). |
+| 6.2.4 | Algorithms can be replaced | Met | Formats carry a version marker (`SGE1`, `enc:1:`) and a key id. Keys rotate with `setup new-key` and re-encryption at start-up. An off-site copy's header names its outer key's id, so after a rotation the right data key is found (#156; `server/offsite.py:171`, `:225`). |
+| 6.2.5 | No weak algorithms | Met | SHA-1 only inside HMAC for TOTP, as RFC 6238 specifies. MD5 only as S3's `Content-MD5` transfer check, which object lock requires, never for security (`hashlib.md5(usedforsecurity=False)`, #156; `server/offsite_s3.py:286`, `:569`). |
 | 6.2.6 | Nonces unique | Met | 96 random bits each time. |
 | 6.2.7 | Encrypted data authenticated | Met | GCM. |
 | 6.2.8 | Constant-time comparisons | Met | `hmac.compare_digest` for the setup code, TOTP and the receiver's signatures and secrets (every profile's compared, so the time doesn't say which matched). Tokens are looked up by their hash. |
 | 6.3.1 | Approved random generator | Met | `secrets` everywhere. |
 | 6.3.2 | Random GUIDs | N/A | None. A calendar event's UID is a keyed hash that says nothing (`calendar._uid`). |
-| 6.4.1 | Key management | Met | Key file outside the data and the backups, mode 600, rotation documented (`crypto.py`, README). Settings → Backups shows where it is, as a reminder to keep a copy elsewhere. Older data keys an off-site copy still needs are kept sealed in meta `offsite.keys` (#156; `server/offsite.py:515`, `:701-743`), and in the key envelope at the storage under the recovery phrase (`server/offsite_jobs.py:771-909`). On a new machine, `docker/setup.py recover-offsite` writes the key file back from the envelope (`server/offsite_recover.py`). |
+| 6.4.1 | Key management | Met | Key file outside the data and the backups, mode 600, rotation documented (`crypto.py`, README). Settings → Backups shows where it is, as a reminder to keep a copy elsewhere. Older data keys an off-site copy still needs are kept sealed in meta `offsite.keys` (#156; `server/offsite.py:516`, `:703-745`), and in the key envelope at the storage under the recovery phrase (`server/offsite_jobs.py:821-967`). On a new machine, `docker/setup.py recover-offsite` writes the key file back from the envelope (`server/offsite_recover.py`). |
 | 6.4.2 | Key kept in an isolated module | Accepted | The key is a file held in the app's memory. The README shows how to keep it in a Docker/Podman secret or a systemd credential instead. |
 
 ## V7 Errors and logging
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 7.1.1 | No credentials or session tokens in logs | Met; **Fixed (#203)** for nginx | uvicorn's access log is off, and since #203 so is nginx's, whose lines held a connected source's sign-in code. The security log leaves out passwords, codes, tokens and usernames that match no account (`test_security_log`). Share-link and feed tokens, upload secrets, Health Link keys and passcodes, and a source's tokens are never logged; outside contacts are logged by host only. The off-site thread logs no sign-in, phrase, key, path at the storage or anything the storage said (`server/offsite_jobs.py:563-589`; `tests/test_offsite_jobs.py` `test_no_secret_phrase_key_or_storage_words_anywhere`). |
-| 7.1.2 | No other sensitive data in logs | **Fixed (#203)** | Before: nginx logged uploaded file names, provider searches and documents' file names, and a failed import or pull logged its exception's message, which can name a file or quote a record. Now: no access log, and exceptions are logged by type and place only (`main.QuietTracebacks`; the watch receiver's by type and line, `receiver.quiet`, #592). Start-up and build messages name profiles by number. The diagnostic report's recent errors (#1118) are kept in memory only, the last 20, each its class, route template or thread and `server/` frames, never a message or a line of code. The off-site thread logs no sign-in, phrase, key, path at the storage or anything the storage said (`server/offsite_jobs.py:563-589`; `tests/test_offsite_jobs.py` `test_no_secret_phrase_key_or_storage_words_anywhere`). |
+| 7.1.1 | No credentials or session tokens in logs | Met; **Fixed (#203)** for nginx | uvicorn's access log is off, and since #203 so is nginx's, whose lines held a connected source's sign-in code. The security log leaves out passwords, codes, tokens and usernames that match no account (`test_security_log`). Share-link and feed tokens, upload secrets, Health Link keys and passcodes, and a source's tokens are never logged; outside contacts are logged by host only. The off-site thread logs no sign-in, phrase, key, path at the storage or anything the storage said (`server/offsite_jobs.py:613-639`; `tests/test_offsite_jobs.py` `test_no_secret_phrase_key_or_storage_words_anywhere`). |
+| 7.1.2 | No other sensitive data in logs | **Fixed (#203)** | Before: nginx logged uploaded file names, provider searches and documents' file names, and a failed import or pull logged its exception's message, which can name a file or quote a record. Now: no access log, and exceptions are logged by type and place only (`main.QuietTracebacks`; the watch receiver's by type and line, `receiver.quiet`, #592). Start-up and build messages name profiles by number. The diagnostic report's recent errors (#1118) are kept in memory only, the last 20, each its class, route template or thread and `server/` frames, never a message or a line of code. The off-site thread logs no sign-in, phrase, key, path at the storage or anything the storage said (`server/offsite_jobs.py:613-639`; `tests/test_offsite_jobs.py` `test_no_secret_phrase_key_or_storage_words_anywhere`). |
 | 7.1.3 | Security events logged | **Fixed** | `main._audit` (see [Fixes made](#fixes-made)). Since Phase 1 also `share.refused`. |
 | 7.1.4 | Enough detail to investigate | **Fixed** | Each line has the time, event, address, account and reason. |
 | 7.2.1 | Authentication decisions logged | **Fixed** | `login.ok` (with method), `login.fail` (with step and reason), `login.throttled`, `setup.fail` and `reauth.fail`. |
@@ -648,8 +648,8 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.1.2 | Cached copies on the server purged | N/A | No server cache. An upload's decrypted copy for an import is in a private temporary folder removed when the import step ends (`uploads.open_plain`); the PDF is made in memory. |
 | 8.1.3 | Few parameters, no sensitive ones in URLs | Met; see 13.1.3 | Sensitive values go in request bodies. An upload's file name is a query parameter (the body is the file), no longer logged by nginx (#203). |
 | 8.1.4 | Abnormal request volume detected | Fixed (#78); **Fixed (#931)** | Failed sign-ins are throttled, logged and kept 30 days (`alerts.py`); admins see a notice over Settings → Install. So are a signed-in session's wrong passwords and codes (the fresh check, a password change, two-factor sign-in turned on or off, a passkey added or removed: #931), throttled per account as sign-in is (`security.password_keys`), and counted apart in the notice. Share links and feeds are throttled per link or feed. Other endpoints need a signed-in session and aren't rate-limited (Accepted). |
-| 8.1.5 | Backups made | Met | `server.manage backup`, or **Settings → Backups** (Back up now, or a daily or weekly schedule, #200): a consistent SQLite copy plus files, with a manifest of SHA-256 hashes and row counts, and the watch receiver's databases (each a whole snapshot it replaces at once) and archived uploads (#227), counted too. The database is snapshotted before the files are read, and again if a file is removed while they're read, so a backup holds every file its database names (#592). **Check a backup** restores one into a temporary folder in the backups folder, compares it (each table's rows, and every journal photo, uploaded file and document a row names) and deletes it, leaving the live data as it was. Each backup's manifest is sealed with the encryption key, so Check and a restore notice when it isn't as it was made: a missing seal is a note for a backup of 0.3.7 or earlier (a restore asks for a typed yes) and not good for one a later version made (a restore says so before it asks, and the update's way back takes no such backup), and a restore compares each file it takes out with the checksums it checked. Admins only (with their second factor); turning the schedule off or keeping fewer needs the fresh check (4.3.3); no endpoint downloads or restores a backup. Off-site copies (#156): each verified backup sealed again and sent to S3-compatible storage an admin sets up, listed each day and checked monthly by restoring a copy into a temporary folder (`server/offsite_jobs.py:487-526`, `:1284-1304`). |
-| 8.1.6 | Backups stored securely | Met | The data in them is encrypted, and the key isn't included. Off-site copies are sealed again before they leave (`server/offsite.py:103-106`), and SigV4 never sends the secret key (`server/offsite_s3.py:95-113`). |
+| 8.1.5 | Backups made | Met | `server.manage backup`, or **Settings → Backups** (Back up now, or a daily or weekly schedule, #200): a consistent SQLite copy plus files, with a manifest of SHA-256 hashes and row counts, and the watch receiver's databases (each a whole snapshot it replaces at once) and archived uploads (#227), counted too. The database is snapshotted before the files are read, and again if a file is removed while they're read, so a backup holds every file its database names (#592). **Check a backup** restores one into a temporary folder in the backups folder, compares it (each table's rows, and every journal photo, uploaded file and document a row names) and deletes it, leaving the live data as it was. Each backup's manifest is sealed with the encryption key, so Check and a restore notice when it isn't as it was made: a missing seal is a note for a backup of 0.3.7 or earlier (a restore asks for a typed yes) and not good for one a later version made (a restore says so before it asks, and the update's way back takes no such backup), and a restore compares each file it takes out with the checksums it checked. Admins only (with their second factor); turning the schedule off or keeping fewer needs the fresh check (4.3.3); no endpoint downloads or restores a backup. Off-site copies (#156): each verified backup sealed again and sent to S3-compatible storage an admin sets up, listed each day and checked monthly by restoring a copy into a temporary folder (`server/offsite_jobs.py:530-576`, `:1491-1511`). |
+| 8.1.6 | Backups stored securely | Met | The data in them is encrypted, and the key isn't included. Off-site copies are sealed again before they leave (`server/offsite.py:104-107`), and SigV4 never sends the secret key (`server/offsite_s3.py:95-113`). |
 | 8.2.1 | Anti-caching headers | Met | As 8.1.1. |
 | 8.2.2 | Nothing sensitive in browser storage | Met; see A5, and A6 (fixed, #220) | `localStorage` holds view preferences only: theme, period, tab, which lab series are picked or shown as a table (until sign-out, #220), the profile last opened, and a random mark, another at each sign-in, which says nothing of whose. `sessionStorage` holds an entry's id across a reload. The one copy of records a device may keep is offline records (#56), off unless turned on per device. |
 | 8.2.3 | Browser data cleared at sign-out | Met; see A5 | Session cookies are deleted; the offline copy is deleted at sign-out, on reaching the sign-in page, on a 401 and at the sign-in's end. A sign-out made without the server (offline) deletes the copy at once and ends the session once the server is reached; until then every page opens on the sign-in page, which says so (#422), and every tab already open goes there at once (a storage event), so none keeps the session alive; what the sign-in left waiting (a theme picked offline for the account) is deleted with the copy, so it never reaches the next account signed in on the device (#429), and so is the account's theme as the browser keeps it for the first frame (#433). Log out asks every open tab first (a BroadcastChannel question each answers from its own "Leave site?" guards), names those with changes not saved, and once it goes ahead sends them all to the sign-in page, online or not (#432). A sign-in tells the other tabs too (and one asleep, by the mark, as it's shown again): each hides what it shows and asks the server whose it is before it shows or saves anything more; its own person goes on where they were, for anyone else it's cleared and left, and with no answer it stays hidden and says so (`pwa.js` SgIdle, `login.js`). |
@@ -660,7 +660,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.3.5 | Access to sensitive data audited | Met | Views and document opens are logged once per session per profile (a session's id is never another's, and the account must match too, #588), share-link views every time, PDFs and exports each time, readable by owners (`activity.once`, `activity.log`). |
 | 8.3.6 | Sensitive data cleared from memory | N/A | Python offers no reliable way. |
 | 8.3.7 | Sensitive data encrypted | Met | As V6. |
-| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:746`, `server/offsite_jobs.py:1035-1100`). |
+| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held (one that failed, in the phone app, its files' name too), never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:748`, `server/offsite_jobs.py:1200-1267`). |
 
 ## V9 Communications
 
@@ -668,14 +668,14 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 |---|---|---|---|
 | 9.1.1 | TLS for all client connectivity | Accepted; see A1 | HTTPS is the owner's reverse proxy or Tailscale, or the app's own built-in HTTPS listener (#1159, opt-in, on its own port), and passkeys, offline records and installing the app need it. The sign-in and Settings pages warn when opened over plain HTTP from outside the home network or a tailnet (`plainHttpWarning` in `www/js/util.js`). |
 | 9.1.2–9.1.3 | Strong TLS settings | Accepted | Behind a proxy or Tailscale, the proxy's. The app's own built-in HTTPS listener (#1159, opt-in) uses the Python runtime's default TLS settings. |
-| 9.2.1 | Outbound connections use trusted TLS | Met (was Accepted) | Connected sources and Health Links are HTTPS with the certificate checked against the system's trust store for the host; Health Links require TLS 1.2 or later. `http://` only with `CONNECT_ALLOW_HTTP`, for a local test server. nginx to the app stays on the compose network (Accepted). Off-site copies to S3 are HTTPS with the certificate checked (`server/net.py:440-441`); `http://` only to a local address (MinIO on the LAN), as notifications (`server/offsite_s3.py:421-439`). |
+| 9.2.1 | Outbound connections use trusted TLS | Met (was Accepted) | Connected sources and Health Links are HTTPS with the certificate checked against the system's trust store for the host; Health Links require TLS 1.2 or later. `http://` only with `CONNECT_ALLOW_HTTP`, for a local test server. nginx to the app stays on the compose network (Accepted). Off-site copies to S3 are HTTPS with the certificate checked (`server/net.py:462-463`); `http://` only to a local address (MinIO on the LAN), as notifications (`server/offsite_s3.py:433-451`). |
 | 9.2.2 | Encrypted connections to other services | Met; nginx to the app Accepted | As 9.2.1. |
 
 ## V11 Business logic
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 11.1.2 | Business limits | Met | At most 20 working share links per profile, 90 days each; one calendar feed per person and profile; one backup or check at a time; uploads, Health Links and pulls have size and count caps (`config.UPLOAD_*`, `SHL_*`, `SYNC_*`). One off-site run at a time (`server/offsite_jobs.py:361-376`); a copy at most 10,000 parts of 16 MB (`server/offsite_s3.py:127`); a listing at most 100,000 objects (`:119`, `:773-782`); an optional upload speed limit (`:350`). |
+| 11.1.2 | Business limits | Met | At most 20 working share links per profile, 90 days each; one calendar feed per person and profile; one backup or check at a time; uploads, Health Links and pulls have size and count caps (`config.UPLOAD_*`, `SHL_*`, `SYNC_*`). One off-site run at a time (`server/offsite_jobs.py:367-382`); a copy at most 10,000 parts of 16 MB (`server/offsite_s3.py:128`); a listing at most 100,000 objects (`:120`, `:786-795`); an optional upload speed limit (`:361`). |
 | 11.1.4 | Anti-automation | Met; **Fixed (#203)**; A10 fixed (#222) | As 2.2.1 for sign-in, share links and feeds; a pull backs off after failures and when the vendor says to wait; the watch receiver makes an address wait after 10 bad signatures (#222). |
 
 ## V12 Files and resources
@@ -683,7 +683,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
 | 12.1.1 | Large files refused | Met (was: no uploads) | One file at most `UPLOAD_MAX_FILE_MB` (4 GB), an upload at most `UPLOAD_MAX_TOTAL_MB` (16 GB) and `UPLOAD_MAX_FILES` (20,000), counted as it's written and refused before any of it is read when the size is announced (`uploads.add_file`, `tests/test_uploads.py`). Health Links: `SHL_MAX_MB` and `SHL_MAX_FILES`. A connected source's attachments: `SYNC_MAX_ATTACHMENT_MB` and a budget per connection. |
-| 12.1.2 | Compressed files checked | **Fixed** | A zip uploaded is unpacked on the server with symbolic links, absolute or `..` names and encrypted entries refused, the file and byte limits counted after unpacking, and any entry that unpacks to more than `UPLOAD_MAX_ZIP_RATIO` times its size refused as a zip bomb, counting what is written rather than what its header says (`uploads._unzip`). A zip inside an upload (MyChart's `visit-records/*.zip`) is held to the same rule as it is read (`common.read_member`, #1186), with its own count and size caps (`epic_mychart._cda_files`, a visit record at most 16 MB), and its documents are parsed one at a time. Because a member's deflate can be padded to pass the rule, what is parsed is bounded too: a C-CDA tree by an estimate of its memory as it is built, its elements, attributes and each piece of text (`ccda.MAX_TREE`, 320 MB, CareSpace's CCD included; a visit record's health system from its header's first `ccda.HEADER_ELEMENTS`, within `ccda.HEADER_TREE`), and every JSON file an importer reads whole by an estimate of its objects and text before it is read (`common.load_json`, `common.JSON_MEMORY`, 512 MB, across an upload's files for FHIR and MyChart). These are estimates, within a few percent of what was measured on the shapes tried, so what one file takes is near those figures rather than strictly under them. What is read before that child runs is bounded too: a zip is opened only when its entries use the packings ordinary zips use (stored, deflated, bzip2; any other, LZMA above all, is refused in words), and only when its own list of files, which its last bytes give, is at most `uploads.MAX_ZIP_LISTING` (32 MB) and `uploads.MAX_ZIP_ENTRIES` (200,000) long, which is measured before the list is read; a picture sent for a journal, document or card is taken apart in at most `journal_photos.MAX_BLOCKS` (100,000, and one more for each KB of the picture) blocks, a JPEG's segments or a PNG's or WebP's chunks (a progressive JPEG has tens, a 200 MB PNG written in 8 KB chunks about 25,000). And whatever a file's format, it is read in a child process (`server/sandbox.py`, #1186): every upload's detect, parse and check, a connected source's pull, an uploaded Apple Health export's rewrite without what isn't kept (`uploads.rewrite`), and Export everything's copy of one without its cycle records (`uploads.handed_on`, cut where the child is refused; its time limit 10 minutes and a second for each `uploads.HANDING_RATE`, 100 KB, of the file, as it runs while the download is read; at most one rewrite child and one hand-out child per account, on locks of their own, `account_rewrites` and `account_handouts`), run in a new interpreter (`python -I -B`) with an address-space limit of 1.5 GB (`RLIMIT_AS`) and 10 minutes, sending back plain values only (a restricted unpickler), so a file that needs more is refused in plain words and the server's own process never parses what was sent. `server.manage import` has its own limits (Phase 1). What the child holds, and what it doesn't: it limits time and memory, keeps a file from being read in the server's own process, and gets only a short list of the server's environment (`sandbox.KEEP_ENV`, the `SANGUITY_` paths of `config.CONTAINER`, the language and time zone; none of the secrets, tokens or proxy settings a compose file or `.env` gives the server). It runs as the server's user, so it can still open the files that user can (the key file among them: some jobs read sealed files) and can still reach the network; it is not a boundary between the file's reader and the rest of the server's user's reach (`tests/test_importers.py` `ChildEnvironment`). |
+| 12.1.2 | Compressed files checked | **Fixed** | A zip uploaded is unpacked on the server with symbolic links, absolute or `..` names and encrypted entries refused, the file and byte limits counted after unpacking, and any entry that unpacks to more than `UPLOAD_MAX_ZIP_RATIO` times its size refused as a zip bomb, counting what is written rather than what its header says (`uploads._unzip`). An ECG recording's samples are unpacked to at most `ecg.MAX_UNPACKED` (60 MB; a real one is under 200 KB). A zip inside an upload (MyChart's `visit-records/*.zip`) is held to the same rule as it is read (`common.read_member`, #1186), with its own count and size caps (`epic_mychart._cda_files`, a visit record at most 16 MB), and its documents are parsed one at a time. Because a member's deflate can be padded to pass the rule, what is parsed is bounded too: a C-CDA tree by an estimate of its memory as it is built, its elements, attributes and each piece of text (`ccda.MAX_TREE`, 320 MB, CareSpace's CCD included; a visit record's health system from its header's first `ccda.HEADER_ELEMENTS`, within `ccda.HEADER_TREE`), and every JSON file an importer reads whole by an estimate of its objects and text before it is read (`common.load_json`, `common.JSON_MEMORY`, 512 MB, across an upload's files for FHIR and MyChart). These are estimates, within a few percent of what was measured on the shapes tried, so what one file takes is near those figures rather than strictly under them. What is read before that child runs is bounded too: a zip is opened only when its entries use the packings ordinary zips use (stored, deflated, bzip2; any other, LZMA above all, is refused in words), and only when its own list of files, which its last bytes give, is at most `uploads.MAX_ZIP_LISTING` (32 MB) and `uploads.MAX_ZIP_ENTRIES` (200,000) long, which is measured before the list is read; a picture sent for a journal, document or card is taken apart in at most `journal_photos.MAX_BLOCKS` (100,000, and one more for each KB of the picture) blocks, a JPEG's segments or a PNG's or WebP's chunks (a progressive JPEG has tens, a 200 MB PNG written in 8 KB chunks about 25,000). And whatever a file's format, it is read in a child process (`server/sandbox.py`, #1186): every upload's detect, parse and check, a connected source's pull, an uploaded Apple Health export's rewrite without what isn't kept (`uploads.rewrite`), and Export everything's copy of one without its cycle records (`uploads.handed_on`, cut where the child is refused; its time limit 10 minutes and a second for each `uploads.HANDING_RATE`, 100 KB, of the file, as it runs while the download is read; at most one rewrite child and one hand-out child per account, on locks of their own, `account_rewrites` and `account_handouts`), run in a new interpreter (`python -I -B`) with an address-space limit of 1.5 GB (`RLIMIT_AS`) and 10 minutes, sending back plain values only (a restricted unpickler), so a file that needs more is refused in plain words and the server's own process never parses what was sent. `server.manage import` has its own limits (Phase 1). What the child holds, and what it doesn't: it limits time and memory, keeps a file from being read in the server's own process, and gets only a short list of the server's environment (`sandbox.KEEP_ENV`, the `SANGUITY_` paths of `config.CONTAINER`, the language and time zone; none of the secrets, tokens or proxy settings a compose file or `.env` gives the server). It runs as the server's user, so it can still open the files that user can (the key file among them: some jobs read sealed files) and can still reach the network; it is not a boundary between the file's reader and the rest of the server's user's reach (`tests/test_importers.py` `ChildEnvironment`). |
 | 12.1.3 | Per-user quota | Accepted | Limits are per upload; an editor can make more uploads. A household's own server, whose editors are trusted with the records; abandoned uploads are removed after a day, and an upload whose import failed, was cancelled or kept nothing is removed with it (#547). |
 | 12.2.1 | File type checked | Met | Importers recognise files by their content, and an upload that no importer reads saves nothing. Documents are served from a fixed table of types; anything else downloads as `application/octet-stream`. |
 | 12.3.1 | Submitted file names not used directly | Met (was: no uploads) | Uploaded files are stored under random names; the name sent is kept encrypted and normalised by `uploads.clean_path`. Documents are reached by random id. |
@@ -695,7 +695,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 12.4.2 | Antivirus scan | Accepted | Uploads are your own exports, stored encrypted, parsed as data and never run; documents are served under `script-src 'none'` with `nosniff`. A virus scanner is unusual on a home server; your devices' own protection applies when a document is downloaded. |
 | 12.5.1 | Only allowed file types served | Met | nginx allow-list. The API's `DOC_TYPES` and `PART_TYPES`. |
 | 12.5.2 | Uploaded files never run | Met | Documents are served under `script-src 'none'`, with `nosniff`. |
-| 12.6.1 | SSRF allow-list | Met (was N/A); see A9 | `net.Permit` (5.2.6). The hosts a connected source may contact are those of the discovery an admin tested; an admin can point a source at a local FHIR test server, nobody else can add one. Off-site copies (#156): only the storage host an admin set, read before each request (`offsite_jobs.hosts`, `server/offsite_jobs.py:183-206`); `http://` only when every address of the name is local, connected to the checked address (`server/offsite_s3.py:421-439`, `:466`). |
+| 12.6.1 | SSRF allow-list | Met (was N/A); see A9 | `net.Permit` (5.2.6). The hosts a connected source may contact are those of the discovery an admin tested; an admin can point a source at a local FHIR test server, nobody else can add one. Off-site copies (#156): only the storage host an admin set, read before each request (`offsite_jobs.hosts`, `server/offsite_jobs.py:187-210`); `http://` only when every address of the name is local, connected to the checked address (`server/offsite_s3.py:433-451`, `:478`). |
 
 ## V13 API and web service
 
@@ -862,8 +862,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   proxy it was first sent to (#1553). Tests: `tests/test_outside.py` `test_through_the_outbound_proxy`,
   `test_a_notification_server_on_the_carrier_grade_range_goes_around_the_proxy`; `tests/test_server_settings.py`
   `test_d_the_proxy_password_is_write_only_and_kept_for_its_proxy`.
-- Off-site backups (#156), its own kind and switch, on by default (`server/settings.py:1374-1377`): only the
-  storage host an admin set (`server/offsite_jobs.py:183-206`); turned off, nothing is sent or checked, as
+- Off-site backups (#156), its own kind and switch, on by default (`server/settings.py:1379-1382`): only the
+  storage host an admin set (`server/offsite_jobs.py:187-210`); turned off, nothing is sent or checked, as
   `net.py` asks `outside.refusal` before anything is sent (`server/outside.py:474-476`).
 
 ### SMART Health Links and Cards (#94)
@@ -906,7 +906,7 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   medication's key and every field) encrypted; the activity log says only what was done.
 - A medication's supply numbers (#1667, `med_supply`): the same again, the body (the medication's key and name, its
   usual supply, counts, days before, Remind me, not counted) encrypted; the activity log says only which part
-  changed (`routes_meds._supply_log`, `server/routes_meds.py:432-433`). Its count is worked out on each read; see
+  changed (`routes_meds._supply_log`, `server/routes_meds.py:503-504`). Its count is worked out on each read; see
   Refill running low below.
 - Costs' tax-year report (#1136): a zip streamed to anyone who can read the profile (nothing in it they can't open on
   Costs), logged as an export with its year. Its names hold only row numbers and dates (`receipts/003-2026-03-21.pdf`),
@@ -1138,55 +1138,55 @@ plain on purpose (`AtRest`).
 
 ### Refill running low (#1667)
 - **Input:** a current medication's grouping key, in the body and never the path (`routes_meds.SupplySet`,
-  `SupplyCount`, `SupplyWas`, `server/routes_meds.py:398-420`), so no request line names a medication; a usual days'
+  `SupplyCount`, `SupplyWas`, `server/routes_meds.py:469-491`), so no request line names a medication; a usual days'
   supply (whole, 1-400), a usual quantity (above 0, at most 100,000, a unit of 1-40 characters), days before (whole,
   1-60), Remind me and not counted (true or false only); a count's day (a real day, no later than the person's today,
-  with a day's grace for a browser ahead of the server, `routes_meds.add_supply_count`, `server/routes_meds.py:483`),
-  its amount left (0-100,000) and unit (`med_supply.clean`, `server/med_supply.py:97-128`). A number is taken as sent,
-  never text or true (422, `routes_meds.Number`, `server/routes_meds.py:390`); one out of bounds is refused in words
+  with a day's grace for a browser ahead of the server, `routes_meds.add_supply_count`, `server/routes_meds.py:554`),
+  its amount left (0-100,000) and unit (`med_supply.clean`, `server/med_supply.py:99-130`). A number is taken as sent,
+  never text or true (422, `routes_meds.Number`, `server/routes_meds.py:461`); one out of bounds is refused in words
   (400, `med_supply.SAYS`, `server/med_supply.py:23`). Only a current medication of this profile (the records list it,
-  its latest listing open, not hidden: `routes_meds._supply_med`, `server/routes_meds.py:423-429`), else 404; a count
-  is removed by its place, checked against the row's version (`stale.held`, `server/routes_meds.py:505`).
+  its latest listing open, not hidden: `routes_meds._supply_med`, `server/routes_meds.py:494-500`), else 404; a count
+  is removed by its place, checked against the row's version (`stale.held`, `server/routes_meds.py:576`).
 - **Roles:** every member reads each current medication's count (`GET …/medications/supply`,
-  `routes_meds.list_supply`, `need(…, "viewer")` at `server/routes_meds.py:449`); owners and editors set its numbers
-  and note or remove counts (`main.need`, `server/main.py:618-628`, called with `"editor"` before the medication is
-  looked at: `server/routes_meds.py:460`, `:481`, `:499`); anyone else signed in gets 404 ("No such profile.",
-  `server/main.py:625`), and a request with no session gets 401 (`main.any_user`, `server/main.py:555-559`, through
-  `main.user`); every change needs the page's header (`main.guard`, `server/main.py:396`, refused at `:420`).
+  `routes_meds.list_supply`, `need(…, "viewer")` at `server/routes_meds.py:520`); owners and editors set its numbers
+  and note or remove counts (`main.need`, `server/main.py:912-926`, called with `"editor"` before the medication is
+  looked at: `server/routes_meds.py:531`, `:552`, `:570`); anyone else signed in gets 404 ("No such profile.",
+  `server/main.py:922`), and a request with no session gets 401 (`main.any_user`, `server/main.py:835-840`, through
+  `main.user`); every change needs the page's header (`main.guard`, `server/main.py:617`, refused at `:645`).
 - **Stored:** `med_supply.body`, encrypted on every write (`med_supply._enc`, `server/med_supply.py:43-44`): the routes
-  write it only through `med_supply.put` (`server/med_supply.py:155-167`); a rename's move (`medications._move` and
-  `back`, `server/medications.py:343`, `:429`) and an export's restore (`server/export.py:950-952`) use `_enc` too; and
-  it is sealed again on a key change as one of `atrest.FIELDS` (`server/atrest.py:70`). Who set it and when are plain.
+  write it only through `med_supply.put` (`server/med_supply.py:158-170`); a rename's move (`medications._move` and
+  `back`, `server/medications.py:1087`, `:1192`) and an export's restore (`server/export.py:1129-1131`) use `_enc` too; and
+  it is sealed again on a key change as one of `atrest.FIELDS` (`server/atrest.py:108`). Who set it and when are plain.
   In no share link: a link shows records, and this is the person's own count (`share_links._build`,
-  `server/share_links.py:387-518`, reads no "supply").
+  `server/share_links.py:471-628`, reads no "supply").
 - **Logged:** each change as `"medication"` with the part that changed (`supply.usual`, `supply.lead`,
   `supply.remind.on` or `.off`, `supply.uncounted` or `supply.counted`, `supply.count.add` or `.delete`), never the
-  medication, an amount or a day (`routes_meds._supply_log`, `server/routes_meds.py:432-433`, from
-  `med_supply.changes`, `server/med_supply.py:199-213`); nothing when nothing changed (`routes_meds.set_supply`,
-  `server/routes_meds.py:469-473`), and nothing in the demo (`activity.log`, `server/activity.py:212-213`).
+  medication, an amount or a day (`routes_meds._supply_log`, `server/routes_meds.py:503-504`, from
+  `med_supply.changes`, `server/med_supply.py:202-216`); nothing when nothing changed (`routes_meds.set_supply`,
+  `server/routes_meds.py:540-544`), and nothing in the demo (`activity.log`, `server/activity.py:216-217`).
 - **Older pages:** a change of the numbers and a count's removal carry the row's version (`was`, #1563, `stale.held`
-  in their transaction: `server/routes_meds.py:468`, `:505`; `server/stale.py:32-35`); a save by someone else since
+  in their transaction: `server/routes_meds.py:539`, `:576`; `server/stale.py:32-35`); a save by someone else since
   is refused (409). A count added carries none: it adds, and changes nothing anyone saved.
-- **Words:** no advice: every refusal (`med_supply.SAYS`, `NO_MED`, `NO_COUNT`, `server/med_supply.py:23`, `:172-173`)
-  and the count's words (`supply.WORDS`, `server/supply.py:31`) pass the deny list ("take", "should", "must",
+- **Words:** no advice: every refusal (`med_supply.SAYS`, `NO_MED`, `NO_COUNT`, `server/med_supply.py:23`, `:175-176`)
+  and the count's words (`supply.WORDS`, `server/supply.py:34`) pass the deny list ("take", "should", "must",
   "need to", "overdue", "missed", "refill now", "due").
-- **Compute:** the count is worked out on each read (`routes_meds.list_supply`, `server/routes_meds.py:452`, through
-  `supply.estimate`, `server/supply.py:380`), from the kept records (`records.served`, `server/records.py:1214`,
-  outside a transaction: `server/supply.py:388-392`). The read never calls `records.assemble`; `records.served` builds
+- **Compute:** the count is worked out on each read (`routes_meds.list_supply`, `server/routes_meds.py:523`, through
+  `supply.estimate`, `server/supply.py:410`), from the kept records (`records.served`, `server/records.py:2156`,
+  outside a transaction: `server/supply.py:423-427`). The read never calls `records.assemble`; `records.served` builds
   the records again only when they changed since they were last kept, as for every reader (`records._entry`,
-  `server/records.py:1124-1137`). One profile's arithmetic runs over at most 400 days (`supply.WINDOW`,
-  `supply.CAP_DAYS`, `server/supply.py:24`, `:27`).
+  `server/records.py:2020-2053`). One profile's arithmetic runs over at most 400 days (`supply.WINDOW`,
+  `supply.CAP_DAYS`, `server/supply.py:27`, `:30`).
 - **Demo:** the read is allowed; the three writes are hidden (404), as every editor's write is (`route_policy.DEMO`,
-  `server/route_policy.py:145`, `:248-250`).
+  `server/route_policy.py:147`, `:252-254`).
 - **Calendar feed (refill 6):** each current medication with Remind me on (`med_supply`'s flag, set by owners and
   editors) is an all-day event in every feed of the profile that lists medication reminders (`calendar.build`,
-  `server/calendar.py:579`; `supply.feed_events`, `server/supply.py:479`): "Sanguity refill", and only in a feed whose
-  own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:456`, control characters left
+  `server/calendar.py:585`; `supply.feed_events`, `server/supply.py:511`): "Sanguity refill", and only in a feed whose
+  own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:488`, control characters left
   out); never a dose, amount, unit or instruction. Its UID is the keyed hash of `supply|` and the medication's key
-  (`calendar._uid`, `server/calendar.py:470`). A profile with no row with Remind me on is never counted for a feed.
+  (`calendar._uid`, `server/calendar.py:476`). A profile with no row with Remind me on is never counted for a feed.
 - **Notifications (refill 7):** for each person who turned Running low on for the profile (any member, for themself),
   once per medication with Remind me on and end day, from 09:00 on the first of its days before the end
-  (`notify.due_refills`, `server/notify.py:575`; `supply.remind_due`, `server/supply.py:490`); the medication named only
+  (`notify.due_refills`, `server/notify.py:704`; `supply.remind_due`, `server/supply.py:519`); the medication named only
   for a person who ticked Say which medication; counted at most hourly a profile unless its records, day or people
   changed; a profile whose count fails, or whose medication's name can't be looked up (the generic words go then),
   stops nothing and is logged by the error's type alone.
@@ -1341,8 +1341,8 @@ plain on purpose (`AtRest`).
 ### Notifications (#1130)
 - **Input:** an admin's notification server (the install setting `notify.url`) and its access token (letters, digits
   and signs only); each person's choice per profile they can see and per kind (`results`, `doses`, `refills`) and Say
-  which medication (`refills_named`, only beside `refills`, off with it: `notify.choose`, `server/notify.py:441`; 409 at
-  `server/routes_notify.py:126`; `PUT /api/me/notify` {profile, kind, on}: `need(..., "viewer")`), Make a new topic, and
+  which medication (`refills_named`, only beside `refills`, off with it: `notify.choose`, `server/notify.py:446`; 409 at
+  `server/routes_notify.py:127`; `PUT /api/me/notify` {profile, kind, on}: `need(..., "viewer")`), Make a new topic, and
   a test (`server/notify.py`, `routes_notify.py`).
 - **Who:** each person for themself; the server, the token (after the fresh check) and Test, admins. A notification
   goes only to the topic of each person who turned that kind on for the profile and can still see it; an opt-in ends
@@ -1356,9 +1356,9 @@ plain on purpose (`AtRest`).
 - **What's sent:** `notify.message` makes the only words a notification may have, from its kind and the profile's
   name ("Sanguity: a dose is due for Ben"): no result, medication, amount or time. One detail, by a person's own choice
   per profile: Say which medication makes *their* running-low notification name the medication ("Sanguity: ‹medication›
-  is running low for Ben", `notify.message`, `server/notify.py:310`: cleaned, at most 60 characters), looked up as it's
-  sent (`_refill_med`, `server/notify.py:613`), never stored; the key holds a keyed hash of the medication's key and the
-  end day (`_refill_tag`, `server/notify.py:568`). With ntfy's iPhone relay (`upstream-base-url`), the relay gets only
+  is running low for Ben", `notify.message`, `server/notify.py:315`: cleaned, at most 60 characters), looked up as it's
+  sent (`_refill_med`, `server/notify.py:742`), never stored; the key holds a keyed hash of the medication's key and the
+  end day (`_refill_tag`, `server/notify.py:697`). With ntfy's iPhone relay (`upstream-base-url`), the relay gets only
   "New message", the message's ID and a hash of the topic's address (ntfy's documentation); the words come from the
   install's own server. The profile's name does reach the notification server, which is the install's own.
 - **At rest:** each person's topic (24 random characters) encrypted, made new when the server's origin changes, at a
@@ -1929,13 +1929,13 @@ plain on purpose (`AtRest`).
   every automatic rollback refuse today's database as another install's
   (`Rollback.test_the_pepper_is_sealed_as_the_release_before_reads_it`, `Rollback.test_from_the_next_versions_database`).
 - The way out of a run the runner took and never finished (its freeze would hold through restarts and restores):
-  `python -m server.manage update --end` (`server/manage.py:869`), above in "Settings that change who can reach what".
+  `python -m server.manage update --end` (`server/manage.py:984`), above in "Settings that change who can reach what".
 - Fail closed once `backup.json` is handed over: while the app can't tell whether the runner may still take it (the
   folder missing, a link or otherwise not as setup makes it, a file there it won't read, or the rename refused; a folder
   moved away keeps the updater's mount), Cancel, the timeouts and a restart keep the run open and the freeze on
-  (`server/updater.py:270` `_withdraw`). The run's stage and Cancel's refusal say it's the updater's folder
+  (`server/updater.py:272` `_withdraw`). The run's stage and Cancel's refusal say it's the updater's folder
   (`DATA_DIR/updater`), what setup makes and the ways out; the install's log names the folder's path, what's wrong
-  with it and how to put it right, once for each thing wrong, never what a file holds (`:644` `_cant_withdraw`). Once
+  with it and how to put it right, once for each thing wrong, never what a file holds (`:665` `_cant_withdraw`). Once
   the folder is put right, Cancel, or the app's own next try, takes the backup back with no restart; `update --end`
   refuses until then, saying how (`FailClosed.*`,
   `Rollback.test_the_way_back_on_an_install_without_the_updaters_folder`).
@@ -1946,36 +1946,36 @@ plain on purpose (`AtRest`).
 
 ### Off-site copies (#156)
 - **What leaves.** Only a copy sealed again under K_out (AES-256-GCM chunks, the header authenticated with each;
-  `server/offsite.py:103-106`, `:152-170`) and, with escrow on, the key envelope under the phrase's scrypt key
-  (`server/offsite.py:391`, `:406`; written at `server/offsite_jobs.py:876-884`). The object name shows only the
-  backup's time (`server/offsite.py:61`, `:120-124`), bound to its manifest on opening
-  (`server/offsite.py:134-147`). The test file holds fixed words (`server/offsite_s3.py:131`).
-- **The storage is not trusted.** Its listing must be whole or nothing changes (`server/offsite_s3.py:767-782`,
-  `:812`; `server/offsite_jobs.py:714-725`). A copy's SHA-256, chunks and manifest time are checked on every check
-  and fetch, so a swapped or renamed copy is refused before it is used (`server/offsite_jobs.py:1241-1281`). Its words
+  `server/offsite.py:104-107`, `:153-171`) and, with escrow on, the key envelope under the phrase's scrypt key
+  (`server/offsite.py:392`, `:407`; written at `server/offsite_jobs.py:932-940`). The object name shows only the
+  backup's time (`server/offsite.py:62`, `:121-125`), bound to its manifest on opening
+  (`server/offsite.py:135-148`). The test file holds fixed words (`server/offsite_s3.py:132`).
+- **The storage is not trusted.** Its listing must be whole or nothing changes (`server/offsite_s3.py:780-795`,
+  `:825`; `server/offsite_jobs.py:764-775`). A copy's SHA-256, chunks and manifest time are checked on every check
+  and fetch, so a swapped or renamed copy is refused before it is used (`server/offsite_jobs.py:1448-1488`). Its words
   never reach a page, a log or the database: an error is the sentence for its code, from an allow-list
-  (`server/offsite_s3.py:184-191`, `:247-260`), and a run's message one of the thread's own
-  (`server/offsite_jobs.py:583-589`).
+  (`server/offsite_s3.py:189-196`, `:254-267`), and a run's message one of the thread's own
+  (`server/offsite_jobs.py:633-639`).
 - **Deleting.** Only copies the table knows and a fresh listing shows, never after a failed upload, never while
   another install's envelope is younger than 7 days, never a locked copy or the newest checked one
-  (`server/offsite_jobs.py:1035-1100`; `server/offsite.py:74`, `:506-510`). With "My storage does", never
-  (`server/offsite_jobs.py:1049`).
+  (`server/offsite_jobs.py:1200-1267`; `server/offsite.py:74`, `:507-511`). With "My storage does", never
+  (`server/offsite_jobs.py:1216`).
 - **Object lock.** Test connection passes where the storage refuses only the question whether the bucket has object lock (no
   such request, as Cloudflare R2, or a key that may not ask), and says it couldn't tell; a question that only failed still
   fails the test (`offsite_s3.Target.lock_known`, off-site 8). With days set, a copy or an envelope is sent only once the
   storage says the bucket has object lock (`offsite_jobs._locks`), so none is taken as locked where the lock was ignored.
-- **Keys.** Older keys a copy needs are kept sealed (`offsite.keys`, `server/offsite.py:701-743`) and in the
+- **Keys.** Older keys a copy needs are kept sealed (`offsite.keys`, `server/offsite.py:703-745`) and in the
   envelope; a key list that can't be read stops envelope writes and deletes, not sending
-  (`server/offsite_jobs.py:799-805`, `:846-849`, `:1055-1058`).
+  (`server/offsite_jobs.py:849-855`, `:902-905`, `:1222-1225`).
 - **Hosts.** With virtual-host addressing the host is the bucket's name before the endpoint's
-  (`server/offsite_jobs.py:198-199`, `server/offsite_s3.py:398`), so each place a host is named (the outside contacts,
+  (`server/offsite_jobs.py:202-203`, `server/offsite_s3.py:410`), so each place a host is named (the outside contacts,
   `server/outside.py:67-78`, and the gateway's refusal, `server/outside.py:472-473`) includes the bucket's name, as DNS and
   TLS SNI already do. It holds no secret, and the bucket is named nowhere else (`tests/test_offsite_jobs.py`
   `test_with_virtual_host_addressing_the_bucket_is_named_only_in_the_host`).
 - **Accepted.** An off-site run has no overall deadline: each socket wait is at most 60 s (`server/offsite_s3.py:118`,
-  `:466`), so a storage that answers slowly but steadily can hold one off-site run. It holds up only other off-site
-  runs; the thread's stop gives up after 5 s (`server/offsite_jobs.py:122-130`), and `recover` marks the run
-  interrupted at the next start (`server/offsite_jobs.py:1554-1558`). Tests: `tests/test_offsite_s3.py`,
+  `:478`), so a storage that answers slowly but steadily can hold one off-site run. It holds up only other off-site
+  runs; the thread's stop gives up after 5 s (`server/offsite_jobs.py:126-134`), and `recover` marks the run
+  interrupted at the next start (`server/offsite_jobs.py:1791-1795`). Tests: `tests/test_offsite_s3.py`,
   `tests/test_offsite_jobs.py`.
 - **The routes** (`server/routes_offsite.py`, off-site 4). Every one is an admin's (`Depends(admin)`, with the admin's
   own second factor), hidden in the demo and absent on the sharing port. Setting up or changing where copies go, both
@@ -1993,34 +1993,34 @@ plain on purpose (`AtRest`).
   browser's storage (`tests/browser_check.py` `offsite_check`). Tests: `tests/test_offsite_routes.py`.
 - **A WebDAV folder** (`server/offsite_webdav.py`, off-site 7). As with S3, only the host an admin typed is contacted,
   through `server/net.py`; a redirect is refused, never followed, and `http://` goes only to a local address, checked and
-  then connected to (`:422-440`).
+  then connected to (`server/offsite_webdav.py:428-446`).
   - The password is kept sealed, used only with the address and user name it was kept for (also after off-site copies were
     turned off), and never in an answer, an error or a log.
-  - The server's XML is read only below 1 MiB and without a DOCTYPE or entity (`:126-153`); its words are never kept.
+  - The server's XML is read only below 1 MiB and without a DOCTYPE or entity (`:131-158`); its words are never kept.
   - A PUT may be written in place as it arrives, so nothing is sent under its own name: each file goes up under a temporary
-    one, its size is asked back, and it's renamed (`:574-671`). The key envelope is always written under a new number, never
-    over a file (`Overwrite: F`), and read back before the one before it goes (`server/offsite_jobs.py:771-909`). What a stop
-    left half sent is known as this install's by its first bytes, never by its name alone (`server/offsite_jobs.py:928-945`).
+    one, its size is asked back, and it's renamed (`:580-677`). The key envelope is always written under a new number, never
+    over a file (`Overwrite: F`), and read back before the one before it goes (`server/offsite_jobs.py:821-967`). What a stop
+    left half sent is known as this install's by its first bytes, never by its name alone (`server/offsite_jobs.py:1079-1096`).
   - A list with a refused copy or envelope, without the folder's own entry, or with an undated copy or envelope is refused
-    whole: nothing is marked, written or deleted, and the card says so while it lasts (`:813-865`).
+    whole: nothing is marked, written or deleted, and the card says so while it lasts (`server/offsite_webdav.py:819-871`).
   - **Accepted:** WebDAV has no object lock, and an account that can rename files can usually delete them, so "My storage does"
     doesn't keep copies from someone who controls this server; a server's trash bin can still hold a deleted key envelope
     under an old phrase. `docs/off-site-copies.md`, A WebDAV folder, says both. The answer to an upload or a rename is
-    waited for up to 10 minutes, a second at a time, so a stop isn't held up (`:511-523`).
+    waited for up to 10 minutes, a second at a time, so a stop isn't held up (`server/offsite_webdav.py:517-529`).
   Tests: `tests/test_offsite_webdav.py`.
-- **Disaster recovery** (`server/offsite_recover.py`, `docker/setup.py:252`, off-site 5):
+- **Disaster recovery** (`server/offsite_recover.py`, `docker/setup.py:475`, off-site 5):
   - it runs in the setup service, with no database and no route; it never imports `outside`, `settings` or
     `offsite_jobs` (`tests/test_offsite_recover.py` `Command.test_isolated`);
   - secrets (secret key and recovery phrase) are read hidden when stdin is a TTY, never in argv, never printed
     (`tests/test_offsite_recover.py` `NoLeaks`);
   - only the typed host is contacted, through `server/net.py`, with TLS checked and `http://` only to a local address
-    (`server/offsite_recover.py:68`, `:106-122`);
-  - key envelopes are read at most 256 × 64 KiB (`server/offsite_recover.py:28`, `:125-144`), and the phrase is
+    (`server/offsite_recover.py:71`, `:110-126`);
+  - key envelopes are read at most 256 × 64 KiB (`server/offsite_recover.py:28`, `:135-163`), and the phrase is
     checked by key id before any decryption;
   - the copy is size-checked, GCM-authenticated, `verify()`ed and `check_name`d before it's placed, never over a file
-    (`server/offsite_recover.py:296-335`, `server/offsite.py`);
+    (`server/offsite_recover.py:328-367`, `server/offsite.py`);
   - the key file is written atomically, mode 600, never dropping a line: kept aside as `.before-recover` when there
-    are no records, or appended when there are (`server/offsite_recover.py:246-273`);
+    are no records, or appended when there are (`server/offsite_recover.py:267-294`);
   - **Accepted:** the contact isn't recorded under Outside connections (there's no database yet), and the host is
     printed instead. Tests: `tests/test_offsite_recover.py`.
 
@@ -2030,130 +2030,130 @@ plain on purpose (`AtRest`).
   - the `updater` service (`compose.release.yaml`'s `updater`, off unless `.env` sets `COMPOSE_PROFILES=updater`): the
     Docker socket and `DATA_DIR/updater` (the mailbox), nothing else; `network_mode: none`, no ports, a read-only root
     filesystem, root with every capability dropped but `CHOWN` and `DAC_OVERRIDE`, no new privileges. It writes the
-    heartbeat, checks requests and starts a runner. `deploy/check.py:570-600` (`updater_service`) checks the service
-    key for key against `deploy/check.py:58-75` (`UPDATER`);
-  - a runner for each update (`docker/updater.py:783-799`, `start_runner`): the same socket and mailbox, and the
+    heartbeat, checks requests and starts a runner. `deploy/check.py:621-651` (`updater_service`) checks the service
+    key for key against `deploy/check.py:68-85` (`UPDATER`);
+  - a runner for each update (`docker/updater.py:828-844`, `start_runner`): the same socket and mailbox, and the
     install's folder at its own path (writable: the runner edits it); `--network none`, a read-only root filesystem,
     the same two capabilities. Its arguments are fixed (`Commands.test_the_runner_is_started_exactly`);
   - the check container (the file side of the ready check, every 10 minutes and on each request:
-    `docker/updater.py:759-774`, `ready_files`; what it checks, `:715-743`, `check_files`; its arguments, `:746-756`,
+    `docker/updater.py:804-819`, `ready_files`; what it checks, `:760-788`, `check_files`; its arguments, `:791-801`,
     `check_main`): only the install's folder (writable, so it can tell whether the folder is), `--network none`, a
     read-only root filesystem, `DAC_OVERRIDE` only. It prints one line of JSON and writes nothing.
 - Why root with `DAC_OVERRIDE` (owner question 2): the mailbox is the app's user's (0700) and its files are 0600, and
   the runner must read and write `.env` and the compose file whoever owns them, keeping their owner and mode. `FOWNER`
   isn't needed: each file is given its mode while it is still root's, then handed to its owner (`CHOWN`:
-  `docker/updater.py:441-475`, `write`, `_put_file`; `:1177-1199`, `write_like`). The socket is root on this machine already, so
+  `docker/updater.py:446-480`, `write`, `_put_file`; `:1224-1246`, `write_like`). The socket is root on this machine already, so
   these add no reach. Only `updater` mounts a `docker.sock`, only at `/var/run/docker.sock`; `compose.yaml` and
-  CasaOS's mount none; web and receiver can't reach `DATA_DIR/updater` (`deploy/check.py:570-600`;
+  CasaOS's mount none; web and receiver can't reach `DATA_DIR/updater` (`deploy/check.py:621-651`;
   `ComposeService.*`, `UpdaterService.test_each_gap_fails`).
 - What it trusts, and what it checks before acting (tests in `tests/test_updater_container.py`):
   - the mailbox, by the app's own rules with the app's user (PUID) in its place: a folder of PUID's own that nobody
     else can write; each file opened without following a link, a regular file of PUID's or root's, at most 16 KB,
     exactly its keys and types; written through a temp file of its own, handed to PUID, then put in place
-    (`docker/updater.py:303-327`, `folder_ok`; `:376-387`, `SHAPES`; `:394-438`, `read`; `:441-475`, `write`;
+    (`docker/updater.py:308-332`, `folder_ok`; `:381-392`, `SHAPES`; `:399-443`, `read`; `:446-480`, `write`;
     `Mailbox.*`);
   - `request.json`, which anything writing as the app's user can write: an id is never taken twice, nor one over 10
     minutes old or a minute ahead; when Docker can't say whether a runner is at work, it waits for the next round and
     the heartbeat isn't ready; then a runner at work, a cool-down of 10 minutes after a run that didn't end done, the
     ready check run again and a version not newer than the running app's are refused with words
-    (`docker/updater.py:996-1042`, `take`; `:840-844`, `runners`; `:1052-1074`, `beat`; `Request.*`, `Heartbeat.*`).
+    (`docker/updater.py:1043-1089`, `take`; `:885-889`, `runners`; `:1099-1121`, `beat`; `Request.*`, `Heartbeat.*`).
     The request names only a version and two digests: never an image, a command, a mount, a path or a repository
-    (`:376-387`, `SHAPES`);
+    (`:381-392`, `SHAPES`);
   - the images: pulled by the digests the request names (from the release's notes, which the app fetched over TLS),
-    tagged, then their `RepoDigests` and version label checked (`docker/updater.py:1899-1913`, `pull`); the new
+    tagged, then their `RepoDigests` and version label checked (`docker/updater.py:1946-1960`, `pull`); the new
     image's `update.json` must name this very release (`release` is `to`), allow one click from the version running
-    and ask no steps by hand (`:1935-1946`, `policy`); its compose file is read through `docker create` and
-    `docker cp`, never run (`:1915-1933`, `files_of`; `:1271-1285`, `_member`; `Prepare.*`). Any refusal ends the run
-    `failed` before anything changes (`:1336-1380`, `prepare`);
+    and ask no steps by hand (`:1982-1993`, `policy`); its compose file is read through `docker create` and
+    `docker cp`, never run (`:1962-1980`, `files_of`; `:1318-1332`, `_member`; `Prepare.*`). Any refusal ends the run
+    `failed` before anything changes (`:1383-1427`, `prepare`);
   - the repository is `SANGUITY_IMAGE` from `.env`, an image name with no tag or digest, which the running app's image
-    must be of (`docker/updater.py:601-605`, `repository`; `:634-648`, `app_version`); the install (project, folder,
+    must be of (`docker/updater.py:637-641`, `repository`; `:677-693`, `app_version`); the install (project, folder,
     compose files, env file) is the compose labels on the updater's own container: absolute paths in the install's
     folder, with no `:`, `,` or control character, names of at most 60 characters, and the folder never `/` nor in the
-    paths the runner's image uses (`:573-598`, `labels`; `:558-563`, `path_ok`; `:544-548`, `PATH_ODD`, `NAME_MOST`,
+    paths the runner's image uses (`:607-634`, `labels`; `:563-568`, `path_ok`; `:549-553`, `PATH_ODD`, `NAME_MOST`,
     `RESERVED`; `Labels.*`, `Files.*`);
   - the compose file: replaced only by the checked image's own, and only when it is the running release's as it was
     shipped; one edited by hand is left when the release doesn't change it, and refused when it does
-    (`docker/updater.py:1108-1125`, `normalize`, `decide`; `:1375`, in `prepare`; `Compose.test_the_four_cases`). Just
+    (`docker/updater.py:1155-1172`, `normalize`, `decide`; `:1422`, in `prepare`; `Compose.test_the_four_cases`). Just
     before the stop, after the wait for the backup, the files are checked, the decision made and the compose files
     read by compose again, so an edit made during the wait is never overwritten and an override or `.env` edited then
-    is held to the same rules (`:1461-1477`, in `apply`;
+    is held to the same rules (`:1508-1524`, in `apply`;
     `Apply.test_a_compose_file_edited_while_waiting_is_never_overwritten`,
     `Apply.test_an_override_edited_while_waiting_is_checked_again`). Read with the new version written in, the compose
     files must bring Sanguity's two checked images and no other version of them, and every image they name must be on
-    this machine, as `up` never pulls nor builds (`:1382-1417`, `candidate`; `:1506-1516`, `start`;
+    this machine, as `up` never pulls nor builds (`:1429-1464`, `candidate`; `:1553-1563`, `start`;
     `Compose.test_candidate_images`);
   - `.env`: only its `SANGUITY_VERSION` lines change (the version is three numbers, so nothing else can be written in);
     a copy is kept first (`.env.before-update-<the version before>`, as the compose file's); owner and mode kept; a link
-    is refused, never followed (`docker/updater.py:1132-1148`, `env_edit`; `:1151-1174`, `read_plain`; `:1177-1199`,
-    `write_like`; `:1202-1207`, `copy_before`; `:1615-1625`, `keep`, `put`; `Env.*`).
+    is refused, never followed (`docker/updater.py:1179-1195`, `env_edit`; `:1198-1221`, `read_plain`; `:1224-1246`,
+    `write_like`; `:1249-1254`, `copy_before`; `:1662-1672`, `keep`, `put`; `Env.*`).
 - The commit point: the runner takes the backup only by renaming `backup.json` to `taken.json`, reads `taken.json` back
   and uses only it, and applies only when no `cancel.json` names the run, before and after the rename
-  (`docker/updater.py:1423-1452`, `wait_for_backup`, the rename at `:1436`; `Commit.*`).
+  (`docker/updater.py:1470-1499`, `wait_for_backup`, the rename at `:1483`; `Commit.*`).
 - Every Docker call is a fixed list of words with no shell, a minimal environment (`PATH`, `HOME` and `DOCKER_CONFIG`,
-  and the new version for reading the compose files) and a time limit (`docker/updater.py:498-515`, `env`, `docker`;
-  `:78-79`, `TIMEOUT`; the runner's log followed at most 8 hours, `:70`, `RELAY_MOST`, and `:955-974`, `_follow`).
-  Inspects ask only for the fields they need, never a container's environment (`:492-495`), and compose is asked only
-  for its images and services (`:1397`, `:1407`, `:1731`, `:1739`, `:1801`), never the whole configuration, which would inline `.env`
+  and the new version for reading the compose files) and a time limit (`docker/updater.py:503-520`, `env`, `docker`;
+  `:80-81`, `TIMEOUT`; the runner's log followed at most 8 hours, `:72`, `RELAY_MOST`, and `:1002-1021`, `_follow`).
+  Inspects ask only for the fields they need, never a container's environment (`:497-500`), and compose is asked only
+  for its images and services (`:1444`, `:1454`, `:1778`, `:1786`, `:1848`), never the whole configuration, which would inline `.env`
   (`Commands.*`).
 - The ticker: while a runner works, `status.json` is written every minute, through every command, so the app's
-  silences (15 minutes, 30 once applying: `server/updater.py:852`, `:1032`) only mean a runner that's gone
-  (`docker/updater.py:1225-1268`, `Status`, its `_tick` at `:1261-1268`; `:69`, `STATUS_EVERY`; `Ticker.*`). It writes
+  silences (15 minutes, 30 once applying: `server/updater.py:873`, `:1058`) only mean a runner that's gone
+  (`docker/updater.py:1272-1315`, `Status`, its `_tick` at `:1308-1315`; `:71`, `STATUS_EVERY`; `Ticker.*`). It writes
   through the rollback too, its restore and `up` included, so `update --end` never ends a rollback that's alive (R2-2,
   `Ticker.test_through_the_rollback`).
-- Once Sanguity was stopped, any failure goes back (updater 4, design §5.5; `docker/updater.py:1766-1827`, `go_back`):
-  Sanguity stopped (`:1723-1764`, `stop_services`: the active compose file's services but `updater` and `setup`
+- Once Sanguity was stopped, any failure goes back (updater 4, design §5.5; `docker/updater.py:1813-1874`, `go_back`):
+  Sanguity stopped (`:1770-1811`, `stop_services`: the active compose file's services but `updater` and `setup`
   stopped with `docker compose stop`, and running or restarting project containers absent from it stopped directly with
   `docker stop` only when their service belongs to the old or new compose file — the old file read from its
   `.before-update-<from>` copy when replaced; a copy it can't read doesn't stop the way back — never touching `updater`, `setup`, or unrelated containers sharing the
   project label); `.env` and the
-  compose file put back from their copies when they may have been edited (`:1846-1859`, `put_back`: `read_plain`, then
+  compose file put back from their copies when they may have been edited (`:1893-1906`, `put_back`: `read_plain`, then
   `write_like`, the same bytes, mode and owner; a missing copy is `stuck`, never guessed); once the new version may
   have started, the backup made just before restored with the old image (`restore --rollback`, the app's own guard
   above: the backup's database and today's must name the run); then the old compose files read, the version before
-  started (`up --pull never --no-build`) and checked as the new one is (`:1525-1547`, `checks`: the version it says,
+  started (`up --pull never --no-build`) and checked as the new one is (`:1572-1594`, `checks`: the version it says,
   the image ID recorded before the stop, `started.json`). It ends `rolled_back`, saying why and whether everyone was
   signed out (`GoBack.*`). Nothing runs over a restore that failed or ran past its 4 hours; the updater itself is never
   updated on a rollback.
-- The runner's record, `DATA_DIR/updater/runner.json` (R1; `docker/updater.py:1086-1103`, `RECORD`, `RECORD_OWNER`,
-  `OWN`; `:1304-1317`, `note`, `noted`): how far the run got (copied, edited, `up` started, going back, ended, the
+- The runner's record, `DATA_DIR/updater/runner.json` (R1; `docker/updater.py:1133-1150`, `RECORD`, `RECORD_OWNER`,
+  `OWN`; `:1351-1364`, `note`, `noted`): how far the run got (copied, edited, `up` started, going back, ended, the
   recoveries), with the versions, the backup and the two app image IDs, written before each step it records, so it
   never understates. The runner writes it as root and never hands it to PUID; it's read only while root's, a regular
-  file of at most 16 KB with exactly its keys and types (`:394-438`, `read`). The app's user can delete it, not forge
+  file of at most 16 KB with exactly its keys and types (`:399-443`, `read`). The app's user can delete it, not forge
   it; it can forge `status.json`, but recovery needs a root record naming the same run, not ended, so at most it goes
   back to the version that ran before that run, as a failed update does anyway (`Record.*`,
   `Recovery.test_needs_its_status_and_record`, `test_an_ended_record_is_never_recovered`). A record the updater or a
   recovery runner ends `stuck` is marked ended, so it's never recovered from after.
 - Recovery mode (R9-R11): a run found applying or going back with no runner alive (a restart of the machine or of
-  Docker) gets a runner in recovery mode (`docker/updater.py:863-934`, `settle`, `recover`; `:783-799`,
+  Docker) gets a runner in recovery mode (`docker/updater.py:908-981`, `settle`, `recover`; `:828-844`,
   `start_runner`, its name of its own and `--recover`). It finishes the run (`done`) only when the new version may have
-  started and app, web and receiver are healthy and the checks pass (`:1631-1672`, `recover`; `:1688-1704`,
+  started and app, web and receiver are healthy and the checks pass (`:1678-1719`, `recover`; `:1735-1751`,
   `healthy`); before `up`, `rolled_back` alone only when the version before is healthy, checks out and the files are
-  as before; else it goes back. At most 3 recovery runners for a run (`:75`, `RECOVERIES_MOST`): the updater, as root,
+  as before; else it goes back. At most 3 recovery runners for a run (`:77`, `RECOVERIES_MOST`): the updater, as root,
   counts each in the record before it starts it (none it can't count), and keeps its own count too; then `stuck`;
   without a usable record, the install's labels, a count written or a runner that starts, or with an app running an
   image that is neither the record's old nor its new one (Sanguity changed by hand since), `stuck` at once with the
   interrupted words (`Recovery.*`, `Watch.*`).
-- `stuck` only when going back fails too (R7; `docker/updater.py:1869-1897`, `stuck`): Sanguity stopped first (not
-  again when that stop was what failed), never retried; the way back by hand, as the run went (`:810-820`, `way_back`: it starts
+- `stuck` only when going back fails too (R7; `docker/updater.py:1916-1944`, `stuck`): Sanguity stopped first (not
+  again when that stop was what failed), never retried; the way back by hand, as the run went (`:855-865`, `way_back`: it starts
   with `docker compose stop`; the files put back only when this run may have edited them, the compose file only when
   it replaced it; the restore only once the new version may have started; "Sanguity may still be running" unless the
   stop worked and the old compose file's copy, when there is one, could be read), is the same in the message, in `DATA_DIR/updater/WHAT-HAPPENED.txt` (handed to PUID, 0600; fixed words, versions, file names, the run id, a time
   and the backup's name, no path and nothing of `.env`; removed when the next run is claimed) and in the log
-  (`:199-232`, the words; `Stuck.*`). An error of its own is said by its kind only, never a traceback (`:1592-1606`,
-  in `go`; `:1817-1827`, in `go_back`; `:946-953`, `_relay`; `:1962-1963`, in `watch`).
+  (`:204-237`, the words; `Stuck.*`). An error of its own is said by its kind only, never a traceback (`:1639-1653`,
+  in `go`; `:1864-1874`, in `go_back`; `:993-1000`, `_relay`; `:2009-2010`, in `watch`).
 - The new app's last 20 log lines (owner question 4), read before the rollback's stop removes its container (once: not
   when a recovery runner goes back again): printed
   only to the runner's log (relayed by the updater), each line only when it's printable, at most 500 characters, with
   no `=` and no `@` and not like a setting; never put in a status, the database, the page or `WHAT-HAPPENED.txt`
-  (`docker/updater.py:1829-1844`, `app_tail`; `:66`, `APP_LINE`; `Logs.test_the_app_tail_filter`). Those lines were in
+  (`docker/updater.py:1876-1891`, `app_tail`; `:68`, `APP_LINE`; `Logs.test_the_app_tail_filter`). Those lines were in
   Docker's log store on the same host already.
 - No secrets: `.env`'s content is never logged, relayed, put in a status or a heartbeat, nor passed in a command's
-  environment; Docker's output is never printed or stored (`docker/updater.py:504-515`, `docker`; the one exception, the
+  environment; Docker's output is never printed or stored (`docker/updater.py:509-520`, `docker`; the one exception, the
   new app's filtered tail, above); the updater prints fixed words with versions, run ids, file names, states and exit
-  codes only (`:237-265`, `:272-274`, `say`), and
+  codes only (`:242-270`, `:277-279`, `say`), and
   relays a runner's line only when it is the runner's own kind of line and not one that looks like a setting
-  (`:65`, `RELAY`; `:834-837`, `relayed`; `Logs.*`). The app cleans the words again before it keeps or shows them
-  (`server/updater.py:298`, `clean`, used at `:466` and `:940`).
+  (`:67`, `RELAY`; `:879-882`, `relayed`; `Logs.*`). The app cleans the words again before it keeps or shows them
+  (`server/updater.py:300`, `clean`, used at `:468` and `:961`).
 
 ### Sign in with OIDC (#1109)
 - One provider per install (`server/oidc.py`, `routes_oidc.py`): the authorization code flow with PKCE (S256), `state`
@@ -2355,9 +2355,6 @@ plain on purpose (`AtRest`).
   browser check's `demo` part.
 
 ### Phone mode
-This describes phone mode whole. Parts of it, and most of its routes, come with the phone app's further modules: until a
-module is here, what's said of it below isn't in the code, and its routes are refused.
-
 - **Input:** a request made by code in the same process, through ASGI: the engine inside the phone app, with nothing
   listening on a port. `SANGUITY_PHONE=1` turns it on.
 - **Who:** the built-in `phone` account, made at the first start (`phone.on_start`), not an admin, its password random and
@@ -2376,8 +2373,8 @@ module is here, what's said of it below isn't in the code, and its routes are re
   without one through only when it is in phone mode and `main._policy` found its route in `route_policy.PHONE`
   (`sanguity.verdict` is `ALLOW`). That is safe because only code in the app's own process can set the mark, and because the route's entry in
   that table was reviewed as one its person may use without a sign-in, with the app's own lock in front of it. Any other
-  request that asks for a fresh sign-in is refused, as on a server. Of the routes open now only deleting a profile asks,
-  and it wants the profile's name typed as well.
+  request that asks for a fresh sign-in is refused, as on a server. Of the routes in `route_policy.PHONE`
+  only deleting a profile (`DELETE /api/profiles/{pid}`) asks, and it wants the profile's name typed as well.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
   a setup code waiting or any profile, as a server's install has before its first account (`phone.check_install`, before
   the start writes anything; `phone.on_start` checks again as it makes the person). The check reads without writing,
@@ -2873,18 +2870,18 @@ module is here, what's said of it below isn't in the code, and its routes are re
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a
   restart), through a tunnel or reverse proxy in front, or directly with built-in HTTPS's certificate
-  (`server/__main__.py:223` `sharing_listener`).
+  (`server/__main__.py:251` `sharing_listener`).
 - **Who:** nobody signs in there. `Cookie` is stripped before the app and `Set-Cookie` from every answer
   (`sharing.Only`, `server/sharing.py:134`, `:138`), and `main._session` returns None in sharing mode
-  (`server/main.py:576`): a token is the only credential, as on the app's port.
+  (`server/main.py:806`): a token is the only credential, as on the app's port.
 - **Routes:** deny by default. `route_policy.SHARING` holds three keys: `POST /api/share/view`, and `GET` and `HEAD
-  /api/profiles/{pid}/calendar.ics` (`server/route_policy.py:348`). Pages: `share.html` and exactly the files it loads
-  (`route_policy.pages("sharing")`, `server/route_policy.py:356`, kept equal to the page by a test), and `robots.txt`
+  /api/profiles/{pid}/calendar.ics` (`server/route_policy.py:352`). Pages: `share.html` and exactly the files it loads
+  (`route_policy.pages("sharing")`, `server/route_policy.py:360`, kept equal to the page by a test), and `robots.txt`
   (`Disallow: /`, `server/sharing.py:27`). Everything else, sign-in, setup and `/api/healthz` included, is the share
   route's bare 404 (`server/sharing.py:145-147`; a profile id in a feed's address that isn't a whole number a profile
   could have is no address either): on an `/api/` path byte for byte a wrong token's, elsewhere the page
   refusal (`server/sharing.py:117-121`); a WebSocket is closed (`server/sharing.py:129-132`; uvicorn runs the port with
-  `ws="none"`, `server/__main__.py:219`).
+  `ws="none"`, `server/__main__.py:240`).
 - **Marked for the internet (sharing-port 4):** of those routes, only a share link or calendar feed marked for the
   internet answers there (`share_links.internet`, `calendar_feeds.internet`: 0 for every one made before step SHR,
   false unless asked). Any other is answered, counted and logged as a wrong token, byte for byte, and its view or
@@ -2901,37 +2898,37 @@ module is here, what's said of it below isn't in the code, and its routes are re
   (General → Sharing port) is a link the admin opens in a new tab to the address's robots.txt: the page fetches nothing from another origin (the CSP's default-src 'self' would
   refuse it) and the server contacts nothing. The restart state's sharing_open is an admin's only
   (routes_settings.restart_state, Depends(admin)).
-- **Two walls:** `sharing.Only` before any route (`server/sharing.py:150-161`), and `main.guard` behind it by the
-  listener's mark (`route_policy.mode_of`, `server/main.py:432`, `:439`), each swept over every route by its own test.
+- **Two walls:** `sharing.Only` before any route (`server/sharing.py:150-165`), and `main.guard` behind it by the
+  listener's mark (`route_policy.mode_of`, `server/main.py:626`, `:633`), each swept over every route by its own test.
 - **Limits:** 120 requests a minute an address, every path counted (`sharing.Window`, `server/sharing.py:83`: fixed
   windows in memory, a salted hash per address, an IPv6 one by its /64, at most 10,000 addresses; counted at `:141`),
   then the share route's 429; the routes' own throttles (10 wrong tokens an address, 60 views a link, 30 fetches a
-  feed: `server/share_links.py:120`, `server/calendar.py:76`); nginx's body caps (`https_guard.Limits`,
+  feed: `server/share_links.py:131`, `server/calendar.py:76`); nginx's body caps (`https_guard.Limits`,
   `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one
   (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); `HeadInTime` and 1,024
-  connections, as built-in HTTPS (`server/__main__.py:219-220`).
-- **Forwarded addresses:** uvicorn believes none there (`proxy_headers=False`, `server/__main__.py:218`);
+  connections, as built-in HTTPS (`server/__main__.py:240-241`).
+- **Forwarded addresses:** uvicorn believes none there (`proxy_headers=False`, `server/__main__.py:239`);
   `sharing.Peer` reads `X-Forwarded-For` only from a peer in `SHARING_TRUSTED_PROXIES` (never every address), from
   the right (`server/sharing.py:56-64`), then drops every `X-Forwarded-*` and `Forwarded` header (`:78-79`). With none
   named, everyone behind one tunnel shares its address's counts.
 - **Host and cross-site checks:** the sharing address stands in for `PUBLIC_ORIGINS` (`main.sharing_origins`,
-  `server/main.py:336`, given at `:434-435` and `:447`): another name is 400, unlogged in `Only`
+  `server/main.py:380`, given at `:628-629` and `:641`): another name is 400, unlogged in `Only`
   (`server/sharing.py:143`: any Host comes from the internet) and logged by `guard` if it ever got there
-  (`server/main.py:435`); an Origin equal to the address passes the cross-site check, and its refusal there is 403
-  with no security-log line either (`server/main.py:448`), as there's no session on that port for it to protect.
-- **Headers:** nginx's on every answer (`https_guard.NginxHeaders`, `server/sharing.py:184`: no-store, the CSP,
+  (`server/main.py:629`); an Origin equal to the address passes the cross-site check, and its refusal there is 403
+  with no security-log line either (`server/main.py:642`), as there's no session on that port for it to protect.
+- **Headers:** nginx's on every answer (`https_guard.NginxHeaders`, `server/sharing.py:188`: no-store, the CSP,
   nosniff, framing, no referrer, `X-Robots-Tag: noindex, nofollow`); HSTS only with Built-in certificate and
-  `HTTPS_HSTS` on (`server/sharing.py:185-186`).
-- **What's kept:** no access log (`access_log=False`, `server/__main__.py:219`) and no line for a refused request
+  `HTTPS_HSTS` on (`server/sharing.py:189-190`).
+- **What's kept:** no access log (`access_log=False`, `server/__main__.py:240`) and no line for a refused request
   above Debug (its method alone, `server/sharing.py:146`); a view's activity entry and the throttles' counts as on the
   app's port, with the address `Peer` names (`server/sharing.py:76-77`). The port's connections log to a logger of
   their own that answers only errors (`__main__.SHARING_LOG`, set in `HeadInTime` for the listener with no WebSocket, with the same quiet tracebacks), so
   an upgrade request or a request that doesn't parse leaves no line.
-- **Start:** the listener opens once the app's start-up is done (`serve_once_started`, `server/__main__.py:248`,
-  `:281-282`), and a start trying new settings is healthy only once it listens (`server/__main__.py:243-245`,
-  `:286`); it isn't opened without its address, or with Built-in certificate and no certificate (the log says why,
-  `server/__main__.py:232-238`). Demo mode refuses to start with a sharing port (`demo.check_sharing`,
-  `server/demo.py:331`). The container image exposes `8444` (`docker/app.Dockerfile`), and every deployment template
+- **Start:** the listener opens once the app's start-up is done (`serve_once_started`, `server/__main__.py:276`,
+  `:318-319`), and a start trying new settings is healthy only once it listens (`server/__main__.py:271-273`,
+  `:323`); it isn't opened without its address, or with Built-in certificate and no certificate (the log says why,
+  `server/__main__.py:260-266`). Demo mode refuses to start with a sharing port (`demo.check_sharing`,
+  `server/demo.py:333`). The container image exposes `8444` (`docker/app.Dockerfile`), and every deployment template
   leaves it unpublished by default (`compose.yaml`, `compose.release.yaml` and CasaOS have no active `8444` mapping and
   keep theirs commented out under `app`; TrueNAS's is off by default; Unraid's template has none; checked by `deploy/check.py`).
 - **Review:** met (4.1.1 deny by default, 4.1.3 least privilege, 11.1.4 anti-automation, 14.4 headers). One
