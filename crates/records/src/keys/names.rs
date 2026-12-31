@@ -171,6 +171,13 @@ pub fn unit_for(canon: &str, u: &str) -> String {
     u
 }
 
+/// `_split_for`: [`unit_for`] as it was before per cubic millimetre was one unit with per microlitre, for whether
+/// `resolve_name` names a second unit's series "<test> (<lab>)". Not [`unit_for`]. Frozen, as [`unit_split`] is: a
+/// change would give a re-uploaded file's series other names than before. Not yet written.
+pub fn split_for(_canon: &str, _u: &str) -> String {
+    String::new()
+}
+
 /// `unit_key`: a looser comparable form than [`unit_norm`], for whether two sources' series can share a chart. It is
 /// stored too, in the hash a unit choice is found by (`unitchoices.lookup`): frozen, with what it is made of, as a
 /// change loses people's unit choices.

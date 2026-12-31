@@ -5,7 +5,10 @@ use std::collections::BTreeSet;
 /// Why a list of lab names wasn't read
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NamesError {
-    NotRead,
+    /// The text isn't JSON
+    NotJson,
+    /// It is, and isn't a list as `lab-aliases.json` is written
+    WrongShape,
 }
 
 /// The list of lab names
@@ -35,7 +38,7 @@ impl LabNames {
     }
 
     pub fn read(_json: &str) -> Result<LabNames, NamesError> {
-        Err(NamesError::NotRead)
+        Err(NamesError::NotJson)
     }
 
     /// With these names, in `name_norm`'s form, left as written
