@@ -164,6 +164,7 @@ fn settled(found: Look) -> Made<Settled> {
     match found {
         Look::Settled(settled) => Ok(settled),
         Look::New => Err("taken for a new install".into()),
+        Look::Phone => Err("taken for a phone's".into()),
     }
 }
 
