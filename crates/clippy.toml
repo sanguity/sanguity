@@ -1,4 +1,4 @@
-# A test may fail by panicking; nothing else may.
+# A #[test] function may fail by panicking. A plain helper in a test file may not, and nothing outside tests may.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true

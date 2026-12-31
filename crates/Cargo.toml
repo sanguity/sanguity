@@ -19,6 +19,10 @@ panic = "deny"
 indexing_slicing = "deny"
 let_underscore_must_use = "deny"
 assertions_on_constants = "deny"
+string_slice = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
 
 [profile.dev]
 debug = "line-tables-only"
