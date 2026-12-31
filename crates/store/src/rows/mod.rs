@@ -5,6 +5,8 @@
 //!   `user_id`). Every function of such a table takes the owner, so no row of another is read, changed or removed by
 //!   its number alone, and none is made to point into another's (`Constraint`). A table of the whole install says so
 //!   (`install;`), and its functions take none.
+//! - A table with rows one account keeps to itself names the column that says whose (`private column;`). Its functions
+//!   take the reader after the owner and see, change and remove no row another keeps to itself.
 //! - A sealed column of a row read is a [`Sealed`], opened when asked. What is written is given in the clear and sealed
 //!   here, with the current key, for that column.
 //! - `update` writes the columns named and no other. It and `delete` say whether there was such a row.
@@ -27,7 +29,7 @@ pub mod people;
 pub mod records;
 
 /// The tables declared, group by group
-const DECLARED: &[&[&Def]] = &[records::TABLES];
+const DECLARED: &[&[&Def]] = &[records::TABLES, entries::TABLES];
 
 /// Each declared table's name and its columns'
 pub fn declared() -> Vec<(&'static str, Vec<&'static str>)> {
@@ -57,6 +59,8 @@ pub(crate) struct Def {
     own_null: &'static [bool],
     /// A table of the whole install: its rows are nobody's
     whole: bool,
+    /// Where rows can be one account's own: the column that says whose, NULL where the row is shared
+    private: &'static [&'static str],
     /// Where it has none: the table a row belongs to, and the column that says which of its rows
     through: &'static [(&'static str, &'static str)],
     cols: &'static [Column],
@@ -86,6 +90,24 @@ impl Def {
             .chain(self.own.iter().copied())
             .chain(cols)
             .collect()
+    }
+}
+
+/// Whose rows a function is held to: a profile's, and of those one account may keep to itself, the reader's
+#[derive(Clone, Copy)]
+pub(crate) struct Owner {
+    profile: Option<i64>,
+    reader: Option<i64>,
+}
+
+impl Owner {
+    fn of(profile: Option<i64>) -> Self {
+        let reader = None;
+        Self { profile, reader }
+    }
+
+    fn seen(profile: Option<i64>, reader: Option<i64>) -> Self {
+        Self { profile, reader }
     }
 }
 
@@ -304,9 +326,22 @@ fn owned(def: &Def) -> String {
     }
 }
 
+/// What holds a row of `t` to those `reader` sees: the shared ones and its own, the shared ones alone for no reader.
+/// Nothing, for a table whose rows are all shared. The reader is a number, so it can stand in the statement
+fn seen(def: &Def, reader: Option<i64>) -> String {
+    let Some(column) = def.private.first() else {
+        return String::new();
+    };
+    match reader {
+        Some(reader) => format!(" AND (t.\"{column}\" IS NULL OR t.\"{column}\" IS {reader})"),
+        None => format!(" AND t.\"{column}\" IS NULL"),
+    }
+}
+
 /// The row of the key `?2` that is the profile `?1`'s
-fn one(def: &Def) -> String {
-    format!("{} AND t.\"{}\" IS ?2", owned(def), def.key)
+fn one(def: &Def, of: Owner) -> String {
+    let (owned, seen) = (owned(def), seen(def, of.reader));
+    format!("{owned} AND t.\"{}\" IS ?2{seen}", def.key)
 }
 
 /// A profile's rows
@@ -321,9 +356,9 @@ fn select(def: &Def) -> String {
 }
 
 /// The `rowid`s of a profile's rows, in order
-fn numbers(def: &Def) -> String {
-    let (table, owned) = (def.table, owned(def));
-    format!("SELECT t.rowid FROM \"{table}\" AS t WHERE {owned} ORDER BY t.rowid")
+fn numbers(def: &Def, of: Owner) -> String {
+    let (table, owned, seen) = (def.table, owned(def), seen(def, of.reader));
+    format!("SELECT t.rowid FROM \"{table}\" AS t WHERE {owned}{seen} ORDER BY t.rowid")
 }
 
 /// The row of the `rowid` `?2`, if it is still the profile's
@@ -334,12 +369,13 @@ fn numbered(def: &Def) -> String {
 fn get<R>(
     def: &Def,
     db: &Connection,
-    profile: Option<i64>,
+    of: Owner,
     key: Value,
     read: Reader<R>,
 ) -> Result<Option<R>, StoreError> {
-    let mut statement = db.prepare(&format!("{} AND t.\"{}\" IS ?2", select(def), def.key))?;
-    let mut rows = statement.query(params![profile, key])?;
+    let (select, seen) = (select(def), seen(def, of.reader));
+    let mut statement = db.prepare(&format!("{select} AND t.\"{}\" IS ?2{seen}", def.key))?;
+    let mut rows = statement.query(params![of.profile, key])?;
     rows.next()?.map(read).transpose()
 }
 
@@ -382,15 +418,16 @@ impl<R> Iterator for OfProfile<'_, R> {
 fn of_profile<'a, R>(
     def: &Def,
     db: &'a Connection,
-    profile: Option<i64>,
+    of: Owner,
     read: Reader<R>,
 ) -> Result<OfProfile<'a, R>, StoreError> {
+    let profile = of.profile;
     let left = db
-        .prepare(&numbers(def))?
+        .prepare(&numbers(def, of))?
         .query_map([profile], |row| row.get(0))?
         .collect::<Result<Vec<i64>, _>>()?;
     Ok(OfProfile {
-        one: db.prepare(&numbered(def))?,
+        one: db.prepare(&(numbered(def) + &seen(def, of.reader)))?,
         profile,
         left: left.into_iter(),
         read,
@@ -437,10 +474,11 @@ fn same_profile(
 fn insert<K: Stored>(
     def: &Def,
     write: &Write<'_>,
-    profile: Option<i64>,
+    of: Owner,
     mut values: Vec<(&'static str, Value)>,
 ) -> Result<K, StoreError> {
     let db = write.db()?;
+    let profile = of.profile;
     same_profile(def, db, profile, &values)?;
     if let Some(own) = def.own.first() {
         values.push((own, profile.map_or(Value::Null, Value::Integer)));
@@ -464,13 +502,14 @@ fn insert<K: Stored>(
 fn update(
     def: &Def,
     write: &Write<'_>,
-    profile: Option<i64>,
+    of: Owner,
     key: Value,
     changes: Vec<(&'static str, Value)>,
 ) -> Result<bool, StoreError> {
     let db = write.db()?;
+    let profile = of.profile;
     same_profile(def, db, profile, &changes)?;
-    let (table, one) = (def.table, one(def));
+    let (table, one) = (def.table, one(def, of));
     if changes.is_empty() {
         return Ok(db.query_row(
             &format!("SELECT EXISTS(SELECT 1 FROM \"{table}\" AS t WHERE {one})"),
@@ -492,16 +531,11 @@ fn update(
     Ok(changed > 0)
 }
 
-fn delete(
-    def: &Def,
-    write: &Write<'_>,
-    profile: Option<i64>,
-    key: Value,
-) -> Result<bool, StoreError> {
-    let (table, one) = (def.table, one(def));
+fn delete(def: &Def, write: &Write<'_>, of: Owner, key: Value) -> Result<bool, StoreError> {
+    let (table, one) = (def.table, one(def, of));
     let changed = write.db()?.execute(
         &format!("DELETE FROM \"{table}\" AS t WHERE {one}"),
-        params![profile, key],
+        params![of.profile, key],
     )?;
     Ok(changed > 0)
 }
@@ -515,6 +549,10 @@ fn delete(
 ///   nobody's; `user_id` for an account's); `through table(column);`, the table a row belongs to, which has a
 ///   `profile_id`, and the column that names it; `install;`, nobody's, and the functions take no owner and `all`
 ///   stands for `of_profile`.
+/// - after a `profile` clause, as needed: `private column;`, the column that says which account a row is kept to
+///   (the functions take the reader after the owner, and are for the group's own file to hand out); `guarded delete;`,
+///   a `delete` for that file alone, where the schema would remove with a row what is not the caller's to remove;
+///   `gives Type;`, what a row is handed out as, made of its `Row` by `From`.
 /// - `cols { Change field: type, }`: the other columns, each with the name of its change. `field as "name"` where the
 ///   column's name in SQL can't be a field's. `=> table` after the type says the column names a row there, which is to
 ///   be the same profile's: for a profile's table alone.
@@ -523,11 +561,46 @@ macro_rules! table {
         @table $list:ident [$($about:tt)*] $module:ident
         key $key:ident: $kty:ty = $new:ty;
         profile $own:ident: $pty:ty;
+        $(gives $gives:ty;)?
         cols { $($cols:tt)* }
     ) => {
         table! {
             @module $list [$($about)*] $module ($key, $kty, $new) own [$own: $pty] through [] whole [false]
-            walk [of_profile] owner [owner: impl Into<Option<i64>>,] [owner.into()] cols { $($cols)* }
+            private [] gives [$($gives)?] vis [pub] delete [pub]
+            walk [of_profile] owner [owner: impl Into<Option<i64>>,] [Owner::of(owner.into())]
+            cols { $($cols)* }
+        }
+    };
+    (
+        @table $list:ident [$($about:tt)*] $module:ident
+        key $key:ident: $kty:ty = $new:ty;
+        profile $own:ident: $pty:ty;
+        private $private:ident;
+        $(gives $gives:ty;)?
+        cols { $($cols:tt)* }
+    ) => {
+        table! {
+            @module $list [$($about)*] $module ($key, $kty, $new) own [$own: $pty] through [] whole [false]
+            private [$private] gives [$($gives)?] vis [pub(super)] delete [pub(super)]
+            walk [of_profile]
+            owner [owner: impl Into<Option<i64>>, reader: impl Into<Option<i64>>,]
+            [Owner::seen(owner.into(), reader.into())]
+            cols { $($cols)* }
+        }
+    };
+    (
+        @table $list:ident [$($about:tt)*] $module:ident
+        key $key:ident: $kty:ty = $new:ty;
+        profile $own:ident: $pty:ty;
+        guarded delete;
+        $(gives $gives:ty;)?
+        cols { $($cols:tt)* }
+    ) => {
+        table! {
+            @module $list [$($about)*] $module ($key, $kty, $new) own [$own: $pty] through [] whole [false]
+            private [] gives [$($gives)?] vis [pub] delete [pub(super)]
+            walk [of_profile] owner [owner: impl Into<Option<i64>>,] [Owner::of(owner.into())]
+            cols { $($cols)* }
         }
     };
     (
@@ -538,7 +611,9 @@ macro_rules! table {
     ) => {
         table! {
             @module $list [$($about)*] $module ($key, $kty, $new) own [] through [$parent $via] whole [false]
-            walk [of_profile] owner [owner: impl Into<Option<i64>>,] [owner.into()] cols { $($cols)* }
+            private [] gives [] vis [pub] delete [pub]
+            walk [of_profile] owner [owner: impl Into<Option<i64>>,] [Owner::of(owner.into())]
+            cols { $($cols)* }
         }
     };
     (
@@ -549,12 +624,22 @@ macro_rules! table {
     ) => {
         table! {
             @module $list [$($about)*] $module ($key, $kty, $new) own [] through [] whole [true]
-            walk [all] owner [] [None] cols { $($cols)* }
+            private [] gives [] vis [pub] delete [pub]
+            walk [all] owner [] [Owner::of(None)] cols { $($cols)* }
         }
+    };
+    (@gives []) => {
+        /// What a row is handed out as
+        pub type Out = Row;
+    };
+    (@gives [$gives:ty]) => {
+        /// What a row is handed out as
+        pub type Out = $gives;
     };
     (
         @module $list:ident [$($about:tt)*] $module:ident ($key:ident, $kty:ty, $new:ty)
         own [$($own:ident: $pty:ty)?] through [$($parent:ident $via:ident)?] whole [$whole:literal]
+        private [$($private:ident)?] gives $gives:tt vis [$($vis:tt)*] delete [$($dvis:tt)*]
         walk [$walk:ident] owner [$($param:tt)*] [$($owner:tt)*]
         cols {
             $($change:ident $col:ident $(as $sql:literal)?: $ty:ty $(=> $names:ident)?,)+
@@ -563,7 +648,7 @@ macro_rules! table {
             $($about)*
             pub mod $module {
                 use super::*;
-                use crate::rows::{self, Cell, Cells, Column, Def, OfProfile, Plain, Stored};
+                use crate::rows::{self, Cell, Cells, Column, Def, OfProfile, Owner, Plain, Stored};
                 use crate::error::StoreError;
                 use crate::sealed::Place;
                 use crate::tx::{Read, Write};
@@ -580,6 +665,7 @@ macro_rules! table {
                     #[cfg(test)]
                     own_null: &[$(<$pty as Stored>::NULLABLE)?],
                     whole: $whole,
+                    private: &[$(stringify!($private))?],
                     through: &[$((stringify!($parent), stringify!($via)))?],
                     cols: &[$(Column {
                         name: rows::first(&[$($sql,)? stringify!($col)]),
@@ -632,27 +718,33 @@ macro_rules! table {
                     })
                 }
 
+                table!(@gives $gives);
+
+                fn out(row: &rusqlite::Row<'_>) -> Result<Out, StoreError> {
+                    read(row).map(Out::from)
+                }
+
                 /// The row of that key, if it is the owner's. Where a table has an owner, `owner` is the number in its own
                 /// column (`profile_id` or `user_id`), or the profile's for a table that is `through` another
-                pub fn get(
+                $($vis)* fn get(
                     of: &Read<'_>,
                     $($param)*
                     key: <$kty as Cell>::Given<'_>,
-                ) -> Result<Option<Row>, StoreError> {
+                ) -> Result<Option<Out>, StoreError> {
                     let key = <$kty as Plain>::value(key);
-                    rows::get(&DEF, of.db, $($owner)*, key, read)
+                    rows::get(&DEF, of.db, $($owner)*, key, out)
                 }
 
                 /// The owner's rows. `owner`: as for `get`
-                pub fn $walk<'a>(
+                $($vis)* fn $walk<'a>(
                     of: &Read<'a>,
                     $($param)*
-                ) -> Result<OfProfile<'a, Row>, StoreError> {
-                    rows::of_profile(&DEF, of.db, $($owner)*, read)
+                ) -> Result<OfProfile<'a, Out>, StoreError> {
+                    rows::of_profile(&DEF, of.db, $($owner)*, out)
                 }
 
                 /// Makes a row of the owner's and returns its key. `owner`: as for `get`
-                pub fn insert(
+                $($vis)* fn insert(
                     into: &Write<'_>,
                     $($param)*
                     new: &New<'_>,
@@ -670,7 +762,7 @@ macro_rules! table {
                 }
 
                 /// Writes the columns named, and says whether the owner has such a row. `owner`: as for `get`
-                pub fn update(
+                $($vis)* fn update(
                     into: &Write<'_>,
                     $($param)*
                     key: <$kty as Cell>::Given<'_>,
@@ -693,7 +785,7 @@ macro_rules! table {
                 }
 
                 /// Removes the row, and what the schema removes with it; says whether the owner had one. `owner`: as for `get`
-                pub fn delete(
+                $($dvis)* fn delete(
                     from: &Write<'_>,
                     $($param)*
                     key: <$kty as Cell>::Given<'_>,
