@@ -1477,7 +1477,7 @@ class RustJobs(unittest.TestCase):
             self.assertEqual({k: out[k] for k in ALL}, run(p), p)
 
     def test_the_python_tools_of_the_crates(self):
-        for p in ("tools/run_tests.py", "tools/pycompat_data.py"):
+        for p in ("tools/run_tests.py", "tools/pycompat_data.py", "tools/pycompat_tables/x.py"):
             self.assertEqual(self.runs(p), (True, True, False, False), p)
 
     def test_ci_itself_pushes_and_no_list(self):
@@ -1549,7 +1549,7 @@ class RustJobs(unittest.TestCase):
     def test_a_file_moved_out_of_any_path_the_rust_jobs_watch(self):
         moved = ("crates/x.rs", "tools/run_tests.py", "tools/pycompat_data.py", ".cargo/config.toml", "rustfmt.toml",
                  ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
-                 ".github/codeql/x.yml")
+                 ".github/codeql/x.yml", "tools/pycompat_tables/x.py")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
@@ -1586,19 +1586,26 @@ class RustJobs(unittest.TestCase):
             self.assertIn("rustup toolchain install", self.script(name), "crates/rust-toolchain.toml's")
 
     TOOLCHAIN = "rustup toolchain install --profile minimal --no-self-update"
+    REQUIREMENTS = "python3 -m pip install --require-hashes -r requirements.txt"   # what the tables' makers import
+    TABLES = 'python3 -m unittest discover -s tests -p "test_table_*.py"'
     ARMV7 = "matrix.target == 'armv7-unknown-linux-musleabihf'"
     QEMU = "QEMU, to run the 32-bit ARM tests"
 
     def test_the_rust_job(self):
         steps = self.jobs()["rust"]["steps"]
         # each command is its step's whole script, so nothing added to it can pass a failure
-        for command in ("python3 tests/test_pycompat_data.py", self.TOOLCHAIN, "cargo fmt --check",
+        for command in ("python3 tests/test_pycompat_data.py", self.REQUIREMENTS, self.TABLES, self.TOOLCHAIN,
+                        "cargo fmt --check",
                         "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
                         "cargo test --locked --workspace", "cargo deny --locked check"):
             found = [st for st in steps if st.get("run") == command]
             self.assertEqual(len(found), 1, command)
             if not command.startswith("python3 "):
                 self.assertEqual(found[0].get("working-directory"), "crates", command)
+            else:
+                self.assertNotIn("working-directory", found[0], command)
+        runs = [st.get("run") for st in steps]
+        self.assertLess(runs.index(self.REQUIREMENTS), runs.index(self.TABLES))
         # no step is skipped, but the saving of the cache
         self.assertEqual([str(st.get("uses", st.get("name"))).split("@")[0] for st in steps if "if" in st],
                          ["actions/cache/save"])
@@ -1610,6 +1617,15 @@ class RustJobs(unittest.TestCase):
         self.assertIs(steps[-1], cache[1], "saved after everything passed")
         self.assertEqual(cache[0]["with"]["path"], cache[1]["with"]["path"])
         self.assertNotIn(".cargo/bin", cache[0]["with"]["path"])
+
+    def test_the_tables_are_checked_where_a_skip_fails(self):
+        """Each table's test, by pattern, in both jobs: in the rust job for a change to crates/ alone, in the tests job
+        for a change to the server code a table is made from."""
+        for job, python in (("rust", "python3"), ("tests", "python")):
+            command = self.TABLES.replace("python3", python)
+            found = [st for st in self.jobs()[job]["steps"] if st.get("run") == command]
+            self.assertEqual(len(found), 1, job)
+            self.assertEqual(found[0].get("env"), {"SANGUITY_TABLES": "1"}, job)
 
     def test_every_platform(self):
         job = self.jobs()["rust-targets"]
@@ -1692,7 +1708,7 @@ class RustJobs(unittest.TestCase):
                 for line in text.splitlines():
                     if "pip install" in line:
                         self.assertIn("--require-hashes", line, st["name"])
-                if "--require-hashes" in text:
+                if "--require-hashes" in text and text != self.REQUIREMENTS:   # (that file pins its own hashes)
                     pins = re.findall(r"(?m)^\s*([\w-]+)==[\d.]+ --hash=sha256:[0-9a-f]{64}$", text)
                     self.assertEqual(sorted(pins), ["cargo-zigbuild", "ziglang"], st["name"])
 

@@ -15,7 +15,7 @@ fn workspace() -> PathBuf {
 fn lines(path: &Path) -> io::Result<Vec<String>> {
     Ok(fs::read_to_string(path)?
         .lines()
-        .map(str::trim)
+        .map(str::trim_ascii)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(str::to_owned)
         .collect())
@@ -33,7 +33,7 @@ fn compact(line: &str) -> String {
             }
             quote.is_some() || c != '#'
         })
-        .filter(|c| !c.is_whitespace())
+        .filter(|c| !c.is_ascii_whitespace())
         .collect()
 }
 
@@ -234,7 +234,7 @@ fn the_workspace_lint_table_is_as_written_here() -> io::Result<()> {
 }
 
 #[test]
-fn clippy_is_loosened_only_for_tests() -> io::Result<()> {
+fn clippy_is_loosened_only_for_tests_and_refuses_rusts_own_text_methods() -> io::Result<()> {
     // one nearer a crate, or a .clippy.toml, would be read instead
     assert_eq!(named(&["clippy.toml", ".clippy.toml"])?, ["clippy.toml"]);
     assert_eq!(
@@ -244,6 +244,17 @@ fn clippy_is_loosened_only_for_tests() -> io::Result<()> {
             "allow-expect-in-tests = true",
             "allow-panic-in-tests = true",
             "allow-indexing-slicing-in-tests = true",
+            // Rust's own differ from Python's: text a key or a stored value is made of takes Python's
+            "disallowed-methods = [",
+            "{ path = \"str::trim\", reason = \"not Python's strip(): use pycompat::text::strip\" },",
+            "{ path = \"str::trim_start\", reason = \"not Python's lstrip(): trim_start_matches(pycompat::text::is_space)\" },",
+            "{ path = \"str::trim_end\", reason = \"not Python's rstrip(): trim_end_matches(pycompat::text::is_space)\" },",
+            "{ path = \"str::split_whitespace\", reason = \"not Python's split(): use pycompat::text::split\" },",
+            "{ path = \"str::to_lowercase\", reason = \"not Python's lower(): use pycompat::text::lower\" },",
+            "{ path = \"char::is_whitespace\", reason = \"not Python's isspace(): use pycompat::text::is_space\" },",
+            "{ path = \"char::is_alphanumeric\", reason = \"not Python's isalnum(): use pycompat::text::major, L or N\" },",
+            "{ path = \"char::is_numeric\", reason = \"not Unicode 15.0's numbers: use pycompat::text::major, N\" },",
+            "]",
         ]
     );
     Ok(())

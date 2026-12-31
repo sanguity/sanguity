@@ -1,116 +1,100 @@
-"""tools/pycompat_data.py and the tables it writes, which hold the Rust in crates/pycompat to what Python does. A table
-is checked on its own, against this Python and against values written down here, so a short, shuffled or wrong file
-fails even if the tool is wrong the same way; and it must be byte for byte what the tool writes.
+"""tools/pycompat_data.py, which writes the tables that hold the Rust in crates/ to what Python does: it finds each
+table's module in tools/pycompat_tables/, writes it where its crate reads it, and refuses one this Python's Unicode
+can't write. Each table has a test of its own, tests/test_table_<name>.py.
 
   python3 tests/test_pycompat_data.py
 """
-import contextlib, io, os, re, struct, subprocess, sys, tempfile, unittest
+import contextlib, io, os, subprocess, sys, tempfile, unicodedata, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
+import pycompat_tables
 
 FLOATS = os.path.join(ROOT, "crates", "pycompat", "tests", "data", "float_repr.tsv")
-LINES = 6042   # of float_repr.tsv: a change to what the tool writes changes it
-SPECIAL = {   # bits: repr
-    "0000000000000000": "0.0",
-    "8000000000000000": "-0.0",
-    "0000000000000001": "5e-324",
-    "3ee4f8b588e368f1": "1e-05",
-    "3f1a36e2eb1c432d": "0.0001",
-    "3fb999999999999a": "0.1",
-    "4341c37937e07fff": "9999999999999998.0",
-    "4341c37937e08000": "1e+16",
-    "4480f0cf064dd592": "1e+22",
-    "54b249ad2594c37d": "1e+100",
-    "7fefffffffffffff": "1.7976931348623157e+308",
-    "7ff0000000000000": "inf",
-    "7ff8000000000000": "nan",
-    "fff0000000000000": "-inf",
-    # halfway between two shortest decimals: Python takes the even last digit
-    "3e60000000000000": "2.9802322387695312e-08",   # 2**-25
-    "4310000000000001": "1125899906842624.2",
-    "431f55835aeb96a5": "2204936733124009.2",
-    "42d4591a948975a8": "89491722347990.62",
-    "0060000000000000": "7.120236347223045e-307",   # 2**-1017
-    "000fffffffffffff": "2.225073858507201e-308",   # the largest subnormal
-    "0010000000000000": "2.2250738585072014e-308",   # the smallest normal
-    "fff8000000000000": "nan",
-    "7ff80000deadbeef": "nan",   # with a payload
-}
 
 
-def problems(data):
-    """What is wrong with float_repr.tsv's bytes, without asking the tool"""
-    found = []
-    if b"\r" in data or not data.endswith(b"\n"):
-        found.append("its lines don't each end in a line feed alone")
-    lines = data.decode("ascii").splitlines()
-    if len(lines) != LINES:
-        found.append(f"{len(lines)} lines, not {LINES}")
-    rows = {}
-    previous = ""
-    for number, line in enumerate(lines, 1):
-        row = re.fullmatch(r"([0-9a-f]{16})\t([^\t]+)", line)
-        if not row:
-            found.append(f"line {number} isn't 16 hex digits, a tab and a repr")
-            continue
-        bits, text = row.groups()
-        if bits <= previous:
-            found.append(f"line {number} is out of order")
-        previous = bits
-        rows[bits] = text
-        right = repr(struct.unpack(">d", bytes.fromhex(bits))[0])
-        if text != right:
-            found.append(f"line {number}: {text} is written for {bits}, whose repr is {right}")
-    found += [f"no line {bits} {text}" for bits, text in SPECIAL.items() if rows.get(bits) != text]
-    return found
+@contextlib.contextmanager
+def made_up_table(name="made_up", **says):
+    """A table module in a temporary folder, on the package's path for the time being: CRATE and UNICODE as given, its
+    lines "a" and "b" """
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, name + ".py"), "w", encoding="utf-8") as f:
+            f.write("".join(f"{key} = {value!r}\n" for key, value in {"CRATE": "pycompat", **says}.items()))
+            f.write("def lines():\n    return ['a', 'b']\n")
+        pycompat_tables.__path__.append(folder)
+        try:
+            yield name
+        finally:
+            pycompat_tables.__path__.remove(folder)
+            sys.modules.pop("pycompat_tables." + name, None)
+            if hasattr(pycompat_tables, name):
+                delattr(pycompat_tables, name)
 
 
-def committed():
-    with open(FLOATS, "rb") as f:
-        return f.read()
+@contextlib.contextmanager
+def in_ci(value):
+    """SANGUITY_TABLES set to value, or unset for None, then put back"""
+    before = os.environ.pop("SANGUITY_TABLES", None)
+    try:
+        if value is not None:
+            os.environ["SANGUITY_TABLES"] = value
+        yield
+    finally:
+        os.environ.pop("SANGUITY_TABLES", None)
+        if before is not None:
+            os.environ["SANGUITY_TABLES"] = before
 
 
-class FloatRepr(unittest.TestCase):
-    def test_the_committed_table(self):
-        self.assertGreater(LINES, 2000)
-        self.assertEqual(problems(committed())[:5], [])
+class Tables(unittest.TestCase):
+    def test_a_table_module_is_found_by_its_name(self):
+        self.assertIn("float_repr", pycompat_data.names())
+        with made_up_table() as name:
+            self.assertIn(name, pycompat_data.names())
+        self.assertNotIn("made_up", pycompat_data.names())
+        with made_up_table("_shared") as name:   # what tables share is no table
+            self.assertNotIn(name, pycompat_data.names())
 
-    def test_the_committed_table_is_what_the_tool_writes(self):
-        # assertTrue: a diff of two files this size says nothing a reader can use
-        self.assertTrue(committed() == pycompat_data.data("float_repr"),
-                        "run python3 tools/pycompat_data.py float_repr and commit what it writes")
+    def test_a_table_goes_to_its_crate(self):
+        with made_up_table(CRATE="vault") as name, tempfile.TemporaryDirectory() as root:
+            self.assertEqual(pycompat_data.main([name], root=root), 0)
+            with open(os.path.join(root, "crates", "vault", "tests", "data", name + ".tsv"), "rb") as f:
+                self.assertEqual(f.read(), b"a\nb\n")
 
-    def test_a_damaged_table_fails(self):
-        """Each damage is one that a single check of problems() sees, so none of the checks can go unnoticed"""
-        good = committed()
-        lines = good.splitlines(keepends=True)
+    def test_wrong_unicode_is_refused_and_writes_nothing(self):
+        with made_up_table(UNICODE="1.0.0") as name, tempfile.TemporaryDirectory() as root:
+            with contextlib.redirect_stderr(io.StringIO()) as said:
+                self.assertEqual(pycompat_data.main([name], root=root), 2)
+            self.assertIn("1.0.0", said.getvalue())
+            self.assertIn(unicodedata.unidata_version, said.getvalue())
+            self.assertEqual(os.listdir(root), [])
+        with made_up_table(UNICODE=unicodedata.unidata_version) as name, tempfile.TemporaryDirectory() as root:
+            self.assertEqual(pycompat_data.main([name], root=root), 0)
 
-        def with_lines(at, *new, drop=1):
-            return b"".join(lines[:at] + list(new) + lines[at + drop:])
+    def test_a_skip_is_a_failure_in_ci(self):
+        with made_up_table(UNICODE="1.0.0") as name:
+            for value in (None, "", "0"):
+                with self.subTest(value=value), in_ci(value):
+                    self.assertRaises(unittest.SkipTest, pycompat_data.require, name)   # weakened: the skip under test
+            with in_ci("1"):
+                self.assertRaisesRegex(AssertionError, "1.0.0", pycompat_data.require, name)
+        with made_up_table(UNICODE=unicodedata.unidata_version) as name, in_ci("1"):
+            pycompat_data.require(name)
 
-        at = 1000   # an ordinary line: neither it nor its neighbours are special
-        for line in lines[at - 1:at + 2]:
-            self.assertNotIn(line[:16].decode(), SPECIAL)
-        bits, text = lines[at].split(b"\t")
-        special = lines.index(b"431f55835aeb96a5\t2204936733124009.2\n")
-        damaged = {   # what: (the file, what each thing problems() says of it has in it)
-            "no last line feed": (good[:-1], "line feed"),
-            "Windows line ends": (good.replace(b"\n", b"\r\n"), "line feed"),
-            "a line short": (with_lines(at), "lines, not"),
-            "a space for the tab": (with_lines(at, bits + b" " + text), "isn't 16 hex digits"),
-            "two lines swapped": (with_lines(at, lines[at + 1], lines[at], drop=2), "out of order"),
-            "a line twice for another": (with_lines(at + 1, lines[at]), "out of order"),
-            "a wrong value": (with_lines(at, bits + b"\t1" + text), "whose repr is"),
-            # the next float up in its place: as many lines, in order, each right
-            "a special value gone": (with_lines(special, b"431f55835aeb96a6\t2204936733124009.5\n"), "no line "),
-        }
-        for what, (data, said) in damaged.items():
-            with self.subTest(what):
-                found = problems(data)
-                self.assertNotEqual(found, [])
-                self.assertEqual([p for p in found if said not in p], [])
+    def test_every_table_has_its_test_and_its_file(self):
+        names = pycompat_data.names()
+        self.assertIn("float_repr", names)
+        for name in names:
+            with self.subTest(name):
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, "tests", f"test_table_{name}.py")))
+                self.assertTrue(os.path.isfile(pycompat_data.path(name)))
+        crates = os.path.join(ROOT, "crates")
+        written = []
+        for crate in os.listdir(crates):
+            folder = os.path.join(crates, crate, "tests", "data")
+            if os.path.isdir(folder):
+                written += [f.removesuffix(".tsv") for f in os.listdir(folder) if f.endswith(".tsv")]
+        self.assertEqual(sorted(written), names, "a table's file with no maker, or two of one name")
 
 
 class Tool(unittest.TestCase):
