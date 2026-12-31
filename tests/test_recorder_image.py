@@ -281,9 +281,11 @@ class Workflow(unittest.TestCase):
             inputs = [tuple(line.split()[1:]) for line in lines if line.startswith("inputs ")]
             self.assertEqual(inputs, list(PAIRS[:3]))   # the recordings that have start-up folders
             self.assertEqual([tuple(x[:2]) for x in said], list(PAIRS), done.stdout + done.stderr)   # one stops none
-            # the label is excused between a phone recording of the image's and the checkout's, and nowhere else
-            self.assertEqual([tuple(x[:2]) for x in said if x[2:]], [p for p in PAIRS if p[1] == "phone-checkout"])
-            self.assertEqual({tuple(x[2:]) for x in said}, {(), ("--excuse-label",)})
+            # between the image's and the checkout's: a growth percentile's last digits, the phone answers' label, no more
+            given = lambda flag: [tuple(x[:2]) for x in said if x[2:] == [flag]]   # noqa: E731
+            self.assertEqual(given("--excuse-label"), [p for p in PAIRS if p[1] == "phone-checkout"])
+            self.assertEqual(given("--excuse-growth"), [p for p in PAIRS if p[1] == "checkout"])
+            self.assertEqual({tuple(x[2:]) for x in said}, {(), ("--excuse-label",), ("--excuse-growth",)})
             return done
 
     def test_a_difference_or_other_code_fails_it(self):

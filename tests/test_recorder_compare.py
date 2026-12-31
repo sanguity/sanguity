@@ -108,6 +108,42 @@ class Label(Recordings):
         self.assertEqual(self.run_tool(*other, "--excuse-label")[0], 1)
 
 
+class Growth(Recordings):
+    """--excuse-growth: a growth percentile's last digits are the C library's erfc, and an image has another library."""
+
+    def child(self, pct=34.70305558477589, layer="body", **more):
+        return self.recording({"made/child": {layer: {"growth": {"rows": [{"pct": 50.0}, {"pct": pct, **more}]}}}})
+
+    def excused(self, a, b):
+        return self.run_tool(a, b, "--excuse-growth")
+
+    def test_the_last_digits_are_excused_and_said(self):
+        for one, two in ((34.70305558477589, 34.703055584775896), (39.087276078636016, 39.08727607863601),
+                         (3.351674821760386e-08, 3.351674821760385e-08)):
+            for a, b in ((one, two), (two, one)):
+                with self.subTest((a, b)):
+                    a, b = self.child(a), self.child(b)
+                    self.assertEqual(self.run_tool(a, b)[0], 1)
+                    self.assertEqual(self.excused(a, b), (0, "excused: the last digits of 1 growth percentile\nsame\n", ""))
+
+    def test_more_than_the_last_digits_is_not(self):
+        for other in (34.7030555847759 + 1e-13, 34.7, 35.0, 0.0, -34.70305558477589, 35, None, "34.703055584775896"):
+            with self.subTest(other):
+                self.assertEqual(self.excused(self.child(), self.child(other))[0], 1)
+
+    def test_nothing_else_is(self):
+        near = 34.703055584775896
+        for a, b in ((self.child(z=34.70305558477589), self.child(z=near)),
+                     (self.child(layer="page"), self.child(near, layer="page")),
+                     (self.one({"growth": {"pct": 34.70305558477589}}, layer="body"),
+                      self.one({"growth": {"pct": near}}, layer="body"))):
+            self.assertEqual(self.excused(a, b)[0], 1)
+        a, b = self.child(z="a"), self.child(near, z="b")   # beside one that is
+        code, out, _ = self.excused(a, b)
+        self.assertEqual(code, 1)
+        self.assertIn("excused: the last digits of 1 growth percentile\n", out)
+
+
 class Kinds(Recordings):
     def test_the_same_is_the_same(self):
         value = {"labs": [{"key": "k", "value": 5.0, "n": None, "set": {1, 2}, "pdf": b"x"}]}

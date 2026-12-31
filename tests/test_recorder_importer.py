@@ -379,6 +379,17 @@ class Largest(Temp):
         found = value(out, ".", "made")["largest"]
         self.assertEqual((found["narrow"]["rows"], found["wide"]["rows"]), (0, 0))
 
+    def test_a_little_too_little_memory_is_the_memorys_too(self):
+        """Somewhere here the server can't load the importer and says there is none, which more memory shows to be wrong."""
+        for mb in range(20, 44, 4):
+            with self.subTest(mb):
+                out = self.path(f"out{mb}")
+                done = run("--code", ROOT, "--importer", "csv", "--out", out, "--largest", "--answer-mb", "1",
+                           "--memory-mb", str(mb))
+                self.assertTrue(os.path.exists(os.path.join(out, "made.json")), done.stderr)
+                found = value(out, ".", "made")["largest"]
+                self.assertEqual({found[x]["stopped_by"] for x in ("narrow", "wide")}, {"memory"}, found)
+
     def test_a_fault_fails_it_and_what_was_found_before_is_kept(self):
         """A copy of the code that faults on the wide layout: by an error the child raises, and by one it says."""
         for kind, raises in (("crash", "TypeError"), ("words", "ValueError")):
