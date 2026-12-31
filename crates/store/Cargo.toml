@@ -12,6 +12,7 @@ libc.workspace = true
 pycompat.workspace = true
 rusqlite.workspace = true
 vault.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true

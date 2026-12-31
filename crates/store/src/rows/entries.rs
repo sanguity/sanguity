@@ -6,35 +6,14 @@
 
 use std::fmt;
 
-use pycompat::json::{self, Value};
 use rusqlite::params;
 use rusqlite::types::{Value as Given, ValueRef};
 use vault::key::DataKey;
 
-use super::{Cell, OfProfile, Stored, private, seen, table};
+use super::{Cell, OfProfile, ProfileId, Stored, UserId, private, seen, table};
 use crate::error::StoreError;
-use crate::sealed::{BadBody, Body, Kept, Place, Sealed, Style};
+use crate::sealed::{Kept, KeptAscii, Place, Sealed};
 use crate::tx::{Read, Write};
-
-/// [`Kept`], for a column written with letters outside ASCII as `\u` escapes: `cost_marks.value`
-#[derive(Debug, PartialEq)]
-pub struct KeptEscaped(pub Value);
-
-impl Body for KeptEscaped {
-    const STYLE: Style = Style::Json(json::Style {
-        ascii: true,
-        sort_keys: false,
-        compact: true,
-    });
-
-    fn read(v: Value) -> Result<Self, BadBody> {
-        Ok(Self(v))
-    }
-
-    fn write(&self) -> Value {
-        self.0.clone()
-    }
-}
 
 /// The places an item may be given; -1 is that of a draft an older version moved in
 const PLACES: std::ops::RangeInclusive<i64> = -1..=2_147_483_646;
@@ -56,6 +35,9 @@ impl Cell for Unshown {
 }
 
 impl Stored for Unshown {
+    #[cfg(test)]
+    const INTEGER: bool = true;
+
     fn take(_found: ValueRef<'_>, _place: Place) -> Option<Self> {
         Some(Self)
     }
@@ -289,12 +271,12 @@ pub enum ItemChange<'g> {
 /// ```
 #[derive(Clone, Copy)]
 pub struct VisibleItems {
-    reader: Option<i64>,
+    reader: Option<UserId>,
 }
 
 impl VisitPrepItem {
     /// The items `user` sees; `None`, nobody's account, the shared ones alone
-    pub fn visible_to(user: impl Into<Option<i64>>) -> VisibleItems {
+    pub fn visible_to(user: impl Into<Option<UserId>>) -> VisibleItems {
         VisibleItems {
             reader: user.into(),
         }
@@ -305,7 +287,7 @@ impl VisibleItems {
     pub fn get(
         self,
         of: &Read<'_>,
-        profile: i64,
+        profile: ProfileId,
         id: i64,
     ) -> Result<Option<VisitPrepItem>, StoreError> {
         visit_prep_items::get(of, profile, self.reader, id)
@@ -314,7 +296,7 @@ impl VisibleItems {
     pub fn of_profile<'a>(
         self,
         of: &Read<'a>,
-        profile: i64,
+        profile: ProfileId,
     ) -> Result<OfProfile<'a, VisitPrepItem>, StoreError> {
         visit_prep_items::of_profile(of, profile, self.reader)
     }
@@ -324,19 +306,19 @@ impl VisibleItems {
     pub fn in_prep<'a>(
         self,
         of: &Read<'a>,
-        profile: i64,
+        profile: ProfileId,
         prep: Option<i64>,
     ) -> Result<OfProfile<'a, VisitPrepItem>, StoreError> {
         let mut items = self.of_profile(of, profile)?;
         // those the reader sees now, and each is asked again when the walk comes to it
-        let seen = seen(&visit_prep_items::DEF, self.reader);
+        let seen = seen(&visit_prep_items::DEF, self.reader.map(|user| user.0));
         let ids = of
             .db
             .prepare(&format!(
                 "SELECT t.id FROM visit_prep_items AS t
                      WHERE t.profile_id = ?1 AND t.prep_id IS ?2{seen} ORDER BY t.position, t.id"
             ))?
-            .query_map(params![profile, prep], |row| row.get(0))?
+            .query_map(params![profile.0, prep], |row| row.get(0))?
             .collect::<Result<Vec<i64>, _>>()?;
         items.left = ids.into_iter();
         Ok(items)
@@ -346,7 +328,7 @@ impl VisibleItems {
     pub fn insert(
         self,
         into: &Write<'_>,
-        profile: i64,
+        profile: ProfileId,
         new: &NewItem<'_>,
     ) -> Result<i64, StoreError> {
         let private_to = if new.private {
@@ -361,7 +343,7 @@ impl VisibleItems {
                      WHERE profile_id = ?1 AND prep_id IS ?2 AND ",
                 followed!()
             ),
-            params![profile, new.prep_id],
+            params![profile.0, new.prep_id],
             |row| row.get(0),
         )?;
         let new = visit_prep_items::New {
@@ -385,7 +367,7 @@ impl VisibleItems {
     pub fn update(
         self,
         into: &Write<'_>,
-        profile: i64,
+        profile: ProfileId,
         id: i64,
         changes: &[ItemChange<'_>],
     ) -> Result<bool, StoreError> {
@@ -415,7 +397,7 @@ impl VisibleItems {
     }
 
     /// Removes the item; says whether the reader saw one of the profile's
-    pub fn delete(self, from: &Write<'_>, profile: i64, id: i64) -> Result<bool, StoreError> {
+    pub fn delete(self, from: &Write<'_>, profile: ProfileId, id: i64) -> Result<bool, StoreError> {
         visit_prep_items::delete(from, profile, self.reader, id)
     }
 
@@ -424,7 +406,7 @@ impl VisibleItems {
     pub fn remove_prep(
         self,
         from: &Write<'_>,
-        profile: i64,
+        profile: ProfileId,
         prep: i64,
     ) -> Result<bool, StoreError> {
         // in the order they had, after every item of the general prep; a place nothing can follow is left as it is.
@@ -447,7 +429,7 @@ impl VisibleItems {
                                AND private_to IS NOT NULL AND private_to IS NOT ?3) AS moved
                      WHERE visit_prep_items.id = moved.id"
             ),
-            params![profile, prep, self.reader],
+            params![profile.0, prep, self.reader.map(|user| user.0)],
         )?;
         visit_preps::delete(from, profile, prep)
     }
@@ -455,7 +437,7 @@ impl VisibleItems {
     /// The reader, where it is the one who wrote the item: nothing else is kept private
     fn writer(self, wrote: Option<i64>) -> Result<i64, StoreError> {
         match self.reader {
-            Some(reader) if wrote == Some(reader) => Ok(reader),
+            Some(UserId(reader)) if wrote == Some(reader) => Ok(reader),
             _ => Err(StoreError::Constraint),
         }
     }
@@ -654,7 +636,7 @@ table! {
         cols {
             Target target: String,
             TargetKey target_key: Sealed<String>,
-            Value value: Sealed<KeptEscaped>,
+            Value value: Sealed<KeptAscii>,
             CreatedBy created_by: Option<i64>,
             At at: i64,
         }

@@ -16,6 +16,7 @@ use crate::gate;
 use crate::lock;
 use crate::open::{DATABASE, Store, app_has, which};
 use crate::profiles::{self, Aside};
+use crate::rows::ProfileId;
 
 thread_local! {
     /// The pools this thread has a connection of
@@ -305,12 +306,12 @@ impl<'a> Write<'a> {
 
     /// Says that a profile's records have changed, so that nothing kept of them from before is served: its
     /// `records_rev`, raised by one and returned. An error where there is no such profile
-    pub fn bump(&self, profile: i64) -> Result<i64, StoreError> {
+    pub fn bump(&self, profile: ProfileId) -> Result<i64, StoreError> {
         let raised = self
             .db()?
             .query_row(
                 "UPDATE profiles SET records_rev = records_rev + 1 WHERE id = ?1 RETURNING records_rev",
-                [profile],
+                [profile.0],
                 |row| row.get::<_, rusqlite::types::Value>(0),
             )
             .optional()?;
@@ -328,7 +329,8 @@ impl<'a> Write<'a> {
 
     /// Moves a profile's folder aside, in the write that deletes its rows: it is removed once that is saved, and put
     /// back where it isn't. A write that leaves the profile's row is refused, its folder put back
-    pub fn delete_profile_folder(&self, profile: i64) -> Result<(), StoreError> {
+    pub fn delete_profile_folder(&self, profile: ProfileId) -> Result<(), StoreError> {
+        let ProfileId(profile) = profile;
         let aside = profiles::delete_profile_folder(self.db()?, self.folder, profile)?;
         self.later.asides.borrow_mut().push((profile, aside));
         Ok(())
