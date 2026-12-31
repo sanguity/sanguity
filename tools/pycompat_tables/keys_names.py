@@ -149,11 +149,15 @@ def generated():
     return found
 
 
+# units no table or fixture has, and written_other_ways makes none of
+BY_HAND = ("x10**6/uL", "10**6/uL", "X10**6/mm3")
+
+
 def texts():
     """Every text of an "s" line, each once, in order"""
     collected = {s for s in (*from_the_server(), *from_fixtures()) if 0 < len(s) <= 100}
     found = {way for s in collected for way in written_other_ways(s)}
-    return sorted(found | set(generated()) | {""})
+    return sorted(found | set(generated()) | set(BY_HAND) | {""})
 
 
 def results(s):

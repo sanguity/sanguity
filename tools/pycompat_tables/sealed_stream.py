@@ -178,7 +178,21 @@ def rows(crypto, atrest, path):
             f.write(head)
             f.truncate(length)
         out.append(f"size\t{length}\t{head.hex()}\t{crypto.plain_size(path)}")
-    return out + resealed(crypto, atrest, path)
+    out += resealed(crypto, atrest, path)
+    # written last, so that the nonce prefixes of the rows before stay as they were
+    for sealed in many_chunks(crypto, path):
+        got, how = opened(crypto, sealed)
+        out.append(f"open\t{sealed.hex()}\t{got.hex()}\t{how}")
+    return out
+
+
+def many_chunks(crypto, path):
+    """A stream of 300 chunks of one byte, and the same with chunk 0 where chunk 256 stood: their numbers differ above
+    the lowest byte alone, so it opens only where the whole number is in the nonce"""
+    sealed = written(crypto, path, plain(300), 1, CURRENT)
+    at, size = 19 + 256 * 17, 17
+    yield sealed
+    yield sealed[:at] + sealed[19:19 + size] + sealed[at + size:]
 
 
 def resealed(crypto, atrest, path):

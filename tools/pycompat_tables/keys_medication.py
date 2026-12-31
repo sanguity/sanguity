@@ -28,6 +28,8 @@ BY_HAND = [
     "Acetaminophen 325 MG/oxycodone 5 MG", "Hydrocodone 5 MG / Acetaminophen 325 MG Oral Tablet",
     "Fluticasone 0.09 MG/ACTUAT inhaler", "Fentanyl 0.025 MG/HR patch", "Albuterol 90 mcg/puff",
     "Fluticasone 50 mcg/dose", "Amoxicillin 100 mg/5 mL", "Insulin 100 units/mL", "Lidocaine 5 %-prilocaine 5 %",
+    "Albuterol 90 mcg/puffs 200", "Nicotine 14 mg/hours 24", "Fluticasone 50 mcg/actuat 120",
+    "Fluticasone 50 mcg/actuation 120",
     "Sulfamethoxazole 800 mg + Trimethoprim 160 mg", "Trimethoprim 20 mg/ml-polymyxin 10000 units",
     "Ibuprofen 200 mg / tablet", "Aspirin 81 mg - enteric coated", "amoxicillin-clavulanate",
     "Amoxicillin 875 mg-clavulanate 125 mg", "Co-trimoxazole 960 mg", "St. John's Wort 300 mg", "Men's-- Multi' 1",

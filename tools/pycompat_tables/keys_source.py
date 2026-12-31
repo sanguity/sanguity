@@ -485,6 +485,14 @@ def functions_hash(which, fields):
     return (m["ccda"] if which == "ccda" else m["epic_mychart"])._hkey(*fields)
 
 
+def late_rows():
+    """Cases added after the others, at the end, so that no row before them changes"""
+    for server_ in ("https://ehr.invalid/fhir#r1#r2", "a#b#c", " #b#c ", "a# #c"):
+        yield "said_source", [{"ver": {"server": server_, "source": "Made Up Clinic"}}]
+    for key in ("a:b:c:h:x", "epic-mychart:med|Made Up|x:h:0123456789abcdef", "a:b:c:d:h:", "a:b:c:hx"):
+        yield "epic_last_id", [key]
+
+
 def rows():
     if unicodedata.unidata_version != UNICODE:
         raise RuntimeError(f"keys_source needs the Python with Unicode {UNICODE}")
@@ -492,6 +500,7 @@ def rows():
     yield from hash_rows(chance)
     yield from key_rows(chance)
     yield from source_rows(random.Random("keys_source sources"))
+    yield from late_rows()
 
 
 def lines():
