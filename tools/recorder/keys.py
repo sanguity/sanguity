@@ -265,15 +265,20 @@ def _long(i):
     return f" \x1c STRA\u00df {i} " + "Ab " * 30
 
 
+def _held_text(base, i):
+    """A text a column holds, never None."""
+    return P(NAMES, base, [*PROBES[1:], _long(i)])
+
+
 def _texts(build, *parts, more=()):
     """Args(*parts, build=build), with one more row that has a long text of its own in each part that takes any."""
     long = build(*[_long(i) if p.fixed is TEXTS else p.base for i, p in enumerate(parts)])
     return _part(Args(*parts, build=build, extra=[long, *more]))
 
 
-def _part(args):
-    """args, with a quarter of the seeded inputs."""
-    args.less = 4
+def _part(args, less=4):
+    """args, with one seeded input in less."""
+    args.less = less
     return args
 
 
@@ -427,14 +432,18 @@ def _milestones(given):
         return S.milestones._as_given(None, 1)
 
 
-def _held(profiles, events):
+def _held(profiles, events, users=(), jobs=()):
     """phone_backup._held of a database that has these rows."""
     db = sqlite3.connect(":memory:")
     try:
         db.execute("CREATE TABLE profiles(id, name)")
         db.execute("CREATE TABLE events(profile_id, title, amount)")
+        db.execute("CREATE TABLE users(id, name)")   # no profile's
+        db.execute("CREATE TABLE jobs(profile_id, title)")   # not counted
         db.executemany("INSERT INTO profiles VALUES(?, ?)", profiles)
         db.executemany("INSERT INTO events VALUES(?, ?, ?)", events)
+        db.executemany("INSERT INTO users VALUES(?, ?)", users)
+        db.executemany("INSERT INTO jobs VALUES(?, ?)", jobs)
         return S.phone_backup._held(db)
     finally:
         db.close()
@@ -782,47 +791,64 @@ TABLE = {
     "notify._env_origin": (_env_hash, Args(name("tk_madeup0123456789"))),
     "cycle.LEFT_OUT": (lambda: S.cycle.LEFT_OUT, Args(build=lambda: [])),
     # a start's own: what tells whether the milestones are still as it gave them
-    "milestones._as_given": (_milestones, _texts(lambda label, day: [[{"label": label, "date": day}]],
-                                                 name("Surgery"), date("2026-03-14"))),
+    "milestones._as_given": (_milestones, _part(_texts(lambda label, day: [[{"label": label, "date": day}]],
+                                                 name("Surgery"), date("2026-03-14")), 8)),
     # the phone app's: what it keeps, what it is told and what it sends back
-    "main._phones_profiles": (_phones_profiles, _texts(
+    "main._phones_profiles": (_phones_profiles, _part(_texts(
         lambda first, uid, second: [[[1, first, uid], [2, second, None]]],
-        name("Alex"), name("0123456789abcdef"), name("Sam"))),
-    "phone_backup._held": (_held, _texts(
+        name("Alex"), name("0123456789abcdef"), name("Sam")), 8)),
+    "phone_backup._held": (_held, _part(_texts(
         lambda who, title, amount, pid: [[[1, who]], [[pid, title, amount]]],
-        name("Alex"), name("Office visit"), chosen(12.5, 12, None, "12.50"), chosen(1, 2, None))),
+        name("Alex"), name("Office visit"), chosen(12.5, 12, None, "12.50"), chosen(1, 2, None),
+        # what repr escapes; a row that's no profile's, and one of a table that isn't counted
+        more=[[[[1, "a\\b"]], [[1, "it's", 1]]],
+              [[[1, "both ' and \""]], [[1, "plain", 1]]],
+              [[[1, "Alex"]], [], [[2, _long(4)]], [[1, _long(5)]]]]), 8)),
     "phone_meds.ref": _to("phone_meds.ref", name("lisinopril")),
-    "phone_meds._id": (lambda day, slot, said, key, end: S.phone_meds._id(day, slot, said, {"key": key}, end), _texts(
+    "phone_meds._id": (lambda day, slot, said, key, end: S.phone_meds._id(day, slot, said, {"key": key}, end), _part(_texts(
         lambda *v: list(v), date("2026-03-14"), name("T08:00.1"), name("Examplol, 5 mg at 8:00 AM"),
-        name("lisinopril"), chosen("", ".y", ".p"))),
-    "phone_move.stamp": (_stamp, _texts(
-        lambda key, held, changed, bare, others, pid: [bare, others, [[1, key, held, 0, pid, changed]]],
-        name("units"), name("{}"), name("1773480600"), chosen(False, True), chosen(False, True), chosen(None, 1))),
+        name("lisinopril"), chosen("", ".y", ".p")), 20)),
+    # the settings' rows as the table holds them: the value or the sealed text, never both
+    "phone_move.stamp": (_stamp, _part(_texts(
+        lambda key, value, sealed, changed, bare, others, pid: [
+            bare, others, [[1, key, value, None, pid, changed], [2, "units", None, sealed, None, changed]]],
+        P(NAMES, "overview.keyLabs", [t for t in TEXTS if t is not None]), _held_text('{"lab": "si"}', 1),
+        _held_text("enc:made-up", 2), chosen(1773480600, 0, 1773480601), chosen(False, True), chosen(False, True),
+        chosen(None, 1)), 8)),
     "phone_reminders.coming": (_coming, _part(Args(
         number(), chosen(1800000000, 1800000000.0, 1800000000.5, 0), chosen(None, 1800000000.0, 1800086400)))),
-    "phone_review._mark": (_recording("phone_review._mark"), _texts(
-        lambda ident, said, why, option, many: [
-            {"id": ident, "said": said, "why": why, "many": many, "options": [option]}],
-        name("lab:0123456789abcdef"), name("Which one is it?"), name("Why"), name("Glucose"), chosen(False, True))),
-    "phone_review._marked": (lambda jid, out: S.phone_review._marked(jid, out)["mark"], _texts(
+    "phone_review._mark": (_recording("phone_review._mark"), _part(_texts(
+        lambda ident, said, why, option, words, many: [{"id": ident, "said": said, "why": why, "many": many, "options": [
+            {"value": option, "said": words, "own": True}, {"value": "own", "said": "Keep it as a test of its own", "own": False}]}],
+        name("lab:0123456789abcdef"), name("Which one is it?"), name("Why"), name("0f1e2d3c4b5a6978"), name("Glucose"),
+        chosen(False, True)), 20)),
+    "phone_review._marked": (lambda jid, out: S.phone_review._marked(jid, out)["mark"], _part(_texts(
         lambda state, title, jid, can: [jid, {"title": title, "state": state, "can_add": can}],
-        name("preview"), name("Your files"), number(), chosen(False, True))),
-    "phone_review._values": (_recording("phone_review._values"), _part(
-        Args(few(name("Glucose"), 2), few(name("Sugar"), 2),
-             extra=[[[_long(0), _long(1)], [_long(2), _long(3), _long(2)]]]))),
-    "phone_taking._print": (_recording("phone_taking._print"), _texts(
+        name("preview"), name("Your files"), number(), chosen(False, True)), 8)),
+    "phone_review._values": (_recording("phone_review._values"), _part(Args(
+        few(name("Glucose"), 2), few(name("Sugar"), 2), extra=[
+            [[_long(0), _long(1)], [_long(2), _long(3), _long(2)]],
+            # a unit question's: what each option does, and to what (phone_review._unit_asks)
+            [[_long(7), _long(4), _long(8)], [[{"choice": "other", "target": _long(5)}, _long(6)],
+                                             [{"choice": "together"}, [_long(9), _long(10), None]]]]]), 20)),
+    "phone_taking._print": (_recording("phone_taking._print"), _part(_texts(
         lambda stop, reason, status, again: [{"stop": stop, "reason": reason, "status": status, "again": again}],
         name("2026-03-14"), name("Side effects"), name("stopped"), name(None),
-        more=[[{"stop": "a", "note": "not part of it"}]])),
-    "phone_type._hash": (lambda of: S.phone_type._hash(*of), _texts(
+        more=[[{"stop": "a", "note": "not part of it"}]]), 20)),
+    "phone_type._hash": (lambda of: S.phone_type._hash(*of), _part(_texts(
         lambda a, b, c: [[a, b, c]], name("Glucose"), name("5.4"), name("mg/dL"),
-        more=[[["a", [_long(3), 1], 2.5]]])),
+        more=[[["a", [_long(3), 1], 2.5]],
+              # the mark of a form's answer (phone_type._answer): what it says, then what would be saved
+              [[{"problems": [{"row": 1, "field": _long(4), "said": _long(5)}], "said": [_long(6)], "flags": [],
+                 "asks": [{"id": _long(7), "said": _long(8)}], "already": None, "button": _long(9), "can_save": True},
+                [[{"date": "2026-03-14", "time": "", "test": _long(10), "value": "5.4", "unit": "mg/dL"}],
+                 [{"kind": "visit", "date": "2026-03-14", "title": _long(11)}]]]]]), 8)),
     "phone_words._copied": (lambda h: _file(h, _copied), Args(P(
         None, b"made up".hex(), [t.encode("utf-8", "surrogatepass").hex() for t in [*TEXTS, _long(0)] if t is not None],
         lambda rng: rng.randbytes(rng.randint(0, 100)).hex()))),
-    "series._key": (_recording("series._key"), _texts(
+    "series._key": (_recording("series._key"), _part(_texts(
         lambda *v: list(v), name(), name("2345-7"), unit(), name("csv_labs"),
-        more=[["Glucose", None, "mg/dL", "csv_labs"]])),
+        more=[["Glucose", None, "mg/dL", "csv_labs"]]), 8)),
 }
 
 # the entries whose arguments are a field's value of any type, not only text
@@ -927,6 +953,12 @@ def _why(reason, *places):
 
 
 NOT_COMPARED = {
+    **_why("puts together what phone_type._hash or phone_review._values hashes (each in TABLE): which fields, and how they "
+           "are written, nothing compares, as no layer runs phone mode",
+           "server/phone_review.py:_name_asks", "server/phone_review.py:_payment_asks", "server/phone_review.py:_unit_asks",
+           "server/phone_type.py:_Results._own", "server/phone_type.py:_already_ask", "server/phone_type.py:_answer",
+           "server/phone_type.py:_chart_ask", "server/phone_type.py:_lab_ask", "server/phone_type.py:_no_unit_ask",
+           "server/phone_type.py:_unit_asks"),
     **_why("an Undo's signature: it lives between two requests, and each server checks only its own",
            "server/doccat.py:_undo_mac", "server/doccat.py:_change_mac", "server/docrules.py:_sign"),
     **_why("a row's version, or a question's name, between two requests: nothing stored is found by it",
