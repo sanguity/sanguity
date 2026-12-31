@@ -25,6 +25,10 @@ MODULES = ("hashlib", "hmac", "uuid", "server.security")   # passed around whole
 
 # places that name more than one of the above (every other place names one): a second added to a place fails too
 COUNTS = {
+    "server/milestones.py:_as_given": 2,
+    "server/phone_backup.py:_held": 2,
+    "server/phone_reminders.py:coming.tag": 2,
+    "server/phone_review.py:_values": 2,
     "server/calendar.py:_uid": 2,
     "server/calendar.py:_uid_secret": 2,
     "server/crypto.py:keyed_name": 3,
@@ -191,11 +195,15 @@ TEXTS = [None, "", *(f"{c}Ab{c}{c}Cd{c}" for c in SPACES),
 HUGE_TOO = ("fhir.hkey", "records._hash", "common.name_norm")   # a 10,000-character text as well
 VALUES = [-0.0, 1e16, 1e-7, 5, 5.0]
 NO_TEXT = {"jobs._account_key", "cycle.LEFT_OUT"}                 # a number, or nothing
+# the hashes of the phone app's engine and of a start's own work
+OF_THE_PHONE = ("main._phones_profiles", "milestones._as_given", "phone_backup._held", "phone_meds._id", "phone_meds.ref",
+                "phone_move.stamp", "phone_reminders.coming", "phone_review._mark", "phone_review._marked",
+                "phone_review._values", "phone_taking._print", "phone_type._hash", "phone_words._copied", "series._key")
 # the keys the finding of round 2 added: stored, and made where no upload case may reach
 ALSO = ("edits.add_batch", "_payments.clean", "_payments.masked", "_payments.masked_account", "receiver.Store._hae_workout",
         "ccda._Out.unique", "ccda._Out.series_key", "epic_mychart._Out.unique", "epic_mychart._series_list",
         "manual_items.own_payment_keys", "_claims.Claims.key", "csv_labs.build", "notify._env_origin")
-AS_BYTES = {"doc_sha.of_bytes", "doc_sha.of_file", "pdf_labs._sha16"}   # text reaches these as its bytes, in hex
+AS_BYTES = {"doc_sha.of_bytes", "doc_sha.of_file", "pdf_labs._sha16", "phone_words._copied"}   # text reaches these as its bytes, in hex
 
 
 def leaves(v):
@@ -295,6 +303,33 @@ class TheRows(unittest.TestCase):
         for args, got in self.rows["notify._env_origin"]:
             if type(got) is not canon.Refused:
                 self.assertEqual(got, hashlib.sha256(args[0].encode()).hexdigest())
+
+    def test_the_keys_of_the_phone_app_and_of_start_up(self):
+        for name in OF_THE_PHONE:
+            self.assertIn(name, self.rows)
+
+        def pairs(name):
+            return [(args, got) for args, got in self.rows[name] if type(got) is not canon.Refused]
+
+        def sha(value):
+            return hashlib.sha256(value).hexdigest()
+        for (key,), got in pairs("phone_meds.ref"):
+            self.assertEqual(got, sha(key.encode("utf-8", "surrogatepass"))[:16])
+        for (day, slot, said, key, end), got in pairs("phone_meds._id"):
+            self.assertEqual(got, f"{day}{slot}.{sha(said.encode('utf-8', 'surrogatepass'))[:8]}."
+                                  f"{sha(key.encode('utf-8', 'surrogatepass'))[:16]}{end}")
+        for (hexed,), got in pairs("phone_words._copied"):
+            self.assertEqual(got, [len(hexed) // 2, sha(bytes.fromhex(hexed))])
+        for (people, _, _), got in pairs("main._phones_profiles"):
+            made = {pid: sha(b"sanguity profile\x00" + (uid or "").encode())[:16] for pid, _, uid in people}
+            self.assertEqual({p["id"]: p["made"] for p in got}, made)
+        for of, got in pairs("phone_type._hash"):
+            self.assertEqual(got, sha(json.dumps(of[0]).encode())[:16])
+        # a reminder's moment is written as the number it is: a whole one and the same with a fraction are two ids
+        said = {repr(args[1]): got["reminders"] for args, got in pairs("phone_reminders.coming") if args[0] == 1}
+        self.assertNotEqual(said["1800000000"][0][0], said["1800000000.0"][0][0])
+        for name in ("phone_backup._held", "series._key", "phone_review._values"):
+            self.assertGreater(len({repr(got) for _, got in pairs(name)}), 10, name)
 
     def test_a_fhir_fraction_keeps_the_files_digits(self):
         from server.importers import fhir
