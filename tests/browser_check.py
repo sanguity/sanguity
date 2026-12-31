@@ -18098,10 +18098,92 @@ def household_check(check, browser, base, cookies):
         page.wait_for_selector("#hh-1 .doselist", timeout=20000)
         page.route("**/api/profiles/1/medications/doses", lambda r: r.fulfill(status=403, content_type="application/json", body='{"detail": "You can only view this profile."}'))
         page.click(f"#hh-1 [data-dose-row='{k0}'] .dose-quick button:text-is('Mark taken')")
-        page.wait_for_function("() => document.querySelector('#hh-1 .edit-msg').textContent.includes('You can only view this profile.')", timeout=10000)
-        check("…a refusal said in its section, the row not logged",
-              js("k => !document.querySelector(`#hh-1 [data-dose-row=\"${k}\"]`).classList.contains('logged')", k0))
+        page.wait_for_function("() => document.querySelector('#hh-1 .dose-told')?.textContent.includes('You can only view this profile.')", timeout=10000)
+        check("…a refusal said at its row, not at the section's foot, the row not logged",   # (owner OK 2026-12-31)
+              js("k => { const r = document.querySelector(`#hh-1 [data-dose-row=\"${k}\"]`); return !r.classList.contains('logged') && !!r.querySelector('.dose-told') && !document.querySelector('#hh-1 .edit-msg').textContent; }", k0))
         page.unroute("**/api/profiles/1/medications/doses")
+        AT_ROW = """k => { const r = document.querySelector(k), n = r.querySelector('.dose-told'), b = n?.getBoundingClientRect(), i = document.body.appendChild(el('i', {style: 'color:var(--crit)'})), crit = getComputedStyle(i).color; i.remove();
+          return [n?.textContent, !!n && getComputedStyle(n).color === crit, !!b && b.top >= 0 && b.bottom <= innerHeight, r.classList.contains('logged'), r.querySelectorAll('.dose-quick [aria-disabled]').length, document.documentElement.scrollWidth <= innerWidth]; }"""
+        lost, words = [], "Couldn't reach the server: check the connection and try again."
+        for where, big, scheme in (("/household.html", "", "light"), ("/household.html", "200%", "dark"), ("/?profile=1#medications", "", "dark"), ("/?profile=1#medications", "200%", "light")):
+            page.set_viewport_size({"width": 375, "height": 812})
+            page.emulate_media(color_scheme=scheme)
+            page.goto("about:blank")
+            page.goto(base + where)
+            sel = f"{'#hh-1' if 'house' in where else '#medToday'} [data-dose-row='{k0}']"
+            page.wait_for_selector(sel + " .dose-quick", timeout=20000)
+            js("s => { document.documentElement.style.fontSize = s; }", big)
+            page.route("**/api/profiles/1/medications/doses", lambda r: r.abort())
+            js("""() => { window.heard = []; new MutationObserver(() => { const t = document.getElementById('sgAlert').textContent; if (t) heard.push(t); }).observe(document.getElementById('sgAlert'), {childList: true, characterData: true, subtree: true}); }""")
+            page.click(sel + " .dose-quick button:text-is('Mark taken')")
+            page.wait_for_selector(sel + " .dose-told", timeout=10000)
+            page.wait_for_timeout(300)
+            lost.append([js(AT_ROW, sel), js("heard"), axe_check(page, f"a dose not logged, {where} {big} {scheme}")[0]])
+            page.unroute("**/api/profiles/1/medications/doses")
+        page.click(sel + " .dose-quick button:text-is('Mark taken')")
+        page.wait_for_selector(sel + ".logged", timeout=10000)
+        gone = js("document.querySelectorAll('#medToday .dose-told').length")
+        check("…no connection, on Household and Medications → Today, at 375 px, text at 200 %, light and dark: said at the row pressed, in the error's look, in sight, "
+              "heard once, nothing marked taken; gone at the next press that works",
+              all(x == [[words, True, True, False, 0, True], [words], []] for x in lost) and gone == 0, [lost, gone])
+        page.goto(base + "/household.html")
+        sel = f"#hh-1 [data-dose-row='{k0}']"
+        page.wait_for_selector(sel + " .dose-undo", timeout=20000)
+        js("""() => { window.heard = []; new MutationObserver(() => { const t = document.getElementById('sgAlert').textContent; if (t) heard.push(t); }).observe(document.getElementById('sgAlert'), {childList: true, characterData: true, subtree: true}); }""")
+        page.route("**/api/profiles/1/medications/doses/*", lambda r: r.abort())
+        page.click(sel + " .dose-undo")
+        page.click("dialog[open] button:text-is('Remove')")
+        page.wait_for_selector(sel + " .dose-told", timeout=10000)
+        page.wait_for_timeout(300)
+        undo = [js(AT_ROW, sel), js("heard"), js("document.querySelector('#hh-1 .edit-msg').textContent")]
+        page.unroute("**/api/profiles/1/medications/doses/*")
+        js("hhLoad()")
+        page.wait_for_timeout(1000)
+        undo.append(js("s => document.querySelector(s + ' .dose-told')?.textContent", sel))
+        for d in js(send, ["medications/doses", "GET", None])["doses"]:
+            if d["med"] in keys:
+                js(send, [f"medications/doses/{d['id']}", "DELETE", None])
+        js("hhLoad()")
+        page.wait_for_selector(sel + " .dose-quick", timeout=10000)
+        undo.append(js("document.querySelectorAll('#hh-1 .dose-told').length"))
+        check("…an Undo with no connection: said at its row, in sight, heard once; there while the dose is, gone with it",
+              undo == [[words, True, True, True, 0, True], [words], "", words, 0], undo)
+
+        def saved_unheard(r):   # the server has it, its answer is lost
+            r.fetch()
+            r.abort()
+        page.route("**/api/profiles/1/medications/doses", saved_unheard)
+        page.click(sel + " .dose-quick button:text-is('Mark taken')")
+        page.wait_for_selector(sel + " .dose-told", timeout=10000)
+        page.unroute("**/api/profiles/1/medications/doses")
+        js("hhLoad()")
+        page.wait_for_selector(sel + ".logged", timeout=10000)
+        check("…a dose saved whose answer was lost: once its row shows it logged, no longer said not to be",
+              js("document.querySelectorAll('#hh-1 .dose-told').length") == 0)
+        for d in js(send, ["medications/doses", "GET", None])["doses"]:
+            if d["med"] in keys:
+                js(send, [f"medications/doses/{d['id']}", "DELETE", None])
+        # the answer failing with another tab shown
+        page.goto(base + "/?profile=1#medications")
+        sel, waiting = f"#medToday [data-dose-row='{k0}']", []
+        page.wait_for_selector(sel + " .dose-quick", timeout=20000)
+        page.route("**/api/profiles/1/medications/doses", lambda r: waiting.append(r))
+        page.click(sel + " .dose-quick button:text-is('Mark taken')")
+        page.wait_for_selector(sel + " .dose-way", timeout=10000)
+        page.wait_for_timeout(300)
+        js("switchTab('timeline')")
+        waiting[0].abort()
+        page.wait_for_function("w => document.getElementById('sgAlert').textContent.includes(w)", arg=words, timeout=10000)
+        page.unroute("**/api/profiles/1/medications/doses")
+        js("switchTab('medications')")
+        page.wait_for_timeout(500)
+        back = js(AT_ROW, sel)
+        check("…a dose not logged, its answer in with another tab shown: announced then, and said at its row on coming back",
+              back[:2] == [words, True] and back[3:5] == [False, 0], back)
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.goto(base + "/household.html")
+        page.wait_for_selector("#hh-1 .doselist", timeout=20000)
         # a list whose day ended logs nothing
         reqs = []
         page.on("request", lambda r: reqs.append((r.method, r.url)) if "/api/" in r.url and r.method != "GET" else None)
