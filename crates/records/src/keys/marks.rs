@@ -12,6 +12,7 @@
 //! - [`look`]: `lookmarks.ref`, an answer to Waiting for you, and the ref the page names an item by.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt;
 
 use pycompat::json::{Int, Style, Value, py_str, write};
@@ -57,7 +58,7 @@ pub fn cost_mark(pepper: &Pepper, key: &str) -> String {
 
 /// The value as reported, else the number, of a point `[time, number, low, high, flag, shown, src]`. Only null and `""`
 /// count as not reported, so this isn't `said_or_empty`: a 0 is written.
-fn shown(point: &[Value]) -> String {
+pub fn shown(point: &[Value]) -> String {
     match point.get(5) {
         Some(Value::Null) => {}
         Some(Value::Str(s)) if s.is_empty() => {}
@@ -68,6 +69,12 @@ fn shown(point: &[Value]) -> String {
         None | Some(Value::Null) => String::new(),
         Some(value) => py_str(value),
     }
+}
+
+/// What a lab report's details hold, by which an edit finds its event among those that share a key
+/// (`edits._rows_held`): each row's own key, else `test:` and its name, its spaces joined and case folded
+pub fn rows_held(_detail: &Value) -> BTreeSet<String> {
+    BTreeSet::new()
 }
 
 /// What identifies a result across re-imports: its series' key (else its test's name), unit, time and value, joined

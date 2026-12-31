@@ -169,6 +169,24 @@ fn uuid5(name: &str) -> String {
     out
 }
 
+/// What kind of entry an export names, where it has no key
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Named {
+    /// An event of the records
+    Record,
+    Appointment,
+    /// A condition or an allergy
+    Problem,
+    /// A relative's family history entry
+    Relative,
+}
+
+/// What names an entry in its export id: its `key`, else what it says (`fhir_export.py`). Give it to
+/// [`Export::export_id`] as a [`Field::Text`].
+pub fn export_named(_kind: Named, _entry: &Value) -> Result<String, PrintError> {
+    Ok(String::new())
+}
+
 /// The ids of one export of one profile
 pub struct Export {
     /// `<profile number>|<when it was made>`

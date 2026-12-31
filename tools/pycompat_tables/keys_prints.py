@@ -26,6 +26,11 @@ def said_of(chance):
 
 
 def rows(chance):
+    yield from first_rows(chance)
+    yield from stored_rows(random.Random("keys_prints stored"))
+
+
+def first_rows(chance):
     for key in (None, "", " ", "\x1f", "family:1", " k ", 5, ["k"]):
         yield "family_entry", [{"key": key, "relation": "Mother", "name": "Made Up", "ver": 3, "imp": 2}]
     yield "family_entry", [{}]
@@ -82,9 +87,37 @@ def rows(chance):
             yield "export_bundle", [pid, CREATED, when]
 
 
+def stored_rows(chance):
+    """Added after the others, at the end, so that no row before them changes"""
+    lone = ["a\ud800", "\udc00", "\ud83d\ude00\ud83d", ["a\ud800"], {"b\udfff": "c"}]
+    for one in lone:
+        yield "family_entry", [{"relation": "Mother", "name": one, "conditions": [{"name": one}]}]
+        yield "family_entry", [{"key": one, "relation": "Mother"}]
+    yield "family_entry", [{"a\ud800": 1, "a\udc00": 2, "b": 3}]
+    entries = [{}, {"key": None}, {"key": ""}, {"key": "fhir:x/1"}, {"key": 5}, {"key": 5.0}, {"key": True},
+               {"key": 0}, {"key": []}, {"key": ["k", "it's"]}, {"k": "visit", "t": "2026-01-02", "title": "Made Up"},
+               {"k": None, "t": 5, "title": ["a"], "sub": {"b": 1.5}}, {"type": "Allergy", "name": "Made Up"},
+               {"type": "Condition", "name": 5.0, "date": "2026-01-02"}, {"t": "2026-01-02", "title": "Made Up"},
+               {"relation": "Mother", "name": "\u03b2 \x7f", "n": float("nan"), "z": [1e16, {"y": 2, "a": 1}]}]
+    entries += [{"name": one, "title": one, "sub": one} for one in lone]
+    entries += [{chance.choice(["key", "k", "t", "title", "sub", "type", "name", "date"]): value(chance)
+                 for _ in range(chance.randrange(5))} for _ in range(40)]
+    for kind in ("record", "appointment", "problem", "relative"):
+        for entry in entries:
+            yield "export_named", [kind, entry]
+        for bad in (None, "x", [], 5):
+            yield "export_named", [kind, bad]
+    entries += [{"key": "", "name": "  Made \x1f Up "}, {"name": 0}, {"name": " "}, {"name": 5.0}, {"name": ["a", "b"]},
+                {"key": "loinc:718-7", "name": "Made Up"}, {"start": "2026-01-02T09:30:00"}, {"key": "", "start": 5},
+                {"key": "ecg:made-up", "start": "2026-01-02"}, {"start": "a\ud800"}]
+    for kind in ("series", "ecg"):
+        for entry in [*entries, None, "x", [], 5]:
+            yield "export_named", [kind, entry]
+
+
 def lines():
     server()
-    from server import config, emergency, family, fhir_export, offsite_jobs, rowprint, settings
+    from server import config, crypto, emergency, family, fhir_export, offsite_jobs, rowprint, settings
     src = Source()
 
     def bundle(pid, created):
@@ -102,8 +135,27 @@ def lines():
         return src("fhir_export.py", 'str(uuid.uuid5(NS, f"{b.pid}|bundle|{when}"))', str=str, uuid=uuid,
                    NS=fhir_export.NS, b=bundle(pid, created), when=when)
 
+    named = {"appointment": ("""u.get("key") or f"{u.get('t')}|{u.get('title')}\"""", "u"),
+             "problem": ("""p.get("key") or f"{p.get('type')}|{p.get('name')}|{p.get('date')}\"""", "p"),
+             "relative": ('x.get("key") or json.dumps(x, sort_keys=True)', "x"),
+             "ecg": ('e.get("key") or e["start"]', "e")}
+
+    def export_named(kind, entry):
+        entry = crypto.mended(entry)
+        if kind == "record":
+            said = bundle(1, None).keyed(entry)
+        elif kind == "series":
+            name = src("fhir_export.py", """_text(s.get("name")) or "Result\"""", s=entry, _text=fhir_export._text)
+            said = src("fhir_export.py", 's.get("key") or name', s=entry, name=name)
+        else:
+            expression, name = named[kind]
+            said = src("fhir_export.py", expression, str=str, json=json, **{name: entry})
+        return str(said)   # as Bundle.rid writes each part of an id's name
+
     functions = {
-        "family_entry": family.entry_key, "emergency_item": emergency._key, "row_print": rowprint.of,
+        "export_named": export_named,
+        "family_entry": lambda entry: family.entry_key(crypto.mended(entry)),
+        "emergency_item": emergency._key, "row_print": rowprint.of,
         "rules_print": settings.rules_print, "config_print": config.fingerprint,
         "cookie_suffix": config.cookie_suffix,
         "offsite_target": lambda kind, endpoint, bucket, prefix: offsite_jobs.target_id(

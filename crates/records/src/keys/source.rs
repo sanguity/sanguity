@@ -24,6 +24,8 @@ use pycompat::number::{format_fixed, format_g};
 use pycompat::text::{first, is_space, join_words, lower, strip};
 use pycompat::unicode::{Major, decimal, major};
 use sha2::{Digest, Sha256};
+use vault::error::VaultError;
+use vault::lookup::DocumentBytes;
 use zeroize::Zeroizing;
 
 use super::shared::{falsy, hex, or_empty, said};
@@ -254,6 +256,13 @@ impl Repeats {
     }
 }
 
+/// What [`Unique::take`] gave
+pub struct Taken {
+    pub key: String,
+    /// The key asked for was already held (`ccda.py`'s `shared`)
+    pub held: bool,
+}
+
 /// Keys that no two records share
 #[derive(Default)]
 pub struct Unique {
@@ -271,21 +280,10 @@ impl Unique {
 
     /// `key`; if taken, `hash` where there is one (C-CDA and Epic: the content hash); if that is taken too, `:2`,
     /// `:3` and so on
-    pub fn take(&mut self, key: String, hash: Option<&str>) -> String {
-        let base = match hash {
-            Some(hash) if self.used.contains(&key) => hash.to_owned(),
-            _ => key,
-        };
-        if self.used.insert(base.clone()) {
-            return base;
-        }
-        let n = self.numbered.entry(base.clone()).or_insert(1);
-        loop {
-            *n += 1;
-            let key = format!("{base}:{n}");
-            if self.used.insert(key.clone()) {
-                return key;
-            }
+    pub fn take(&mut self, _key: String, _hash: Option<&str>) -> Taken {
+        Taken {
+            key: String::new(),
+            held: false,
         }
     }
 }
@@ -297,13 +295,9 @@ pub struct FirstUnused {
 }
 
 impl FirstUnused {
-    /// The first candidate not used yet, an empty one never; None when every one is taken
-    pub fn take(&mut self, candidates: &[String]) -> Option<String> {
-        let key = candidates
-            .iter()
-            .find(|k| !k.is_empty() && !self.used.contains(*k))?;
-        self.used.insert(key.clone());
-        Some(key.clone())
+    /// The first candidate not used yet, never an absent or empty one; None when every one is taken
+    pub fn take(&mut self, _candidates: &[Option<String>]) -> Option<String> {
+        None
     }
 }
 
@@ -397,11 +391,10 @@ pub fn claim_detail_id(importer: &str, detail: &str) -> String {
     format!("{importer}:id:{detail}")
 }
 
-/// By a UHC export's claim key, where it has one. A claimKey that is a list or an object, an empty one too, fails
-/// Python's UHC import (claims_uhc.py looks the claim's details up by it, and it can't be hashed): the importer has
-/// to refuse such a file, whatever this gives.
-pub fn claim_key_id(importer: &str, claim_key: &Value) -> Option<String> {
-    (!falsy(claim_key)).then(|| format!("{importer}:key:{}", py_str(claim_key)))
+/// By a UHC export's claim key, where it has one. A claimKey that is a list or an object, an empty one too, is an
+/// error: Python's UHC import fails on it (`claims_uhc.py` looks the claim's details up by it).
+pub fn claim_key_id(_importer: &str, _claim_key: &Value) -> Result<Option<String>, KeyError> {
+    Ok(None)
 }
 
 // ---------------------------------------------------------------- series
@@ -460,6 +453,11 @@ pub fn file_print(mut file: impl Read) -> io::Result<String> {
 pub fn pdf_file_id(file: impl Read) -> io::Result<String> {
     let print = file_print(file)?;
     Ok(format!("pdf-labs:file:{}", first(&print, 16)))
+}
+
+/// A document added by hand: `documents:` and the keyed hash of its bytes, an error if they can't be read to the end
+pub fn document_key(_hashes: &DocumentBytes, _file: impl Read) -> Result<String, VaultError> {
+    Ok(String::new())
 }
 
 // ---------------------------------------------------------------- FHIR

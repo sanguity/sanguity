@@ -149,6 +149,29 @@ def functions(m, src):
         return src("importers/claims_csv.py", 'f"{NAME}:{claim_id}|{date}"', NAME=name, claim_id=cid,
                    date=date) if cid else None
 
+    def document_key(hexed):
+        from server import doc_sha, security
+        held = security._pepper
+        try:
+            security.set_pepper(held or bytes(range(32)))
+            sha = doc_sha.of_bytes(None, bytes.fromhex(hexed))
+        finally:
+            security.set_pepper(held)
+        return src("doc_add.py", '"documents:" + sha', sha=sha)
+
+    def claim_key_id(name, key):
+        c = {"claimKey": key}
+        src("importers/claims_uhc.py", 'det.get(c.get("claimKey")) or {}', det={}, c=c)   # the import looks it up first
+        return src("importers/claims_uhc.py", """c.get("claimKey") and f"{NAME}:key:{c['claimKey']}\"""",
+                   NAME=name, c=c) or None
+
+    def unique_shared(rows):
+        out = ccda._Out.__new__(ccda._Out)
+        out.keys, out.shared = set(), set()
+        for key, fields in rows:
+            out.unique(key, *fields)
+        return sorted(out.shared)
+
     def from_bytes(hexed, read):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "made-up")
@@ -204,8 +227,9 @@ def functions(m, src):
         "claim_id": claim_id,
         "claim_dated_id": claim_dated_id,
         "claim_detail_id": lambda name, dk: src("importers/claims_bcbs.py", 'f"{NAME}:id:{dk}"', NAME=name, dk=dk),
-        "claim_key_id": lambda name, key: src("importers/claims_uhc.py", """c.get("claimKey") and f"{NAME}:key:{c['claimKey']}\"""",
-                                              NAME=name, c={"claimKey": key}) or None,
+        "claim_key_id": claim_key_id,
+        "unique_shared": unique_shared,
+        "document_key": document_key,
         "ofx_account": ofx_account,
         "series_suffix": series_suffix,
         "loinc_series": lambda code: epic_series(code, None, "loinc:"),
@@ -493,6 +517,18 @@ def late_rows():
         yield "epic_last_id", [key]
 
 
+def stored_rows():
+    """Added after late_rows, at the end, for the same reason"""
+    a, b = ["2026-01-02", "problem", "x"], ["2026-01-02", "problem", "y"]
+    yield "unique_shared", [[]]
+    yield "unique_shared", [[["id:1", a], ["id:2", a]]]
+    yield "unique_shared", [[["id:1", a], ["id:1", a], ["id:1", b]]]
+    yield "unique_shared", [[["id:2", a], ["id:1", a], ["id:2", b], ["id:1", b], ["id:3", a]]]
+    yield "unique_shared", [[[functions_hash("ccda", a), b], ["id:1", a], ["id:1", a], ["id:1", a]]]
+    for data in (b"", b"made up", bytes(range(256)), b"a" * 997):
+        yield "document_key", [data.hex()]
+
+
 def rows():
     if unicodedata.unidata_version != UNICODE:
         raise RuntimeError(f"keys_source needs the Python with Unicode {UNICODE}")
@@ -501,6 +537,7 @@ def rows():
     yield from key_rows(chance)
     yield from source_rows(random.Random("keys_source sources"))
     yield from late_rows()
+    yield from stored_rows()
 
 
 def lines():

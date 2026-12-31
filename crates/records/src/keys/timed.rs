@@ -11,7 +11,7 @@
 
 use std::fmt;
 
-use pycompat::date::DateTime;
+use pycompat::date::{Date, DateTime};
 use pycompat::json::Value;
 use pycompat::text::{first, join_words, lower};
 
@@ -33,6 +33,20 @@ impl fmt::Display for TimeError {
 }
 
 impl std::error::Error for TimeError {}
+
+/// Why the receiver stores no key: its database takes no list, object or whole number past 64 bits
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IdError {
+    Unstorable,
+}
+
+impl fmt::Display for IdError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "no key: {self:?}")
+    }
+}
+
+impl std::error::Error for IdError {}
 
 /// What an ECG key is of
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,30 +83,41 @@ pub fn ecg(kind: Recording, start: &DateTime) -> Result<String, TimeError> {
 }
 
 /// A dose's key: the medicine's name (`displayText`, else `nickname`), the start in its own offset and the scheduled
-/// time (`scheduledDate`), each [`Value::Null`] where the upload lacks it. None for no name, or a start with no offset,
-/// which the receiver never has.
+/// time (`scheduledDate`), each [`Value::Null`] where the upload lacks it. None for no name; an error for a start
+/// with no offset, which the receiver never has.
 pub fn app_dose(
-    display: &Value,
-    nickname: &Value,
-    start: &DateTime,
-    scheduled: &Value,
-) -> Option<String> {
-    let said = said_or_empty(Some(display));
-    let said = if said.is_empty() {
-        said_or_empty(Some(nickname))
-    } else {
-        said
-    };
-    let name = join_words(&said);
-    let name = first(&name, MAX_NAME);
-    if name.is_empty() || start.offset.is_none() {
-        return None;
-    }
-    let text = format!(
-        "{}|{}|{}",
-        lower(name),
-        start.isoformat(),
-        said_or_empty(Some(scheduled))
-    );
-    Some(sha(text.as_bytes(), 24))
+    _display: &Value,
+    _nickname: &Value,
+    _start: &DateTime,
+    _scheduled: &Value,
+) -> Result<Option<String>, TimeError> {
+    Ok(None)
+}
+
+/// The id of a glucose reading (`kind` is `glucose`) or a cycle record (its kind) from a phone: its `uuid`, else
+/// `<kind>@<time>`, each as `str()` writes it; None where both are false to Python, and the record has no id
+pub fn record_id(_kind: &str, _uuid: &Value, _time: &Value) -> Option<String> {
+    None
+}
+
+/// The id the receiver keeps a sample (`kind` is its type), a night (`sleep`, by its end) or an exercise (`ex`, by its
+/// start) under: its `uuid` as the database stores it in a text column, else `<kind>@<time>`. `time` is the text the
+/// receiver has read as a time. None for a `uuid` that is not a number (NaN), which is stored as no id.
+pub fn receiver_id(_kind: &str, _uuid: &Value, _time: &str) -> Result<Option<String>, IdError> {
+    Ok(None)
+}
+
+/// The id of a glucose reading from Health Auto Export: its time's whole seconds since 1970
+pub fn glucose_hae_id(_time: &DateTime) -> Result<String, TimeError> {
+    Ok(String::new())
+}
+
+/// The id of a cycle record from Health Auto Export: `<source>|<time>`
+pub fn hae_time_id(_source: &Value, _time: &DateTime) -> String {
+    String::new()
+}
+
+/// What a night from Health Auto Export is kept under: `<source>|<day>`, the source `source`, else `sleepSource`
+pub fn hae_night_id(_source: &Value, _sleep_source: &Value, _day: &Date) -> String {
+    String::new()
 }

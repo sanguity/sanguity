@@ -293,7 +293,7 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
                     let row = list(row)?;
                     let key = str_of(row.first()?)?.to_owned();
                     let hash = hash_c(importer, &fields(row.get(1)?)?);
-                    Some(unique.take(key, Some(&hash)))
+                    Some(unique.take(key, Some(&hash)).key)
                 })
                 .collect();
             texts(keys?)
@@ -305,7 +305,7 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
             }
             let keys: Option<Vec<String>> = many(1)?
                 .iter()
-                .map(|key| Some(unique.take(str_of(key)?.to_owned(), None)))
+                .map(|key| Some(unique.take(str_of(key)?.to_owned(), None).key))
                 .collect();
             texts(keys?)
         }
@@ -314,10 +314,10 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
             let keys: Vec<Value> = many(0)?
                 .iter()
                 .map(|row| {
-                    let candidates: Vec<String> = list(row)
+                    let candidates: Vec<Option<String>> = list(row)
                         .unwrap_or_default()
                         .iter()
-                        .map(|c| str_of(c).unwrap_or_default().to_owned())
+                        .map(|c| str_of(c).map(str::to_owned))
                         .collect();
                     maybe(first.take(&candidates))
                 })
@@ -348,7 +348,16 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         "source::claim_id" => optional(claim_id(text(0)?, text(1)?)),
         "source::claim_dated_id" => optional(claim_dated_id(text(0)?, text(1)?, text(2)?)),
         "source::claim_detail_id" => gave(claim_detail_id(text(0)?, text(1)?)),
-        "source::claim_key_id" => optional(claim_key_id(text(0)?, any(1)?)),
+        "source::claim_key_id" => {
+            claim_key_id(text(0)?, any(1)?).map_or(Some(Said::Refused), optional)
+        }
+        "source::document_key" => {
+            let bytes = unhex(text(0)?)?;
+            or_refused(document_key(
+                &DocumentBytes::from(&held.pepper),
+                bytes.as_slice(),
+            ))
+        }
         "source::ofx_account" => optional(ofx_account(text(0)?, text(1)?, text(2)?)),
         "source::series_suffix" => {
             let style = match text(0)? {
@@ -444,6 +453,9 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         }
         "marks::look" => gave(marks::look(&held.pepper, text(0)?, &fields(any(1)?)?)),
 
+        "marks::shown" => gave(marks::shown(many(0)?)),
+        "marks::rows_held" => texts(marks::rows_held(any(0)?).into_iter().collect()),
+
         // records::keys::timed
         "timed::workout" => or_refused(timed::workout(&time(0)?, &time(1)?, text(2)?)),
         "timed::ecg" => {
@@ -454,7 +466,18 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
             };
             or_refused(timed::ecg(kind, &time(1)?))
         }
-        "timed::app_dose" => optional(timed::app_dose(any(0)?, any(1)?, &time(2)?, any(3)?)),
+        "timed::app_dose" => timed::app_dose(any(0)?, any(1)?, &time(2)?, any(3)?)
+            .map_or(Some(Said::Refused), optional),
+        "timed::record_id" => optional(timed::record_id(text(0)?, any(1)?, any(2)?)),
+        "timed::receiver_id" => {
+            timed::receiver_id(text(0)?, any(1)?, text(2)?).map_or(Some(Said::Refused), optional)
+        }
+        "timed::glucose_hae_id" => or_refused(timed::glucose_hae_id(&time(0)?)),
+        "timed::hae_time_id" => gave(timed::hae_time_id(any(0)?, &time(1)?)),
+        "timed::hae_night_id" => {
+            let day = pycompat::date::Date::parse(text(2)?)?;
+            gave(timed::hae_night_id(any(0)?, any(1)?, &day))
+        }
 
         // records::keys::prints
         "prints::family_entry" => or_refused(prints::family_entry(any(0)?)),
@@ -472,6 +495,16 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
             text(2)?,
             text(3)?,
         )),
+        "prints::export_named" => {
+            let kind = match text(0)? {
+                "record" => prints::Named::Record,
+                "appointment" => prints::Named::Appointment,
+                "problem" => prints::Named::Problem,
+                "relative" => prints::Named::Relative,
+                _ => return None,
+            };
+            or_refused(prints::export_named(kind, any(1)?))
+        }
         "prints::export_ids" => {
             let mut export = prints::Export::new(&py_str(any(0)?), &py_str(any(1)?));
             let mut ids = vec![Value::Str(export.patient().to_owned())];

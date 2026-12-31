@@ -72,12 +72,12 @@ def _covers():
                   "epic_visit_id epic_last_id epic_labday_id epic_document_id epic_component_series epic_name_series "
                   "carespace_labitem_id carespace_labday_id carespace_document_id carespace_series pdf_result_id "
                   "pdf_repeat_id pdf_labday_id csv_labday_id is_day_key is_record_key is_plain_key named_key "
-                  "said_source",
+                  "said_source document_key",
         "names": "name_norm even_header unit_plain unit_ident unit_norm unit_key unit_split unit_for test_of",
         "medication": "med_key",
-        "marks": "edit_target cost_mark point_key pair_hash lab_map unit_choice csv_map look",
-        "timed": "workout ecg app_dose",
-        "prints": "family_entry emergency_item row_print rules_print config_print cookie_suffix offsite_target",
+        "marks": "edit_target cost_mark point_key pair_hash lab_map unit_choice csv_map look shown rows_held",
+        "timed": "workout ecg app_dose record_id receiver_id glucose_hae_id hae_time_id hae_night_id",
+        "prints": "family_entry emergency_item row_print rules_print config_print cookie_suffix offsite_target export_named",
         "lookup": "lookup payment_account_key file_name",
     }
     for module, names in plain.items():
@@ -387,6 +387,7 @@ def _generators():
         "source::fhir_number_text": lambda m: [m.value()],
         "source::ccda_id": lambda m: [m.word(), m.word(), m.c.choice(["", "UNK"])],
         "source::ccda_stay_id": one("key"),
+        "source::document_key": one("hexed"),
         "source::ccda_series": one("word", "word", "word"),
         # source.rs, epic_visit_id, of an empty key: "gives an empty one: the caller stores none"; none is generated
         "source::epic_visit_id": lambda m: [m.c.choice(["visit", "stay", "lab", "med"]),
@@ -435,7 +436,17 @@ def _generators():
         "timed::workout": lambda m: [m.when(), m.when(), m.c.choice(["HKWorkoutActivityTypeRunning", "", "a|b",
                                                                       m.text()])],
         "timed::ecg": lambda m: [m.c.choice(["ecg", "rhythm"]), m.when()],
+        "timed::record_id": lambda m: [m.c.choice(["glucose", "period", "flow"]), m.value(), m.value()],
+        "timed::receiver_id": lambda m: [m.c.choice(["sleep", "ex", "heart_rate"]),
+                                         m.c.choice(keys_timed.UUIDS), m.word()],
+        "timed::glucose_hae_id": lambda m: [m.when()],
+        "timed::hae_time_id": lambda m: [m.value(), m.when()],
+        "timed::hae_night_id": lambda m: [m.value(), m.value(), m.when()[:10]],
         "timed::app_dose": lambda m: [m.value(), m.value(), m.when(), m.value()],
+        "marks::shown": lambda m: [m.fields()],
+        "marks::rows_held": lambda m: [{"rows": [[m.value()] for _ in range(m.c.randrange(4))],
+                                        "keys": m.c.choice([None, m.fields()])}],
+        "prints::export_named": lambda m: [m.c.choice(["record", "appointment", "problem", "relative"]), m.entry()],
         "prints::family_entry": one("entry"),
         "prints::emergency_item": lambda m: [m.c.choice(["conditions", "allergies", "contacts.phone", ""]), m.text(20)],
         "prints::row_print": lambda m: [(row := m.entry()),

@@ -80,6 +80,21 @@ pub struct Style {
     pub compact: bool,
 }
 
+impl Int {
+    /// Python's `float(n)`: the nearest float, halfway to even; None for one too large, where Python raises
+    pub fn to_f64(&self) -> Option<f64> {
+        None
+    }
+}
+
+impl Value {
+    /// Whether U+FFFD is anywhere in the value as [`py_str`] writes it, object keys among it. Of a mended read
+    /// ([`Read::mended`]), a field that holds none lost no surrogate.
+    pub fn holds_replacement(&self) -> bool {
+        false
+    }
+}
+
 impl fmt::Debug for Value {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Value")

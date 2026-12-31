@@ -45,6 +45,11 @@ def point(chance):
 
 
 def rows(chance):
+    yield from first_rows(chance)
+    yield from stored_rows(random.Random("keys_marks stored"))
+
+
+def first_rows(chance):
     keys = ["", " ", "fhir:Observation/1", "csv:h:0123456789abcdef", "a\x1fb", "a\x1eb", "\u03b2\u2082|\U0001f600",
             *(text(chance, 20) for _ in range(30))]
     for key in keys:
@@ -88,12 +93,40 @@ def rows(chance):
             yield "look", [kind, [part, "2026-01-02"]]
 
 
+HELD = [None, "", " ", "\x1f", "k1", " k ", 5, ["k"], "Stra\xdfe", "\u0130ron  A", "\ufb01b\x1fGLUCOSE",
+        "\u0391\u03a3\u0391\u03a3", "\u1e9e", "\u1c89x", "a\ud800"]
+
+
+def stored_rows(chance):
+    """Added after the others, at the end, so that no row before them changes"""
+    for point in ([], ["t"], ["t", None], ["t", 5], ["t", 5.0, 0, 9, "", None], ["t", 5.0, 0, 9, "", ""],
+                  ["t", 5.0, 0, 9, "", 0], ["t", 5.0, 0, 9, "", "<0.5"], ["t", "a\ud800"]):
+        yield "shown", [point]
+    for bad in (None, 5, "x", [], {}, {"rows": None}, {"rows": "x"}, {"rows": {}}):
+        yield "rows_held", [bad]
+    for name in HELD:
+        yield "rows_held", [{"rows": [[name]]}]
+        yield "rows_held", [{"rows": [["Made Up"], ["Other", 5]], "keys": [name]}]
+    yield "rows_held", [{"rows": [[], None, "x", {}, [5]], "keys": "no list"}]
+    yield "rows_held", [{"rows": [["A  b"], ["a B"], ["c"]], "keys": ["k"]}]
+    for _ in range(80):
+        yield "rows_held", [{"rows": [[chance.choice([*NAMES, *HELD, text(chance, 12)])]
+                                      for _ in range(chance.randrange(4))],
+                             "keys": chance.choice([None, [], [chance.choice(HELD), chance.choice(HELD)]])}]
+    yield "point_key", [{"name": "Made \ud800", "unit": "g\udc00/dL"}, ["2026-01-02\ud800", "5\udfff"]]
+    yield "point_key", [{"key": "k\ud800"}, ["2026-01-02", 1, 0, 9, "", ["\ud83d", "\ud83d\ude00"]]]
+
+
 def lines():
     m = server()
-    from server import crossmatch, csvmap, labmap, lookmarks, security, unitchoices
+    from server import crossmatch, crypto, csvmap, labmap, lookmarks, security, unitchoices
     functions = {
         "edit_target": m["edits"].target_hash, "cost_mark": m["oop"].target_hash,
-        "point_key": crossmatch.point_key, "pair_hash": crossmatch.pair_hash, "lab_map": labmap.lookup,
+        # records read from a file are mended before they are stored (jobs.py, export.py)
+        "point_key": lambda series, point: crossmatch.point_key(crypto.mended(series), crypto.mended(point)),
+        "shown": lambda point: crossmatch._shown(crypto.mended(point)),
+        "rows_held": lambda detail: sorted(m["edits"]._rows_held(crypto.mended(detail))),
+        "pair_hash": crossmatch.pair_hash, "lab_map": labmap.lookup,
         "unit_choice": unitchoices.lookup, "csv_map": csvmap.lookup,
         "look": lambda kind, parts: lookmarks.ref(kind, *parts),
     }
