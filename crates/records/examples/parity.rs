@@ -755,9 +755,7 @@ fn parsed(line: &str, keep_decimals: bool) -> Option<(String, Vec<Value>)> {
     let (false, Value::Object(mut call)) = (read.mended, read.value) else {
         return None;
     };
-    let (Value::Str(name), Value::Array(args)) =
-        (call.swap_remove("fn")?, call.swap_remove("args")?)
-    else {
+    let (Value::Str(name), Value::Array(args)) = (call.remove("fn")?, call.remove("args")?) else {
         return None;
     };
     Some((name, args))

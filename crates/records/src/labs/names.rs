@@ -111,6 +111,7 @@ impl LabNames {
         };
         let mut names = LabNames::default();
         for (canon, lab) in labs {
+            let canon = canon.as_str();
             let Value::Object(lab) = lab else {
                 return Err(NamesError::WrongShape);
             };
@@ -119,18 +120,18 @@ impl LabNames {
                 Some(Value::Array(aliases)) => aliases,
                 Some(_) => return Err(NamesError::WrongShape),
             };
-            names.aliases.insert(lower(canon), canon.clone());
+            names.aliases.insert(lower(canon), canon.to_owned());
             for alias in aliases {
                 let Value::Str(alias) = alias else {
                     return Err(NamesError::WrongShape);
                 };
-                names.aliases.insert(lower(alias), canon.clone());
+                names.aliases.insert(lower(alias), canon.to_owned());
             }
             // a code that isn't a text is never the one a source gives, and is said as Python prints it
             let loinc = match lab.get("loinc") {
                 Some(Value::Str(code)) => {
                     if !code.is_empty() {
-                        names.codes.insert(code.clone(), canon.clone());
+                        names.codes.insert(code.clone(), canon.to_owned());
                     }
                     Some(code.clone())
                 }
@@ -149,7 +150,7 @@ impl LabNames {
                 loinc,
                 display: display.filter(|display| !display.is_empty()),
             };
-            names.labs.insert(canon.clone(), lab);
+            names.labs.insert(canon.to_owned(), lab);
         }
         Ok(names)
     }

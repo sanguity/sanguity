@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use indexmap::IndexMap;
-use pycompat::json::{Int, Value};
+use pycompat::json::{Int, Object, Value};
 use pycompat::text::{first, join_words, lower, strip};
 
 use super::names::LabNames;
@@ -123,15 +123,11 @@ fn count(n: usize) -> Value {
     Value::Int(Int::Small(i64::try_from(n).unwrap_or(i64::MAX)))
 }
 
-fn object<const N: usize>(pairs: [(&str, Value); N]) -> IndexMap<String, Value> {
-    pairs.map(|(k, v)| (k.to_owned(), v)).into_iter().collect()
-}
-
 /// The events and their details, in the order added
 #[derive(Default)]
 struct Events<'a> {
     events: Vec<(&'a str, Value)>,
-    details: IndexMap<String, Value>,
+    details: Object,
 }
 
 impl<'a> Events<'a> {
@@ -141,7 +137,7 @@ impl<'a> Events<'a> {
         b: &mut Budget,
         (t, kind, title, sub): (&'a str, &str, &str, &str),
         detail: Value,
-        extra: [(&str, Option<Value>); N],
+        extra: [(&'static str, Option<Value>); N],
     ) -> Result<usize, Stop> {
         let id = self.events.len() + 1;
         let every = [
@@ -152,14 +148,9 @@ impl<'a> Events<'a> {
             ("sub", said(b, sub)?),
         ];
         let extras = extra.iter().filter(|(_, v)| v.is_some()).count();
-        let mut event = IndexMap::with_capacity(every.len() + extras);
+        let mut event = Object::with_capacity(every.len() + extras);
         let extra = extra.into_iter().filter_map(|(k, v)| Some((k, v?)));
-        event.extend(
-            every
-                .into_iter()
-                .chain(extra)
-                .map(|(k, v)| (k.to_owned(), v)),
-        );
+        event.extend(every.into_iter().chain(extra));
         self.details.insert(id.to_string(), detail);
         self.events.push((t, Value::Object(event)));
         Ok(id)
@@ -222,7 +213,7 @@ fn events<'a>(
                 "" => Value::Null,
                 lab => said(b, lab)?,
             };
-            let detail = object([
+            let detail = Object::from([
                 ("type", Value::Str("result".to_owned())),
                 ("order", said(b, order(r))?),
                 ("name", said(b, &r.test)?),
@@ -252,7 +243,7 @@ fn events<'a>(
         let orders: BTreeSet<&str> = day.iter().map(|&r| order(r)).collect();
         let orders = day_sub(&orders.into_iter().collect::<Vec<_>>());
         let flagged = day.iter().filter(|r| !r.flag.is_empty()).count();
-        let detail = object([
+        let detail = Object::from([
             ("type", Value::Str("labday".to_owned())),
             ("ids", Value::Array(ids)),
         ]);
@@ -499,7 +490,7 @@ fn lab(b: &mut Budget, source: &str, s: Keyed) -> Result<Value, Stop> {
     });
     let txt = Value::Array(txt.collect::<Result<_, _>>()?);
     let panel = commonest(&series.panels).unwrap_or_default();
-    Ok(Value::Object(object([
+    Ok(Value::Object(Object::from([
         ("name", said(b, &name)?),
         ("key", said(b, &key)?),
         ("unit", said(b, series.unit)?),
@@ -529,7 +520,7 @@ pub fn build(
     let labs = series.into_iter().map(|s| lab(b, source, s));
     let labs = Value::Array(labs.collect::<Result<_, _>>()?);
     let events = events.into_iter().map(|(_, event)| event).collect();
-    Ok(Value::Object(object([
+    Ok(Value::Object(Object::from([
         ("events", Value::Array(events)),
         ("details", Value::Object(details)),
         ("labs", labs),

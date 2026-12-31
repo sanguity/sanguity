@@ -6,8 +6,7 @@ use std::io::{self, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use indexmap::IndexMap;
-use pycompat::json::{self, Int, Options, Value};
+use pycompat::json::{self, Int, Key, Object, Options, Value};
 use records::Edition;
 use records::import::{
     Answers, Ask, Column, ColumnMap, Columns, Field, Files, HeaderRow, Open, OpenError, SavedLayout,
@@ -58,7 +57,6 @@ impl Open for OnDisk {
     }
 }
 
-type Object = IndexMap<String, Value>;
 type Read<T> = Result<T, &'static str>;
 
 fn object(v: &Value) -> Read<&Object> {
@@ -133,14 +131,14 @@ fn columns(v: &Value) -> Read<Columns> {
     if map.values().all(|v| matches!(v, Value::Object(_))) {
         let files = map
             .iter()
-            .map(|(rel, v)| Ok((rel.clone(), column_map(object(v)?)?)));
+            .map(|(rel, v)| Ok((rel.as_str().to_owned(), column_map(object(v)?)?)));
         return Ok(Columns::PerFile(files.collect::<Read<_>>()?));
     }
     Ok(Columns::All(column_map(map)?))
 }
 
 /// The entries of an object that may be null
-fn entries(v: &Value) -> Read<impl Iterator<Item = (&String, &Value)>> {
+fn entries(v: &Value) -> Read<impl Iterator<Item = (&Key, &Value)>> {
     let map = match v {
         Value::Null => None,
         other => Some(object(other)?),
@@ -227,10 +225,11 @@ pub fn load(folder: &Path) -> Read<Request> {
     let mut ask = Ask::new(edition);
     ask.columns = columns(get("mapping"))?;
     for (rel, v) in entries(get("header_rows"))? {
-        ask.header_rows.insert(rel.clone(), header_row(v)?);
+        ask.header_rows
+            .insert(rel.as_str().to_owned(), header_row(v)?);
     }
     for (rel, v) in entries(get("dates"))? {
-        ask.dates.insert(rel.clone(), answers(v)?);
+        ask.dates.insert(rel.as_str().to_owned(), answers(v)?);
     }
     ask.prefer = day_month(get("prefer"));
     ask.saved = match get("saved") {

@@ -2,14 +2,16 @@
 
 use std::{fmt, slice};
 
-use indexmap::{IndexMap, map};
-
 use crate::float_repr;
 use crate::number::parse_float;
 
+mod object;
+
+pub use object::{Key, Object};
+
 /// A JSON value as Python holds it: a whole number and a float stay apart, and an object keeps its keys' order. Its
-/// `Debug` prints only the type's name, as it may hold a record's text. It takes about 72 bytes besides what it points
-/// to, unlike Python's objects, so a limit on the size of what is read can't be Python's.
+/// `Debug` prints only the type's name, as it may hold a record's text. It takes 32 bytes besides what it points to,
+/// unlike Python's objects, so a limit on the size of what is read can't be Python's.
 ///
 /// `==` isn't Python's: it takes 5 and 5.0 for different values, and a [`Value::Decimal`] written `2.0` and one written
 /// `2.00`, where Python's `==` takes each pair for equal.
@@ -23,7 +25,7 @@ pub enum Value {
     Decimal(f64, Box<str>),
     Str(String),
     Array(Vec<Value>),
-    Object(IndexMap<String, Value>),
+    Object(Object),
 }
 
 /// A whole number
@@ -163,14 +165,10 @@ pub fn read(text: &str, o: &Options) -> Result<Read, JsonError> {
 enum Copying<'a> {
     Array(slice::Iter<'a, Value>, Vec<Value>),
     /// The key is the one whose value is being copied
-    Object(
-        map::Iter<'a, String, Value>,
-        IndexMap<String, Value>,
-        &'a String,
-    ),
+    Object(object::Iter<'a>, Object, &'a Key),
 }
 
-/// By a list, as reading is: the derived one recurses through `IndexMap`'s own, and at 512 deep took nearly 1 MiB of
+/// By a list, as reading is: the derived one recurses through the object's, and at 512 deep took nearly 1 MiB of
 /// stack in a debug build
 impl Clone for Value {
     fn clone(&self) -> Value {
@@ -196,12 +194,12 @@ impl Clone for Value {
                 Value::Object(map) => {
                     let mut rest = map.iter();
                     if let Some((key, first)) = rest.next() {
-                        let copies = IndexMap::with_capacity(map.len());
+                        let copies = Object::with_capacity(map.len());
                         open.push(Copying::Object(rest, copies, key));
                         next = first;
                         continue;
                     }
-                    Value::Object(IndexMap::new())
+                    Value::Object(Object::new())
                 }
             };
             // the copy goes into what holds it, and so does each array and object that it completes
@@ -235,7 +233,7 @@ impl Clone for Value {
 /// An array or object that isn't closed yet, an object with the key whose value comes next
 enum Open {
     Array(Vec<Value>),
-    Object(IndexMap<String, Value>, String),
+    Object(Object, String),
 }
 
 struct Reader<'a> {
@@ -268,10 +266,10 @@ impl<'a> Reader<'a> {
                     self.space();
                     if !self.eat('}') {
                         let key = self.key()?;
-                        open.push(Open::Object(IndexMap::new(), key));
+                        open.push(Open::Object(Object::new(), key));
                         continue;
                     }
-                    Value::Object(IndexMap::new())
+                    Value::Object(Object::new())
                 }
             } else {
                 self.scalar(o.keep_decimals)?
@@ -301,6 +299,8 @@ impl<'a> Reader<'a> {
                             break;
                         }
                         self.need('}')?;
+                        // it was filled a key at a time, so there is room to spare
+                        map.shrink_to_fit();
                         Value::Object(map)
                     }
                 };
@@ -542,10 +542,10 @@ fn write_value(out: &mut String, v: &Value, style: Style) {
             out.push(']');
         }
         Value::Object(map) => {
-            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+            let mut entries: Vec<(&Key, &Value)> = map.iter().collect();
             if style.sort_keys {
                 // UTF-8's byte order is the code points' order, which is Python's
-                entries.sort_unstable_by_key(|&(key, _)| key);
+                entries.sort_unstable_by_key(|&(key, _)| key.as_str());
             }
             out.push('{');
             for (at, (key, item)) in entries.into_iter().enumerate() {
