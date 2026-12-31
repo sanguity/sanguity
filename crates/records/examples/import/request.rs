@@ -152,7 +152,7 @@ fn header_row(v: &Value) -> Read<HeaderRow> {
     let map = object(v)?;
     Ok(HeaderRow {
         line: whole(map.get("line").ok_or("a header row without its line")?)?,
-        headers: texts(map.get("headers").ok_or("a header row without its names")?)?,
+        headers: texts(map.get("headers").ok_or("a header row without its names")?)?.into(),
     })
 }
 

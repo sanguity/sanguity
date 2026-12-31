@@ -1094,7 +1094,7 @@ fn read_table(
         let same = row.len() == matched.headers.len()
             && row
                 .iter()
-                .zip(&matched.headers)
+                .zip(matched.headers.iter())
                 .all(|(cell, was)| lookup_header(cell) == *was);
         if !same {
             return Err(Refusal::OtherHeaderRow { rel: rel.clone() }.into());

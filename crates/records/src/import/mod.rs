@@ -144,7 +144,8 @@ pub enum Columns {
 #[derive(Clone, PartialEq, Eq)]
 pub struct HeaderRow {
     pub line: usize,
-    pub headers: Vec<String>,
+    /// One copy for all the files matched by one row
+    pub headers: Arc<[String]>,
 }
 
 /// A layout remembered from an earlier import
