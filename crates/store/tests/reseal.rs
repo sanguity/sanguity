@@ -705,17 +705,19 @@ fn stopped_after_any_batch_or_file_the_next_start_goes_on() -> Done {
 fn modes_and_the_times_of_build_files_are_kept() -> Done {
     let data = full("times")?;
     let then = SystemTime::UNIX_EPOCH + Duration::new(1_600_000_000, 123_456_789);
+    // ahead of the clock: where a disk notes when a file was last read, reading it doesn't move such a time
+    let read = SystemTime::now() + Duration::from_secs(3600);
     let build = data.join("build/made-up.json");
     let photo = data.join("profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img");
     for path in [&build, &photo] {
-        let times = FileTimes::new().set_modified(then).set_accessed(then);
+        let times = FileTimes::new().set_modified(then).set_accessed(read);
         File::options().write(true).open(path)?.set_times(times)?;
         fs::set_permissions(path, Permissions::from_mode(0o400))?;
     }
     let store = open(&data)?;
     run(&store)?;
     assert_eq!(fs::metadata(&build)?.modified()?, then);
-    assert_eq!(fs::metadata(&build)?.accessed()?, then);
+    assert_eq!(fs::metadata(&build)?.accessed()?, read);
     // so that a backup that skips files by size and time copies it again
     assert_ne!(fs::metadata(&photo)?.modified()?, then);
     for path in [&build, &photo] {
