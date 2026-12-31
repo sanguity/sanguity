@@ -1,0 +1,384 @@
+{
+ "rows": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "u",
+   "action": "view",
+   "detail": null,
+   "ip": "192.0.2.1",
+   "session_id": 5,
+   "item": null,
+   "opened": null
+  },
+  {
+   "id": 2,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "u",
+   "action": "document",
+   "detail": "enc:1:Yw3NKf4d+aYFJlpRlnR+ZZv6VeyiNmtIyCwOpojr/qCz8r9+3MkCdHLNMqcoNmsnF6QbQR1QBCso6vTLONP1",
+   "ip": "192.0.2.1",
+   "session_id": 5,
+   "item": "made-up-document",
+   "opened": "{\"title\":\"Made-up lett\\u00e9r\"}"
+  },
+  {
+   "id": 3,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 2,
+   "actor": "v",
+   "action": "view",
+   "detail": "enc:1:Yw3NKW5Qjb71J5Jc3xFzg1rHCNuvnj6UN77ohifGN0e9N6vRSy2D4H7zgu1SfIwsQMY=",
+   "ip": "192.0.2.2",
+   "session_id": 6,
+   "item": "household",
+   "opened": "{\"on\":\"household\"}"
+  },
+  {
+   "id": 4,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "u",
+   "action": "prep",
+   "detail": "enc:1:Yw3NKSqQi8TsnWQfSHgGMAcXujDSWrhjdbt01REBKmH1S7jKHCEhkWUHgaG3YQuJaoZkPd1qBzIDtpN6gWL1niKgNcec+GnLH0LvkohvIgwd",
+   "ip": null,
+   "session_id": null,
+   "item": "private",
+   "opened": "{\"change\":\"add\",\"kind\":\"question\",\"private\":true}"
+  },
+  {
+   "id": 5,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 2,
+   "actor": "v",
+   "action": "prep",
+   "detail": "enc:1:Yw3NKXcwEaeNQ1eGWZsSpy907BGmjn0N71y+8n2I8sH5F3zLgCvFnOBroRGirQb9XLNnym9C0TxHcu/Do4f0iwKIL58CZvfpSApll3sZcP6W",
+   "ip": null,
+   "session_id": null,
+   "item": "private",
+   "opened": "{\"change\":\"add\",\"kind\":\"question\",\"private\":true}"
+  },
+  {
+   "id": 6,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 2,
+   "actor": "v",
+   "action": "prep",
+   "detail": "enc:1:Yw3NKepDksejGmf5Fa63JzRIO65iylrM6Qx/JGcxklsDhExgqRMZPqOzbMue+1x9Aaht/vdyAkJZkBah0pw=",
+   "ip": "192.0.2.2",
+   "session_id": null,
+   "item": null,
+   "opened": "{\"change\":\"add\",\"kind\":\"note\"}"
+  },
+  {
+   "id": 7,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": null,
+   "actor": "share link",
+   "action": "link",
+   "detail": "enc:1:Yw3NKfG3bvg/owvYbIkDV+JyWvb1OYCV6u2mThgcLOZuG7O1JIWwxsEyZZFEhkEPh0TJRzEwAb4XUA==",
+   "ip": "198.51.100.7",
+   "session_id": null,
+   "item": null,
+   "opened": "{\"change\":\"view\",\"link\":1}"
+  },
+  {
+   "id": 8,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": null,
+   "actor": "scheduled sync",
+   "action": "outside",
+   "detail": "enc:1:Yw3NKQRhy3T6xaoPiWHGcwq5SeVEl1pIZ26bJv/Q37q5muyYAPNJGTbb+UsQQh/+z9tGRzwmG5TtmQcAsxaXmf6kv6jMBm+iKp+4X2c=",
+   "ip": null,
+   "session_id": null,
+   "item": null,
+   "opened": "{\"host\":\"fhir.example.test\",\"purpose\":\"sync\"}"
+  },
+  {
+   "id": 9,
+   "at": 1794744000,
+   "profile_id": null,
+   "actor_id": 1,
+   "actor": "u",
+   "action": "password",
+   "detail": null,
+   "ip": null,
+   "session_id": null,
+   "item": null,
+   "opened": null
+  },
+  {
+   "id": 10,
+   "at": 1794744000,
+   "profile_id": null,
+   "actor_id": null,
+   "actor": "command line",
+   "action": "settings.install",
+   "detail": "enc:1:Yw3NKWIxfPfNIP/PflfOfxrGpG/lzCXnGlSYX6ZeZCY8GFpZx8J7dVVDwqKpcjwyBTqlAWOG9EfhV2lZrgj0YIQ=",
+   "ip": null,
+   "session_id": null,
+   "item": null,
+   "opened": "{\"setting\":\"x\",\"from\":1,\"to\":2.5}"
+  },
+  {
+   "id": 11,
+   "at": 1794744000,
+   "profile_id": null,
+   "actor_id": null,
+   "actor": "start-up",
+   "action": "records.rekey",
+   "detail": "enc:1:Yw3NKY6UlX7/2XcYNZpg5HaDnkh4DVrSeObMiwv2TP1FWh+s9COUw3+t/bOXBlMnuA3J",
+   "ip": null,
+   "session_id": null,
+   "item": null,
+   "opened": "{\"left\":[\"events\"]}"
+  }
+ ],
+ "readers": {
+  "1": [
+   {
+    "id": 8,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": null,
+    "actor": "scheduled sync",
+    "action": "outside",
+    "detail": {
+     "host": "fhir.example.test",
+     "purpose": "sync"
+    },
+    "ip": null,
+    "actor_removed": false
+   },
+   {
+    "id": 7,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": null,
+    "actor": "share link",
+    "action": "link",
+    "detail": {
+     "change": "view",
+     "link": 1
+    },
+    "ip": "198.51.100.7",
+    "actor_removed": false
+   },
+   {
+    "id": 6,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 2,
+    "actor": "v",
+    "action": "prep",
+    "detail": {
+     "change": "add",
+     "kind": "note"
+    },
+    "ip": "192.0.2.2",
+    "actor_removed": false
+   },
+   {
+    "id": 4,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "u",
+    "action": "prep",
+    "detail": {
+     "change": "add",
+     "kind": "question",
+     "private": true
+    },
+    "ip": null,
+    "actor_removed": false
+   },
+   {
+    "id": 3,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 2,
+    "actor": "v",
+    "action": "view",
+    "detail": {
+     "on": "household"
+    },
+    "ip": "192.0.2.2",
+    "actor_removed": false
+   },
+   {
+    "id": 2,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "u",
+    "action": "document",
+    "detail": {
+     "title": "Made-up lettér"
+    },
+    "ip": "192.0.2.1",
+    "actor_removed": false
+   },
+   {
+    "id": 1,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "u",
+    "action": "view",
+    "detail": {},
+    "ip": "192.0.2.1",
+    "actor_removed": false
+   }
+  ],
+  "2": [
+   {
+    "id": 8,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": null,
+    "actor": "scheduled sync",
+    "action": "outside",
+    "detail": {
+     "host": "fhir.example.test",
+     "purpose": "sync"
+    },
+    "ip": null,
+    "actor_removed": false
+   },
+   {
+    "id": 7,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": null,
+    "actor": "share link",
+    "action": "link",
+    "detail": {
+     "change": "view",
+     "link": 1
+    },
+    "ip": "198.51.100.7",
+    "actor_removed": false
+   },
+   {
+    "id": 6,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 2,
+    "actor": "v",
+    "action": "prep",
+    "detail": {
+     "change": "add",
+     "kind": "note"
+    },
+    "ip": "192.0.2.2",
+    "actor_removed": false
+   },
+   {
+    "id": 5,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 2,
+    "actor": "v",
+    "action": "prep",
+    "detail": {
+     "change": "add",
+     "kind": "question",
+     "private": true
+    },
+    "ip": null,
+    "actor_removed": false
+   },
+   {
+    "id": 3,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 2,
+    "actor": "v",
+    "action": "view",
+    "detail": {
+     "on": "household"
+    },
+    "ip": "192.0.2.2",
+    "actor_removed": false
+   },
+   {
+    "id": 2,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "u",
+    "action": "document",
+    "detail": {
+     "title": "Made-up lettér"
+    },
+    "ip": "192.0.2.1",
+    "actor_removed": false
+   },
+   {
+    "id": 1,
+    "at": 1794744000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "u",
+    "action": "view",
+    "detail": {},
+    "ip": "192.0.2.1",
+    "actor_removed": false
+   }
+  ]
+ },
+ "accounts": [
+  {
+   "id": 11,
+   "at": 1794744000,
+   "profile_id": null,
+   "actor_id": null,
+   "actor": "start-up",
+   "action": "records.rekey",
+   "detail": {
+    "left": [
+     "events"
+    ]
+   },
+   "ip": null,
+   "actor_removed": false
+  },
+  {
+   "id": 10,
+   "at": 1794744000,
+   "profile_id": null,
+   "actor_id": null,
+   "actor": "command line",
+   "action": "settings.install",
+   "detail": {
+    "setting": "x",
+    "from": 1,
+    "to": 2.5
+   },
+   "ip": null,
+   "actor_removed": false
+  },
+  {
+   "id": 9,
+   "at": 1794744000,
+   "profile_id": null,
+   "actor_id": 1,
+   "actor": "u",
+   "action": "password",
+   "detail": {},
+   "ip": null,
+   "actor_removed": false
+  }
+ ]
+}

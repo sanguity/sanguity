@@ -119,6 +119,21 @@ class Folders(unittest.TestCase):
     def test_the_committed_copies_are_this_recording(self):
         self.assertEqual(folder.differing(RECORDED, self.collected(self.out, "a")), [])
 
+    def test_a_changed_activity_line_is_seen(self):
+        changed = os.path.join(self.tmp, "changed-line")
+        shutil.copytree(RECORDED, changed)
+        path = os.path.join(changed, "activity.json")
+        with open(path, encoding="utf-8") as f:
+            lines = json.load(f)
+        self.assertEqual(len(lines["rows"]), 11)
+        for row in lines["rows"]:   # a sealed text is there where, and only where, there is something it opens to
+            self.assertEqual(row["detail"] is None, row["opened"] is None)
+        self.assertEqual(folder.differing(changed, RECORDED), [])
+        for change in ({"opened": "{}"}, {"detail": None}):
+            with self.subTest(change), open(path, "w", encoding="utf-8") as f:
+                json.dump({**lines, "rows": [*lines["rows"][:-1], {**lines["rows"][-1], **change}]}, f)
+            self.assertEqual(folder.differing(changed, RECORDED), ["activity.json"])
+
     def test_a_changed_copy_is_seen(self):
         changed = os.path.join(self.tmp, "changed")
         shutil.copytree(RECORDED, changed)

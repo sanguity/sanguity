@@ -26,6 +26,8 @@ use crate::undo::What;
 
 pub mod entries;
 mod held;
+/// The history's table, for its door (`crate::activity`) alone
+pub(crate) use held::activity;
 pub mod install;
 pub mod people;
 mod purge;
@@ -88,6 +90,30 @@ pub fn sealed_columns() -> Vec<(&'static str, &'static str, Style)> {
             def.cols.iter().filter_map(sealed)
         })
         .collect()
+}
+
+/// `text` sealed as it is for that column of a declared table: a row put back from the clear (`crate::undo`)
+pub(crate) fn seal_clear(
+    table: &str,
+    column: &str,
+    key: &DataKey,
+    text: &str,
+) -> Result<String, StoreError> {
+    let declared = DECLARED.iter().copied().flatten();
+    let place = declared
+        .filter(|def| def.table == table)
+        .flat_map(|def| def.cols.iter().map(|held| (def.table, held)))
+        .find(|(_, held)| held.name == column && held.style.is_some())
+        .map(|(table, held)| Place {
+            table,
+            column: held.name,
+        })
+        .ok_or(StoreError::Constraint)?;
+    let sealed = Sealed::seal_at(place, key, &text.to_owned())?;
+    sealed
+        .stored()
+        .map(str::to_owned)
+        .ok_or(StoreError::Constraint)
 }
 
 /// What a table's declaration says, for the statements on it
