@@ -1,0 +1,24 @@
+# Sanguity's Rust: one workspace. See README.md in this folder.
+[workspace]
+resolver = "3"
+members = ["pycompat"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+license-file = "../LICENSE"
+
+# Every crate takes these (`[lints] workspace = true`); pycompat/tests/lints.rs holds them as they are here.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+let_underscore_must_use = "deny"
+assertions_on_constants = "deny"
+
+[profile.dev]
+debug = "line-tables-only"

@@ -39,6 +39,8 @@ dev-keys/
 crates/*/tests/data/*
 !crates/*/tests/data/*.tsv
 crates/*/tests/data/*/
+# ...and the records crate, which "records/" above would hide
+!crates/records/
 # what cargo builds
 crates/target/
 # the install templates (an Unraid template is .xml): no data in them
