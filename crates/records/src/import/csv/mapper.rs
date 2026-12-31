@@ -364,3 +364,12 @@ pub fn match_saved(s: &[(Rel, Sniffed)], saved: &[SavedLayout]) -> BTreeMap<Rel,
         })
         .collect()
 }
+
+/// The remembered layouts of an upload's header rows, or the refusal of one with more than are matched by hand at once.
+/// Not yet written.
+pub fn match_layouts(
+    _s: &[(Rel, Sniffed)],
+    _saved: &[SavedLayout],
+) -> Result<BTreeMap<Rel, i64>, Refusal> {
+    Ok(BTreeMap::new())
+}
