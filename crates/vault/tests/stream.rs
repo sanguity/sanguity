@@ -1212,11 +1212,13 @@ fn reseal_file_keeps_the_mode_and_on_asking_the_times() {
     let folder = Folder::new().unwrap();
     let path = folder.0.join("made-up");
     let then = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::new(1_600_000_000, 7);
+    // ahead of the clock: where a disk notes when a file was last read, reading it doesn't move such a time
+    let read = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
     for before in old_files().unwrap() {
         for keep_times in [true, false] {
             fs::write(&path, &before).unwrap();
             let file = fs::File::options().write(true).open(&path).unwrap();
-            let times = fs::FileTimes::new().set_modified(then).set_accessed(then);
+            let times = fs::FileTimes::new().set_modified(then).set_accessed(read);
             file.set_times(times).unwrap();
             fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
             let done: Result<(), ResealError> =
@@ -1225,7 +1227,7 @@ fn reseal_file_keeps_the_mode_and_on_asking_the_times() {
             let found = fs::metadata(&path).unwrap();
             assert_eq!(found.permissions().mode() & 0o7777, 0o400);
             assert_eq!(found.modified().unwrap() == then, keep_times);
-            assert_eq!(found.accessed().unwrap() == then, keep_times);
+            assert_eq!(found.accessed().unwrap() == read, keep_times);
             assert_ne!(fs::read(&path).unwrap().get(4..8), before.get(4..8));
             fs::remove_file(&path).unwrap();
         }
