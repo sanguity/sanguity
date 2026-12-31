@@ -1,0 +1,109 @@
+# The fuzz targets, run by `cargo fuzz` (.github/workflows/fuzz.yml): a workspace of its own, so that neither what is
+# shipped nor its lock file and licence check holds libFuzzer. See ../README.md.
+[package]
+name = "fuzz"
+description = "Fuzz targets for the readers of Sanguity's crates"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+pycompat = { path = "../pycompat" }
+records = { path = "../records" }
+vault = { path = "../vault" }
+# as ../Cargo.toml has them: the targets make their own streams, envelopes and hashes
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "getrandom", "zeroize"] }
+argon2 = { version = "0.6.0", default-features = false, features = ["zeroize"] }
+scrypt = { version = "0.12.0", default-features = false }
+
+[[bin]]
+name = "csv"
+path = "fuzz_targets/csv.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "date_parse"
+path = "fuzz_targets/date_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "envelope"
+path = "fuzz_targets/envelope.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_read"
+path = "fuzz_targets/json_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "key_file"
+path = "fuzz_targets/key_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "open_small"
+path = "fuzz_targets/open_small.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "open_stream"
+path = "fuzz_targets/open_stream.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "password_text"
+path = "fuzz_targets/password_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "phone_keys"
+path = "fuzz_targets/phone_keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "regex_text"
+path = "fuzz_targets/regex_text.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+let_underscore_must_use = "deny"
+assertions_on_constants = "deny"
+string_slice = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"

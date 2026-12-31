@@ -19,8 +19,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use indexmap::IndexMap;
-use pycompat::json::{Style, Value, py_str, write};
+use pycompat::json::{Key, Object, Style, Value, py_str, write};
 use pycompat::text::{is_space, join_words, lower, strip};
 use sha1::Sha1;
 use sha2::Digest;
@@ -53,7 +52,7 @@ impl fmt::Display for PrintError {
 impl std::error::Error for PrintError {}
 
 /// An object of the given keys and values, in their order
-fn object<'a>(entries: impl Iterator<Item = (&'a String, &'a Value)>) -> Value {
+fn object<'a>(entries: impl Iterator<Item = (&'a Key, &'a Value)>) -> Value {
     Value::Object(
         entries
             .map(|(key, value)| (key.clone(), value.clone()))
@@ -124,7 +123,7 @@ pub fn rules_print(rules: &[Value]) -> Result<String, PrintError> {
             };
             ["match", "regex", "name", "minutes"]
                 .iter()
-                .map(|field| rule.get(*field).cloned().ok_or(PrintError::NotARule))
+                .map(|field| rule.get(field).cloned().ok_or(PrintError::NotARule))
                 .collect::<Result<Vec<_>, _>>()
                 .map(Value::Array)
         })
@@ -224,7 +223,7 @@ pub fn export_named(kind: Named, entry: &Value) -> Result<String, PrintError> {
     };
     let said: Vec<String> = parts
         .iter()
-        .map(|part| fields.get(*part).map_or_else(|| "None".to_owned(), py_str))
+        .map(|part| fields.get(part).map_or_else(|| "None".to_owned(), py_str))
         .collect();
     Ok(said.join("|"))
 }
@@ -285,12 +284,7 @@ impl Export {
     }
 
     /// The id of a practitioner, organization, location or device, one per name and `more`; None for a blank name
-    pub fn export_party(
-        &self,
-        resource: &str,
-        name: &Value,
-        more: &IndexMap<String, Value>,
-    ) -> Option<String> {
+    pub fn export_party(&self, resource: &str, name: &Value, more: &Object) -> Option<String> {
         /// `json.dumps(more, sort_keys=True)`
         const STYLE: Style = Style {
             ascii: true,

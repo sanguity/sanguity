@@ -1,7 +1,6 @@
 //! What a parse returns, held to what the app can load.
 
-use indexmap::IndexMap;
-use pycompat::json::{Int, Options, Value, read};
+use pycompat::json::{Int, Object, Options, Value, read};
 use records::import::{Broken, Read, check};
 
 /// A parse whose data is this JSON; None if it isn't JSON
@@ -21,7 +20,7 @@ fn object(pairs: Vec<(&str, Value)>) -> Value {
         pairs
             .into_iter()
             .map(|(k, v)| (k.to_owned(), v))
-            .collect::<IndexMap<_, _>>(),
+            .collect::<Object>(),
     )
 }
 

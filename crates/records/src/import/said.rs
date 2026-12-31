@@ -84,9 +84,11 @@ pub enum Refusal {
 const NEEDS: &str = "A lab spreadsheet needs a column for the date, the test name and the result value (headers such \
                      as “Date”, “Test” and “Value”), and can have the unit and the reference range too.";
 /// Columns listed of one file, characters of a name, and of a file's path
-const SAID_COLUMNS: usize = 12;
+pub(crate) const SAID_COLUMNS: usize = 12;
 const SAID_CHARS: usize = 40;
 const SAID_PATH: usize = 80;
+/// Different header rows matched in one upload
+pub(crate) const MAX_LAYOUTS: usize = 10;
 /// A name the phone app quotes is cut to this
 const QUOTED_CHARS: usize = 80;
 
@@ -285,7 +287,7 @@ impl Refusal {
                 out
             }
             Refusal::TooManyLayouts { n } => format!(
-                "These spreadsheets have {n} different rows of column names, and at most 10 can be matched at a time. \
+                "These spreadsheets have {n} different rows of column names, and at most {MAX_LAYOUTS} can be matched at a time. \
                  Upload fewer of them together: spreadsheets with the same column names are matched once."
             ),
             Refusal::NotLabSpreadsheet { files, more } => not_lab_spreadsheets(files, *more, e),

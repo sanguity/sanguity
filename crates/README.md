@@ -22,6 +22,26 @@ cargo deny check                # needs cargo-deny
 
 From the repository's root, `python3 tools/run_tests.py crates/<crate>/tests/<name>.rs` runs one test file.
 
+## Fuzzing
+
+[`fuzz`](fuzz/) has a target for the main readers of text or sealed bytes from outside: `csv`, `date_parse`, `envelope`,
+`json_read`, `key_file`, `open_small`, `open_stream`, `password_text`, `phone_keys` and `regex_text`. It is a workspace
+of its own, so nothing shipped holds libFuzzer (whose licence has NCSA beside MIT or Apache-2.0).
+`.github/workflows/fuzz.yml` runs each for 10 minutes weekly and by hand, on the nightly compiler it names; everything
+else stays on the stable one. A failure prints the target, the kind of failure and the seed alone.
+
+The seed is where a run starts, not a replay of it: two runs with one seed part ways. To find a failure again, empty
+`fuzz/corpus/TARGET`, then from this folder, with cargo-fuzz and that nightly, run for longer than the workflow does,
+and again with other seeds:
+
+```sh
+cargo +nightly-2026-12-15 fuzz run TARGET -- -seed=SEED -max_len=4096 -dict="$PWD/fuzz/words.dict" -timeout=60 \
+    -rss_limit_mb=2048 -malloc_limit_mb=65   # envelope: -len_control=0 too
+```
+
+What a target does is a function in `fuzz/src/lib.rs`, which `vault/tests/fuzz_targets.rs` also runs over generated
+input in the ordinary tests; `csv`'s is in `fuzz/src/csv_import.rs`, run by `records/tests/fuzz_csv.rs`. Each find becomes an ordinary test in its crate.
+
 ## Rules
 
 - No `unsafe`, and no panic on any input. Clippy refuses `unwrap`, `expect`, `panic!` and indexing everywhere but in

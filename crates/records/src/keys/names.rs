@@ -171,6 +171,34 @@ pub fn unit_for(canon: &str, u: &str) -> String {
     u
 }
 
+/// `_split_for`: [`unit_for`] as it was before per cubic millimetre was one unit with per microlitre, for whether
+/// `resolve_name` names a second unit's series "<test> (<lab>)". Not [`unit_for`]. Frozen, as [`unit_split`] is: a
+/// change would give a re-uploaded file's series other names than before.
+pub fn split_for(canon: &str, u: &str) -> String {
+    let u = replace_each(counts_split(u), NORM);
+    let mut u = replace_each(u, CMM_SPLIT);
+    u = replace_each(u, &[("seconds", "sec"), ("secs", "sec")]);
+    if matches!(
+        canon,
+        "Sodium, Blood" | "Potassium, Blood" | "Chloride, Blood" | "Anion Gap" | "CO2"
+    ) {
+        u = u.replace("meq/l", "mmol/l");
+    }
+    if canon == "MCHC" {
+        u = u.replace('%', "g/dl");
+    }
+    u
+}
+
+/// `_CMM_SPLIT`: per cubic millimetre as `split_for` alone reads it. Frozen.
+const CMM_SPLIT: &[(&str, &str)] = &[
+    ("tho/cmm", "k/ul"),
+    ("thou/cmm", "k/ul"),
+    ("k/cmm", "k/ul"),
+    ("mil/cmm", "m/ul"),
+    ("m/cmm", "m/ul"),
+];
+
 /// `unit_key`: a looser comparable form than [`unit_norm`], for whether two sources' series can share a chart. It is
 /// stored too, in the hash a unit choice is found by (`unitchoices.lookup`): frozen, with what it is made of, as a
 /// change loses people's unit choices.

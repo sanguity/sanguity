@@ -29,7 +29,8 @@ from pycompat_tables import keys_marks, keys_medication, keys_prints, keys_sourc
 
 PEPPER = keys_marks.PEPPER                                 # made up, the bytes 0 to 31: the Rust's too
 CURRENT, OLDER = bytes(range(32)), hashlib.sha256(b"made-up key 1").digest()
-SOURCES = ["crates/records/src/keys/*.rs", "crates/vault/src/lookup.rs"]
+SOURCES = ["crates/records/src/keys/*.rs", "crates/records/src/labs/names.rs", "crates/records/src/labs/units.rs",
+           "crates/vault/src/lookup.rs"]
 SIZES = (0, 1, 1 << 20, (2 << 20) + 1)
 FIELD_SIZES = (0, 1, 5000)
 PASSWORDS = ("correct horse battery staple", "caf\u00e9 au lait \U0001F600", "cafe\u0301 \u0130\xdf\u017f \xa0", "")
@@ -73,7 +74,8 @@ def _covers():
                   "carespace_labitem_id carespace_labday_id carespace_document_id carespace_series pdf_result_id "
                   "pdf_repeat_id pdf_labday_id csv_labday_id is_day_key is_record_key is_plain_key named_key "
                   "said_source document_key",
-        "names": "name_norm even_header unit_plain unit_ident unit_norm unit_key unit_split unit_for test_of",
+        "names": "name_norm even_header unit_plain unit_ident unit_norm unit_key unit_split unit_for test_of split_for",
+        "units": "is_unit same_unit after_number",
         "medication": "med_key",
         "marks": "edit_target cost_mark point_key pair_hash lab_map unit_choice csv_map look shown rows_held",
         "timed": "workout ecg app_dose record_id receiver_id glucose_hae_id hae_time_id hae_night_id "
@@ -101,6 +103,13 @@ def _covers():
         "lookup::DocumentBytes::of": "lookup::DocumentBytes::of",
         "lookup::CalendarIds::uid": "lookup::CalendarIds::uid",
         "lookup::CalendarIds::tag": "lookup::CalendarIds::tag",
+        "names::LabNames::canonical": "names::LabNames::built_in names::LabNames::as_reported names::LabNames::canonical",
+        "names::LabNames::read": "names::LabNames::read",
+        "names::LabNames::loinc_of": "names::LabNames::loinc_of",
+        "names::LabNames::series": "names::LabNames::series",
+        "names::LabNames::specimen_said": "names::LabNames::specimen_said",
+        "names::LabNames::resolve": "names::LabNames::resolve names::SeriesUnits::add",
+        "names::SeriesUnits::unit": "names::SeriesUnits::unit",
     }.items():
         out[call] = tuple(functions.split())
     return out
@@ -190,6 +199,17 @@ def medication_words():
     forms = medications._FORM.split("|")
     amounts = [s for s in spellings(medications._FORM_WORD.pattern) if s not in forms]
     return forms, [*amounts, "mg", "mcg", "ml", "%"], spellings(medications._DENOM)
+
+
+@functools.lru_cache(maxsize=None)
+def lab_words():
+    """(every lab's name and alias of lab-aliases.json, their LOINC codes, words of panels and specimens, what may
+    stand after a number)"""
+    from pycompat_tables import lab_names, lab_unit
+    from server.importers import common
+    names = lab_names.listed(common)
+    codes = [d["loinc"] for d in common.lab_defs().values() if d.get("loinc")]
+    return names, codes, lab_names.specimens(), lab_unit.units_written() + lab_unit.SHAPES + lab_unit.FLAGS
 
 
 class Make:
@@ -289,6 +309,28 @@ class Make:
             return unit
         return c.choice([unit.upper(), unit.title(), " " + unit.replace("/", " / "), unit.replace("u", "\xb5"),
                          unit.replace("u", "\u03bc"), unit + self.word(), "cells " + unit])
+
+    def lab_name(self):
+        c = self.c
+        name = c.choice(lab_words()[0]) if c.randrange(4) else c.choice([self.word(), "", self.text(8)])
+        return c.choice([name, name, name.upper(), name.lower(), f" {name}\t"])
+
+    def loinc(self):
+        c = self.c
+        return c.choice(["", "", c.choice(lab_words()[1]), f" {c.choice(lab_words()[1])} ", "99999-9", self.text(8)])
+
+    def panel(self):
+        c = self.c
+        return c.choice([c.choice(lab_words()[2]), c.choice(lab_words()[2]) + " " + self.word(), self.word()])
+
+    def reported(self, name):
+        from server.importers import common
+        return [common.name_norm(name)] if self.c.randrange(5) == 0 else []
+
+    def after(self):
+        c = self.c
+        said = [c.choice(lab_words()[3]) for _ in range(c.randrange(1, 4))]
+        return " ".join(said).strip() or "mg"
 
     def medication(self):
         c = self.c
@@ -422,6 +464,25 @@ def _generators():
         "names::unit_for": lambda m: [m.c.choice([*canons(), m.word()]),
                                       m.c.choice([m.unit() or "", m.word(), "mEq/L", "% meq/l", "secsecs"])],
         "names::test_of": lambda m: [m.c.choice([None, "", m.word()]), m.word()],
+        "names::split_for": lambda m: [m.c.choice([*canons(), *lab_words()[0]]), m.unit() or ""],
+        "names::LabNames::canonical": lambda m: [name := m.lab_name(), m.loinc(), m.reported(name)],
+        "names::LabNames::read": lambda m: [m.lab_name(), m.loinc()],
+        "names::LabNames::loinc_of": lambda m: [name := m.lab_name(), m.reported(name)],
+        "names::LabNames::series": lambda m: [name := m.lab_name(), m.loinc(),
+                                              [m.panel() for _ in range(m.c.randrange(3))],
+                                              m.c.choice([None, m.panel()]), m.reported(name)],
+        "names::LabNames::specimen_said": lambda m: [m.lab_name(), [m.panel() for _ in range(m.c.randrange(3))],
+                                                     m.c.choice([None, m.panel()])],
+        "names::LabNames::resolve": lambda m: [name := m.lab_name(), m.unit() or "", m.word(),
+                                               [[m.c.choice([name, name.lower(), m.lab_name()]), m.unit() or ""]
+                                                for _ in range(m.c.randrange(4))], m.reported(name)],
+        "names::SeriesUnits::unit": lambda m: [[[m.c.choice("aAb"), m.unit() or ""] for _ in range(m.c.randrange(4))],
+                                               m.c.choice("aAb")],
+        "units::is_unit": lambda m: [m.c.choice([m.after(), m.unit() or "", m.text(12)]), m.c.randrange(2) == 0],
+        "units::same_unit": lambda m: [a := m.unit() or "", m.c.choice([a, a.upper(), m.unit() or "", m.after()]),
+                                       m.c.choice([*canons(), "", m.lab_name()])],
+        "units::after_number": lambda m: [m.after(), m.c.choice(["", m.unit() or ""]), m.c.randrange(4) == 0,
+                                          m.c.choice([*canons(), "", m.lab_name()])],
         "marks::edit_target": one("key"),
         "marks::cost_mark": one("key"),
         "marks::point_key": lambda m: [m.series(), m.point()],
@@ -615,6 +676,13 @@ def _direct():
             return crossmatch.pair_hash(*text.split("\x1e"))
         return lookmarks.ref(*text.split("\x1e"))
 
+    def reading(function):
+        """function, its last argument the names read as reported"""
+        def call(*args):
+            with common.as_reported(args[-1]):
+                return function(*args[:-1])
+        return call
+
     def file_name(key, text):
         held = crypto.keyring._handed
         crypto.keyring.hand_over([bytes.fromhex(key)])
@@ -638,6 +706,20 @@ def _direct():
         "lookup::CalendarIds::tag": lambda key: notify._refill_tag(None, key),
         "lookup::payment_account_key": lambda pid: jobs._account_key(None, int(pid)),
         "lookup::file_name": file_name,
+        "names::split_for": common._split_for,
+        "names::LabNames::canonical": reading(common.canonical_lab),
+        "names::LabNames::read": common.canonical_lab,
+        "names::LabNames::loinc_of": reading(common.loinc_of),
+        "names::LabNames::series": reading(
+            lambda name, loinc, panels, specimen: common.series_name(name, loinc, *panels, specimen=specimen)),
+        "names::LabNames::specimen_said": lambda name, panels, specimen:
+            common.specimen_said(name, *panels, specimen=specimen),
+        "names::LabNames::resolve": reading(
+            lambda name, unit, org, series: common.resolve_name(name, unit, org, {n: {"unit": u} for n, u in series})),
+        "names::SeriesUnits::unit": lambda series, name: dict(series).get(name),
+        "units::is_unit": csv_labs._is_unit,
+        "units::same_unit": csv_labs._same_unit,
+        "units::after_number": csv_labs._after_number,
         "security": security,
     }
 
