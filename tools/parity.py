@@ -76,8 +76,10 @@ def _covers():
         "names": "name_norm even_header unit_plain unit_ident unit_norm unit_key unit_split unit_for test_of",
         "medication": "med_key",
         "marks": "edit_target cost_mark point_key pair_hash lab_map unit_choice csv_map look shown rows_held",
-        "timed": "workout ecg app_dose record_id receiver_id glucose_hae_id hae_time_id hae_night_id",
-        "prints": "family_entry emergency_item row_print rules_print config_print cookie_suffix offsite_target export_named",
+        "timed": "workout ecg app_dose record_id receiver_id glucose_hae_id hae_time_id hae_night_id "
+                 "dose_holds_replacement",
+        "prints": "family_entry emergency_item row_print rules_print config_print cookie_suffix "
+                  "offsite_target export_named",
         "lookup": "lookup payment_account_key file_name",
     }
     for module, names in plain.items():
@@ -436,9 +438,11 @@ def _generators():
         "timed::workout": lambda m: [m.when(), m.when(), m.c.choice(["HKWorkoutActivityTypeRunning", "", "a|b",
                                                                       m.text()])],
         "timed::ecg": lambda m: [m.c.choice(["ecg", "rhythm"]), m.when()],
+        "timed::dose_holds_replacement": lambda m: [m.c.choice([m.value(), "a\ufffd", "x" * 299 + " \ufffd"]),
+                                                    m.c.choice([m.value(), "\ufffd"]), m.value()],
         "timed::record_id": lambda m: [m.c.choice(["glucose", "period", "flow"]), m.value(), m.value()],
         "timed::receiver_id": lambda m: [m.c.choice(["sleep", "ex", "heart_rate"]),
-                                         m.c.choice(keys_timed.UUIDS), m.word()],
+                                         m.c.choice([m.c.choice(keys_timed.UUIDS), m.word()]), m.word()],
         "timed::glucose_hae_id": lambda m: [m.when()],
         "timed::hae_time_id": lambda m: [m.value(), m.when()],
         "timed::hae_night_id": lambda m: [m.value(), m.value(), m.when()[:10]],
@@ -446,7 +450,8 @@ def _generators():
         "marks::shown": lambda m: [m.fields()],
         "marks::rows_held": lambda m: [{"rows": [[m.value()] for _ in range(m.c.randrange(4))],
                                         "keys": m.c.choice([None, m.fields()])}],
-        "prints::export_named": lambda m: [m.c.choice(["record", "appointment", "problem", "relative"]), m.entry()],
+        "prints::export_named": lambda m: [m.c.choice(["record", "appointment", "problem", "relative", "series", "ecg"]),
+                                          m.entry()],
         "prints::family_entry": one("entry"),
         "prints::emergency_item": lambda m: [m.c.choice(["conditions", "allergies", "contacts.phone", ""]), m.text(20)],
         "prints::row_print": lambda m: [(row := m.entry()),

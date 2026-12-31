@@ -7,7 +7,7 @@ pub mod json;
 pub mod number;
 pub mod re;
 pub mod text;
-pub mod unicode;
+mod unicode;
 mod unicode_tables;
 
 pub use float::float_repr;

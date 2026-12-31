@@ -468,6 +468,9 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         }
         "timed::app_dose" => timed::app_dose(any(0)?, any(1)?, &time(2)?, any(3)?)
             .map_or(Some(Said::Refused), optional),
+        "timed::dose_holds_replacement" => {
+            truth(timed::dose_holds_replacement(any(0)?, any(1)?, any(2)?))
+        }
         "timed::record_id" => optional(timed::record_id(text(0)?, any(1)?, any(2)?)),
         "timed::receiver_id" => {
             timed::receiver_id(text(0)?, any(1)?, text(2)?).map_or(Some(Said::Refused), optional)
@@ -501,6 +504,8 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
                 "appointment" => prints::Named::Appointment,
                 "problem" => prints::Named::Problem,
                 "relative" => prints::Named::Relative,
+                "series" => prints::Named::Series,
+                "ecg" => prints::Named::Ecg,
                 _ => return None,
             };
             or_refused(prints::export_named(kind, any(1)?))

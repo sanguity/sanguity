@@ -11,6 +11,9 @@ use crate::text::is_printable;
 /// A JSON value as Python holds it: a whole number and a float stay apart, and an object keeps its keys' order. Its
 /// `Debug` prints only the type's name, as it may hold a record's text. It takes about 72 bytes besides what it points
 /// to, unlike Python's objects, so a limit on the size of what is read can't be Python's.
+///
+/// `==` isn't Python's: it takes 5 and 5.0 for different values, and a [`Value::Decimal`] written `2.0` and one written
+/// `2.00`, where Python's `==` takes each pair for equal.
 #[derive(PartialEq)]
 pub enum Value {
     Null,
@@ -83,7 +86,11 @@ pub struct Style {
 impl Int {
     /// Python's `float(n)`: the nearest float, halfway to even; None for one too large, where Python raises
     pub fn to_f64(&self) -> Option<f64> {
-        None
+        let x: f64 = match self {
+            Int::Small(n) => n.to_string().parse().ok()?,
+            Int::Big(digits) => digits.parse().ok()?,
+        };
+        x.is_finite().then_some(x)
     }
 }
 
@@ -91,7 +98,7 @@ impl Value {
     /// Whether U+FFFD is anywhere in the value as [`py_str`] writes it, object keys among it. Of a mended read
     /// ([`Read::mended`]), a field that holds none lost no surrogate.
     pub fn holds_replacement(&self) -> bool {
-        false
+        py_str(self).contains(char::REPLACEMENT_CHARACTER)
     }
 }
 

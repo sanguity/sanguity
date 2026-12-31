@@ -16,11 +16,11 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use pycompat::json::{Int, Style, Value, py_str, write};
-use pycompat::text::{first, is_space, lower, strip};
+use pycompat::text::{casefold, first, is_space, join_words, lower, strip};
 use vault::lookup::{Label, lookup};
 use vault::password::Pepper;
 
-use super::names::{even_header, name_norm, unit_ident, unit_key};
+use super::names::{even_header, name_norm, test_of, unit_ident, unit_key};
 use super::shared::{falsy, said, said_or_empty};
 use super::source::Field;
 
@@ -56,8 +56,9 @@ pub fn cost_mark(pepper: &Pepper, key: &str) -> String {
     lookup(pepper, Label::CostMark, key.as_bytes())
 }
 
-/// The value as reported, else the number, of a point `[time, number, low, high, flag, shown, src]`. Only null and `""`
-/// count as not reported, so this isn't `said_or_empty`: a 0 is written.
+/// The value as reported (`crossmatch._shown`), else the number, of a point
+/// `[time, number, low, high, flag, shown, src]`. Only null and `""` count as not reported, so this isn't
+/// `said_or_empty`: a 0 is written.
 pub fn shown(point: &[Value]) -> String {
     match point.get(5) {
         Some(Value::Null) => {}
@@ -73,8 +74,31 @@ pub fn shown(point: &[Value]) -> String {
 
 /// What a lab report's details hold, by which an edit finds its event among those that share a key
 /// (`edits._rows_held`): each row's own key, else `test:` and its name, its spaces joined and case folded
-pub fn rows_held(_detail: &Value) -> BTreeSet<String> {
-    BTreeSet::new()
+pub fn rows_held(detail: &Value) -> BTreeSet<String> {
+    let mut held = BTreeSet::new();
+    let Value::Object(detail) = detail else {
+        return held;
+    };
+    let Some(Value::Array(rows)) = detail.get("rows") else {
+        return held;
+    };
+    let keys: &[Value] = match detail.get("keys") {
+        Some(Value::Array(keys)) => keys,
+        _ => &[],
+    };
+    for (at, row) in rows.iter().enumerate() {
+        if let Some(Value::Str(key)) = keys.get(at)
+            && !strip(key).is_empty()
+        {
+            held.insert(key.clone());
+        } else if let Value::Array(row) = row
+            && let Some(Value::Str(name)) = row.first()
+            && !strip(name).is_empty()
+        {
+            held.insert(format!("test:{}", casefold(&join_words(name))));
+        }
+    }
+    held
 }
 
 /// What identifies a result across re-imports: its series' key (else its test's name), unit, time and value, joined
@@ -93,12 +117,12 @@ pub fn point_key(series: &Value, point: &Value) -> Result<String, MarkError> {
             // a series named for its unit is still of the test it had (`units.test_of`)
             let asked = match series.get("unitAsk") {
                 Some(Value::Object(asked)) => match asked.get("test") {
-                    Some(test @ Value::Str(_)) => Some(test),
+                    Some(Value::Str(test)) => Some(test.as_str()),
                     _ => None,
                 },
                 _ => None,
             };
-            let test = said_or_empty(asked.or_else(|| series.get("name")));
+            let test = test_of(asked, &said_or_empty(series.get("name")));
             Cow::Owned(format!("n:{}", lower(strip(&test))))
         }
     };

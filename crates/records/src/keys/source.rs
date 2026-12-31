@@ -21,8 +21,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use pycompat::float_repr;
 use pycompat::json::{Value, py_str};
 use pycompat::number::{format_fixed, format_g};
-use pycompat::text::{first, is_space, join_words, lower, strip};
-use pycompat::unicode::{Major, decimal, major};
+use pycompat::text::{Major, decimal, first, is_space, join_words, lower, major, strip};
 use sha2::{Digest, Sha256};
 use vault::error::VaultError;
 use vault::lookup::DocumentBytes;
@@ -43,7 +42,7 @@ pub enum Field<'a> {
 pub enum KeyError {
     /// A payment that is no object
     NotAPayment,
-    /// A claim number that is a list or an object
+    /// A claim number or claimKey that is a list or an object
     Unhashable,
 }
 
@@ -174,13 +173,10 @@ fn money(amount: &Value) -> Option<String> {
     let x = match amount {
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::Float(x) | Value::Decimal(x, _) => *x,
-        Value::Int(_) => {
-            // the digits read as the nearest float, as Python turns a whole number into one
-            match py_str(amount).parse::<f64>() {
-                Ok(x) if x.is_finite() => x,
-                _ => return Some("too large".to_owned()),
-            }
-        }
+        Value::Int(n) => match n.to_f64() {
+            Some(x) => x,
+            None => return Some("too large".to_owned()),
+        },
         _ => return None,
     };
     Some(format_fixed(x, 2))
@@ -280,10 +276,22 @@ impl Unique {
 
     /// `key`; if taken, `hash` where there is one (C-CDA and Epic: the content hash); if that is taken too, `:2`,
     /// `:3` and so on
-    pub fn take(&mut self, _key: String, _hash: Option<&str>) -> Taken {
-        Taken {
-            key: String::new(),
-            held: false,
+    pub fn take(&mut self, key: String, hash: Option<&str>) -> Taken {
+        let held = self.used.contains(&key);
+        let base = match hash {
+            Some(hash) if held => hash.to_owned(),
+            _ => key,
+        };
+        if self.used.insert(base.clone()) {
+            return Taken { key: base, held };
+        }
+        let n = self.numbered.entry(base.clone()).or_insert(1);
+        loop {
+            *n += 1;
+            let key = format!("{base}:{n}");
+            if self.used.insert(key.clone()) {
+                return Taken { key, held };
+            }
         }
     }
 }
@@ -296,8 +304,13 @@ pub struct FirstUnused {
 
 impl FirstUnused {
     /// The first candidate not used yet, never an absent or empty one; None when every one is taken
-    pub fn take(&mut self, _candidates: &[Option<String>]) -> Option<String> {
-        None
+    pub fn take(&mut self, candidates: &[Option<String>]) -> Option<String> {
+        let key = candidates
+            .iter()
+            .flatten()
+            .find(|k| !k.is_empty() && !self.used.contains(*k))?;
+        self.used.insert(key.clone());
+        Some(key.clone())
     }
 }
 
@@ -393,8 +406,11 @@ pub fn claim_detail_id(importer: &str, detail: &str) -> String {
 
 /// By a UHC export's claim key, where it has one. A claimKey that is a list or an object, an empty one too, is an
 /// error: Python's UHC import fails on it (`claims_uhc.py` looks the claim's details up by it).
-pub fn claim_key_id(_importer: &str, _claim_key: &Value) -> Result<Option<String>, KeyError> {
-    Ok(None)
+pub fn claim_key_id(importer: &str, claim_key: &Value) -> Result<Option<String>, KeyError> {
+    match claim_key {
+        Value::Array(_) | Value::Object(_) => Err(KeyError::Unhashable),
+        key => Ok((!falsy(key)).then(|| format!("{importer}:key:{}", py_str(key)))),
+    }
 }
 
 // ---------------------------------------------------------------- series
@@ -456,8 +472,8 @@ pub fn pdf_file_id(file: impl Read) -> io::Result<String> {
 }
 
 /// A document added by hand: `documents:` and the keyed hash of its bytes, an error if they can't be read to the end
-pub fn document_key(_hashes: &DocumentBytes, _file: impl Read) -> Result<String, VaultError> {
-    Ok(String::new())
+pub fn document_key(hashes: &DocumentBytes, file: impl Read) -> Result<String, VaultError> {
+    Ok(format!("documents:{}", hashes.of(file)?))
 }
 
 // ---------------------------------------------------------------- FHIR

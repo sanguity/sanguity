@@ -10,19 +10,22 @@
 //! - [`offsite_target`]: `offsite_jobs.target_id`, the `offsite_copies` table's `target`.
 //! - [`Export`]: the ids of `fhir_export.Bundle`, the same in every export of the same record.
 //!
-//! What is read from JSON here must hold no lone surrogate: [`pycompat::json::read`] makes U+FFFD of one, and the
-//! print would then differ from Python's, so a caller refuses such a text ([`pycompat::json::Read::mended`]).
+//! [`pycompat::json::read`] makes U+FFFD of a lone surrogate ([`pycompat::json::Read::mended`]). These take such a
+//! text as it is, because the server mends a record's texts the same way before it stores them, and makes these of the
+//! stored text: [`family_entry`], [`emergency_item`], [`export_named`] and [`Export`]'s ids. The others don't: Python
+//! fails on such a text there, or writes the surrogate's escape, so a caller of [`row_print`], [`rules_print`],
+//! [`config_print`], [`cookie_suffix`] or [`offsite_target`] refuses a mended read.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use indexmap::IndexMap;
-use pycompat::json::{Style, Value, write};
+use pycompat::json::{Style, Value, py_str, write};
 use pycompat::text::{is_space, join_words, lower, strip};
 use sha1::Sha1;
 use sha2::Digest;
 
-use super::shared::{said, said_or_empty, sha};
+use super::shared::{falsy, said, said_or_empty, sha};
 use super::source::Field;
 
 /// `6d1c3f2e-2a5b-5c1f-9a0e-205f4e1b0c3d`, the namespace of every id an export writes
@@ -37,6 +40,8 @@ pub enum PrintError {
     NotAnObject,
     /// A workout rule without its four fields
     NotARule,
+    /// A recording with neither a key nor a start
+    NoStart,
 }
 
 impl fmt::Display for PrintError {
@@ -179,12 +184,49 @@ pub enum Named {
     Problem,
     /// A relative's family history entry
     Relative,
+    /// A lab series, for a result no report holds: its `key`, else the words of its name, else `Result`
+    Series,
+    /// An ECG or a rhythm notification: its `key`, else its `start`
+    Ecg,
 }
 
 /// What names an entry in its export id: its `key`, else what it says (`fhir_export.py`). Give it to
 /// [`Export::export_id`] as a [`Field::Text`].
-pub fn export_named(_kind: Named, _entry: &Value) -> Result<String, PrintError> {
-    Ok(String::new())
+pub fn export_named(kind: Named, entry: &Value) -> Result<String, PrintError> {
+    /// `json.dumps(x, sort_keys=True)`
+    const STYLE: Style = Style {
+        ascii: true,
+        sort_keys: true,
+        compact: false,
+    };
+    let Value::Object(fields) = entry else {
+        return Err(PrintError::NotAnObject);
+    };
+    if let Some(key) = fields.get("key")
+        && !falsy(key)
+    {
+        return Ok(py_str(key));
+    }
+    let parts: &[&str] = match kind {
+        Named::Record => &["k", "t", "title", "sub"],
+        Named::Appointment => &["t", "title"],
+        Named::Problem => &["type", "name", "date"],
+        Named::Relative => return Ok(write(entry, STYLE)),
+        Named::Series => {
+            let name = join_words(&said_or_empty(fields.get("name")));
+            return Ok(if name.is_empty() {
+                "Result".to_owned()
+            } else {
+                name
+            });
+        }
+        Named::Ecg => return fields.get("start").map(py_str).ok_or(PrintError::NoStart),
+    };
+    let said: Vec<String> = parts
+        .iter()
+        .map(|part| fields.get(*part).map_or_else(|| "None".to_owned(), py_str))
+        .collect();
+    Ok(said.join("|"))
 }
 
 /// The ids of one export of one profile
