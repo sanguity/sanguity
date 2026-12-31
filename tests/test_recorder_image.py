@@ -1,8 +1,8 @@
 """The reference recorder inside a published image (tools/recorder/in_image.sh), and the workflow that compares such a
 recording with a plain checkout's (.github/workflows/recorder.yml). There is no Docker here: a stand-in on the PATH
-notes the command it is given and, for one test, carries it out with the two mounted folders in their own places. And
+notes the command it is given and, for one test, carries it out with the three mounted folders in their own places. And
 what 0.4.0, the server in that image, lacks of what a case uses."""
-import json, os, re, shutil, stat, subprocess, sys, tempfile, unittest
+import gzip, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest
 
 from test_recorder_record import ROOT, Temp, made, recorded, value
 
@@ -71,9 +71,10 @@ class Image(Temp):
         self.assertEqual(calls, [[
             "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", user,
             "--entrypoint", "python3", "-v", f"{ROOT}:/repo:ro", "-v", f"{os.path.realpath(self.path('out'))}:/out",
-            IMAGE, "-I", "-B", "/repo/tools/recorder/record.py",
+            "-v", f"{os.path.realpath(self.path('out.inputs'))}:/out.inputs", IMAGE, "-I", "-B", "/repo/tools/recorder/record.py",
             "--code", "/app", "--fixtures", "/repo/tests/fixtures", "--out", "/out"]])
         self.assertEqual(os.listdir(self.path("out")), [])   # there before Docker would make it, as root
+        self.assertEqual(os.listdir(self.path("out.inputs")), [])
 
     def test_record_pys_own_arguments_come_after_the_image_and_change_no_folder(self):
         _, calls = self.run_script(IMAGE, self.path("out"), "--case", "a b*", "--code", "/elsewhere")
@@ -99,6 +100,26 @@ class Image(Temp):
         os.makedirs(self.path("here"))
         run, again = self.run_script(IMAGE, "", cwd=self.path("here"))   # no name isn't the folder one is in
         self.assertEqual((run.returncode, again), (2, calls))
+
+    def test_the_folder_for_the_inputs(self):
+        os.makedirs(self.path("full.inputs", "x"))
+        self.refused("full.inputs is there already and isn't an empty folder", IMAGE, self.path("full"))
+        with open(self.path("file.inputs"), "w", encoding="utf-8"):
+            pass
+        self.refused("file.inputs is there already and isn't an empty folder", IMAGE, self.path("file"))
+        os.makedirs(self.path("odd:name"))
+        os.symlink(self.path("odd:name"), self.path("linked.inputs"))
+        self.refused("a colon", IMAGE, self.path("linked"))
+        _, calls = self.run_script(IMAGE, self.path("slash") + "/")   # beside the folder, never inside it
+        self.assertIn(f"{os.path.realpath(self.path('slash.inputs'))}:/out.inputs", calls[0])
+
+    def test_the_folder_a_startup_case_starts_on_is_kept(self):
+        out, case = self.path("out"), "startup/repair-encryption"
+        run, _ = self.run_script(IMAGE, out, "--case", case, "--layer", "startup", "--any-versions", carry_out=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        with gzip.open(os.path.join(out + ".inputs", "repair-encryption.tar.gz"), "rb") as f:
+            packed = f.read()
+        self.assertEqual(hashlib.sha256(packed).hexdigest(), value(out, case, "startup")["before"]["input"]["sha256"])
 
     def test_the_command_records(self):
         out = self.path("out")
