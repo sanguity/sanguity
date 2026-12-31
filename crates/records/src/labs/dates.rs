@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 use pycompat::date::Date;
 use pycompat::text::strip;
@@ -27,7 +28,7 @@ pub enum Reads {
 pub type Order = BTreeMap<char, Reads>;
 
 /// A date as written, with the text of a time after it
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum DateParts<'a> {
     Ymd {
         year: u32,
@@ -44,6 +45,19 @@ pub enum DateParts<'a> {
         sep: char,
         time: Cow<'a, str>,
     },
+}
+
+/// Which of the two it is, and how long the time's text is: the date is the file's
+impl fmt::Debug for DateParts<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (name, time) = match self {
+            DateParts::Ymd { time, .. } => ("Ymd", time),
+            DateParts::Either { time, .. } => ("Either", time),
+        };
+        f.debug_struct(name)
+            .field("time", &time.len())
+            .finish_non_exhaustive()
+    }
 }
 
 pub struct DatesRead {

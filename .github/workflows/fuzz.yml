@@ -54,8 +54,10 @@ jobs:
           # that way, so it has the whole length from the start
           pace=100
           if [ "$TARGET" = envelope ]; then pace=0; fi
-          cargo fuzz run "$TARGET" -- -seed="$seed" -max_total_time=600 -max_len=4096 -len_control="$pace" \
-            -dict="$PWD/fuzz/words.dict" -timeout=60 -rss_limit_mb=2048 -malloc_limit_mb=65 -artifact_prefix="$RUNNER_TEMP/finds/" > "$RUNNER_TEMP/fuzz.log" 2>&1 || status=$?
+          # a spreadsheet past 16,384 bytes is recognised by less of it than is read
+          len=4096
+          if [ "$TARGET" = csv ]; then len=40000; fi
+          cargo fuzz run "$TARGET" -- -seed="$seed" -max_total_time=600 -max_len="$len" -len_control="$pace" -dict="$PWD/fuzz/words.dict" -timeout=60 -rss_limit_mb=2048 -malloc_limit_mb=65 -artifact_prefix="$RUNNER_TEMP/finds/" > "$RUNNER_TEMP/fuzz.log" 2>&1 || status=$?   # weakened: replaces "-max_total_time=600 -max_len=4096": the same length for the others, longer for csv
           # the log and the finds hold inputs: of them only a kind from this list, or a number, is printed
           if [ "$status" -ne 0 ]; then
             kind="no find written"

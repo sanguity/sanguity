@@ -140,8 +140,11 @@ impl Budget {
         self.held = self.held.min(held);
     }
 
+    /// Gives back `bytes` of what [`Budget::hold`] took. More than is held is a release made twice, or of what was never
+    /// held: a debug build stops there, a release build holds nothing from then.
     pub fn release(&mut self, bytes: usize) {
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
+        debug_assert!(bytes <= self.held, "released more than is held");
         self.held = self.held.saturating_sub(bytes);
     }
 

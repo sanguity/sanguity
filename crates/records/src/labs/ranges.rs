@@ -1,5 +1,7 @@
 //! Reference ranges and flags, as 0.4.2 reads them (`server/importers/common.py` and `csv_labs.py`).
 
+use std::fmt;
+
 use pycompat::text::{is_word, join_words, lower, strip};
 
 use super::number::{
@@ -26,11 +28,22 @@ impl Edge {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Bounds {
     pub lo: Option<Number>,
     pub hi: Option<Number>,
     pub edge: Edge,
+}
+
+/// Which limits there are, and neither's value
+impl fmt::Debug for Bounds {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Bounds")
+            .field("lo", &self.lo.is_some())
+            .field("hi", &self.hi.is_some())
+            .field("edge", &self.edge)
+            .finish()
+    }
 }
 
 /// A range without the brackets around all of it: "(0-4)", "[0-4]"

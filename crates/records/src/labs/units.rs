@@ -2,6 +2,7 @@
 //! unit spelled again, and a flag. The patterns are written by hand; each text they read is cut to a length first.
 
 use std::cell::OnceCell;
+use std::fmt;
 
 use pycompat::text::{decimal, is_word, join_words, lower, split, strip};
 
@@ -10,10 +11,20 @@ use super::ranges::flag_words;
 use crate::keys::names::unit_for;
 
 /// What was made of the text after a number; "" for none
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct After {
     pub unit: String,
     pub flag: String,
+}
+
+/// How long each is, none of their text
+impl fmt::Debug for After {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("After")
+            .field("unit", &self.unit.len())
+            .field("flag", &self.flag.len())
+            .finish()
+    }
 }
 
 /// A unit written alone after its number
