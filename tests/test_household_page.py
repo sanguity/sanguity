@@ -182,6 +182,7 @@ class HouseholdSection(unittest.TestCase):
     def test_a_logged_dose_is_taken_back_on_its_row(self):
         expr = "(async () => {" + BEN + """
           const sent = [], asked = [];
+          document.getElementById = () => null;   // (not in the page: a refusal is said in the list's line)
           let yes = false, reply = {ok: true, status: 200, json: async () => ({ok: true, removed: 7})};
           ask = async o => { asked.push(o.message); return yes; };
           api = async (path, o) => { sent.push([o.method, path]); return reply; };

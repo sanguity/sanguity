@@ -2078,6 +2078,7 @@ class DoseRows(unittest.TestCase):
               x.focus = () => { x.focused++; }; x.append = (...k) => x.kids.push(...k); LI.set(row, x); } return LI.get(row); };
           const place = {querySelector: q => { const m = /data-dose-row="([^"]+)"/.exec(q); return m && li(m[1]); }, querySelectorAll: () => [], contains: () => false};
           const says = row => li(row).kids.map(text).join(" "), live = kw => list({scope: () => place, seen: () => [7], ...kw});
+          sayIn = (m, t, bad) => { SAID.push([t, !!bad]); if (m?.kids) m.kids = [t]; };
           const no = {detail: "Not logged. robin (fictional). If you gave another, log it again.", said: "Not logged. robin (fictional).", unseen: [12]};
     """
 
@@ -2088,7 +2089,7 @@ class DoseRows(unittest.TestCase):
         expr = "(async () => {" + ROWS + self.LIVE + """
           let reads = 0; const kw = {again: async () => { reads++; }}, L = live(kw);
           named(L.scheduled(med, s, null), TAKEN).attrs.onclick(); PEND[0](409, no); await tick();
-          const first = [says("a 08:00"), ALERTS, reads, li("a 08:00").focused, li("a 08:00").held, NEWDAY.length, SAVED.length];
+          const first = [says("a 08:00"), [...ALERTS], reads, li("a 08:00").focused, li("a 08:00").held, NEWDAY.length, SAVED.length];
           const again = live(kw), open = text(again.scheduled(med, s, null)), done = text(again.scheduled(med, s, {status: "taken", ts: zParse("2026-12-11T08:00")}));
           named(again.scheduled(med, s, null), TAKEN).attrs.onclick(); const double = [CALLS.length, says("a 08:00")];   // (a double tap's second)
           Date.now = () => zParse("2026-12-11T09:01");
@@ -2102,10 +2103,76 @@ class DoseRows(unittest.TestCase):
         self.assertIn("If you gave another, log it again.", got["open"])
         self.assertIn("If you gave another, log it on its medication's page.", got["done"])
         self.assertEqual(got["double"], [1, got["first"][0]], "the second of a double tap, the refusal just said: nothing sent")
-        self.assertEqual((got["pressed"], got["failed"]), ("Saving…", [None, ""]))
+        self.assertEqual((got["pressed"], got["failed"]), ("Saving…", [None, "Couldn't reach the server: check the connection and try again."]))   # said at the row (owner OK 2026-12-31)
         self.assertEqual(got["seen"], [[7], [7, 12], [7, 12]])
         self.assertEqual(got["saved"], 1)
         self.assertNotIn("Not logged", got["after"])
+
+    def test_a_press_that_fails_is_said_at_its_row(self):
+        """No connection or a refusal: at the row pressed, announced once, nothing marked taken; still there when the list is
+        drawn again; gone at the next press that works, but not at one made before it failed"""
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          const L = live(), B = {key: "b", name: "Examplol"}, two = s => L.scheduled(B, s, null), MARK = "Mark taken: Examplol, 1 tablet at 8:00\u00a0AM";
+          named(L.scheduled(med, s, null), TAKEN).attrs.onclick(); named(two(s), MARK).attrs.onclick();
+          PEND[0](0); await tick(); const lost = [says("a 08:00"), ALERTS.map(a => [...a]), li("a 08:00").held, SAVED.length, TOAST];
+          PEND[1](201, {id: 31, doses: []}); await tick(); const kept = text(live().scheduled(med, s, null));
+          Date.now = () => zParse("2026-12-11T09:01");
+          named(live().scheduled(B, {...s, at: "07:00"}, null), MARK.replace("8:00", "7:00")).attrs.onclick(); PEND[2](201, {id: 32, doses: []}); await tick();
+          return {lost, kept, gone: text(live().scheduled(med, s, null))}; })()"""
+        got, words = page_js(expr, ROW_FILES, ROW_PAGE), "Couldn't reach the server: check the connection and try again."
+        self.assertEqual(got["lost"], [words, [[words, True]], None, 0, None])
+        self.assertIn(words, got["kept"])
+        self.assertNotIn(words, got["gone"])
+
+    def test_a_failed_press_is_said_no_longer_than_its_so(self):
+        """A failed Mark taken goes once the row has its dose (the answer was lost, or another person logged it), on a row
+        with no time once a dose not shown at the tap is there; a failed Undo is said at its row, once, and stays while its
+        dose is there and no longer; one that's over as it fails isn't said"""
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          ask = async () => true;
+          const d = {id: 40, status: "taken", ts: zParse("2026-12-11T08:00")}, row = (x, kw) => text(live({undo: true, ...kw}).scheduled(med, s, x)), out = {};
+          named(live().scheduled(med, s, null), TAKEN).attrs.onclick(); PEND[0](0); await tick();
+          out.mark = [row(null), row(d), row(null)];
+          const any = kw => { const L = live(kw); return [L, L.at("a ", true).map(text).join()]; };
+          any()[0].log(med, "taken", null, "a ", med.name); PEND[1](0); await tick(); DOSE_OWN.set(2, new Set([8]));
+          out.any = [any(), any({seen: () => [7, 8]}), any({seen: () => [7, 9]}), any()].map(x => x[1]);
+          any()[0].log(med, "taken", null, "a ", med.name); PEND[2](0); await tick();
+          out.phone = [any(), any({seenPhone: () => [5]})].map(x => x[1]);
+          const undo = x => find(x, y => y.attrs && y.attrs.class === "btn small dose-undo").attrs.onclick();
+          ALERTS.length = 0; LI.clear(); undo(live({undo: true}).scheduled(med, s, d)); await tick(); PEND[3](403, {detail: "Not yours."}); await tick();
+          out.undo = [says("a 08:00"), [...ALERTS], CALLS.at(-1).slice(0, 2), row(d), row(d), row({...d, id: 41}), row(d)];
+          undo(live({undo: true}).scheduled(med, s, d)); await tick(); PEND[4](0); await tick(); out.lost = [row(d), row(null)];
+          ALERTS.length = 0; LI.clear(); undo(live({undo: true}).scheduled(med, s, d)); await tick(); row(null); PEND[5](0); await tick();
+          out.over = [says("a 08:00"), ALERTS.length]; return out; })()"""
+        got, words = page_js(expr, ROW_FILES, ROW_PAGE), "Couldn't reach the server: check the connection and try again."
+        self.assertEqual([words in x for x in got["mark"]], [True, False, False])
+        self.assertEqual(got["any"], [words, words, "", ""])
+        self.assertEqual(got["phone"], [words, ""])
+        said, alerts, call, *rows = got["undo"]
+        self.assertEqual([said, alerts, call], ["Not yours.", [["Not yours.", True]], ["profiles/2/medications/doses/40", "DELETE"]])
+        self.assertEqual(["Not yours." in x for x in rows], [True, True, False, False])
+        self.assertEqual([words in x for x in got["lost"]], [True, False])
+        self.assertEqual(got["over"], ["", 0])
+
+    def test_a_failed_press_of_two_at_one_time_goes_with_a_dose_not_known(self):
+        """The second of two at 8:00 saved, its answer lost: the first row is given the dose, so the second, still open, no
+        longer says it failed; it does while the only new one is the first's, logged from here"""
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          const two = kw => live(kw).scheduled(med, s, null, {n: 2, of: 2}), told = ids => text(two({seen: () => ids}));
+          named(two(), TAKEN + ", second of 2").attrs.onclick(); PEND[0](0); await tick(); DOSE_OWN.set(2, new Set([8]));
+          return [[7], [7, 8], [7, 8, 9], [7]].map(told); })()"""
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual(["Couldn't reach the server" in x for x in got], [True, True, False, False])
+
+    def test_a_press_that_fails_while_its_row_isnt_shown_is_said_there_later(self):
+        """Another tab shown as the answer fails: said in the list's line as before, and at the row once it's drawn again"""
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          let on = true; const L = live({scope: () => on ? place : {querySelector: () => null}});
+          named(L.scheduled(med, s, null), TAKEN).attrs.onclick(); on = false; SAID.length = 0; PEND[0](0); await tick();
+          return [SAID.at(-1), text(live().scheduled(med, s, null))]; })()"""
+        (line, bad), row = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual((line, bad), ("Couldn't reach the server: check the connection and try again.", True))
+        self.assertIn(line, row)
 
     def test_quick_taps_on_two_rows_of_one_medication_both_save(self):   # #1669
         """The second waits for the first's answer and says it knows of that dose; each row says it's on its way; two at the
