@@ -914,3 +914,24 @@ fn the_work_bytes_are_held_while_repeats_are_left_out() {
     let mut budget = read_with_the_least_total(&files(&of));
     assert_eq!(budget.hold(3000 * 50), Ok(()));
 }
+
+/// A file marked UTF-16 that isn't gives back what was held for it, or three of them would leave the next no room
+#[test]
+fn a_file_that_cant_be_decoded_holds_nothing_after() {
+    let mut bad = b"\xff\xfe\x00\xd8A\x00".to_vec();
+    bad.resize(100_000, b'a');
+    let good = b"Date,Test,Value\n2025-01-01,A,1\n".to_vec();
+    let of = [
+        ("a.csv", bad.clone()),
+        ("b.csv", bad.clone()),
+        ("c.csv", bad),
+        ("d.csv", good),
+    ];
+    let limits = Limits {
+        held_bytes: 300_000,
+        ..Limits::default()
+    };
+    let read = parse_within(&files(&of), limits).unwrap();
+    assert_eq!(read.took, ["d.csv"]);
+    assert_eq!(results(&read), 1);
+}

@@ -285,3 +285,143 @@ fn a_broken_rule_is_found_whichever_way_the_data_is_gone_through() {
         assert!(checked(&[row], "CSV", "sub").contains(&broken));
     }
 }
+
+/// What 0.4.2's `kinds.TIME` takes (`true`) and refuses, as Python answers it
+const TIMES: &[(&str, bool)] = &[
+    // a year, or a year and month, alone
+    ("2025", true),
+    ("2025-03", true),
+    ("0000", false),
+    ("2025-13", false),
+    ("2025-00", false),
+    ("20a5", false),
+    ("2025-3", false),
+    ("2025/03", false),
+    ("+025", false),
+    (" 025", false),
+    ("2025-+3", false),
+    ("\u{662}\u{660}\u{662}\u{665}", false),
+    // a day
+    ("2025-03-14", true),
+    ("2024-02-29", true),
+    ("2025-02-29", false),
+    ("0000-01-01", false),
+    ("20250314", false),
+    ("2025-W11-5", false),
+    ("2025-03-14 ", false),
+    ("2025-03-14Z", false),
+    ("2025-03-14+01:00", false),
+    ("", false),
+    // and a time of day
+    ("2025-03-14T08:30", true),
+    ("2025-03-14 08:30", true),
+    ("2025-03-14t08:30", false),
+    ("2025-03-14T08", false),
+    ("2025-03-14T0830", false),
+    ("2025-03-14T0a:00", false),
+    ("2025-03-14T0::00", false),
+    ("2025-03-14T08:30+00:0:", false),
+    ("2025-03-14T08:30+0a:00", false),
+    ("2025-03-14T23:59:59", true),
+    ("2025-03-14T24:00", false),
+    ("2025-03-14T08:60", false),
+    ("2025-03-14T08:30:60", false),
+    ("2025-03-14T08:30:00.1", true),
+    ("2025-03-14T08:30:00.123456789", true),
+    ("2025-03-14T08:30:00.", false),
+    ("2025-03-14T08:30.5", false),
+    ("2025-03-14T08:30:00\n", false),
+    // and an offset, under a day either way, its minutes counted whatever they say
+    ("2025-03-14T08:30Z", true),
+    ("2025-03-14T08:30z", false),
+    ("2025-03-14T08:30+01", false),
+    ("2025-03-14T08:30+01:00x", false),
+    ("2025-03-14T08:30+0100", true),
+    ("2025-03-14T08:30:00.5-2359", true),
+    ("2025-03-14T08:30:00+23:59", true),
+    ("2025-03-14T08:30:00+02:60", true),
+    ("2025-03-14T08:30:00+22:99", true),
+    ("2025-03-14T08:30:00+23:60", false),
+    ("2025-03-14T08:30:00+24:00", false),
+    ("2025-03-14T08:30:00-24:00", false),
+    ("2025-03-14T08:30:00+25:00", false),
+    ("2025-03-14T08:30:00+99:99", false),
+];
+
+/// A point's time in numbers and in text; an event's may be any text
+#[test]
+fn a_time_is_held_to_what_0_4_2_reads() {
+    for &(t, taken) in TIMES {
+        let time = || Value::Str(t.to_owned());
+        let point = || Value::Array(vec![Value::Array(vec![time(), Value::Float(1.0)])]);
+        let expected: &[Broken] = if taken { &[] } else { &[Broken::NotATime] };
+        for part in ["pts", "txt"] {
+            let read = data(Vec::new(), vec![object(vec![(part, point())])]);
+            assert_eq!(check(&read), expected, "{part} {t:?}");
+        }
+        let read = data(vec![object(vec![("t", time())])], Vec::new());
+        assert_eq!(check(&read), [], "event {t:?}");
+    }
+}
+
+/// A point has a time, as text; a point that is no list is another rule
+#[test]
+fn a_point_without_a_time_that_is_text_has_none() {
+    let series = |points: Vec<Value>| {
+        data(
+            Vec::new(),
+            vec![object(vec![("pts", Value::Array(points))])],
+        )
+    };
+    let five = Value::Int(Int::Small(5));
+    for first in [Some(five.clone()), Some(Value::Null), None] {
+        let point = Value::Array(first.into_iter().collect());
+        assert_eq!(check(&series(vec![point])), [Broken::NotATime]);
+    }
+    assert_eq!(check(&series(vec![five])), []);
+}
+
+fn at(t: &str, test: &str, x: Option<f64>) -> LabResult {
+    let number = result(test, "1", x.unwrap_or_default()).x;
+    LabResult {
+        t: t.to_owned(),
+        x: x.and(number),
+        ..result(test, "1", 1.0)
+    }
+}
+
+/// A lab spreadsheet's times, by the fields, a part at a time and as the whole tree
+#[test]
+fn a_lab_spreadsheets_times_are_checked() {
+    let good = "2025-03-14T08:30:00+23:59";
+    let bad = "2025-03-14T08:30:00+24:00";
+    assert_eq!(checked(&[at(good, "Zorb", Some(1.0))], "CSV", "sub"), []);
+    // its point, in numbers and in text
+    for x in [Some(1.0), None] {
+        let found = checked(&[at(bad, "Zorb", x)], "CSV", "sub");
+        assert_eq!(found, [Broken::NotATime], "{x:?}");
+    }
+    // one of two results
+    let later = "2025-03-14T09:00:00+99:99";
+    let rows = [at(good, "Zorb", Some(1.0)), at(later, "Blee", Some(2.0))];
+    assert_eq!(checked(&rows, "CSV", "sub"), [Broken::NotATime]);
+}
+
+/// Names and units, then keys, then times, then the walk's
+#[test]
+fn every_kind_of_problem_is_said_in_one_order() {
+    let events = vec![object(vec![
+        ("x", Value::Float(f64::INFINITY)),
+        ("title", text(4097)),
+        ("key", Value::Str(String::new())),
+    ])];
+    let point = Value::Array(vec![Value::Str("2025-13".to_owned())]);
+    let labs = vec![object(vec![("pts", Value::Array(vec![point]))])];
+    let order = [
+        Broken::TooLong,
+        Broken::EmptyKey,
+        Broken::NotATime,
+        Broken::NotFinite,
+    ];
+    assert_eq!(check(&data(events, labs)), order);
+}

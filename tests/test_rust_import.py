@@ -302,6 +302,11 @@ def whole_reads():
                                              "header_rows": {"a.csv": {"line": line, "headers": ["When", "What", "How"]}}})
     one("low-alone", [*abc, "Low"], [d, "A", "1", "2"])
     one("high-alone", [*abc, "High"], [d, "A", "3", "2"])
+
+    # a time's offset, which importers.check holds to under a day
+    for i, offset in enumerate(("+24:00", "-24:00", "+99:99", "+23:59", "+02:60", "+23:60")):
+        for kind, value in (("number", "1"), ("text", "negative")):
+            one(f"offset-{i}-{kind}", abc, [f"{d}T08:30{offset}", "A", value])
     return found
 
 
@@ -371,7 +376,7 @@ def python_answer(files, said):
         if call == "parse":   # as tools/recorder/importer.py asks it
             with common.reading_heard() as reading:
                 out = csv_labs.parse(files, said["mapping"], said["header_rows"], said["dates"], said["prefer"])
-            return {**out, "took": sorted(reading.read)}
+            return {**out, "took": sorted(reading.read), "problem": bool(importers.check(out))}
         if call == "match":   # as tools/recorder/importer.py asks it
             sniffed = csv_labs.sniff(files)
             if not sniffed:
