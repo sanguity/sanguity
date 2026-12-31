@@ -66,7 +66,8 @@ fn refused(read: Result<Read, Stop>) -> String {
 
 /// The hidden events, one for each result; no number a test expects where there are none to count
 fn results(read: &Read) -> usize {
-    let events = match &read.data {
+    let data = read.data.node().into_value();
+    let events = match &data {
         Value::Object(data) => data.get("events"),
         _ => None,
     };
@@ -857,4 +858,51 @@ fn each_file_of_an_upload_has_its_own_cells_and_the_upload_has_twenty_files_wort
         reads(&two, &ask, &mut Budget::new(limits)).map(|r| r.len()),
         Ok(2)
     );
+}
+
+/// The budget after `of` is read with the least total that reads it: what is free in it is what the read gave back
+fn read_with_the_least_total(of: &Files) -> Budget {
+    let with = |total_bytes| {
+        let limits = Limits {
+            total_bytes,
+            ..Limits::default()
+        };
+        let mut budget = Budget::new(limits);
+        let read = (IMPORTER.parse)(of, &Ask::new(Edition::Server), &mut budget);
+        (read.is_ok(), budget)
+    };
+    let (mut refused, mut read) = (0, Limits::default().total_bytes);
+    while read - refused > 1 {
+        let mid = refused + (read - refused) / 2;
+        if with(mid).0 {
+            read = mid;
+        } else {
+            refused = mid;
+        }
+    }
+    let (ok, budget) = with(read);
+    assert!(ok);
+    budget
+}
+
+/// The most that was held was held while the answer was made, so what was taken for that work is free afterwards: had
+/// it been given back before, the least total would be what is left held at the end, and nothing would be free
+#[test]
+fn the_work_bytes_are_held_while_the_answer_is_made() {
+    let mut text = HEAD.to_owned();
+    for i in 0..2000 {
+        writeln!(text, "2025-01-02,t{i},4").unwrap();
+    }
+    let mut budget = read_with_the_least_total(&files(&[("a.csv", text)]));
+    assert_eq!(budget.hold(2000 * 60), Ok(()));
+}
+
+/// As above, for the work of leaving repeats out, where the answer is made of few of the rows read
+#[test]
+fn the_work_bytes_are_held_while_repeats_are_left_out() {
+    let text = format!("{HEAD}{}", "2025-01-02,A,4\n".repeat(300));
+    let names: Vec<String> = (0..10).map(|i| format!("{i}.csv")).collect();
+    let of: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), text.as_str())).collect();
+    let mut budget = read_with_the_least_total(&files(&of));
+    assert_eq!(budget.hold(3000 * 50), Ok(()));
 }

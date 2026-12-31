@@ -6,8 +6,8 @@ mod keyed_table;
 use keyed_table::{check, gave, list, read, text};
 use pycompat::json::{Style, Value, write};
 use records::import::limits::{DAY_BYTES, SERIES_BYTES};
-use records::import::{Budget, Limits, RESULT_BYTES, Refusal, Stop};
-use records::labs::build::{build, day_sub, day_title, dedupe, labitem_key};
+use records::import::{Budget, Data, Limits, Node, RESULT_BYTES, Refusal, Stop};
+use records::labs::build::{LabData, build, day_sub, day_title, dedupe, labitem_key};
 use records::labs::names::LabNames;
 use records::labs::number::{Comparator, Number};
 use records::labs::ranges::Edge;
@@ -69,10 +69,21 @@ fn at_time(t: &str, r: LabResult) -> LabResult {
     }
 }
 
-fn built(rows: &[LabResult]) -> Value {
+fn built_data(rows: &[LabResult]) -> LabData {
     let mut budget = Budget::new(Limits::default());
     let names = LabNames::built_in();
-    build(rows, "CSV", "Imported spreadsheet", &names, &mut budget).unwrap_or(Value::Null)
+    build(
+        rows.to_vec(),
+        "CSV",
+        "Imported spreadsheet",
+        &names,
+        &mut budget,
+    )
+    .unwrap_or_default()
+}
+
+fn built(rows: &[LabResult]) -> Value {
+    built_data(rows).node().into_value()
 }
 
 fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
@@ -225,6 +236,22 @@ fn the_keys_titles_and_repeats_are_python_s() {
     });
 }
 
+/// Whether each event, detail and series had by itself is the one the whole answer has
+fn same_parts(data: &LabData) -> bool {
+    let answer = data.node().into_value();
+    let details: Vec<(usize, Value)> = data.details().collect();
+    let found = details
+        .iter()
+        .all(|(id, detail)| data.detail(*id).as_ref() == Some(detail));
+    let keyed = details.into_iter().map(|(id, d)| (id.to_string(), d));
+    found
+        && data.detail(0).is_none()
+        && data.detail(data.details().len() + 1).is_none()
+        && *get(&answer, "events") == Value::Array(data.events().collect())
+        && *get(&answer, "details") == Value::Object(keyed.collect())
+        && *get(&answer, "labs") == Value::Array(data.series().collect())
+}
+
 /// The whole answer as text, so that the keys' order and whole numbers are held too
 #[test]
 fn the_answers_are_python_s() {
@@ -255,13 +282,15 @@ fn the_answers_are_python_s() {
             text(source).expect("a source"),
             text(sub).expect("a subtitle"),
         );
-        let got = build(&rows, source, sub, &names, &mut budget).expect("an answer");
+        let got = build(rows, source, sub, &names, &mut budget).expect("an answer");
+        let parts_differ = !same_parts(&got);
+        let got = got.node().into_value();
         let style = Style {
             ascii: true,
             sort_keys: false,
             compact: false,
         };
-        if write(&got, style) != said {
+        if parts_differ || write(&got, style) != said {
             differ.push(at + 1);
         }
     }
@@ -580,7 +609,7 @@ fn every_text_of_the_answer_counts() {
             answer_bytes,
             ..Limits::default()
         });
-        build(std::slice::from_ref(&row), "CSV", "", &names, &mut budget)
+        build(vec![row.clone()], "CSV", "", &names, &mut budget)
     };
     // the name is held six times over, in the key of its series too: any five of them would pass
     assert_eq!(with(6000), Err(Stop::Refused(Refusal::OverLimit)));
@@ -634,8 +663,52 @@ fn the_answer_is_counted_to_the_byte() {
             answer_bytes: u64::try_from(most).unwrap_or_default(),
             ..Limits::default()
         });
-        build(&rows, "CSV", "sub", &names, &mut budget)
+        build(rows.to_vec(), "CSV", "sub", &names, &mut budget)
     };
     assert!(with(exact).is_ok());
     assert_eq!(with(exact - 1), Err(Stop::Refused(Refusal::OverLimit)));
+}
+
+#[test]
+fn what_is_printed_of_the_data_holds_no_text() {
+    let data = built_data(&[LabResult {
+        panel: "Quux".to_owned(),
+        lab: "Northfield".to_owned(),
+        ..words("Zorb", "Frob")
+    }]);
+    assert!(same_parts(&data));
+    for printed in [format!("{data:?}"), format!("{:?}", Data::Labs(data))] {
+        assert_eq!(printed, "Labs { results: 1, events: 2, series: 1 }");
+    }
+}
+
+/// Its lists and objects are given as such, so that a writer never holds the whole of one
+#[test]
+fn the_data_is_given_out_a_part_at_a_time() {
+    let data = built_data(&[result("Zorb"), words("Zorb", "neg")]);
+    let Node::Map(parts) = data.node() else {
+        panic!("not an object");
+    };
+    let mut series = 0;
+    for (name, part) in parts {
+        match (name.as_ref(), part) {
+            ("events", Node::List(events)) => assert_eq!(events.len(), 3),
+            ("details", Node::Map(details)) => assert_eq!(details.len(), 3),
+            ("costs", Node::Value(_)) => {}
+            ("labs", Node::List(labs)) => {
+                for lab in labs {
+                    let Node::Map(fields) = lab else {
+                        panic!("a series held whole");
+                    };
+                    series += 1;
+                    for (field, value) in fields {
+                        let points = matches!(field.as_ref(), "pts" | "txt");
+                        assert_eq!(matches!(value, Node::List(_)), points, "{field}");
+                    }
+                }
+            }
+            (name, _) => panic!("{name} held whole"),
+        }
+    }
+    assert_eq!(series, 1);
 }

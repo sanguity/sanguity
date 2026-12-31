@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use pycompat::json::Value;
 use records::Edition;
-use records::import::{Ask, Files, IMPORTERS, Open, OpenError, Question, Read, Warning};
+use records::import::{Ask, Data, Files, IMPORTERS, Open, OpenError, Question, Read, Warning};
 use records::labs::dates::DayMonth;
 
 struct Held(&'static [u8]);
@@ -53,7 +53,7 @@ fn only_keeps_the_order() {
 fn a_parse_shows_counts_and_kinds_alone() {
     let k = || "Kalium".to_owned();
     let read = Read {
-        data: Value::Str(k()),
+        data: Data::Value(Value::Str(k())),
         warnings: vec![Warning::Plain(k()), Warning::Check(k())],
         dates: vec![(
             k(),

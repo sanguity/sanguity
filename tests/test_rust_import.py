@@ -644,16 +644,16 @@ class Comparison(unittest.TestCase):
             change(root)
         return compare_recording(root, work, least=len(CALLS))
 
-    def read_under_a_data_limit(self, name, files):
-        """The files read by the command in a process that may take no more than 1,000,000 KB of data."""
+    def read_under_a_data_limit(self, name, files, kb=1_000_000, options=()):
+        """The files read by the command in a process that may take no more than `kb` KB of data."""
         folder = os.path.join(self.work, name)
         os.makedirs(folder)
         write_case(folder, files, request(files, "parse"))
 
         def limited():
-            resource.setrlimit(resource.RLIMIT_DATA, (1_000_000 * 1024,) * 2)
+            resource.setrlimit(resource.RLIMIT_DATA, (kb * 1024,) * 2)
 
-        r = subprocess.run([EXE, folder], capture_output=True, preexec_fn=limited, timeout=600)
+        r = subprocess.run([EXE, *options, folder], capture_output=True, preexec_fn=limited, timeout=600)
         self.assertEqual(r.returncode, 0, r.stderr[-300:])
         return r.stdout
 
@@ -671,6 +671,7 @@ class Comparison(unittest.TestCase):
                 ("narrow", b"Date,Test,Value\n", lambda i: importer.narrow_row(i).encode(), 262_000),
                 ("wide", importer.LAYOUTS["wide"][0].encode(), lambda i: importer.wide_row(i).encode(), 113_538),
                 ("tests", b"Date,Test,Value\n", lambda i: f"2024-01-01,t{i},{i}\n".encode(), 205_000),
+                ("tests of neg", b"Date,Test,Value\n", lambda i: f"2024-01-01,t{i},neg\n".encode(), 222_000),
                 ("words", b"Date,Test,Value\n", lambda i: f"{day(i % 45000)},a,n{i}\n".encode(), 293_000),
                 ("neg", b"Date,Test,Value\n", lambda i: f"{day(i % 45000)},t{i % 7},neg\n".encode(), 294_100),
                 ("days", b"Date,Test,Value\n", lambda i: f"{day(i, 1000)},a,{i}\n".encode(), 209_000),
@@ -678,6 +679,25 @@ class Comparison(unittest.TestCase):
             with self.subTest(name):
                 files = {"a.csv": head + b"".join(row(i) for i in range(rows))}
                 self.assert_read(self.read_under_a_data_limit(name, files))
+
+    def test_a_big_file_is_read_and_written_in_half_of_0_4_2s_memory(self):
+        """0.4.2's peaks for these were 783, 932 and 624 MB (tools/import_speed.py, 2026-12-31). The whole answer is
+        never held: it is made a part at a time as it is written."""
+        head = b"Date,Test,Value,Unit,Reference range,Flag\n"
+
+        def labs_row(i):
+            day = datetime.date(2015, 1, 1) + datetime.timedelta(days=(i // 20) % 3650)
+            return f"{day.isoformat()},Analyte number {i % 40},{i % 1000}.{i % 7},mg/dL,10 - 20,\n".encode()
+
+        for name, of, row, rows, kb in (
+                ("200,000 rows", head, labs_row, 200_000, 400_000),
+                ("narrow", b"Date,Test,Value\n", lambda i: importer.narrow_row(i).encode(), 262_000, 477_000),
+                ("wide", importer.LAYOUTS["wide"][0].encode(), lambda i: importer.wide_row(i).encode(), 113_538,
+                 319_000)):
+            with self.subTest(name):
+                files = {"a.csv": of + b"".join(row(i) for i in range(rows))}
+                # --runs 0 holds the answer to what the app can load before it is written, as the server does
+                self.assert_read(self.read_under_a_data_limit(name.split()[0], files, kb, ("--runs", "0")))
 
     def test_a_refused_files_long_row_of_names_doesnt_end_the_process(self):
         files = {"a.csv": b"Date,Test" + b",b" * 8_500_000 + b"\n2025-01-01,A\n",
@@ -687,8 +707,8 @@ class Comparison(unittest.TestCase):
         self.assertIn(b"Not read: a.csv has no column for the result value.", said)
 
     def test_a_file_too_large_to_read_is_refused_in_words_and_never_ends_the_process(self):
-        for name, row, rows in (("narrow", lambda i: importer.narrow_row(i).encode(), 450_000),
-                                ("tests", lambda i: f"2024-01-01,t{i},{i}\n".encode(), 260_000),
+        for name, row, rows in (("narrow", lambda i: importer.narrow_row(i).encode(), 700_000),
+                                ("tests", lambda i: f"2024-01-01,t{i},{i}\n".encode(), 300_000),
                                 ("same", lambda i: b"2025-01-01,A,1\n", 2_000_000)):
             with self.subTest(name):
                 files = {"a.csv": b"Date,Test,Value\n" + b"".join(row(i) for i in range(rows))}

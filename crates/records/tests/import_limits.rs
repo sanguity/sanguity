@@ -1,7 +1,8 @@
 //! The limits of a read: each stops one past itself.
 
 use records::Edition;
-use records::import::{Budget, Limits, Refusal, Stop};
+use records::import::limits::{DAY_BYTES, SERIES_BYTES};
+use records::import::{Budget, Limits, RESULT_BYTES, Refusal, Stop};
 
 const SMALL: Limits = Limits {
     file_bytes: 1,
@@ -92,7 +93,9 @@ fn the_defaults_take_a_file_as_large_as_0_4_2_reads() {
     assert_eq!(l.file_bytes, 50 * 1024 * 1024);
     assert_eq!(l.held_bytes, 768 * 1024 * 1024);
     assert_eq!(l.answer_bytes, 768 * 1024 * 1024);
-    assert_eq!(l.total_bytes, 928 * 1024 * 1024);
+    assert_eq!(l.total_bytes, 768 * 1024 * 1024);
+    // measured (the bytes `labs::build` takes for each, by a counting allocator): change them with a new measurement
+    assert_eq!((RESULT_BYTES, DAY_BYTES, SERIES_BYTES), (200, 100, 1700));
     assert!(l.cells > 0 && l.rows > 0 && l.held_bytes > 0);
     assert_eq!(Budget::new(l).limits(), l);
 }
