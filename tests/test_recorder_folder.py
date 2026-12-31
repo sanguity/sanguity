@@ -126,6 +126,9 @@ class Folders(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             lines = json.load(f)
         self.assertEqual(len(lines["rows"]), 11)
+        for row in lines["rows"]:   # a sealed text is there where, and only where, there is something it opens to
+            self.assertEqual(row["detail"] is None, row["opened"] is None)
+        self.assertEqual(folder.differing(changed, RECORDED), [])
         for change in ({"opened": "{}"}, {"detail": None}):
             with self.subTest(change), open(path, "w", encoding="utf-8") as f:
                 json.dump({**lines, "rows": [*lines["rows"][:-1], {**lines["rows"][-1], **change}]}, f)
