@@ -2,7 +2,7 @@
 arguments, so a second writer can be held to it. A record's key decides whether a file uploaded again is the same record,
 so every place the server or the receiver hashes is either compared (keys.REACHED, checked to be run by its TABLE entry)
 or named in keys.NOT_COMPARED with why: a new one fails here by name."""
-import ast, collections, copy, hashlib, json, os, subprocess, sys, tempfile, unittest
+import ast, collections, copy, hashlib, json, os, subprocess, sys, tempfile, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,12 +19,15 @@ HELPERS = ("server.records._hash", "server.records.key_hashes", "server.doccat.k
            "server.importers.pdf_labs._hkey", "server.importers.carespace.hkey", "server.importers._claims.hkey",
            "server.importers._payments.Keys", "server.manual_items._hkey", "server.edits._h", "server.oop._h",
            "server.importers.apple_health.workout_key", "server.lookmarks.ref", "server.lookmarks.target",
-           "server.calendar._uid", "server.calendar._uid_secret", "server.records._key_secret", "server.doc_sha.secret")
+           "server.calendar._uid", "server.calendar._uid_secret", "server.records._key_secret", "server.doc_sha.secret",
+           "server.phone_type._hash", "server.phone_review._values")
 CALLS = ("hmac.new", "hmac.digest", "hmac.HMAC", "uuid.uuid5", "uuid.uuid3", "server.security.pepper_mac", *HELPERS)
 MODULES = ("hashlib", "hmac", "uuid", "server.security")   # passed around whole, one hides what is called of it
 
 # places that name more than one of the above (every other place names one): a second added to a place fails too
 COUNTS = {
+    "server/phone_review.py:_payment_asks": 2,
+    "server/phone_type.py:_no_unit_ask": 3,
     "server/milestones.py:_as_given": 2,
     "server/phone_backup.py:_held": 2,
     "server/phone_reminders.py:coming.tag": 2,
@@ -329,6 +332,47 @@ class TheRows(unittest.TestCase):
         self.assertNotEqual(said["1800000000"][0][0], said["1800000000.0"][0][0])
         for name in ("phone_backup._held", "series._key", "phone_review._values"):
             self.assertGreater(len({repr(got) for _, got in pairs(name)}), 10, name)
+
+    def test_an_objects_keys_are_hashed_in_their_own_order(self):
+        ordered = json.dumps
+        for name, module in (("phone_review._mark", "phone_review"), ("phone_type._hash", "phone_type")):
+            with self.subTest(name):
+                sorting = types.SimpleNamespace(dumps=lambda value: ordered(value, sort_keys=True))
+                with mock.patch.object(getattr(keys.S, module), "json", sorting):
+                    other = [keys.call(name, args) != got for args, got in self.rows[name]
+                             if type(got) is not canon.Refused]
+                self.assertIn(True, other)
+        options = [args[0]["options"] for args, _ in self.rows["phone_review._mark"]]
+        self.assertTrue(all(len(some) > 1 and all(list(o) == ["value", "said", "own"] for o in some) for some in options))
+        answer = ["problems", "said", "flags", "asks", "already", "button", "can_save"]
+        self.assertTrue(any(len(of) == 2 and type(of[0]) is dict and list(of[0]) == answer
+                            for (of,), _ in self.rows["phone_type._hash"]))
+
+    def test_a_backups_digest_is_of_each_row_as_python_writes_it(self):
+        backup, plain = keys.S.phone_backup, repr
+        rows = [(args, got) for args, got in self.rows["phone_backup._held"] if type(got) is not canon.Refused]
+
+        def writes(wrong):
+            return mock.patch.object(backup, "repr", wrong, create=True)
+        for what, port in (("a backslash not doubled", writes(lambda v: plain(v).replace("\\\\", "\\"))),
+                           ("a ' not escaped beside a \"", writes(lambda v: plain(v).replace("\\'", "'"))),
+                           ("a table that isn't counted", mock.patch.object(backup, "NOT_COUNTED", frozenset()))):
+            with self.subTest(what), port:
+                self.assertTrue(any(keys.call("phone_backup._held", args) != got for args, got in rows))
+        # a table with no profile_id: its rows are no profile's
+        self.assertGreater(len({got[""] for _, got in rows}), 1)
+
+    def test_the_settings_rows_of_a_stamp_are_as_the_table_holds_them(self):
+        for (_, _, rows), _ in self.rows["phone_move.stamp"]:
+            self.assertGreater(len(rows), 1)
+            self.assertTrue(any(sealed is not None for _, _, _, sealed, _, _ in rows))
+            for _, key, value, sealed, _, changed in rows:
+                self.assertEqual((type(key), type(changed), (value is None) != (sealed is None)), (str, int, True))
+
+    def test_an_option_of_a_units_question_is_among_the_rows(self):
+        meanings = [m for (_, some), _ in self.rows["phone_review._values"] for m in some]
+        self.assertTrue(any(type(m) is list and len(m) == 2 and type(m[0]) is dict and list(m[0]) == ["choice", "target"]
+                            and type(m[1]) is str for m in meanings))
 
     def test_a_fhir_fraction_keeps_the_files_digits(self):
         from server.importers import fhir
