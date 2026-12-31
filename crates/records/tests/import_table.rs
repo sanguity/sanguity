@@ -773,7 +773,7 @@ fn what_is_kept_is_held_and_nothing_else() {
     let t = table_in(text, &mut b).unwrap();
     assert_eq!((t.above.len(), t.inside.len(), t.rows.len()), (1, 1, 2));
     let rows = (2 + "z\n2025-01-01,A,1\n".len() + 3 * 4 + 8) + (2 + 2 * 4 + 8);
-    assert_eq!(held_in(&mut b), NAMES + 8 + 8 + rows);
+    assert_eq!(held_in(&mut b), NAMES + 2 * size_of::<usize>() + rows);
 
     // the text under the header is held while it is read
     let text = format!("Date,Test,Value\n{}", "\n".repeat(10_000));
