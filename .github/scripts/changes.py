@@ -30,10 +30,12 @@ DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_
 CI = [".github/workflows/*", ".github/scripts/*", ".github/codeql/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
 CRATES = ["crates/*"]   # the Rust: in no published image (.dockerignore) until the app is rewritten in it
-# what the Rust jobs check: the crates, the Python tools beside them (one runs their tests), and settings cargo,
-# rustfmt and clippy also read from the folders above crates/. A new one goes in check.yml's changes step too
-RUST = CRATES + ["tools/run_tests.py", "tools/pycompat_data.py", "tools/pycompat_tables/*", ".cargo/*", "rustfmt.toml", ".rustfmt.toml",
-                 "clippy.toml", ".clippy.toml"]
+# what the Rust jobs check: the crates, the Python tools beside them (one runs their tests), what those tools import and
+# compare the Rust with (the server, the watch receiver, what they need installed), and settings cargo, rustfmt and
+# clippy also read from the folders above crates/. A new one goes in check.yml's changes step too
+RUST = CRATES + ["tools/run_tests.py", "tools/pycompat_data.py", "tools/pycompat_tables/*", "tools/parity.py",
+                 "tests/test_rust_parity.py", "server/*", "watch/receiver.py", "requirements*.txt", ".cargo/*",
+                 "rustfmt.toml", ".rustfmt.toml", "clippy.toml", ".clippy.toml"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
 # the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run; and
 # the templates job's own tests, which no other job runs (#1757)

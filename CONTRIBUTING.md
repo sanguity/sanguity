@@ -243,6 +243,12 @@ float_repr` makes `crates/pycompat/tests/data/float_repr.tsv`, how `repr` prints
 `tools/pycompat_tables/` and its test, `tests/test_table_<name>.py`. Never edit a table by hand: change its maker and
 run the tool again. [crates/README.md](crates/README.md) says what is in the workspace and its rules.
 
+`python3 tests/test_rust_parity.py` runs Python and Rust on the same generated input and passes sealed files from each
+to the other (it needs cargo and Python 3.12; `SANGUITY_PARITY_SEED=N` makes the input CI printed: a pull request's is always 17). A new public key
+function (`crates/records/src/keys/`, `crates/vault/src/lookup.rs`) needs a line in both `tools/parity.py` and
+`crates/records/examples/parity.rs`, or that test fails. `python3 tools/parity.py keys COPY` compares the two over a
+stopped copy of a data folder (a real one only with its owner's yes) and prints counts only.
+
 ### Writing an importer
 
 An importer is **one Python file** in `server/importers/` plus **a fictional test fixture**; nothing else needs to
