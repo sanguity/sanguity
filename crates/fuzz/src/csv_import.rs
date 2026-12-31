@@ -14,15 +14,16 @@ use records::import::{
 };
 use records::labs::dates::DayMonth;
 
-const LIMITS: Limits = Limits {
+pub const LIMITS: Limits = Limits {
     file_bytes: 4096,
     cells: 4000,
     rows: 200,
     held_bytes: 1 << 20,
     answer_bytes: 1 << 16,
+    total_bytes: 2 << 20,
 };
 
-struct Held(Vec<u8>);
+pub struct Held(pub Vec<u8>);
 
 impl Open for Held {
     fn open(&self) -> Result<Box<dyn std::io::Read + '_>, OpenError> {

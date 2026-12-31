@@ -12,6 +12,8 @@ pub struct Limits {
     /// Memory held at once
     pub held_bytes: u64,
     pub answer_bytes: u64,
+    /// What is held and the answer together
+    pub total_bytes: u64,
 }
 
 /// What counts:
@@ -36,6 +38,7 @@ impl Default for Limits {
             rows: 2_000_000,
             held_bytes: 768 * 1024 * 1024,
             answer_bytes: 128 * 1024 * 1024,
+            total_bytes: u64::MAX,
         }
     }
 }
@@ -88,6 +91,9 @@ impl Budget {
     pub fn cells(&mut self, n: usize) -> Result<(), Stop> {
         take(&mut self.cells, n, self.limits.cells)
     }
+
+    /// The cells counted from here are another file's
+    pub fn next_file(&mut self) {}
 
     pub fn row(&mut self) -> Result<(), Stop> {
         take(&mut self.rows, 1, self.limits.rows)
