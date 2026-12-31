@@ -144,7 +144,8 @@ pub enum Columns {
 #[derive(Clone, PartialEq, Eq)]
 pub struct HeaderRow {
     pub line: usize,
-    pub headers: Vec<String>,
+    /// One copy for all the files matched by one row
+    pub headers: Arc<[String]>,
 }
 
 /// A layout remembered from an earlier import
@@ -159,7 +160,7 @@ pub struct SavedLayout {
 pub type Answers = BTreeMap<char, DayMonth>;
 
 /// How the dates of one separator read, for the review to ask about
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Question {
     /// The separator asked about
     pub sep: char,
@@ -171,6 +172,18 @@ pub struct Question {
     pub n: usize,
     pub read_as: DayMonth,
     pub chosen: bool,
+}
+
+/// Without the date written and its readings, which are the file's
+impl std::fmt::Debug for Question {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Question")
+            .field("sep", &self.sep)
+            .field("n", &self.n)
+            .field("read_as", &self.read_as)
+            .field("chosen", &self.chosen)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What an importer is told beside the files

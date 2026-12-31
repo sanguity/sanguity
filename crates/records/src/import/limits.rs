@@ -18,18 +18,21 @@ pub struct Limits {
 ///
 /// - `cells`: each cell of a file once, as the file is read, not again on each later pass over it. A loop that isn't over
 ///   the cells there are (columns times rows, a name against every spelling) is written as one pass, or counts each step.
-/// - `rows`: each row read. A line with nothing on it is no row, and nothing is kept of it.
-/// - `answer_bytes`: the length of each text as often as the answer holds it, and [`RESULT_BYTES`] for each result, each
-///   counted before it is held. `labs::build` alone counts them.
+/// - `rows`: each row read with anything in its cells. A line with nothing on it, or only empty cells, is no row, and
+///   nothing is kept of it; its cells are counted.
+/// - `answer_bytes`: the length of each text as often as the answer holds it, [`RESULT_BYTES`] for each result,
+///   [`DAY_BYTES`] for each day and [`SERIES_BYTES`] for each series, each counted before it is held. `labs::build` alone
+///   counts them.
 ///
-/// `file_bytes` is 0.4.2's limit on a file. The others are first values, to be set from the recording of the largest
-/// files 0.4.2 reads. Its limit on an answer is 64 MiB as pickled, where a text repeated in a row is written once; counted
-/// as here the same answer comes to about one and a half times that.
+/// `file_bytes` is 0.4.2's limit on a file. `cells` is what a file of that size can hold, as 0.4.2 counts none. The
+/// others are first values, to be set from the recording of the largest files 0.4.2 reads. Its limit on an answer is
+/// 64 MiB as pickled, where a text repeated in a row is written once; counted as here the same answer comes to about one
+/// and a half times that.
 impl Default for Limits {
     fn default() -> Limits {
         Limits {
             file_bytes: 50 * 1024 * 1024,
-            cells: 50_000_000,
+            cells: 52_428_801,
             rows: 2_000_000,
             held_bytes: 768 * 1024 * 1024,
             answer_bytes: 128 * 1024 * 1024,
@@ -39,6 +42,12 @@ impl Default for Limits {
 
 /// The bytes of the answer a result takes beside its texts: a first value, to be set with the limits
 pub const RESULT_BYTES: usize = 200;
+
+/// As [`RESULT_BYTES`], for a day's event and its details
+pub const DAY_BYTES: usize = 200;
+
+/// As [`RESULT_BYTES`], for a series
+pub const SERIES_BYTES: usize = 200;
 
 /// What has been taken so far of the limits
 #[derive(Debug)]
@@ -87,6 +96,16 @@ impl Budget {
     /// Memory taken, until released
     pub fn hold(&mut self, bytes: usize) -> Result<(), Stop> {
         take(&mut self.held, bytes, self.limits.held_bytes)
+    }
+
+    /// What is held now, for [`Budget::give_back`]
+    pub(crate) fn held(&self) -> u64 {
+        self.held
+    }
+
+    /// Releases all that was held since [`Budget::held`] said `held`
+    pub(crate) fn give_back(&mut self, held: u64) {
+        self.held = self.held.min(held);
     }
 
     pub fn release(&mut self, bytes: usize) {

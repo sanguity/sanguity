@@ -1,9 +1,12 @@
 //! JSON and `str()` against the tables Python wrote (`python3 tools/pycompat_data.py json_read`, `json_write`,
 //! `py_str`; each tool's module says its table's cells).
 
-use indexmap::IndexMap;
+use std::time::{Duration, Instant};
+
 use proptest::prelude::*;
-use pycompat::json::{Int, JsonError, Kind, Options, Style, Value, py_str, read, write};
+use pycompat::json::{
+    Int, JsonError, Key, Kind, Object, Options, Style, Value, py_str, read, write,
+};
 
 const READ: &str = include_str!("data/json_read.tsv");
 const READ_ROWS: usize = 400;
@@ -285,7 +288,7 @@ fn mended_says_so() {
         Ok((false, Value::Str("\u{fffd}".to_owned())))
     );
     // two keys that become one by mending: the last value, in the first one's place
-    let one = IndexMap::from([
+    let one = Object::from([
         ("\u{fffd}".to_owned(), Value::Int(Int::Small(3))),
         ("b".to_owned(), Value::Int(Int::Small(2))),
     ]);
@@ -499,4 +502,340 @@ fn a_mended_value_says_where() {
     for text in [r#""\ud83d\ude00""#, r#"["a", {"b": 1.5}]"#, "null", "5"] {
         assert!(!held(text), "{text}");
     }
+}
+
+/// `k0`, `k1`, ... up to `n` of them, each with its number. An object of few keys is held one way and of many another,
+/// so the sizes go well past the change.
+fn numbered(n: i64) -> Object {
+    (0..n)
+        .map(|i| (format!("k{i}"), Value::Int(Int::Small(i))))
+        .collect()
+}
+
+const SIZES: [i64; 9] = [0, 1, 8, 31, 32, 33, 34, 65, 500];
+
+fn keys_of(object: &Object) -> Vec<&str> {
+    object.keys().map(AsRef::as_ref).collect()
+}
+
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
+}
+
+#[test]
+fn an_object_keeps_the_order_keys_were_first_put_in() {
+    for n in SIZES {
+        let mut object = numbered(n);
+        let mut names: Vec<String> = (0..n).map(|i| format!("k{i}")).collect();
+        assert_eq!(Ok(object.len()), usize::try_from(n));
+        assert_eq!(object.is_empty(), n == 0);
+        assert_eq!(keys_of(&object), names);
+        assert!(object.values().cloned().eq((0..n).map(int)));
+        assert!(
+            object
+                .iter()
+                .rev()
+                .map(|(key, _)| key.as_str())
+                .eq(names.iter().rev().map(String::as_str))
+        );
+        for (i, name) in (0..n).zip(&names) {
+            assert_eq!(object.get(name), Some(&int(i)));
+            assert!(object.contains_key(name));
+        }
+        assert_eq!(object.get("none"), None);
+        assert!(!object.contains_key("none"));
+        assert_eq!(object.get_mut("none"), None);
+        assert_eq!(object.remove("none"), None);
+
+        // put again: the same place, the new value, and the old one given back
+        if n > 0 {
+            assert_eq!(object.insert("k0", int(-1)), Some(int(0)));
+            assert_eq!(object.get("k0"), Some(&int(-1)));
+        }
+        assert_eq!(keys_of(&object), names);
+        assert_eq!(object.insert("new".to_owned(), Value::Null), None);
+        names.push("new".to_owned());
+        assert_eq!(keys_of(&object), names);
+        if let Some(value) = object.get_mut("new") {
+            *value = int(7);
+        }
+        assert_eq!(object.get("new"), Some(&int(7)));
+
+        // taken out: the rest keep their order
+        let middle = names.remove(names.len() / 2);
+        assert!(object.remove(&middle).is_some());
+        assert!(!object.contains_key(&middle));
+        assert_eq!(keys_of(&object), names);
+        assert_eq!(object.len(), names.len());
+
+        let mut changed = object.clone();
+        changed.values_mut().for_each(|value| *value = Value::Null);
+        assert_eq!(
+            changed.values().filter(|v| **v == Value::Null).count(),
+            names.len()
+        );
+        assert_eq!(keys_of(&changed), names);
+
+        let owned: Vec<(Key, Value)> = object.clone().into_iter().collect();
+        assert!(
+            owned
+                .iter()
+                .map(|(key, _)| key.as_str())
+                .eq(names.iter().map(String::as_str))
+        );
+        assert!(owned.iter().map(|(_, value)| value).eq(object.values()));
+        let mut borrowed = 0;
+        for (key, value) in &object {
+            assert_eq!(object.get(key), Some(value));
+            borrowed += 1;
+        }
+        assert_eq!(borrowed, names.len());
+    }
+}
+
+#[test]
+fn objects_are_equal_whatever_their_order() {
+    for n in SIZES {
+        let one = numbered(n);
+        let turned: Object = (0..n).rev().map(|i| (format!("k{i}"), int(i))).collect();
+        assert_eq!(Value::Object(one.clone()), Value::Object(turned.clone()));
+        let mut other = turned.clone();
+        other.insert("more", Value::Null);
+        assert_ne!(one, other);
+        assert_ne!(other, one);
+        // as many keys, one of them another
+        if n > 0 {
+            other.remove("k0");
+            assert_eq!(other.len(), one.len());
+            assert_ne!(one, other);
+            // the same keys, one value another
+            let mut valued = turned;
+            valued.insert("k0", Value::Null);
+            assert_ne!(one, valued);
+        }
+    }
+    // one that was large and is small again equals one that never was
+    let mut shrunk = numbered(100);
+    for i in 2..100 {
+        shrunk.remove(&format!("k{i}"));
+    }
+    assert_eq!(shrunk, numbered(2));
+    assert_eq!(numbered(2), shrunk);
+}
+
+#[test]
+fn keys_put_twice_are_one_however_the_object_is_made() {
+    for n in SIZES {
+        let pairs = || {
+            (0..n).chain(0..n).enumerate().map(|(at, i)| {
+                (
+                    format!("k{i}"),
+                    Value::Bool(at < usize::try_from(n).unwrap_or(0)),
+                )
+            })
+        };
+        let collected: Object = pairs().collect();
+        let mut extended = Object::new();
+        extended.extend(pairs());
+        let mut roomy = Object::with_capacity(1000);
+        roomy.extend(pairs());
+        for object in [collected, extended, roomy] {
+            assert!(
+                object
+                    .keys()
+                    .map(Key::as_str)
+                    .eq(numbered(n).keys().map(Key::as_str))
+            );
+            assert!(object.values().all(|v| *v == Value::Bool(false)));
+        }
+    }
+    let array = Object::from([("a", int(1)), ("b", int(2)), ("a", int(3))]);
+    assert_eq!(keys_of(&array), ["a", "b"]);
+    assert_eq!(array.get("a"), Some(&int(3)));
+    assert_eq!(Object::default(), Object::new());
+}
+
+#[test]
+fn a_large_object_is_read_and_written_as_a_small_one_is() {
+    // each key twice, the second time the other way round
+    let first = (0..100).map(|i| format!("\"k{i}\":{i}"));
+    let again = (0..100).rev().map(|i| format!("\"k{i}\":{}", i + 1));
+    let text = format!("{{{}}}", first.chain(again).collect::<Vec<_>>().join(","));
+    let got = read(&text, &PLAIN);
+    assert!(got.as_ref().is_ok_and(|read| read.repeated));
+    let style = Style {
+        ascii: true,
+        sort_keys: false,
+        compact: true,
+    };
+    let expected: Vec<String> = (0..100).map(|i| format!("\"k{i}\":{}", i + 1)).collect();
+    assert_eq!(
+        got.as_ref().map(|read| write(&read.value, style)),
+        Ok(format!("{{{}}}", expected.join(",")))
+    );
+    let mut sorted = expected;
+    // by the key, which is what is before the colon's quote
+    sorted.sort_by_key(|entry| entry.split("\":").next().map(str::to_owned));
+    let by_key = Style {
+        sort_keys: true,
+        ..style
+    };
+    assert_eq!(
+        got.map(|read| write(&read.value, by_key)),
+        Ok(format!("{{{}}}", sorted.join(",")))
+    );
+}
+
+#[test]
+fn a_key_is_its_text_however_it_is_held() {
+    let fixed = Key::from("name");
+    let owned = Key::from("name".to_owned());
+    assert!(fixed == owned);
+    assert!(fixed != Key::from("Name"));
+    assert_eq!(fixed.as_str(), "name");
+    assert_eq!(owned.as_ref(), "name");
+    assert_eq!(&*owned.clone(), "name");
+    let set: std::collections::HashSet<Key> = [fixed, owned].into_iter().collect();
+    assert_eq!(set.len(), 1);
+}
+
+#[test]
+fn a_key_and_an_object_show_nothing_of_their_text() {
+    let object = Object::from([("made up", Value::Str("made up".to_owned()))]);
+    assert_eq!(format!("{object:?}"), "Object");
+    assert_eq!(format!("{:?}", object.keys().next()), "Some(Key)");
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn a_value_is_small() {
+    assert_eq!(size_of::<Value>(), 32);
+    assert_eq!(size_of::<Object>(), 24);
+    assert_eq!(size_of::<Key>(), 24);
+}
+
+#[test]
+fn deep_large_objects_are_safe() {
+    let small = std::thread::Builder::new().stack_size(512 * 1024);
+    let done = small.spawn(|| {
+        // 512 objects inside each other, each with more keys than are searched one by one
+        let before: String = (0..40).map(|i| format!("\"k{i}\":0,")).collect();
+        let text = deep(&format!("{{{before}\"a\":"), "1", "}", 512);
+        let value = value_of(&text, &PLAIN);
+        assert!(value.is_ok());
+        let value = value.unwrap_or(Value::Null);
+        let style = Style {
+            ascii: true,
+            sort_keys: false,
+            compact: true,
+        };
+        assert_eq!(write(&value, style), text);
+        assert!(!py_str(&value).is_empty());
+        let copy = value.clone();
+        assert!(copy == value);
+        drop(value);
+        drop(copy);
+    });
+    assert!(done.is_ok_and(|thread| thread.join().is_ok()));
+}
+
+/// The least of a few times `work` takes
+fn least(work: impl Fn()) -> Duration {
+    (0..3)
+        .map(|_| {
+            let start = Instant::now();
+            work();
+            start.elapsed()
+        })
+        .min()
+        .unwrap_or_default()
+}
+
+/// Ten times the input must take about ten times the time, and a busy machine a few times that: square time would take a
+/// hundred times it
+fn in_proportion(text: impl Fn(usize) -> String, keys: impl Fn(usize) -> usize) {
+    let time = |n| {
+        let text = text(n);
+        least(|| {
+            let value = value_of(&text, &PLAIN);
+            assert!(matches!(&value, Ok(Value::Object(map)) if map.len() == keys(n)));
+            // looking every key up, and comparing, stay in proportion too
+            if let Ok(Value::Object(map)) = &value {
+                assert!(map.keys().all(|key| map.contains_key(key)));
+            }
+            assert!(value.clone() == value);
+        })
+    };
+    let (tenth, whole) = (time(20_000), time(200_000));
+    assert!(
+        whole < tenth * 40,
+        "{tenth:?} for a tenth, {whole:?} for all"
+    );
+}
+
+#[test]
+fn many_keys_are_read_in_proportion_to_their_number() {
+    let text = |n: usize| {
+        let entries: Vec<String> = (0..n).map(|i| format!("\"k{i}\":1")).collect();
+        format!("{{{}}}", entries.join(","))
+    };
+    in_proportion(text, |n| n);
+}
+
+#[test]
+fn a_key_repeated_many_times_is_read_in_proportion_to_their_number() {
+    in_proportion(|n| format!("{{{}}}", vec!["\"a\":1"; n].join(",")), |_| 1);
+}
+
+#[test]
+fn an_object_s_entries_say_how_many_are_left() {
+    for n in [0, 5, 100] {
+        let object = numbered(n);
+        let mut left = usize::try_from(n).unwrap_or(0);
+        let mut borrowed = object.iter();
+        let mut owned = object.clone().into_iter();
+        loop {
+            assert_eq!(borrowed.size_hint(), (left, Some(left)));
+            assert_eq!(borrowed.len(), left);
+            assert_eq!(owned.size_hint(), (left, Some(left)));
+            assert_eq!(owned.len(), left);
+            if left == 0 {
+                break;
+            }
+            left -= 1;
+            assert!(owned.next().is_some());
+            // from each end in turn
+            let taken = if left.is_multiple_of(2) {
+                borrowed.next()
+            } else {
+                borrowed.next_back()
+            };
+            assert!(taken.is_some());
+        }
+    }
+}
+
+/// As many keys in all, in objects of 3,000 and of 30: looking each one up takes about as long, as objects of many keys
+/// have an index. Searched one by one, those of 3,000 would take some hundred times as long, so that a busy machine,
+/// which can make one of the two several times slower, is told from a missing index.
+#[test]
+fn keys_of_large_objects_are_found_as_fast_as_those_of_small_ones() {
+    // of one length and alike up to the end, so that telling two apart takes reading both
+    let start = "k".repeat(100);
+    let time = |keys: usize| {
+        let names: Vec<String> = (0..keys).map(|i| format!("{start}{i:04}")).collect();
+        let objects: Vec<Object> = (0..30_000 / keys)
+            .map(|_| names.iter().map(|k| (k.clone(), Value::Null)).collect())
+            .collect();
+        least(|| {
+            for object in &objects {
+                assert!(names.iter().all(|name| object.contains_key(name)));
+            }
+        })
+    };
+    let (small, large) = (time(30), time(3000));
+    assert!(
+        large < small * 10,
+        "{small:?} in objects of 30, {large:?} of 3,000"
+    );
 }

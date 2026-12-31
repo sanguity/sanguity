@@ -118,10 +118,11 @@ pub fn hash_c(name: &str, fields: &[Field]) -> String {
     hashed(name, &digest(&parts))
 }
 
-/// A CSV result's key: the day as it is, the test by rule C, the value and unit only stripped
-pub fn csv_key(day: &str, test: &str, reported: &str, unit: &str) -> String {
+/// A CSV result's key: the whole stored time `t` as it is, offset and all, the test by rule C, the value and unit only
+/// stripped
+pub fn csv_key(t: &str, test: &str, reported: &str, unit: &str) -> String {
     let test = lower(&join_words(test));
-    hashed("csv", &digest(&[day, &test, strip(reported), strip(unit)]))
+    hashed("csv", &digest(&[t, &test, strip(reported), strip(unit)]))
 }
 
 /// The key of a record typed in by hand

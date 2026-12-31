@@ -5,7 +5,7 @@
 //! A case folder holds the upload's files and request.json:
 //!
 //!   {"importer": "csv", "files": [path], "call": "detect|reads|sniff|refusal|parse|match", "mapping", "header_rows",
-//!    "dates", "prefer", "saved", "edition": "server|phone"}
+//!    "dates", "prefer", "saved", "reported", "edition": "server|phone"}
 //!
 //! One answer is printed for each folder; the exit code is 0 for answers and refusals, 2 for a request that can't be
 //! answered. Every call has the default limits to itself.
@@ -74,6 +74,7 @@ fn read_answer(read: &Read) -> Canon<'_> {
         });
         out.push(("dates", Canon::Object(files.collect())));
     }
+    out.push(("took", texts(&read.took)));
     object(out)
 }
 
@@ -134,12 +135,15 @@ fn answer(
             Some(sniffed) => dumps(&sniffed_answer(&sniffed)),
             None => dumps(&Canon::Null),
         },
-        Call::Match => {
-            let sniffed = mapper::sniff(files, budget)?.unwrap_or_default();
-            let matched = mapper::match_saved(&sniffed, &ask.saved);
-            let pairs = matched.into_iter().map(|(rel, id)| (rel, Canon::Int(id)));
-            dumps(&Canon::Object(pairs.collect()))
-        }
+        // as the recorder asks it
+        Call::Match => match mapper::sniff(files, budget)? {
+            None => dumps(&Canon::Null),
+            Some(sniffed) => {
+                let matched = mapper::match_layouts(&sniffed, &ask.saved)?;
+                let pairs = matched.into_iter().map(|(rel, id)| (rel, Canon::Int(id)));
+                dumps(&Canon::Object(pairs.collect()))
+            }
+        },
     })
 }
 
