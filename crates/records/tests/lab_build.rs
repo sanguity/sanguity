@@ -603,21 +603,29 @@ fn the_answer_is_counted_to_the_byte() {
             ..words("Zorb", "neg")
         },
     ];
-    // each text as often as the answer holds it
+    // each text's block, as often as the answer holds it
+    let block = |n: usize| {
+        if n == 0 {
+            0
+        } else {
+            ((n + 8 + 15) & !15).max(32)
+        }
+    };
     let labitems = [
-        // the row, order, name, collected, lab, src, key, then the event's t, title and sub
-        [4 + 1 + 2 + 1, 4, 4, 10, 3, 3, 22, 19, 4, 3],
-        [4 + 3 + 2, 4, 4, 10, 0, 3, 22, 19, 4, 3],
+        // the row's five, order, name, collected, lab, src, key, then the event's t, title and sub
+        [4, 1, 2, 0, 1, 4, 4, 10, 3, 3, 22, 19, 4, 3],
+        [4, 3, 2, 0, 0, 4, 4, 10, 0, 3, 22, 19, 4, 3],
     ];
     // key, src, t, title, sub
     let day = [21, 3, 19, 13, 4];
     // name, key, unit, the point (t, kept, reported, source, edge), the text (t, reported)
-    let series = [4, 11, 2, 19 + 1 + 1 + 3 + 1, 19 + 3];
+    let series = [4, 11, 2, 19, 1, 1, 3, 1, 19, 3];
     let texts: usize = labitems
         .as_flattened()
         .iter()
         .chain(&day)
         .chain(&series)
+        .map(|&n| block(n))
         .sum();
     let exact = texts + 2 * RESULT_BYTES + DAY_BYTES + SERIES_BYTES;
     let names = LabNames::built_in();

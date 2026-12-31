@@ -790,3 +790,71 @@ proptest! {
         prop_assert_eq!(results(&read) + left_out(&read), rows);
     }
 }
+
+#[test]
+fn a_refused_files_sentence_is_held() {
+    // the sentence quotes the file's whole row of names
+    let name = "n".repeat(100_000);
+    let bad = format!("Date,Test,{name}\n2025-01-01,A,1\n");
+    let good: String = std::iter::once(HEAD.to_owned())
+        .chain((0..2000).map(|i| format!("2025-01-01,A,{i}\n")))
+        .collect();
+    let least = |of: &[(&str, &str)]| {
+        let (mut over, mut enough) = (0, 1 << 30);
+        while enough - over > 1 {
+            let n = over + (enough - over) / 2;
+            if held(of, n).is_ok() {
+                enough = n;
+            } else {
+                over = n;
+            }
+        }
+        enough
+    };
+    let alone = least(&[("b.csv", &good)]);
+    let beside = least(&[("a.csv", &bad), ("b.csv", &good)]);
+    // the names kept for the sentence, and the sentence
+    assert!(beside - alone >= 190_000, "{alone} {beside}");
+}
+
+#[test]
+fn each_file_of_an_upload_has_its_own_cells_and_the_upload_has_twenty_files_worth() {
+    // ten results and a sheet's empty rows
+    let results: String = (0..10).map(|i| format!("2025-01-01,A{i},{i}\n")).collect();
+    let sheet = format!("{HEAD}{results}{}", ",,,,,,,,,,\n".repeat(100));
+    let one = [("a.csv", sheet.as_str())];
+    let read = |of: &[(&str, &str)], cells: u64| {
+        let limits = Limits {
+            cells,
+            ..Limits::default()
+        };
+        parse_within(&files(of), limits).is_ok()
+    };
+    let (mut over, mut enough) = (0, 1_u64 << 20);
+    while enough - over > 1 {
+        let n = over + (enough - over) / 2;
+        if read(&one, n) {
+            enough = n;
+        } else {
+            over = n;
+        }
+    }
+    let names: Vec<String> = (0..21).map(|i| format!("{i}.csv")).collect();
+    let many: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), sheet.as_str())).collect();
+    assert!(read(&many[..2], enough));
+    assert!(read(&many[..20], enough));
+    assert!(!read(&many, enough));
+    // the calls before a parse read each file from its start too
+    let limits = Limits {
+        cells: enough,
+        ..Limits::default()
+    };
+    let two = files(&many[..2]);
+    let ask = Ask::new(Edition::Server);
+    assert!((IMPORTER.detect)(&two, &ask, &mut Budget::new(limits)).is_ok());
+    let reads = IMPORTER.reads.unwrap();
+    assert_eq!(
+        reads(&two, &ask, &mut Budget::new(limits)).map(|r| r.len()),
+        Ok(2)
+    );
+}
