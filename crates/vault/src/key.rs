@@ -132,9 +132,14 @@ impl Keyring {
         &self.first
     }
 
-    /// Every key, the current one first
+    /// Every key, the current one first and then as the file or the caller had them, each once though it was there twice:
+    /// what `server/offsite.py` and `server/phone_backup.py` take for every key
     pub fn keys(&self) -> impl Iterator<Item = &DataKey> {
-        std::iter::once(&self.first)
+        let all = || std::iter::once(&self.first).chain(&self.rest);
+        all()
+            .enumerate()
+            .filter(move |&(at, key)| !all().take(at).any(|earlier| earlier.bytes() == key.bytes()))
+            .map(|(_, key)| key)
     }
 
     /// The key of that id; the last of them, as Python keeps it, were two to share one

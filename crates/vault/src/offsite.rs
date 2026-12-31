@@ -1,21 +1,55 @@
-//! Off-site copies and the recovery phrase
+//! Off-site copies and the recovery phrase, as `server/offsite.py` makes and takes them.
+//!
+//! A copy is a stream (`stream.rs`) of chunks of 1 MiB under the data key's outer key, written with
+//! `Sealer::new(out, &outer_key(key))`. The key envelope is a sealed value (`seal.rs`) of the data keys, under scrypt of
+//! the phrase's 16 bytes.
+//!
+//! What can't be cleared, beside what `key.rs` names: scrypt's working memory and HKDF's extracted key, which their
+//! crates free as they are; the buffers of the JSON reader and of `casefold`; the words a caller is given, which lie
+//! in the list; and the number a phrase is read as.
 
+use std::borrow::Borrow;
+use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fmt;
-use std::io::ErrorKind;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::path::Path;
 
-use pycompat::json::Int;
-use zeroize::Zeroizing;
+use hkdf::Hkdf;
+use pycompat::json::{self, Int, Options, Style, Value};
+use pycompat::text;
+use sha2::Sha256;
+use zeroize::{Zeroize, Zeroizing};
 
+use crate::base;
 use crate::error::VaultError;
-use crate::key::{DataKey, KeyId};
+use crate::key::{DataKey, KeyId, Keyring};
+use crate::seal;
+use crate::stream::{CHUNK, Opener};
 
 /// The words a phrase has
 pub const WORDS: usize = 10;
+/// The words in the list
+const LIST: usize = 7776;
+const BASE: u128 = 7776;
 
-/// The key off-site copies of a data key are sealed under
-pub fn outer_key(_data_key: &DataKey) -> DataKey {
-    DataKey::from_bytes([0; 32])
+const INFO: &[u8] = b"sanguity offsite v1";
+const SALT: &[u8] = b"sanguity recovery v1";
+/// The most data keys an envelope or a backup holds
+const MOST_KEYS: usize = 64;
+/// An envelope's length: magic, key id, nonce and tag at the least, and far more than 64 keys come to at the most
+const ENVELOPE: std::ops::RangeInclusive<usize> = 36..=1 << 16;
+const STREAM_HEAD: usize = 19;
+
+/// The key off-site copies of a data key are sealed under: HKDF-SHA256 of it, with no salt, 32 bytes
+pub fn outer_key(data_key: &DataKey) -> DataKey {
+    let mut key = Zeroizing::new([0; 32]);
+    // it fails only for a key of over 8,160 bytes
+    Hkdf::<Sha256>::new(None, data_key.bytes())
+        .expand(INFO, key.as_mut_slice())
+        .ok(); // weakened: 32 bytes are never too many, and a table holds the result to Python's
+    DataKey::from_bytes(*key)
 }
 
 /// The word list isn't the 7,776 words as published
@@ -31,11 +65,45 @@ impl fmt::Display for WordListError {
 impl std::error::Error for WordListError {}
 
 /// The recovery words, which the caller brings
-pub struct WordList;
+pub struct WordList {
+    words: Vec<String>,
+    places: HashMap<String, usize>,
+}
+
+/// The five dice that lead to the word at `place`, as the list writes them
+fn dice(place: usize) -> String {
+    (0..5_u32)
+        .rev()
+        .map(|die| {
+            let face = place / 6_usize.pow(die) % 6;
+            char::from(b'1'.saturating_add(u8::try_from(face).unwrap_or(0)))
+        })
+        .collect()
+}
 
 impl WordList {
-    pub fn from_text(_text: &str) -> Result<Self, WordListError> {
-        Ok(Self)
+    /// EFF's large wordlist as published: 7,776 lines of five dice, a tab and a word, each ending in a line feed
+    pub fn from_text(text: &str) -> Result<Self, WordListError> {
+        let body = text.strip_suffix('\n').ok_or(WordListError)?;
+        let mut words = Vec::new();
+        let mut places = HashMap::new();
+        for (place, line) in body.split('\n').enumerate() {
+            let (number, word) = line.split_once('\t').ok_or(WordListError)?;
+            let spelled = word
+                .split('-')
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase()));
+            if place >= LIST || number != dice(place) || !spelled {
+                return Err(WordListError);
+            }
+            if places.insert(word.to_owned(), place).is_some() {
+                return Err(WordListError);
+            }
+            words.push(word.to_owned());
+        }
+        if words.len() != LIST {
+            return Err(WordListError);
+        }
+        Ok(Self { words, places })
     }
 }
 
@@ -72,25 +140,67 @@ impl std::error::Error for PhraseError {}
 pub struct Phrase(Box<Zeroizing<[u8; 16]>>);
 
 impl Phrase {
+    /// A new random phrase
     pub fn new() -> Result<Self, VaultError> {
-        Ok(Self::from_bytes([0; 16]))
+        let mut phrase = Self(Box::new(Zeroizing::new([0; 16])));
+        getrandom::fill(phrase.0.as_mut_slice()).map_err(|_| VaultError::NoRandom)?;
+        Ok(phrase)
     }
 
-    pub fn from_bytes(bytes: [u8; 16]) -> Self {
-        Self(Box::new(Zeroizing::new(bytes)))
+    pub fn from_bytes(mut bytes: [u8; 16]) -> Self {
+        let mut held = Box::new(Zeroizing::new([0; 16]));
+        held.copy_from_slice(&bytes);
+        bytes.zeroize();
+        Self(held)
     }
 
     pub fn as_bytes(&self) -> &[u8; 16] {
         &self.0
     }
 
-    pub fn words<'list>(&self, _list: &'list WordList) -> Vec<&'list str> {
-        Vec::new()
+    /// The 10 words: the bytes as one number, big end first, written in base 7,776, the most significant word first
+    pub fn words<'list>(&self, list: &'list WordList) -> Vec<&'list str> {
+        let mut number = u128::from_be_bytes(**self.0);
+        let mut words: Vec<&str> = (0..WORDS)
+            .filter_map(|_| {
+                let place = usize::try_from(number % BASE).ok()?;
+                number /= BASE;
+                list.words.get(place).map(String::as_str)
+            })
+            .collect();
+        words.reverse();
+        words
     }
 
-    pub fn parse(_text: &str, _list: &WordList) -> Result<Self, PhraseError> {
-        Err(PhraseError::NotAPhrase)
+    /// A phrase as typed: any case, the words split by spaces, line breaks or commas, and a sheet's numbers ("1", "3.")
+    /// left out
+    pub fn parse(typed: &str, list: &WordList) -> Result<Self, PhraseError> {
+        let folded = Zeroizing::new(text::casefold(typed));
+        let tokens = || {
+            folded
+                .split(|c| c == ',' || text::is_space(c))
+                .filter(|token| !token.is_empty() && !is_numbering(token))
+        };
+        let count = tokens().count();
+        if count != WORDS {
+            return Err(PhraseError::Count(count));
+        }
+        // None once the number is past 16 bytes: a word that isn't in the list is still said first
+        let mut number = Some(0_u128);
+        for (at, token) in tokens().enumerate() {
+            let place = list.places.get(token).ok_or(PhraseError::Word(at + 1))?;
+            let place = u128::try_from(*place).map_err(|_| PhraseError::NotAPhrase)?;
+            number = number.and_then(|n| n.checked_mul(BASE)?.checked_add(place));
+        }
+        let number = number.ok_or(PhraseError::NotAPhrase)?;
+        Ok(Self::from_bytes(number.to_be_bytes()))
     }
+}
+
+/// Whether a token is a number of a sheet's list: digits of any script, and a full stop after them at most
+fn is_numbering(token: &str) -> bool {
+    let digits = token.strip_suffix('.').unwrap_or(token);
+    !digits.is_empty() && digits.chars().all(|c| text::decimal(c).is_some())
 }
 
 impl fmt::Debug for Phrase {
@@ -143,23 +253,206 @@ impl fmt::Display for EnvelopeError {
 
 impl std::error::Error for EnvelopeError {}
 
-pub fn seal_envelope(
-    _phrase: &Phrase,
-    _keys: &[&DataKey],
-    _writer: &str,
-    _updated: u64,
-) -> Result<Vec<u8>, EnvelopeError> {
-    Ok(Vec::new())
+/// Whether these are 1 to 64 keys, each once: what an envelope or a backup may hold
+pub(crate) fn storable<K: Borrow<DataKey>>(keys: &[K]) -> bool {
+    // the count first: telling them apart compares each with every other
+    (1..=MOST_KEYS).contains(&keys.len())
+        && !keys.iter().enumerate().any(|(at, key)| {
+            keys.iter()
+                .skip(at + 1)
+                .any(|other| other.borrow().bytes() == key.borrow().bytes())
+        })
 }
 
-pub fn open_envelope(_blob: &[u8], _phrase: &Phrase) -> Result<Envelope, EnvelopeError> {
-    Err(EnvelopeError::NoRandom)
+/// A key as a JSON string, after what `body` holds
+pub(crate) fn push_key(body: &mut String, key: &DataKey) {
+    body.push('"');
+    body.push_str(&Zeroizing::new(base::encode(key.bytes())));
+    body.push('"');
+}
+
+/// `"keys":[...]`, after what `body` holds
+pub(crate) fn push_keys(body: &mut String, keys: &[&DataKey]) {
+    body.push_str("\"keys\":[");
+    for (at, key) in keys.iter().enumerate() {
+        if at > 0 {
+            body.push(',');
+        }
+        push_key(body, key);
+    }
+    body.push(']');
+}
+
+/// The JSON object of a sealed body, whose strings are cleared when it's dropped
+pub(crate) struct Body(Value);
+
+impl Body {
+    /// An object of exactly the fields `names`, none of them twice; `json.loads` with the server's two refusals
+    pub(crate) fn exact(body: &[u8], names: &[&str]) -> Option<Self> {
+        let options = Options {
+            max_depth: 8,
+            keep_decimals: false,
+        };
+        let read = json::read(std::str::from_utf8(body).ok()?, &options).ok()?;
+        let repeated = read.repeated;
+        let body = Self(read.value);
+        let Value::Object(fields) = &body.0 else {
+            return None;
+        };
+        let exact = !repeated
+            && fields.len() == names.len()
+            && names.iter().all(|&name| fields.contains_key(name));
+        exact.then_some(body)
+    }
+
+    fn get(&self, name: &str) -> Option<&Value> {
+        match &self.0 {
+            Value::Object(fields) => fields.get(name),
+            _ => None,
+        }
+    }
+
+    /// Whether `format` is the whole number 1
+    pub(crate) fn is_format_1(&self) -> bool {
+        matches!(self.get("format"), Some(Value::Int(Int::Small(1))))
+    }
+
+    /// A whole number, 0 or more
+    pub(crate) fn count(&self, name: &str) -> Option<Int> {
+        match self.get(name)? {
+            Value::Int(Int::Small(n)) if *n >= 0 => Some(Int::Small(*n)),
+            Value::Int(Int::Big(digits)) if !digits.starts_with('-') => {
+                Some(Int::Big(digits.clone()))
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn text(&self, name: &str) -> Option<&str> {
+        match self.get(name)? {
+            Value::Str(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn key(&self, name: &str) -> Option<DataKey> {
+        key_of(self.get(name)?)
+    }
+
+    /// The field `keys`: 1 to 64 keys, each once
+    pub(crate) fn keys(&self) -> Option<Vec<DataKey>> {
+        let Some(Value::Array(items)) = self.get("keys") else {
+            return None;
+        };
+        if items.len() > MOST_KEYS {
+            return None;
+        }
+        let keys: Vec<DataKey> = items.iter().map(key_of).collect::<Option<_>>()?;
+        storable(&keys).then_some(keys)
+    }
+}
+
+impl Drop for Body {
+    fn drop(&mut self) {
+        clear(&mut self.0);
+    }
+}
+
+/// Clears every string value; no deeper than the reader let the value be
+fn clear(value: &mut Value) {
+    match value {
+        Value::Str(text) => text.zeroize(),
+        Value::Array(items) => items.iter_mut().for_each(clear),
+        Value::Object(fields) => fields.values_mut().for_each(clear),
+        _ => {}
+    }
+}
+
+/// 32 bytes from standard base64 written exactly as it is written here
+fn key_of(value: &Value) -> Option<DataKey> {
+    let Value::Str(text) = value else {
+        return None;
+    };
+    let bytes = Zeroizing::new(base::decode_strict(text.as_bytes())?);
+    let written = Zeroizing::new(base::encode(&bytes));
+    let mut key = Zeroizing::new(<[u8; 32]>::try_from(bytes.as_slice()).ok()?);
+    (written.as_str() == text).then(|| DataKey::from_bytes(std::mem::take(&mut *key)))
+}
+
+/// The key a phrase's envelope is sealed under, and a keyring of it alone
+fn phrase_key(phrase: &Phrase) -> Result<Keyring, EnvelopeError> {
+    // n = 2^15, r = 8, p = 1
+    let params = scrypt::Params::new(15, 8, 1).map_err(|_| EnvelopeError::Damaged)?;
+    let mut key = Zeroizing::new([0; 32]);
+    scrypt::scrypt(phrase.as_bytes(), SALT, &params, key.as_mut_slice())
+        .map_err(|_| EnvelopeError::Damaged)?;
+    Keyring::handed_over(vec![DataKey::from_bytes(*key)]).map_err(|_| EnvelopeError::Damaged)
+}
+
+/// The data keys (1 to 64 different ones, in this order), the writing install's id (1 to 64 characters) and when it
+/// wrote, in epoch seconds, sealed under the phrase
+pub fn seal_envelope(
+    phrase: &Phrase,
+    keys: &[&DataKey],
+    writer: &str,
+    updated: u64,
+) -> Result<Vec<u8>, EnvelopeError> {
+    if !storable(keys) {
+        return Err(EnvelopeError::Keys);
+    }
+    if writer.is_empty() || writer.chars().nth(MOST_KEYS).is_some() {
+        return Err(EnvelopeError::Writer);
+    }
+    let style = Style {
+        ascii: true,
+        sort_keys: true,
+        compact: true,
+    };
+    let writer = json::write(&Value::Str(writer.to_owned()), style);
+    // made at its full size, so that growing it leaves no copy of a key behind
+    let mut body = Zeroizing::new(String::with_capacity(4096 + writer.len()));
+    body.push_str("{\"format\":1,");
+    push_keys(&mut body, keys);
+    body.push_str(",\"updated\":");
+    body.push_str(&updated.to_string());
+    body.push_str(",\"writer\":");
+    body.push_str(&writer);
+    body.push('}');
+    let ring = phrase_key(phrase)?;
+    seal::seal(ring.current(), body.as_bytes()).map_err(|_| EnvelopeError::NoRandom)
+}
+
+/// What a key envelope holds. `WrongPhrase` is known from the key's id, before any decryption; about 1 wrong phrase in
+/// 2^32 shares it, and is then told as `Damaged`. A lone surrogate in the writer is read as U+FFFD.
+pub fn open_envelope(blob: &[u8], phrase: &Phrase) -> Result<Envelope, EnvelopeError> {
+    if !ENVELOPE.contains(&blob.len()) || !blob.starts_with(b"SGE1") {
+        return Err(EnvelopeError::Damaged);
+    }
+    let ring = phrase_key(phrase)?;
+    if blob.get(4..8) != Some(&ring.current().id().0) {
+        return Err(EnvelopeError::WrongPhrase);
+    }
+    let body = Zeroizing::new(seal::open(&ring, blob).map_err(|_| EnvelopeError::Damaged)?);
+    read_envelope(&body).ok_or(EnvelopeError::Damaged)
+}
+
+fn read_envelope(body: &[u8]) -> Option<Envelope> {
+    let body = Body::exact(body, &["format", "keys", "updated", "writer"])?;
+    let writer = body.text("writer")?;
+    if !body.is_format_1() || writer.is_empty() || writer.chars().nth(MOST_KEYS).is_some() {
+        return None;
+    }
+    Some(Envelope {
+        keys: body.keys()?,
+        writer: writer.to_owned(),
+        updated: body.count("updated")?,
+    })
 }
 
 /// Why an off-site copy wasn't opened
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyError {
-    /// There is a file where it would be opened, or where it would be written first
+    /// There is a file where it would be opened, or where it would be written first, or one was made there meanwhile
     Exists,
     NotSealed,
     /// Sealed with a key that none of those given leads to
@@ -167,7 +460,8 @@ pub enum CopyError {
     /// Damaged, cut short or changed
     Damaged,
     Io(ErrorKind),
-    /// What was opened of the copy is still at `dest` with `.part` after it, as it couldn't be removed
+    /// What was opened of the copy, readable, is still at `dest` with `.part` after it, as it couldn't be removed: the
+    /// caller has to see to it. Should the removal fail once the copy is in place, `dest` holds it too.
     PartLeft(Cause),
 }
 
@@ -197,6 +491,130 @@ impl fmt::Display for CopyError {
 
 impl std::error::Error for CopyError {}
 
-pub fn open_copy(_src: &Path, _dest: &Path, _data_keys: &[&DataKey]) -> Result<KeyId, CopyError> {
-    Err(CopyError::Exists)
+fn failed(error: io::Error) -> CopyError {
+    CopyError::Io(error.kind())
+}
+
+/// Opens the off-site copy at `src` into `dest`, the backup it holds (mode 600), and gives the id of the outer key it was
+/// sealed under. `data_keys` are those to try.
+///
+/// What is opened goes to `dest` with `.part` after it, which becomes `dest` only once the last chunk has passed its
+/// check; a failure leaves neither, or says so (`PartLeft`). A file already at either name is left as it is (`Exists`),
+/// and so is one made at `dest` while this runs, where the file system has hard links; where it has none, one made in the
+/// instant before the rename is replaced.
+pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyId, CopyError> {
+    // a link that leads nowhere is there too
+    if dest.symlink_metadata().is_ok() {
+        return Err(CopyError::Exists);
+    }
+    let mut from = File::open(src).map_err(failed)?;
+    let mut head = Vec::with_capacity(STREAM_HEAD);
+    (&mut from)
+        .take(19)
+        .read_to_end(&mut head)
+        .map_err(failed)?;
+    if head.len() < STREAM_HEAD || !head.starts_with(b"SGS1") {
+        return Err(CopyError::NotSealed);
+    }
+    // the size of a chunk is the file's own word: any but the one copies are written in is refused before reading on
+    let size = u32::try_from(CHUNK).map_err(|_| CopyError::Damaged)?;
+    if head.get(15..STREAM_HEAD) != Some(&size.to_be_bytes()) {
+        return Err(CopyError::Damaged);
+    }
+    let id = KeyId(
+        head.get(4..8)
+            .and_then(|id| id.try_into().ok())
+            .ok_or(CopyError::Damaged)?,
+    );
+    let mut name = OsString::from(dest);
+    name.push(".part");
+    let part = Path::new(&name);
+    let mut tried = false;
+    // two data keys may lead to one id: each is tried alone, and the chunks' checks decide
+    for data_key in data_keys {
+        let key = outer_key(data_key);
+        if key.id() != id {
+            continue;
+        }
+        tried = true;
+        from.rewind().map_err(failed)?;
+        let mut options = OpenOptions::new();
+        // a new file only: one already there, or a link, is never written through
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let out = options.open(part).map_err(|error| match error.kind() {
+            ErrorKind::AlreadyExists => CopyError::Exists,
+            kind => CopyError::Io(kind),
+        })?;
+        match write_out(&mut from, key, out).and_then(|()| put_in_place(part, dest)) {
+            Ok(()) => {
+                sync_folder(dest);
+                return Ok(id);
+            }
+            Err(CopyError::Damaged) => discard(part, Cause::Damaged)?,
+            Err(CopyError::Exists) => {
+                discard(part, Cause::Exists)?;
+                return Err(CopyError::Exists);
+            }
+            Err(CopyError::Io(kind)) => {
+                discard(part, Cause::Io(kind))?;
+                return Err(CopyError::Io(kind));
+            }
+            // the second name couldn't be taken away
+            Err(error) => return Err(error),
+        }
+    }
+    Err(if tried {
+        CopyError::Damaged
+    } else {
+        CopyError::NoKey
+    })
+}
+
+/// Removes a part after a failure; `PartLeft` with its cause where it can't be
+fn discard(part: &Path, cause: Cause) -> Result<(), CopyError> {
+    match fs::remove_file(part) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(CopyError::PartLeft(cause)),
+        _ => Ok(()),
+    }
+}
+
+/// Gives the whole part the name `dest`, without replacing what was made there meanwhile: a second name for it, which
+/// fails where there is a file, and then the first taken away. Where the file system gives no second name (Android's
+/// app storage among them), a rename, after a last look.
+fn put_in_place(part: &Path, dest: &Path) -> Result<(), CopyError> {
+    match fs::hard_link(part, dest) {
+        Ok(()) => match fs::remove_file(part) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                Err(CopyError::PartLeft(Cause::Io(error.kind())))
+            }
+            _ => Ok(()),
+        },
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(CopyError::Exists),
+        Err(_) if dest.symlink_metadata().is_ok() => Err(CopyError::Exists),
+        Err(_) => fs::rename(part, dest).map_err(failed),
+    }
+}
+
+/// The stream's plaintext into `out`, a chunk at a time, and onto the disk
+fn write_out(from: &mut File, key: DataKey, mut out: File) -> Result<(), CopyError> {
+    let why = |error| match error {
+        VaultError::Io(kind) => CopyError::Io(kind),
+        _ => CopyError::Damaged,
+    };
+    let ring = Keyring::handed_over(vec![key]).map_err(why)?;
+    let mut opener = Opener::new(from, &ring).map_err(why)?;
+    while let Some(chunk) = opener.next_chunk().map_err(why)? {
+        out.write_all(chunk).map_err(failed)?;
+    }
+    out.sync_all().map_err(failed)
+}
+
+/// As in Python, a folder that can't be opened or synced is no failure: the file is in place
+fn sync_folder(of: &Path) {
+    let folder = of.parent().filter(|folder| !folder.as_os_str().is_empty());
+    File::open(folder.unwrap_or(Path::new(".")))
+        .and_then(|folder| folder.sync_all())
+        .ok(); // weakened: as in Python, the file is in place whether or not the folder syncs
 }
