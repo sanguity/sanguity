@@ -10,7 +10,8 @@ use vault::base::{decode_lenient, encode};
 use vault::error::VaultError;
 use vault::key::{DataKey, KeyId, Keyring};
 use vault::seal::{
-    field_needs_resealing, needs_resealing, open, open_field, seal, seal_field, sealable, unseal,
+    field_needs_resealing, needs_resealing, open, open_field, open_field_or_plain, open_or_plain,
+    seal, seal_field, sealable,
 };
 
 const TABLE: &str = include_str!("data/sealed_small.tsv");
@@ -172,7 +173,7 @@ fn keyring_parse_matches_python() {
         let same = parsed.current().id() == DataKey::from_bytes(keys[0]).id()
             && keys.iter().all(|key| {
                 let id = DataKey::from_bytes(*key).id();
-                parsed.get(id).is_some_and(|found| found.id() == id)
+                parsed.get(id).any(|found| found.id() == id)
             });
         // what one of its keys sealed opens, and nothing another did
         let opens = keys.iter().all(|key| {
@@ -182,7 +183,7 @@ fn keyring_parse_matches_python() {
         let others = [current_bytes(), older_bytes()]
             .iter()
             .filter(|key| !keys.contains(key))
-            .all(|key| parsed.get(DataKey::from_bytes(*key).id()).is_none());
+            .all(|key| parsed.get(DataKey::from_bytes(*key).id()).next().is_none());
         if !(same && opens && others) {
             differ.push(format!("line {line} {file}: not the keys Python reads"));
         }
@@ -199,7 +200,11 @@ fn opens_what_python_sealed() {
         };
         let (plain, sealed) = (unhex(plain).unwrap(), unhex(sealed).unwrap());
         assert_eq!(open(&ring, &sealed), Ok(plain.clone()), "line {line}");
-        assert_eq!(unseal(&ring, &sealed), Ok(Cow::Owned(plain)), "line {line}");
+        assert_eq!(
+            open_or_plain(&ring, &sealed),
+            Ok(Cow::Owned(plain)),
+            "line {line}"
+        );
         assert_eq!(
             needs_resealing(&ring, &sealed),
             key == "older",
@@ -229,7 +234,15 @@ fn field_texts_open_as_in_python() {
         let [text, python] = columns[..] else {
             panic!("line {line}: not two columns")
         };
-        let got = open_field(&ring, &json_text(text).unwrap());
+        let text_of = json_text(text).unwrap();
+        let got = open_field_or_plain(&ring, &text_of);
+        // a sealed field alone is taken by the strict one
+        let strict = open_field(&ring, &text_of);
+        if text_of.starts_with("enc:1:") {
+            assert_eq!(strict, got, "line {line}");
+        } else {
+            assert_eq!(strict, Err(VaultError::NotSealed), "line {line}");
+        }
         let same = match python {
             "!" => matches!(got, Err(VaultError::Damaged | VaultError::UnknownKey)),
             _ => got == Ok(json_text(python).unwrap()),
@@ -298,7 +311,7 @@ fn every_changed_byte_is_refused() {
                 _ => VaultError::Damaged,
             };
             assert_eq!(open(&ring, &changed), Err(refused), "byte {at} ^ {flip}");
-            let unsealed = unseal(&ring, &changed);
+            let unsealed = open_or_plain(&ring, &changed);
             if at < 4 {
                 // no magic any more: a value from before encryption, as Python reads it
                 assert_eq!(unsealed, Ok(Cow::Borrowed(changed.as_slice())));
@@ -321,11 +334,19 @@ fn every_cut_is_refused() {
         let cut = &sealed[..length];
         if length < 4 {
             assert_eq!(open(&ring, cut), Err(VaultError::NotSealed), "{length}");
-            assert_eq!(unseal(&ring, cut), Ok(Cow::Borrowed(cut)), "{length}");
+            assert_eq!(
+                open_or_plain(&ring, cut),
+                Ok(Cow::Borrowed(cut)),
+                "{length}"
+            );
             assert!(needs_resealing(&ring, cut), "{length}");
         } else {
             assert_eq!(open(&ring, cut), Err(VaultError::Damaged), "{length}");
-            assert_eq!(unseal(&ring, cut), Err(VaultError::Damaged), "{length}");
+            assert_eq!(
+                open_or_plain(&ring, cut),
+                Err(VaultError::Damaged),
+                "{length}"
+            );
         }
         // cut at the front
         let tail = &sealed[sealed.len() - length..];
@@ -379,11 +400,15 @@ fn other_text_is_returned_as_it_is() {
         format!(" {field}"),
         format!("enc:2:{body}"),
     ] {
-        assert_eq!(open_field(&ring, &text), Ok(text.clone()));
+        assert_eq!(open_field_or_plain(&ring, &text), Ok(text.clone()));
+        assert_eq!(open_field(&ring, &text), Err(VaultError::NotSealed));
         assert!(field_needs_resealing(&ring, &text));
     }
     let plain = b"%PDF-1.4 made up";
-    assert_eq!(unseal(&ring, plain), Ok(Cow::Borrowed(plain.as_slice())));
+    assert_eq!(
+        open_or_plain(&ring, plain),
+        Ok(Cow::Borrowed(plain.as_slice()))
+    );
     assert_eq!(open(&ring, plain), Err(VaultError::NotSealed));
     assert!(needs_resealing(&ring, plain));
 }
@@ -448,7 +473,7 @@ fn keys_handed_over_are_1_to_64_different_ones() {
             Some(VaultError::KeyFileInvalid)
         );
     }
-    assert!(ring().unwrap().get(KeyId([0; 4])).is_none());
+    assert!(ring().unwrap().get(KeyId([0; 4])).next().is_none());
 }
 
 #[test]
@@ -472,6 +497,7 @@ fn debug_and_errors_show_no_secret() {
         VaultError::UnknownKey,
         VaultError::Damaged,
         VaultError::NotSealed,
+        VaultError::NotAFile,
         VaultError::TooLarge,
         VaultError::Io(std::io::ErrorKind::NotFound),
         VaultError::NoRandom,
@@ -501,5 +527,60 @@ fn debug_and_errors_show_no_secret() {
     ];
     for secret in secrets {
         assert!(!shown.contains(&secret), "{secret} in {shown}");
+    }
+}
+
+/// The data key that is the number `n` in 32 bytes, big end first
+fn numbered(n: u32) -> DataKey {
+    let mut bytes = [0; 32];
+    bytes
+        .iter_mut()
+        .rev()
+        .zip(n.to_le_bytes())
+        .for_each(|(to, from)| *to = from);
+    DataKey::from_bytes(bytes)
+}
+
+/// Two different keys with one id
+fn twins() -> (DataKey, DataKey) {
+    (numbered(50_323), numbered(54_260))
+}
+
+#[test]
+fn keys_that_share_an_id_are_kept_parsed_and_handed_over() {
+    let (first, second) = twins();
+    let id = first.id();
+    assert_eq!(second.id(), id);
+    let text = [50_323_u32, 54_260]
+        .map(|n| {
+            let mut bytes = [0; 32];
+            bytes[28..].copy_from_slice(&n.to_be_bytes());
+            format!("{}\n", encode(&bytes))
+        })
+        .concat();
+    let parsed = Keyring::parse(text.as_bytes()).unwrap();
+    let handed = Keyring::handed_over(vec![numbered(50_323), numbered(54_260)]).unwrap();
+    for (name, ring) in [("parsed", parsed), ("handed over", handed)] {
+        let under: Vec<KeyId> = ring.get(id).map(DataKey::id).collect();
+        assert_eq!(under, [id, id], "{name}");
+        // what either sealed opens
+        for key in [&first, &second] {
+            let sealed = seal(key, b"made up").unwrap();
+            assert_eq!(open(&ring, &sealed), Ok(b"made up".to_vec()), "{name}");
+            assert_eq!(
+                open_or_plain(&ring, &sealed),
+                Ok(Cow::Owned(b"made up".to_vec())),
+                "{name}"
+            );
+            let field = seal_field(key, "made up").unwrap();
+            assert_eq!(
+                open_field(&ring, &field),
+                Ok("made up".to_owned()),
+                "{name}"
+            );
+        }
+        let mut damaged = seal(&second, b"made up").unwrap();
+        *damaged.last_mut().unwrap() ^= 1;
+        assert_eq!(open(&ring, &damaged), Err(VaultError::Damaged), "{name}");
     }
 }

@@ -184,8 +184,14 @@ class Sealed(unittest.TestCase):
         def seen(name, *wanted):
             self.assertTrue(set(wanted) <= {str(k).split(":")[0] for k in kinds[name]}, f"{name}: {len(kinds[name])}")
 
-        for name in ("sealed::unseal", "sealed::field", "sealed::file", "sealed::stream", "sealed::reseal"):
+        for name in ("sealed::unseal", "sealed::field", "sealed::file", "sealed::stream", "sealed::reseal",
+                     "sealed::field_or_plain", "sealed::file_or_plain", "sealed::reseal_or_plain"):
             seen(f"{name}", "!unknown", "!damaged")
+        # the strict ones refuse what Python takes as it is
+        for name in ("sealed::field", "sealed::file", "sealed::reseal"):
+            seen(name, "!notsealed")
+        for name, plain in (("field", "field_or_plain"), ("file", "file_or_plain"), ("reseal", "reseal_or_plain")):
+            self.assertNotIn("!notsealed", {str(k).split(":")[0] for k in kinds[f"sealed::{plain}"]}, name)
         seen("sealed::open", "!notsealed", "!damaged")
         seen("sealed::stream", "!notsealed")
         seen("sealed::verify", "00", "10", "11")

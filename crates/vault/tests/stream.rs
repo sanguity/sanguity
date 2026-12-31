@@ -15,10 +15,14 @@ use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::seal;
 use vault::stream::{
-    CHUNK, Opener, ResealError, Sealer, plain_size, read_file, reseal_file, write_file,
+    CHUNK, Opener, ResealError, Sealer, plain_size, read_file, read_file_or_plain, reseal_file,
+    reseal_file_or_plain, write_file,
 };
 
 const TABLE: &str = include_str!("data/sealed_stream.tsv");
+
+/// A limit no file here comes near
+const MOST: u64 = 16 << 20;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -692,7 +696,14 @@ fn read_file_matches_python() {
             "!unknown" if file.len() < 8 => Err(VaultError::Damaged),
             _ => Err(refusal(how, &file).unwrap().unwrap_err()),
         };
-        let got = read_file(&path, &ring);
+        let got = read_file_or_plain(&path, &ring, MOST);
+        // a sealed file alone is taken by the strict one
+        let strict = read_file(&path, &ring, MOST);
+        if file.starts_with(b"SGE1") || file.starts_with(b"SGS1") {
+            assert_eq!(strict, got, "line {line}");
+        } else {
+            assert_eq!(strict, Err(VaultError::NotSealed), "line {line}");
+        }
         if got != expected {
             differ.push(format!(
                 "line {line}: Python {how}, Rust {:?}",
@@ -702,13 +713,10 @@ fn read_file_matches_python() {
     }
     check(&differ);
     assert_eq!(
-        read_file(&folder.0.join("none"), &ring),
+        read_file(&folder.0.join("none"), &ring, MOST),
         Err(VaultError::Io(ErrorKind::NotFound))
     );
-    assert!(matches!(
-        read_file(&folder.0, &ring),
-        Err(VaultError::Io(_))
-    ));
+    assert_eq!(read_file(&folder.0, &ring, MOST), Err(VaultError::NotAFile));
 }
 
 #[test]
@@ -723,7 +731,7 @@ fn write_file_seals_whole_with_the_current_key() {
         let on_disk = fs::read(&path).unwrap();
         assert_eq!(seal::open(&ring, &on_disk), Ok(data.clone()));
         assert!(!seal::needs_resealing(&ring, &on_disk));
-        assert_eq!(read_file(&path, &ring), Ok(data));
+        assert_eq!(read_file(&path, &ring, MOST), Ok(data));
         #[cfg(unix)]
         assert_eq!(mode(&path).unwrap(), 0o600);
         assert_eq!(folder.names().unwrap(), ["made-up.json"]);
@@ -786,7 +794,17 @@ fn reseal_file_keeps_the_form_as_key_rotation_does() {
         };
         let (before, python) = (unhex(before).unwrap(), unhex(after).unwrap());
         fs::write(&path, &before).unwrap();
-        let got = reseal_file(&path, &ring);
+        let sealed = before.starts_with(b"SGE1") || before.starts_with(b"SGS1");
+        if !sealed {
+            let refused = Err(ResealError::Reading(VaultError::NotSealed));
+            assert_eq!(reseal_file(&path, &ring), refused, "line {line}");
+            assert!(fs::read(&path).unwrap() == before, "line {line}: changed");
+        }
+        let got = if sealed {
+            reseal_file(&path, &ring)
+        } else {
+            reseal_file_or_plain(&path, &ring)
+        };
         let ours = fs::read(&path).unwrap();
         assert_eq!(
             folder.names().unwrap().len(),
@@ -799,7 +817,7 @@ fn reseal_file_keeps_the_form_as_key_rotation_does() {
             assert_eq!(ours.get(..8), python.get(..8), "line {line}");
             assert_eq!(ours.len(), python.len(), "line {line}");
             fs::write(&elsewhere, &python).unwrap();
-            let same = read_file(&path, &ring) == read_file(&elsewhere, &ring);
+            let same = read_file(&path, &ring, MOST) == read_file(&elsewhere, &ring, MOST);
             assert!(same, "line {line}: not the plaintext Python keeps");
         } else {
             // too short to hold a key's id, which Python calls an unknown key
@@ -831,7 +849,7 @@ fn reseal_file_reseals_a_large_stream_and_a_large_whole_file() {
         assert!(after.starts_with(magic));
         assert_eq!(after[4..8], current().id().0);
         assert_eq!(after.len(), large.len() + extra);
-        assert!(read_file(&path, &ring).as_ref() == Ok(&large));
+        assert!(read_file(&path, &ring, MOST).as_ref() == Ok(&large));
         #[cfg(unix)]
         assert_eq!(mode(&path).unwrap(), 0o600);
         assert_eq!(folder.names().unwrap(), ["made-up"]);
@@ -856,10 +874,10 @@ fn reseal_file_tells_reading_from_writing() {
     let folder = Folder::new().unwrap();
     let not_found = ResealError::Reading(VaultError::Io(ErrorKind::NotFound));
     assert_eq!(reseal_file(&folder.0.join("none"), &ring), Err(not_found));
-    assert!(matches!(
+    assert_eq!(
         reseal_file(&folder.0, &ring),
-        Err(ResealError::Reading(VaultError::Io(_)))
-    ));
+        Err(ResealError::Reading(VaultError::NotAFile))
+    );
 
     // the old file reads, and no temporary file can be made beside it: its name would be too long
     let long = folder.0.join("a".repeat(250));
@@ -1074,4 +1092,168 @@ proptest! {
         }
         prop_assert_eq!(got, plain);
     }
+}
+
+/// What `call` gives, or None if it hasn't in 20 seconds
+fn in_time<T: Send + 'static>(call: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (done, waiting) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(call()));
+    waiting
+        .recv_timeout(std::time::Duration::from_secs(20))
+        .ok()
+}
+
+type Reader = fn(&Path, &Keyring) -> Result<(), VaultError>;
+
+/// Each function that reads a file at a path, as one shape
+fn readers() -> [(&'static str, Reader); 4] {
+    [
+        ("read_file", |path, ring| {
+            read_file(path, ring, MOST).map(drop)
+        }),
+        ("read_file_or_plain", |path, ring| {
+            read_file_or_plain(path, ring, MOST).map(drop)
+        }),
+        ("reseal_file", |path, ring| {
+            reseal_file(path, ring).map_err(read_side)
+        }),
+        ("reseal_file_or_plain", |path, ring| {
+            reseal_file_or_plain(path, ring).map_err(read_side)
+        }),
+    ]
+}
+
+/// The error of the side that read; a write's is given as none of the tests expect
+fn read_side(error: ResealError) -> VaultError {
+    match error {
+        ResealError::Reading(error) => error,
+        ResealError::Writing(_) => VaultError::NoRandom,
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_ordinary_file_alone_is_read() {
+    let folder = Folder::new().unwrap();
+    let at = |name: &str| folder.0.join(name);
+    fs::write(at("sealed"), sealed(b"made up").unwrap()).unwrap();
+    std::os::unix::fs::symlink(at("sealed"), at("link")).unwrap();
+    std::os::unix::fs::symlink(at("nowhere"), at("dangling")).unwrap();
+    fs::create_dir(at("folder")).unwrap();
+    let pipe = std::process::Command::new("mkfifo")
+        .arg(at("pipe"))
+        .status()
+        .unwrap();
+    assert!(pipe.success());
+    let _socket = std::os::unix::net::UnixListener::bind(at("socket")).unwrap();
+    let mut paths: Vec<PathBuf> = ["link", "dangling", "folder", "pipe", "socket"]
+        .map(at)
+        .into();
+    paths.push(PathBuf::from("/dev/null"));
+    for path in paths {
+        for (name, read) in readers() {
+            let at = path.clone();
+            let got = in_time(move || read(&at, &ring().unwrap()));
+            assert_eq!(got, Some(Err(VaultError::NotAFile)), "{name} {path:?}");
+        }
+    }
+    assert!(fs::symlink_metadata(at("link")).unwrap().is_symlink());
+}
+
+/// The longest plain result that is given, and one byte less
+#[test]
+fn read_file_takes_at_most_what_the_caller_says() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    for length in [1, 40, CHUNK, CHUNK + 1] {
+        let plain = vec![7; length];
+        let most = u64::try_from(length).unwrap();
+        for data in [
+            sealed(&plain).unwrap(),
+            seal::seal(&current(), &plain).unwrap(),
+            plain.clone(),
+        ] {
+            fs::write(&path, &data).unwrap();
+            let is_sealed = data.len() > length;
+            assert!(read_file_or_plain(&path, &ring, most).as_ref() == Ok(&plain));
+            assert_eq!(
+                read_file_or_plain(&path, &ring, most - 1),
+                Err(VaultError::TooLarge)
+            );
+            if is_sealed {
+                assert!(read_file(&path, &ring, most).as_ref() == Ok(&plain));
+                assert_eq!(read_file(&path, &ring, most - 1), Err(VaultError::TooLarge));
+            }
+        }
+    }
+    for data in [
+        sealed(b"").unwrap(),
+        seal::seal(&current(), b"").unwrap(),
+        Vec::new(),
+    ] {
+        fs::write(&path, &data).unwrap();
+        assert_eq!(read_file_or_plain(&path, &ring, 0), Ok(Vec::new()));
+    }
+}
+
+/// Files far longer than the limit, of holes: refused by their length
+#[test]
+fn a_file_far_too_long_is_refused_by_its_length() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    for head in [
+        sealed(b"made up").unwrap(),
+        seal::seal(&current(), b"made up").unwrap(),
+        b"made up".to_vec(),
+    ] {
+        fs::write(&path, &head).unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(1 << 40)
+            .unwrap();
+        assert_eq!(
+            read_file_or_plain(&path, &ring, MOST),
+            Err(VaultError::TooLarge)
+        );
+        // a whole file is sealed in one piece, so no longer one is read to be sealed again
+        if !head.starts_with(b"SGS1") {
+            assert_eq!(
+                reseal_file_or_plain(&path, &ring),
+                Err(ResealError::Reading(VaultError::TooLarge))
+            );
+        }
+    }
+}
+
+#[test]
+fn a_stream_opens_with_either_key_of_a_shared_id() {
+    let numbered = |n: u32| {
+        let mut bytes = [0; 32];
+        bytes[28..].copy_from_slice(&n.to_be_bytes());
+        DataKey::from_bytes(bytes)
+    };
+    let (first, second) = (numbered(50_323), numbered(54_260));
+    assert_eq!(first.id(), second.id());
+    let ring = Keyring::handed_over(vec![numbered(50_323), numbered(54_260)]).unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    let large: Vec<u8> = (0..=250).cycle().take(CHUNK + 3).collect();
+    for key in [&first, &second] {
+        for plain in [b"made up".as_slice(), &large] {
+            let stream = sealed_in_pieces(key, plain, &[]).unwrap();
+            let (got, end) = opened(&ring, &stream);
+            assert!(end == Ok(()) && got == plain);
+            fs::write(&path, &stream).unwrap();
+            assert!(read_file(&path, &ring, MOST).as_deref() == Ok(plain));
+            assert_eq!(reseal_file(&path, &ring), Ok(()));
+            assert!(read_file(&path, &ring, MOST).as_deref() == Ok(plain));
+        }
+    }
+    let mut damaged = sealed_in_pieces(&second, b"made up", &[]).unwrap();
+    *damaged.last_mut().unwrap() ^= 1;
+    assert_eq!(opened(&ring, &damaged).1, Err(VaultError::Damaged));
 }

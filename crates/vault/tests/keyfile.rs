@@ -15,7 +15,7 @@ use std::time::Duration;
 use vault::base::{decode_strict, encode};
 use vault::error::VaultError;
 use vault::key::{DataKey, KeyId, Keyring};
-use vault::keyfile::{add, add_without_lock, load, make};
+use vault::keyfile::{Added, add, add_without_lock, load, make};
 
 const TABLE: &str = include_str!("data/keyfile.tsv");
 const ROWS: usize = 1171;
@@ -154,7 +154,8 @@ fn ids(column: &str) -> Option<Vec<KeyId>> {
 
 /// Whether a keyring holds these keys, the first of them to encrypt with
 fn holds(ring: &Keyring, keys: &[KeyId]) -> bool {
-    keys.first() == Some(&ring.current().id()) && keys.iter().all(|&key| ring.get(key).is_some())
+    keys.first() == Some(&ring.current().id())
+        && keys.iter().all(|&key| ring.get(key).next().is_some())
 }
 
 #[test]
@@ -174,7 +175,7 @@ fn load_matches_python() {
                 holds(&ring, &keys)
                     && all
                         .iter()
-                        .all(|key| ring.get(*key).is_some() == keys.contains(key))
+                        .all(|key| ring.get(*key).next().is_some() == keys.contains(key))
             }
             (Err(error), None) => error == VaultError::KeyFileInvalid,
             _ => false,
@@ -230,7 +231,7 @@ fn add_matches_python() {
                 *mine = &new;
                 Some(lines.join("\n"))
             });
-            if got != Ok(()) || ours.map(String::into_bytes) != Some(python) {
+            if got != Ok(Added::Safely) || ours.map(String::into_bytes) != Some(python) {
                 differ.push(format!(
                     "line {number} {file}: Python {written}, Rust {got:?}"
                 ));
@@ -405,11 +406,11 @@ fn mode_is_600() {
     assert_eq!(make(&path, &nobody), Ok(true));
     assert_eq!(mode(&path).unwrap(), 0o600);
     set_mode(&path, 0o644).unwrap();
-    assert_eq!(add(&path, &nobody), Ok(()));
+    assert_eq!(add(&path, &nobody), Ok(Added::Safely));
     assert_eq!(mode(&path).unwrap(), 0o600, "after a new key too");
     // one that can't be written to is read for the lock, and replaced all the same
     set_mode(&path, 0o400).unwrap();
-    assert_eq!(add(&path, &nobody), Ok(()));
+    assert_eq!(add(&path, &nobody), Ok(Added::Safely));
     assert_eq!(key_lines(&path).len(), 3);
 }
 
@@ -514,7 +515,7 @@ fn add_puts_the_new_key_first_and_keeps_comments() {
         format!("# mine\r\n{}\r\n# old\r\n{}", line(0), line(32)),
     )
     .unwrap();
-    assert_eq!(add(&path, &nobody), Ok(()));
+    assert_eq!(add(&path, &nobody), Ok(Added::Safely));
     let text = fs::read_to_string(&path).unwrap();
     let new = text.split('\n').nth(2).unwrap().to_owned();
     assert_eq!(
@@ -522,7 +523,7 @@ fn add_puts_the_new_key_first_and_keeps_comments() {
         format!("# mine\n# old\n{new}\n{}\n{}\n", line(0), line(32))
     );
     let ring = load(&path).unwrap();
-    assert!(ring.get(id(0)).is_some() && ring.get(id(32)).is_some());
+    assert!(ring.get(id(0)).next().is_some() && ring.get(id(32)).next().is_some());
     assert!(![id(0), id(32)].contains(&ring.current().id()));
     assert!(!folder.at("data_key.tmp").exists());
     assert_eq!(add(&folder.at("none"), &nobody), Err(VaultError::NoKeyFile));
@@ -553,7 +554,7 @@ fn add_stopped_before_the_rename_leaves_the_old_file() {
     let other = folder.at("elsewhere");
     fs::write(&other, "not to be written").unwrap();
     symlink(&other, &tmp).unwrap();
-    assert_eq!(add(&path, &nobody), Ok(()));
+    assert_eq!(add(&path, &nobody), Ok(Added::Safely));
     assert_eq!(fs::read_to_string(&other).unwrap(), "not to be written");
     assert_eq!(key_lines(&path).len(), 2);
 
@@ -571,7 +572,7 @@ fn add_through_a_link_leaves_its_target() {
     let (target, link) = (folder.at("target"), folder.at("data_key"));
     fs::write(&target, format!("{}\n", line(0))).unwrap();
     symlink(&target, &link).unwrap();
-    assert_eq!(add(&link, &nobody), Ok(()));
+    assert_eq!(add(&link, &nobody), Ok(Added::Safely));
     assert_eq!(
         fs::read_to_string(&target).unwrap(),
         format!("{}\n", line(0))
@@ -592,7 +593,7 @@ fn adds_at_once_lose_no_key() {
             scope.spawn(|| {
                 ready.wait();
                 for _ in 0..5 {
-                    assert_eq!(add(&path, &nobody), Ok(()));
+                    assert_eq!(add(&path, &nobody), Ok(Added::Safely));
                 }
             });
         }
@@ -630,7 +631,7 @@ fn add_without_the_lock_leaves_a_tmp_that_is_there() {
     assert!(fs::symlink_metadata(&tmp).unwrap().is_symlink() && !folder.at("elsewhere").exists());
 
     fs::remove_file(&tmp).unwrap();
-    assert_eq!(add_without_lock(&path, &nobody), Ok(()));
+    assert_eq!(add_without_lock(&path, &nobody), Ok(Added::Safely));
     assert_eq!(key_lines(&path).len(), 2);
     assert!(!tmp.exists());
 
@@ -668,11 +669,11 @@ fn adds_without_the_lock_lose_no_key() {
             .collect();
         adders.into_iter().flat_map(|a| a.join().unwrap()).collect()
     });
-    let added = ends.iter().filter(|end| **end == Ok(())).count();
+    let added = ends.iter().filter(|end| **end == Ok(Added::Safely)).count();
     assert!(added > 0);
     assert!(
         ends.iter()
-            .all(|end| matches!(end, Ok(()) | Err(VaultError::LeftoverFile)))
+            .all(|end| matches!(end, Ok(Added::Safely) | Err(VaultError::LeftoverFile)))
     );
     assert_eq!(key_lines(&path).len(), 1 + added);
 }
@@ -688,7 +689,7 @@ fn a_write_that_stops_part_way_leaves_nothing_half_written() {
     if let Some(folder) = std::env::var_os(CHILD) {
         let folder = PathBuf::from(folder);
         assert_eq!(make(&folder.join("new"), &nobody).map(|_| ()), full);
-        assert_eq!(add(&folder.join("kept"), &nobody), full);
+        assert_eq!(add(&folder.join("kept"), &nobody).map(|_| ()), full);
         return;
     }
     let folder = Folder::new().unwrap();
@@ -724,4 +725,32 @@ fn every_key_is_listed_once_the_current_one_first() {
     let ring = Keyring::parse(text.as_bytes()).unwrap();
     let listed: Vec<KeyId> = ring.keys().map(DataKey::id).collect();
     assert_eq!(listed, [id(7), id(1), id(9)]);
+}
+
+/// An ordinary file alone is read, without waiting on a pipe; a link to one is followed
+#[test]
+fn what_is_not_an_ordinary_file_is_not_read() {
+    let folder = Folder::new().unwrap();
+    let pipe = folder.at("pipe");
+    assert!(
+        Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let linked = folder.at("linked");
+    symlink(&pipe, &linked).unwrap();
+    for path in [pipe, linked, folder.at(""), PathBuf::from("/dev/null")] {
+        let unreadable = Some(Err(VaultError::KeyFileUnreadable));
+        let at = path.clone();
+        assert_eq!(in_time(move || load(&at).map(|_| ())), unreadable);
+        let at = path.clone();
+        let added = in_time(move || add(&at, &nobody).map(|_| ()));
+        assert_eq!(added, unreadable);
+    }
+    let at = folder.at("pipe");
+    let added = in_time(move || add_without_lock(&at, &nobody).map(|_| ()));
+    assert_eq!(added, Some(Err(VaultError::KeyFileUnreadable)));
+    assert!(!folder.at("pipe.tmp").exists());
 }
