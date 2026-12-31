@@ -609,6 +609,8 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "getrandom",
+ "libc",
+ "pycompat",
  "rusqlite",
  "sha2",
  "tar",

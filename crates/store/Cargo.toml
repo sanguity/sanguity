@@ -8,6 +8,8 @@ license-file.workspace = true
 
 [dependencies]
 getrandom.workspace = true
+libc.workspace = true
+pycompat.workspace = true
 rusqlite.workspace = true
 vault.workspace = true
 
