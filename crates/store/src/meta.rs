@@ -3,10 +3,16 @@
 
 use rusqlite::types::ValueRef;
 use rusqlite::{OptionalExtension, params};
-use vault::seal::seal_field;
 
 use crate::error::StoreError;
+use crate::sealed::{Place, seal_text};
 use crate::tx::{Read, Write};
+
+/// Where the sealed marks are sealed for: each is text
+const SEALED: Place = Place {
+    table: "meta",
+    column: "v",
+};
 
 const NOT_TEXT: StoreError = StoreError::Body {
     table: "meta",
@@ -60,7 +66,7 @@ impl Write<'_> {
     /// Keeps `value` under `key`, sealed with the current key; none takes the row away
     pub fn meta_sealed_set(&self, key: &str, value: Option<&str>) -> Result<(), StoreError> {
         let sealed = value
-            .map(|value| seal_field(self.keys.current(), value))
+            .map(|value| seal_text(SEALED, self.keys.current(), value))
             .transpose()?;
         self.meta_set(key, sealed.as_deref())
     }
