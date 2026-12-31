@@ -1014,7 +1014,7 @@ def _answer(spec, out):
 def collect(out, dest, code):
     """A recording's folder cases written into dest, as crates/store/tests/data/recorded/ keeps them: <case>.json, the
     case's folders and backups in <case>/, commits.tsv of the server at code, and key, the recorder's own, which opens all but the old installs' (theirs are in their
-    archives). dest's README.md is left as it is."""
+    archives), and activity.json by activity_lines.py. dest's README.md is left as it is."""
     sys.path[:0] = [HERE, os.path.dirname(HERE)]
     import record as recorder
     cases = sorted(os.listdir(os.path.join(out, "folder")))
@@ -1036,6 +1036,8 @@ def collect(out, dest, code):
         f.write(base64.b64encode(recorder.KEY) + b"\n")
     import commits
     commits.main(["--code", code, "--out", os.path.join(dest, "commits.tsv")])
+    # in a process of its own: it imports the server at code
+    subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "activity_lines.py"), dest, code], check=True)
 
 
 def _archive(path):
@@ -1070,8 +1072,9 @@ def _archive(path):
 
 
 def differing(one, two):
-    """The files that differ between two copies collect() wrote (their README.md aside): an archive by _archive, any
-    other file by its bytes."""
+    """The files that differ between two copies collect() wrote (their README.md aside): an archive by _archive,
+    activity.json by all but the sealed texts, which are sealed anew each time and have what they open to beside them,
+    any other file by its bytes."""
     def files(top):
         return {os.path.relpath(os.path.join(folder, n), top).replace(os.sep, "/")
                 for folder, _, names in os.walk(top) for n in names} - {"README.md"}
@@ -1080,7 +1083,13 @@ def differing(one, two):
         if path.endswith(".tar.gz"):
             return _archive(path)
         with open(path, "rb") as f:
-            return f.read()
+            body = f.read()
+        if os.path.basename(path) == "activity.json":
+            lines = json.loads(body)
+            for row in lines["rows"]:
+                row["detail"] = row["detail"] is not None
+            return lines
+        return body
     ones, twos = files(one), files(two)
     return sorted((ones ^ twos) | {n for n in ones & twos if read(os.path.join(one, n)) != read(os.path.join(two, n))})
 
