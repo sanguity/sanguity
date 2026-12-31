@@ -5,20 +5,42 @@ use std::fmt;
 /// Every way the vault refuses
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VaultError {
+    /// There is no key file
     NoKeyFile,
+    /// The key file is there and can't be read
     KeyFileUnreadable,
+    /// What was given as keys, a key file's text or keys handed over, isn't a set of keys
     KeyFileInvalid,
+    /// Sealed with a key that isn't in the keyring
     UnknownKey,
+    /// Cut short, changed, not made with this key, or not what a sealed value holds
     Damaged,
+    /// Not a sealed value, where one was wanted
     NotSealed,
+    /// More than can be sealed in one piece
     TooLarge,
+    /// Reading or writing failed
     Io(std::io::ErrorKind),
+    /// The system gave no random bytes
     NoRandom,
 }
 
 impl fmt::Display for VaultError {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let said = match self {
+            Self::NoKeyFile => "there is no key file",
+            Self::KeyFileUnreadable => "the key file can't be read",
+            Self::KeyFileInvalid => "this isn't a set of 256-bit keys",
+            Self::UnknownKey => "encrypted with a key that isn't among the keys",
+            Self::Damaged => {
+                "encrypted data failed its check (damaged, cut short, or not made with this key)"
+            }
+            Self::NotSealed => "not encrypted",
+            Self::TooLarge => "too large to encrypt in one piece",
+            Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
+            Self::NoRandom => "the system gave no random bytes",
+        };
+        f.write_str(said)
     }
 }
 

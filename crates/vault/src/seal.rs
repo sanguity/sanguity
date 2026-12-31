@@ -1,39 +1,103 @@
-//! Small sealed values: `SGE1` and `enc:1:` fields
+//! Small sealed values, as `server/crypto.py` writes them: `SGE1`, then the key's id (4), a nonce (12), the AES-256-GCM
+//! text and its tag (16), with no associated data; and `enc:1:` fields, the base64 of the same without its magic.
 
 use std::borrow::Cow;
 
+use aes_gcm::aead::{Aead, KeyInit};
+use aes_gcm::{Aes256Gcm, Nonce};
+use zeroize::Zeroize;
+
+use crate::base;
 use crate::error::VaultError;
-use crate::key::{DataKey, Keyring};
+use crate::key::{DataKey, KeyId, Keyring};
 
-pub fn seal(_: &DataKey, _: &[u8]) -> Result<Vec<u8>, VaultError> {
-    Ok(Vec::new())
+const MAGIC: &[u8] = b"SGE1";
+const FIELD: &str = "enc:1:";
+
+/// Whether that many bytes are sealed in one piece: Python's `AESGCM.encrypt` takes 2^31 - 1 and no more
+pub fn sealable(length: usize) -> Result<(), VaultError> {
+    i32::try_from(length)
+        .map(drop)
+        .map_err(|_| VaultError::TooLarge)
 }
 
-pub fn open(_: &Keyring, _: &[u8]) -> Result<Vec<u8>, VaultError> {
-    Ok(Vec::new())
+/// `head`, then the key's id, a new nonce and `data` sealed under it
+fn sealed_after(head: &[u8], key: &DataKey, data: &[u8]) -> Result<Vec<u8>, VaultError> {
+    sealable(data.len())?;
+    let mut nonce = [0; 12];
+    getrandom::fill(&mut nonce).map_err(|_| VaultError::NoRandom)?;
+    // cleared on drop by aes-gcm's "zeroize"
+    let cipher = Aes256Gcm::new(key.bytes().into());
+    let text = cipher
+        .encrypt(&Nonce::from(nonce), data)
+        .map_err(|_| VaultError::TooLarge)?;
+    Ok([head, &key.id().0, &nonce, &text].concat())
 }
 
-pub fn unseal<'a>(_: &Keyring, _: &'a [u8]) -> Result<Cow<'a, [u8]>, VaultError> {
-    Ok(Cow::Borrowed(&[]))
+/// The plaintext of what follows the magic
+fn open_body(ring: &Keyring, body: &[u8]) -> Result<Vec<u8>, VaultError> {
+    let (id, rest) = body.split_first_chunk().ok_or(VaultError::Damaged)?;
+    let key = ring.get(KeyId(*id)).ok_or(VaultError::UnknownKey)?;
+    let (nonce, text) = rest.split_first_chunk().ok_or(VaultError::Damaged)?;
+    Aes256Gcm::new(key.bytes().into())
+        .decrypt(&Nonce::from(*nonce), text)
+        .map_err(|_| VaultError::Damaged)
 }
 
-pub fn seal_field(_: &DataKey, _: &str) -> Result<String, VaultError> {
-    Ok(String::new())
+pub fn seal(key: &DataKey, data: &[u8]) -> Result<Vec<u8>, VaultError> {
+    sealed_after(MAGIC, key, data)
 }
 
-pub fn open_field(_: &Keyring, _: &str) -> Result<String, VaultError> {
-    Ok(String::new())
+/// The plaintext of a sealed value; anything without the magic is refused
+pub fn open(ring: &Keyring, sealed: &[u8]) -> Result<Vec<u8>, VaultError> {
+    open_body(
+        ring,
+        sealed.strip_prefix(MAGIC).ok_or(VaultError::NotSealed)?,
+    )
 }
 
-pub fn needs_resealing(_: &Keyring, _: &[u8]) -> bool {
-    false
+/// The plaintext of a sealed value; anything without the magic is from before encryption, and returned as it is
+pub fn unseal<'a>(ring: &Keyring, data: &'a [u8]) -> Result<Cow<'a, [u8]>, VaultError> {
+    match data.strip_prefix(MAGIC) {
+        Some(body) => open_body(ring, body).map(Cow::Owned),
+        None => Ok(Cow::Borrowed(data)),
+    }
 }
 
-pub fn field_needs_resealing(_: &Keyring, _: &str) -> bool {
-    false
+pub fn seal_field(key: &DataKey, text: &str) -> Result<String, VaultError> {
+    let body = sealed_after(&[], key, text.as_bytes())?;
+    Ok(format!("{FIELD}{}", base::encode(&body)))
 }
 
-/// Whether `seal` takes a value of `len` bytes
-pub fn sealable(_len: usize) -> Result<(), VaultError> {
-    Err(VaultError::NotSealed)
+/// A field's bytes after the prefix, read as Python's `b64decode` reads a `str`: ASCII alone
+fn field_body(encoded: &str) -> Option<Vec<u8>> {
+    encoded
+        .is_ascii()
+        .then(|| base::decode_lenient(encoded.as_bytes()))?
+}
+
+/// A field's plaintext; text without the prefix is from before encryption, and returned as it is
+pub fn open_field(ring: &Keyring, text: &str) -> Result<String, VaultError> {
+    let Some(encoded) = text.strip_prefix(FIELD) else {
+        return Ok(text.to_owned());
+    };
+    let body = field_body(encoded).ok_or(VaultError::Damaged)?;
+    String::from_utf8(open_body(ring, &body)?).map_err(|error| {
+        error.into_bytes().zeroize();
+        VaultError::Damaged
+    })
+}
+
+/// Plaintext, or sealed with a key that isn't the current one
+pub fn needs_resealing(ring: &Keyring, data: &[u8]) -> bool {
+    let id = data.strip_prefix(MAGIC).and_then(<[u8]>::first_chunk);
+    id != Some(&ring.current().id().0)
+}
+
+/// Plaintext, sealed with a key that isn't the current one, or not readable as a sealed field at all (where Python
+/// raises): `open_field` then says what is wrong with it
+pub fn field_needs_resealing(ring: &Keyring, text: &str) -> bool {
+    let body = text.strip_prefix(FIELD).and_then(field_body);
+    let id = body.as_deref().and_then(<[u8]>::first_chunk);
+    id != Some(&ring.current().id().0)
 }

@@ -1,4 +1,6 @@
 //! Sanguity's keys, seals and hashes, opening and writing what the Python server does.
+//!
+//! Not every copy of a secret can be cleared from memory: [`key`]'s docs (`key.rs`) say which can't.
 
 pub mod base;
 pub mod error;
