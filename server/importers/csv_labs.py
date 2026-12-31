@@ -1,7 +1,8 @@
 """Generic CSV lab importer: the catch-all for lab results from any source no other importer reads.
 
 A spreadsheet with one result per row and columns for date, test, value, unit and reference range (or low and
-high limits), plus an optional flag, panel, time and lab column. Headers are matched by common spellings; a
+high limits), plus an optional flag, panel, time and lab column. Headers are matched by common spellings (one whose
+note says critical, panic or alert isn't a low, high or range column); a
 caller can pass `mapping` to `parse` for files whose headers differ (the column-mapping step of issue #27).
 An upload of spreadsheets alone that no importer recognises is refused in their words (refusal, #1383): which of
 the date, test and value columns each lacks, the columns it has, and what a lab spreadsheet needs (NEEDS).
@@ -110,12 +111,24 @@ def bare_header(header):
     return _norm(_NOTES.sub(" ", h)) if len(h) <= MAX_HEADER else ""
 
 
+# the words in a header's note that make its limits something else than the reference range ("Low (critical)")
+_NOT_THE_RANGE = {"critical", "crit", "panic", "alert"}
+
+
+def _other_limits(field, header):
+    """Whether a column that would be the low or high limit, or the range, has a note saying its limits are critical, panic
+    or alert ones: it's none of them."""
+    h = header or ""
+    return field in ("low", "high", "range") and len(h) <= MAX_HEADER and \
+        any(_NOT_THE_RANGE & set(_norm(note).split()) for note in _NOTES.findall(h))
+
+
 def _field(header):
-    """The field a header names, or None. Parenthesised notes ("Value (numeric)") are tried without."""
+    """The field a header names, or None. Parenthesised notes ("Value (numeric)") are tried without; a note saying critical,
+    panic or alert leaves a column of limits out (_other_limits)."""
     n = _norm(header)
-    if n in _LOOKUP:
-        return _LOOKUP[n]
-    return _LOOKUP.get(bare_header(header))
+    f = _LOOKUP.get(n) or _LOOKUP.get(bare_header(header))
+    return None if _other_limits(f, header) else f
 
 
 def _columns(header):
@@ -388,7 +401,7 @@ def sniff(files):
                     hits = difflib.get_close_matches(b, _LOOKUP, n=3, cutoff=SNIFF_FUZZ)
             for match in hits:
                 f = _LOOKUP[match]
-                if f not in used:
+                if f not in used and not _other_limits(f, cell):
                     guess[str(j)] = {"field": f, "guessed": True}
                     used.add(f)
                     break
@@ -851,6 +864,9 @@ class _Warnings:
                                f"{'they were' if n != 1 else 'it was'} kept as text, not charted",
             "range": lambda n: f"{n} range{'s' if n != 1 else ''} couldn't be read, so {'they aren' if n != 1 else 'it isn'}'t "
                                f"used for the flag",
+            # limits from the low and high columns that leave the low above the high, where the printed range reads
+            "order": lambda n: f"In {n} row{'s' if n != 1 else ''} the low and high limits contradict each other, so the "
+                               f"printed range was used for the flag",
             # a value that isn't a number at all ("Negative", or a typo such as "abc"), as Type them in's note says it
             # (routes_manual.read, #1356: the review counted "abc" as a result and said nothing)
             "text": lambda n: f"{n} value{'s' if n != 1 else ''} {'aren' if n != 1 else 'isn'}'t a number, so "
@@ -1222,7 +1238,7 @@ def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
             if comma == "split":
                 warn.row('with a comma in the value and no quote marks around it ("4,1")', printed)
                 continue
-            r, why = read_row(lambda f: get(cells, f), decimal_comma, order, bounds)
+            r, why = read_row(lambda f: get(cells, f), decimal_comma, order, bounds, in_order=True)
             if why:
                 warn.row(why[0], where + why[1])
                 continue
@@ -1253,13 +1269,15 @@ def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
     return {"data": build(results), "warnings": warn.list(), **({"dates": asked} if asked else {})}
 
 
-def read_row(get, decimal_comma=False, order=None, bounds=True):
+def read_row(get, decimal_comma=False, order=None, bounds=True, in_order=False):
     """One result from one row: (result, None), or (None, (why, note)) when it can't be read.
 
     get(field) is the row's trimmed text for a field of FIELDS ("" when it has none). decimal_comma: as common.number_text
     takes it (None: not known).
     order: numeric date order from date_order() over the rows read together. bounds: low and high are read
-    (a spreadsheet only when it has those columns). why is a phrase after "Skipped N rows", like "with no date";
+    (a spreadsheet only when it has those columns). in_order (a spreadsheet's rows): limits from the low and high columns
+    that leave the low above the high aren't used, the printed range is where it reads, and they're said in "unread" as
+    "order" (as "range" where no printed range reads); without it (hand entry) they're kept as typed. why is a phrase after "Skipped N rows", like "with no date";
     note is "" or the unreadable text, as " ('31/31/2025')". A result's "cmp" is its value's comparator where it's
     given as a bound ("<", "<=", ">", ">=": "=<5" is "<=" 5, common.comparator), as its flag is worked out (#875); its
     "unread" lists [(part, as printed)] of what's printed as a number but couldn't be read, kept as printed and said
@@ -1294,10 +1312,15 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
     if lo is None and hi is None and range_part(bare, decimal_comma)[0]:
         unread.append(("range", printed))   # printed as a range, its numbers unread: "<0,500" in thousands
     if bounds:
+        as_printed = lo, hi
         lo2 = number_text(get("low"), decimal_comma)
         hi2 = number_text(get("high"), decimal_comma)
         unread += [("range", get(f)) for f, v in (("low", lo2), ("high", hi2)) if v is None and re.search(r"\d", get(f))]
         lo, hi = (lo2 if lo2 is not None else lo), (hi2 if hi2 is not None else hi)
+        if in_order and lo is not None and hi is not None and lo > hi:   # only a column's end can: range_text's are in order
+            said = " - ".join(get(f) for f, v in (("low", lo2), ("high", hi2)) if v is not None)
+            lo, hi = as_printed   # never swapped: which end is wrong can't be told
+            unread.append(("range" if lo is None and hi is None else "order", said))
         if not printed:
             bare = printed = (f"{_fmt(lo)} - {_fmt(hi)}" if lo is not None and hi is not None else
                               f">={_fmt(lo)}" if lo is not None else f"<={_fmt(hi)}" if hi is not None else "")
