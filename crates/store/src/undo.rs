@@ -113,13 +113,21 @@ pub fn note(
     import: i64,
     note: Option<&Kept>,
 ) -> Result<bool, StoreError> {
-    Err(StoreError::Constraint)
+    imports::update(into, profile, import, &[imports::Change::Note(note)])
 }
 
 /// What [`note`] kept with an upload's import: none where it kept nothing, `Body` where that can't be read, which is
 /// another thing
 pub fn noted(of: &Read<'_>, profile: ProfileId, import: i64) -> Result<Option<Kept>, StoreError> {
-    Err(StoreError::Constraint)
+    let Some(row) = imports::get(of, profile, import)? else {
+        return Ok(None);
+    };
+    match row.note {
+        Some(sealed) if row.origin == "upload" && sealed.stored() != Some("") => {
+            of.open(&sealed).map(Some).map_err(|_| UNDONE)
+        }
+        _ => Ok(None),
+    }
 }
 
 /// The `id`s of the rows of `table` whose `column` is `number`, whoever's they are: each is then read as the profile's,
@@ -138,7 +146,15 @@ pub fn previous(
     profile: ProfileId,
     changed: Changed,
 ) -> Result<Vec<Result<sync_changes::Row, StoreError>>, StoreError> {
-    Err(StoreError::Constraint)
+    let (column, number) = match changed {
+        Changed::ByImport(import) => ("import_id", import),
+        Changed::OfEvent(event) => ("event_id", event),
+        Changed::OfImport(import) => ("meta_import", import),
+    };
+    let ids = found(of, "sync_changes", column, number)?.into_iter();
+    Ok(ids
+        .filter_map(|id| sync_changes::get(of, profile, id).transpose())
+        .collect())
 }
 
 /// What a removal took out, in the order it did
@@ -147,7 +163,10 @@ pub fn removed(
     profile: ProfileId,
     import: i64,
 ) -> Result<Vec<Result<sync_removed::Row, StoreError>>, StoreError> {
-    Err(StoreError::Constraint)
+    let ids = found(of, "sync_removed", "import_id", import)?.into_iter();
+    Ok(ids
+        .filter_map(|id| sync_removed::get(of, profile, id).transpose())
+        .collect())
 }
 
 /// A value of a row as SQLite takes it; none for what no column holds
@@ -434,5 +453,44 @@ fn refused(error: &StoreError) -> bool {
 /// `Constraint`, with nothing changed: a column the table hasn't, a row of another profile, a sealed column that is no
 /// text, sealed text where the clear is held or the other way round, or a sealed setting that would come back in the clear
 pub fn take_back_row(into: &Write<'_>, back: &TakeBack<'_>) -> Result<Option<i64>, StoreError> {
-    Err(StoreError::Constraint)
+    let owner = owner(back)?;
+    if back.table == Table::Settings
+        && matches!(back.row.get("key"), Some(Value::Str(key)) if key == RECEIVER)
+    {
+        return Ok(None);
+    }
+    let values = columns(into, back)?;
+    let db = into.db()?;
+    // a setting that is sealed stays so
+    let plain_setting = back.table == Table::Settings
+        && matches!(back.row.get("value"), Some(value) if *value != Value::Null);
+    if plain_setting
+        && let Some(instead) = back.instead
+        && db.query_row(
+            &format!(
+                "SELECT EXISTS(SELECT 1 FROM settings WHERE id = ?1 AND {} AND sealed IS NOT NULL)",
+                owner.holds()
+            ),
+            params![instead, owner.profile, owner.user],
+            |row| row.get(0),
+        )?
+    {
+        return Err(StoreError::Constraint);
+    }
+    db.execute_batch("SAVEPOINT put_back")?;
+    let made = match put(db, back, owner, values) {
+        Err(error) if refused(&error) => Ok(None),
+        made => made,
+    };
+    if !matches!(made, Ok(Some(_))) {
+        // where SQLite has ended the transaction by itself there is nothing to go back to, and the error says so
+        let undone = db.execute_batch("ROLLBACK TO put_back");
+        if made.is_ok() {
+            undone?;
+        }
+    }
+    if !db.is_autocommit() {
+        db.execute_batch("RELEASE put_back")?;
+    }
+    made
 }

@@ -416,7 +416,45 @@ const PAGE: i64 = 500;
 /// Writes a line, and removes the old ones if a day has passed since that was done. None: nothing was written, the
 /// install being a demo
 pub fn log(into: &Write<'_>, entry: &Entry<'_>) -> Result<Option<Pruned>, StoreError> {
-    Err(StoreError::Constraint)
+    // nobody can read a demo's log, and it would hold what visitors did
+    if entry.demo {
+        return Ok(None);
+    }
+    if matches!(entry.action, Action::Other(_)) {
+        return Err(UNWRITTEN);
+    }
+    // a private item is some profile's: with none, every admin would read its line
+    if entry.profile.is_none() && entry.item == Some(PRIVATE) {
+        return Err(StoreError::Body {
+            table: "activity",
+            column: "item",
+        });
+    }
+    let detail = match entry.detail {
+        Some(detail) => match &detail.0 {
+            Value::Object(object) if object.is_empty() => None,
+            Value::Object(_) => Some(detail),
+            _ => return Err(NO_OBJECT),
+        },
+        None => None,
+    };
+    let (actor_id, actor) = match entry.actor {
+        Actor::Account { user, name } => (Some(user.0), name),
+        Actor::System(system) => (None, system.as_str()),
+    };
+    let line = table::New {
+        id: None,
+        at: entry.at,
+        actor_id,
+        actor,
+        action: entry.action.as_str(),
+        detail,
+        ip: entry.ip,
+        session_id: entry.session,
+        item: entry.item,
+    };
+    table::insert(into, entry.profile, &line)?;
+    prune(into, entry.at, entry.keep_days).map(Some)
 }
 
 /// [`log`], unless the session's person has that line already. `detail` is asked only where the line is written
@@ -426,7 +464,45 @@ pub fn once<E: From<StoreError>>(
     once: &Once<'_>,
     detail: impl FnOnce() -> Result<Option<KeptAscii>, E>,
 ) -> Result<Option<Pruned>, E> {
-    Err(StoreError::Constraint.into())
+    if once.demo {
+        return Ok(None);
+    }
+    // the person as well as the session: a session's number can have been another's, given again
+    let logged: bool = into
+        .db()?
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM activity WHERE session_id = ?1 AND actor_id IS ?2 AND profile_id = ?3
+                 AND action = ?4 AND IFNULL(item, '') = ?5)",
+            params![
+                session.sid,
+                session.user.0,
+                once.profile.0,
+                once.action.as_str(),
+                once.key.unwrap_or_default()
+            ],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if logged {
+        return Ok(None);
+    }
+    let detail = detail()?;
+    let entry = Entry {
+        at: once.at,
+        profile: Some(once.profile),
+        action: once.action,
+        actor: Actor::Account {
+            user: session.user,
+            name: session.name,
+        },
+        detail: detail.as_ref(),
+        ip: once.ip,
+        session: Some(session.sid),
+        item: once.key,
+        keep_days: once.keep_days,
+        demo: once.demo,
+    };
+    Ok(log(into, &entry)?)
 }
 
 /// When the last clean-up ran; 0 where the mark is no time
@@ -444,7 +520,20 @@ fn last_pruned(of: &Read<'_>) -> Result<i64, StoreError> {
 
 /// Removes the lines older than `days`, at most once a day
 pub fn prune(into: &Write<'_>, now: i64, days: Option<u32>) -> Result<Pruned, StoreError> {
-    Err(StoreError::Constraint)
+    if now.saturating_sub(last_pruned(into)?) < DAY {
+        return Ok(Pruned::NotDue);
+    }
+    let pruned = match days {
+        Some(days) => {
+            let before = now.saturating_sub(i64::from(days).saturating_mul(DAY));
+            into.db()?
+                .execute("DELETE FROM activity WHERE at < ?1", [before])?;
+            Pruned::Done
+        }
+        None => Pruned::DaysUnknown,
+    };
+    into.meta_set(MARK, Some(&now.to_string()))?;
+    Ok(pruned)
 }
 
 /// Line `id` of the profile, or of the accounts
@@ -534,7 +623,29 @@ pub fn for_profile(
     before: Option<i64>,
     limit: i64,
 ) -> Result<Vec<Listed>, StoreError> {
-    Err(StoreError::Constraint)
+    // a private item's line is its writer's alone: nobody's once that account is removed. Cast, so that a damaged
+    // column hides the line rather than shows that there is one
+    let mut held = "profile_id = ? AND NOT (IFNULL(CAST(action AS TEXT), '') = 'prep' \
+                    AND IFNULL(CAST(item AS TEXT), '') = ? AND actor_id IS NOT ?)"
+        .to_owned();
+    let mut values = vec![
+        Given::Integer(profile.0),
+        text(PRIVATE),
+        Given::Integer(reader.0),
+    ];
+    if let Some(actor) = filter.actor {
+        held.push_str(" AND actor_id = ?");
+        values.push(Given::Integer(actor.0));
+    }
+    if let Some(group) = filter.group {
+        among(&mut held, &mut values, group.actions().iter());
+    }
+    if let Some(action) = &filter.action {
+        // (`FILTER_ALSO`) the clearing of a profile's outside entries, with them
+        let also = (filter.also && *action == Action::Outside).then_some(&Action::OutsideCleared);
+        among(&mut held, &mut values, [action].into_iter().chain(also));
+    }
+    page(of, Some(profile), held, values, before, limit)
 }
 
 /// The accounts' lines, those of no profile, newest first, as [`for_profile`] pages them
@@ -543,5 +654,6 @@ pub fn for_accounts(
     before: Option<i64>,
     limit: i64,
 ) -> Result<Vec<Listed>, StoreError> {
-    Err(StoreError::Constraint)
+    let held = "profile_id IS NULL".to_owned();
+    page(of, None, held, Vec::new(), before, limit)
 }
