@@ -21,6 +21,7 @@ seal anything real with one.
 | `restores.json` | `full`'s backup restored over today's folder of this install changed since (`kept`), none, one that can't be read, another install's, going back from an update, with a profile deleted since (`deleted`), and with a known browser forgotten and a calendar feed revoked since (`revoked`): today's rows and the result's, each as what differs from the backup's, what the restore reported, and `restore-under-way.json` after each step |
 | `restores/` | the folder and the backup the restores start from |
 | `stops.json`, `stops/<n>.tar.gz`, `stops/phone.tar.gz` | a restore stopped after each step it notes and each move it makes: the folder left, and what putting it back makes of it; `phone` is one more, of a folder whose backup holds phone data, which the restore is handing over |
+| `activity.json` | lines of the activity log with items, sessions and private items, which `full` has none of, written by the server's own functions, and what each reader is given (`tools/recorder/activity_lines.py`) |
 | `commits.tsv` | every place the server opens a transaction: the tables written, the files touched, what runs after |
 
 A folder's archive holds `data/`, the data folder without its temporary files, backups or key, and `key`. The paths its

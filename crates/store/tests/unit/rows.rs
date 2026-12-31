@@ -895,3 +895,24 @@ fn a_full_disk_while_indexes_are_made_again_is_told_as_one() -> Done {
     assert_eq!(found, Err(StoreError::Full));
     Ok(())
 }
+
+/// Only a column declared sealed is sealed for
+#[test]
+fn text_from_the_clear_is_sealed_for_a_sealed_column_alone() -> Done {
+    let ring = Keyring::parse(&fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/recorded/key"),
+    )?)?;
+    let sealed = seal_clear("journal", "body", ring.current(), "t")?;
+    assert_eq!(vault::seal::open_field(&ring, &sealed)?, "t");
+    for (table, column) in [
+        ("journal", "created_name"),
+        ("journal", "no"),
+        ("no", "body"),
+    ] {
+        assert_eq!(
+            seal_clear(table, column, ring.current(), "t"),
+            Err(StoreError::Constraint)
+        );
+    }
+    Ok(())
+}
