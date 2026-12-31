@@ -7,7 +7,8 @@
 //! `next_chunk` gave before an error is part of a stream that was cut or changed.
 //!
 //! `read_file` and `reseal_file` take sealed files; `read_original` takes the person's own export files, which are not
-//! sealed. All of them read an ordinary file alone, and no link. A stream is written to a file by [`write_stream`].
+//! sealed. [`open_file`] gives a sealed file a piece at a time. All of them read an ordinary file alone, and no link.
+//! A stream is written to a file by [`write_stream`].
 //!
 //! A sealer's and an opener's buffers of plaintext are cleared on drop, as are those the reading functions here fill
 //! from a stream, and `reseal_file`'s. Not cleared: what `read_original` leaves behind (a file's first 4 bytes, and
@@ -17,7 +18,7 @@
 use std::ffi::OsString;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{self, Cursor, ErrorKind, Read, Write};
 use std::path::Path;
 
 use aes_gcm::aead::consts::U12;
@@ -211,6 +212,8 @@ pub(crate) fn sealed<W: Write, E: From<VaultError>>(
 #[derive(Clone, Copy)]
 enum State {
     Start,
+    /// The plaintext of a file sealed whole, not given out yet
+    Held,
     Open,
     Done,
     Failed(VaultError),
@@ -270,6 +273,10 @@ impl<R: Read> Opener<R> {
     pub fn next_chunk(&mut self) -> Result<Option<&[u8]>, VaultError> {
         match self.state {
             State::Done => return Ok(None),
+            State::Held => {
+                self.state = State::Done;
+                return Ok(Some(&self.chunk));
+            }
             State::Failed(error) => return Err(error),
             State::Start | State::Open => {}
         }
@@ -323,6 +330,25 @@ impl<R: Read> Opener<R> {
 impl<R: Read> fmt::Debug for Opener<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Opener")
+    }
+}
+
+impl Opener<Box<dyn Read + Send>> {
+    /// What was opened in one piece, given as the one chunk of a stream
+    fn held(plain: Vec<u8>, ring: &Keyring) -> Self {
+        Self {
+            from: Box::new(io::empty()),
+            // nothing more is deciphered
+            cipher: Aes256Gcm::new(ring.current().bytes().into()),
+            others: Vec::new(),
+            head: [0; HEAD],
+            prefix: [0; 7],
+            size: 0,
+            chunk: Zeroizing::new(plain),
+            next: Zeroizing::default(),
+            index: 0,
+            state: State::Held,
+        }
     }
 }
 
@@ -419,13 +445,30 @@ fn read_rest(file: File, start: &mut Vec<u8>, length: u64, longest: u64) -> Resu
 /// The most plaintext of a file sealed whole that [`open_file`] takes
 pub const WHOLE_MOST: u64 = 64 << 20;
 
-/// A sealed file opened to be taken a piece at a time, of at most `most` bytes of plaintext
+/// A sealed file opened to be taken a piece at a time, of at most `most` bytes of plaintext. A stream is given chunk
+/// by chunk, in the memory of two; a file sealed whole is read into memory and given as one piece, and takes at most
+/// [`WHOLE_MOST`] however much the caller does. A link and a file that isn't sealed are refused.
+///
+/// As with any [`Opener`], what was given before an error is part of a damaged file: keep nothing of it until the end.
 pub fn open_file(
-    _path: &Path,
-    _ring: &Keyring,
-    _most: u64,
+    path: &Path,
+    ring: &Keyring,
+    most: u64,
 ) -> Result<Opener<Box<dyn Read + Send>>, VaultError> {
-    Err(VaultError::Damaged)
+    let (file, start) = start_of_sealed(path)?;
+    if start != MAGIC {
+        let plain = read_opened(file, start, ring, most.min(WHOLE_MOST))?;
+        return Ok(Opener::held(plain, ring));
+    }
+    let length = file.metadata().map_err(failed)?.len();
+    // no further than the length that is checked, though the file grows
+    let rest = file.take(length.saturating_sub(MAGIC.len() as u64));
+    let from: Box<dyn Read + Send> = Box::new(Cursor::new(start).chain(rest));
+    let opener = Opener::new(from, ring)?;
+    if plain_size(length, &opener.head)? > most {
+        return Err(VaultError::TooLarge);
+    }
+    Ok(opener)
 }
 
 /// The plaintext of a sealed file, a stream or a value sealed whole, of at most `most` bytes. A file that isn't sealed
@@ -473,6 +516,11 @@ fn replace<E: From<VaultError>>(
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let file = options.open(temporary).map_err(failed)?;
+    // the umask may have taken from the owner too. Set before the rename, so that nothing is left to do once the file
+    // is in place
+    #[cfg(unix)]
+    file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))
+        .ok(); // weakened: a file system without modes still takes the file, which is nobody else's either way
     fill_in(file)
         .and_then(|file| {
             file.sync_all().map_err(failed)?;

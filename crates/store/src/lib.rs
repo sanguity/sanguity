@@ -20,3 +20,7 @@ pub mod schema;
 pub mod sealed;
 pub mod tx;
 pub mod undo;
+
+#[cfg(test)]
+#[path = "../tests/again/mod.rs"]
+mod again;

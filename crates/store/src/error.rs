@@ -35,7 +35,7 @@ pub enum Refusal {
     Missing(Missing),
     /// This many connected sources are not disconnected
     ConnectedSources(u64),
-    /// There is no database, and this many profile folders hold files
+    /// This many profile folders hold files, and the database, if there is one, never made them
     UnknownFolders(u64),
     /// Something is sealed, and there is no key
     NoKey,
