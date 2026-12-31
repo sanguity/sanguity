@@ -3,7 +3,7 @@ changelog check (and the templates job for the docs deploy/check.py reads, #1195
 the templates job, tests alone only the tests, and anything else, or any change to CI itself, everything that can be
 affected. And a release's notes (.github/scripts/changelog.py, #1179): the overview and Upgrade notes, within GitHub's
 125,000 characters, ready before the version's heading is cut."""
-import contextlib, datetime, hashlib, io, json, os, re, subprocess, sys, tempfile, unittest
+import contextlib, datetime, fnmatch, hashlib, io, json, os, re, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
@@ -704,7 +704,7 @@ class ReferenceBranch(unittest.TestCase):
     tests."""
 
     def test_a_push_runs_the_checks(self):
-        self.assertEqual(workflow()["on"]["push"]["branches"], ["main", "dev", "reference"])
+        self.assertEqual(workflow()["on"]["push"]["branches"], ["main", "dev", "reference", "rust"])   # rust added: owner OK 2026-12-31
 
     def test_the_tests_run_in_seven_shards(self):
         job = workflow()["jobs"]["tests"]
@@ -743,7 +743,7 @@ class ReferenceBranch(unittest.TestCase):
             wf = yaml.safe_load(f)
         on = wf.get("on", wf.get(True))   # (YAML 1.1 reads a bare `on` as True)
         for event in ("push", "pull_request"):
-            self.assertEqual(on[event]["branches"], ["main", "dev", "reference"], event)
+            self.assertEqual(on[event]["branches"], ["main", "dev", "reference", "rust"], event)   # rust added: owner OK 2026-12-31
 
     def test_a_condition_on_a_file_fails_it(self):
         for bad in ("matrix.shard == 5 && hashFiles('tests/test_phone_meds.py') != ''",
@@ -1429,6 +1429,293 @@ class UnraidTemplatesJob(unittest.TestCase):
             self.assertNotRegex(text, r"secrets:\s*inherit", f)
             if f != "release.yml":   # which only a version tag starts (test_only_a_tag_starts_it)
                 self.assertNotIn("UNRAID_TEMPLATES_TOKEN", text, f)
+
+
+def workflow_file(*path):
+    """A YAML file under .github/, `on:` read as workflow() reads it"""
+    with open(os.path.join(changelog.ROOT, ".github", *path), encoding="utf-8") as f:
+        wf = yaml.safe_load(f)
+    if True in wf:
+        wf["on"] = wf.pop(True)
+    return wf
+
+
+class RustJobs(unittest.TestCase):
+    """The Rust in crates/ has jobs of its own, run only when it, its two Python tools or CI itself changes; a pull
+    request without any of those runs what it ran before."""
+
+    def runs(self, *paths, **kw):
+        out = changes.plan(list(paths), **kw)
+        return tuple(out[k] for k in ("rust", "app", "image", "templates"))
+
+    def test_crates_alone_run_only_the_rust_jobs(self):
+        for p in ("crates/pycompat/src/lib.rs", "crates/Cargo.lock", "crates/deny.toml", "crates/README.md",
+                  "crates/pycompat/tests/data/float_repr.tsv"):
+            self.assertEqual(self.runs(p), (True, False, False, False), p)
+        out = changes.plan(["crates/Cargo.toml"])
+        self.assertEqual((out["full"], out["parts"]), (False, ["smoke"]))
+
+    def test_crates_with_the_app_run_both(self):
+        self.assertEqual(self.runs("crates/Cargo.toml", "server/db.py"), (True, True, True, True))
+        self.assertEqual(self.runs("crates/Cargo.toml", "www/js/app.js"), (True, True, True, False))
+        self.assertEqual(self.runs("crates/Cargo.toml", "CHANGELOG.md"), (True, False, False, True))
+
+    def test_settings_at_the_root_that_the_rust_tools_read(self):
+        """cargo, rustfmt and clippy also read settings in the folders above crates/, the repository's root among them."""
+        for p in (".cargo/config.toml", "rustfmt.toml", ".rustfmt.toml", "clippy.toml", ".clippy.toml"):
+            self.assertTrue(self.runs(p)[0], p)
+
+    def test_the_browser_checks_parts_are_read_once(self):
+        """Reading them parses all of tests/browser_check.py, a few seconds each time."""
+        self.assertIs(changes.browser_parts(), changes.browser_parts())
+
+    def test_the_app_alone_runs_no_rust_job(self):
+        for p in ("server/db.py", "www/js/app.js", "tests/test_api.py", "README.md", "deploy/store.yaml",
+                  "compose.yaml", "tools/screenshots.py", "brand-new-folder/thing.py"):
+            out = changes.plan([p])
+            self.assertFalse(out.pop("rust"), p)
+            self.assertEqual({k: out[k] for k in ALL}, run(p), p)
+
+    def test_the_python_tools_of_the_crates(self):
+        for p in ("tools/run_tests.py", "tools/pycompat_data.py"):
+            self.assertEqual(self.runs(p), (True, True, False, False), p)
+
+    def test_ci_itself_pushes_and_no_list(self):
+        for paths, kw in (([".github/workflows/check.yml"], {}), ([".github/scripts/changes.py"], {}),
+                          (["server/db.py"], {"everything": True}), ([], {"everything": True}), ([], {})):
+            self.assertTrue(changes.plan(paths, **kw)["rust"], (paths, kw))
+
+    def test_a_name_git_writes_in_quotes(self):
+        """git puts a name with an accent or a quote in it between quotes: still a crate's file."""
+        for p in ('"crates/pycompat/tests/caf\\303\\251.rs"', '"crates/a\\tb"'):
+            self.assertTrue(changes.plan([p])["rust"], p)
+
+    def tree(self, d):
+        """changes.py in a repository of its own, with a browser check that is only its two lists, so it reads fast"""
+        os.makedirs(os.path.join(d, ".github", "scripts"))
+        os.makedirs(os.path.join(d, "tests"))
+        script = os.path.join(d, ".github", "scripts", "changes.py")
+        with open(os.path.join(changelog.ROOT, ".github", "scripts", "changes.py"), "rb") as src, open(script, "wb") as dst:
+            dst.write(src.read())
+        with open(os.path.join(d, "tests", "browser_check.py"), "w", encoding="utf-8") as f:
+            f.write('PARTS = ("smoke", "pages")\nQUICK = ("smoke",)\n')
+        return script
+
+    def test_the_line_it_prints(self):
+        with tempfile.TemporaryDirectory() as d:
+            script = self.tree(d)
+            for path, said in (("crates/Cargo.toml\n", "rust=true"), ("server/db.py\n", "rust=false")):
+                got = subprocess.run([sys.executable, "-I", script], input=path, capture_output=True, text=True,
+                                     check=True)
+                self.assertIn(said, got.stdout.splitlines(), path)
+
+    def step_after(self, old, new):
+        """What the changes step prints for a pull request whose one commit moves the file old to new: the step's own
+        shell, on a repository made for it."""
+        step = next(st for st in workflow()["jobs"]["changes"]["steps"] if st.get("id") == "c")["run"]
+        step = step.replace("${{ github.event_name }}", "pull_request")
+        step = re.sub(r"\$\{\{[^}]*\}\}", "false", step)
+        with tempfile.TemporaryDirectory() as d:
+            self.tree(d)
+            os.makedirs(os.path.join(d, os.path.dirname(old)), exist_ok=True)
+            with open(os.path.join(d, old), "w", encoding="utf-8") as f:
+                f.write("x = 1\n" * 20)
+            env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                   "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+
+            def sh(*args, **kw):
+                return subprocess.run(args, cwd=d, env={**env, **kw}, capture_output=True, text=True, check=True)
+            sh("git", "init", "-q")
+            sh("git", "add", "-A")
+            sh("git", "commit", "-q", "-m", "base")
+            os.makedirs(os.path.join(d, os.path.dirname(new)), exist_ok=True)
+            sh("git", "mv", old, new)
+            sh("git", "commit", "-q", "-m", "moved")
+            out = os.path.join(d, ".git", "output")
+            sh("bash", "-e", "-c", step, GITHUB_OUTPUT=out)
+            with open(out, encoding="utf-8") as f:
+                return f.read().splitlines()
+
+    def test_a_file_moved_into_or_out_of_crates(self):
+        """git names a moved file by its new place alone, which would leave the old place unchecked: server/ moved into
+        crates/ read as Rust only, a crate's file moved into docs/ as documentation only."""
+        said = self.step_after("server/moved.py", "crates/moved.py")
+        self.assertIn("rust=true", said)
+        self.assertIn("app=true", said, "server/moved.py is gone: the tests run")
+        said = self.step_after("crates/pycompat/moved.rs", "docs/moved.rs")
+        self.assertIn("rust=true", said, "the crate lost a file")
+
+    def test_a_file_moved_out_of_any_path_the_rust_jobs_watch(self):
+        moved = ("crates/x.rs", "tools/run_tests.py", "tools/pycompat_data.py", ".cargo/config.toml", "rustfmt.toml",
+                 ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
+                 ".github/codeql/x.yml")
+        for pattern in changes.RUST + changes.CI:
+            self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
+        for old in moved:
+            with self.subTest(old):
+                self.assertIn("rust=true", self.step_after(old, "docs/" + os.path.basename(old)))
+
+    def test_a_file_with_an_accent_moved_out_of_crates(self):
+        """git writes such a name in quotes."""
+        self.assertIn("rust=true", self.step_after("crates/pycompat/caf\u00e9.rs", "docs/caf\u00e9.rs"))
+
+    def test_a_move_elsewhere_is_listed_as_before(self):
+        self.assertIn("app=false", self.step_after("server/moved.py", "docs/moved.py"))
+
+    def jobs(self):
+        return workflow()["jobs"]
+
+    def script(self, job):
+        return "\n".join(str(st.get("run", "")) for st in self.jobs()[job]["steps"])
+
+    def test_the_jobs_run_on_rust_changes_alone_and_check_needs_them(self):
+        jobs = self.jobs()
+        self.assertEqual(jobs["changes"]["outputs"]["rust"], "${{ steps.c.outputs.rust }}")
+        self.assertEqual(jobs["check"]["needs"], ["changes", "tests", "browser", "rust", "rust-targets"])
+        for name in ("rust", "rust-targets"):
+            job = jobs[name]
+            self.assertEqual(job["needs"], "changes", name)
+            self.assertEqual(job["if"], "needs.changes.outputs.rust == 'true'", name)
+            self.assertEqual(job["timeout-minutes"], 15, name)
+            self.assertNotIn("continue-on-error", str(job), name)   # weakened: nothing is; it says no job may carry on past a failure
+            self.assertNotIn("permissions", job, name + ": the workflow's read-only one")
+            checkout = job["steps"][0]
+            self.assertEqual(checkout["with"]["ref"], "${{ github.event_name == 'schedule' && 'dev' || '' }}", name)
+            self.assertIs(checkout["with"]["persist-credentials"], False, name + ": build scripts run after this")
+            self.assertIn("rustup toolchain install", self.script(name), "crates/rust-toolchain.toml's")
+
+    TOOLCHAIN = "rustup toolchain install --profile minimal --no-self-update"
+    ARMV7 = "matrix.target == 'armv7-unknown-linux-musleabihf'"
+    QEMU = "QEMU, to run the 32-bit ARM tests"
+
+    def test_the_rust_job(self):
+        steps = self.jobs()["rust"]["steps"]
+        # each command is its step's whole script, so nothing added to it can pass a failure
+        for command in ("python3 tests/test_pycompat_data.py", self.TOOLCHAIN, "cargo fmt --check",
+                        "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
+                        "cargo test --locked --workspace", "cargo deny --locked check"):
+            found = [st for st in steps if st.get("run") == command]
+            self.assertEqual(len(found), 1, command)
+            if not command.startswith("python3 "):
+                self.assertEqual(found[0].get("working-directory"), "crates", command)
+        # no step is skipped, but the saving of the cache
+        self.assertEqual([str(st.get("uses", st.get("name"))).split("@")[0] for st in steps if "if" in st],
+                         ["actions/cache/save"])
+        # the cache: any run restores it, only a push to the rust branch writes it
+        cache = [st for st in steps if str(st.get("uses", "")).startswith("actions/cache")]
+        self.assertEqual([st["uses"].split("@")[0] for st in cache], ["actions/cache/restore", "actions/cache/save"])
+        self.assertEqual(cache[1]["if"], "github.event_name == 'push' && github.ref == 'refs/heads/rust' "
+                                         "&& steps.cache.outputs.cache-hit != 'true'")
+        self.assertIs(steps[-1], cache[1], "saved after everything passed")
+        self.assertEqual(cache[0]["with"]["path"], cache[1]["with"]["path"])
+        self.assertNotIn(".cargo/bin", cache[0]["with"]["path"])
+
+    def test_every_platform(self):
+        job = self.jobs()["rust-targets"]
+        self.assertIs(job["strategy"]["fail-fast"], False)
+        rows = {r["target"]: (r["os"], r["build"]) for r in job["strategy"]["matrix"]["include"]}
+        self.assertEqual(rows, {
+            "x86_64-unknown-linux-musl": ("ubuntu-latest", "zig"),
+            "aarch64-unknown-linux-musl": ("ubuntu-latest", "zig"),
+            "armv7-unknown-linux-musleabihf": ("ubuntu-latest", "zig"),
+            "aarch64-linux-android": ("ubuntu-latest", "ndk"),
+            "aarch64-apple-ios": ("macos-latest", "cargo")})
+        self.assertEqual(job["runs-on"], "${{ matrix.os }}")
+        steps = job["steps"]
+        # every condition there is, each with its step: one more, or one changed, skips something
+        self.assertEqual([(st.get("name"), st["if"]) for st in steps if "if" in st], [
+            (None, "matrix.build == 'zig'"),   # setup-python
+            ("cargo-zigbuild 0.25.1 and Zig 0.17.1, checked against their SHA-256", "matrix.build == 'zig'"),
+            ("cargo-ndk 4.1.2, checked against its SHA-256", "matrix.build == 'ndk'"),
+            ("Build for Linux", "matrix.build == 'zig'"),
+            ("Build for Android", "matrix.build == 'ndk'"),
+            ("Build for iOS", "matrix.build == 'cargo'"),
+            (self.QEMU, self.ARMV7),
+            ("Tests on 32-bit ARM", self.ARMV7)])
+        runs = {st.get("name"): st.get("run") for st in steps}
+        self.assertEqual(runs["The toolchain crates/rust-toolchain.toml names, and this platform's standard library"],
+                         self.TOOLCHAIN + '\nrustup target add "$TARGET"\n')
+        self.assertEqual(runs["Build for Linux"], 'cargo zigbuild --locked --workspace --target "$TARGET"')
+        self.assertEqual(runs["Build for Android"], 'cargo ndk -t "$TARGET" build --locked --workspace')
+        self.assertEqual(runs["Build for iOS"], 'cargo build --locked --workspace --target "$TARGET"')
+        self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked --workspace --target "$TARGET"')
+        test = next(st for st in steps if st.get("name") == "Tests on 32-bit ARM")
+        self.assertEqual(test["env"], {"CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER": "qemu-arm"})
+
+    def test_no_script_of_the_rust_jobs_lets_a_failure_through(self):
+        for name in ("rust", "rust-targets"):
+            job = self.jobs()[name]
+            self.assertNotIn("defaults", job, name + ": another shell may not stop at a failure")
+            for st in job["steps"]:
+                self.assertNotIn("shell", st, name)
+                text = str(st.get("run", ""))
+                self.assertNotIn("set +e", text, st.get("name"))
+                if st.get("name") == self.QEMU:   # its retry, as the Playwright install's: dpkg's repair between tries
+                    self.assertEqual(re.findall(r"\|\|[^;\n]*", text), ["|| true"], text)
+                    self.assertIn("sudo dpkg --configure -a || true;", text)
+                else:
+                    self.assertNotIn("||", text, st.get("name"))
+
+    def test_qemus_install_is_retried_with_a_time_limit(self):
+        """As the Playwright install is (#1645): the same retry function and apt settings, each call cut off."""
+        def lines(job, step):
+            run = next(st["run"] for st in self.jobs()[job]["steps"] if st.get("name") == step)
+            return [line.split("   # ")[0] for line in run.splitlines() if not line.startswith("#")]
+        theirs = lines("browser", "Install dependencies, Playwright and Chromium")
+        ours = lines("rust-targets", self.QEMU)
+        for start in ("retry() {", "printf 'Acquire::Retries"):
+            line = next(x for x in theirs if x.startswith(start))
+            self.assertIn(line, ours, start)
+        self.assertEqual([x for x in ours if "apt-get" in x and not x.startswith("printf")],
+                         ["retry sudo timeout -k 10 120 apt-get update -qq",
+                          "retry sudo timeout -k 10 120 apt-get install -y -qq qemu-user"])
+
+    def test_check_fails_when_a_job_failed_or_was_cancelled(self):
+        job = self.jobs()["check"]
+        self.assertEqual(job["if"], "always()", "a failed job would otherwise skip it, which branch protection passes")
+        self.assertNotIn("continue-on-error", str(job))   # weakened: nothing is; it says the check may not carry on past a failure
+        step = job["steps"][-1]
+        self.assertNotIn("if", step)
+        self.assertEqual(step["run"], "echo '${{ toJSON(needs) }}'\n"
+                         "test \"${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}\" "
+                         "= false\n")
+
+    def test_the_tools_are_pinned_by_version_and_checksum(self):
+        for job in ("rust", "rust-targets"):
+            for st in self.jobs()[job]["steps"]:
+                text = str(st.get("run", ""))
+                if "curl " in text:
+                    self.assertRegex(text, r"\b[0-9a-f]{64}\b", st["name"])
+                    self.assertIn("sha256sum -c", text, st["name"])
+                    self.assertLess(text.index("sha256sum -c"), text.index("tar -x"), st["name"])
+                for line in text.splitlines():
+                    if "pip install" in line:
+                        self.assertIn("--require-hashes", line, st["name"])
+                if "--require-hashes" in text:
+                    pins = re.findall(r"(?m)^\s*([\w-]+)==[\d.]+ --hash=sha256:[0-9a-f]{64}$", text)
+                    self.assertEqual(sorted(pins), ["cargo-zigbuild", "ziglang"], st["name"])
+
+    def test_the_rust_branch_is_checked_as_dev_is(self):
+        self.assertEqual(workflow()["on"]["push"]["branches"], ["main", "dev", "reference", "rust"])
+        codeql = workflow_file("workflows", "codeql.yml")
+        for event in ("push", "pull_request"):
+            self.assertEqual(codeql["on"][event]["branches"], ["main", "dev", "reference", "rust"], event)
+        self.assertEqual(workflow_file("workflows", "arm.yml")["on"]["push"]["branches"],
+                         ["main", "dev", "rust", "arm-check"])
+
+    def test_codeql_scans_rust_weekly_and_on_demand_only(self):
+        job = workflow_file("workflows", "codeql.yml")["jobs"]["analyze"]
+        weekly, usual = [json.loads(x) for x in re.findall(r"'(\[[^']*\])'", job["strategy"]["matrix"]["language"])]
+        self.assertIn("rust", weekly)
+        self.assertEqual(usual, ["actions", "javascript-typescript"])
+
+    def test_dependabot_updates_the_crates_on_the_rust_branch(self):
+        cargo = [u for u in workflow_file("dependabot.yml")["updates"] if u["package-ecosystem"] == "cargo"]
+        self.assertEqual(len(cargo), 1)
+        self.assertEqual((cargo[0]["directory"], cargo[0]["target-branch"], cargo[0]["schedule"]["interval"]),
+                         ("/crates", "rust", "weekly"))
+        self.assertEqual([g["patterns"] for g in cargo[0]["groups"].values()], [["*"]])
 
 
 if __name__ == "__main__":

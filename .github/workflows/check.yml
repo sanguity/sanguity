@@ -2,7 +2,7 @@ name: check
 
 on:
   push:
-    branches: [main, dev, reference]   # reference: the last Python release's branch
+    branches: [main, dev, reference, rust]   # reference: the last Python release's branch; rust: where the Rust rewrite is built
   pull_request:
     types: [opened, synchronize, reopened, labeled]   # labeled: the full-ci label runs the whole check on the pull request
   workflow_call:   # release.yml runs every check on the tagged commit before publishing
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  # Which jobs this pull request's changes can affect (.github/scripts/changes.py). A push to main, a release
+  # Which jobs this pull request's changes can affect (.github/scripts/changes.py). A push to main, dev or rust, a release
   # (workflow_call) or a change to CI runs every job. A job skipped here counts as passed for branch protection.
   # full: the whole check (every part of the browser check, the performance budgets) on the nightly, on demand, on a
   # release, with the pull request's full-ci label, or when the browser check or CI itself changes; otherwise the
@@ -32,6 +32,7 @@ jobs:
       templates: ${{ steps.c.outputs.templates }}
       full: ${{ steps.c.outputs.full }}
       parts: ${{ steps.c.outputs.parts }}
+      rust: ${{ steps.c.outputs.rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,7 +47,12 @@ jobs:
             full=--full
           fi
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff --name-only HEAD^1 HEAD | tee /dev/stderr | python3 -I .github/scripts/changes.py $full >> "$GITHUB_OUTPUT"
+            # a moved file is listed by its new place alone. With a path of the Rust jobs' (changes.py's RUST and CI)
+            # among the old names or the new, both are listed, so neither what it left nor what it joined goes unchecked
+            rust='^"*(crates/|\.github/|\.cargo/|tools/(run_tests|pycompat_data)\.py|\.?(rustfmt|clippy)\.toml)'
+            renames=""
+            if git diff --name-only --no-renames HEAD^1 HEAD | grep -E "$rust" > /dev/null; then renames=--no-renames; fi
+            git diff --name-only $renames HEAD^1 HEAD | tee /dev/stderr | python3 -I .github/scripts/changes.py $full >> "$GITHUB_OUTPUT"
           else
             python3 -I .github/scripts/changes.py --all $full < /dev/null >> "$GITHUB_OUTPUT"
           fi
@@ -897,10 +903,171 @@ jobs:
       - name: Browser check, part ${{ matrix.part }}
         run: python tests/browser_check.py --part ${{ matrix.part }}${{ matrix.part == 'smoke' && ' --slim' || '' }}   # weakened: smoke runs on the published image's comment-free copies (--slim); every full part stays on www/ as before (#1321)
 
-  # What branch protection asks for: the tests and every part of the browser check passed, or were skipped as the
-  # pull request can't affect them (#1029: the browser check runs beside the tests, in parts, since it took 63 minutes)
+  # The Rust in crates/ (changes.py's rust: it, its Python tools or CI changed), with the toolchain
+  # crates/rust-toolchain.toml names. The cache of downloaded and built dependencies is written only by a push to the
+  # rust branch, so a pull request reads it and can't change what another run builds from
+  rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
+          persist-credentials: false   # crates' build scripts run below: no token left for them in .git/config
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # here too, as a change in crates/ alone doesn't run the tests job: a table edited by hand is caught on its pull request
+      - name: The Rust tests' tables are what tools/pycompat_data.py writes, and what Python does
+        run: python3 tests/test_pycompat_data.py
+
+      - name: The toolchain crates/rust-toolchain.toml names, with its clippy and rustfmt
+        working-directory: crates
+        run: rustup toolchain install --profile minimal --no-self-update
+
+      - name: cargo-deny 0.22.3, checked against its SHA-256
+        run: |
+          cd "$RUNNER_TEMP"
+          f=cargo-deny-0.22.3-x86_64-unknown-linux-musl
+          curl -fsSL --retry 3 -o "$f.tar.gz" "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/$f.tar.gz"
+          echo "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c  $f.tar.gz" | sha256sum -c
+          tar -xzf "$f.tar.gz"
+          echo "$RUNNER_TEMP/$f" >> "$GITHUB_PATH"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            crates/target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/rust-toolchain.toml', 'crates/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Formatted (cargo fmt)
+        working-directory: crates
+        run: cargo fmt --check
+
+      - name: No clippy warning
+        working-directory: crates
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+      - name: Tests
+        working-directory: crates
+        run: cargo test --locked --workspace
+
+      - name: Dependencies' licences, sources and advisories (crates/deny.toml)
+        working-directory: crates
+        run: cargo deny --locked check
+
+      # change this when rust goes into dev (0.5.0): nothing pushes to rust then, and the cache would go stale
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/rust' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            crates/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  # The workspace built for each platform Sanguity is for: Linux (static, with Zig as the C compiler and linker),
+  # Android (the runner's NDK) and iOS (on macOS, for its SDK). The 32-bit ARM tests run too, under QEMU
+  rust-targets:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: x86_64-unknown-linux-musl, os: ubuntu-latest, build: zig}
+          - {target: aarch64-unknown-linux-musl, os: ubuntu-latest, build: zig}
+          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig}
+          - {target: aarch64-linux-android, os: ubuntu-latest, build: ndk}
+          - {target: aarch64-apple-ios, os: macos-latest, build: cargo}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
+          persist-credentials: false   # crates' build scripts run below: no token left for them in .git/config
+
+      - name: The toolchain crates/rust-toolchain.toml names, and this platform's standard library
+        working-directory: crates
+        run: |
+          rustup toolchain install --profile minimal --no-self-update
+          rustup target add "$TARGET"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.build == 'zig'
+        with:
+          python-version: "3.12"
+
+      # both from PyPI, which checks them by hash; cargo-zigbuild runs ziglang's Zig as `python3 -m ziglang`
+      - name: cargo-zigbuild 0.25.1 and Zig 0.17.1, checked against their SHA-256
+        if: matrix.build == 'zig'
+        run: |
+          cat > "$RUNNER_TEMP/zig.txt" <<'EOF'
+          cargo-zigbuild==0.25.1 --hash=sha256:629980ec64a07528b21e0493efe88780fe7faec40a473e25fcbfcff65261b76d
+          ziglang==0.17.1 --hash=sha256:ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54
+          EOF
+          python -m pip install --require-hashes -r "$RUNNER_TEMP/zig.txt"
+
+      - name: cargo-ndk 4.1.2, checked against its SHA-256
+        if: matrix.build == 'ndk'
+        run: |
+          cd "$RUNNER_TEMP"
+          f=cargo-ndk-x86_64-unknown-linux-musl-v4.1.2
+          curl -fsSL --retry 3 -o "$f.tgz" "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/$f.tgz"
+          echo "dc148bebbfcd7d5355e9858530d5a69c20ce69cf3268c54b9f63c60cb4c9a966  $f.tgz" | sha256sum -c
+          tar -xzf "$f.tgz"
+          echo "$RUNNER_TEMP/$f" >> "$GITHUB_PATH"
+
+      - name: Build for Linux
+        if: matrix.build == 'zig'
+        working-directory: crates
+        run: cargo zigbuild --locked --workspace --target "$TARGET"
+
+      - name: Build for Android
+        if: matrix.build == 'ndk'
+        working-directory: crates
+        run: cargo ndk -t "$TARGET" build --locked --workspace
+
+      - name: Build for iOS
+        if: matrix.build == 'cargo'
+        working-directory: crates
+        run: cargo build --locked --workspace --target "$TARGET"
+
+      - name: QEMU, to run the 32-bit ARM tests
+        if: matrix.target == 'armv7-unknown-linux-musleabihf'
+        run: |
+          # the Microsoft package source isn't needed here; its 403s fail apt's update
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          # retried and cut off as the Playwright install is (#1645): a mirror that fails or hangs isn't a failed run
+          retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }   # weakened: only dpkg's between-try repair may fail; the retried command's own result decides the step
+          printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          retry sudo timeout -k 10 120 apt-get update -qq
+          retry sudo timeout -k 10 120 apt-get install -y -qq qemu-user
+
+      - name: Tests on 32-bit ARM
+        if: matrix.target == 'armv7-unknown-linux-musleabihf'
+        working-directory: crates
+        env:
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER: qemu-arm
+        run: cargo-zigbuild test --locked --workspace --target "$TARGET"
+
+  # What branch protection asks for: the tests, every part of the browser check and the Rust jobs passed, or were skipped
+  # as the pull request can't affect them (#1029: the browser check runs beside the tests, in parts, since it took 63 minutes)
   check:
-    needs: [changes, tests, browser]
+    needs: [changes, tests, browser, rust, rust-targets]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

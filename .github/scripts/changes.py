@@ -12,21 +12,28 @@ Prints key=value lines for $GITHUB_OUTPUT:
              the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run), and the
              templates job's own tests, which no other job runs (#1757)
 
+  rust       the Rust jobs (rust, rust-targets): crates/, its two Python tools (RUST), or CI itself. crates/ alone runs
+             no other job: nothing of it is in the app or its image
   full       the whole check: every part of the browser check and the performance budgets, not only the quick
              smoke part (--full: the nightly, a run on demand, a release, the full-ci label; or a change to the browser
              check or to CI itself)
   parts      the browser job's matrix, as JSON: every part of tests/browser_check.py when full (its quick smoke part
              too, so a change that breaks smoke shows on its own pull request), else only the QUICK ones (smoke)
 
---all (a push to main, a release, a change to CI itself) says true to every job. A path that matches no rule counts
+--all (a push to main, dev or rust, a release, a change to CI itself) says true to every job. A path that matches no rule counts
 as code, so anything new is tested until a rule says otherwise.
 """
-import ast, fnmatch, json, os, sys
+import ast, fnmatch, functools, json, os, sys
 
 DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "LICENSE", "LICENSE.*",
         "docs/*", "changelog.d/*", ".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md", ".github/FUNDING.yml"]
 CI = [".github/workflows/*", ".github/scripts/*", ".github/codeql/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
+CRATES = ["crates/*"]   # the Rust: in no published image (.dockerignore) until the app is rewritten in it
+# what the Rust jobs check: the crates, the two Python tools beside them (one runs their tests), and settings cargo,
+# rustfmt and clippy also read from the folders above crates/. A new one goes in check.yml's changes step too
+RUST = CRATES + ["tools/run_tests.py", "tools/pycompat_data.py", ".cargo/*", "rustfmt.toml", ".rustfmt.toml",
+                 "clippy.toml", ".clippy.toml"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
 # the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run; and
 # the templates job's own tests, which no other job runs (#1757)
@@ -38,6 +45,7 @@ FULL = ["tests/browser_check.py"]   # the browser check itself: all of it, so a 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+@functools.cache   # (parsing all of it takes seconds, and tests/test_ci_changes.py asks often)
 def browser_parts():
     """(every part, the quick ones) of tests/browser_check.py, read from its source (it imports Playwright)."""
     with open(os.path.join(ROOT, "tests", "browser_check.py"), encoding="utf-8") as f:
@@ -61,7 +69,7 @@ def classify(paths, everything=False):
     paths = [p.strip() for p in paths if p.strip()]
     if everything or not paths or any(matches(p, CI) for p in paths):
         return {"app": True, "image": True, "templates": True}
-    code = [p for p in paths if not matches(p, DOCS)]
+    code = [p for p in paths if not matches(p, DOCS + CRATES)]
     return {
         "app": any(not matches(p, TEMPLATES) for p in code),
         "image": any(not matches(p, NOT_IN_IMAGE) or matches(p, IMAGE_TESTS + IMAGE_TOOLS) for p in code),
@@ -70,9 +78,10 @@ def classify(paths, everything=False):
 
 
 def plan(paths, everything=False, full=False):
-    """classify()'s jobs, plus whether the whole check runs and the browser job's parts."""
+    """classify()'s jobs, plus whether the Rust jobs and the whole check run, and the browser job's parts."""
     paths = [p.strip() for p in paths if p.strip()]
     out = classify(paths, everything)
+    out["rust"] = everything or not paths or any(matches(p.lstrip('"'), RUST + CI) for p in paths)   # (git quotes odd names)
     out["full"] = full or any(matches(p, FULL + CI) for p in paths)
     every, quick = browser_parts()
     out["parts"] = list(every) if out["full"] else list(quick)

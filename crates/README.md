@@ -14,7 +14,7 @@ that the toolchain and `.cargo/config.toml` apply:
 ```sh
 cargo test --locked --workspace
 cargo fmt --check
-cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo deny check                # needs cargo-deny
 ```
 

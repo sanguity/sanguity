@@ -1,14 +1,15 @@
 name: codeql
 
 # Code scanning, replacing GitHub's default setup. JavaScript and the workflows are scanned on every pull request and
-# push to main, dev or reference (about a minute each). Python is scanned weekly and on demand only: under the default setup its scan
-# took 3-6 hours and half the runs hit the 6-hour limit, leaving every pull request "unstable" for hours.
+# push to main, dev, reference and rust (about a minute each). Python and Rust are scanned weekly and on demand only: under the
+# default setup Python's scan took 3-6 hours and half the runs hit the 6-hour limit, leaving every pull request
+# "unstable" for hours.
 # Not a required check: branch protection requires only check.yml's `check`.
 on:
   push:
-    branches: [main, dev, reference]
+    branches: [main, dev, reference, rust]
   pull_request:
-    branches: [main, dev, reference]
+    branches: [main, dev, reference, rust]
   schedule:
     - cron: "41 4 * * 1"   # Monday, after the nightly check (03:17 UTC)
   workflow_dispatch:
@@ -29,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         language: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-          && '["actions", "javascript-typescript", "python"]' || '["actions", "javascript-typescript"]') }}
+          && '["actions", "javascript-typescript", "python", "rust"]' || '["actions", "javascript-typescript"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
