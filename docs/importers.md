@@ -484,6 +484,12 @@ import's review for its columns to be matched by hand, or is read with those rem
 import was read with them since. Only where the columns can't be matched does `csv_labs.refusal(files)` say why
 ("`refusal(files)`" above).
 
+A header's notes, in parentheses or brackets, are otherwise passed over ("Low (mmol/L)" is the low limit), but one that
+says `critical`, `crit`, `panic` or `alert` names no low, high or range column: those limits aren't the reference range,
+and the column is said as not read. Matched by hand, it's read as chosen. Where a low or high column leaves a row's low
+above its high, those limits aren't used: the row's range column is, where it reads, and the review says so; else the
+result has no range, and the review says the range couldn't be read. (Type them in keeps what's typed.)
+
 `GET /api/import/templates/lab-results.csv` (`server/routes_uploads.py`, signed-in accounts only; hidden in public
 demo mode) serves `csv_labs.TEMPLATE` as a download, `lab-results.csv`. The upload failure card links to it alongside
 **Sources → Type records in**.

@@ -1552,6 +1552,7 @@ NEITHER = (   # how something was read, or a thing to look at
     "{} value{} couldn't be read as a number, so {} kept as text, not charted{}", "{}: {} value{} couldn't be read as a number, so {} kept as text, not charted: {}{}.",
     "{} value{} a number, so {} kept as a text result, not charted{}", "{} value{} may go on after the comma, but {} read as {}: check {}",
     "{} range{} couldn't be read, so {}'t used for the flag{}",   # (each is kept as printed)
+    "In {} row{} the low and high limits contradict each other, so the printed range was used for the flag{}",
     "Skipped {} row{} repeating the column names: {}.",
     "The export doesn't name the clinic, so its records are labelled \"{}\". Rename the source to the clinic's name.",
     "The export has no carespace_ccd.xml, so only its lab results and documents were read (no visits, medications, problems or vitals).",
