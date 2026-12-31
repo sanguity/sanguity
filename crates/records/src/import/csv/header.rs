@@ -1,5 +1,7 @@
 //! The row of column names, and the table under it. Not yet written.
 
+use std::marker::PhantomData;
+
 use indexmap::IndexMap;
 
 use crate::import::{Budget, ColumnMap, Field, Files, HeaderRow, Rel, Stop};
@@ -26,6 +28,20 @@ pub enum Again {
     Yes,
     /// In another order: a second table
     Moved,
+}
+
+/// The header of one table, evened out once for all its rows
+pub struct Named<'a>(PhantomData<&'a Fields>);
+
+impl<'a> Named<'a> {
+    pub fn new(_header: &[String], _columns: &'a Fields) -> Named<'a> {
+        Named(PhantomData)
+    }
+
+    /// What a row is, from its cells
+    pub fn again<'c>(&self, _cells: impl Iterator<Item = &'c str> + Clone) -> Again {
+        Again::No
+    }
 }
 
 /// What a row is, beside the header (0.4.2's `_names_again`)
