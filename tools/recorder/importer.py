@@ -227,7 +227,9 @@ def probe(path, limits):
         try:   # read once the answer may be any size: it was the answer's
             run(4096 * MB)
             return "answer", 0, took
-        except sandbox.Refused:
+        except (sandbox.Refused, sandbox.Crashed, ValueError):
+            # with this little memory one read is refused and the next fails in another way: its importer doesn't load,
+            # and is said not to exist, or a library raises its own error
             return "memory", 0, took
     except sandbox.Crashed as e:
         took = time.monotonic() - start

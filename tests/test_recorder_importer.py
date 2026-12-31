@@ -30,6 +30,27 @@ sys.settrace(None)
 print(json.dumps(sorted(ran)))
 """
 
+# probe() with the server's child stood in for: each read ends as the next word given says
+_PROBED = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import importer
+importer.setup(sys.argv[2])
+from server import sandbox
+ends = {"refused": sandbox.Refused(), "crashed": sandbox.Crashed("made up"), "unknown": ValueError("There's no importer called 'csv'"),
+        "read": {"problems": []}}
+def run(*args, **kw):
+    end = ends[reads.pop(0)]
+    if isinstance(end, Exception):
+        raise end
+    return end
+sandbox.run = run
+found = []
+for reads in json.loads(sys.argv[3]):
+    found.append([importer.probe("upload.csv", {"memory_bytes": 1, "answer_bytes": 1, "seconds": 600})[0], reads])
+print(json.dumps(found))
+"""
+
 
 def run(*args, script=IMPORTER):
     return subprocess.run([sys.executable, "-I", "-B", script, *args], capture_output=True, text=True, timeout=600)
@@ -389,6 +410,15 @@ class Largest(Temp):
                 self.assertTrue(os.path.exists(os.path.join(out, "made.json")), done.stderr)
                 found = value(out, ".", "made")["largest"]
                 self.assertEqual({found[x]["stopped_by"] for x in ("narrow", "wide")}, {"memory"}, found)
+
+    def test_however_the_second_read_fails_it_was_the_memory(self):
+        """A read refused, and the next, with the same memory, refused too or failing as one short of memory can."""
+        cases = {("refused", "refused"): "memory", ("refused", "unknown"): "memory", ("refused", "crashed"): "memory",
+                 ("refused", "read"): "answer", ("unknown", "read"): "memory", ("crashed", "crashed"): "crash"}
+        done = subprocess.run([sys.executable, "-I", "-B", "-c", _PROBED, RECORDER, ROOT, json.dumps(list(cases))],
+                              capture_output=True, text=True, timeout=600)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), [[stopped, []] for stopped in cases.values()])
 
     def test_a_fault_fails_it_and_what_was_found_before_is_kept(self):
         """A copy of the code that faults on the wide layout: by an error the child raises, and by one it says."""
