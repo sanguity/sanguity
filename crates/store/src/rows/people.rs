@@ -305,13 +305,18 @@ pub fn role_of(
     user: UserId,
     profile: ProfileId,
 ) -> Result<Option<Role>, StoreError> {
-    Err(StoreError::Constraint)
+    Ok(memberships::get(of, profile, user.0)?.map(|row| row.role))
 }
 
 /// Whether signing in to the account takes a second step: a secret for codes, or a passkey. Neither is read, so one
 /// that can't be is there all the same
 pub fn has_second_step(of: &Read<'_>, user: UserId) -> Result<bool, StoreError> {
-    Err(StoreError::Constraint)
+    Ok(of.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM users NOT INDEXED WHERE id = ?1 AND totp_secret IS NOT NULL)
+             OR EXISTS(SELECT 1 FROM passkeys NOT INDEXED WHERE user_id = ?1)",
+        [user.0],
+        |row| row.get(0),
+    )?)
 }
 
 /// The accounts: the install's. An account is named by a [`UserId`](super::UserId), never by a profile's number:
@@ -342,12 +347,12 @@ pub mod users {
 
     /// The account
     pub fn get(of: &Read<'_>, user: UserId) -> Result<Option<Row>, StoreError> {
-        Err(StoreError::Constraint)
+        table::get(of, user.0)
     }
 
     /// Makes an account and returns its number
     pub fn insert(into: &Write<'_>, new: &New<'_>) -> Result<UserId, StoreError> {
-        Err(StoreError::Constraint)
+        table::insert(into, new).map(UserId)
     }
 
     /// Writes the columns named, and says whether there is such an account
@@ -356,7 +361,7 @@ pub mod users {
         user: UserId,
         changes: &[Change<'_>],
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        table::update(into, user.0, changes)
     }
 
     /// Turns the second step on: only where the account has none, and the secret waiting to be confirmed is this very
@@ -368,38 +373,106 @@ pub mod users {
         secret: &Totp,
         step: i64,
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        let (table, column) = ("users", "totp_pending");
+        let place = Place { table, column };
+        let unread = StoreError::Body { table, column };
+        let db = into.db()?;
+        let waiting = db
+            .query_row(
+                "SELECT totp_pending FROM users WHERE id = ?1 AND totp_secret IS NULL",
+                [user.0],
+                |row| {
+                    Ok(<Option<Sealed<Totp>> as Stored>::take(
+                        row.get_ref(0)?,
+                        place,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some(waiting) = waiting else {
+            return Ok(false);
+        };
+        let Some(waiting) = waiting.ok_or(unread.clone())? else {
+            return Ok(false);
+        };
+        let waiting = into.open(&waiting).map_err(|_| unread)?;
+        // what waits is the secret and, after an `@`, when it was made (`main.pending_key`)
+        let text = waiting.0.expose();
+        let kept = text.split_once('@').map_or(text, |(kept, _)| kept);
+        if !secret.0.matches(kept) {
+            return Ok(false);
+        }
+        let column = "totp_secret";
+        let place = Place { table, column };
+        let sealed = <SecondStep as Stored>::give(Some(secret), into.keys.current(), place)?;
+        let started = db.execute(
+            "UPDATE users SET totp_secret = ?2, totp_pending = NULL, totp_last_step = ?3, totp_fails = 0
+                 WHERE id = ?1 AND totp_secret IS NULL",
+            params![user.0, sealed, step],
+        )?;
+        Ok(started > 0)
     }
 
     /// Takes the authenticator away: the secret, the one waiting, the last step and the count of wrong codes. No value
     /// is read, so it does so also where they are damaged; says whether there is such an account. The recovery codes,
     /// the passkeys and the sessions are the caller's to remove (`accounts.turn_off_2fa`)
     pub fn end_second_step(into: &Write<'_>, user: UserId) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        let ended = into.db()?.execute(
+            "UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_last_step = 0, totp_fails = 0 WHERE id = ?1",
+            [user.0],
+        )?;
+        Ok(ended > 0)
     }
 
     /// Counts a code that is about to be checked, and says how many were tried since the last right one, this one among
     /// them. None, with nothing counted, where `most` were made or there is no such account: no code is checked then.
     /// `Body` where the count is no whole number
     pub fn code_try(into: &Write<'_>, user: UserId, most: i64) -> Result<Option<i64>, StoreError> {
-        Err(StoreError::Constraint)
+        let db = into.db()?;
+        let counted = db
+            .query_row(
+                "UPDATE users SET totp_fails = totp_fails + 1
+                     WHERE id = ?1 AND typeof(totp_fails) = 'integer' AND totp_fails < ?2 RETURNING totp_fails",
+                [user.0, most],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if counted.is_none() {
+            let damaged: bool = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM users WHERE id = ?1 AND typeof(totp_fails) <> 'integer')",
+                [user.0],
+                |row| row.get(0),
+            )?;
+            if damaged {
+                let (table, column) = ("users", "totp_fails");
+                return Err(StoreError::Body { table, column });
+            }
+        }
+        Ok(counted)
     }
 
     /// Starts the count of wrong codes again, after a recovery code; says whether there is such an account
     pub fn code_right(into: &Write<'_>, user: UserId) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        let started = into
+            .db()?
+            .execute("UPDATE users SET totp_fails = 0 WHERE id = ?1", [user.0])?;
+        Ok(started > 0)
     }
 
     /// Removes the account and every row that is its own, and says whether there was one. What the schema keeps with no
     /// account stays. `Damaged`, with nothing removed, where a row of its own can't be
     pub fn delete(from: &Write<'_>, user: UserId) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        purge::all(from, Whose::Account(user.0), || Ok(()))
     }
 
     /// Takes the step of a code as used, if it is later than the last one, and clears the count of wrong codes; says
     /// whether it did. A code is good only where this answers `true`
     pub fn step(into: &Write<'_>, user: UserId, step: i64) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        let taken = into.db()?.execute(
+            "UPDATE users SET totp_last_step = ?2, totp_fails = 0 WHERE id = ?1 AND totp_last_step < ?2",
+            [user.0, step],
+        )?;
+        Ok(taken > 0)
     }
 }
 
@@ -428,12 +501,12 @@ pub mod profiles {
 
     /// The profile
     pub fn get(of: &Read<'_>, profile: ProfileId) -> Result<Option<Row>, StoreError> {
-        Err(StoreError::Constraint)
+        table::get(of, profile.0)
     }
 
     /// Makes a profile and returns its number
     pub fn insert(into: &Write<'_>, new: &New<'_>) -> Result<ProfileId, StoreError> {
-        Err(StoreError::Constraint)
+        table::insert(into, new).map(ProfileId)
     }
 
     /// Writes the columns named, and says whether there is such a profile
@@ -442,13 +515,15 @@ pub mod profiles {
         profile: ProfileId,
         changes: &[Change<'_>],
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        table::update(into, profile.0, changes)
     }
 
     /// Removes the profile, every row that is its own, and its folder once that is saved; says whether there was one.
     /// Where there was none, no folder is touched. `Damaged`, with nothing removed, where a row of its own can't be
     pub fn delete(from: &Write<'_>, profile: ProfileId) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        purge::all(from, Whose::Profile(profile.0), || {
+            from.delete_profile_folder(profile)
+        })
     }
 }
 
@@ -464,7 +539,11 @@ pub mod recovery_codes {
 
     /// Uses the code, if it is the account's and was never used; says whether it did
     pub fn spend(into: &Write<'_>, user: UserId, hash: &str, now: i64) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        let used = into.db()?.execute(
+            "UPDATE recovery_codes SET used_at = ?3 WHERE user_id = ?1 AND code_hash = ?2 AND used_at IS NULL",
+            params![user.0, hash, now],
+        )?;
+        Ok(used > 0)
     }
 }
 
@@ -488,7 +567,11 @@ pub mod share_links {
         now: i64,
         name: Option<&str>,
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        let revoked = into.db()?.execute(
+            "UPDATE share_links SET revoked = ?3, revoked_name = ?4 WHERE id = ?1 AND profile_id = ?2 AND revoked IS NULL",
+            params![id, profile.0, now, name],
+        )?;
+        Ok(revoked > 0)
     }
 }
 
@@ -519,7 +602,10 @@ pub mod own_feeds {
 
     /// The person's feed
     pub fn get(of: &Read<'_>, profile: ProfileId, user: UserId) -> Result<Option<Row>, StoreError> {
-        Err(StoreError::Constraint)
+        match number(of, profile, user)? {
+            Some(id) => table::get(of, profile, id),
+            None => Ok(None),
+        }
     }
 
     /// Changes the person's feed, and says whether they had one
@@ -529,12 +615,18 @@ pub mod own_feeds {
         user: UserId,
         changes: &[Change<'_>],
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        match number(into, profile, user)? {
+            Some(id) => table::update(into, profile, id, changes),
+            None => Ok(false),
+        }
     }
 
     /// Removes the person's feed, and says whether they had one
     pub fn remove(from: &Write<'_>, profile: ProfileId, user: UserId) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        match number(from, profile, user)? {
+            Some(id) => table::delete(from, profile, id),
+            None => Ok(false),
+        }
     }
 }
 
@@ -553,17 +645,31 @@ pub mod own_failures {
         ip: Option<&str>,
         step: Option<&str>,
     ) -> Result<(), StoreError> {
-        Err(StoreError::Constraint)
+        let new = table::New {
+            rowid: None,
+            at,
+            ip,
+            step,
+        };
+        table::insert(into, user, &new)?;
+        Ok(())
     }
 
     /// How many there were after `since`
     pub fn count_since(of: &Read<'_>, since: i64) -> Result<i64, StoreError> {
-        Err(StoreError::Constraint)
+        Ok(of.db.query_row(
+            "SELECT COUNT(*) FROM signin_failures WHERE at > ?1",
+            [since],
+            |row| row.get(0),
+        )?)
     }
 
     /// Drops those before `before`, and says how many
     pub fn prune(from: &Write<'_>, before: i64) -> Result<usize, StoreError> {
-        Err(StoreError::Constraint)
+        let dropped = from
+            .db()?
+            .execute("DELETE FROM signin_failures WHERE at < ?1", [before])?;
+        Ok(dropped)
     }
 }
 

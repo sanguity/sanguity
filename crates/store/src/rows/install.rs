@@ -411,7 +411,7 @@ pub mod settings {
 
     /// The install's own
     pub fn of_install(of: &Read<'_>) -> Result<Vec<Result<Row, StoreError>>, StoreError> {
-        Err(StoreError::Constraint)
+        rows(of, Owner::Install)
     }
 
     /// A profile's
@@ -419,7 +419,7 @@ pub mod settings {
         of: &Read<'_>,
         profile: ProfileId,
     ) -> Result<Vec<Result<Row, StoreError>>, StoreError> {
-        Err(StoreError::Constraint)
+        rows(of, Owner::Profile(profile))
     }
 
     /// An account's, the same on every profile
@@ -427,7 +427,7 @@ pub mod settings {
         of: &Read<'_>,
         user: UserId,
     ) -> Result<Vec<Result<Row, StoreError>>, StoreError> {
-        Err(StoreError::Constraint)
+        rows(of, Owner::User(user))
     }
 
     /// Writes the owner's row of that key, or makes it. An update first, and never an upsert: the index of `settings`
@@ -472,7 +472,7 @@ pub mod settings {
     }
 
     pub fn set_install(into: &Write<'_>, new: &Set<'_>) -> Result<(), StoreError> {
-        Err(StoreError::Constraint)
+        set(into, Owner::Install, new)
     }
 
     pub fn set_profile(
@@ -480,11 +480,11 @@ pub mod settings {
         profile: ProfileId,
         new: &Set<'_>,
     ) -> Result<(), StoreError> {
-        Err(StoreError::Constraint)
+        set(into, Owner::Profile(profile), new)
     }
 
     pub fn set_user(into: &Write<'_>, user: UserId, new: &Set<'_>) -> Result<(), StoreError> {
-        Err(StoreError::Constraint)
+        set(into, Owner::User(user), new)
     }
 
     /// Removes the owner's row of that key, and says whether there was one
@@ -497,7 +497,7 @@ pub mod settings {
     }
 
     pub fn clear_install(from: &Write<'_>, key: &str) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        clear(from, Owner::Install, key)
     }
 
     pub fn clear_profile(
@@ -505,11 +505,11 @@ pub mod settings {
         profile: ProfileId,
         key: &str,
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        clear(from, Owner::Profile(profile), key)
     }
 
     pub fn clear_user(from: &Write<'_>, user: UserId, key: &str) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        clear(from, Owner::User(user), key)
     }
 }
 
@@ -546,7 +546,10 @@ pub mod own_optins {
         kind: &str,
         changes: &[Change<'_>],
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        match number(into, user, profile, kind)? {
+            Some(rowid) => notify_optins::update(into, user, rowid, changes),
+            None => Ok(false),
+        }
     }
 
     /// Removes the person's row, and says whether they had one
@@ -556,7 +559,10 @@ pub mod own_optins {
         profile: ProfileId,
         kind: &str,
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        match number(from, user, profile, kind)? {
+            Some(rowid) => notify_optins::delete(from, user, rowid),
+            None => Ok(false),
+        }
     }
 }
 
