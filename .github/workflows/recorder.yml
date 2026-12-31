@@ -155,3 +155,64 @@ jobs:
         env:
           RECORDER_BIG: "1"
         run: python tests/test_recorder_cases.py
+
+  # what the lab spreadsheet importer answers, call by call (tools/recorder/importer.py): the image's twice and a
+  # checkout's once, each two compared
+  importer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/sanguity/sanguity@sha256:8a9fe1b2a85d155a87827b2afdda2cbe8c14f0f0ae008f0225bb39eaa742bf06   # 0.4.2, as its release's notes give it
+      RECORDINGS: /tmp/recordings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: The server of v0.4.2, and the packages it pins
+        run: |
+          mkdir -p "$RECORDINGS" "$RUNNER_TEMP/code"
+          git fetch --quiet --depth 1 origin refs/tags/v0.4.2
+          git archive --output "$RUNNER_TEMP/code.tar" FETCH_HEAD
+          tar -xf "$RUNNER_TEMP/code.tar" -C "$RUNNER_TEMP/code"
+          python -m pip install --require-hashes -r "$RUNNER_TEMP/code/requirements.txt"
+
+      - name: The image's importer, recorded
+        run: bash tools/recorder/in_image.sh "$IMAGE" "$RECORDINGS/importer-image-1" --importer csv
+
+      - name: The image's importer, recorded again
+        if: ${{ !cancelled() }}
+        run: bash tools/recorder/in_image.sh "$IMAGE" "$RECORDINGS/importer-image-2" --importer csv
+
+      - name: The checkout's importer, recorded
+        if: ${{ !cancelled() }}
+        run: >-
+          python -I -B tools/recorder/importer.py --code "$RUNNER_TEMP/code" --importer csv
+          --out "$RECORDINGS/importer-checkout"
+
+      - name: No difference between any two
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          {
+            for pair in "importer-image-1 importer-image-2" "importer-image-1 importer-checkout" "importer-image-2 importer-checkout"; do
+              read -r a b <<< "$pair"
+              echo "== $a and $b"
+              python -I -B tools/recorder/compare.py "$RECORDINGS/$a" "$RECORDINGS/$b" || failed=1
+            done
+          } > "$RECORDINGS/compare.txt" 2>&1
+          cat "$RECORDINGS/compare.txt"
+          exit "$failed"
+
+      - name: Keep the recordings and what the comparison said (made-up files only)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: importer-recordings
+          path: ${{ env.RECORDINGS }}
+          if-no-files-found: error
+          retention-days: 14

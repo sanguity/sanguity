@@ -693,3 +693,51 @@ applies:
 
 So a PDF or zip with nothing packed by zlib is compared byte for byte. A PDF the form can't cover, inside a zip, is
 its bytes too.
+
+## The importer's recording (importer.py)
+
+```
+python3 -I -B tools/recorder/importer.py --code ROOT --importer csv --out DIR [--case GLOB] [--fixtures DIR]
+python3 -I -B tools/recorder/importer.py --code ROOT --importer csv --out DIR --largest
+    [--memory-mb N] [--seconds N] [--answer-mb N]
+```
+
+It calls the lab spreadsheet importer itself, as what `importers.read` answers also depends on the other importers. A
+case (`importer_cases/csv.py`) is one call: the files of the importer's tests, a case for each thing that decides how a
+file is read (`csv/big/`: mostly empty files of millions of lines, which take seconds and
+hundreds of MB each), and made-up files from one seed. `made.json` names the layers `request` and `answer`, and has `corpus`,
+`{"seed", "count"}`, of the made-up files, which are made again each time and not committed. `case.json` is
+`{"files", "random": []}`, and `failed` as elsewhere. `compare.py` compares two such recordings as it does any other.
+
+The files of each case are written beside the recording, at `<DIR>.inputs/<case id>/<name>`, since a recording holds
+JSON alone. A name in `files` with nothing there is a file of the upload that is missing.
+
+`request.json` is `{"importer", "files", "call", "mapping", "header_rows", "dates", "prefer", "saved", "reported",
+"edition"}`, the choices `null` where none was made:
+
+- `call`: `detect` (the score), `reads` (a set of file names), `sniff` (what the column mapper is offered, or `null`),
+  `refusal` (a sentence, or `null`), `parse` (`{"data", "warnings", "dates"?, "took"}`, `took` the names of the files
+  read, sorted) or `match` (`{name: saved layout's id}` for what `sniff` found, `null` where it found nothing; refused
+  with the too-many-layouts sentence where `importers.read` would be).
+- `mapping`, `header_rows`, `dates`, `prefer`: `parse`'s arguments. `saved`: `match`'s layouts, `[{"id", "headers",
+  "columns": {index: field}}]`.
+- `reported`: a list of lab names, as written in the file they came from, that a profile's remembered choices keep as
+  reported (the server's `reported["csv"]`, `labmap.as_reported`); `null` for none. The call runs within
+  `common.as_reported`: a name equal to one of them by `common.name_norm` (lower case, punctuation and runs of spaces as
+  one space) is neither renamed by `lab-aliases.json` nor given its LOINC code.
+- `edition`: `server`, or `phone`, where the column names a refusal lists are in quotes.
+
+A call the importer refuses is `{"~refused": [the exception's type, its words]}`. Any other exception fails the case.
+
+`--largest` records no case. For a narrow layout (date, test, value) and a wide one it looks for the most rows the
+importer reads in the server's child process (`sandbox.run`, `importers.read`), by doubling and then halving, to within
+one part in 200, and writes `made.json` with `largest`: the `limits`, and for each layout `rows`, `bytes`,
+`answer_bytes` (the answer as the child sends it), `seconds`, `refused_rows` (the fewest seen refused) and `stopped_by`
+(`memory`, `time`, `answer`, `file`, `check`, or `crash`: the child raised an error it still raises with four times the
+memory; one it doesn't, as a library short of memory raises, is `memory`). The three options put smaller limits in place
+of the server's. `made.json` is written after each layout. Exit 1: a layout had no file that was read, or a `crash`.
+
+In a published image: `bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT --importer csv [--largest]`.
+`.github/workflows/recorder.yml` records it twice in the 0.4.2 image and once from a checkout of `v0.4.2`, compares
+them. `.github/workflows/recorder-largest.yml` runs `--largest` in the image, by hand or when `importer.py`, `in_image.sh` or the workflow itself changes.
+

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Record what the server inside a published image makes of the made-up files, with this checkout's recorder and fixtures.
 #
-#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone] [the recorder's own arguments]
+#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME] [the recorder's own arguments]
 #
-# --phone records the phone app's answers (phone.py) in place of record.py. The image is named by its digest, so that
+# --phone records the phone app's answers (phone.py) in place of record.py, and --importer what one importer answers
+# (importer.py). The image is named by its digest, so that
 # the same command always records the same server. OUT is a new or empty folder; so is OUT.inputs beside it, which
-# record.py's run writes the folders its start-up cases start on into. The container has no network, a root it can't
+# record.py's run writes the folders its start-up cases start on into, and importer.py's the files its cases upload. The container has no network, a root it can't
 # write to, memory for its /tmp, and three folders of this machine's: this checkout, read-only, OUT and OUT.inputs (two
 # with --phone). It runs as the user who runs this, so that both can write what is mounted. The exit code is the
 # recorder's (README.md), or Docker's own.
@@ -24,6 +25,8 @@ recorder=record.py
 if [ "${1:-}" = --phone ]; then
   recorder=phone.py
   shift
+elif [ "${1:-}" = --importer ]; then
+  recorder=importer.py   # (--importer and its name are the recorder's own arguments)
 fi
 [[ "$out" == /* ]] || out=./$out   # one named - is a folder of that name, not cd's word for the one before
 [[ "$image" =~ ^[a-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}$ ]] \
@@ -42,7 +45,7 @@ folder() {
 folder "$out"
 out=$made
 mounts=(-v "$repo:/repo:ro" -v "$out:/out")
-if [ "$recorder" = record.py ]; then
+if [ "$recorder" != phone.py ]; then
   folder "$out.inputs"   # (from the resolved path: beside the folder, however it was named)
   mounts+=(-v "$made:/out.inputs")
 fi
