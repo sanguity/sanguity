@@ -484,7 +484,13 @@ pub fn open_file(
 /// says it was sealed with. None for a link, a pipe and the like. It waits as the readers here do where another has a
 /// lease on the file
 pub fn peek(path: &Path) -> io::Result<Option<(Vec<u8>, Metadata)>> {
-    Err(io::ErrorKind::Unsupported.into())
+    let Some(file) = file::ordinary(path, OpenOptions::new().read(true), false)? else {
+        return Ok(None);
+    };
+    let found = file.metadata()?;
+    let mut start = Vec::with_capacity(8);
+    file.take(8).read_to_end(&mut start)?;
+    Ok(Some((start, found)))
 }
 
 /// The plaintext of a sealed file, a stream or a value sealed whole, of at most `most` bytes. A file that isn't sealed
@@ -606,7 +612,33 @@ pub fn reseal_file<E: From<ResealError>>(
     keep_times: bool,
     under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
 ) -> Result<(), E> {
-    Err(ResealError::Changed.into())
+    let (file, start) = start_of_sealed(path).map_err(ResealError::Reading)?;
+    let was = file
+        .metadata()
+        .map_err(|error| ResealError::Reading(failed(error)))?;
+    let keep = keep_of(&was, keep_times).map_err(ResealError::Reading)?;
+    // reading and writing take turns: a failure is a write's unless the opener says otherwise
+    let unread = Cell::new(false);
+    if start == WHOLE {
+        // the file stays open until the new one is in its place
+        let data = resealed_whole(&file, start, ring, most)?;
+        let fill = |mut out: File| {
+            out.write_all(&data).map_err(failed)?;
+            Ok(out)
+        };
+        return put(path, &was, keep, fill, under, &unread);
+    }
+    let mut opener =
+        Opener::new(start.as_slice().chain(file), ring).map_err(ResealError::Reading)?;
+    let fill = |out| {
+        sealed(out, ring.current(), |to| {
+            while let Some(chunk) = opener.next_chunk().inspect_err(|_| unread.set(true))? {
+                to.write(chunk)?;
+            }
+            Ok(())
+        })
+    };
+    put(path, &was, keep, fill, under, &unread)
 }
 
 /// Why a resealed file was not put in place

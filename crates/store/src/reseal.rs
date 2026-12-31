@@ -97,7 +97,19 @@ const NESTED: (&str, &str) = ("sync_removed", "row");
 /// records marked as the same, the column choices of spreadsheets, lab name matches, documents' contents and the
 /// documents' catalogue
 pub fn pepper(store: &Store) -> Result<Pepper, StoreError> {
-    Err(StoreError::Constraint)
+    let stored = store.read(|read| read.meta(PEPPER))?;
+    if stored.is_none() {
+        reached("no_pepper");
+        make_pepper(store)?;
+    }
+    let written = store.read(|read| read.meta_sealed(PEPPER))?;
+    let written = Zeroizing::new(written.ok_or(Refusal::NoPepper)?);
+    let bytes = base::decode_lenient(written.as_bytes()).map(Zeroizing::new);
+    let bytes = bytes.and_then(|bytes| <[u8; 32]>::try_from(bytes.as_slice()).ok());
+    bytes.map(Pepper::from_bytes).ok_or(StoreError::Body {
+        table: "meta",
+        column: "v",
+    })
 }
 
 fn make_pepper(store: &Store) -> Result<(), StoreError> {
@@ -141,7 +153,45 @@ pub fn reseal(
     build: &Path,
     progress: impl FnMut(&Resealed),
 ) -> Result<Resealed, StoreError> {
-    Err(StoreError::Constraint)
+    if store.beside.is_some() {
+        return Err(Refusal::Running.into());
+    }
+    if !store.phone {
+        whole_ring(store, &list(store, build)?.files)?;
+    }
+    let mut run = Run {
+        store,
+        done: Resealed::default(),
+        left: HashSet::new(),
+        counted: HashSet::new(),
+        progress,
+    };
+    // first: a command beside the app tries its key on the pepper before it writes
+    run.mark(PEPPER, Some("meta pepper"))?;
+    // listed only now: a command still on an older key can have added a file until here
+    let mut listed = list(store, build)?;
+    reached("listed");
+    for (table, column, _) in sealed_columns() {
+        run.column(Place { table, column })?;
+    }
+    for name in MARKS {
+        run.mark(name, Some(&format!("meta {name}")))?;
+    }
+    for name in NOTES.into_iter().chain(ASIDE) {
+        run.mark(name, Some(THE_NOTES))?;
+    }
+    run.mark(PHONE_PASSWORD, None)?;
+    let mut round = 1;
+    while run.files(&listed)? {
+        if round == ROUNDS {
+            run.leave(FILES_MOVED.to_owned());
+            break;
+        }
+        round += 1;
+        listed = list(store, build)?;
+        reached("listed");
+    }
+    Ok(run.done)
 }
 
 /// The app's files as they are between two writes of the store, so that no profile's deletion is half done: names
