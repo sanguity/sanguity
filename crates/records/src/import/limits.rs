@@ -41,6 +41,12 @@ impl Default for Limits {
 /// The bytes of the answer a result takes beside its texts: a first value, to be set with the limits
 pub const RESULT_BYTES: usize = 200;
 
+/// As [`RESULT_BYTES`], for a day's event and its details
+pub const DAY_BYTES: usize = 200;
+
+/// As [`RESULT_BYTES`], for a series
+pub const SERIES_BYTES: usize = 200;
+
 /// What has been taken so far of the limits
 #[derive(Debug)]
 pub struct Budget {
