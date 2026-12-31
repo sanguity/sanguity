@@ -17,7 +17,7 @@ pub enum VaultError {
     Damaged,
     /// Not a sealed value, where one was wanted
     NotSealed,
-    /// More than can be sealed in one piece
+    /// More than can be sealed in one piece, or than there is memory to read a file into
     TooLarge,
     /// Reading or writing failed
     Io(std::io::ErrorKind),
@@ -36,7 +36,7 @@ impl fmt::Display for VaultError {
                 "encrypted data failed its check (damaged, cut short, or not made with this key)"
             }
             Self::NotSealed => "not encrypted",
-            Self::TooLarge => "too large to encrypt in one piece",
+            Self::TooLarge => "too large to handle in one piece",
             Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
             Self::NoRandom => "the system gave no random bytes",
         };
