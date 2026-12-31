@@ -39,6 +39,30 @@ fn one_over_each_limit_stops_and_the_limit_itself_doesnt() {
 }
 
 #[test]
+fn release_gives_back_what_was_held() {
+    let mut b = Budget::new(SMALL);
+    assert_eq!(b.hold(60), Ok(()));
+    b.release(60);
+    assert_eq!(b.hold(100), Ok(()));
+    b.release(30);
+    assert_eq!(b.hold(30), Ok(()));
+    assert_eq!(b.hold(1), over());
+}
+
+/// A release of more than is held is a mistake of the caller's, a second release of one thing as a rule
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "released more than is held")] // weakened: the stop is what this new test asks for
+fn a_release_of_more_than_is_held_shows_in_a_debug_build() {
+    let mut b = Budget::new(SMALL);
+    assert_eq!(b.hold(60), Ok(()));
+    b.release(60);
+    b.release(1);
+}
+
+/// And in a release build it gives back no more than that
+#[cfg(not(debug_assertions))]
+#[test]
 fn release_gives_back_no_more_than_was_held() {
     let mut b = Budget::new(SMALL);
     assert_eq!(b.hold(60), Ok(()));
