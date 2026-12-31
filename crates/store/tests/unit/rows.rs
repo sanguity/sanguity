@@ -161,6 +161,17 @@ fn faults(db: &Connection, def: &Def) -> Vec<String> {
         "SELECT name FROM pragma_table_info(?1) WHERE NOT \"notnull\" AND NOT pk",
         table,
     );
+    if has(table, "private_to") && def.private != ["private_to"] {
+        faults.push("it has private_to and its rows are not private by it".to_owned());
+    }
+    for private in def.private {
+        let column = def.cols.iter().any(|column| column.name == *private);
+        if !column || !may_be_null.iter().any(|n| n == private) {
+            faults.push(format!(
+                "private by {private}, which is no column that may be NULL"
+            ));
+        }
+    }
     let owner = def.own.iter().zip(def.own_null).map(|(n, o)| (*n, *o));
     let cols = def.cols.iter().map(|column| (column.name, column.null));
     for (name, optional) in owner.chain(cols) {
@@ -215,6 +226,7 @@ fn events_with(cols: &'static [Column]) -> Def {
         own: &["profile_id"],
         own_null: &[false],
         whole: false,
+        private: &[],
         through: &[],
         cols,
     }
@@ -250,6 +262,7 @@ fn a_declaration_that_the_schema_does_not_bear_out_is_told() {
         own: &["user_id"],
         own_null: &[false],
         whole: false,
+        private: &[],
         through: &[],
         cols: &[],
     };
@@ -261,6 +274,7 @@ fn a_declaration_that_the_schema_does_not_bear_out_is_told() {
         own: &["user_id"],
         own_null: &[false],
         whole: false,
+        private: &[],
         through: &[],
         cols: const { &[made_up("profile_id", false, &["imports"])] },
     };
@@ -271,6 +285,7 @@ fn a_declaration_that_the_schema_does_not_bear_out_is_told() {
         own: &[],
         own_null: &[],
         whole: false,
+        private: &[],
         through: &[("users", "user_id")],
         cols: &[],
     };
@@ -284,6 +299,7 @@ fn a_declaration_that_the_schema_does_not_bear_out_is_told() {
         key,
         own,
         own_null: &[false],
+        private: &[],
         whole: matches!((own, through), (&[], &[])),
         through,
         cols,
@@ -340,6 +356,41 @@ fn a_declaration_that_the_schema_does_not_bear_out_is_told() {
         ),
         "more than one row",
     );
+}
+
+#[test]
+fn a_private_column_that_the_schema_does_not_bear_out_is_told() {
+    let db = schema();
+    let declared = |table, private, cols| Def {
+        table,
+        key: "id",
+        own: &["profile_id"],
+        own_null: &[false],
+        whole: false,
+        private,
+        through: &[],
+        cols,
+    };
+    let told = |def: Def, what: &str| {
+        let faults = faults(&db, &def);
+        assert!(
+            faults.iter().any(|fault| fault.contains(what)),
+            "{faults:?}"
+        );
+    };
+    // a private item's table declared as one whose rows are all shared, and as private by another column
+    told(declared("visit_prep_items", &[], &[]), "not private by it");
+    told(
+        declared("visit_prep_items", &["created_by"], &[]),
+        "not private by it",
+    );
+    // a column that is not declared, and one that always holds something
+    told(
+        declared("events", &["cost_seq"], &[]),
+        "private by cost_seq",
+    );
+    const BODY: Column = made_up("body", false, &[]);
+    told(declared("events", &["body"], &[BODY]), "private by body");
 }
 
 /// An account's rows and the install's, declared as they are, are told of nothing but the columns left out here

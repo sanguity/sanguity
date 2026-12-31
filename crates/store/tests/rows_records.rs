@@ -44,6 +44,40 @@ const RECORDS: [&str; 15] = [
     "sync_removed",
 ];
 
+/// The tables of what people entered, which tests/rows_entries.rs holds to the rest
+const ENTRIES: [&str; 21] = [
+    "journal",
+    "journal_photos",
+    "journal_spots",
+    "med_entries",
+    "med_doses",
+    "med_reminders",
+    "med_supply",
+    "family_entries",
+    "followups",
+    "insurance_plans",
+    "cost_plans",
+    "cost_bills",
+    "cost_marks",
+    "claim_appeals",
+    "records_requests",
+    "visit_preps",
+    "visit_prep_items",
+    "doc_catalog",
+    "doc_tags",
+    "doc_links",
+    "doc_rules",
+];
+
+/// The sealed columns of the records' tables
+fn sealed_of_records() -> BTreeSet<(&'static str, &'static str)> {
+    let columns = sealed_columns().into_iter();
+    let ours: Vec<_> = columns.filter(|(t, ..)| RECORDS.contains(t)).collect();
+    let set: BTreeSet<_> = ours.iter().map(|(t, c, _)| (*t, *c)).collect();
+    assert_eq!(set.len(), ours.len());
+    set
+}
+
 fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
@@ -398,7 +432,7 @@ fn each_declared_table_has_the_schemas_columns() -> Done {
     let (_, _store, db) = new_store("columns")?;
     let tables = declared();
     let names: BTreeSet<&str> = tables.iter().map(|(table, _)| *table).collect();
-    assert_eq!(names, RECORDS.into_iter().collect());
+    assert_eq!(names, RECORDS.into_iter().chain(ENTRIES).collect());
     for (table, columns) in tables {
         let mut statement = db.prepare("SELECT name FROM pragma_table_info(?1)")?;
         let there = statement
@@ -430,10 +464,7 @@ fn the_sealed_columns_are_those_0_4_2_seals() -> Done {
         .filter(|of| RECORDS.contains(&of[0]))
         .map(|of| (of[0], of[2]))
         .collect();
-    let columns = sealed_columns();
-    let ours: BTreeSet<(&str, &str)> = columns.iter().map(|(t, c, _)| (*t, *c)).collect();
-    assert_eq!(ours.len(), columns.len());
-    assert_eq!(ours, python);
+    assert_eq!(sealed_of_records(), python);
     Ok(())
 }
 
@@ -552,7 +583,7 @@ fn read_then_written_is_the_same_text() -> Done {
     again!(csv_maps, mapping, Mapping, 1, |s| &s);
     again!(unit_choices, value, Value, 1, |s| &s);
     again!(sync_removed, row, Row, 1, |s| &s);
-    assert_eq!(done.len(), sealed_columns().len());
+    assert_eq!(done.len(), sealed_of_records().len());
     Ok(())
 }
 
