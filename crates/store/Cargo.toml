@@ -12,6 +12,7 @@ vault.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true
+sha2.workspace = true
 tar.workspace = true
 
 [lints]
