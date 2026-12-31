@@ -19,8 +19,9 @@ pub struct Limits {
 /// - `cells`: each cell of a file once, as the file is read, not again on each later pass over it. A loop that isn't over
 ///   the cells there are (columns times rows, a name against every spelling) is written as one pass, or counts each step.
 /// - `rows`: each row read. A line with nothing on it is no row, and nothing is kept of it.
-/// - `answer_bytes`: the length of each text as often as the answer holds it, and [`RESULT_BYTES`] for each result, each
-///   counted before it is held. `labs::build` alone counts them.
+/// - `answer_bytes`: the length of each text as often as the answer holds it, [`RESULT_BYTES`] for each result,
+///   [`DAY_BYTES`] for each day and [`SERIES_BYTES`] for each series, each counted before it is held. `labs::build` alone
+///   counts them.
 ///
 /// `file_bytes` is 0.4.2's limit on a file. `cells` is what a file of that size can hold, as 0.4.2 counts none. The
 /// others are first values, to be set from the recording of the largest files 0.4.2 reads. Its limit on an answer is
