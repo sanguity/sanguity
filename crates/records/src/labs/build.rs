@@ -17,6 +17,7 @@ use super::names::LabNames;
 use super::number::Number;
 use super::row::LabResult;
 use crate::import::csv::header::block;
+use crate::import::csv::parse::heap;
 use crate::import::limits::{DAY_BYTES, SERIES_BYTES};
 use crate::import::{Budget, Node, RESULT_BYTES, Refusal, Stop};
 use crate::keys::names::unit_plain;
@@ -674,6 +675,19 @@ impl LabData {
                 ])))
             }
         }
+    }
+
+    /// What the results take of [`Budget::hold`]: their list's room and their texts; public for the tests
+    #[doc(hidden)]
+    pub fn results_bytes(&self) -> usize {
+        let list = self
+            .results
+            .capacity()
+            .saturating_mul(size_of::<LabResult>());
+        self.results
+            .iter()
+            .map(heap)
+            .fold(list, usize::saturating_add)
     }
 
     /// The events, in their order

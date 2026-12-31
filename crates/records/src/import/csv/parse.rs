@@ -155,7 +155,7 @@ impl Gathered {
 }
 
 /// What a result's texts take beside it
-fn heap(r: &LabResult) -> usize {
+pub(crate) fn heap(r: &LabResult) -> usize {
     let texts = [
         &r.t,
         &r.test,
