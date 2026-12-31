@@ -667,5 +667,24 @@ class Scan(unittest.TestCase):
                           "os.getrandom", "tempfile.mkstemp", "date()", "unixepoch()", "random()", "current_timestamp"])
 
 
+class Renamed(unittest.TestCase):
+    def test_a_function_the_server_no_longer_has_fails_loudly(self):
+        """still.hold notes what the server's own functions make: one renamed mustn't just go unnoted."""
+        script = ("import importlib, sys, types\n"
+                  f"sys.path[:0] = [{ROOT!r}, {RECORDER!r}]\n"
+                  "import still\n"
+                  "name, gone = sys.argv[1:]\n"
+                  "module = importlib.import_module(name)\n"
+                  "delattr(module.Bundle if gone == 'rid' else module, gone)\n"
+                  "still.hold(1_800_000_000.0, 1)\n")
+        for module, gone in (("server.notify", "_refill_tag"), ("server.fhir_export", "rid")):
+            with self.subTest(gone):
+                run = subprocess.run([sys.executable, "-B", "-c", script, module, gone], capture_output=True,
+                                     text=True, timeout=120)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn(f"AttributeError", run.stderr)
+                self.assertIn(gone, run.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

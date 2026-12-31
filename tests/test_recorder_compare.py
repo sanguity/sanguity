@@ -68,6 +68,46 @@ class Recordings(unittest.TestCase):
         return p.returncode, p.stdout, p.stderr
 
 
+class Label(Recordings):
+    """--excuse-label: /api/me says where the code runs from, which an image and a checkout don't share."""
+
+    def phone(self, label="a checkout", path="/api/me", method="GET", more=None):
+        me = {"method": method, "path": path, "answer": {"label": label, "version": None, **(more or {})}}
+        return self.recording({"phone/limits": {"requests": [{"clock": "2026-12-11T17:01:00Z"}, me]}})
+
+    def test_the_label_of_api_me_is_excused_and_said(self):
+        a, b = self.phone(), self.phone("0.4.2-dev")
+        self.assertEqual(self.run_tool(a, b)[0], 1)
+        code, out, err = self.run_tool(a, b, "--excuse-label")
+        self.assertEqual((code, out), (0, 'excused: the label of /api/me, 1 time\nsame\n'), err)
+
+    def test_either_way_round(self):
+        self.assertEqual(self.run_tool(self.phone("0.4.2-dev"), self.phone(), "--excuse-label")[0], 0)
+
+    def test_only_those_two_texts_are_excused(self):
+        for one, two in ((True, False), (b"a checkout", b"0.4.2-dev"), ("a checkout", "0.4.3-dev"),
+                         ("a checkout (abc1234)", "0.4.2-dev"), ("a checkout", ""), ("", "0.4.2-dev"),
+                         ("0.4.2-dev", "0.4.2")):
+            with self.subTest((one, two)):
+                self.assertEqual(self.run_tool(self.phone(one), self.phone(two), "--excuse-label")[0], 1)
+
+    def test_a_key_that_only_reads_like_the_answers_label_is_not(self):
+        a, b = (self.recording({"phone/limits": {"requests": [
+            {"method": "GET", "path": "/api/me", "answer.label": x, "answer": {}}]}}) for x in ("a checkout", "0.4.2-dev"))
+        self.assertEqual(self.run_tool(a, b, "--excuse-label")[0], 1)
+
+    def test_nothing_else_is(self):
+        for one, two in (({}, {"label": "0.4.2-dev", "more": {"version": "0.4.2"}}),
+                         ({"path": "/api/profiles"}, {"path": "/api/profiles", "label": "0.4.2-dev"}),
+                         ({"method": "POST"}, {"method": "POST", "label": "0.4.2-dev"}),
+                         ({}, {"label": None}),
+                         ({"more": {"other": {"label": "x"}}}, {"more": {"other": {"label": "y"}}})):
+            with self.subTest(two):
+                self.assertEqual(self.run_tool(self.phone(**one), self.phone(**two), "--excuse-label")[0], 1)
+        other = [self.one({"answer": {"label": x}}) for x in ("a", "b")]
+        self.assertEqual(self.run_tool(*other, "--excuse-label")[0], 1)
+
+
 class Kinds(Recordings):
     def test_the_same_is_the_same(self):
         value = {"labs": [{"key": "k", "value": 5.0, "n": None, "set": {1, 2}, "pdf": b"x"}]}

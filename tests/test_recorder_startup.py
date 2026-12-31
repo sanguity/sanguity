@@ -9,7 +9,7 @@ A chosen set of the cases is recorded here, each in a process of its own, three 
 
   python3 tests/test_recorder_startup.py
 """
-import concurrent.futures, gzip, hashlib, io, json, os, shutil, subprocess, sys, tarfile, tempfile, unittest
+import concurrent.futures, gzip, hashlib, importlib.util, io, json, os, shutil, subprocess, sys, tarfile, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECORDER = os.path.join(ROOT, "tools", "recorder")
@@ -128,6 +128,8 @@ class Startup(unittest.TestCase):
                 with tarfile.open(fileobj=io.BytesIO(packed)) as tar:
                     members = tar.getnames()
                 self.assertIn("sanguity.db", members)
+                with tarfile.open(fileobj=io.BytesIO(packed)) as tar:   # which SQLite wrote it isn't part of the folder
+                    self.assertEqual(tar.extractfile("sanguity.db").read(100)[96:], bytes(4))
                 self.assertEqual("keys/data_key" in members, name != "refused-missing-key")
                 self.assertEqual(sorted(os.listdir(out)), ["made.json", "startup"])
 
@@ -310,11 +312,11 @@ class Startup(unittest.TestCase):
         self.assertEqual(got["first"]["ready"]["row"]["owed"], ["corrections", "milestones"])
         self.assertEqual(got["first"]["ready"]["words"], "Ready for 0.5.0: no: corrections, milestones")
 
-    def copied(self, case, path=None, was=None, now=None, without=()):
+    def copied(self, case, path=None, was=None, now=None):
         """A copy of the code, one line of it changed or none, recorded for case: (its folder, its recording's)."""
         code = tempfile.mkdtemp(prefix="code-", dir=self.tmp)
         shutil.copytree(os.path.join(ROOT, "server"), os.path.join(code, "server"),
-                        ignore=shutil.ignore_patterns("__pycache__", *without))
+                        ignore=shutil.ignore_patterns("__pycache__"))
         for name in os.listdir(ROOT):
             if name.endswith((".json", ".txt")) and os.path.isfile(os.path.join(ROOT, name)):
                 shutil.copy(os.path.join(ROOT, name), code)
@@ -334,10 +336,22 @@ class Startup(unittest.TestCase):
         c = compare(os.path.join(self.out, "repair-record-keys"), self.copied("repair-record-keys"))
         self.assertEqual(c.returncode, 0, c.stdout[-4000:] + c.stderr)
 
-    def test_code_without_the_ready_row_records_nothing(self):
-        out = self.copied("owed", without=("ready.py",))
-        with open(os.path.join(out, "startup", "owed", "startup.json"), encoding="ascii") as f:
-            self.assertIsNone(json.load(f))
+    def test_only_a_whole_database_header_is_masked(self):
+        sys.path.insert(0, RECORDER)   # (_pack imports old_installs)
+        self.addCleanup(sys.path.remove, RECORDER)
+        spec = importlib.util.spec_from_file_location("startup_layer", os.path.join(RECORDER, "layers", "startup.py"))
+        startup = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(startup)
+        folder = os.path.join(self.tmp, "headers")
+        os.makedirs(folder)
+        magic = b"SQLite format 3\0"
+        files = {"short": magic + b"made-up", "almost": magic + b"x" * 83, "whole": magic + b"x" * 84}
+        for name, body in files.items():
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(body)
+        with tarfile.open(fileobj=io.BytesIO(startup._pack(folder))) as tar:
+            got = {name: tar.extractfile(name).read() for name in files}
+        self.assertEqual(got, {**files, "whole": magic + b"x" * 80 + bytes(4)})
 
     def test_a_start_that_differs_is_named(self):
         wrong = (
