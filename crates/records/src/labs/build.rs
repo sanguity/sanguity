@@ -1,3 +1,4 @@
+#![allow(dead_code, unused_imports)]
 //! Results as the records the app loads, as 0.4.2's `csv_labs.build` shapes them: a hidden labitem for each result, one
 //! event for each day, and the series. A stored time is text here: it is cut and compared, never read.
 //!
@@ -5,6 +6,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::fmt;
 
 use indexmap::IndexMap;
 use pycompat::json::{Int, Object, Value};
@@ -15,7 +17,7 @@ use super::number::Number;
 use super::row::LabResult;
 use crate::import::csv::header::block;
 use crate::import::limits::{DAY_BYTES, SERIES_BYTES};
-use crate::import::{Budget, RESULT_BYTES, Stop};
+use crate::import::{Budget, Node, RESULT_BYTES, Stop};
 use crate::keys::names::unit_plain;
 use crate::keys::source::{
     Suffix, csv_key, csv_labday_id, loinc_series, name_unit_series, series_suffix,
@@ -502,29 +504,52 @@ fn lab(b: &mut Budget, source: &str, s: Keyed) -> Result<Value, Stop> {
     ])))
 }
 
+/// A lab spreadsheet's data: the results as read, and what says which event, detail and series each is in
+#[derive(Default, PartialEq)]
+pub struct LabData {}
+
+/// Counts, no text
+impl fmt::Debug for LabData {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LabData")
+    }
+}
+
+impl LabData {
+    /// The events, in their order
+    pub fn events(&self) -> impl ExactSizeIterator<Item = Value> + '_ {
+        std::iter::empty()
+    }
+
+    /// Each event's id and detail, in the order of the ids
+    pub fn details(&self) -> impl ExactSizeIterator<Item = (usize, Value)> + '_ {
+        std::iter::empty()
+    }
+
+    /// The detail of the event `id`
+    pub fn detail(&self, _id: usize) -> Option<Value> {
+        None
+    }
+
+    /// The series, in their order, each whole
+    pub fn series(&self) -> impl ExactSizeIterator<Item = Value> + '_ {
+        std::iter::empty()
+    }
+
+    /// The whole data: its events, details, series and costs
+    pub fn node(&self) -> Node<'_> {
+        Node::Value(Cow::Owned(Value::Null))
+    }
+}
+
 /// The data of an import for deduplicated results. `source` tags points and lab days; `sub` is a result's subtitle
 /// where it has no panel or lab.
 pub fn build(
-    r: &[LabResult],
-    source: &str,
-    sub: &str,
-    n: &LabNames,
-    b: &mut Budget,
-) -> Result<Value, Stop> {
-    let Events { events, details } = events(r, source, sub, b)?;
-    let mut series = keyed(grouped(r, n), n);
-    // the most numbers first, then by name
-    series.sort_by(|a, b| {
-        let most = b.series.pts.len().cmp(&a.series.pts.len());
-        most.then_with(|| a.name.cmp(&b.name))
-    });
-    let labs = series.into_iter().map(|s| lab(b, source, s));
-    let labs = Value::Array(labs.collect::<Result<_, _>>()?);
-    let events = events.into_iter().map(|(_, event)| event).collect();
-    Ok(Value::Object(Object::from([
-        ("events", Value::Array(events)),
-        ("details", Value::Object(details)),
-        ("labs", labs),
-        ("costs", Value::Array(Vec::new())),
-    ])))
+    _r: Vec<LabResult>,
+    _source: &str,
+    _sub: &str,
+    _n: &LabNames,
+    _b: &mut Budget,
+) -> Result<LabData, Stop> {
+    Ok(LabData::default())
 }

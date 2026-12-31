@@ -3,6 +3,7 @@
 
 pub mod check;
 pub mod csv;
+pub mod data;
 pub mod limits;
 pub mod said;
 
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use pycompat::json::Value;
 
 pub use check::{Broken, check};
+pub use data::{Data, Entries, Items, Node};
 pub use limits::{Budget, Limits, RESULT_BYTES};
 pub use said::{Refusal, Unfit};
 
@@ -256,7 +258,7 @@ impl fmt::Debug for Warning {
 /// What a parse gives
 #[derive(PartialEq)]
 pub struct Read {
-    pub data: Value,
+    pub data: Data,
     pub warnings: Vec<Warning>,
     /// The files whose dates the review asks about, with the questions
     pub dates: Vec<(Rel, Vec<Question>)>,
@@ -267,7 +269,7 @@ pub struct Read {
 impl Default for Read {
     fn default() -> Read {
         Read {
-            data: Value::Null,
+            data: Data::Value(Value::Null),
             warnings: Vec::new(),
             dates: Vec::new(),
             took: Vec::new(),

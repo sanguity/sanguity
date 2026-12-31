@@ -28,7 +28,7 @@ use canon::{Canon, dump, dumps};
 use records::Edition;
 use records::import::csv::mapper::{self, Sniffed};
 use records::import::{
-    Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning, check,
+    Ask, Budget, Data, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning, check,
 };
 use records::labs::dates::DayMonth;
 use request::{Call, Request};
@@ -38,6 +38,13 @@ fn words(d: DayMonth) -> Canon<'static> {
         DayMonth::MonthFirst => "month first".to_owned(),
         DayMonth::DayFirst => "day first".to_owned(),
     })
+}
+
+fn data_answer(data: &Data) -> Canon<'_> {
+    match data {
+        Data::Value(value) => Canon::Value(value),
+        data => Canon::Data(data),
+    }
 }
 
 fn whole(n: usize) -> Canon<'static> {
@@ -64,7 +71,7 @@ fn read_answer(read: &Read) -> Canon<'_> {
         },
     });
     let mut out = vec![
-        ("data", Canon::Value(&read.data)),
+        ("data", data_answer(&read.data)),
         ("warnings", Canon::Array(warnings.collect())),
     ];
     if !read.dates.is_empty() {

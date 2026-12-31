@@ -122,8 +122,9 @@ fn texts(v: &Value) -> usize {
 fn within(read: &Read) {
     // the words of the answer that aren't counted are under as much again
     let most = LIMITS.answer_bytes.saturating_mul(2);
-    assert!(u64::try_from(texts(&read.data)).is_ok_and(|n| n <= most));
-    let results = match &read.data {
+    let data = read.data.node().into_value();
+    assert!(u64::try_from(texts(&data)).is_ok_and(|n| n <= most));
+    let results = match &data {
         Value::Object(data) => match data.get("events") {
             Some(Value::Array(events)) => events.len(),
             _ => 0,

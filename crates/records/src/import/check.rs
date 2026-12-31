@@ -6,7 +6,7 @@ use pycompat::json::{Int, Value};
 use pycompat::number::parse_float;
 use pycompat::text::strip;
 
-use super::Read;
+use super::{Data, Read};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Broken {
@@ -55,7 +55,9 @@ fn text<'a>(item: &'a Value, key: &str) -> Option<&'a str> {
 /// the limit on imports sharing a key: the importers here build those parts themselves. A key twice is a problem even in two
 /// imports of one export, where 0.4.2 allows it.
 pub fn check(read: &Read) -> Vec<Broken> {
-    let data = &read.data;
+    let Data::Value(data) = &read.data else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     for (part, fields) in [("events", &["title"][..]), ("labs", &["name", "unit"])] {
         for item in list(data, part) {

@@ -20,8 +20,8 @@ use super::{detect, refusal};
 use crate::Edition;
 use crate::import::said::{SAID_COLUMNS, named, part, shown};
 use crate::import::{
-    Ask, Budget, ColumnMap, Columns, Field, Files, Importer, Open, Question, Read, Refusal, Rel,
-    Stop, Warning,
+    Ask, Budget, ColumnMap, Columns, Data, Field, Files, Importer, Open, Question, Read, Refusal,
+    Rel, Stop, Warning,
 };
 use crate::keys::names::even_header;
 use crate::labs::build::{build, dedupe};
@@ -327,8 +327,8 @@ fn finish(mut all: Gathered, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         .fold(0, usize::saturating_add);
     b.hold(units)?;
     let bytes = hold_work(results.len(), names, 1, b)?.saturating_add(units);
-    let data = build(&results, SOURCE, SUB, &a.names, b)?;
     b.release(bytes);
+    let data = Data::Labs(build(results, SOURCE, SUB, &a.names, b)?);
     Ok(Read {
         data,
         warnings,

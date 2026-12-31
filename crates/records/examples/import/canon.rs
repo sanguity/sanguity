@@ -6,11 +6,14 @@ use std::io;
 
 use pycompat::float_repr;
 use pycompat::json::{Int, Value};
+use records::import::{Data, Node};
 
 /// What an answer is made of
 pub enum Canon<'a> {
-    /// A value as an importer gives it
+    /// A value held whole
     Value(&'a Value),
+    /// The data as an importer gives it, made as it is written
+    Data(&'a Data),
     Null,
     Bool(bool),
     Int(i64),
@@ -203,9 +206,22 @@ fn plain(v: &Value, depth: usize, out: &mut Out) {
     }
 }
 
+/// A part of the data: each of its own parts is let go once written
+fn node(n: Node, depth: usize, out: &mut Out) {
+    match n {
+        Node::Value(v) => plain(&v, depth, out),
+        Node::List(items) => array(items, depth, out, node),
+        Node::Map(entries) => {
+            let pairs = entries.map(|(k, v)| (key(&k).into_owned(), v));
+            object(pairs, depth, out, node);
+        }
+    }
+}
+
 fn write(value: &Canon, depth: usize, out: &mut Out) {
     match value {
         Canon::Value(v) => plain(v, depth, out),
+        Canon::Data(data) => node(data.node(), depth, out),
         Canon::Null => out.push_str("null"),
         Canon::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         Canon::Int(i) => out.push_str(&i.to_string()),
