@@ -50,7 +50,7 @@ fn med_key_matches_python() {
             ));
         }
     }
-    assert_eq!(rows, 6941);
+    assert_eq!(rows, 6984);
     check(&differ);
 }
 

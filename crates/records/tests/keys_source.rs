@@ -6,7 +6,7 @@ use pycompat::json::{self, Int, Options, Value};
 use records::keys::source::*;
 
 const TABLE: &str = include_str!("data/keys_source.tsv");
-const ROWS: usize = 2414;
+const ROWS: usize = 2422;
 /// The rows of the hash rules
 const RULES: [&str; 4] = ["hash_a", "hash_b", "hash_c", "csv_key"];
 const RULE_ROWS: usize = 779;

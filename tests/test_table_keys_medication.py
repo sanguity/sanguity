@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "keys_medication.tsv")
-ROWS = 6941
+ROWS = 6984
 BY_VALUE = {
     "Vitamin B12 1000 mcg": "vitamin b12",
     "\u0130buprofen 400 mg": "i buprofen",

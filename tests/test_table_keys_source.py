@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "keys_source.tsv")
-LINES = 2414
+LINES = 2422
 ROW = '["a", null, 0, 0.0, 5.0, true, ["x", "it\'s"], {"a": 1.5}]'
 PAYMENT = '{"d": "2026-01-02", "payee": "Made  Up Pharmacy", "account": "Checking", "memo": "copay\\u001f1", "amount": '
 

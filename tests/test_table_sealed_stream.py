@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "vault", "tests", "data", "sealed_stream.tsv")
-LINES = {"key": 2, "stream": 10, "large": 3, "open": 360, "file": 18, "size": 261, "reseal": 21}   # a change to the tool changes them
+LINES = {"key": 2, "stream": 10, "large": 3, "open": 362, "file": 18, "size": 261, "reseal": 21}   # a change to the tool changes them
 CURRENT = bytes(range(32))
 MIB = 1 << 20
 

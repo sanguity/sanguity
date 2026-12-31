@@ -1470,15 +1470,31 @@ class RustJobs(unittest.TestCase):
         self.assertIs(changes.browser_parts(), changes.browser_parts())
 
     def test_the_app_alone_runs_no_rust_job(self):
-        for p in ("server/db.py", "www/js/app.js", "tests/test_api.py", "README.md", "deploy/store.yaml",
+        for p in ("www/js/app.js", "tests/test_api.py", "README.md", "deploy/store.yaml",
                   "compose.yaml", "tools/screenshots.py", "brand-new-folder/thing.py"):
             out = changes.plan([p])
             self.assertFalse(out.pop("rust"), p)
             self.assertEqual({k: out[k] for k in ALL}, run(p), p)
 
+    def test_what_the_tables_and_the_comparison_import(self):
+        """The server's code, the watch receiver's and what they need installed: the Rust is compared with them."""
+        for p in ("server/db.py", "server/importers/common.py", "watch/receiver.py", "requirements.txt",
+                  "requirements-dev.txt"):
+            self.assertTrue(self.runs(p)[0], p)
+
     def test_the_python_tools_of_the_crates(self):
         for p in ("tools/run_tests.py", "tools/pycompat_data.py", "tools/pycompat_tables/x.py"):
             self.assertEqual(self.runs(p), (True, True, False, False), p)
+
+    def test_the_comparison_of_python_and_rust(self):
+        for p in ("tools/parity.py", "tests/test_rust_parity.py"):
+            self.assertEqual(self.runs(p), (True, True, False, False), p)
+        step = next(st for st in self.jobs()["rust"]["steps"] if st.get("run") == "python3 tests/test_rust_parity.py")
+        self.assertEqual(step["env"], {
+            "SANGUITY_PARITY": "1",   # without it a missing cargo would skip the module
+            # a pull request has the same input every time it runs, a push the day's
+            "SANGUITY_PARITY_SEED": "${{ github.event_name == 'pull_request' && '17' || '' }}"})
+        self.assertNotIn("if", step)
 
     def test_ci_itself_pushes_and_no_list(self):
         for paths, kw in (([".github/workflows/check.yml"], {}), ([".github/scripts/changes.py"], {}),
@@ -1504,7 +1520,7 @@ class RustJobs(unittest.TestCase):
     def test_the_line_it_prints(self):
         with tempfile.TemporaryDirectory() as d:
             script = self.tree(d)
-            for path, said in (("crates/Cargo.toml\n", "rust=true"), ("server/db.py\n", "rust=false")):
+            for path, said in (("crates/Cargo.toml\n", "rust=true"), ("www/js/app.js\n", "rust=false")):
                 got = subprocess.run([sys.executable, "-I", script], input=path, capture_output=True, text=True,
                                      check=True)
                 self.assertIn(said, got.stdout.splitlines(), path)
@@ -1549,7 +1565,8 @@ class RustJobs(unittest.TestCase):
     def test_a_file_moved_out_of_any_path_the_rust_jobs_watch(self):
         moved = ("crates/x.rs", "tools/run_tests.py", "tools/pycompat_data.py", ".cargo/config.toml", "rustfmt.toml",
                  ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
-                 ".github/codeql/x.yml", "tools/pycompat_tables/x.py")
+                 ".github/codeql/x.yml", "tools/pycompat_tables/x.py", "tools/parity.py", "tests/test_rust_parity.py",
+                 "server/x.py", "watch/receiver.py", "requirements.txt")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
@@ -1561,7 +1578,7 @@ class RustJobs(unittest.TestCase):
         self.assertIn("rust=true", self.step_after("crates/pycompat/caf\u00e9.rs", "docs/caf\u00e9.rs"))
 
     def test_a_move_elsewhere_is_listed_as_before(self):
-        self.assertIn("app=false", self.step_after("server/moved.py", "docs/moved.py"))
+        self.assertIn("app=false", self.step_after("www/moved.py", "docs/moved.py"))
 
     def jobs(self):
         return workflow()["jobs"]

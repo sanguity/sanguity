@@ -219,7 +219,7 @@ fn exact_multiples_have_a_full_last_chunk() {
 fn what_python_opens_and_refuses() {
     let ring = ring().unwrap();
     let mut differ = Vec::new();
-    for (line, columns) in rows("open", 360) {
+    for (line, columns) in rows("open", 362) {
         let [stream, given, how] = columns[..] else {
             panic!("line {line}: not three columns")
         };
