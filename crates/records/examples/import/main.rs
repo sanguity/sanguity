@@ -9,6 +9,12 @@
 //!
 //! One answer is printed for each folder; the exit code is 0 for answers and refusals, 2 for a request that can't be
 //! answered. Every call has the default limits to itself.
+//!
+//!   import --runs N <case folder>
+//!
+//! is how tools/import_speed.py measures a `parse`: it is read N + 1 times, then held to what the app can load, and the
+//! last answer is printed. One line of JSON goes to stderr, {"reads": [seconds], "peak_kb"}: what each read took, and
+//! the process's highest resident size (VmHWM, 0 where the system has none) once the answer is written.
 
 mod canon;
 mod request;
@@ -16,11 +22,14 @@ mod request;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::Instant;
 
-use canon::{Canon, dumps};
+use canon::{Canon, dump, dumps};
 use records::Edition;
 use records::import::csv::mapper::{self, Sniffed};
-use records::import::{Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning};
+use records::import::{
+    Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning, check,
+};
 use records::labs::dates::DayMonth;
 use request::{Call, Request};
 
@@ -163,6 +172,58 @@ fn raised(call: Call, stop: Stop, edition: Edition) -> Option<Canon<'static>> {
     })
 }
 
+/// This process's highest resident size in KB, 0 where it isn't told
+fn peak_kb() -> u64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let line = status.lines().find_map(|line| line.strip_prefix("VmHWM:"));
+    line.and_then(|rest| rest.split_ascii_whitespace().next()?.parse().ok())
+        .unwrap_or(0)
+}
+
+/// `--runs`: the parse timed `runs` + 1 times, the last answer checked and written, and the figures on stderr
+fn measured(folder: &Path, runs: usize, out: &mut impl Write) -> Result<(), &'static str> {
+    let Request {
+        importer,
+        call,
+        files,
+        ask,
+    } = request::load(folder)?;
+    let importer = IMPORTERS
+        .iter()
+        .find(|i| i.name == importer)
+        .ok_or("no such importer")?;
+    if call != Call::Parse {
+        return Err("only a parse is measured");
+    }
+    let mut reads = Vec::new();
+    let mut last = None;
+    for _ in 0..=runs {
+        // given back before the next read, so that two are never held
+        drop(last.take());
+        let mut budget = Budget::new(Limits::default());
+        let start = Instant::now();
+        let read = (importer.parse)(&files, &ask, &mut budget);
+        reads.push(start.elapsed().as_secs_f64().to_string());
+        last = Some(read);
+    }
+    let written = match last.ok_or("nothing was read")? {
+        Ok(read) => {
+            if !check::check(&read).is_empty() {
+                return Err("the answer isn't one the app can load");
+            }
+            dump(&read_answer(&read), out)
+        }
+        Err(stop) => {
+            let refused = raised(call, stop, ask.edition).ok_or("a file can't be read")?;
+            dump(&refused, out)
+        }
+    };
+    written.map_err(|_| "can't write")?;
+    let said = reads.join(", ");
+    eprintln!("{{\"reads\": [{said}], \"peak_kb\": {}}}", peak_kb());
+    Ok(())
+}
+
 fn case(folder: &Path) -> Result<String, &'static str> {
     let Request {
         importer,
@@ -190,6 +251,23 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let mut out = io::stdout().lock();
+    if folders.first().is_some_and(|arg| arg == "--runs") {
+        let done = match folders.get(1..) {
+            Some([runs, folder]) => runs
+                .to_str()
+                .and_then(|n| n.parse().ok())
+                .ok_or("--runs takes a number")
+                .and_then(|n| measured(Path::new(folder), n, &mut out)),
+            _ => Err("--runs takes a number and one case folder"),
+        };
+        return match done {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(why) => {
+                eprintln!("import: {why}");
+                ExitCode::from(2)
+            }
+        };
+    }
     for folder in folders {
         let written = case(Path::new(&folder))
             .and_then(|text| out.write_all(text.as_bytes()).map_err(|_| "can't write"));

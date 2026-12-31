@@ -48,12 +48,21 @@ fn decode(raw: Vec<u8>, cut: bool) -> Result<String, Stop> {
     })
 }
 
+/// The text with each `\r\n` and each `\r` alone a `\n`: one copy, made only where there is a `\r`
 fn line_feeds(text: String) -> String {
-    if text.contains('\r') {
-        text.replace("\r\n", "\n").replace('\r', "\n")
-    } else {
-        text
+    if !text.contains('\r') {
+        return text;
     }
+    let mut out = String::with_capacity(text.len());
+    for (i, piece) in text.split('\r').enumerate() {
+        if i > 0 {
+            out.push('\n');
+            out.push_str(piece.strip_prefix('\n').unwrap_or(piece));
+        } else {
+            out.push_str(piece);
+        }
+    }
+    out
 }
 
 /// The whole file's text, whose length stays held in `b` until the caller releases it. A file past the limit of a file's
@@ -65,7 +74,20 @@ pub fn read_text(f: &dyn Open, b: &mut Budget) -> Result<String, Stop> {
     if u64::try_from(raw.len()).map_or(true, |n| n > most) {
         return Err(Refusal::OverLimit.into());
     }
-    let text = line_feeds(decode(raw, false)?);
+    // each copy is held while it is there: the bytes, the text they decode to, and the one with other line ends
+    let before = b.held();
+    let bytes = raw.capacity();
+    b.hold(bytes)?;
+    let decoded = decode(raw, false)?;
+    b.hold(decoded.capacity())?;
+    b.release(bytes);
+    b.hold(if decoded.contains('\r') {
+        decoded.len()
+    } else {
+        0
+    })?;
+    let text = line_feeds(decoded);
+    b.give_back(before);
     b.hold(text.len())?;
     Ok(text)
 }

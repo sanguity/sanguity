@@ -230,6 +230,7 @@ pub fn parse(f: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
     let mut all = Gathered::default();
     let mut refused: Vec<(Rel, Refusal)> = Vec::new();
     for (rel, file) in spreadsheets(f) {
+        b.next_file();
         let before = b.held();
         match read_table(rel, file, a, b)? {
             Err(refusal) => refused.push((rel.clone(), refusal)),
@@ -251,8 +252,15 @@ pub fn parse(f: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         return Err(none.into());
     }
     for (rel, refusal) in refused {
+        // a sentence may quote a whole row of names: its room is held before it is made
+        let most = refusal.said_most(a.edition);
+        b.hold(most)?;
+        let mut text = String::with_capacity(most);
+        text.push_str("Not read: ");
+        refusal.say(a.edition, &mut text);
+        b.hold(text.len().saturating_sub(most))?;
         all.not_read.push(Warning::NotRead {
-            text: format!("Not read: {}", refusal.said(a.edition)),
+            text,
             file: rel,
             why: true,
         });

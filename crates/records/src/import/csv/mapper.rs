@@ -223,6 +223,7 @@ pub fn sniff(f: &Files, b: &mut Budget) -> Result<Option<Vec<(Rel, Sniffed)>>, S
     // where each header row's entry is in `out`
     let mut by_row: HashMap<Vec<String>, usize> = HashMap::new();
     for (rel, file) in spreadsheets(f).into_iter().filter(|(rel, _)| kept(rel)) {
+        b.next_file();
         let Some((header, rows)) = offered(file, b)? else {
             return Ok(None);
         };

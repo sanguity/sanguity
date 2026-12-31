@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Record what the server inside a published image makes of the made-up files, with this checkout's recorder and fixtures.
 #
-#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME] [the recorder's own arguments]
+#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME | --speed] [its own arguments]
 #
 # --phone records the phone app's answers (phone.py) in place of record.py, and --importer what one importer answers
-# (importer.py). The image is named by its digest, so that
+# (importer.py), and --speed measures that importer against the Rust one (../import_speed.py, which records nothing: its
+# table goes to OUT and its files to /tmp). The image is named by its digest, so that
 # the same command always records the same server. OUT is a new or empty folder; so is OUT.inputs beside it, which
 # record.py's run writes the folders its start-up cases start on into, and importer.py's the files its cases upload. The container has no network, a root it can't
 # write to, memory for its /tmp, and three folders of this machine's: this checkout, read-only, OUT and OUT.inputs (two
@@ -24,6 +25,9 @@ shift 2
 recorder=record.py
 if [ "${1:-}" = --phone ]; then
   recorder=phone.py
+  shift
+elif [ "${1:-}" = --speed ]; then
+  recorder=import_speed.py   # (in tools/, not beside the recorders)
   shift
 elif [ "${1:-}" = --importer ]; then
   recorder=importer.py   # (--importer and its name are the recorder's own arguments)
@@ -50,9 +54,11 @@ if [ "$recorder" != phone.py ]; then
   mounts+=(-v "$made:/out.inputs")
 fi
 user="$(id -u):$(id -g)"
+script=tools/recorder/$recorder
+[ "$recorder" != import_speed.py ] || script=tools/$recorder
 
 echo "Recording $image with $recorder as user $user into $out" >&2
 # the folders come last: of an option given twice, the recorder takes the last
 exec docker run --rm --network none --read-only --tmpfs /tmp --user "$user" --entrypoint python3 \
   "${mounts[@]}" "$image" \
-  -I -B "/repo/tools/recorder/$recorder" "$@" --code /app --fixtures /repo/tests/fixtures --out /out
+  -I -B "/repo/$script" "$@" --code /app --fixtures /repo/tests/fixtures --out /out

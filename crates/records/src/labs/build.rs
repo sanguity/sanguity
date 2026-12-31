@@ -13,6 +13,7 @@ use pycompat::text::{first, join_words, lower, strip};
 use super::names::LabNames;
 use super::number::Number;
 use super::row::LabResult;
+use crate::import::csv::header::block;
 use crate::import::limits::{DAY_BYTES, SERIES_BYTES};
 use crate::import::{Budget, RESULT_BYTES, Stop};
 use crate::keys::names::unit_plain;
@@ -103,7 +104,7 @@ fn cut(name: &str, length: usize) -> String {
 
 /// A text of the answer, counted before it is held
 fn said(b: &mut Budget, s: &str) -> Result<Value, Stop> {
-    b.answer(s.len())?;
+    b.answer(block(s.len()))?;
     Ok(Value::Str(s.to_owned()))
 }
 

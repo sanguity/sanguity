@@ -19,8 +19,8 @@ pub const LIMITS: Limits = Limits {
     cells: 4000,
     rows: 200,
     held_bytes: 1 << 20,
-    answer_bytes: 1 << 16,
-    total_bytes: 2 << 20,
+    answer_bytes: 256 << 10,
+    total_bytes: 272 << 10,
 };
 
 pub struct Held(pub Vec<u8>);

@@ -2,6 +2,7 @@
 //! by one space, ASCII, with marks for what JSON can't hold.
 
 use std::borrow::Cow;
+use std::io;
 
 use pycompat::float_repr;
 use pycompat::json::{Int, Value};
@@ -34,16 +35,62 @@ pub enum Canon<'a> {
     },
 }
 
-/// The canonical text, with the newline that ends a file
-pub fn dumps(value: &Canon) -> String {
-    let mut out = String::new();
+/// What is written is given on as it grows, so that a long answer is never held whole
+pub struct Out<'w> {
+    text: String,
+    to: &'w mut dyn io::Write,
+    failed: bool,
+}
+
+/// How much is gathered before it is given on
+const PIECE: usize = 64 * 1024;
+
+impl Out<'_> {
+    fn push(&mut self, c: char) {
+        self.text.push(c);
+    }
+
+    fn push_str(&mut self, s: &str) {
+        self.text.push_str(s);
+    }
+
+    /// Gives on what has grown to `least` bytes
+    fn give(&mut self, least: usize) {
+        if self.text.len() >= least {
+            self.failed |= self.to.write_all(self.text.as_bytes()).is_err();
+            self.text.clear();
+        }
+    }
+}
+
+/// The canonical text of `value`, with the newline that ends a file, written as it is made
+pub fn dump(value: &Canon, to: &mut dyn io::Write) -> io::Result<()> {
+    let mut out = Out {
+        text: String::new(),
+        to,
+        failed: false,
+    };
     write(value, 0, &mut out);
     out.push('\n');
-    out
+    out.give(0);
+    if out.failed {
+        return Err(io::ErrorKind::WriteZero.into());
+    }
+    out.to.flush()
+}
+
+/// The same as one text
+pub fn dumps(value: &Canon) -> String {
+    let mut out = Vec::new();
+    // a list takes every write, and what is written is ASCII
+    if dump(value, &mut out).is_err() {
+        out.clear();
+    }
+    String::from_utf8(out).unwrap_or_default()
 }
 
 /// A text as `json.dumps` writes it in ASCII
-fn string(s: &str, out: &mut String) {
+fn string(s: &str, out: &mut Out) {
     out.push('"');
     for c in s.chars() {
         match c {
@@ -66,16 +113,16 @@ fn string(s: &str, out: &mut String) {
 }
 
 /// A new line, indented to `depth`
-fn line(depth: usize, out: &mut String) {
+fn line(depth: usize, out: &mut Out) {
     out.push('\n');
-    out.extend(std::iter::repeat_n(' ', depth));
+    out.text.extend(std::iter::repeat_n(' ', depth));
 }
 
 fn array<T>(
     items: impl ExactSizeIterator<Item = T>,
     depth: usize,
-    out: &mut String,
-    mut each: impl FnMut(T, usize, &mut String),
+    out: &mut Out,
+    mut each: impl FnMut(T, usize, &mut Out),
 ) {
     if items.len() == 0 {
         out.push_str("[]");
@@ -85,6 +132,7 @@ fn array<T>(
         out.push(if i == 0 { '[' } else { ',' });
         line(depth + 1, out);
         each(item, depth + 1, out);
+        out.give(PIECE);
     }
     line(depth, out);
     out.push(']');
@@ -94,8 +142,8 @@ fn array<T>(
 fn object<K: AsRef<str>, T>(
     pairs: impl ExactSizeIterator<Item = (K, T)>,
     depth: usize,
-    out: &mut String,
-    mut each: impl FnMut(T, usize, &mut String),
+    out: &mut Out,
+    mut each: impl FnMut(T, usize, &mut Out),
 ) {
     if pairs.len() == 0 {
         out.push_str("{}");
@@ -107,13 +155,14 @@ fn object<K: AsRef<str>, T>(
         string(key.as_ref(), out);
         out.push_str(": ");
         each(item, depth + 1, out);
+        out.give(PIECE);
     }
     line(depth, out);
     out.push('}');
 }
 
 /// A mark: an object of one key, which the recorder reads as what JSON can't hold
-fn mark(name: &str, depth: usize, out: &mut String, inside: impl Fn(usize, &mut String)) {
+fn mark(name: &str, depth: usize, out: &mut Out, inside: impl Fn(usize, &mut Out)) {
     object([(name, ())].into_iter(), depth, out, |(), depth, out| {
         inside(depth, out)
     });
@@ -128,7 +177,7 @@ fn key(k: &str) -> Cow<'_, str> {
     }
 }
 
-fn float(x: f64, depth: usize, out: &mut String) {
+fn float(x: f64, depth: usize, out: &mut Out) {
     if x.is_finite() {
         out.push_str(&float_repr(x));
     } else {
@@ -137,7 +186,7 @@ fn float(x: f64, depth: usize, out: &mut String) {
 }
 
 /// A value's depth is the reader's to bound
-fn plain(v: &Value, depth: usize, out: &mut String) {
+fn plain(v: &Value, depth: usize, out: &mut Out) {
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -154,7 +203,7 @@ fn plain(v: &Value, depth: usize, out: &mut String) {
     }
 }
 
-fn write(value: &Canon, depth: usize, out: &mut String) {
+fn write(value: &Canon, depth: usize, out: &mut Out) {
     match value {
         Canon::Value(v) => plain(v, depth, out),
         Canon::Null => out.push_str("null"),
@@ -171,8 +220,8 @@ fn write(value: &Canon, depth: usize, out: &mut String) {
             let mut texts: Vec<String> = items
                 .iter()
                 .map(|item| {
-                    let mut text = String::new();
-                    write(item, 0, &mut text);
+                    let mut text = dumps(item);
+                    text.pop();
                     text
                 })
                 .collect();

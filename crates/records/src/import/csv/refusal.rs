@@ -25,6 +25,7 @@ pub fn refusal(f: &Files, _a: &Ask, b: &mut Budget) -> Result<Option<Refusal>, S
             more = candidates.len().saturating_sub(i);
             break;
         }
+        b.next_file();
         // unreadable, or a UTF-16 mark before what isn't UTF-16: no column names
         let found = match head_text(file, b) {
             Err(Stop::Unreadable | Stop::Refused(Refusal::NotText { .. })) => None,
