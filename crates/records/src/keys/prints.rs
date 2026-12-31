@@ -123,7 +123,7 @@ pub fn rules_print(rules: &[Value]) -> Result<String, PrintError> {
             };
             ["match", "regex", "name", "minutes"]
                 .iter()
-                .map(|field| rule.get(*field).cloned().ok_or(PrintError::NotARule))
+                .map(|field| rule.get(field).cloned().ok_or(PrintError::NotARule))
                 .collect::<Result<Vec<_>, _>>()
                 .map(Value::Array)
         })
@@ -223,7 +223,7 @@ pub fn export_named(kind: Named, entry: &Value) -> Result<String, PrintError> {
     };
     let said: Vec<String> = parts
         .iter()
-        .map(|part| fields.get(*part).map_or_else(|| "None".to_owned(), py_str))
+        .map(|part| fields.get(part).map_or_else(|| "None".to_owned(), py_str))
         .collect();
     Ok(said.join("|"))
 }
