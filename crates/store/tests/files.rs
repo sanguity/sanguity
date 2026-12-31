@@ -467,14 +467,28 @@ fn temporaries_are_cleared_and_never_backed_up() -> Done {
     assert_eq!(files::clear_temporaries(&Folder::new(&data)), 8);
     for path in gone {
         assert!(!data.join(path).exists(), "{path}");
-        let name = path.rsplit('/').next().ok_or("a name")?;
-        assert!(files::left_out_of_backups(name), "{name}");
+        assert!(files::left_out_of_backups(path), "{path}");
     }
     for path in kept {
         assert!(data.join(path).exists(), "{path}");
     }
     assert!(data.join("profiles/1/folder.tmp").is_dir());
-    assert!(!files::left_out_of_backups("a.img"));
-    assert!(!files::left_out_of_backups("a.tmp.img"));
+    // a backup takes what a start would leave
+    for path in [
+        "build/files-a/scan.tmp",
+        "profiles/1/imported/3/documents/scan.tmp",
+        "profiles/.deleting-4/imported/3/documents/scan.tmp",
+        // moved aside only directly under profiles/
+        "profiles/1/imported/.deleting-2/scan.tmp",
+        "profiles/my own/.deleting-3/scan.tmp",
+        "profiles/.deleting-x/a.tmp",
+        "profiles/notes.tmp",
+        "profiles/1/journal/a.img",
+        "profiles/1/journal/a.tmp.img",
+    ] {
+        assert!(!files::left_out_of_backups(path), "{path}");
+    }
+    // and in the folder of recognition languages, the app's own temporaries are left out
+    assert!(files::left_out_of_backups("languages/made.traineddata.tmp"));
     Ok(())
 }
