@@ -122,6 +122,13 @@ impl SourceKeys {
     }
 }
 
+impl SourceKeys {
+    /// [`SourceKeys::hash`] of a key to look for, and None for a blank one
+    pub fn search(&self, key: &str) -> Option<String> {
+        Some(self.hash(key))
+    }
+}
+
 impl fmt::Debug for SourceKeys {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SourceKeys")

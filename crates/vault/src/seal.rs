@@ -1,8 +1,6 @@
 //! Small sealed values, as `server/crypto.py` writes them: `SGE1`, then the key's id (4), a nonce (12), the AES-256-GCM
 //! text and its tag (16), with no associated data; and `enc:1:` fields, the base64 of the same without its magic.
 
-use std::borrow::Cow;
-
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use zeroize::Zeroize;
@@ -60,17 +58,6 @@ pub fn open(ring: &Keyring, sealed: &[u8]) -> Result<Vec<u8>, VaultError> {
     )
 }
 
-/// The plaintext of a sealed value; anything without the magic is from before encryption, and returned as it is.
-///
-/// For an install's values from before encryption, and the original files in the records folder; [`open`] is for
-/// everything else.
-pub fn open_or_plain<'a>(ring: &Keyring, data: &'a [u8]) -> Result<Cow<'a, [u8]>, VaultError> {
-    match data.strip_prefix(MAGIC) {
-        Some(body) => open_body(ring, body).map(Cow::Owned),
-        None => Ok(Cow::Borrowed(data)),
-    }
-}
-
 pub fn seal_field(key: &DataKey, text: &str) -> Result<String, VaultError> {
     let body = sealed_after(&[], key, text.as_bytes())?;
     Ok(format!("{FIELD}{}", base::encode(&body)))
@@ -85,19 +72,7 @@ fn field_body(encoded: &str) -> Option<Vec<u8>> {
 
 /// A sealed field's plaintext; text without the prefix is refused
 pub fn open_field(ring: &Keyring, text: &str) -> Result<String, VaultError> {
-    if !text.starts_with(FIELD) {
-        return Err(VaultError::NotSealed);
-    }
-    open_field_or_plain(ring, text)
-}
-
-/// A field's plaintext; text without the prefix is from before encryption, and returned as it is.
-///
-/// For an install's values from before encryption; [`open_field`] is for everything else.
-pub fn open_field_or_plain(ring: &Keyring, text: &str) -> Result<String, VaultError> {
-    let Some(encoded) = text.strip_prefix(FIELD) else {
-        return Ok(text.to_owned());
-    };
+    let encoded = text.strip_prefix(FIELD).ok_or(VaultError::NotSealed)?;
     let body = field_body(encoded).ok_or(VaultError::Damaged)?;
     String::from_utf8(open_body(ring, &body)?).map_err(|error| {
         error.into_bytes().zeroize();

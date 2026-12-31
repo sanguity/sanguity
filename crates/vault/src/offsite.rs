@@ -25,7 +25,7 @@ use crate::base;
 use crate::error::VaultError;
 use crate::key::{DataKey, KeyId, Keyring};
 use crate::seal;
-use crate::stream::{CHUNK, Opener, Sealer};
+use crate::stream::{self, CHUNK, Opener, Sealer};
 
 /// The words a phrase has
 pub const WORDS: usize = 10;
@@ -471,6 +471,8 @@ pub enum CopyError {
     /// meanwhile
     Exists,
     NotSealed,
+    /// What was to be read is a link, a pipe, a folder or a device
+    NotAFile,
     /// Sealed with a key that none of those given leads to
     NoKey,
     /// Damaged, cut short or changed
@@ -498,6 +500,7 @@ impl fmt::Display for CopyError {
         let said = match self {
             Self::Exists => "there's already a file where the copy would be written",
             Self::NotSealed => "this off-site copy isn't one Sanguity sealed",
+            Self::NotAFile => "what was to be read isn't an ordinary file",
             Self::NoKey => "this off-site copy was sealed with a key that isn't among those given",
             Self::Damaged => "this off-site copy failed its integrity check",
             Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
@@ -600,7 +603,9 @@ fn settle(written: Result<(), CopyError>, part: &Path, dest: &Path) -> Result<()
         CopyError::NoRandom => Cause::NoRandom,
         // the second name couldn't be taken away
         CopyError::PartLeft(_) => return Err(error),
-        CopyError::Damaged | CopyError::NotSealed | CopyError::NoKey => Cause::Damaged,
+        CopyError::Damaged | CopyError::NotSealed | CopyError::NotAFile | CopyError::NoKey => {
+            Cause::Damaged
+        }
     };
     discard(part, cause)?;
     Err(error)
@@ -633,21 +638,21 @@ fn write_sealed(from: &mut File, key: &DataKey, out: File) -> Result<(), CopyErr
         // more chunks than a stream can number: the one other way a sealer fails
         _ => CopyError::Io(ErrorKind::FileTooLarge),
     };
-    let mut sealer = Sealer::new(out, key).map_err(why)?;
     let mut piece = Zeroizing::new(vec![0; CHUNK]);
-    loop {
+    let fill = |to: &mut Sealer<File>| loop {
         let count = match from.read(&mut piece) {
-            Ok(0) => break,
+            Ok(0) => break Ok(()),
             Ok(count) => count,
             Err(error) if error.kind() == ErrorKind::Interrupted => continue,
-            Err(error) => return Err(failed(error)),
+            Err(error) => break Err(VaultError::Io(error.kind())),
         };
         let read = piece
             .get(..count)
-            .ok_or(CopyError::Io(ErrorKind::InvalidData))?;
-        sealer.write(read).map_err(why)?;
-    }
-    sealer.finish().map_err(why)?.sync_all().map_err(failed)
+            .ok_or(VaultError::Io(ErrorKind::InvalidData))?;
+        to.write(read)?;
+    };
+    let out = stream::sealed(out, key, fill).map_err(why)?;
+    out.sync_all().map_err(failed)
 }
 
 /// Removes a part after a failure; `PartLeft` with its cause where it can't be

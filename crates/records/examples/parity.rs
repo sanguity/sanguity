@@ -193,8 +193,7 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         }
         "copy::document_sha" => {
             // a damaged file is refused, as Python gives no hash of one
-            let Ok(bytes) =
-                stream::read_file_or_plain(Path::new(text(0)?), held.ring.as_ref()?, u64::MAX)
+            let Ok(bytes) = stream::read_file(Path::new(text(0)?), held.ring.as_ref()?, u64::MAX)
             else {
                 return Some(Said::Refused);
             };
@@ -595,26 +594,17 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
     let both = ring(vec![current(), older()]).ok()?;
     let only = ring(vec![current()]).ok()?;
     match name.strip_prefix("sealed::")? {
-        "unseal" => hashed(seal::open_or_plain(&both, &bytes(0)?)),
-        "field_or_plain" => hashed(seal::open_field_or_plain(&both, text(0)?)),
+        "unseal" => hashed(seal::open(&both, &bytes(0)?)),
         "open" => hashed(seal::open(&both, &bytes(0)?)),
         "needs" => truth(seal::needs_resealing(&both, &bytes(0)?)),
         "field" => hashed(seal::open_field(&both, text(0)?)),
         "field_needs" => truth(seal::field_needs_resealing(&both, text(0)?)),
         "stream" => hashed(streamed_from(Path::new(text(0)?), &both)),
         "file" => hashed(stream::read_file(Path::new(text(0)?), &both, u64::MAX)),
-        "file_or_plain" => hashed(stream::read_file_or_plain(
-            Path::new(text(0)?),
-            &both,
-            u64::MAX,
-        )),
-        how @ ("reseal" | "reseal_or_plain") => {
+        "original" => hashed(stream::read_original(Path::new(text(0)?), &both, u64::MAX)),
+        "reseal" => {
             let path = Path::new(text(0)?);
-            let resealed = if how == "reseal" {
-                stream::reseal_file(path, &both)
-            } else {
-                stream::reseal_file_or_plain(path, &both)
-            };
+            let resealed = stream::reseal_file(path, &both, u64::MAX);
             gave(match resealed {
                 Ok(()) => {
                     let now = fs::read(path).ok()?;
@@ -740,12 +730,11 @@ fn ring(keys: Vec<DataKey>) -> io::Result<Keyring> {
 }
 
 fn streamed(data: &[u8], key: &DataKey) -> io::Result<Vec<u8>> {
-    let mut sealer = stream::Sealer::new(Vec::new(), key).map_err(failed)?;
-    // in pieces that don't fall on the chunks' ends
-    for piece in data.chunks(100_003) {
-        sealer.write(piece).map_err(failed)?;
-    }
-    sealer.finish().map_err(failed)
+    stream::sealed(Vec::new(), key, |to| {
+        // in pieces that don't fall on the chunks' ends
+        data.chunks(100_003).try_for_each(|piece| to.write(piece))
+    })
+    .map_err(|error: VaultError| failed(error))
 }
 
 fn seal_all(dir: &Path) -> io::Result<()> {
@@ -775,7 +764,7 @@ fn seal_all(dir: &Path) -> io::Result<()> {
         ] {
             let path = dir.join(&name);
             put(name, &sealed)?;
-            stream::reseal_file(&path, &both).map_err(failed)?;
+            stream::reseal_file(&path, &both, u64::MAX).map_err(failed)?;
         }
     }
     for size in FIELD_SIZES {
@@ -854,7 +843,7 @@ fn opened(dir: &Path, name: &str) -> Option<String> {
         }
         "file" => sha(&stream::read_file(&path, &only, u64::MAX).ok()?),
         "reseal" => {
-            stream::reseal_file(&path, &both).ok()?;
+            stream::reseal_file(&path, &both, u64::MAX).ok()?;
             sha(&stream::read_file(&path, &only, u64::MAX).ok()?)
         }
         "field" => {

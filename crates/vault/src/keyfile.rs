@@ -31,6 +31,16 @@ pub enum Added {
     NotYetOnDisk,
 }
 
+/// What [`make`] did
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "a new key is in use whether or not it is on disk yet"]
+pub enum Made {
+    /// What was there is kept
+    Kept,
+    /// A new key file
+    New(Added),
+}
+
 /// The keys of the key file at `path`, a link there followed
 pub fn load(path: &Path) -> Result<Keyring, VaultError> {
     let mut file = open(path)?;
@@ -42,8 +52,8 @@ pub fn load(path: &Path) -> Result<Keyring, VaultError> {
 /// the second waits, and keeps the first's. A link isn't written through. `own` gives the file to the user who reads
 /// it, before the key is in it: a start stopped in between leaves it empty, never a key its reader can't open. A file
 /// that can't be written through to disk is emptied while its lock is held, and the next start makes a new one.
-pub fn make(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<bool, VaultError> {
-    make_synced(path, own, &File::sync_all)
+pub fn make(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<Made, VaultError> {
+    make_synced(path, own, &File::sync_all, &folder_synced, &locked)
 }
 
 /// [`make`], the new file written through to disk by `sync`
@@ -51,9 +61,11 @@ fn make_synced(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
     sync: &dyn Fn(&File) -> io::Result<()>,
-) -> Result<bool, VaultError> {
+    _sync_folder: &dyn Fn(&Path) -> io::Result<()>,
+    _lock: &dyn Fn(&File) -> bool,
+) -> Result<Made, VaultError> {
     if fs::metadata(path).is_ok_and(|there| there.len() > 0 || !there.is_file()) {
-        return Ok(false);
+        return Ok(Made::Kept);
     }
     fs::create_dir_all(folder(path)).map_err(failed)?;
     let (mut file, new) = match create(path) {
@@ -65,17 +77,17 @@ fn make_synced(
             .open(path)
         {
             Ok(file) => (file, false),
-            Err(error) if error.raw_os_error() == Some(libc::ELOOP) => return Ok(false),
+            Err(error) if error.raw_os_error() == Some(libc::ELOOP) => return Ok(Made::Kept),
             Err(error) => return Err(failed(error)),
         },
         Err(error) => return Err(failed(error)),
     };
     if !locked(&file) && !new {
-        return Ok(false); // another start may be writing its key into it
+        return Ok(Made::Kept); // another start may be writing its key into it
     }
     let there = file.metadata().map_err(failed)?;
     if !there.is_file() || there.len() > 0 {
-        return Ok(false);
+        return Ok(Made::Kept);
     }
     if !new {
         file.set_permissions(Permissions::from_mode(MODE))
@@ -99,7 +111,7 @@ fn make_synced(
     match folder_synced(path) {
         Ok(()) | Err(_) => {} // weakened: the key is on disk, under a name a folder may not take a sync for
     }
-    Ok(true)
+    Ok(Made::New(Added::Safely))
 }
 
 /// Empties a key file that didn't come to disk whole, so that the next start fills it
@@ -124,7 +136,7 @@ fn emptied(file: &File) {
 ///
 /// As in Python, a link at `path` is replaced by a file of its own, and its target keeps the old keys.
 pub fn add(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<Added, VaultError> {
-    add_synced(path, own, &folder_synced)
+    add_synced(path, own, &folder_synced, &new_key)
 }
 
 /// [`add`], the folder written through to disk by `sync`
@@ -132,19 +144,11 @@ fn add_synced(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
     sync: &dyn Fn(&Path) -> io::Result<()>,
+    draw: &dyn Fn() -> Result<Zeroizing<String>, VaultError>,
 ) -> Result<Added, VaultError> {
     let (file, had) = open_locked(path)?;
     // the file holds the lock until the end
-    add_to(path, own, had.then_some(file), sync)
-}
-
-/// [`add`] where the key file can't be locked, for its test
-#[doc(hidden)]
-pub fn add_without_lock(
-    path: &Path,
-    own: &dyn Fn(&Path) -> io::Result<()>,
-) -> Result<Added, VaultError> {
-    add_to(path, own, None, &folder_synced)
+    add_to(path, own, had.then_some(file), sync, draw)
 }
 
 /// [`add`], with the key file if its lock is had
@@ -153,6 +157,7 @@ fn add_to(
     own: &dyn Fn(&Path) -> io::Result<()>,
     mut locked_file: Option<File>,
     sync: &dyn Fn(&Path) -> io::Result<()>,
+    _draw: &dyn Fn() -> Result<Zeroizing<String>, VaultError>,
 ) -> Result<Added, VaultError> {
     let mut tmp = OsString::from(path);
     tmp.push(".tmp");

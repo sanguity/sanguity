@@ -15,7 +15,6 @@
 //! `read_file_or_plain` return, which is the caller's to clear. What `key.rs` says can't be cleared can't be here
 //! either.
 
-use std::borrow::Cow;
 use std::ffi::OsString;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
@@ -112,9 +111,8 @@ impl fmt::Display for ResealError {
 
 impl std::error::Error for ResealError {}
 
-/// A stream being written, in chunks of 1 MiB. Without `finish` what was written isn't a whole stream. After an error it
-/// seals nothing more, and gives that error again.
-#[must_use = "a stream is whole only after `finish`, which has to be called"]
+/// A stream being written by [`sealed`], in chunks of 1 MiB. Until it is finished what was written isn't a whole
+/// stream. After an error it seals nothing more, and gives that error again.
 pub struct Sealer<W: Write> {
     out: W,
     cipher: Aes256Gcm,
@@ -128,7 +126,7 @@ pub struct Sealer<W: Write> {
 
 impl<W: Write> Sealer<W> {
     /// Writes the head
-    pub fn new(mut out: W, key: &DataKey) -> Result<Self, VaultError> {
+    pub(crate) fn new(mut out: W, key: &DataKey) -> Result<Self, VaultError> {
         let mut prefix = [0; 7];
         getrandom::fill(&mut prefix).map_err(|_| VaultError::NoRandom)?;
         let size = u32::try_from(CHUNK).map_err(|_| VaultError::TooLarge)?;
@@ -172,7 +170,7 @@ impl<W: Write> Sealer<W> {
     }
 
     /// Writes the last chunk, flushes and gives the writer back
-    pub fn finish(mut self) -> Result<W, VaultError> {
+    fn finish(mut self) -> Result<W, VaultError> {
         if let Some(error) = self.broken {
             return Err(error);
         }
@@ -197,6 +195,17 @@ impl<W: Write> fmt::Debug for Sealer<W> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Sealer")
     }
+}
+
+/// A stream of what `fill` writes, finished once it succeeds
+pub fn sealed<W: Write, E: From<VaultError>>(
+    out: W,
+    key: &DataKey,
+    fill: impl FnOnce(&mut Sealer<W>) -> Result<(), E>,
+) -> Result<W, E> {
+    let mut to = Sealer::new(out, key)?;
+    fill(&mut to)?;
+    Ok(to.finish()?)
 }
 
 /// How far an opener has come
@@ -400,11 +409,10 @@ fn read_opened(
     if u64::try_from(start.len()).map_err(|_| VaultError::TooLarge)? > longest {
         return Err(VaultError::TooLarge);
     }
-    let opened = match seal::open_or_plain(ring, &start)? {
-        Cow::Owned(plain) => Some(plain),
-        Cow::Borrowed(_) => None,
-    };
-    Ok(opened.unwrap_or(start))
+    if start.starts_with(WHOLE) {
+        return seal::open(ring, &start);
+    }
+    Ok(start)
 }
 
 /// The plaintext of a sealed file, a stream or a value sealed whole, of at most `most` bytes. A file that isn't sealed
@@ -420,7 +428,7 @@ pub fn read_file(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, Vaul
 ///
 /// For an install's values from before encryption, and the original files in the records folder; [`read_file`] is for
 /// everything else.
-pub fn read_file_or_plain(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
+pub fn read_original(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
     let (file, start) = start_of(path)?;
     read_opened(file, start, ring, most)
 }
@@ -479,16 +487,8 @@ pub fn write_file(path: &Path, ring: &Keyring, data: &[u8]) -> Result<(), VaultE
 /// stream as a stream, a chunk at a time, and a value sealed whole as one, read into memory, which takes no more than
 /// can be sealed in one piece. A file that isn't sealed is refused. The error says which side failed, and either way the
 /// file is as it was.
-pub fn reseal_file(path: &Path, ring: &Keyring) -> Result<(), ResealError> {
+pub fn reseal_file(path: &Path, ring: &Keyring, _most: u64) -> Result<(), ResealError> {
     reseal(path, ring, false)
-}
-
-/// [`reseal_file`], a file from before encryption sealed whole too.
-///
-/// For an install's values from before encryption, and the original files in the records folder; [`reseal_file`] is for
-/// everything else.
-pub fn reseal_file_or_plain(path: &Path, ring: &Keyring) -> Result<(), ResealError> {
-    reseal(path, ring, true)
 }
 
 fn reseal(path: &Path, ring: &Keyring, or_plain: bool) -> Result<(), ResealError> {

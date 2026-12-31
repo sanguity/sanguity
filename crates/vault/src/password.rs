@@ -234,18 +234,26 @@ pub struct Passwords {
     pepper: Pepper,
     free: Mutex<usize>,
     freed: Condvar,
+    /// How long a turn is waited for
+    wait: Duration,
 }
 
 /// One of the hashes that may run at once, given back when dropped
-pub struct Turn<'passwords>(&'passwords Passwords);
+struct Turn<'passwords>(&'passwords Passwords);
 
 impl Passwords {
     /// `at_once` hashes may run at once, and 1 where it is 0 (the server's `HASH_PARALLEL`)
     pub fn new(pepper: Pepper, at_once: usize) -> Self {
+        Self::waiting(pepper, at_once, WAIT)
+    }
+
+    /// [`Passwords::new`], waiting `wait` for a turn
+    fn waiting(pepper: Pepper, at_once: usize, wait: Duration) -> Self {
         Self {
             pepper,
             free: Mutex::new(at_once.max(1)),
             freed: Condvar::new(),
+            wait,
         }
     }
 
@@ -254,14 +262,13 @@ impl Passwords {
         &self.pepper
     }
 
-    /// Waits for a turn, for [`WAIT`] at most. `hash` and `check` take their own: this is for their tests.
-    #[doc(hidden)]
-    pub fn turn(&self) -> Result<Turn<'_>, PasswordError> {
+    /// Waits for a turn, for [`WAIT`] at most
+    fn turn(&self) -> Result<Turn<'_>, PasswordError> {
         // the count is whole at every point the lock is let go, so a poisoned one is as good
         let free = self.free.lock().unwrap_or_else(PoisonError::into_inner);
         let (mut free, _) = self
             .freed
-            .wait_timeout_while(free, WAIT, |free| *free == 0)
+            .wait_timeout_while(free, self.wait, |free| *free == 0)
             .unwrap_or_else(PoisonError::into_inner);
         if *free == 0 {
             return Err(PasswordError::Busy);
@@ -454,3 +461,7 @@ pub fn recovery_matches(pepper: &Pepper, stored: &str, typed: &str) -> bool {
         None => same(stored.as_bytes(), hex(&Sha256::digest(&*plain)).as_bytes()),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/password_turns.rs"]
+mod turn_tests;
