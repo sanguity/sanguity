@@ -23,7 +23,28 @@ impl Commas {
         Ok(Commas { _columns: 0 })
     }
 
+    /// Gives back what [`Commas::new`] held
+    pub fn release(self, _b: &mut Budget) {}
+
     pub fn read(&self, _cells: &[&str]) -> Option<Split> {
         None
     }
+}
+
+/// 0.4.2's `_WHOLE`: a whole number, or a bound and one; public for its test
+#[doc(hidden)]
+pub fn is_whole(_cell: &str) -> bool {
+    false
+}
+
+/// 0.4.2's `_AFTER_COMMA`: what is left of a number past its comma; public for its test
+#[doc(hidden)]
+pub fn is_after_comma(_cell: &str) -> bool {
+    false
+}
+
+/// 0.4.2's `_UNIT_ALONE`: "%", or a unit with a slash; public for its test
+#[doc(hidden)]
+pub fn is_unit_alone(_cell: &str) -> bool {
+    false
 }

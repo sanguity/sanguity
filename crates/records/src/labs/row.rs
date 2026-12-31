@@ -82,6 +82,23 @@ pub struct Skipped {
     pub note: String,
 }
 
+/// A cell as a warning quotes it, cut where long (0.4.2's `_said`)
+pub fn cell_said(_text: &str) -> String {
+    String::new()
+}
+
+/// Whether a text is shaped as a unit after a number (0.4.2's `_UNIT_RE`); public for its test
+#[doc(hidden)]
+pub fn unit_shaped(_s: &str) -> bool {
+    false
+}
+
+/// The flag a text ends in (0.4.2's `_TRAILING_FLAG`); public for its test
+#[doc(hidden)]
+pub fn trailing_flag(_rest: &str) -> Option<&str> {
+    None
+}
+
 /// `bounds`: the file has a low or a high column
 pub fn read_row(
     _r: &RowIn,
