@@ -13,7 +13,7 @@ use std::ffi::OsString;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use hkdf::Hkdf;
 use pycompat::json::{self, Int, Options, Style, Value};
@@ -467,7 +467,8 @@ fn read_envelope(body: &[u8]) -> Option<Envelope> {
 /// Why an off-site copy wasn't opened or sealed
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyError {
-    /// There is a file where it would be opened, or where it would be written first, or one was made there meanwhile
+    /// There is a file where it would be opened or sealed to, or where it would be written first, or one was made there
+    /// meanwhile
     Exists,
     NotSealed,
     /// Sealed with a key that none of those given leads to
@@ -544,9 +545,7 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
             .and_then(|id| id.try_into().ok())
             .ok_or(CopyError::Damaged)?,
     );
-    let mut name = OsString::from(dest);
-    name.push(".part");
-    let part = Path::new(&name);
+    let part = part_of(dest);
     let mut tried = false;
     // two data keys may lead to one id: each is tried alone, and the chunks' checks decide
     for data_key in data_keys {
@@ -556,30 +555,10 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
         }
         tried = true;
         from.rewind().map_err(failed)?;
-        let mut options = OpenOptions::new();
-        // a new file only: one already there, or a link, is never written through
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let out = options.open(part).map_err(|error| match error.kind() {
-            ErrorKind::AlreadyExists => CopyError::Exists,
-            kind => CopyError::Io(kind),
-        })?;
-        match write_out(&mut from, key, out).and_then(|()| put_in_place(part, dest)) {
-            Ok(()) => {
-                sync_folder(dest);
-                return Ok(id);
-            }
-            Err(CopyError::Damaged) => discard(part, Cause::Damaged)?,
-            Err(CopyError::Exists) => {
-                discard(part, Cause::Exists)?;
-                return Err(CopyError::Exists);
-            }
-            Err(CopyError::Io(kind)) => {
-                discard(part, Cause::Io(kind))?;
-                return Err(CopyError::Io(kind));
-            }
-            // the second name couldn't be taken away
+        let out = new_file(&part)?;
+        match settle(write_out(&mut from, key, out), &part, dest) {
+            Ok(()) => return Ok(id),
+            Err(CopyError::Damaged) => {}
             Err(error) => return Err(error),
         }
     }
@@ -590,6 +569,43 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
     })
 }
 
+/// `dest` with `.part` after it
+fn part_of(dest: &Path) -> PathBuf {
+    let mut name = OsString::from(dest);
+    name.push(".part");
+    PathBuf::from(name)
+}
+
+/// The part, made anew (mode 600): one already there, or a link, is never written through
+fn new_file(part: &Path) -> Result<File, CopyError> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(part).map_err(|error| match error.kind() {
+        ErrorKind::AlreadyExists => CopyError::Exists,
+        kind => CopyError::Io(kind),
+    })
+}
+
+/// Puts a part that was written whole in place as `dest`, or removes it after a failure
+fn settle(written: Result<(), CopyError>, part: &Path, dest: &Path) -> Result<(), CopyError> {
+    let Err(error) = written.and_then(|()| put_in_place(part, dest)) else {
+        sync_folder(dest);
+        return Ok(());
+    };
+    let cause = match error {
+        CopyError::Exists => Cause::Exists,
+        CopyError::Io(kind) => Cause::Io(kind),
+        CopyError::NoRandom => Cause::NoRandom,
+        // the second name couldn't be taken away
+        CopyError::PartLeft(_) => return Err(error),
+        CopyError::Damaged | CopyError::NotSealed | CopyError::NoKey => Cause::Damaged,
+    };
+    discard(part, cause)?;
+    Err(error)
+}
+
 /// Seals the backup at `src` as an off-site copy at `dest` (mode 600), under the outer key of `data_key`, and gives that
 /// key's id.
 ///
@@ -597,8 +613,41 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
 /// the disk, and leaves a file already at either name as it is (`Exists`). Whether `src` is named as a backup is the
 /// caller's.
 pub fn seal_copy(src: &Path, dest: &Path, data_key: &DataKey) -> Result<KeyId, CopyError> {
-    let _ = (src, dest, data_key, Sealer::<File>::new);
-    Err(CopyError::Damaged)
+    // a link that leads nowhere is there too
+    if dest.symlink_metadata().is_ok() {
+        return Err(CopyError::Exists);
+    }
+    let mut from = File::open(src).map_err(failed)?;
+    let OuterKey(key) = outer_key(data_key);
+    let part = part_of(dest);
+    let out = new_file(&part)?;
+    settle(write_sealed(&mut from, &key, out), &part, dest)?;
+    Ok(key.id())
+}
+
+/// The stream of what `from` holds into `out`, and onto the disk
+fn write_sealed(from: &mut File, key: &DataKey, out: File) -> Result<(), CopyError> {
+    let why = |error| match error {
+        VaultError::Io(kind) => CopyError::Io(kind),
+        VaultError::NoRandom => CopyError::NoRandom,
+        // more chunks than a stream can number: the one other way a sealer fails
+        _ => CopyError::Io(ErrorKind::FileTooLarge),
+    };
+    let mut sealer = Sealer::new(out, key).map_err(why)?;
+    let mut piece = Zeroizing::new(vec![0; CHUNK]);
+    loop {
+        let count = match from.read(&mut piece) {
+            Ok(0) => break,
+            Ok(count) => count,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(failed(error)),
+        };
+        let read = piece
+            .get(..count)
+            .ok_or(CopyError::Io(ErrorKind::InvalidData))?;
+        sealer.write(read).map_err(why)?;
+    }
+    sealer.finish().map_err(why)?.sync_all().map_err(failed)
 }
 
 /// Removes a part after a failure; `PartLeft` with its cause where it can't be

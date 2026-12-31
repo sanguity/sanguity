@@ -232,7 +232,14 @@ fn read_body(body: &[u8], password: Option<Secret>) -> Result<PhoneKeys, PhoneEr
 /// begins as a sealed stream, or is empty, was cut short. A length above [`MOST`] is `Damaged`, so that no more is read
 /// for a keys' part; the one a `Version2` says is still the file's own word, for the caller to hold to the file's size.
 pub fn trailer(tail: &[u8]) -> Result<Trailer, PhoneError> {
-    Ok(mark_of(tail))
+    match mark_of(tail) {
+        Trailer::Version2 { keys_len }
+            if !usize::try_from(keys_len).is_ok_and(|length| length <= MOST) =>
+        {
+            Err(PhoneError::Damaged)
+        }
+        said => Ok(said),
+    }
 }
 
 fn mark_of(tail: &[u8]) -> Trailer {

@@ -17,7 +17,7 @@
 use std::fmt;
 use std::hint::black_box;
 use std::io::ErrorKind;
-use std::sync::{Condvar, Mutex};
+use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use argon2::{Algorithm, Argon2, Block, Params, Version};
@@ -49,7 +49,7 @@ const CURRENT: Costs = Costs {
     t: 3,
     p: 4,
 };
-/// The most a stored hash may ask for
+/// The most a stored hash may ask for and still be read; `Passwords::check` takes none above `CURRENT`
 const MOST: Costs = Costs {
     m: 262_144,
     t: 10,
@@ -117,6 +117,13 @@ fn argon2id(secret: &[u8], salt: &[u8], costs: Costs, out: &mut [u8]) -> Result<
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
         .hash_password_into_with_memory(secret, salt, out, memory.as_mut_slice())
         .map_err(|_| VaultError::TooLarge)
+}
+
+impl Costs {
+    /// Whether none of the three is above `most`'s
+    fn within(self, most: Self) -> bool {
+        self.m <= most.m && self.t <= most.t && self.p <= most.p
+    }
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -237,7 +244,7 @@ impl Passwords {
     pub fn new(pepper: Pepper, at_once: usize) -> Self {
         Self {
             pepper,
-            free: Mutex::new(at_once),
+            free: Mutex::new(at_once.max(1)),
             freed: Condvar::new(),
         }
     }
@@ -250,21 +257,85 @@ impl Passwords {
     /// Waits for a turn, for [`WAIT`] at most. `hash` and `check` take their own: this is for their tests.
     #[doc(hidden)]
     pub fn turn(&self) -> Result<Turn<'_>, PasswordError> {
+        // the count is whole at every point the lock is let go, so a poisoned one is as good
+        let free = self.free.lock().unwrap_or_else(PoisonError::into_inner);
+        let (mut free, _) = self
+            .freed
+            .wait_timeout_while(free, WAIT, |free| *free == 0)
+            .unwrap_or_else(PoisonError::into_inner);
+        if *free == 0 {
+            return Err(PasswordError::Busy);
+        }
+        *free -= 1;
         Ok(Turn(self))
     }
 
     /// The hash to store of `password`, as Python writes one
     pub fn hash(&self, password: &str) -> Result<String, PasswordError> {
-        let _ = (password, &self.free, &self.freed);
-        Err(PasswordError::Busy)
+        let salt = random::<SALT_LEN>().map_err(PasswordError::Failed)?;
+        let secret = self.pepper.peppered(password);
+        let mut hash = [0; HASH_LEN];
+        {
+            let _turn = self.turn()?;
+            argon2id(secret.as_bytes(), salt.as_slice(), CURRENT, &mut hash)
+                .map_err(PasswordError::Failed)?;
+        }
+        let Costs { m, t, p } = CURRENT;
+        let (salt, hash) = (base::encode(salt.as_slice()), base::encode(&hash));
+        Ok(format!(
+            "{PEPPERED}$argon2id$v=19$m={m},t={t},p={p}${}${}",
+            salt.trim_end_matches('='),
+            hash.trim_end_matches('=')
+        ))
     }
 
     /// Whether `typed` is the password `stored` was made from. `None`, for no account or no password set, a text that
     /// isn't a hash and a hash of costs above today's are each `No`, after the work of a check at today's costs.
     #[must_use = "the answer says whether the password is the one"]
     pub fn check(&self, stored: Option<&str>, typed: &str) -> Result<Checked, PasswordError> {
-        let _ = (stored, typed);
-        Err(PasswordError::Busy)
+        // the hash to compare with, and whether it was made with the pepper
+        let held = stored.and_then(|stored| {
+            let (text, peppered) = match stored.strip_prefix(PEPPERED) {
+                Some(text) => (text, true),
+                None => (stored, false),
+            };
+            let read = read(text).filter(|read| read.costs.within(CURRENT))?;
+            Some((read, peppered))
+        });
+        let secret = match held {
+            Some((_, false)) => None,
+            _ => Some(self.pepper.peppered(typed)),
+        };
+        let secret = secret.as_ref().map_or(typed, |peppered| peppered.as_str());
+        let _turn = self.turn()?;
+        let Some((Stored { costs, salt, hash }, _)) = held else {
+            let mut out = Zeroizing::new([0; HASH_LEN]);
+            argon2id(
+                secret.as_bytes(),
+                &[0; SALT_LEN],
+                CURRENT,
+                out.as_mut_slice(),
+            )
+            .map_err(PasswordError::Failed)?;
+            // nothing reads the hash, and it is still to be made
+            black_box(out);
+            return Ok(Checked::No);
+        };
+        let mut out = Zeroizing::new(vec![0; hash.len()]);
+        argon2id(secret.as_bytes(), &salt, costs, &mut out).map_err(PasswordError::Failed)?;
+        Ok(if same(&out, &hash) {
+            Checked::Yes
+        } else {
+            Checked::No
+        })
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        let Passwords { free, freed, .. } = self.0;
+        *free.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        freed.notify_one();
     }
 }
 
