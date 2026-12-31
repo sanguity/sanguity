@@ -136,6 +136,11 @@ impl Pepper {
         Self(kept)
     }
 
+    /// For the keys made from the pepper by hashing it with a label (lookup)
+    pub(crate) fn bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+
     /// HMAC-SHA256(pepper, data)
     pub fn mac(&self, data: &[u8]) -> [u8; 32] {
         // HMAC pads a key to the hash's block with zeros
