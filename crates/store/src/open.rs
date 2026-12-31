@@ -1,19 +1,23 @@
 //! The store: a data folder's database, opened, and what each connection to it is set to
 
 use std::fmt;
+use std::io::ErrorKind;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
+use rusqlite::backup::{Backup, StepResult};
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, ffi};
 use vault::key::Keyring;
 
-use crate::error::StoreError;
-use crate::files::Folder;
-use crate::gate::Passed;
-use crate::lock::{Claim, Lock};
-use crate::schema::{Strictness, Version};
+use crate::error::{Refusal, StoreError};
+use crate::files::{self, Folder, reached};
+use crate::gate::{self, Look, Passed};
+use crate::lock::{self, Claim, Holder, Lock};
+use crate::schema::{self, Strictness, VERSION, Version};
 use crate::tx::{Pool, Read};
 
 /// The SQLite built into the crate
@@ -77,16 +81,36 @@ impl Options {
     }
 }
 
-/// A data folder's database, open. Its fields are dropped in this order: every connection is closed before the lock
-/// is let go of
+/// The name a new database is made under, before it is the database: nothing else has it
+const NEW: &str = "sanguity.db.new";
+/// What SQLite keeps beside a database
+const BESIDE: [&str; 3] = ["-wal", "-shm", "-journal"];
+
+/// A data folder's database, open.
+///
+/// Its fields are dropped in this order: every connection is closed before the lock is let go of, so that whoever takes
+/// it next finds the database closed
 pub struct Store {
     pub(crate) writer: Pool,
     pub(crate) readers: Pool,
-    pub(crate) keys: Keyring,
+    pub(crate) keys: Arc<Keyring>,
     pub(crate) folder: Folder,
     pub(crate) wait: Duration,
+    /// Which file the database was, for a command that runs beside the app
+    pub(crate) beside: Option<(u64, u64)>,
+    sweep_held_back: bool,
+    _closed: Closed,
     _lock: Option<Lock>,
     _claim: Option<Claim>,
+}
+
+/// Lies between the connections and the lock, for a test to look as it is dropped
+struct Closed;
+
+impl Drop for Closed {
+    fn drop(&mut self) {
+        reached("connections_closed");
+    }
 }
 
 impl fmt::Debug for Store {
@@ -95,40 +119,274 @@ impl fmt::Debug for Store {
     }
 }
 
-/// Every way a stub fails
-fn not_yet() -> StoreError {
-    StoreError::Sql {
-        code: ffi::SQLITE_ERROR,
+impl Store {
+    /// Opens the folder that passed the gate and keeps its lock until the store is dropped. Under it: what stopped
+    /// writes left is removed, everything is made the app's own user's alone, a new database is made or the one there
+    /// is opened, and what stopped deletions of profiles left is swept.
+    ///
+    /// Refused as `OtherKey`, with nothing written, where [`crate::gate::enter`] was given other keys than these.
+    ///
+    /// `Refused(Busy)` from the gate and `Busy` from here are the caller's to try again. A restore's note that says it
+    /// is done stays as it is
+    pub fn open(passed: Passed, keys: Keyring, options: Options) -> Result<Store, StoreError> {
+        // before anything is written: the gate tried the data with its keys, and these are to be the same
+        if !passed.tried(&keys) {
+            return Err(Refusal::OtherKey.into());
+        }
+        // first, so that it is dropped last, on every way out
+        let (lock, data, found) = passed.into_parts();
+        let folder = Folder::new(&data);
+        files::clear_temporaries(&folder);
+        files::keep_private(&folder);
+        let store = (|| {
+            if found == Look::New {
+                make_database(&data, &options)?;
+            } else {
+                remove_new(&data)?;
+            }
+            let mut store = Self::connected(folder, keys, &options, None, set_up_first)?;
+            // on a phone the database may lack a profile it had, and nothing yet says whether it does: none is removed
+            store.sweep_held_back = store.sweep(options.strict == Strictness::Server)?;
+            Ok(store)
+        })();
+        match store {
+            Ok(store) => Ok(Store {
+                _lock: Some(lock),
+                ..store
+            }),
+            Err(error) => Err(at_start(error)),
+        }
+    }
+
+    /// The store for a command that runs beside the app, only while the Rust app has the folder: it holds no lock,
+    /// does none of what a start does, and each write is refused once the app has stopped. `Refused(Busy)` where
+    /// nobody has the folder or the app is still starting: try again, the gate first.
+    ///
+    /// [`crate::gate::look`] and [`crate::gate::enter`] refuse the folder to this process while it has the store.
+    ///
+    /// Only writes ask who has the folder: reads and copies go on from the database that was opened, whatever has
+    /// become of the folder since. And while the store lives a start of the app may find the database in use, so a
+    /// command drops it as soon as its work is done. [`crate::gate::enter`] answers `Busy` for as long as that lasts, so
+    /// whoever starts the app tries again until the command is done
+    pub fn beside(folder: &Path, keys: Keyring, options: Options) -> Result<Store, StoreError> {
+        let data = std::fs::canonicalize(folder).map_err(|_| Refusal::CannotWrite)?;
+        // refused where this process has the folder already: its own store is what to use
+        let claim = lock::claim(&data)?;
+        app_has(lock::holder(&data)?)?;
+        gate::note(&data)?;
+        let database = data.join(DATABASE);
+        let which = which(&database).ok_or(Refusal::Busy)?;
+        let store = Self::connected(Folder::new(&data), keys, &options, Some(which), |db| {
+            let mode: String = db.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
+            let version: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            if version > VERSION {
+                return Err(Refusal::Newer(version).into());
+            }
+            if version < VERSION {
+                return Err(Refusal::Older(version).into());
+            }
+            gate::ready(db)?;
+            if mode != "wal" {
+                return Err(Refusal::Busy.into());
+            }
+            Ok(())
+        })
+        .map_err(at_start)?;
+        {
+            // so that nothing is sealed with a key the data isn't sealed with
+            let db = store.readers.take(store.wait)?;
+            gate::key(&db.db, &data, Some(&store.keys))?;
+        }
+        Ok(Store {
+            _claim: Some(claim),
+            ..store
+        })
+    }
+
+    /// The connections to the database that is there, none of which makes one. `first` is done on the writer before
+    /// the others are made
+    fn connected(
+        folder: Folder,
+        keys: Keyring,
+        options: &Options,
+        beside: Option<(u64, u64)>,
+        first: impl FnOnce(&Connection) -> Result<(), StoreError>,
+    ) -> Result<Store, StoreError> {
+        let path = folder.data().join(DATABASE);
+        let writer = connect(&path, options)?;
+        first(&writer)?;
+        let readers = (0..options.readers.max(1))
+            .map(|_| {
+                let db = connect(&path, options)?;
+                db.pragma_update(None, "query_only", true)?;
+                Ok(db)
+            })
+            .collect::<Result<Vec<_>, StoreError>>()?;
+        Ok(Store {
+            writer: Pool::new(vec![writer]),
+            readers: Pool::new(readers),
+            keys: Arc::new(keys),
+            folder,
+            wait: options.wait,
+            beside,
+            sweep_held_back: false,
+            _closed: Closed,
+            _lock: None,
+            _claim: None,
+        })
+    }
+
+    /// Whether the start removed no folder of a deleted profile because the table of profiles is not whole, for the
+    /// person to be told: the database is damaged. Always false beside the app and on a phone, which removes none
+    pub fn sweep_held_back(&self) -> bool {
+        self.sweep_held_back
+    }
+
+    /// A temporary copy of the database as it is now, its values sealed as they are: SQLite's own, in memory up to
+    /// [`COPY_KEPT`] and past that in a file without a name. No writer waits for it
+    pub fn copied(&self) -> Result<Copy, StoreError> {
+        let from = self.readers.take(self.wait)?;
+        let mut db = Connection::open("")?;
+        db.pragma_update(None, "cache_size", -(COPY_KEPT >> 10))?;
+        // all of it in one step, which is one moment of the database
+        match Backup::new(&from.db, &mut db)?.step(-1)? {
+            StepResult::Done => {}
+            _ => return Err(StoreError::Busy),
+        }
+        every_connection(&db, self.wait)?;
+        db.pragma_update(None, "query_only", true)?;
+        Ok(Copy {
+            db,
+            keys: Arc::clone(&self.keys),
+        })
     }
 }
 
-impl Store {
-    /// Whether the start removed no folder of a deleted profile because the table of profiles is not whole
-    pub fn sweep_held_back(&self) -> bool {
-        false
-    }
+/// Bytes of a copy that stay in memory
+const COPY_KEPT: i64 = 16 << 20;
 
-    /// Opens the folder that passed the gate
-    pub fn open(passed: Passed, keys: Keyring, options: Options) -> Result<Store, StoreError> {
-        drop((passed, keys, options));
-        Err(not_yet())
+/// A connection to the database at `path`, a full path with no link in it, which has to be there
+fn connect(path: &Path, options: &Options) -> Result<Connection, StoreError> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+        | OpenFlags::SQLITE_OPEN_NOFOLLOW
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let db = Connection::open_with_flags(path, flags)?;
+    // SQLite opens what it can't write to for reading alone, and says nothing: asked before anything is read, which
+    // would make a `-shm` that nothing can open again
+    if db.is_readonly("main")? {
+        return Err(StoreError::ReadOnly);
     }
+    set(&db, options)?;
+    Ok(db)
+}
 
-    /// The store for a command that runs beside the app
-    pub fn beside(folder: &Path, keys: Keyring, options: Options) -> Result<Store, StoreError> {
-        drop((folder, keys, options));
-        Err(not_yet())
+/// [`every_connection`], and what else the options ask
+fn set(db: &Connection, options: &Options) -> Result<(), StoreError> {
+    every_connection(db, options.wait)?;
+    // what is committed is on the disk
+    db.pragma_update(None, "synchronous", "FULL")?;
+    if options.full_sync {
+        db.pragma_update(None, "fullfsync", true)?;
+        db.pragma_update(None, "checkpoint_fullfsync", true)?;
     }
+    Ok(())
+}
 
-    /// A temporary copy of the database as it is now
-    pub fn copied(&self) -> Result<Copy, StoreError> {
-        Err(not_yet())
+/// Puts the database in WAL, as 0.4.2 keeps it, where it is not
+fn set_up_first(db: &Connection) -> Result<(), StoreError> {
+    let mode: String = db.query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))?;
+    if mode == "wal" {
+        Ok(())
+    } else {
+        Err(StoreError::Busy)
     }
+}
+
+/// What a failure at a start is: one for want of permission says the folder can't be written to
+fn at_start(error: StoreError) -> StoreError {
+    let denied = match &error {
+        StoreError::ReadOnly => true,
+        StoreError::Io(kind) => matches!(
+            kind,
+            ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem
+        ),
+        // SQLITE_PERM and SQLITE_CANTOPEN, whatever their extended codes
+        StoreError::Sql { code } => matches!(code & 0xff, 3 | 14),
+        _ => false,
+    };
+    if denied {
+        Refusal::CannotWrite.into()
+    } else {
+        error
+    }
+}
+
+/// Refused but where the Rust app has the folder
+pub(crate) fn app_has(holder: Holder) -> Result<(), Refusal> {
+    match holder {
+        Holder::Rust => Ok(()),
+        Holder::Python => Err(Refusal::PythonRunning),
+        Holder::Nobody => Err(Refusal::Busy),
+    }
+}
+
+/// Which file is at `path`, a link there not followed, and the file never opened; none where there is none
+pub(crate) fn which(path: &Path) -> Option<(u64, u64)> {
+    let found = std::fs::symlink_metadata(path).ok()?;
+    Some((found.dev(), found.ino()))
+}
+
+/// Removes what a stop while a new database was made left, under the folder's lock
+fn remove_new(data: &Path) -> Result<(), StoreError> {
+    files::remove(&data.join(NEW))?;
+    for suffix in BESIDE {
+        files::remove(&data.join(format!("{NEW}{suffix}")))?;
+    }
+    Ok(())
+}
+
+/// Makes a new install's database under another name, has all of it on disk in the one file, and only then gives it
+/// the database's name: a stop at any step leaves a folder the next start takes as new, or one that is made
+fn make_database(data: &Path, options: &Options) -> Result<(), StoreError> {
+    remove_new(data)?;
+    let new = data.join(NEW);
+    drop(files::new_private(&new)?);
+    reached("new_file");
+    let db = connect(&new, options)?;
+    set_up_first(&db)?;
+    schema::create(&db, options.now, &options.by)?;
+    reached("new_schema");
+    let busy: i64 = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
+    db.close().map_err(|(_, error)| StoreError::from(error))?;
+    // nothing may be left in a `-wal`, which would not go with the file
+    let wal = data.join(format!("{NEW}-wal"));
+    if busy != 0 || std::fs::symlink_metadata(&wal).is_ok_and(|found| found.len() > 0) {
+        return Err(StoreError::Busy);
+    }
+    reached("new_closed");
+    files::sync(&new)?;
+    reached("new_synced");
+    let database = data.join(DATABASE);
+    // a second name is never given over a file, as a rename is: a command of 0.4.2 takes no lock
+    match files::hard_link(&new, &database) {
+        Ok(()) => {
+            reached("new_linked");
+            files::unlink(&new)?;
+        }
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => return Err(StoreError::Busy),
+        // a file system without hard links, as a phone's
+        Err(_) if which(&database).is_none() => files::rename(&new, &database)?,
+        Err(_) => return Err(StoreError::Busy),
+    }
+    reached("new_named");
+    files::sync_folder_of(&database);
+    Ok(())
 }
 
 /// A temporary copy of the database, which goes as it is dropped
 pub struct Copy {
     db: Connection,
+    keys: Arc<Keyring>,
 }
 
 impl fmt::Debug for Copy {
@@ -138,14 +396,20 @@ impl fmt::Debug for Copy {
 }
 
 impl Copy {
+    /// Runs `f` on the copy
     pub fn read<T, E: From<StoreError>>(
         &self,
         f: impl FnOnce(&Read<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
-        drop((f, &self.db));
-        Err(not_yet().into())
+        f(&Read {
+            db: &self.db,
+            keys: &self.keys,
+        })
     }
 }
+
+/// The database's name in the data folder
+pub(crate) const DATABASE: &str = "sanguity.db";
 
 /// How long the quiet open waits for another's lock on the database: under the folder's lock nobody holds one for long
 const LOOK_WAIT: Duration = Duration::from_secs(1);

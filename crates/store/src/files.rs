@@ -158,9 +158,14 @@ pub fn make_folders(path: &Path) -> Result<(), StoreError> {
     }
 }
 
+/// What `path` holds on disk. It opens and closes the file: never call it for a database a connection has
+pub(crate) fn sync(path: &Path) -> io::Result<()> {
+    File::open(path)?.sync_all()
+}
+
 /// The folder's record of a new name in it on disk too. As in Python, a folder that can't be opened or synced is no
 /// failure: the file is in place
-fn sync_folder_of(path: &Path) {
+pub(crate) fn sync_folder_of(path: &Path) {
     let folder = path.parent().filter(|up| !up.as_os_str().is_empty());
     File::open(folder.unwrap_or(Path::new(".")))
         .and_then(|folder| folder.sync_all())

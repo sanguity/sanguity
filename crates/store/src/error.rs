@@ -15,7 +15,7 @@ pub enum Refusal {
     Running,
     /// The Python app, or one of its commands, has the folder
     PythonRunning,
-    /// The folder changed while it was looked at
+    /// The folder changed while it was looked at, or who has it did: the caller tries again
     Busy,
     /// The database is of this schema, which is newer
     Newer(i64),

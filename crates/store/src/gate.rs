@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use pycompat::json::{self, Int, Options, Value};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OptionalExtension, params};
-use vault::key::Keyring;
+use vault::key::{KeyId, Keyring};
 use vault::seal::open_field;
 
 use crate::error::{Refusal, StoreError};
@@ -165,6 +165,9 @@ pub struct Settled {
 
 /// A folder that passed, with its lock held: the only way to a store
 pub struct Passed {
+    /// The ids of the keys the data was tried with, none of them a secret; none where no keys were given, which passes
+    /// only where nothing is sealed
+    keys: Option<Vec<KeyId>>,
     lock: Lock,
     folder: PathBuf,
     found: Look,
@@ -172,6 +175,17 @@ pub struct Passed {
 }
 
 impl Passed {
+    /// Whether these keys are the ones the data was tried with, in their order, or it was tried with none
+    pub(crate) fn tried(&self, keys: &Keyring) -> bool {
+        let tried = self.keys.as_ref();
+        tried.is_none_or(|tried| *tried == ids(keys))
+    }
+
+    /// The lock, the folder and what is in it
+    pub(crate) fn into_parts(self) -> (Lock, PathBuf, Look) {
+        (self.lock, self.folder, self.found)
+    }
+
     pub fn lock(&self) -> &Lock {
         &self.lock
     }
@@ -239,11 +253,16 @@ fn enter_with(
     };
     let judged = judge(&folder, keys, || between(Moment::Read))?;
     Ok(Passed {
+        keys: keys.map(ids),
         lock,
         folder,
         found: judged.look,
         restore_done: judged.restore_done,
     })
+}
+
+fn ids(keys: &Keyring) -> Vec<KeyId> {
+    keys.keys().map(|key| key.id()).collect()
 }
 
 struct Judged {
@@ -325,7 +344,7 @@ fn read_folder(folder: &Path, keys: Option<&Keyring>) -> Result<Judged, Refusal>
     never_made(folder, profiles::given(&db).map_err(unread)?)?;
     let connected: i64 = db
         .query_row(
-            "SELECT COUNT(*) FROM connections WHERE state IS NOT 'disconnected'",
+            "SELECT COUNT(*) FROM connections NOT INDEXED WHERE state IS NOT 'disconnected'",
             [],
             |row| row.get(0),
         )
@@ -417,7 +436,7 @@ fn beside(path: &Path) -> Result<u64, Refusal> {
 
 /// Refused while a restore's note is there, but for one that says it is done and has only its tidying left, which
 /// this answers true for. Read as `backup._under_way` reads it
-fn note(folder: &Path) -> Result<bool, Refusal> {
+pub(crate) fn note(folder: &Path) -> Result<bool, Refusal> {
     let path = folder.join(NOTE);
     let Some(found) = there(&path)? else {
         return Ok(false);
@@ -487,7 +506,7 @@ fn set_aside(name: &str) -> bool {
 }
 
 /// The row of `ready.py`, taken by its rule
-fn ready(db: &Connection) -> Result<Settled, Refusal> {
+pub(crate) fn ready(db: &Connection) -> Result<Settled, Refusal> {
     // a view of that name would run what it says
     let table: bool = db
         .query_row(
@@ -501,7 +520,7 @@ fn ready(db: &Connection) -> Result<Settled, Refusal> {
     }
     let text = db
         .query_row(
-            "SELECT v FROM meta WHERE k = 'ready_for_0.5.0' AND octet_length(v) <= ?1",
+            "SELECT v FROM meta NOT INDEXED WHERE k = 'ready_for_0.5.0' AND octet_length(v) <= ?1",
             [MOST],
             |row| row.get::<_, rusqlite::types::Value>(0),
         )
@@ -602,12 +621,12 @@ type Tried = Option<String>;
 /// `atrest.check_key`, with vault's strict opening and no key made. Where something is sealed there have to be keys,
 /// and the pepper has to open where it is sealed text, else the first sealed document path, or else the first sealed
 /// value there is
-fn key(db: &Connection, folder: &Path, keys: Option<&Keyring>) -> Result<(), Refusal> {
+pub(crate) fn key(db: &Connection, folder: &Path, keys: Option<&Keyring>) -> Result<(), Refusal> {
     let pepper: Option<(bool, Option<String>)> = db
         .query_row(
             "SELECT ifnull(octet_length(v) > ?1, 0), \
              CASE WHEN typeof(v) = 'text' AND octet_length(v) <= ?1 THEN v END \
-             FROM meta WHERE k = 'pepper'",
+             FROM meta NOT INDEXED WHERE k = 'pepper'",
             [MOST],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
@@ -634,9 +653,9 @@ fn key(db: &Connection, folder: &Path, keys: Option<&Keyring>) -> Result<(), Ref
 fn pepper_there(db: &Connection) -> Result<(), Refusal> {
     let lost: bool = db
         .query_row(
-            "SELECT NOT EXISTS(SELECT 1 FROM meta WHERE k = 'pepper' AND v IS NOT NULL) \
-             AND (EXISTS(SELECT 1 FROM users WHERE pw_hash LIKE 'pepper1:%') \
-             OR EXISTS(SELECT 1 FROM recovery_codes WHERE code_hash LIKE 'h1:%'))",
+            "SELECT NOT EXISTS(SELECT 1 FROM meta NOT INDEXED WHERE k = 'pepper' AND v IS NOT NULL) \
+             AND (EXISTS(SELECT 1 FROM users NOT INDEXED WHERE pw_hash LIKE 'pepper1:%') \
+             OR EXISTS(SELECT 1 FROM recovery_codes NOT INDEXED WHERE code_hash LIKE 'h1:%'))",
             [],
             |row| row.get(0),
         )
@@ -652,7 +671,7 @@ fn first_sealed(db: &Connection) -> Result<Option<Tried>, Refusal> {
     for (table, column) in SEALED_COLUMNS {
         // the filter reads no over-long value either: whatever it holds is taken as one to open
         let sql = format!(
-            "SELECT CASE WHEN octet_length({column}) <= ?2 THEN {column} END FROM {table} \
+            "SELECT CASE WHEN octet_length({column}) <= ?2 THEN {column} END FROM {table} NOT INDEXED \
              WHERE CASE WHEN octet_length({column}) <= ?2 THEN {column} GLOB ?1 \
              ELSE {column} IS NOT NULL END LIMIT 1"
         );

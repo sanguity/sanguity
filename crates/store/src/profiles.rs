@@ -237,13 +237,17 @@ impl fmt::Debug for Aside {
 }
 
 /// The folders of deleted profiles, to go once the count moved past them is saved
-pub(crate) struct Swept(Vec<PathBuf>);
+pub(crate) struct Swept {
+    gone: Vec<PathBuf>,
+    /// None was removed because the table of profiles is not [`whole`]
+    pub(crate) held_back: bool,
+}
 
 impl Swept {
     /// Removes them, once the transaction has committed. Returns how many there were
     pub(crate) fn committed(self) -> u64 {
         reached("sweeping");
-        self.0.iter().fold(0, |count, path| {
+        self.gone.iter().fold(0, |count, path| {
             files::remove_tree(path).ok(); // weakened: as in Python; the next start's sweep tries again
             reached("swept_one");
             count + 1
@@ -261,7 +265,7 @@ impl fmt::Debug for Swept {
 pub(crate) fn given(db: &Connection) -> Result<i64, StoreError> {
     Ok(db.query_row(
         "SELECT MAX(IFNULL((SELECT seq FROM sqlite_sequence WHERE name='profiles'), 0),
-                    IFNULL((SELECT MAX(id) FROM profiles), 0))",
+                    IFNULL((SELECT MAX(id) FROM profiles NOT INDEXED), 0))",
         [],
         |row| row.get(0),
     )?)
@@ -308,10 +312,24 @@ pub(crate) fn delete_profile_folder(
     })
 }
 
+/// Whether the table of profiles is whole: SQLite finds no fault in it, and none of its indexes has a row it has not.
+/// Where it isn't, a profile may be missing from it that is one, and no folder is removed
+fn whole(db: &Connection) -> Result<bool, StoreError> {
+    let mut check = db.prepare("PRAGMA integrity_check(profiles)")?;
+    let mut said = check.query([])?;
+    while let Some(row) = said.next()? {
+        if row.get_ref(0)?.as_str().ok() != Some("ok") {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// At the start (`profiles.sweep`), within a transaction: a folder moved aside whose profile is still there is put
 /// back, and the folders of profiles that are gone are handed back to be removed, the profiles' id count moved past
 /// them so that no new profile is given one of their ids. Refused, with nothing changed, where a folder the database
-/// never made holds a file. `may_remove` is false on a phone whose database may lack a profile: then nothing goes
+/// never made holds a file. Nothing is removed where `may_remove` is false, as on a phone, whose database may lack a
+/// profile, or where the table of profiles is not [`whole`]
 pub(crate) fn sweep(
     db: &Connection,
     folder: &Folder,
@@ -325,10 +343,13 @@ pub(crate) fn sweep(
         return Err(Refusal::UnknownFolders(unknown).into());
     }
     let mut live = HashSet::new();
-    let mut rows = db.prepare("SELECT id FROM profiles")?;
+    // from the table: an index that lacks a row would have a profile that is there taken for gone
+    let mut rows = db.prepare("SELECT id FROM profiles NOT INDEXED")?;
     for id in rows.query_map([], |row| row.get::<_, i64>(0))? {
         live.insert(id?);
     }
+    let held_back = may_remove && !whole(db)?;
+    let may_remove = may_remove && !held_back;
     let mut gone = Vec::new();
     let mut top = 0;
     for one in found {
@@ -357,18 +378,8 @@ pub(crate) fn sweep(
             )?;
         }
     }
-    Ok(Swept(gone))
+    Ok(Swept { gone, held_back })
 }
-
-// Nothing outside the tests calls these yet: naming them here keeps them until the transactions do
-const _: () = {
-    let _ = (
-        delete_profile_folder,
-        sweep,
-        Aside::committed,
-        Swept::committed,
-    );
-};
 
 #[cfg(test)]
 #[path = "../tests/unit/profile_folders.rs"]

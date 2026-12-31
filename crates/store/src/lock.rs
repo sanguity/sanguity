@@ -88,6 +88,16 @@ pub fn holder(folder: &Path) -> Result<Holder, StoreError> {
     Ok(ask(&file, &mut pause)?.unwrap_or(Holder::Nobody))
 }
 
+/// Who holds the lock of `folder`, asked once and without waiting: a restore or a command that holds it for a moment
+/// can be taken for what it looks like. For a command beside the app, which has asked [`holder`] before and asks again
+/// before each thing it saves
+pub(crate) fn holder_now(folder: &Path) -> Result<Holder, StoreError> {
+    let Some(file) = open(folder)? else {
+        return Ok(Holder::Nobody);
+    };
+    Ok(once(&file)?.unwrap_or(Holder::Nobody))
+}
+
 /// The lock, for the app, a restore, putting one back or resealing. The file is made where it isn't there: a caller
 /// that may not write to a folder it would refuse asks the gate first
 pub fn take(folder: &Path) -> Result<Lock, Refusal> {
@@ -168,25 +178,30 @@ fn pause() {
 fn ask(file: &File, pause: &mut dyn FnMut()) -> io::Result<Option<Holder>> {
     let mut again = AGAIN;
     loop {
-        match file.try_lock() {
-            Ok(()) => return Ok(None),
-            Err(TryLockError::Error(error)) => return Err(error),
-            Err(TryLockError::WouldBlock) => {}
-        }
-        // shared goes beside shared alone
-        let holder = match file.try_lock_shared() {
-            Ok(()) => {
-                file.unlock()?;
-                Holder::Python
-            }
-            Err(TryLockError::Error(error)) => return Err(error),
-            Err(TryLockError::WouldBlock) => Holder::Rust,
-        };
-        if again == 0 {
-            return Ok(Some(holder));
+        let holder = once(file)?;
+        if holder.is_none() || again == 0 {
+            return Ok(holder);
         }
         again -= 1;
         pause();
+    }
+}
+
+/// [`ask`], one time
+fn once(file: &File) -> io::Result<Option<Holder>> {
+    match file.try_lock() {
+        Ok(()) => return Ok(None),
+        Err(TryLockError::Error(error)) => return Err(error),
+        Err(TryLockError::WouldBlock) => {}
+    }
+    // shared goes beside shared alone
+    match file.try_lock_shared() {
+        Ok(()) => {
+            file.unlock()?;
+            Ok(Some(Holder::Python))
+        }
+        Err(TryLockError::Error(error)) => Err(error),
+        Err(TryLockError::WouldBlock) => Ok(Some(Holder::Rust)),
     }
 }
 
