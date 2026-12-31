@@ -1493,14 +1493,16 @@ class RustJobs(unittest.TestCase):
 
     def test_the_rust_job_runs_every_test_only_it_is_left_with(self):
         runs = [st.get("run") for st in self.jobs()["rust"]["steps"]]
-        for command in ("python3 tests/test_pycompat_data.py", self.TABLES, "python3 tests/test_rust_parity.py"):
+        for command in ("python3 tests/test_pycompat_data.py", self.TABLES, "python3 tests/test_rust_parity.py",
+                        "python3 tests/test_rust_import.py"):
             self.assertIn(command, runs)
         folder = os.path.join(changelog.ROOT, "tests")
         only = [f for f in os.listdir(folder)
                 if any(fnmatch.fnmatch("tests/" + f, p) for p in changes.RUST_ONLY)]
         self.assertGreater(len(only), 20)
         for f in only:
-            self.assertTrue(f.startswith("test_table_") or f in ("test_pycompat_data.py", "test_rust_parity.py"), f)
+            self.assertTrue(f.startswith("test_table_")
+                            or f in ("test_pycompat_data.py", "test_rust_parity.py", "test_rust_import.py"), f)
 
     def test_the_comparison_of_python_and_rust(self):
         for p in ("tools/parity.py", "tests/test_rust_parity.py"):
@@ -1510,6 +1512,13 @@ class RustJobs(unittest.TestCase):
             "SANGUITY_PARITY": "1",   # without it a missing cargo would skip the module
             # a pull request has the same input every time it runs, a push the day's
             "SANGUITY_PARITY_SEED": "${{ github.event_name == 'pull_request' && '17' || '' }}"})
+        self.assertNotIn("if", step)
+
+    def test_the_comparison_of_an_importer(self):
+        self.assertEqual(self.runs("tests/test_rust_import.py"), (True, False, False, False))
+        self.assertTrue(self.runs("tools/recorder/compare.py")[0], "it reads the two recordings")
+        step = next(st for st in self.jobs()["rust"]["steps"] if st.get("run") == "python3 tests/test_rust_import.py")
+        self.assertEqual(step["env"], {"SANGUITY_PARITY": "1"})   # without it a missing cargo would skip the module
         self.assertNotIn("if", step)
 
     def test_ci_itself_pushes_and_no_list(self):
@@ -1583,7 +1592,7 @@ class RustJobs(unittest.TestCase):
                  ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
                  ".github/codeql/x.yml", "tools/pycompat_tables/x.py", "tools/parity.py", "tests/test_rust_parity.py",
                  "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
-                 "tests/test_table_x.py")
+                 "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
