@@ -171,6 +171,24 @@ fn source_keys_match_python() {
     });
 }
 
+/// A key to look for hashes as a stored one does, and a blank one is none
+#[test]
+fn a_searched_key_is_the_stored_hash_or_none() {
+    held("source", 56, text, |n, key| {
+        let keys = SourceKeys::from(&pepper(n));
+        let stored = keys.hash(&text(key));
+        assert_eq!(
+            keys.search(&text(key)),
+            (!stored.is_empty()).then(|| stored.clone())
+        );
+        stored
+    });
+    let keys = SourceKeys::from(&pepper("0"));
+    for blank in ["", " ", "\t\n\u{a0}\u{3000}"] {
+        assert_eq!(keys.search(blank), None, "{blank:?}");
+    }
+}
+
 #[test]
 fn blank_source_key_is_empty() {
     let keys = SourceKeys::from(&pepper("0"));

@@ -677,6 +677,7 @@ fn clippy_is_loosened_only_for_tests_and_refuses_rusts_own_text_methods() -> io:
             "{ path = \"char::is_whitespace\", reason = \"not Python's isspace(): use pycompat::text::is_space\" },",
             "{ path = \"char::is_alphanumeric\", reason = \"not Python's isalnum(): use pycompat::text::major, L or N\" },",
             "{ path = \"char::is_numeric\", reason = \"not Unicode 15.0's numbers: use pycompat::text::major, N\" },",
+            "{ path = \"str::to_uppercase\", reason = \"not Python's upper(): none yet, write it in pycompat with a table\" },",
             "{ path = \"char::to_uppercase\", reason = \"not Python's upper(): none yet, write it in pycompat with a table\" },",
             "{ path = \"f64::round\", reason = \"halves go away from zero, not Python's round(): use pycompat::number::round_to(x, 0)\" },",
             "{ path = \"f32::round\", reason = \"halves go away from zero, not Python's round(): use pycompat::number::round_to(f64::from(x), 0)\" },",

@@ -5,8 +5,8 @@ use std::str::Chars;
 use std::time::{Duration, Instant};
 
 use vault::password::{
-    Checked, PasswordError, Passwords, Pepper, WAIT, needs_rehash, new_recovery_codes, new_token,
-    recovery_hash, recovery_matches, same, token_hash,
+    Checked, Passwords, Pepper, WAIT, needs_rehash, new_recovery_codes, new_token, recovery_hash,
+    recovery_matches, same, token_hash,
 };
 
 const TABLE: &str = include_str!("data/passwords.tsv");
@@ -408,8 +408,8 @@ fn no_account_is_a_no() {
     }
 }
 
-/// No account, a stored value that isn't a hash and one of costs above today's are each answered no sooner than a wrong
-/// password for a hash of today's costs
+/// No account, a stored value that isn't a hash, one of costs above today's and a wrong password for one of costs below
+/// are each answered no sooner than a wrong password for a hash of today's costs
 #[test]
 fn every_no_costs_as_much_as_a_wrong_password() {
     let passwords = passwords();
@@ -419,23 +419,32 @@ fn every_no_costs_as_much_as_a_wrong_password() {
         .map(|row| row.1)
         .unwrap();
     let above = checks("above", 7).remove(0).1;
+    // and one of costs below today's, with the pepper and from before it
+    let low = checks("check", 104)
+        .into_iter()
+        .find(|row| row.3 && row.1.starts_with("pepper1:") && row.1.contains("$m=64,t=1,p=1$"))
+        .map(|row| row.1)
+        .unwrap();
+    let bare = low.strip_prefix("pepper1:").unwrap();
     let others = [
         None,
         Some(""),
         Some("plain"),
         Some("pepper1:$argon2id$"),
         Some(above.as_str()),
+        Some(low.as_str()),
+        Some(bare),
     ];
     // in turns, so that a busy machine slows all alike
     let mut wrong = Duration::MAX;
-    let mut took = [Duration::MAX; 5];
+    let mut took = [Duration::MAX; 7];
     for _ in 0..3 {
         wrong = wrong.min(timed(&|| {
             assert!(!takes(&passwords, &today, "made-up password"));
         }));
         for (least, stored) in took.iter_mut().zip(others) {
             *least = (*least).min(timed(&|| {
-                assert_eq!(passwords.check(stored, "made-up password"), Ok(Checked::No));
+                assert_eq!(passwords.check(stored, "mistyped"), Ok(Checked::No));
             }));
         }
     }
@@ -450,53 +459,4 @@ fn every_no_costs_as_much_as_a_wrong_password() {
 #[test]
 fn the_server_waits_two_seconds_for_a_turn() {
     assert_eq!(WAIT, Duration::from_secs(2));
-}
-
-/// As many turns as `Passwords` was made for, and 1 where it was made for 0
-#[test]
-fn with_every_turn_taken_a_check_and_a_hash_are_busy() {
-    for (at_once, turns) in [(0, 1), (1, 1), (3, 3)] {
-        let passwords = Passwords::new(pepper(), at_once);
-        let held: Vec<_> = (0..turns).map(|_| passwords.turn().unwrap()).collect();
-        let started = Instant::now();
-        assert_eq!(passwords.turn().err(), Some(PasswordError::Busy));
-        assert!(started.elapsed() >= WAIT, "{at_once}");
-        assert_eq!(
-            passwords.check(None, "made-up password"),
-            Err(PasswordError::Busy)
-        );
-        assert_eq!(
-            passwords.check(Some("plain"), "made-up password"),
-            Err(PasswordError::Busy)
-        );
-        assert_eq!(passwords.hash("made-up password"), Err(PasswordError::Busy));
-        drop(held);
-        assert_eq!(
-            passwords.check(None, "made-up password"),
-            Ok(Checked::No),
-            "{at_once}"
-        );
-    }
-}
-
-#[test]
-fn a_check_waits_for_a_turn_that_is_given_back() {
-    let passwords = Passwords::new(pepper(), 1);
-    let turn = passwords.turn().unwrap();
-    std::thread::scope(|scope| {
-        let waiting = scope.spawn(|| passwords.check(None, "made-up password"));
-        std::thread::sleep(Duration::from_millis(200));
-        assert!(!waiting.is_finished());
-        drop(turn);
-        assert_eq!(waiting.join().unwrap(), Ok(Checked::No));
-    });
-}
-
-/// A turn is given back after each hash and check
-#[test]
-fn a_turn_is_given_back() {
-    let passwords = Passwords::new(pepper(), 1);
-    let stored = passwords.hash("made-up password").unwrap();
-    assert!(takes(&passwords, &stored, "made-up password"));
-    assert!(passwords.turn().is_ok());
 }

@@ -184,14 +184,14 @@ class Sealed(unittest.TestCase):
         def seen(name, *wanted):
             self.assertTrue(set(wanted) <= {str(k).split(":")[0] for k in kinds[name]}, f"{name}: {len(kinds[name])}")
 
-        for name in ("sealed::unseal", "sealed::field", "sealed::file", "sealed::stream", "sealed::reseal",
-                     "sealed::field_or_plain", "sealed::file_or_plain", "sealed::reseal_or_plain"):
-            seen(f"{name}", "!unknown", "!damaged")
-        # the strict ones refuse what Python takes as it is
-        for name in ("sealed::field", "sealed::file", "sealed::reseal"):
-            seen(name, "!notsealed")
-        for name, plain in (("field", "field_or_plain"), ("file", "file_or_plain"), ("reseal", "reseal_or_plain")):
-            self.assertNotIn("!notsealed", {str(k).split(":")[0] for k in kinds[f"sealed::{plain}"]}, name)
+        for name in ("unseal", "field", "file", "stream", "reseal"):
+            seen(f"sealed::{name}", "!unknown", "!damaged")
+        # the person's own files are never sealed
+        seen("sealed::original", "!Sealed")
+        # what Python takes as it is, refused but for the person's own files
+        for name in ("unseal", "field", "file", "reseal"):
+            seen(f"sealed::{name}", "!notsealed")
+        self.assertNotIn("!notsealed", {str(k).split(":")[0] for k in kinds["sealed::original"]})
         seen("sealed::open", "!notsealed", "!damaged")
         seen("sealed::stream", "!notsealed")
         seen("sealed::verify", "00", "10", "11")
@@ -405,6 +405,24 @@ class Copy(unittest.TestCase):
             code, out, err = self.run_keys(copy)
             self.assertEqual(code, 0, out + err)
             self.assertIn("damaged documents, refused by both: 1", out)
+
+    def test_a_value_or_document_that_is_not_sealed_is_counted_unread(self):
+        from server import crypto
+        with self.changed() as (copy, db):
+            with parity._Keys(crypto.Keyring(os.path.join(copy, "data_key"))._read()):
+                body = crypto.dec(db.execute("SELECT body FROM events ORDER BY rowid LIMIT 1").fetchone()[0])
+                path = crypto.dec(db.execute("SELECT path FROM documents").fetchone()[0])
+                path = os.path.join(copy, os.path.relpath(path, self.folder))
+                plain = crypto.read_file(path)
+            with db:
+                db.execute("UPDATE events SET body=? WHERE rowid=(SELECT min(rowid) FROM events)", (body,))
+            db.close()
+            with open(path, "wb") as f:
+                f.write(plain)
+            code, out, err = self.run_keys(copy)
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("rows that couldn't be read: 2", out)
+            self.assertEqual([line for line in out.splitlines() if re.search(r" [1-9]\d* +\d+$", line)], [], out)
 
     def test_a_key_twice_in_the_key_file_is_said(self):
         with self.changed() as (copy, db):

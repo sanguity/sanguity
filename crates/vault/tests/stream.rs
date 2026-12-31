@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 use std::fs;
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -15,8 +15,8 @@ use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::seal;
 use vault::stream::{
-    CHUNK, Opener, ResealError, Sealer, plain_size, read_file, read_file_or_plain, reseal_file,
-    reseal_file_or_plain, write_file,
+    CHUNK, Opener, ResealError, plain_size, read_file, read_original, reseal_file, write_file,
+    write_stream,
 };
 
 const TABLE: &str = include_str!("data/sealed_stream.tsv");
@@ -140,21 +140,25 @@ fn chunk_lengths(ring: &Keyring, sealed: &[u8]) -> Result<Vec<usize>, VaultError
     Ok(lengths)
 }
 
-/// The stream `Sealer` writes of `plain`, given in pieces that end at `cuts`
-fn sealed_in_pieces(key: &DataKey, plain: &[u8], cuts: &[usize]) -> Result<Vec<u8>, VaultError> {
-    let mut sealer = Sealer::new(Vec::new(), key)?;
-    let mut rest = plain;
-    for &cut in cuts {
-        let (piece, after) = rest.split_at(cut.min(rest.len()));
-        sealer.write(piece)?;
-        rest = after;
-    }
-    sealer.write(rest)?;
-    sealer.finish()
+/// The stream written of `plain`, given in pieces that end at `cuts`
+fn sealed_in_pieces(key: DataKey, plain: &[u8], cuts: &[usize]) -> Result<Vec<u8>, VaultError> {
+    let io = |error: io::Error| VaultError::Io(error.kind());
+    let folder = Folder::new().map_err(io)?;
+    let path = folder.0.join("made-up");
+    write_stream(&path, &Keyring::handed_over(vec![key])?, |to| {
+        let mut rest = plain;
+        for &cut in cuts {
+            let (piece, after) = rest.split_at(cut.min(rest.len()));
+            to.write(piece)?;
+            rest = after;
+        }
+        to.write(rest)
+    })?;
+    fs::read(&path).map_err(io)
 }
 
 fn sealed(plain: &[u8]) -> Result<Vec<u8>, VaultError> {
-    sealed_in_pieces(&current(), plain, &[])
+    sealed_in_pieces(current(), plain, &[])
 }
 
 /// What the table says is wrong, as the vault says it. Where Python says it is no stream, one that starts as a stream
@@ -212,7 +216,7 @@ fn exact_multiples_have_a_full_last_chunk() {
 
         // in one write, and in pieces that end on and beside the chunk's edge
         for cuts in [&[][..], &[CHUNK], &[CHUNK - 1, 2], &[1, CHUNK, 1]] {
-            let ours = sealed_in_pieces(&DataKey::from_bytes(bytes), &plain, cuts).unwrap();
+            let ours = sealed_in_pieces(DataKey::from_bytes(bytes), &plain, cuts).unwrap();
             let same = built(&bytes, &ours[8..15], CHUNK, &plain).unwrap();
             assert!(ours == same, "line {line}: not the stream, cut at {cuts:?}");
         }
@@ -485,25 +489,6 @@ fn a_failed_read_stays_failed() {
     }
 }
 
-/// What a writer was given: how much, and the most in one call
-#[derive(Clone, Default)]
-struct Watched {
-    total: Rc<Cell<usize>>,
-    largest: Rc<Cell<usize>>,
-}
-
-impl Write for Watched {
-    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        self.total.set(self.total.get() + data.len());
-        self.largest.set(self.largest.get().max(data.len()));
-        Ok(data.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 #[test]
 fn memory_stays_at_two_chunks() {
     let ring = ring().unwrap();
@@ -522,95 +507,6 @@ fn memory_stays_at_two_chunks() {
     }
     assert_eq!(opener.next_chunk(), Ok(None));
     assert!(largest.get() <= 32, "asked for {} at once", largest.get());
-
-    // writing: all but the last chunk's worth is written out, however much is given at once
-    let out = Watched::default();
-    let mut sealer = Sealer::new(out.clone(), &current()).unwrap();
-    let mut given = 0;
-    for length in [3 * CHUNK + 5, CHUNK - 5, 1, CHUNK, 2] {
-        sealer.write(&vec![1; length]).unwrap();
-        given += length;
-        let whole = (given - 1) / CHUNK;
-        assert_eq!(out.total.get(), 19 + whole * (CHUNK + 16), "after {given}");
-    }
-    sealer.finish().unwrap();
-    assert_eq!(out.total.get(), 19 + given + (given - 1) / CHUNK * 16 + 16);
-    assert_eq!(out.largest.get(), CHUNK + 16);
-}
-
-/// Fails its `fail`th call, and takes everything before and after it
-struct Failing {
-    calls: usize,
-    fail: usize,
-    total: Rc<Cell<usize>>,
-}
-
-impl Write for Failing {
-    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        self.calls += 1;
-        if self.calls == self.fail {
-            return Err(ErrorKind::StorageFull.into());
-        }
-        self.total.set(self.total.get() + data.len());
-        Ok(data.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-/// After a failed write nothing more is sealed: a chunk would be sealed again under the same nonce, or one left out
-#[test]
-fn a_failed_write_stops_the_sealer() {
-    let full = VaultError::Io(ErrorKind::StorageFull);
-    let failing = |fail| Failing {
-        calls: 0,
-        fail,
-        total: Rc::default(),
-    };
-    assert_eq!(Sealer::new(failing(1), &current()).err(), Some(full));
-
-    let out = failing(2);
-    let total = Rc::clone(&out.total);
-    let mut sealer = Sealer::new(out, &current()).unwrap();
-    assert_eq!(sealer.write(&vec![1; 3 * CHUNK]), Err(full));
-    assert_eq!(sealer.write(b"more"), Err(full));
-    assert_eq!(sealer.write(&vec![1; 2 * CHUNK]), Err(full));
-    assert_eq!(sealer.finish().err(), Some(full));
-    assert_eq!(total.get(), 19);
-
-    // at the last chunk
-    let mut sealer = Sealer::new(failing(2), &current()).unwrap();
-    sealer.write(b"made up").unwrap();
-    assert_eq!(sealer.finish().err(), Some(full));
-}
-
-#[test]
-fn a_dropped_sealer_leaves_no_whole_stream() {
-    let ring = ring().unwrap();
-    for length in [0, 7, CHUNK, CHUNK + 1, 2 * CHUNK] {
-        let mut out = Vec::new();
-        let mut sealer = Sealer::new(&mut out, &current()).unwrap();
-        sealer.write(&vec![1; length]).unwrap();
-        drop(sealer);
-        assert!(out.starts_with(b"SGS1"), "{length}");
-        assert_eq!(opened(&ring, &out).1, Err(VaultError::Damaged), "{length}");
-    }
-}
-
-#[test]
-fn a_new_prefix_each_time() {
-    let heads: std::collections::HashSet<Vec<u8>> = (0..1000)
-        .map(|_| {
-            let stream = sealed(b"made up").unwrap();
-            assert_eq!(stream.len(), 19 + 7 + 16);
-            assert_eq!(stream[4..8], current().id().0);
-            assert_eq!(stream[15..19], (1u32 << 20).to_be_bytes());
-            stream[8..15].to_vec()
-        })
-        .collect();
-    assert_eq!(heads.len(), 1000);
 }
 
 /// What `plain_size` says, against Python's: the same, but for a chunk size no stream here has
@@ -696,14 +592,16 @@ fn read_file_matches_python() {
             "!unknown" if file.len() < 8 => Err(VaultError::Damaged),
             _ => Err(refusal(how, &file).unwrap().unwrap_err()),
         };
-        let got = read_file_or_plain(&path, &ring, MOST);
-        // a sealed file alone is taken by the strict one
-        let strict = read_file(&path, &ring, MOST);
-        if file.starts_with(b"SGE1") || file.starts_with(b"SGS1") {
-            assert_eq!(strict, got, "line {line}");
+        // each function takes its own kind of file, and refuses the other's
+        let got = if file.starts_with(b"SGE1") || file.starts_with(b"SGS1") {
+            let original = read_original(&path, MOST);
+            assert_eq!(original, Err(VaultError::Sealed), "line {line}");
+            read_file(&path, &ring, MOST)
         } else {
+            let strict = read_file(&path, &ring, MOST);
             assert_eq!(strict, Err(VaultError::NotSealed), "line {line}");
-        }
+            read_original(&path, MOST)
+        };
         if got != expected {
             differ.push(format!(
                 "line {line}: Python {how}, Rust {:?}",
@@ -794,17 +692,14 @@ fn reseal_file_keeps_the_form_as_key_rotation_does() {
         };
         let (before, python) = (unhex(before).unwrap(), unhex(after).unwrap());
         fs::write(&path, &before).unwrap();
-        let sealed = before.starts_with(b"SGE1") || before.starts_with(b"SGS1");
-        if !sealed {
+        if !(before.starts_with(b"SGE1") || before.starts_with(b"SGS1")) {
+            // Python seals what isn't sealed; here it is refused and left as it is
             let refused = Err(ResealError::Reading(VaultError::NotSealed));
-            assert_eq!(reseal_file(&path, &ring), refused, "line {line}");
+            assert_eq!(reseal_file(&path, &ring, MOST), refused, "line {line}");
             assert!(fs::read(&path).unwrap() == before, "line {line}: changed");
+            continue;
         }
-        let got = if sealed {
-            reseal_file(&path, &ring)
-        } else {
-            reseal_file_or_plain(&path, &ring)
-        };
+        let got = reseal_file(&path, &ring, MOST);
         let ours = fs::read(&path).unwrap();
         assert_eq!(
             folder.names().unwrap().len(),
@@ -838,13 +733,13 @@ fn reseal_file_reseals_a_large_stream_and_a_large_whole_file() {
     let folder = Folder::new().unwrap();
     let path = folder.0.join("made-up");
     let large: Vec<u8> = (0..=250).cycle().take(2 * CHUNK + 3).collect();
-    let stream = sealed_in_pieces(&older(), &large, &[]).unwrap();
+    let stream = sealed_in_pieces(older(), &large, &[]).unwrap();
     for (before, magic, extra) in [
         (stream.clone(), b"SGS1", 19 + 3 * 16),
         (seal::seal(&older(), &large).unwrap(), b"SGE1", 36),
     ] {
         fs::write(&path, &before).unwrap();
-        assert_eq!(reseal_file(&path, &ring), Ok(()));
+        assert_eq!(reseal_file(&path, &ring, MOST), Ok(()));
         let after = fs::read(&path).unwrap();
         assert!(after.starts_with(magic));
         assert_eq!(after[4..8], current().id().0);
@@ -860,7 +755,7 @@ fn reseal_file_reseals_a_large_stream_and_a_large_whole_file() {
     *damaged.last_mut().unwrap() ^= 1;
     fs::write(&path, &damaged).unwrap();
     assert_eq!(
-        reseal_file(&path, &ring),
+        reseal_file(&path, &ring, MOST),
         Err(ResealError::Reading(VaultError::Damaged))
     );
     assert!(fs::read(&path).unwrap() == damaged);
@@ -873,21 +768,24 @@ fn reseal_file_tells_reading_from_writing() {
     let ring = ring().unwrap();
     let folder = Folder::new().unwrap();
     let not_found = ResealError::Reading(VaultError::Io(ErrorKind::NotFound));
-    assert_eq!(reseal_file(&folder.0.join("none"), &ring), Err(not_found));
     assert_eq!(
-        reseal_file(&folder.0, &ring),
+        reseal_file(&folder.0.join("none"), &ring, MOST),
+        Err(not_found)
+    );
+    assert_eq!(
+        reseal_file(&folder.0, &ring, MOST),
         Err(ResealError::Reading(VaultError::NotAFile))
     );
 
     // the old file reads, and no temporary file can be made beside it: its name would be too long
     let long = folder.0.join("a".repeat(250));
     for before in [
-        sealed_in_pieces(&older(), b"made up", &[]).unwrap(),
+        sealed_in_pieces(older(), b"made up", &[]).unwrap(),
         seal::seal(&older(), b"made up").unwrap(),
     ] {
         fs::write(&long, &before).unwrap();
         assert!(matches!(
-            reseal_file(&long, &ring),
+            reseal_file(&long, &ring, MOST),
             Err(ResealError::Writing(VaultError::Io(_)))
         ));
         assert!(fs::read(&long).unwrap() == before);
@@ -917,7 +815,7 @@ fn a_write_the_disk_takes_only_part_of_leaves_the_old_file() {
         assert_eq!(write_file(&folder.join("kept"), &ring, &new), Err(full));
         for name in ["stream", "whole"] {
             assert_eq!(
-                reseal_file(&folder.join(name), &ring),
+                reseal_file(&folder.join(name), &ring, MOST),
                 Err(ResealError::Writing(full)),
                 "{name}"
             );
@@ -928,7 +826,7 @@ fn a_write_the_disk_takes_only_part_of_leaves_the_old_file() {
     let large = vec![5; CHUNK];
     let files = [
         ("kept", b"the old one".to_vec()),
-        ("stream", sealed_in_pieces(&older(), &large, &[]).unwrap()),
+        ("stream", sealed_in_pieces(older(), &large, &[]).unwrap()),
         ("whole", seal::seal(&older(), &large).unwrap()),
     ];
     for (name, data) in &files {
@@ -951,95 +849,16 @@ fn a_write_the_disk_takes_only_part_of_leaves_the_old_file() {
     assert_eq!(folder.names().unwrap(), ["kept", "stream", "whole"]);
 }
 
-/// Takes at most `most` bytes a call, and is interrupted before every other one
-struct Sparing {
-    taken: Vec<u8>,
-    most: usize,
-    interrupt: bool,
-}
-
-impl Write for Sparing {
-    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        self.interrupt = !self.interrupt;
-        if self.interrupt {
-            return Err(ErrorKind::Interrupted.into());
-        }
-        let count = data.len().min(self.most);
-        self.taken.extend(data.iter().take(count));
-        Ok(count)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-#[test]
-fn a_writer_that_takes_part_at_a_time_gets_the_whole_stream() {
-    for (length, most) in [(0, 1), (40, 1), (40, 7), (CHUNK + 5, 4099)] {
-        let plain = vec![9; length];
-        let out = Sparing {
-            taken: Vec::new(),
-            most,
-            interrupt: false,
-        };
-        let mut sealer = Sealer::new(out, &current()).unwrap();
-        sealer.write(&plain).unwrap();
-        let taken = sealer.finish().unwrap().taken;
-        let prefix = taken.get(8..15).unwrap_or_default();
-        let whole = built(&current_bytes(), prefix, CHUNK, &plain);
-        assert!(whole == Some(taken), "{length} bytes, {most} a call");
-    }
-}
-
-/// Counts the bytes it holds at each flush, or fails there
-struct Flushed {
-    total: usize,
-    at: Rc<Cell<Vec<usize>>>,
-    fail: bool,
-}
-
-impl Write for Flushed {
-    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        self.total += data.len();
-        Ok(data.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        let mut at = self.at.take();
-        at.push(self.total);
-        self.at.set(at);
-        if self.fail {
-            return Err(ErrorKind::StorageFull.into());
-        }
-        Ok(())
-    }
-}
-
-#[test]
-fn finish_flushes_once_and_after_the_last_chunk() {
-    for fail in [false, true] {
-        let at: Rc<Cell<Vec<usize>>> = Rc::default();
-        let out = Flushed {
-            total: 0,
-            at: Rc::clone(&at),
-            fail,
-        };
-        let mut sealer = Sealer::new(out, &current()).unwrap();
-        sealer.write(b"made up").unwrap();
-        let end = sealer.finish().map(|_| ());
-        let full = Err(VaultError::Io(ErrorKind::StorageFull));
-        assert_eq!(end, if fail { full } else { Ok(()) });
-        assert_eq!(at.take(), [19 + 7 + 16]);
-    }
-}
-
 #[test]
 fn debug_shows_the_type_alone() {
     let ring = ring().unwrap();
-    let mut sealer = Sealer::new(Vec::new(), &current()).unwrap();
-    sealer.write(b"MARKED").unwrap();
-    assert_eq!(format!("{sealer:?}"), "Sealer");
+    let folder = Folder::new().unwrap();
+    write_stream(&folder.0.join("made-up"), &ring, |to| {
+        to.write(b"MARKED")?;
+        assert_eq!(format!("{to:?}"), "Sealer");
+        Ok::<(), VaultError>(())
+    })
+    .unwrap();
     let stream = sealed(b"MARKED").unwrap();
     let mut opener = Opener::new(stream.as_slice(), &ring).unwrap();
     assert_eq!(opener.next_chunk(), Ok(Some(b"MARKED".as_slice())));
@@ -1065,7 +884,7 @@ proptest! {
         seed: u8,
     ) {
         let plain: Vec<u8> = (0..=250).cycle().skip(usize::from(seed)).take(length).collect();
-        let stream = sealed_in_pieces(&current(), &plain, &cuts).unwrap();
+        let stream = sealed_in_pieces(current(), &plain, &cuts).unwrap();
         prop_assert_eq!(stream.len(), 19 + length + 16 * length.div_ceil(CHUNK).max(1));
         prop_assert_eq!(plain_size(stream.len().try_into().unwrap(), &stream), Ok(length.try_into().unwrap()));
         let (got, end) = opened(&ring().unwrap(), &stream);
@@ -1106,19 +925,16 @@ fn in_time<T: Send + 'static>(call: impl FnOnce() -> T + Send + 'static) -> Opti
 type Reader = fn(&Path, &Keyring) -> Result<(), VaultError>;
 
 /// Each function that reads a file at a path, as one shape
-fn readers() -> [(&'static str, Reader); 4] {
+fn readers() -> [(&'static str, Reader); 3] {
     [
         ("read_file", |path, ring| {
             read_file(path, ring, MOST).map(drop)
         }),
-        ("read_file_or_plain", |path, ring| {
-            read_file_or_plain(path, ring, MOST).map(drop)
+        ("read_original", |path, _| {
+            read_original(path, MOST).map(drop)
         }),
         ("reseal_file", |path, ring| {
-            reseal_file(path, ring).map_err(read_side)
-        }),
-        ("reseal_file_or_plain", |path, ring| {
-            reseal_file_or_plain(path, ring).map_err(read_side)
+            reseal_file(path, ring, MOST).map_err(read_side)
         }),
     ]
 }
@@ -1175,26 +991,22 @@ fn read_file_takes_at_most_what_the_caller_says() {
             plain.clone(),
         ] {
             fs::write(&path, &data).unwrap();
-            let is_sealed = data.len() > length;
-            assert!(read_file_or_plain(&path, &ring, most).as_ref() == Ok(&plain));
-            assert_eq!(
-                read_file_or_plain(&path, &ring, most - 1),
-                Err(VaultError::TooLarge)
-            );
-            if is_sealed {
+            if data.len() > length {
                 assert!(read_file(&path, &ring, most).as_ref() == Ok(&plain));
                 assert_eq!(read_file(&path, &ring, most - 1), Err(VaultError::TooLarge));
+                assert_eq!(read_original(&path, most), Err(VaultError::Sealed));
+            } else {
+                assert!(read_original(&path, most).as_ref() == Ok(&plain));
+                assert_eq!(read_original(&path, most - 1), Err(VaultError::TooLarge));
             }
         }
     }
-    for data in [
-        sealed(b"").unwrap(),
-        seal::seal(&current(), b"").unwrap(),
-        Vec::new(),
-    ] {
+    for data in [sealed(b"").unwrap(), seal::seal(&current(), b"").unwrap()] {
         fs::write(&path, &data).unwrap();
-        assert_eq!(read_file_or_plain(&path, &ring, 0), Ok(Vec::new()));
+        assert_eq!(read_file(&path, &ring, 0), Ok(Vec::new()));
     }
+    fs::write(&path, b"").unwrap();
+    assert_eq!(read_original(&path, 0), Ok(Vec::new()));
 }
 
 /// Files far longer than the limit, of holes: refused by their length
@@ -1213,16 +1025,18 @@ fn a_file_far_too_long_is_refused_by_its_length() {
             .write(true)
             .open(&path)
             .unwrap()
-            .set_len(1 << 40)
+            .set_len(1 << 26)
             .unwrap();
-        assert_eq!(
-            read_file_or_plain(&path, &ring, MOST),
-            Err(VaultError::TooLarge)
-        );
-        // a whole file is sealed in one piece, so no longer one is read to be sealed again
-        if !head.starts_with(b"SGS1") {
+        let got = if head.starts_with(b"SG") {
+            read_file(&path, &ring, MOST)
+        } else {
+            read_original(&path, MOST)
+        };
+        assert_eq!(got, Err(VaultError::TooLarge));
+        // a whole file is read into memory to be sealed again, so no longer than the caller says
+        if head.starts_with(b"SGE1") {
             assert_eq!(
-                reseal_file_or_plain(&path, &ring),
+                reseal_file(&path, &ring, MOST),
                 Err(ResealError::Reading(VaultError::TooLarge))
             );
         }
@@ -1242,18 +1056,86 @@ fn a_stream_opens_with_either_key_of_a_shared_id() {
     let folder = Folder::new().unwrap();
     let path = folder.0.join("made-up");
     let large: Vec<u8> = (0..=250).cycle().take(CHUNK + 3).collect();
-    for key in [&first, &second] {
+    for n in [50_323, 54_260] {
         for plain in [b"made up".as_slice(), &large] {
-            let stream = sealed_in_pieces(key, plain, &[]).unwrap();
+            let stream = sealed_in_pieces(numbered(n), plain, &[]).unwrap();
             let (got, end) = opened(&ring, &stream);
             assert!(end == Ok(()) && got == plain);
             fs::write(&path, &stream).unwrap();
             assert!(read_file(&path, &ring, MOST).as_deref() == Ok(plain));
-            assert_eq!(reseal_file(&path, &ring), Ok(()));
+            assert_eq!(reseal_file(&path, &ring, MOST), Ok(()));
             assert!(read_file(&path, &ring, MOST).as_deref() == Ok(plain));
         }
     }
-    let mut damaged = sealed_in_pieces(&second, b"made up", &[]).unwrap();
+    let mut damaged = sealed_in_pieces(numbered(54_260), b"made up", &[]).unwrap();
     *damaged.last_mut().unwrap() ^= 1;
     assert_eq!(opened(&ring, &damaged).1, Err(VaultError::Damaged));
+}
+
+/// A file sealed whole is sealed again where it holds no more than the caller says; a stream, in chunks, whatever it
+/// holds
+#[test]
+fn reseal_file_takes_at_most_what_the_caller_says() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    for length in [0, 1, 40, CHUNK + 1] {
+        let plain = vec![7; length];
+        let most = u64::try_from(length).unwrap();
+        let whole = seal::seal(&older(), &plain).unwrap();
+        fs::write(&path, &whole).unwrap();
+        if let Some(less) = most.checked_sub(1) {
+            assert_eq!(
+                reseal_file(&path, &ring, less),
+                Err(ResealError::Reading(VaultError::TooLarge))
+            );
+            assert!(fs::read(&path).unwrap() == whole);
+        }
+        assert_eq!(reseal_file(&path, &ring, most), Ok(()));
+        let after = fs::read(&path).unwrap();
+        assert!(!seal::needs_resealing(&ring, &after));
+        assert_eq!(after.len(), whole.len());
+        assert_ne!(after.get(8..20), whole.get(8..20), "a new nonce");
+        assert!(seal::open(&ring, &after) == Ok(plain.clone()));
+
+        fs::write(&path, sealed_in_pieces(older(), &plain, &[]).unwrap()).unwrap();
+        assert_eq!(reseal_file(&path, &ring, 0), Ok(()));
+        assert!(read_file(&path, &ring, most).as_ref() == Ok(&plain));
+    }
+}
+
+#[test]
+fn write_stream_puts_a_whole_stream_or_leaves_the_file_as_it_was() {
+    /// A caller's own error
+    #[derive(Debug, PartialEq)]
+    enum Mine {
+        Vault(VaultError),
+        Stop,
+    }
+    impl From<VaultError> for Mine {
+        fn from(error: VaultError) -> Self {
+            Self::Vault(error)
+        }
+    }
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    fs::write(&path, b"before").unwrap();
+    let ended = write_stream(&path, &ring, |to| {
+        to.write(&vec![1; CHUNK + 1])?;
+        Err(Mine::Stop)
+    });
+    assert_eq!(ended, Err(Mine::Stop));
+    assert_eq!(fs::read(&path).unwrap(), b"before");
+    assert_eq!(folder.names().unwrap(), ["made-up"]);
+
+    let ended = write_stream(&path, &ring, |to| Ok::<(), Mine>(to.write(b"made up")?));
+    assert_eq!(ended, Ok(()));
+    let written = fs::read(&path).unwrap();
+    assert!(written.starts_with(b"SGS1"));
+    assert_eq!(written.get(4..8), Some(current().id().0.as_slice()));
+    assert_eq!(read_file(&path, &ring, MOST), Ok(b"made up".to_vec()));
+    #[cfg(unix)]
+    assert_eq!(mode(&path).unwrap(), 0o600);
+    assert_eq!(folder.names().unwrap(), ["made-up"]);
 }

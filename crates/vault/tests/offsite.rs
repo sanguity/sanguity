@@ -308,7 +308,7 @@ fn typed(pieces: &str, all: &[&str]) -> Option<String> {
             Value::Array(change) => {
                 let word = *all.get(place(change.get(1)?)?)?;
                 Some(match text_of(change.first()?)? {
-                    "u" => word.to_uppercase(),
+                    "u" => word.to_ascii_uppercase(),
                     "t" => {
                         // Python's title(): a capital at the start and after each hyphen
                         let parts = word.split('-').map(|part| {
@@ -729,12 +729,9 @@ fn sealing_writes_over_nothing_and_leaves_nothing_after_a_failure() {
         seal_copy(&folder.0.join("none"), &dest, &dk()),
         Err(CopyError::Io(ErrorKind::NotFound))
     );
-    // a folder opens as a file does, and can't be read
+    // a folder is no source
     #[cfg(unix)]
-    assert_eq!(
-        seal_copy(&folder.0, &dest, &dk()),
-        Err(CopyError::Io(ErrorKind::IsADirectory))
-    );
+    assert_eq!(seal_copy(&folder.0, &dest, &dk()), Err(CopyError::NotAFile));
     assert_eq!(folder.names().unwrap(), ["backup"]);
 }
 
@@ -982,5 +979,34 @@ fn the_word_list_is_not_in_the_crate() {
             })
         });
         assert!(!listed, "{}", path.display());
+    }
+}
+
+/// A copy is opened from, and sealed from, an ordinary file alone
+#[cfg(unix)]
+#[test]
+fn what_is_not_an_ordinary_file_is_neither_opened_nor_sealed() {
+    let folder = Folder::new().unwrap();
+    let at = |name: &str| folder.0.join(name);
+    fs::write(at("backup"), b"made up").unwrap();
+    seal_copy(&at("backup"), &at("copy"), &dk()).unwrap();
+    std::os::unix::fs::symlink(at("copy"), at("link")).unwrap();
+    fs::create_dir(at("folder")).unwrap();
+    let pipe = std::process::Command::new("mkfifo")
+        .arg(at("pipe"))
+        .status()
+        .unwrap();
+    assert!(pipe.success());
+    for name in ["link", "folder", "pipe"] {
+        let (src, dest) = (at(name), at("out"));
+        let (done, waiting) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let opened = open_copy(&src, &dest, &[&dk()]).map(drop);
+            done.send((opened, seal_copy(&src, &dest, &dk()).map(drop)))
+        });
+        let got = waiting.recv_timeout(std::time::Duration::from_secs(20));
+        let refused = Err(CopyError::NotAFile);
+        assert_eq!(got, Ok((refused, refused)), "{name}");
+        assert!(!at("out").exists() && !at("out.part").exists());
     }
 }

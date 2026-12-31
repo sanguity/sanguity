@@ -1,7 +1,6 @@
 //! Sealed values and keyrings against what `server/crypto.py` wrote
 //! (`python3 tools/pycompat_data.py sealed_small`), with made-up keys.
 
-use std::borrow::Cow;
 use std::collections::HashSet;
 use std::str::Chars;
 
@@ -10,8 +9,7 @@ use vault::base::{decode_lenient, encode};
 use vault::error::VaultError;
 use vault::key::{DataKey, KeyId, Keyring};
 use vault::seal::{
-    field_needs_resealing, needs_resealing, open, open_field, open_field_or_plain, open_or_plain,
-    seal, seal_field, sealable,
+    field_needs_resealing, needs_resealing, open, open_field, seal, seal_field, sealable,
 };
 
 const TABLE: &str = include_str!("data/sealed_small.tsv");
@@ -201,11 +199,6 @@ fn opens_what_python_sealed() {
         let (plain, sealed) = (unhex(plain).unwrap(), unhex(sealed).unwrap());
         assert_eq!(open(&ring, &sealed), Ok(plain.clone()), "line {line}");
         assert_eq!(
-            open_or_plain(&ring, &sealed),
-            Ok(Cow::Owned(plain)),
-            "line {line}"
-        );
-        assert_eq!(
             needs_resealing(&ring, &sealed),
             key == "older",
             "line {line}"
@@ -235,13 +228,11 @@ fn field_texts_open_as_in_python() {
             panic!("line {line}: not two columns")
         };
         let text_of = json_text(text).unwrap();
-        let got = open_field_or_plain(&ring, &text_of);
-        // a sealed field alone is taken by the strict one
-        let strict = open_field(&ring, &text_of);
-        if text_of.starts_with("enc:1:") {
-            assert_eq!(strict, got, "line {line}");
-        } else {
-            assert_eq!(strict, Err(VaultError::NotSealed), "line {line}");
+        let got = open_field(&ring, &text_of);
+        if !text_of.starts_with("enc:1:") {
+            // Python gives it back as it is; here it is refused
+            assert_eq!(got, Err(VaultError::NotSealed), "line {line}");
+            continue;
         }
         let same = match python {
             "!" => matches!(got, Err(VaultError::Damaged | VaultError::UnknownKey)),
@@ -311,13 +302,6 @@ fn every_changed_byte_is_refused() {
                 _ => VaultError::Damaged,
             };
             assert_eq!(open(&ring, &changed), Err(refused), "byte {at} ^ {flip}");
-            let unsealed = open_or_plain(&ring, &changed);
-            if at < 4 {
-                // no magic any more: a value from before encryption, as Python reads it
-                assert_eq!(unsealed, Ok(Cow::Borrowed(changed.as_slice())));
-            } else {
-                assert_eq!(unsealed, Err(refused), "byte {at} ^ {flip}");
-            }
         }
     }
     // the other key's id in place of the writer's: that key doesn't open it
@@ -334,19 +318,9 @@ fn every_cut_is_refused() {
         let cut = &sealed[..length];
         if length < 4 {
             assert_eq!(open(&ring, cut), Err(VaultError::NotSealed), "{length}");
-            assert_eq!(
-                open_or_plain(&ring, cut),
-                Ok(Cow::Borrowed(cut)),
-                "{length}"
-            );
             assert!(needs_resealing(&ring, cut), "{length}");
         } else {
             assert_eq!(open(&ring, cut), Err(VaultError::Damaged), "{length}");
-            assert_eq!(
-                open_or_plain(&ring, cut),
-                Err(VaultError::Damaged),
-                "{length}"
-            );
         }
         // cut at the front
         let tail = &sealed[sealed.len() - length..];
@@ -386,7 +360,7 @@ fn every_changed_or_cut_field_is_refused() {
 }
 
 #[test]
-fn other_text_is_returned_as_it_is() {
+fn other_text_is_not_taken_for_a_sealed_field() {
     let ring = ring().unwrap();
     let field = seal_field(&current(), "made up").unwrap();
     assert!(field.starts_with("enc:1:"), "{field:?}");
@@ -400,15 +374,10 @@ fn other_text_is_returned_as_it_is() {
         format!(" {field}"),
         format!("enc:2:{body}"),
     ] {
-        assert_eq!(open_field_or_plain(&ring, &text), Ok(text.clone()));
         assert_eq!(open_field(&ring, &text), Err(VaultError::NotSealed));
         assert!(field_needs_resealing(&ring, &text));
     }
     let plain = b"%PDF-1.4 made up";
-    assert_eq!(
-        open_or_plain(&ring, plain),
-        Ok(Cow::Borrowed(plain.as_slice()))
-    );
     assert_eq!(open(&ring, plain), Err(VaultError::NotSealed));
     assert!(needs_resealing(&ring, plain));
 }
@@ -497,6 +466,8 @@ fn debug_and_errors_show_no_secret() {
         VaultError::UnknownKey,
         VaultError::Damaged,
         VaultError::NotSealed,
+        VaultError::Sealed,
+        VaultError::Held,
         VaultError::NotAFile,
         VaultError::TooLarge,
         VaultError::Io(std::io::ErrorKind::NotFound),
@@ -567,11 +538,6 @@ fn keys_that_share_an_id_are_kept_parsed_and_handed_over() {
         for key in [&first, &second] {
             let sealed = seal(key, b"made up").unwrap();
             assert_eq!(open(&ring, &sealed), Ok(b"made up".to_vec()), "{name}");
-            assert_eq!(
-                open_or_plain(&ring, &sealed),
-                Ok(Cow::Owned(b"made up".to_vec())),
-                "{name}"
-            );
             let field = seal_field(key, "made up").unwrap();
             assert_eq!(
                 open_field(&ring, &field),

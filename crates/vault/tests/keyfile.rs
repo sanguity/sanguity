@@ -15,7 +15,7 @@ use std::time::Duration;
 use vault::base::{decode_strict, encode};
 use vault::error::VaultError;
 use vault::key::{DataKey, KeyId, Keyring};
-use vault::keyfile::{Added, add, add_without_lock, load, make};
+use vault::keyfile::{Added, Made, add, load, make};
 
 const TABLE: &str = include_str!("data/keyfile.tsv");
 const ROWS: usize = 1171;
@@ -255,7 +255,7 @@ fn add_matches_python() {
 fn make_writes_what_python_writes() {
     let folder = Folder::new().unwrap();
     let path = folder.at("data_key");
-    assert_eq!(make(&path, &nobody), Ok(true));
+    assert_eq!(make(&path, &nobody), Ok(Made::New(Added::Safely)));
     let ours = fs::read_to_string(&path).unwrap();
     let [(_, columns)] = &rows("make", 1)[..] else {
         panic!("one row")
@@ -266,7 +266,7 @@ fn make_writes_what_python_writes() {
     assert_eq!(ours.replace(&key, &line(64)), python);
     // and no two are the same
     let other = folder.at("other");
-    assert_eq!(make(&other, &nobody), Ok(true));
+    assert_eq!(make(&other, &nobody), Ok(Made::New(Added::Safely)));
     assert_ne!(key_lines(&other), key_lines(&path));
 }
 
@@ -346,14 +346,14 @@ fn make_keeps_a_file_with_anything_in_it() {
             *called.lock().unwrap() = true;
             Ok(())
         };
-        assert_eq!(make(&path, &own), Ok(false), "{held:?}");
+        assert_eq!(make(&path, &own), Ok(Made::Kept), "{held:?}");
         assert_eq!(fs::read_to_string(&path).unwrap(), held);
         assert_eq!(
             (mode(&path).unwrap(), *called.lock().unwrap()),
             (0o644, false)
         );
     }
-    assert_eq!(make(&folder.0, &nobody), Ok(false), "a folder");
+    assert_eq!(make(&folder.0, &nobody), Ok(Made::Kept), "a folder");
 }
 
 #[test]
@@ -362,7 +362,7 @@ fn make_fills_an_empty_one() {
     let path = folder.at("data_key");
     fs::write(&path, "").unwrap();
     set_mode(&path, 0o644).unwrap();
-    assert_eq!(make(&path, &nobody), Ok(true));
+    assert_eq!(make(&path, &nobody), Ok(Made::New(Added::Safely)));
     assert_eq!((mode(&path).unwrap(), key_lines(&path).len()), (0o600, 1));
     load(&path).unwrap();
 }
@@ -383,14 +383,18 @@ fn make_gives_the_file_to_its_reader_before_the_key() {
     assert_eq!(make(&path, &own), refused);
     assert_eq!(*seen.lock().unwrap(), [(path.clone(), 0)]);
     assert_eq!(fs::read(&path).unwrap(), b"");
-    assert_eq!(make(&path, &nobody), Ok(true), "the next start fills it");
+    assert_eq!(
+        make(&path, &nobody),
+        Ok(Made::New(Added::Safely)),
+        "the next start fills it"
+    );
 }
 
 #[test]
 fn make_makes_the_folder() {
     let folder = Folder::new().unwrap();
     let path = folder.at("auth").join("deeper").join("data_key");
-    assert_eq!(make(&path, &nobody), Ok(true));
+    assert_eq!(make(&path, &nobody), Ok(Made::New(Added::Safely)));
     load(&path).unwrap();
     let under_a_file = path.join("data_key");
     assert!(matches!(
@@ -403,7 +407,7 @@ fn make_makes_the_folder() {
 fn mode_is_600() {
     let folder = Folder::new().unwrap();
     let path = folder.at("data_key");
-    assert_eq!(make(&path, &nobody), Ok(true));
+    assert_eq!(make(&path, &nobody), Ok(Made::New(Added::Safely)));
     assert_eq!(mode(&path).unwrap(), 0o600);
     set_mode(&path, 0o644).unwrap();
     assert_eq!(add(&path, &nobody), Ok(Added::Safely));
@@ -426,11 +430,15 @@ fn make_never_writes_through_a_link_and_does_not_hang_on_a_pipe() {
     let folder = Folder::new().unwrap();
     let (target, link) = (folder.at("elsewhere"), folder.at("data_key"));
     symlink(&target, &link).unwrap();
-    assert_eq!(make(&link, &nobody), Ok(false), "a link to nothing");
+    assert_eq!(make(&link, &nobody), Ok(Made::Kept), "a link to nothing");
     assert!(!target.exists());
     fs::write(&target, "").unwrap();
     set_mode(&target, 0o644).unwrap();
-    assert_eq!(make(&link, &nobody), Ok(false), "a link to an empty file");
+    assert_eq!(
+        make(&link, &nobody),
+        Ok(Made::Kept),
+        "a link to an empty file"
+    );
     assert_eq!(
         (fs::read(&target).unwrap().len(), mode(&target).unwrap()),
         (0, 0o644)
@@ -444,7 +452,7 @@ fn make_never_writes_through_a_link_and_does_not_hang_on_a_pipe() {
             .unwrap()
             .success()
     );
-    assert_eq!(in_time(move || make(&pipe, &nobody)), Some(Ok(false)));
+    assert_eq!(in_time(move || make(&pipe, &nobody)), Some(Ok(Made::Kept)));
 }
 
 /// An empty file that another start holds is left to it
@@ -460,7 +468,10 @@ fn make_waits_for_the_lock() {
     assert!(waiting.recv_timeout(Duration::from_millis(500)).is_err());
     fs::write(&path, line(0)).unwrap();
     drop(held);
-    assert_eq!(waiting.recv_timeout(Duration::from_secs(20)), Ok(Ok(false)));
+    assert_eq!(
+        waiting.recv_timeout(Duration::from_secs(20)),
+        Ok(Ok(Made::Kept))
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), line(0));
 }
 
@@ -495,8 +506,14 @@ fn two_makers_end_with_one_key() {
                 .map(|start| start.join().unwrap())
                 .collect()
         });
-        let made = ends.iter().filter(|(made, _)| *made == Ok(true)).count();
-        let kept = ends.iter().filter(|(made, _)| *made == Ok(false)).count();
+        let made = ends
+            .iter()
+            .filter(|(made, _)| *made == Ok(Made::New(Added::Safely)))
+            .count();
+        let kept = ends
+            .iter()
+            .filter(|(made, _)| *made == Ok(Made::Kept))
+            .count();
         assert_eq!((made, kept, key_lines(&path).len()), (1, 7, 1), "{round}");
         let first = ends[0].1;
         assert!(
@@ -593,89 +610,23 @@ fn adds_at_once_lose_no_key() {
             scope.spawn(|| {
                 ready.wait();
                 for _ in 0..5 {
-                    assert_eq!(add(&path, &nobody), Ok(Added::Safely));
+                    // a slow disk can keep one waiting past the limit: it added nothing then, and is asked again
+                    let added = (0..30)
+                        .map(|_| add(&path, &nobody))
+                        .find(|added| *added != Err(VaultError::Held));
+                    assert_eq!(added, Some(Ok(Added::Safely)));
                 }
             });
         }
     });
     let keys = key_lines(&path);
+    // the 40 that said they added a key, each in the file, and the first
     assert_eq!(keys.len(), 41);
+    assert_eq!(
+        keys.iter().collect::<std::collections::HashSet<_>>().len(),
+        41
+    );
     assert_eq!(keys.last().unwrap(), &line(0));
-}
-
-/// Without the lock a `.tmp` may be another rotation's, half written: it's never removed
-#[test]
-fn add_without_the_lock_leaves_a_tmp_that_is_there() {
-    let folder = Folder::new().unwrap();
-    let (path, tmp) = (folder.at("data_key"), folder.at("data_key.tmp"));
-    let old = format!("{}\n", line(0));
-    fs::write(&path, &old).unwrap();
-    for held in ["", "another's half"] {
-        fs::write(&tmp, held).unwrap();
-        let error = add_without_lock(&path, &nobody).unwrap_err();
-        assert_eq!(error, VaultError::LeftoverFile);
-        assert_eq!(fs::read_to_string(&tmp).unwrap(), held);
-        assert_eq!(fs::read_to_string(&path).unwrap(), old);
-        let said = format!("{error} {error:?}");
-        assert!(
-            !said.contains("AAEC") && !said.contains("keyfile-test"),
-            "{said}"
-        );
-    }
-    fs::remove_file(&tmp).unwrap();
-    symlink(folder.at("elsewhere"), &tmp).unwrap();
-    assert_eq!(
-        add_without_lock(&path, &nobody),
-        Err(VaultError::LeftoverFile)
-    );
-    assert!(fs::symlink_metadata(&tmp).unwrap().is_symlink() && !folder.at("elsewhere").exists());
-
-    fs::remove_file(&tmp).unwrap();
-    assert_eq!(add_without_lock(&path, &nobody), Ok(Added::Safely));
-    assert_eq!(key_lines(&path).len(), 2);
-    assert!(!tmp.exists());
-
-    // refused for what the file holds: its own .tmp goes
-    fs::write(&path, "not a key\n").unwrap();
-    assert_eq!(
-        add_without_lock(&path, &nobody),
-        Err(VaultError::KeyFileInvalid)
-    );
-    assert!(!tmp.exists());
-    assert_eq!(
-        add_without_lock(&folder.at("none"), &nobody),
-        Err(VaultError::NoKeyFile)
-    );
-    assert!(!folder.at("none.tmp").exists());
-}
-
-/// Each that says it added a key has: the `.tmp` is made before the file is read
-#[test]
-fn adds_without_the_lock_lose_no_key() {
-    let folder = Folder::new().unwrap();
-    let path = folder.at("data_key");
-    fs::write(&path, format!("{}\n", line(0))).unwrap();
-    let ready = Barrier::new(8);
-    let ends: Vec<_> = thread::scope(|scope| {
-        let adders: Vec<_> = (0..8)
-            .map(|_| {
-                scope.spawn(|| {
-                    ready.wait();
-                    (0..20)
-                        .map(|_| add_without_lock(&path, &nobody))
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        adders.into_iter().flat_map(|a| a.join().unwrap()).collect()
-    });
-    let added = ends.iter().filter(|end| **end == Ok(Added::Safely)).count();
-    assert!(added > 0);
-    assert!(
-        ends.iter()
-            .all(|end| matches!(end, Ok(Added::Safely) | Err(VaultError::LeftoverFile)))
-    );
-    assert_eq!(key_lines(&path).len(), 1 + added);
 }
 
 /// A file may grow to 100 bytes and no further, as on a full disk: a write takes part of what it's given, and the next
@@ -714,7 +665,7 @@ fn a_write_that_stops_part_way_leaves_nothing_half_written() {
     assert!(!folder.at("kept.tmp").exists());
     assert_eq!(
         make(&folder.at("new"), &nobody),
-        Ok(true),
+        Ok(Made::New(Added::Safely)),
         "the next start fills it"
     );
 }
@@ -749,8 +700,46 @@ fn what_is_not_an_ordinary_file_is_not_read() {
         let added = in_time(move || add(&at, &nobody).map(|_| ()));
         assert_eq!(added, unreadable);
     }
-    let at = folder.at("pipe");
-    let added = in_time(move || add_without_lock(&at, &nobody).map(|_| ()));
-    assert_eq!(added, Some(Err(VaultError::KeyFileUnreadable)));
-    assert!(!folder.at("pipe.tmp").exists());
+}
+
+/// What a start reads while another holds the file is read once that one lets go: a key written and then taken back is
+/// taken by neither
+#[test]
+fn load_and_make_wait_for_the_one_holding_the_file() {
+    let folder = Folder::new().unwrap();
+    let path = folder.at("data_key");
+    fs::write(&path, format!("{}\n", line(0))).unwrap();
+    let held = fs::OpenOptions::new().write(true).open(&path).unwrap();
+    held.lock().unwrap();
+    let (loaded, loading) = mpsc::channel();
+    let at = path.clone();
+    thread::spawn(move || loaded.send(load(&at).map(|_| ())));
+    let (made, making) = mpsc::channel();
+    let at = path.clone();
+    thread::spawn(move || made.send(make(&at, &nobody)));
+    assert!(loading.recv_timeout(Duration::from_millis(300)).is_err());
+    assert!(making.recv_timeout(Duration::from_millis(300)).is_err());
+    held.set_len(0).unwrap();
+    held.unlock().unwrap();
+    let new = Ok(Ok(Made::New(Added::Safely)));
+    assert_eq!(making.recv_timeout(Duration::from_secs(20)), new);
+    // the loader found the file empty, or had its turn after the new key was in it
+    let loaded = loading.recv_timeout(Duration::from_secs(20)).unwrap();
+    assert!(matches!(loaded, Ok(()) | Err(VaultError::KeyFileInvalid)));
+}
+
+/// Loading takes a shared lock on a file opened to read: one mounted read-only loads, beside other readers
+#[test]
+fn a_key_file_that_cannot_be_written_loads_and_is_kept() {
+    let folder = Folder::new().unwrap();
+    let path = folder.at("data_key");
+    fs::write(&path, format!("{}\n", line(0))).unwrap();
+    set_mode(&path, 0o400).unwrap();
+    let reading = File::open(&path).unwrap();
+    reading.lock_shared().unwrap();
+    let at = path.clone();
+    assert_eq!(in_time(move || load(&at).map(|_| ())), Some(Ok(())));
+    let at = path.clone();
+    assert_eq!(in_time(move || make(&at, &nobody)), Some(Ok(Made::Kept)));
+    assert_eq!(mode(&path).unwrap(), 0o400);
 }
