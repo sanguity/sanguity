@@ -5,7 +5,7 @@
 //! A case folder holds the upload's files and request.json:
 //!
 //!   {"importer": "csv", "files": [path], "call": "detect|reads|sniff|refusal|parse|match", "mapping", "header_rows",
-//!    "dates", "prefer", "saved", "edition": "server|phone"}
+//!    "dates", "prefer", "saved", "reported", "edition": "server|phone"}
 //!
 //! One answer is printed for each folder; the exit code is 0 for answers and refusals, 2 for a request that can't be
 //! answered. Every call has the default limits to itself.
@@ -20,9 +20,7 @@ use std::process::ExitCode;
 use canon::{Canon, dumps};
 use records::Edition;
 use records::import::csv::mapper::{self, Sniffed};
-use records::import::{
-    Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Refusal, Rel, Stop, Warning,
-};
+use records::import::{Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning};
 use records::labs::dates::DayMonth;
 use request::{Call, Request};
 
@@ -76,6 +74,7 @@ fn read_answer(read: &Read) -> Canon<'_> {
         });
         out.push(("dates", Canon::Object(files.collect())));
     }
+    out.push(("took", texts(&read.took)));
     object(out)
 }
 
@@ -136,14 +135,11 @@ fn answer(
             Some(sniffed) => dumps(&sniffed_answer(&sniffed)),
             None => dumps(&Canon::Null),
         },
-        // as the recorder asks it: an upload with too many layouts is refused unless every one is remembered
+        // as the recorder asks it
         Call::Match => match mapper::sniff(files, budget)? {
             None => dumps(&Canon::Null),
             Some(sniffed) => {
-                let matched = mapper::match_saved(&sniffed, &ask.saved);
-                if matched.len() != sniffed.len() && mapper::too_many(&sniffed) {
-                    return Err(Refusal::TooManyLayouts { n: sniffed.len() }.into());
-                }
+                let matched = mapper::match_layouts(&sniffed, &ask.saved)?;
                 let pairs = matched.into_iter().map(|(rel, id)| (rel, Canon::Int(id)));
                 dumps(&Canon::Object(pairs.collect()))
             }

@@ -84,7 +84,7 @@ pub enum Refusal {
 const NEEDS: &str = "A lab spreadsheet needs a column for the date, the test name and the result value (headers such \
                      as “Date”, “Test” and “Value”), and can have the unit and the reference range too.";
 /// Columns listed of one file, characters of a name, and of a file's path
-const SAID_COLUMNS: usize = 12;
+pub(crate) const SAID_COLUMNS: usize = 12;
 const SAID_CHARS: usize = 40;
 const SAID_PATH: usize = 80;
 /// Different header rows matched in one upload

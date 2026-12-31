@@ -1,6 +1,7 @@
 //! A case folder's request.json and files. A request that isn't as described is refused whole, in words that quote
 //! nothing of it.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
@@ -232,6 +233,10 @@ pub fn load(folder: &Path) -> Read<Request> {
         ask.dates.insert(rel.as_str().to_owned(), answers(v)?);
     }
     ask.prefer = day_month(get("prefer"));
+    if *get("reported") != Value::Null {
+        let names = BTreeSet::from_iter(texts(get("reported"))?);
+        ask.names = ask.names.as_reported(names);
+    }
     ask.saved = match get("saved") {
         Value::Null => Vec::new(),
         other => list(other)?.iter().map(saved).collect::<Read<_>>()?,

@@ -85,7 +85,7 @@ fn halves(value: Option<&str>, after: Option<&str>) -> bool {
 
 /// What a set of texts that can take `capacity` of them takes: a power of two of places, no more than seven eighths of
 /// them used, each a reference and a byte beside it, and a group of those bytes more
-fn map_bytes(capacity: usize) -> usize {
+pub(super) fn map_bytes(capacity: usize) -> usize {
     if capacity == 0 {
         return 0;
     }

@@ -8,7 +8,7 @@ use std::sync::{Arc, LazyLock};
 use pycompat::csv::{ReadError, Reader, Row};
 use pycompat::difflib::close_matches;
 use pycompat::json::Value;
-use pycompat::text::first;
+use pycompat::text::{first, strip};
 
 use super::detect::{kept, only_spreadsheets};
 use super::header::{self, Header, REQUIRED, SPELLINGS, spreadsheets};
@@ -113,8 +113,12 @@ fn samples(text: &str, header: &Header, b: &mut Budget) -> Result<Option<Vec<Vec
         if row.is_empty() {
             continue;
         }
-        b.row()?;
         b.cells(row.len())?;
+        // as for the table, a row of empty cells is none
+        if row.iter().all(|cell| strip(cell).is_empty()) {
+            continue;
+        }
+        b.row()?;
         // the cells there are, filled out to the names only where the row is kept
         let mut cleaned: Vec<String> = row
             .iter()
@@ -365,11 +369,15 @@ pub fn match_saved(s: &[(Rel, Sniffed)], saved: &[SavedLayout]) -> BTreeMap<Rel,
         .collect()
 }
 
-/// The remembered layouts of an upload's header rows, or the refusal of one with more than are matched by hand at once.
-/// Not yet written.
+/// [`match_saved`], refused for an upload with more header rows than are matched by hand at once ([`too_many`]) unless
+/// every one is remembered, as `importers.read` of 0.4.2 has it
 pub fn match_layouts(
-    _s: &[(Rel, Sniffed)],
-    _saved: &[SavedLayout],
+    s: &[(Rel, Sniffed)],
+    saved: &[SavedLayout],
 ) -> Result<BTreeMap<Rel, i64>, Refusal> {
-    Ok(BTreeMap::new())
+    let matched = match_saved(s, saved);
+    if matched.len() != s.len() && too_many(s) {
+        return Err(Refusal::TooManyLayouts { n: s.len() });
+    }
+    Ok(matched)
 }

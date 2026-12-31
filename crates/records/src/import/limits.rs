@@ -18,7 +18,8 @@ pub struct Limits {
 ///
 /// - `cells`: each cell of a file once, as the file is read, not again on each later pass over it. A loop that isn't over
 ///   the cells there are (columns times rows, a name against every spelling) is written as one pass, or counts each step.
-/// - `rows`: each row read. A line with nothing on it is no row, and nothing is kept of it.
+/// - `rows`: each row read with anything in its cells. A line with nothing on it, or only empty cells, is no row, and
+///   nothing is kept of it; its cells are counted.
 /// - `answer_bytes`: the length of each text as often as the answer holds it, [`RESULT_BYTES`] for each result,
 ///   [`DAY_BYTES`] for each day and [`SERIES_BYTES`] for each series, each counted before it is held. `labs::build` alone
 ///   counts them.

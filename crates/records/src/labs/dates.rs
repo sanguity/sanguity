@@ -463,12 +463,12 @@ fn example(value: &str, sep: char) -> Option<Numeric<'_>> {
 
 /// One file's dates, each row the texts of its date cells. What was chosen by hand for a separator wins; without it
 /// dotted dates stay as the file has them, day first, and `prefer`, how the person writes dates, reads the others.
-pub fn read_dates(
-    rows: &[Vec<&str>],
+pub fn read_dates<'a>(
+    rows: &[impl AsRef<[&'a str]>],
     chosen: Option<&Answers>,
     prefer: Option<DayMonth>,
 ) -> DatesRead {
-    let (mut order, guessed) = date_order(rows.iter().flatten().copied());
+    let (mut order, guessed) = date_order(rows.iter().flat_map(|row| row.as_ref().iter().copied()));
     let mut unanswered = Vec::new();
     let mut questions = Vec::new();
     // at most three separators, so the rows are gone over no more than three times
@@ -488,7 +488,7 @@ pub fn read_dates(
         let mut first = None;
         let mut n: usize = 0;
         for row in rows {
-            let mut such = row.iter().filter_map(|value| example(value, sep));
+            let mut such = row.as_ref().iter().filter_map(|value| example(value, sep));
             if let Some(found) = such.next() {
                 n = n.saturating_add(1);
                 first.get_or_insert(found);

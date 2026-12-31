@@ -24,7 +24,7 @@ From the repository's root, `python3 tools/run_tests.py crates/<crate>/tests/<na
 
 ## Fuzzing
 
-[`fuzz`](fuzz/) has a target for the main readers of text or sealed bytes from outside: `date_parse`, `envelope`,
+[`fuzz`](fuzz/) has a target for the main readers of text or sealed bytes from outside: `csv`, `date_parse`, `envelope`,
 `json_read`, `key_file`, `open_small`, `open_stream`, `password_text`, `phone_keys` and `regex_text`. It is a workspace
 of its own, so nothing shipped holds libFuzzer (whose licence has NCSA beside MIT or Apache-2.0).
 `.github/workflows/fuzz.yml` runs each for 10 minutes weekly and by hand, on the nightly compiler it names; everything
@@ -40,7 +40,7 @@ cargo +nightly-2026-12-15 fuzz run TARGET -- -seed=SEED -max_len=4096 -dict="$PW
 ```
 
 What a target does is a function in `fuzz/src/lib.rs`, which `vault/tests/fuzz_targets.rs` also runs over generated
-input in the ordinary tests. Each find becomes an ordinary test in its crate.
+input in the ordinary tests; `csv`'s is in `fuzz/src/csv_import.rs`, run by `records/tests/fuzz_csv.rs`. Each find becomes an ordinary test in its crate.
 
 ## Rules
 

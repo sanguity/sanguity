@@ -14,11 +14,19 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.13"
 pycompat = { path = "../pycompat" }
+records = { path = "../records" }
 vault = { path = "../vault" }
 # as ../Cargo.toml has them: the targets make their own streams, envelopes and hashes
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "getrandom", "zeroize"] }
 argon2 = { version = "0.6.0", default-features = false, features = ["zeroize"] }
 scrypt = { version = "0.12.0", default-features = false }
+
+[[bin]]
+name = "csv"
+path = "fuzz_targets/csv.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "date_parse"

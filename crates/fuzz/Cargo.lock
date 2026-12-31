@@ -235,6 +235,7 @@ dependencies = [
  "argon2",
  "libfuzzer-sys",
  "pycompat",
+ "records",
  "scrypt",
  "vault",
 ]
@@ -387,6 +388,19 @@ name = "rand_core"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "records"
+version = "0.0.0"
+dependencies = [
+ "hmac",
+ "indexmap",
+ "pycompat",
+ "sha1",
+ "sha2",
+ "vault",
+ "zeroize",
+]
 
 [[package]]
 name = "regex-automata"

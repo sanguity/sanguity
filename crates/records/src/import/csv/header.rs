@@ -349,7 +349,7 @@ impl fmt::Debug for Header {
 
 /// What a 64-bit allocator takes for a text of its own: its bytes and 8, in steps of 16, 32 at least; nothing for an
 /// empty one
-fn block(bytes: usize) -> usize {
+pub(super) fn block(bytes: usize) -> usize {
     if bytes == 0 {
         0
     } else {
@@ -1034,19 +1034,26 @@ fn rows_under(
         if row.is_empty() {
             continue;
         }
-        b.row()?;
         b.cells(row.len())?;
         let ends = row.len() - 1;
-        let cells = row.iter().enumerate().map(|(i, cell)| {
-            if open && i == ends {
-                cell.strip_suffix(END)
-                    .unwrap_or(cell)
-                    .trim_end_matches('\n')
-            } else {
-                cell
-            }
-        });
-        rows.push(end.min(lines), cells, b)?;
+        let read = &row;
+        let cells = move || {
+            read.iter().enumerate().map(move |(i, cell)| {
+                if open && i == ends {
+                    cell.strip_suffix(END)
+                        .unwrap_or(cell)
+                        .trim_end_matches('\n')
+                } else {
+                    cell
+                }
+            })
+        };
+        // a row of empty cells, as a sheet saved with all its rows has a million of, is no row: it says nothing
+        if cells().all(|cell| strip(cell).is_empty()) {
+            continue;
+        }
+        b.row()?;
+        rows.push(end.min(lines), cells(), b)?;
     }
     b.release(body.len());
     Ok((rows, inside))

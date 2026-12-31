@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [date_parse, envelope, json_read, key_file, open_small, open_stream, password_text, phone_keys, regex_text]
+        target: [csv, date_parse, envelope, json_read, key_file, open_small, open_stream, password_text, phone_keys, regex_text]
     env:
       # the one place a nightly compiler is named: libFuzzer's coverage and sanitizer flags are nightly ones. Every
       # other job and crates/rust-toolchain.toml stay on stable
@@ -47,6 +47,8 @@ jobs:
         run: |
           seed=$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
           mkdir -p "$RUNNER_TEMP/finds"
+          # the spreadsheets' target starts from the made-up ones of the tests
+          if [ "$TARGET" = csv ]; then mkdir -p fuzz/corpus/csv && cp ../tests/fixtures/csv/* fuzz/corpus/csv/; fi
           status=0
           # libFuzzer lengthens its inputs as it goes, 100 being its own pace. An envelope runs too slowly to get far
           # that way, so it has the whole length from the start
