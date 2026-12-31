@@ -5,6 +5,7 @@ One Cargo workspace. No published image holds anything from it yet.
 | Crate | What it is |
 |---|---|
 | [`pycompat`](pycompat/) | What Python does, done the same in Rust: `float_repr` (`repr(float)`), `date`, `json`, `number`, `re`, `text` and `unicode`. |
+| [`store`](store/) | The data folder, so far what it is built on: errors in `error` and a connection's settings in `open`. Its SQLite is bundled, and no other crate takes it. |
 | [`vault`](vault/) | Keys, seals and hashes: `base`, `error`, `key`, `keyfile`, `lookup`, `offsite`, `password`, `phone`, `seal`, `second` and `stream`. |
 | [`records`](records/) | Records, so far their stored keys, in `keys`: `marks`, `medication`, `names`, `prints`, `source` and `timed`. |
 

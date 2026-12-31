@@ -1,7 +1,9 @@
 //! Why the store refused or failed, with no path, name, row or message of SQLite's in it
 
 use std::fmt;
+use std::io::ErrorKind;
 
+use rusqlite::ffi::{self, ErrorCode};
 use vault::error::VaultError;
 
 /// Why a data folder is not opened. The words a person reads are the caller's
@@ -80,23 +82,85 @@ pub enum StoreError {
 }
 
 impl StoreError {
-    /// Whether it failed for want of room
+    /// Whether it failed for want of room. SQLite's SQLITE_IOERR_WRITE (778) and SQLITE_IOERR_SHMSIZE (4874) can
+    /// be that too, but can't be told from a real fault, so they are not taken as it
     pub fn is_full(&self) -> bool {
-        false
+        matches!(
+            self,
+            Self::Full
+                | Self::Io(ErrorKind::StorageFull | ErrorKind::QuotaExceeded)
+                | Self::Vault(VaultError::Io(
+                    ErrorKind::StorageFull | ErrorKind::QuotaExceeded
+                ))
+        )
     }
 }
 
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the store failed")
+        let said = match self {
+            Self::Refused(_) => "the data folder is not opened",
+            Self::Busy => "the database is in use",
+            Self::Full => "there is no room to write",
+            Self::ReadOnly => "the database can't be written to",
+            Self::Damaged => "the database is damaged",
+            Self::Constraint => "a row breaks a rule of its table",
+            Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
+            Self::Vault(error) => return error.fmt(f),
+            Self::Sql { code } => {
+                return write!(f, "the database failed (SQLite's code {code})");
+            }
+            Self::Body { table, column } => {
+                return write!(
+                    f,
+                    "a stored value isn't what its column holds ({table}.{column})"
+                );
+            }
+        };
+        f.write_str(said)
     }
 }
 
 impl std::error::Error for StoreError {}
 
+/// SQLite's result code alone: its message, and the statement's text, can quote a value. A column that can't be read
+/// is SQLITE_MISMATCH and no row SQLITE_NOTFOUND; a row's reader says `Body { table, column }` for a bad column
+/// itself, and asks with `.optional()` where there may be no row
 impl From<rusqlite::Error> for StoreError {
-    fn from(_: rusqlite::Error) -> Self {
-        Self::Sql { code: 0 }
+    fn from(error: rusqlite::Error) -> Self {
+        let failure = match &error {
+            rusqlite::Error::SqliteFailure(failure, _) => failure,
+            rusqlite::Error::SqlInputError { error, .. } => error,
+            rusqlite::Error::InvalidColumnType(..)
+            | rusqlite::Error::FromSqlConversionFailure(..)
+            | rusqlite::Error::IntegralValueOutOfRange(..)
+            | rusqlite::Error::Utf8Error(..) => {
+                return Self::Sql {
+                    code: ffi::SQLITE_MISMATCH,
+                };
+            }
+            rusqlite::Error::QueryReturnedNoRows => {
+                return Self::Sql {
+                    code: ffi::SQLITE_NOTFOUND,
+                };
+            }
+            // rusqlite's other failures have no code: SQLite's for any error
+            _ => {
+                return Self::Sql {
+                    code: ffi::SQLITE_ERROR,
+                };
+            }
+        };
+        match failure.code {
+            ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked => Self::Busy,
+            ErrorCode::DiskFull => Self::Full,
+            ErrorCode::ReadOnly => Self::ReadOnly,
+            ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase => Self::Damaged,
+            ErrorCode::ConstraintViolation => Self::Constraint,
+            _ => Self::Sql {
+                code: failure.extended_code.get(),
+            },
+        }
     }
 }
 

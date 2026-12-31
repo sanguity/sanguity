@@ -1115,10 +1115,26 @@ jobs:
         working-directory: crates
         run: cargo ndk -t "$TARGET" build --locked --workspace
 
+      # building the libraries compiles the bundled SQLite (C) and links nothing: store's tests are linked with it
+      - name: Link SQLite on Android
+        if: matrix.build == 'ndk'
+        working-directory: crates
+        run: cargo ndk -t "$TARGET" build --locked -p store --tests
+
+      # the oldest iOS the bundled SQLite (C) is built for; unsaid, the compiler takes the SDK's own version
       - name: Build for iOS
         if: matrix.build == 'cargo'
         working-directory: crates
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "15.0"
         run: cargo build --locked --workspace --target "$TARGET"
+
+      - name: Link SQLite on iOS
+        if: matrix.build == 'cargo'
+        working-directory: crates
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        run: cargo build --locked -p store --tests --target "$TARGET"
 
       - name: QEMU, to run the 32-bit ARM tests
         if: matrix.target == 'armv7-unknown-linux-musleabihf'
