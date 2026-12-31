@@ -6,6 +6,8 @@ routes_offsite.py and offsite_recover.py.
 
 It is a plain server, not a kind one: a PUT is written in place as it arrives (what came of one cut short is there, over
 what was), and the faults below are what servers do: list part of a folder, give no dates, refuse a MOVE or die in it.
+One thing is kinder than a real server: a DELETE comes after what was sent before it on other connections (_after_earlier),
+so a test's answer doesn't hang on which thread gets the processor first.
 """
 import base64, email.utils, posixpath, socket, ssl, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -108,6 +110,9 @@ class FakeWebDAV:
         self.saw_secret_in_body = False
         self.clock = time.time
         self._lock = threading.Lock()
+        self._read = threading.Condition(self._lock)
+        self._coming = {}   # {a connection's address: its number}, from its being accepted until its request is read and done
+        self._accepted = 0
         self.server = None
         self.host = ""
         self.port = 0
@@ -143,6 +148,18 @@ class FakeWebDAV:
 
         class Server(ThreadingHTTPServer):
             daemon_threads = True
+
+            def process_request(self, request, client_address):
+                with fake._lock:   # (in the one thread that accepts: the numbers are the order they came in)
+                    fake._accepted += 1
+                    fake._coming[client_address] = fake._accepted
+                super().process_request(request, client_address)
+
+            def process_request_thread(self, request, client_address):
+                try:
+                    super().process_request_thread(request, client_address)
+                finally:
+                    fake._done(client_address)
 
             def handle_error(self, request, client_address):
                 if not isinstance(sys.exc_info()[1], ConnectionError):
@@ -289,6 +306,18 @@ class FakeWebDAV:
         self._send(handler, 201, b"")
         return 201
 
+    def _done(self, address):
+        with self._read:
+            self._coming.pop(address, None)
+            self._read.notify_all()
+
+    def _after_earlier(self, handler, longest=10):
+        """Wait until what came on the connections accepted before this one is read and done: a PUT cut short is stored when
+        its thread gets to it, which on a busy computer can be after the DELETE the app sends next."""
+        with self._read:
+            mine = self._coming.get(handler.client_address, 0)
+            self._read.wait_for(lambda: not any(n < mine for n in self._coming.values()), longest)
+
     def _put(self, handler, path):
         if self.drop_put_next or self.drop_put_left > 0:
             if self.drop_put_left > 0:
@@ -307,6 +336,7 @@ class FakeWebDAV:
                 return 409
             self.dirs.add(parent)
             self.items[path] = {"data": body[:said // 2] if cut else body, "at": float(self.clock())}
+        self._done(handler.client_address)   # (stored; its answer may take its time)
         if cut and cut[1]:
             self._send(handler, cut[1], b"no room")
             return cut[1]
@@ -394,6 +424,7 @@ class FakeWebDAV:
         return 200
 
     def _delete(self, handler, path):
+        self._after_earlier(handler)
         with self._lock:
             existed = self.items.pop(path, None) is not None
         if not existed:

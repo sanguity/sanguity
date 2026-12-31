@@ -2,7 +2,7 @@
 arguments, so a second writer can be held to it. A record's key decides whether a file uploaded again is the same record,
 so every place the server or the receiver hashes is either compared (keys.REACHED, checked to be run by its TABLE entry)
 or named in keys.NOT_COMPARED with why: a new one fails here by name."""
-import ast, collections, copy, hashlib, json, os, subprocess, sys, tempfile, unittest
+import ast, collections, copy, hashlib, json, os, subprocess, sys, tempfile, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,12 +19,19 @@ HELPERS = ("server.records._hash", "server.records.key_hashes", "server.doccat.k
            "server.importers.pdf_labs._hkey", "server.importers.carespace.hkey", "server.importers._claims.hkey",
            "server.importers._payments.Keys", "server.manual_items._hkey", "server.edits._h", "server.oop._h",
            "server.importers.apple_health.workout_key", "server.lookmarks.ref", "server.lookmarks.target",
-           "server.calendar._uid", "server.calendar._uid_secret", "server.records._key_secret", "server.doc_sha.secret")
+           "server.calendar._uid", "server.calendar._uid_secret", "server.records._key_secret", "server.doc_sha.secret",
+           "server.phone_type._hash", "server.phone_review._values")
 CALLS = ("hmac.new", "hmac.digest", "hmac.HMAC", "uuid.uuid5", "uuid.uuid3", "server.security.pepper_mac", *HELPERS)
 MODULES = ("hashlib", "hmac", "uuid", "server.security")   # passed around whole, one hides what is called of it
 
 # places that name more than one of the above (every other place names one): a second added to a place fails too
 COUNTS = {
+    "server/phone_review.py:_payment_asks": 2,
+    "server/phone_type.py:_no_unit_ask": 3,
+    "server/milestones.py:_as_given": 2,
+    "server/phone_backup.py:_held": 2,
+    "server/phone_reminders.py:coming.tag": 2,
+    "server/phone_review.py:_values": 2,
     "server/calendar.py:_uid": 2,
     "server/calendar.py:_uid_secret": 2,
     "server/crypto.py:keyed_name": 3,
@@ -54,7 +61,6 @@ COUNTS = {
     "server/offsite_s3.py:sign": 3,
     "server/preview.py:find": 2,
     "server/records.py:_hash": 2,
-    "server/records.py:backfill_key_hashes": 2,
     "server/records.py:key_hashes": 2,
     "server/records.py:rekey_stamped": 2,
     "server/records.py:store": 3,
@@ -190,12 +196,16 @@ TEXTS = [None, "", *(f"{c}Ab{c}{c}Cd{c}" for c in SPACES),
          "a\ud800b", "n" * 1000]
 HUGE_TOO = ("fhir.hkey", "records._hash", "common.name_norm")   # a 10,000-character text as well
 VALUES = [-0.0, 1e16, 1e-7, 5, 5.0]
-NO_TEXT = {"jobs._account_key", "cycle.LEFT_OUT"}                 # a number, or nothing
+NO_TEXT = {"jobs._account_key", "cycle.LEFT_OUT", "phone_reminders.coming"}                 # a number, or nothing
+# the hashes of the phone app's engine and of a start's own work
+OF_THE_PHONE = ("main._phones_profiles", "milestones._as_given", "phone_backup._held", "phone_meds._id", "phone_meds.ref",
+                "phone_move.stamp", "phone_reminders.coming", "phone_review._mark", "phone_review._marked",
+                "phone_review._values", "phone_taking._print", "phone_type._hash", "phone_words._copied", "series._key")
 # the keys the finding of round 2 added: stored, and made where no upload case may reach
 ALSO = ("edits.add_batch", "_payments.clean", "_payments.masked", "_payments.masked_account", "receiver.Store._hae_workout",
         "ccda._Out.unique", "ccda._Out.series_key", "epic_mychart._Out.unique", "epic_mychart._series_list",
         "manual_items.own_payment_keys", "_claims.Claims.key", "csv_labs.build", "notify._env_origin")
-AS_BYTES = {"doc_sha.of_bytes", "doc_sha.of_file", "pdf_labs._sha16"}   # text reaches these as its bytes, in hex
+AS_BYTES = {"doc_sha.of_bytes", "doc_sha.of_file", "pdf_labs._sha16", "phone_words._copied"}   # text reaches these as its bytes, in hex
 
 
 def leaves(v):
@@ -295,6 +305,74 @@ class TheRows(unittest.TestCase):
         for args, got in self.rows["notify._env_origin"]:
             if type(got) is not canon.Refused:
                 self.assertEqual(got, hashlib.sha256(args[0].encode()).hexdigest())
+
+    def test_the_keys_of_the_phone_app_and_of_start_up(self):
+        for name in OF_THE_PHONE:
+            self.assertIn(name, self.rows)
+
+        def pairs(name):
+            return [(args, got) for args, got in self.rows[name] if type(got) is not canon.Refused]
+
+        def sha(value):
+            return hashlib.sha256(value).hexdigest()
+        for (key,), got in pairs("phone_meds.ref"):
+            self.assertEqual(got, sha(key.encode("utf-8", "surrogatepass"))[:16])
+        for (day, slot, said, key, end), got in pairs("phone_meds._id"):
+            self.assertEqual(got, f"{day}{slot}.{sha(said.encode('utf-8', 'surrogatepass'))[:8]}."
+                                  f"{sha(key.encode('utf-8', 'surrogatepass'))[:16]}{end}")
+        for (hexed,), got in pairs("phone_words._copied"):
+            self.assertEqual(got, [len(hexed) // 2, sha(bytes.fromhex(hexed))])
+        for (people,), got in pairs("main._phones_profiles"):
+            made = {pid: sha(b"sanguity profile\x00" + (uid or "").encode())[:16] for pid, _, uid in people}
+            self.assertEqual({pid: mark for pid, _, mark in got}, made)
+        for of, got in pairs("phone_type._hash"):
+            self.assertEqual(got, sha(json.dumps(of[0]).encode())[:16])
+        # a reminder's moment is written as the number it is: a whole one and the same with a fraction are two ids
+        said = {repr(args[1]): got["reminders"] for args, got in pairs("phone_reminders.coming") if args[0] == 1}
+        self.assertNotEqual(said["1800000000"][0][0], said["1800000000.0"][0][0])
+        for name in ("phone_backup._held", "series._key", "phone_review._values"):
+            self.assertGreater(len({repr(got) for _, got in pairs(name)}), 10, name)
+
+    def test_an_objects_keys_are_hashed_in_their_own_order(self):
+        ordered = json.dumps
+        for name, module in (("phone_review._mark", "phone_review"), ("phone_type._hash", "phone_type")):
+            with self.subTest(name):
+                sorting = types.SimpleNamespace(dumps=lambda value: ordered(value, sort_keys=True))
+                with mock.patch.object(getattr(keys.S, module), "json", sorting):
+                    other = [keys.call(name, args) != got for args, got in self.rows[name]
+                             if type(got) is not canon.Refused]
+                self.assertIn(True, other)
+        options = [args[0]["options"] for args, _ in self.rows["phone_review._mark"]]
+        self.assertTrue(all(len(some) > 1 and all(list(o) == ["value", "said", "own"] for o in some) for some in options))
+        answer = ["problems", "said", "flags", "asks", "already", "button", "can_save"]
+        self.assertTrue(any(len(of) == 2 and type(of[0]) is dict and list(of[0]) == answer
+                            for (of,), _ in self.rows["phone_type._hash"]))
+
+    def test_a_backups_digest_is_of_each_row_as_python_writes_it(self):
+        backup, plain = keys.S.phone_backup, repr
+        rows = [(args, got) for args, got in self.rows["phone_backup._held"] if type(got) is not canon.Refused]
+
+        def writes(wrong):
+            return mock.patch.object(backup, "repr", wrong, create=True)
+        for what, port in (("a backslash not doubled", writes(lambda v: plain(v).replace("\\\\", "\\"))),
+                           ("a ' not escaped beside a \"", writes(lambda v: plain(v).replace("\\'", "'"))),
+                           ("a table that isn't counted", mock.patch.object(backup, "NOT_COUNTED", frozenset()))):
+            with self.subTest(what), port:
+                self.assertTrue(any(keys.call("phone_backup._held", args) != got for args, got in rows))
+        # a table with no profile_id: its rows are no profile's
+        self.assertGreater(len({got[""] for _, got in rows}), 1)
+
+    def test_the_settings_rows_of_a_stamp_are_as_the_table_holds_them(self):
+        for (_, _, rows), _ in self.rows["phone_move.stamp"]:
+            self.assertGreater(len(rows), 1)
+            self.assertTrue(any(sealed is not None for _, _, _, sealed, _, _ in rows))
+            for _, key, value, sealed, _, changed in rows:
+                self.assertEqual((type(key), type(changed), (value is None) != (sealed is None)), (str, int, True))
+
+    def test_an_option_of_a_units_question_is_among_the_rows(self):
+        meanings = [m for (_, some), _ in self.rows["phone_review._values"] for m in some]
+        self.assertTrue(any(type(m) is list and len(m) == 2 and type(m[0]) is dict and list(m[0]) == ["choice", "target"]
+                            and type(m[1]) is str for m in meanings))
 
     def test_a_fhir_fraction_keeps_the_files_digits(self):
         from server.importers import fhir

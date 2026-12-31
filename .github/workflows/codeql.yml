@@ -1,14 +1,14 @@
 name: codeql
 
 # Code scanning, replacing GitHub's default setup. JavaScript and the workflows are scanned on every pull request and
-# push to main (about a minute each). Python is scanned weekly and on demand only: under the default setup its scan
+# push to main, dev or reference (about a minute each). Python is scanned weekly and on demand only: under the default setup its scan
 # took 3-6 hours and half the runs hit the 6-hour limit, leaving every pull request "unstable" for hours.
 # Not a required check: branch protection requires only check.yml's `check`.
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, reference]
   pull_request:
-    branches: [main, dev]
+    branches: [main, dev, reference]
   schedule:
     - cron: "41 4 * * 1"   # Monday, after the nightly check (03:17 UTC)
   workflow_dispatch:

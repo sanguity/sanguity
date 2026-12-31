@@ -2721,7 +2721,7 @@ class InTheRecords(unittest.TestCase):
 
     def test_your_own_started_again_the_day_it_began_and_stopped(self):
         """It's taken from that day; so it is once its stop was undone and once it was removed and put back."""
-        from server import clock, export, profiles
+        from server import clock, export, phone_type, profiles
         day = clock.today().isoformat()
         db = dbm.connect()
         try:
@@ -2740,6 +2740,7 @@ class InTheRecords(unittest.TestCase):
                 (row,) = medications.listing(db, pid)
                 self.assertEqual(row["again"], [{"from": day, "to": "", "reason": "", "anew": True}])
                 self.assertEqual(export._med_entry(row)["again"], row["again"])
+                self.assertEqual(phone_type.own_medication(db, uid, {"key": key, "again": row["again"]})["again"], row["again"])
                 self.assertEqual(medications.check_again(row["again"]), row["again"])   # (what its removal's Undo sends back)
             profiles.delete_profile(db, pid)
         finally:
@@ -2943,6 +2944,36 @@ class InTheRecords(unittest.TestCase):
         finally:
             profiles.delete_profile(db, pid)
             db.close()
+
+    def test_an_exports_rename_leaves_what_hangs_on_it(self):
+        """An export put back that renames a medication here: its reminders and doses stay by the name they were set on, and are
+        its own again when that correction is undone. What the export itself keeps by the new name is beside them. (On a phone they
+        go along: test_phone_undo.py.)"""
+        from server import crypto, edits, export, med_log, med_reminders, profiles
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = profiles.create_profile(db, "An export that renames (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0])
+        self.addCleanup(profiles.delete_profile, db, pid)
+        mine = records_of(med("a", "2026-01-10T08:00:00", "Pyridoxine 50 mg tablet", status="Active"))
+        with dbm.transaction(db):
+            records.store(db, pid, {**mine, "events": [{**mine["events"][0], "id": 1}], "details": {"1": mine["details"]["a"]}, "labs": [], "costs": []}, "upload", fmt="ccda")
+            for t, enc in (("med_reminders", med_reminders._enc), ("med_doses", med_log._enc)):
+                db.execute(f"INSERT INTO {t}(profile_id, body, created_name, created) VALUES(?, ?, 'robin', 1)",
+                           (pid, enc({"med": "pyridoxine", "name": "Pyridoxine 50 mg tablet", "times": ["08:00"], "days": [], "tz": "UTC", "t": "2026-11-01T08:00", "status": "taken"})))
+
+        def keys():
+            return [[json.loads(crypto.dec(b))["med"] for (b,) in db.execute(f"SELECT body FROM {t} WHERE profile_id=? ORDER BY id", (pid,))] for t in ("med_reminders", "med_doses")]
+        with dbm.transaction(db):
+            export.restore(db, pid, {**mine, "corrections": {"edits": [{"action": "rename", "key": edits.key_of(mine["events"][0]),
+                                                                        "value": {"title": "Vitamin B6 50 mg tablet", "was": {"title": "Pyridoxine 50 mg tablet"}}}]},
+                                     "doses": [{"med": "vitamin b6", "name": "Vitamin B6 50 mg tablet", "t": "2026-11-02T08:00", "status": "taken"}]}, lambda name: None, [])
+        self.assertEqual([m["key"] for m in medications.of_records(db, pid)], ["vitamin b6"])
+        self.assertEqual(keys(), [["pyridoxine"], ["pyridoxine", "vitamin b6"]])
+        eid = db.execute("SELECT id FROM edits WHERE profile_id=?", (pid,)).fetchone()[0]
+        r = self.c.delete(f"/api/profiles/{pid}/edits/{eid}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(keys()[1][0], "pyridoxine")
+        self.assertEqual(keys()[0], ["pyridoxine"])
 
     def test_undo_of_removing_your_own_keeps_its_times_started_again(self):   # #1191
         """Removing your own medication that was stopped and started again (taken now), then Undo: it comes back with

@@ -74,6 +74,9 @@ CONNECT_ALLOW_HTTP = os.environ.get("CONNECT_ALLOW_HTTP", "") == "1"
 # public demo mode (#1176): the whole app read-only on fictional records (server/route_policy.py). Read once here and
 # only here: code reads config.DEMO at call time, and no page or setting can turn it on
 DEMO = os.environ.get("SANGUITY_DEMO", "") == "1"
+# phone mode: the engine inside the phone app, answering only code in its own process (server/phone.py). Read once here
+# and only here, as DEMO is
+PHONE = os.environ.get("SANGUITY_PHONE", "") == "1"
 
 
 # ---------------------------------------------------------------- what only the container sets (#1158)
@@ -114,10 +117,13 @@ CONTAINER = {
     "CONNECT_ALLOW_HTTP": "tests only: a plain-HTTP connected source on this machine, never a real vendor",
     "SANGUITY_DEMO": ("public demo mode (#1176): the app read-only on fictional records only; a page or the "
                       "settings file must never be able to turn it on"),
+    "SANGUITY_PHONE": ("phone mode: the engine inside the phone app, which sets it itself; a server refuses to start "
+                       "with it, and a page or the settings file must never be able to turn it on"),
     "HOST": _BIND, "PORT": _BIND,
     "RECEIVER_PORT": "the receiver's published port (compose's ports:), which the app can't see, given in the phone's "
                      "upload address: the port mapping is the container's",
     "PATH": "the program search path, passed on to the text-recognition program",
+    "TMPDIR": "the system's temporary folder, set by the phone: phone mode clears there what a stopped backup or restore left",
     # owner OK 2026-12-18 (updater 3): the optional updater's two, read by docker/updater.py (#1598)
     "SANGUITY_IMAGE": "the image repository compose runs (from .env): the only one the optional updater updates to "
                       "(docker/updater.py, #1598)",
@@ -304,9 +310,10 @@ var("HASH_PARALLEL", 2, about="password hashes run at once (64 MiB each); more w
 var("ACTIVITY_DAYS", 365, about="how long the activity log keeps entries")
 # uploads from the import page (uploads.py). A file is one the browser sent or one unpacked from a zip; an upload's
 # total counts what it holds after unpacking. nginx.conf caps one file sent at 4 GB too: raise both to go higher.
-var("UPLOAD_MAX_FILE_MB", 4096)
-var("UPLOAD_MAX_TOTAL_MB", 16384)
-var("UPLOAD_MAX_FILES", 20000)
+# A phone starts with less: its room and its reader's time are smaller. (1000 MB takes a third of sandbox.SECONDS there.)
+var("UPLOAD_MAX_FILE_MB", 1000 if PHONE else 4096)
+var("UPLOAD_MAX_TOTAL_MB", 2000 if PHONE else 16384)
+var("UPLOAD_MAX_FILES", 5000 if PHONE else 20000)
 var("UPLOAD_MAX_ZIP_RATIO", 200, about="a file unpacked from a zip may be at most this many times its compressed size "
                                        "(a zip bomb is thousands)")
 var("JOURNAL_PHOTO_MAX_MB", 20, about="a photo attached to a journal entry (#161, journal_photos.py); nginx.conf caps "

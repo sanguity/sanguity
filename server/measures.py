@@ -44,7 +44,7 @@ from bisect import bisect_left, insort
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import clock, ecg, glucose, growth, med_log, med_reminders, medications, person, targets as tg, units, watch_store
+from . import clock, config, ecg, glucose, growth, med_log, med_reminders, medications, person, targets as tg, units, watch_store
 
 FROM = "the device and app that sent it (or “Typed in”)"   # #581: where each reading came from, as its page says it
 SECTIONS = [   # (id, label, what a share link shows: said on the owner's form; #576, #581: everything it shows; the link's page says SHORT's, #1375)
@@ -128,20 +128,24 @@ class Ctx:
             self.tz = ZoneInfo(str(self.watch.get("tz") or "UTC"))
         except (ZoneInfoNotFoundError, ValueError):
             self.tz = timezone.utc
+        if config.PHONE:   # their own zone, else the phone's, never the one the data came from (phone.zone)
+            self.tz = self.chosen() or clock.HERE
         self.units = self.cfg.get("units") or {}
         self.person = person.of(self.cfg)
+
+    def chosen(self):
+        """The time zone they chose (Settings → Dates and times, #42), or None."""
+        zone = (self.cfg.get("dates") or {}).get("timeZone") if isinstance(self.cfg.get("dates"), dict) else None
+        try:
+            return ZoneInfo(str(zone)) if zone else None
+        except (ZoneInfoNotFoundError, ValueError):
+            return None
 
     def wall_now(self):
         """Now on the person's wall clock, naive: in their own time zone (Settings → Dates and times, #42), else the
         server's, as the summary's today is (summary.today, settings.local_now). Typed doses' times and a schedule's
         are in it; the watch summary's zone (tz) is the phone's, which may be another (#1095)."""
-        zone = (self.cfg.get("dates") or {}).get("timeZone") if isinstance(self.cfg.get("dates"), dict) else None
-        if zone:
-            try:
-                return clock.now(ZoneInfo(str(zone))).replace(tzinfo=None)
-            except (ZoneInfoNotFoundError, ValueError):
-                pass
-        return clock.now()
+        return clock.now(self.chosen()).replace(tzinfo=None)
 
     def local(self, t):
         """A reading's time as the local wall time it was taken, YYYY-MM-DDTHH:MM, or None: a phone's (an instant, ISO
@@ -403,7 +407,7 @@ def immunizations(c, keep, most):
 
 
 def ecg_block(c, keep, most):
-    rows = [[r["when"], r["title"], r["text"]] for r in ecg.shared_rows(c.watch) if keep(r["when"])]
+    rows = [[r["when"], r["title"], r["text"]] for r in ecg.shared_rows(c.watch, tz=c.tz) if keep(r["when"])]
     return _block([("Date", "day", 80), ("What the watch said", "text", 220), ("Details", "text", None)], rows, (),
                   "As the watch classified each one; the traces themselves aren't included.",
                   "No ECGs or irregular rhythm notifications in this period.", most, of="ECGs and notifications")

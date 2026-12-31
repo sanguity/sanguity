@@ -9,16 +9,28 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
-## [0.4.1] - 2026-12-28
+## [0.4.2] - 2026-12-30
+
+There was no 0.4.1: the fixes made for it are in this release.
 
 ### Added
 - Sources → an import's review: where nothing in a lab, claims or payments spreadsheet settles whether dates such as
   3/11/2026 are month first or day first, it asks, with the way they were read ticked (#2032).
 - README: a link to Sanguity's Instagram, [@sanguityapp](https://www.instagram.com/sanguityapp/) (#2136).
+- Settings → Install → About, and `python -m server.manage version`, say whether this install is ready for 0.5.0:
+  whether the start-up repairs of its records have finished, and on About how many things they left as they were, what
+  this means and whether there is anything to do (#1068)
+- The engine of a phone app that is being built is part of the code now. It is off, it can't be turned on for a server,
+  and a server works as before (#2022)
 
 ### Changed
 - GitHub's social preview picture (`docs/logo/sanguity-banner.png`): drawn again with 0.4.0's interface, and it names
   Documents among the features (#2135).
+- Export everything: `settings.json` also says which units the person who made the export sees, where they chose any
+  (#2022)
+- Error answers: a refused sign-in, off-site copies setting, appeal or scanned lab value carries a fixed code beside
+  its words, and where it is about one field, that field's name. The pages go by those instead of matching the words,
+  so the right box is marked whatever the message says (#2172)
 
 ### Fixed
 - Lab results dated after today (a year typed wrong) no longer stand as a test's latest in Labs' headline, Latest list,
@@ -56,6 +68,36 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   when tidying up after it fails (#2152).
 - Undo: an import's corrections are taken back even where their counts can't be read (#2152).
 - Off-site copies: a backup dated ahead of the server's clock is sent once, not at every run (#2152).
+- Start-up → repairs of older records: a record or file that can't be read no longer stops a repair or the start: it is
+  left as it is and tried again at the next start, and the rest is repaired. Copies of one record from the same source
+  are merged only where that is safe, and undoing an import that held two copies of a record puts back what was there
+  before it, for events, lab results and lists (#1068)
+- Sources → undo: after a connected source's copies of a record were made one, undoing an import or a sync puts back
+  what was there before it, in whatever order, a duplicate lab row that was removed stays removed, and a lab report's
+  count of flagged results is right. Where one import's list holds an entry from each of two servers, a sync and its
+  undo change only the entry of the server it came from (#1068)
+- Updating from 0.1.0: a lab record that can't be read no longer stops the start; it is left as it is and tried again at
+  the next start, and the other lab records are repaired (#1068)
+- Start-up → damaged data: one stored value or file that can't be read (a list of an upload's files, a record, a setting)
+  no longer stops the server from starting: it is left as it is, counted, and tried again at the next start. A missing or
+  different key file still stops it, and a deletion of cycle records isn't shown as done while what it still has to do
+  can't be read (#1068)
+- Sources → connected sources: where a lab report's duplicate copies are made one, the report kept says what the latest
+  copy says (its status, the lab's comments and its flags), and undoing a sync or an import gives the earlier words back.
+  A sync that changes a value while copies are still apart now changes the row shown with every result, and copies left
+  that way are made one. A lab report kept from two servers' copies is the newer server's, and the day's counts of lab
+  results and of flagged ones are right, after an undo too (#1068)
+- Cycle tracking: "Delete all cycle data" while an import is being saved now covers that import too; its cycle records
+  could be saved after the deletion was shown as done. A waiting import whose file is damaged no longer keeps the app
+  from starting while a deletion isn't finished (#1068)
+- Sources → Waiting for you: an upload that needs a choice from you, such as a bank file whose dates can be read
+  either way, says "Needs your choice"; there and in its review, "already in the profile" is said only of records that
+  really are, and only of what was read (#2205)
+- Medications: a schedule line that ends today, changed when a dose of today is already logged, isn't changed, and the
+  page now says so and why, and which line to edit instead, where it said "Schedule saved."; the form says so before
+  you change it (#2205)
+- Costs: an appeal or a dispute that can't be saved marks the box it's about and says why right under it, not only
+  below Save, where a phone didn't show it (#2205)
 
 ### Upgrade notes
 Nothing to do to update. Afterwards, look over the medications under Current: one whose end date a portal wrote as
@@ -6682,8 +6724,8 @@ From an install whose `.env` sets the server's settings (copied from `.env.examp
 
 Moving an install from a git checkout to the published image: see [Upgrading to a release](README.md#upgrading-to-a-release).
 
-[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.4.1...dev
-[0.4.1]: https://github.com/sanguity/sanguity/compare/v0.4.0...v0.4.1
+[Unreleased]: https://github.com/sanguity/sanguity/compare/v0.4.2...dev
+[0.4.2]: https://github.com/sanguity/sanguity/compare/v0.4.0...v0.4.2
 [0.4.0]: https://github.com/sanguity/sanguity/compare/v0.3.7...v0.4.0
 [0.3.7]: https://github.com/sanguity/sanguity/compare/v0.3.0...v0.3.7
 [0.3.0]: https://github.com/sanguity/sanguity/compare/v0.2.1...v0.3.0

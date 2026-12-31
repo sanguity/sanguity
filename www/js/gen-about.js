@@ -5,6 +5,11 @@
    limits with their variables (each group's changed in its section, #1121, #1173; #1158: the environment sets none of them). All of it from GET settings/install/about (server/general.py). call() and plural() are
    settings.js's; gbLines is gen-backups.js's. */
 "use strict";
+/* what the line on 0.5.0 means (server/ready.py words(): yes, no with what's unfinished, or not known), and what to do */
+const readyHint = line => "0.5.0 is a coming version of Sanguity that takes over the records kept here. " +
+  (/^Ready for 0\.5\.0: yes(\. Left as they were: .+)?$/.test(line) ? "Nothing needs doing."
+    : line.startsWith("Ready for 0.5.0: no:") ? "This version first has to finish what's named above. Restart Sanguity: it tries again each time it starts. If this still says no after that, look in the app's log."
+    : "This version checks it as it starts. Restart Sanguity, then look here again.");
 async function loadGenAbout() {
   let a;
   try { a = await call("settings/install/about"); }
@@ -21,6 +26,7 @@ async function loadGenAbout() {
       ["Settings", a.settings_where],
       ["Set where it's deployed", a.settings_deployed],
       ["Runs as", `User ${a.runs_as.uid}, group ${a.runs_as.gid}`, a.runs_as.set_by]]),
+    el("p", {text: a.ready}), el("p", {class: "hint", text: readyHint(a.ready)}),   // "Ready for 0.5.0: …" (server/ready.py)
     el("h3", {class: "sub", text: "Folders"}),
     gbLines([...a.folders.map(f => [f.what, el("code", {text: f.path}), f.set_by]),
       ["Configuration", [a.config.folder ? el("code", {text: a.config.folder}) : null, `${a.config.folder ? ": " : ""}${a.config.files.join(", ")}, read as the app starts`], a.config.set_by]]),
