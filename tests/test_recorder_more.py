@@ -57,8 +57,11 @@ class Made(unittest.TestCase):
             one, two, other = (os.path.join(self.tmp, out, case) for out in ("one", "two", "other"))
             with self.subTest(case):
                 self.assertEqual(tree(one), tree(two))
+                # compared once: every layer is walked whichever is asked for, so asking seven times took seven times as long
+                found = list(compare.differences(one, other))
                 for name in NEW:
-                    self.assertEqual(list(compare.differences(one, other, layer=name)), [], name)
+                    self.got(case, name)   # recorded: without the layer there would be nothing to compare
+                    self.assertEqual([d for d in found if d.layer in (name, "")], [], name)
 
     def test_the_new_cases_every_layer_the_same(self):
         import compare

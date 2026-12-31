@@ -75,10 +75,10 @@ jobs:
     timeout-minutes: 35   # shards 1-3 about 14-23 minutes each, and past 25 on a slow runner (2026-12-28); shard 4 the performance budgets, about 10-17 on a full run
     # seven shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
     # connected sources, the import preview and an export loaded elsewhere, 2 the importers, the slower import tests and
-    # off-site backups, 3 the rest, 4 the reference recorder's and on a full run the performance budgets (in shard 1 each
-    # took it past its limit), 5 the phone app's, 6 its undo, backup, reader and phone mode, 7 its restore,
-    # key and the undos in any order. A step with no `if:` runs in every shard, so one added without it is run (seven
-    # times), never left out.
+    # off-site backups, 3 the rest, 4 half of the reference recorder's and on a full run the performance budgets (in shard 1
+    # they took it past its limit), 5 the phone app's, 6 its undo, backup, reader and phone mode, 7 its restore, key and
+    # the undos in any order, and the recorder's other half. A step with no `if:` runs in every shard, so one added
+    # without it is run (seven times), never left out.
     strategy:
       fail-fast: false
       matrix:
@@ -675,20 +675,36 @@ jobs:
         if: matrix.shard == 1
         run: python -m py_compile tools/recorder/*.py tools/recorder/cases/*.py tools/recorder/layers/*.py tests/test_recorder*.py tests/rebuild_rows.py
 
-      - name: "The reference recorder (tools/recorder/: what differs is never written the same, what's the same always is)"
+      - name: "The reference recorder, a to l (tools/recorder/: what differs is never written the same, what's the same always is)"
+        if: matrix.shard == 7
+        # four parts at once, about as long as each other; one that fails, or finds no file, fails the step
+        run: |
+          python -m unittest discover -s tests -p "test_recorder_[a-c]*.py" > a.log 2>&1 & a=$!   # weakened: replaces "test_recorder_[a-d]*.py": the same files run, in eight parts over shards 4 and 7
+          python -m unittest discover -s tests -p "test_recorder_[d-e]*.py" > d.log 2>&1 & d=$!
+          python -m unittest discover -s tests -p "test_recorder_[f-h]*.py" > f.log 2>&1 & f=$!
+          python -m unittest discover -s tests -p "test_recorder_[i-l]*.py" > i.log 2>&1 & i=$!   # weakened: replaces "test_recorder_[e-l]*.py": the same files run, in eight parts over shards 4 and 7
+          failed=0
+          wait $a || failed=1
+          wait $d || failed=1
+          wait $f || failed=1
+          wait $i || failed=1
+          tail -n +1 [adfi].log
+          exit $failed
+
+      - name: "The reference recorder, m to z (tools/recorder/: what differs is never written the same, what's the same always is)"
         if: matrix.shard == 4
         # four parts at once, about as long as each other; one that fails, or finds no file, fails the step
         run: |
-          python -m unittest discover -s tests -p "test_recorder_[a-d]*.py" > a.log 2>&1 & a=$!   # weakened: replaces "run: python -m unittest discover -s tests": these four patterns run the same files at once, in shard 4
-          python -m unittest discover -s tests -p "test_recorder_[e-l]*.py" > e.log 2>&1 & e=$!
-          python -m unittest discover -s tests -p "test_recorder_[m-q]*.py" > m.log 2>&1 & m=$!
-          python -m unittest discover -s tests -p "test_recorder_[r-z]*.py" > r.log 2>&1 & r=$!
+          python -m unittest discover -s tests -p "test_recorder_[m-n]*.py" > m.log 2>&1 & m=$!   # weakened: replaces "test_recorder_[m-q]*.py": the same files run, in eight parts over shards 4 and 7
+          python -m unittest discover -s tests -p "test_recorder_[o-q]*.py" > o.log 2>&1 & o=$!
+          python -m unittest discover -s tests -p "test_recorder_r*.py" > r.log 2>&1 & r=$!
+          python -m unittest discover -s tests -p "test_recorder_[s-z]*.py" > s.log 2>&1 & s=$!   # weakened: replaces "test_recorder_[r-z]*.py": the same files run, in eight parts over shards 4 and 7
           failed=0
-          wait $a || failed=1
-          wait $e || failed=1
           wait $m || failed=1
+          wait $o || failed=1
           wait $r || failed=1
-          tail -n +1 [aemr].log
+          wait $s || failed=1
+          tail -n +1 [mors].log
           exit $failed
 
       - name: A new spelling or code in lab-aliases.json (a remembered choice still applied, a file uploaded again still all here)
