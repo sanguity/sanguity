@@ -1,0 +1,2000 @@
+ratio	""	""	"1.0"
+ratio	"a"	""	"0.0"
+ratio	""	"a"	"0.0"
+ratio	"abc"	"abc"	"1.0"
+ratio	"abcd"	"bcde"	"0.75"
+ratio	"ab"	"ba"	"0.5"
+ratio	"tide"	"diet"	"0.25"
+ratio	"diet"	"tide"	"0.5"
+ratio	"\u00fc\ud83d\ude00"	"\ud83d\ude00\u00fc"	"0.5"
+ratio	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababc"	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababc"	"1.0"
+ratio	"ababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababc"	"0.9974811083123426"
+ratio	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"	"1.0"
+ratio	"babababababababababababababababababababababababababababababababababababababababababababababababababababababababababababa"	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"	"0.0"
+ratio	"xbababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababc"	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababc"	"0.9949748743718593"
+ratio	"xbababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"	"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"	"0.0"
+ratio	"xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.0"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9974937343358395"
+ratio	"abcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcde"	"abcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdeabcdexyz"	"0.9933774834437086"
+ratio	"\u00fc d  caabad a cb \u00fcc ad  d a\u00fca "	" d  caabda cb \u00fcc ad  d a\u00fca "	"0.9473684210526315"
+ratio	"b"	"t"	"0.0"
+ratio	"caaa\u00fc"	"add badc"	"0.15384615384615385"
+ratio	"\u00fc\u00fca\u00fccdc\u00fc"	"\u00fc\u00fca \u00fccdc\u00fcs"	"0.8888888888888888"
+ratio	"c"	""	"0.0"
+ratio	"\u00fc\u00fc ba"	"add"	"0.25"
+ratio	" \u00fcb"	"bba ccdcca bbbbcca  a  cbadccc"	"0.12121212121212122"
+ratio	" b c\u00fc"	" i"	"0.2857142857142857"
+ratio	"aa"	"aa "	"0.8"
+ratio	"c ac\u00fc"	"c ac\u00fc"	"1.0"
+ratio	"bbadabcadd \u00fca"	"bbadabcadd \u00fca"	"1.0"
+ratio	"\u00fccdcc"	"cdcaddd "	"0.46153846153846156"
+ratio	"acc b"	"acc b"	"1.0"
+ratio	"caabac \u00fcdb\u00fcbdccbaada\u00fc c\u00fcadbcca"	"cdc"	"0.18181818181818182"
+ratio	"bbb"	""	"0.0"
+ratio	"db\u00fc a"	"dccc cbdcbacb cdaac dbacdd cdc"	"0.17142857142857143"
+ratio	"a"	"a aaaabada  cb d cb abcaaaad a"	"0.06451612903225806"
+ratio	"daa \u00fc cc"	"c"	"0.2222222222222222"
+ratio	" bd"	" dd"	"0.6666666666666666"
+ratio	" dba  \u00fc "	" dua  \u00fc "	"0.875"
+ratio	"da"	"acdaa d "	"0.4"
+ratio	" dcdaa\u00fc dadaa bb\u00fc bcbaacbbd\u00fcd "	"a c"	"0.18181818181818182"
+ratio	"\u00fc d"	"\u00fc"	"0.5"
+ratio	"\u00fca\u00fccd a\u00fccaa  "	"\u00fcacd a\u00fccaa  "	"0.96"
+ratio	"aabc\u00fc cbb\u00fcdab"	"aabc\u00fc cbb\u00fcdab"	"1.0"
+ratio	"aba  cad"	"aba bca"	"0.8"
+ratio	"b\u00fcb \u00fc"	"ccad a c"	"0.15384615384615385"
+ratio	"bc"	"bc"	"1.0"
+ratio	"dcddcbdddaa d"	"dcddcbdddaa d"	"1.0"
+ratio	"caa\u00fcdda\u00fcc bca"	"caa\u00fcdda\u00fcsc bca"	"0.9629629629629629"
+ratio	"d dcb"	" d dcb"	"0.9090909090909091"
+ratio	"bdbaab   \u00fc ab"	"bdbaab   \u00fc ab"	"1.0"
+ratio	"c"	"b"	"0.0"
+ratio	"d \u00fcb\u00fc\u00fcd d c\u00fc\u00fccacb\u00fcdacdddc  \u00fc\u00fc "	"a dbdaaaadbacd  bbddbca cccdb "	"0.4"
+ratio	"b"	"ca aadd "	"0.0"
+ratio	"d"	"cc cbabccdadcc cbabba   aaa db"	"0.06451612903225806"
+ratio	" "	"s"	"0.0"
+ratio	"cd"	"u"	"0.0"
+ratio	"bcbba\u00fc cccbacb\u00fcc cbb c\u00fc \u00fca\u00fcb\u00fcc"	"aadbacad"	"0.2631578947368421"
+ratio	"b aaa   "	"u aaa  t "	"0.8235294117647058"
+ratio	"babda"	"dba"	"0.5"
+ratio	"\u00fc b\u00fccb\u00fcac d  "	" "	"0.14285714285714285"
+ratio	"c"	"c"	"1.0"
+ratio	"cb\u00fc c\u00fcb bdc\u00fc b \u00fcccb\u00fcda \u00fcb\u00fc bcd"	"cb\u00fc c\u00fcb bdc\u00fc b \u00fcccb\u00fcda \u00fcb\u00fc bcd"	"1.0"
+ratio	"aaa \u00fcd\u00fcc bcda\u00fcc\u00fcdaddddc\u00fcd \u00fcbcd"	"aaa \u00fcd\u00fcc bcda\u00fcc\u00fcdaddddc\u00fcd \u00fcbcd"	"1.0"
+ratio	"    \u00fcabd"	"a"	"0.2222222222222222"
+ratio	" a"	"cca"	"0.4"
+ratio	"c a bdac"	"b a"	"0.36363636363636365"
+ratio	"\u00fc\u00fccdbc\u00fcc\u00fcadcd"	" "	"0.0"
+ratio	"\u00fc"	" "	"0.0"
+ratio	" \u00fc"	"aca"	"0.0"
+ratio	"bc\u00fcbacbb"	"dt\u00fcbcbb"	"0.6666666666666666"
+ratio	"ccaac"	"bbcd dcc cb  d  dddcacccdacd c"	"0.22857142857142856"
+ratio	"ad\u00fcb d d"	"ccddabbbdcc bbccbdcdbdda cdcab"	"0.2631578947368421"
+ratio	"cc"	"eb\u00fcc"	"0.3333333333333333"
+ratio	"\u00fc"	""	"0.0"
+ratio	"c b bbad"	"c b bbad"	"1.0"
+ratio	"c"	"c"	"1.0"
+ratio	"cdcaccad"	"cdbcactcad"	"0.8888888888888888"
+ratio	"b"	"b"	"1.0"
+ratio	" cd\u00fc dca\u00fcccdc"	" cd\u00fc dca\u00fcccdc"	"1.0"
+ratio	"a\u00fcbd cbac\u00fcbbc"	"aaa"	"0.25"
+ratio	" "	"ba ac c aba  bc b a dadc dbba "	"0.06451612903225806"
+ratio	"bd "	"bdadba bb caccadb b bdcdddc cc"	"0.18181818181818182"
+ratio	"\u00fccdbccbcbdc\u00fcdc  cb\u00fcb  cbadbc \u00fc"	"b"	"0.06451612903225806"
+ratio	" da\u00fcd"	"da\u00fcd"	"0.8888888888888888"
+ratio	"\u00fc\u00fcaa \u00fccc"	" "	"0.2222222222222222"
+ratio	"ad a  \u00fccb\u00fc\u00fcad"	"ad a  \u00fcce\u00fc\u00fcad"	"0.9230769230769231"
+ratio	"b"	"s"	"0.0"
+ratio	"a\u00fca d"	"da "	"0.5"
+ratio	"bb"	"abb"	"0.8"
+ratio	"acb"	"a"	"0.5"
+ratio	"bcd"	" bbbb c daaccddbabad babac bdd"	"0.18181818181818182"
+ratio	"c"	"b"	"0.0"
+ratio	"b\u00fcc\u00fcb"	"c"	"0.3333333333333333"
+ratio	"bcdaa\u00fc\u00fca  bdb"	"a"	"0.14285714285714285"
+ratio	"  d\u00fcbc a"	"  d\u00fcbca"	"0.9333333333333333"
+ratio	"adc add dd\u00fc b"	"d aab c "	"0.2857142857142857"
+ratio	"c"	" a"	"0.0"
+ratio	"\u00fc\u00fc "	"dbd"	"0.0"
+ratio	"\u00fc \u00fcba"	"c"	"0.0"
+ratio	" aab\u00fca d"	"daaccddc"	"0.375"
+ratio	"c bc "	"ac ba  b"	"0.6153846153846154"
+ratio	"b"	"t"	"0.0"
+ratio	"\u00fc  cc\u00fcdd"	"\u00fc  cc\u00fcd"	"0.9333333333333333"
+ratio	" "	"aadca a "	"0.2222222222222222"
+ratio	"b\u00fc a\u00fc"	"aacc b bccdddbcbbccbc bd adccd"	"0.17142857142857143"
+ratio	"dcbdd\u00fc\u00fc bc b\u00fc\u00fc adb cc daa\u00fc\u00fcb  "	"cab"	"0.12121212121212122"
+ratio	"c\u00fcd \u00fcc d"	"t\u00fcd \u00fcc d"	"0.875"
+ratio	"cd "	"a  dbcbdabddbdcba cacd a ddcbb"	"0.18181818181818182"
+ratio	"cdc"	"cc"	"0.8"
+ratio	"b"	"a dcbca "	"0.2222222222222222"
+ratio	"d "	" a"	"0.5"
+ratio	" acdd\u00fcaacbbbcbd\u00fc\u00fcc bb dd\u00fcbb cb"	" "	"0.06451612903225806"
+ratio	"b"	"d abdb dcbcda dabcbbabaa b bab"	"0.06451612903225806"
+ratio	"aa\u00fcb\u00fc"	"b\u00fc"	"0.5714285714285714"
+ratio	"da db"	"da db"	"1.0"
+ratio	"\u00fc"	"acaa aca"	"0.0"
+ratio	"bdcda b  d  caa d\u00fc\u00fcabaabc cbaa"	"caccdddb"	"0.15789473684210525"
+ratio	"\u00fccacabbdbadc da  c\u00fcac\u00fcd ca adc"	"acacb bd"	"0.3157894736842105"
+ratio	"cab\u00fc  b\u00fcdc da"	"d"	"0.14285714285714285"
+ratio	" ccccaabada\u00fcc"	"aac"	"0.375"
+ratio	"a cccdbba\u00fcdc\u00fc"	"a cccdbba\u00fcdc\u00fc"	"1.0"
+ratio	"b"	" "	"0.0"
+ratio	"cdcdc"	"dbdabccbab  c cbba  cdddacd b "	"0.22857142857142856"
+ratio	" "	"e"	"0.0"
+ratio	"d\u00fc\u00fc\u00fcbb bdcdbc  a \u00fcabbdbdb\u00fcdbca"	"d\u00fc\u00fc\u00fcbb bdcdbc\u00fc  a \u00fcabbdbdb\u00fcdbca"	"0.9836065573770492"
+ratio	"\u00fc\u00fc\u00fcbbcdb"	"\u00fc\u00fc\u00fcbbcdb"	"1.0"
+ratio	" d "	"d"	"0.5"
+ratio	"\u00fccdcccc "	" a "	"0.18181818181818182"
+ratio	"ad\u00fc \u00fcc\u00fcacdcccaabadb acc\u00fc aa ba"	"ad\u00fc \u00fcc\u00fcacdicccaabadb acc\u00fc aa ba"	"0.9836065573770492"
+ratio	"bb ba\u00fcba"	"ddbccaba"	"0.375"
+ratio	"d"	"d"	"1.0"
+ratio	" dcbd"	"bb dc aa"	"0.46153846153846156"
+ratio	" a"	"ddc c bc bddc    d d acdcabaab"	"0.125"
+ratio	" a"	"b"	"0.0"
+ratio	"\u00fca"	"a"	"0.6666666666666666"
+ratio	"d"	"c"	"0.0"
+ratio	"c\u00fc "	"b"	"0.0"
+ratio	"c"	"bab"	"0.0"
+ratio	"cc"	"cbadcbbc"	"0.4"
+ratio	"aac d b\u00fc\u00fc add"	"cd "	"0.375"
+ratio	"b "	"ada"	"0.0"
+ratio	"b "	"abc dbdcabcadad dbb aacddcccdb"	"0.125"
+ratio	"cb"	" "	"0.0"
+ratio	" ddbaabcc\u00fcbab"	" ddbaabcc\u00fcbab"	"1.0"
+ratio	"\u00fcb   b cdb cc"	"ib   b \u00fccdb cc"	"0.8888888888888888"
+ratio	" b\u00fcc  a  dc\u00fcb"	" "	"0.14285714285714285"
+ratio	"dbc\u00fcca\u00fc\u00fc"	"ba b cacbddb cbaa ddd  ddac   "	"0.21052631578947367"
+ratio	"\u00fcbddbadab  bb"	"\u00fcbdtdbadab  bb"	"0.9629629629629629"
+ratio	"b"	"b"	"1.0"
+ratio	"bddb da\u00fc"	"c"	"0.0"
+ratio	"bab\u00fcccdddcd ad\u00fcbb aad\u00fcd c\u00fcaaad"	"bas\u00fcccdddcd ad\u00fcbbb aad\u00fcd c\u00fcaaad"	"0.9508196721311475"
+ratio	"ca\u00fc"	" d "	"0.0"
+ratio	"a abc cd"	"bac"	"0.36363636363636365"
+ratio	"ada\u00fcc  \u00fc"	"ada\u00fcc \u00fc \u00fc"	"0.9411764705882353"
+ratio	"cdcdbbdd d\u00fcabc\u00fcc\u00fcaadaddabcd\u00fc \u00fc"	"cdc bbdd d\u00fcabc\u00fcc\u00fcaadaddabcd\u00fc \u00fc"	"0.9666666666666667"
+ratio	"cd\u00fcacdbbbdcdd"	"cd\u00fcadbbbdcdd"	"0.96"
+ratio	"   "	"   "	"1.0"
+ratio	"dda\u00fcdcc "	"b"	"0.0"
+ratio	"\u00fc\u00fcad\u00fc"	"adb bc  cdcbc bddbcdcdadd bacb"	"0.11428571428571428"
+ratio	"\u00fc "	"c"	"0.0"
+ratio	"\u00fcb\u00fc\u00fcb\u00fcb\u00fcddaa\u00fccdddad dcacda\u00fc b "	"\u00fcb\u00fc\u00fcb\u00fcb\u00fcddaa\u00fccdddad dcacda\u00fc b "	"1.0"
+ratio	" cbca\u00fccb\u00fc  a\u00fc dbbabd\u00fcac\u00fc\u00fc \u00fc\u00fcba"	"bda"	"0.18181818181818182"
+ratio	"\u00fc\u00fc c bab\u00fcc\u00fca\u00fc dcbbd\u00fc cad\u00fcabbbc"	"\u00fc\u00fc c bab\u00fcc\u00fca\u00fc dcbbd\u00fc cad\u00fcabbbe"	"0.9666666666666667"
+ratio	"a ba "	"dbbcbb d"	"0.15384615384615385"
+ratio	"d\u00fcb"	"d\u00fciib"	"0.75"
+ratio	"cdbdb"	"cdbdb"	"1.0"
+ratio	"b"	"cbb"	"0.5"
+ratio	"c  b  d a\u00fc\u00fcdd\u00fcba \u00fccbb\u00fcbccc bdd"	"c  b  d a\u00fc\u00fcdd\u00fcba \u00fccbb\u00fcbccc bdd"	"1.0"
+ratio	"aaabcabc"	"baa"	"0.36363636363636365"
+ratio	"dd\u00fcca"	"ccc"	"0.25"
+ratio	"b"	"ib"	"0.6666666666666666"
+ratio	"b"	"uddbb"	"0.3333333333333333"
+ratio	"\u00fc\u00fcdaad c"	"d a"	"0.36363636363636365"
+ratio	"dcdd acb"	" cdad acb"	"0.8235294117647058"
+ratio	" "	""	"0.0"
+ratio	"a"	""	"0.0"
+ratio	"b\u00fc dddcbad bc   ad daa\u00fccdacbc\u00fc"	" bb cc a"	"0.2631578947368421"
+ratio	"bc"	"d"	"0.0"
+ratio	"\u00fc\u00fc"	"\u00fc\u00fc"	"1.0"
+ratio	"b"	"b"	"1.0"
+ratio	"dd"	"d"	"0.6666666666666666"
+ratio	"b"	"aaa"	"0.0"
+ratio	" dcdc"	" dcdc"	"1.0"
+ratio	"c"	"cadcd ba aa babc bdddc cdaa  c"	"0.06451612903225806"
+ratio	"aa"	"b"	"0.0"
+ratio	" d\u00fcdb bc"	"ddc adcd  aa c dda  babaabbcda"	"0.3157894736842105"
+ratio	" a\u00fc"	"aab"	"0.3333333333333333"
+ratio	" d\u00fc"	" dt\u00fc"	"0.8571428571428571"
+ratio	"d\u00fc"	"bdd bacdd abcc bc dab dbca cac"	"0.0625"
+ratio	"cdb\u00fc\u00fc\u00fc\u00fcbc\u00fcbbcbc bbad c\u00fcbc bd  "	"cdb\u00fc\u00fc\u00fc\u00fcbc\u00fcbbcbc bbad c\u00fcbc bd  "	"1.0"
+ratio	"a adcb\u00fccb b d"	"a adcb\u00fccb b "	"0.96"
+ratio	"c\u00fc"	"acd"	"0.4"
+ratio	"dc"	"abb ccaa"	"0.2"
+ratio	"b b d"	"a"	"0.0"
+ratio	"c\u00fc"	"b"	"0.0"
+ratio	" \u00fc"	"\u00fc"	"0.6666666666666666"
+ratio	"bba\u00fcd"	"bba\u00fcd"	"1.0"
+ratio	"cdcd\u00fc bbacbcb babbcd dac b d\u00fcb"	"a"	"0.06451612903225806"
+ratio	"bab\u00fcdcbbda bd"	"bab\u00fcdc bda bd"	"0.9230769230769231"
+ratio	"cbc"	"d"	"0.0"
+ratio	"bdb\u00fc "	"\u00fcbdb\u00fc "	"0.9090909090909091"
+ratio	" a\u00fc\u00fcd a\u00fcb cdd"	"a\u00fcda\u00fcbcdd"	"0.8181818181818182"
+ratio	" dabaabadaaba c\u00fcc\u00fc\u00fc\u00fc bbd  bcac"	" dab abadaaba  c\u00fcc\u00fc\u00fc bb d  bcac"	"0.9180327868852459"
+ratio	"ba "	"ba"	"0.8"
+ratio	"d\u00fcaad"	"s aad"	"0.6"
+ratio	"a cca c \u00fcbbc\u00fc"	"cad"	"0.25"
+ratio	" bd\u00fcc\u00fc dab dbdcd b\u00fc ca\u00fc cdcaa "	"adadbcdccbca dadb cd   b bcc c"	"0.4666666666666667"
+ratio	"a  \u00fccdab\u00fc\u00fcacb"	"a  \u00fccdab\u00fc\u00fcacb"	"1.0"
+ratio	"\u00fc\u00fc ca \u00fcb"	"ddcddd cba dccbc caa   aab cca"	"0.2631578947368421"
+ratio	" aa \u00fccbdabcdc"	" aa \u00fccida bcdc"	"0.8888888888888888"
+ratio	"caa b\u00fc\u00fc\u00fcc \u00fc \u00fc"	"  b"	"0.25"
+ratio	"\u00fca ba"	"tia ba"	"0.7272727272727273"
+ratio	"aa "	"sa "	"0.6666666666666666"
+ratio	"d"	"td"	"0.6666666666666666"
+ratio	"a\u00fcdad"	"ai\u00fcdd"	"0.8"
+ratio	"caca "	" "	"0.3333333333333333"
+ratio	"dbb"	"addddb a"	"0.36363636363636365"
+ratio	" d"	" d"	"1.0"
+ratio	"dbcdc\u00fc\u00fcc"	" bb bcac"	"0.375"
+ratio	"\u00fc\u00fcad \u00fc  "	"\u00fc\u00fcaa \u00fc "	"0.8"
+ratio	"d  "	"b"	"0.0"
+ratio	" bbaba\u00fccada\u00fcd"	" bbaba\u00fccad uaa\u00fcd"	"0.896551724137931"
+ratio	"c \u00fc c"	"c \u00fc c"	"1.0"
+ratio	"ccc\u00fcccda"	" cabbca "	"0.375"
+ratio	"bc"	" bbdaddb  c  cdc  bbccdac dbdd"	"0.125"
+ratio	"db "	"cad"	"0.3333333333333333"
+ratio	"a c"	" "	"0.5"
+ratio	" a abaab"	"da uaab"	"0.6666666666666666"
+ratio	"b"	"s"	"0.0"
+ratio	"\u00fcbaca\u00fc\u00fc ca\u00fc\u00fc daa a b b c dc b\u00fc"	"\u00fcbaca\u00fc\u00fc ca\u00fc\u00fcddaa a b b c dc b\u00fc"	"0.9666666666666667"
+ratio	"ba\u00fcb badcba\u00fcc"	"b\u00fca\u00fcb adcbd\u00fccs"	"0.8148148148148148"
+ratio	"da"	"dcc"	"0.4"
+ratio	"a "	"d"	"0.0"
+ratio	"a\u00fc"	"a\u00fcb"	"0.8"
+ratio	"d c"	"d"	"0.5"
+ratio	"b cbaa b"	"cbdbdcdbd dcadcddaadb dcd cd a"	"0.21052631578947367"
+ratio	"bcb cdd\u00fccbab aa\u00fcb\u00fccd dbb\u00fc\u00fcbd\u00fcd"	"bcb cdd\u00fcucbab aa\u00fcb\u00fccd dbb\u00fcbd\u00fcd"	"0.9666666666666667"
+ratio	"\u00fcc\u00fca "	"i\u00fc\u00fc "	"0.6666666666666666"
+ratio	"b a"	"cc "	"0.3333333333333333"
+ratio	"a"	"a"	"1.0"
+ratio	"ddd\u00fca   ca c\u00fc"	"ddd\u00fca   ta c\u00fc"	"0.9230769230769231"
+ratio	"acbda b b\u00fcdad"	"b   b bb b ddcaadadadb bdacac "	"0.37209302325581395"
+ratio	"\u00fcba\u00fcca acc\u00fcc "	"b"	"0.14285714285714285"
+ratio	"c d\u00fcbd  \u00fcbd  ab\u00fcc\u00fcc aa\u00fcdad\u00fcddb"	"c d\u00fcbs  \u00fcbd  ab\u00fcccaa\u00fcdad\u00fcddb"	"0.9310344827586207"
+ratio	"  c ccad\u00fcad \u00fc ad\u00fcbbada bbabcb "	"  c ccad\u00fcad  ad\u00fcabbada bbabcb "	"0.9666666666666667"
+ratio	"\u00fcbc  "	"\u00fcc  "	"0.8888888888888888"
+ratio	"dda\u00fc\u00fcbc\u00fc"	"b"	"0.2222222222222222"
+ratio	"  \u00fc"	" \u00fcidb"	"0.5"
+ratio	"dbd a  dad \u00fcd"	"c"	"0.0"
+ratio	"cddc\u00fcdcab d \u00fc"	"cdc\u00fcdcab d \u00fc"	"0.96"
+ratio	"c da\u00fc"	"c da\u00fc"	"1.0"
+ratio	"a\u00fcdbadac\u00fcbab "	"as\u00fcdbadac\u00fcab "	"0.9230769230769231"
+ratio	"cb  cdac"	"cb  cdac"	"1.0"
+ratio	"dac"	"baaacaacdcdcdb  cbbbd bdd bc  "	"0.12121212121212122"
+ratio	"a  "	"d"	"0.0"
+ratio	" b\u00fcad\u00fccc cab "	"ccc"	"0.375"
+ratio	" a"	""	"0.0"
+ratio	"\u00fcb"	"a d"	"0.0"
+ratio	"aa"	" daa"	"0.6666666666666666"
+ratio	"  \u00fcb ca\u00fc"	"b   adccdbba bdb acaab  adb  c"	"0.3157894736842105"
+ratio	"ba\u00fc\u00fc bbbbb da \u00fc\u00fc\u00fc b dddd  cd  "	"c ddcccaacbdabacbd dabacc ac b"	"0.3"
+ratio	"d\u00fcd"	"d\u00fc"	"0.8"
+ratio	"d dadbd\u00fc d da"	"d dadd\u00fc d da"	"0.96"
+ratio	"cdb"	"d"	"0.5"
+ratio	"\u00fc\u00fcb"	"e\u00fcb"	"0.6666666666666666"
+ratio	"a"	"cdc"	"0.0"
+ratio	"c a  a\u00fcc b   cdadbcc c  bbcabc"	" "	"0.06451612903225806"
+ratio	"d"	"ad  b da"	"0.2222222222222222"
+ratio	"cdcab\u00fca\u00fca\u00fc\u00fc c"	"cdcbab\u00fca\u00fca\u00fc\u00fc c"	"0.9629629629629629"
+ratio	"b"	"ab "	"0.5"
+ratio	"  b\u00fc\u00fcc\u00fcd \u00fc\u00fc\u00fc \u00fcacc  \u00fc b bbd\u00fc cc"	"  b\u00fc\u00fcc\u00fcd \u00fc\u00fc\u00fc \u00fcacc  \u00fc b bbd cc"	"0.9830508474576272"
+ratio	"d "	" "	"0.6666666666666666"
+ratio	"c"	""	"0.0"
+ratio	"b \u00fc"	"d"	"0.0"
+ratio	"b\u00fc\u00fcacabc"	"b\u00fc\u00fcaicaabc"	"0.8888888888888888"
+ratio	"c\u00fc  bcba"	"c\u00fcd  cba"	"0.875"
+ratio	"ad cb"	"bca"	"0.25"
+ratio	"bcdb \u00fcaba aadbd\u00fccbcabcaaacb \u00fcb"	"acd"	"0.12121212121212122"
+ratio	"cb\u00fc"	"cb\u00fcd"	"0.8571428571428571"
+ratio	"ddaddd ddb bb"	"da bd ba"	"0.47619047619047616"
+ratio	" a d\u00fcdca"	"c a"	"0.36363636363636365"
+ratio	"ab"	""	"0.0"
+ratio	"ba"	""	"0.0"
+ratio	"\u00fc\u00fcdbccd "	"d"	"0.2222222222222222"
+ratio	"aac\u00fca\u00fc a\u00fcaaadcd\u00fc  a cdcac caca"	"d"	"0.06451612903225806"
+ratio	"  b\u00fc\u00fcc aaab\u00fc\u00fc\u00fcaa \u00fc b da bb \u00fcdd"	"d"	"0.06451612903225806"
+ratio	"bcddcbbb"	" dc"	"0.36363636363636365"
+ratio	"  acb  bcbdbc"	"  acb   bcbdbc"	"0.9629629629629629"
+ratio	"\u00fc"	"\u00fc\u00fc"	"0.6666666666666666"
+ratio	"d\u00fccc "	"d\u00fccc "	"1.0"
+ratio	"c c"	"dacada d"	"0.36363636363636365"
+ratio	"\u00fc"	"i"	"0.0"
+ratio	"b\u00fccaccb\u00fca\u00fcddc dbccdad\u00fccdbdadd\u00fc"	"d d"	"0.18181818181818182"
+ratio	"aa\u00fccd\u00fca\u00fc\u00fc dcadda\u00fcddadc\u00fca\u00fcdacbb"	"aa\u00fccd\u00fca\u00fc\u00fc dcadda\u00fcddadc\u00fca\u00fcdacb "	"0.9666666666666667"
+ratio	" b"	"ut b "	"0.5714285714285714"
+ratio	"ab a\u00fc"	"adcbaad bd ddcdad a cabcdaacb "	"0.17142857142857143"
+ratio	" b"	"\u00fcib"	"0.4"
+ratio	"abcbabba"	"d"	"0.0"
+ratio	"c bac"	"c bac"	"1.0"
+ratio	"bdd\u00fc cd a dba"	"ubdd\u00fc cd aubs"	"0.7692307692307693"
+ratio	"a"	"u"	"0.0"
+ratio	"aadbd   "	"b"	"0.2222222222222222"
+ratio	" a"	""	"0.0"
+ratio	"ddb\u00fcd\u00fcabbadaadacc aba\u00fcdbab b\u00fcc"	"dd\u00fcb\u00fcd\u00fcabbadaadacc aba\u00fcdbab b\u00fcc"	"0.9836065573770492"
+ratio	"d\u00fcdca acaccdbaad\u00fc c\u00fc\u00fcd cb\u00fc\u00fc \u00fcd"	"d\u00fcdca caccdbaad\u00fc c\u00fc\u00fcd cb\u00fc\u00fc \u00fcd"	"0.9830508474576272"
+ratio	"c d \u00fcc\u00fcabdaaa"	"c d \u00fcc\u00fcabdaaa"	"1.0"
+ratio	" d\u00fcda"	" d\u00fcda"	"1.0"
+ratio	"\u00fcaabddbba ad\u00fc"	"abc"	"0.25"
+ratio	"aadad\u00fc \u00fc\u00fc  bd"	"b  cdcca"	"0.2857142857142857"
+ratio	"dcc     "	"cc     "	"0.9333333333333333"
+ratio	"c "	"s"	"0.0"
+ratio	"da"	"ua"	"0.5"
+ratio	"abc"	"ac "	"0.6666666666666666"
+ratio	"cb"	" b"	"0.5"
+ratio	"\u00fcb "	"a"	"0.0"
+ratio	" ba"	"tba"	"0.6666666666666666"
+ratio	"d"	"bcbcbbad"	"0.2222222222222222"
+ratio	"ccd c"	"c"	"0.3333333333333333"
+ratio	"cd\u00fc\u00fca"	"c"	"0.3333333333333333"
+ratio	" a"	"cbb"	"0.0"
+ratio	" c"	"dcababbada bdddcccd ddaa abcba"	"0.125"
+ratio	"bbd\u00fccb bb\u00fcc\u00fcad\u00fcdbdc\u00fcb\u00fc\u00fcccdbb\u00fcc"	"bdbbcddd bcd dcbdccb ddcbdbaad"	"0.3333333333333333"
+ratio	"cda\u00fcbda\u00fcad cb"	"c d  cdacabbbdc d aa bdbbb cc "	"0.37209302325581395"
+ratio	" ca\u00fc\u00fcdb\u00fc\u00fcb\u00fcdd"	" ca\u00fc\u00fcdb\u00fc\u00fc\u00fcb\u00fcdd"	"0.9629629629629629"
+ratio	"cbab daa"	"cbab daati"	"0.8888888888888888"
+ratio	"bb"	" bb"	"0.8"
+ratio	"bbbd\u00fc"	"bbbd\u00fc"	"1.0"
+ratio	"d\u00fcda d\u00fc\u00fc\u00fcbcd\u00fcab d c\u00fccac\u00fca c\u00fcd "	"b c cd  d dabccaaccab ddada bc"	"0.43333333333333335"
+ratio	"bbbcc\u00fcdbba cdb  dd dcddbbca\u00fcd "	"adadddaa"	"0.3157894736842105"
+ratio	"ddc\u00fcacca"	"d"	"0.2222222222222222"
+ratio	"c\u00fcbc\u00fc"	"a\u00fcbcu\u00fc"	"0.7272727272727273"
+ratio	" "	"s"	"0.0"
+ratio	" "	"aacdb dbda  aaaa   acabdabbacb"	"0.06451612903225806"
+ratio	"  "	"  a"	"0.8"
+ratio	"aaabd\u00fcac"	"c"	"0.2222222222222222"
+ratio	"d \u00fc"	" ad  b a"	"0.36363636363636365"
+ratio	"d"	"aba"	"0.0"
+ratio	"b d\u00fcb d "	"b d\u00fcb d "	"1.0"
+ratio	"b"	"adbccc babcbabd cdd acbbcbbd  "	"0.06451612903225806"
+ratio	"\u00fca d\u00fcb\u00fcb"	"c  aa da"	"0.375"
+ratio	"acbbc\u00fccd\u00fca ba   \u00fcd\u00fcd d\u00fc\u00fc  ddab"	"d"	"0.06451612903225806"
+ratio	"a cac"	" cac"	"0.8888888888888888"
+ratio	"\u00fc"	""	"0.0"
+ratio	"ccd"	"ccdi"	"0.8571428571428571"
+ratio	"cad"	"b"	"0.0"
+ratio	"d\u00fcab\u00fc"	"c b  cba"	"0.15384615384615385"
+ratio	"ba\u00fc aadb"	"ba\u00fc eadbs"	"0.8235294117647058"
+ratio	"\u00fcc"	"cdb ba b dbd a cdab cbb bcad d"	"0.0625"
+ratio	"addba"	"a"	"0.3333333333333333"
+ratio	"dadcb \u00fcdadc dbad bcb bdcdba\u00fcad"	" ad"	"0.12121212121212122"
+ratio	"cbdbdbda"	"cbdudbda"	"0.875"
+ratio	"\u00fc \u00fcaacca\u00fcccbd  abbcab ca \u00fc ada"	" "	"0.06451612903225806"
+ratio	"a\u00fcd abd\u00fc"	" cb"	"0.36363636363636365"
+ratio	"\u00fcd\u00fcac\u00fcaadab \u00fcddd\u00fc bba bc  db \u00fc"	"\u00fcd\u00fcac\u00fcaadab \u00fcddd bba bc  db \u00fc"	"0.9830508474576272"
+ratio	"cb \u00fcaadd\u00fcc d "	"se \u00fca\u00fcadd\u00fcc d "	"0.8148148148148148"
+ratio	"c"	"  "	"0.0"
+ratio	" b\u00fcaa d   ac\u00fc\u00fcd\u00fcbaadcbc  bad  "	"dacbcdbccabcadbbbb ccabccdb cb"	"0.3"
+ratio	"bdaab c b\u00fc dbbb \u00fcad\u00fcadacdc bcc"	" cd"	"0.18181818181818182"
+ratio	" "	"a"	"0.0"
+ratio	"d d dadb"	"c"	"0.0"
+ratio	"bd"	" dc dc   baaddccd  aadcdc dacb"	"0.125"
+ratio	"db"	"dcccbbccdaccddcccdacadaccdbbbc"	"0.125"
+ratio	"\u00fc\u00fcddb"	"s\u00fcddb"	"0.8"
+ratio	" a  bc ddda\u00fc\u00fc"	"u u bc ddd\u00fc\u00fc"	"0.8"
+ratio	" \u00fcb"	"s\u00fcbae"	"0.5"
+ratio	"cd"	"c"	"0.6666666666666666"
+ratio	"aa"	" cb"	"0.0"
+ratio	"\u00fc cc\u00fccc\u00fcdc\u00fcbba d\u00fccc   c\u00fcc dda "	"\u00fc cc\u00fccc\u00fcdc\u00fcba a\u00fccc   ic\u00fccbdda "	"0.9"
+ratio	"\u00fc add\u00fcb\u00fc c\u00fcdcac cd\u00fc\u00fcc  b bbbc "	"\u00fc adb\u00fc ac\u00fcdcac cd\u00fcc  b bbbc "	"0.9310344827586207"
+ratio	"d   \u00fc"	"d   \u00fc"	"1.0"
+ratio	" \u00fc"	"\u00fc"	"0.6666666666666666"
+ratio	"b"	"u"	"0.0"
+ratio	"a c dbbcb\u00fc  d  d cba\u00fcdd\u00fccdad\u00fc "	"a c dbbcbu  d  d cba\u00fcdd\u00fccdad\u00fc"	"0.9491525423728814"
+ratio	"cdaa "	"b"	"0.0"
+ratio	"dcdd\u00fc a ac b\u00fcba dac \u00fcccacacb\u00fcc"	"cda"	"0.18181818181818182"
+ratio	"\u00fcda\u00fcb\u00fc a"	"c"	"0.0"
+ratio	"dcda \u00fcac ba ccbbddc b ccd\u00fca\u00fc \u00fc"	"dcda \u00fcac ba ccbbddc b ccd\u00fca\u00fc \u00fc"	"1.0"
+ratio	"d\u00fc\u00fc"	"dadb ba ddcbdd  bbca dacbcccba"	"0.06060606060606061"
+ratio	" "	" "	"1.0"
+ratio	" "	" "	"1.0"
+ratio	"\u00fc"	"c"	"0.0"
+ratio	"a\u00fcbab\u00fcbbaababccbbd\u00fcaddcbcabbb\u00fc"	"u\u00fcbab\u00fcbbaababccbbd\u00fcaddcbcabbb\u00fc"	"0.9666666666666667"
+ratio	"\u00fc cab\u00fcad\u00fc \u00fcba"	"d"	"0.14285714285714285"
+ratio	"  bcc"	"ccc"	"0.5"
+ratio	"aa"	"a"	"0.6666666666666666"
+ratio	"ac\u00fc\u00fc\u00fc"	"adb"	"0.25"
+ratio	" dab\u00fcc\u00fc\u00fca b  cdda\u00fcbcc  \u00fcadca a"	" dab\u00fcc\u00fc\u00fca b  cdda\u00fcbcc  \u00fcadca a"	"1.0"
+ratio	"bd"	"d"	"0.6666666666666666"
+ratio	"da"	"d\u00fca"	"0.8"
+ratio	"babcb\u00fc ca cda"	"dad"	"0.25"
+ratio	"bdd dacb"	" abbd ab"	"0.625"
+ratio	"ca"	"ccbbadba"	"0.4"
+ratio	"ddc c"	"ddc sc"	"0.9090909090909091"
+ratio	"\u00fcd"	"d"	"0.6666666666666666"
+ratio	" a \u00fca"	"bc a bad"	"0.6153846153846154"
+ratio	"c"	"c"	"1.0"
+ratio	" bb\u00fcbd\u00fcd\u00fcdb\u00fc\u00fcca d bb dba  \u00fc \u00fcd"	"bb\u00fcbd\u00fcd\u00fcdb\u00fc\u00fccadubb dba \u00fc \u00fcd"	"0.9122807017543859"
+ratio	"dac\u00fcd"	"dac\u00fcd"	"1.0"
+ratio	"\u00fcdcb\u00fcdcccca cccd\u00fcd  cacc\u00fcbab d"	"\u00fcdcb\u00fcdcccca cbcd\u00fcd  cacc\u00fcbab d"	"0.9666666666666667"
+ratio	"ccd"	" bddbdbc dabdbd d bcdcabb b ab"	"0.18181818181818182"
+ratio	"bb\u00fc \u00fcc\u00fcbacaba"	"bb\u00fc \u00fcc\u00fcbcausa"	"0.8461538461538461"
+ratio	"c"	"dbddaccbdd cc cdb   ccddbd dad"	"0.06451612903225806"
+ratio	"a"	"cb ca cc"	"0.2222222222222222"
+ratio	"   aba\u00fcdc\u00fcc\u00fcd"	"bcddd bbb ba b db bdcb ddaba  "	"0.27906976744186046"
+ratio	"bc"	"a d"	"0.0"
+ratio	"\u00fcb"	" "	"0.0"
+ratio	"\u00fc"	"ei i"	"0.0"
+ratio	"cd\u00fcadb baca \u00fcb  \u00fc a\u00fcbbacc dc a"	"cd\u00fcadb baca \u00fc  \u00fc a\u00fcbbbactdc a"	"0.9152542372881356"
+ratio	"cacbb adcb ca\u00fc  bacbcadaac\u00fc\u00fcbc"	"a"	"0.06451612903225806"
+ratio	"babc "	"a"	"0.3333333333333333"
+ratio	"b"	" bb"	"0.5"
+ratio	"c\u00fc\u00fcbd"	"c\u00fc bd"	"0.8"
+ratio	"db"	"d"	"0.6666666666666666"
+ratio	"\u00fc cbb dc"	"\u00fc bb a"	"0.7142857142857143"
+ratio	"c \u00fc"	"d \u00fc"	"0.6666666666666666"
+ratio	" "	"ac  c cd"	"0.2222222222222222"
+ratio	"aca"	"aca"	"1.0"
+ratio	"bddbaddb"	"b aabdbabdbbcb cd caadbbb c dc"	"0.3157894736842105"
+ratio	"cb\u00fc\u00fccddbb bcb"	"c"	"0.14285714285714285"
+ratio	" cdbb\u00fca c dcc b \u00fcdd ba da\u00fc\u00fcc \u00fc"	" dd"	"0.18181818181818182"
+ratio	" aac dd "	" aacdd "	"0.9333333333333333"
+ratio	"ab\u00fc"	"bbcbbacaa ddb aac bd cddbbab b"	"0.12121212121212122"
+ratio	"d\u00fc dcbca"	"i\u00fc dcbca"	"0.875"
+ratio	" \u00fc\u00fc"	"\u00fc\u00fc"	"0.8"
+ratio	"\u00fcdabc\u00fc adbad\u00fc"	"\u00fcdabc\u00fc adbad\u00fc"	"1.0"
+ratio	" bcad\u00fc\u00fcc"	" daddccdcbcbadadd dbcb dcd dac"	"0.3157894736842105"
+ratio	" a"	"ada"	"0.4"
+ratio	" b"	"b"	"0.6666666666666666"
+ratio	"aaacda\u00fc \u00fcab a dcbaacccc db ccd"	"aacda\u00fc \u00fcab a dcbaacccc db ccd"	"0.9830508474576272"
+ratio	"dd"	"abbb  bad   ca  cd b  b dbc b "	"0.125"
+ratio	"aab dad "	"ab d\u00fca"	"0.7142857142857143"
+ratio	"c"	"s"	"0.0"
+ratio	"ac"	"ac"	"1.0"
+ratio	"a"	"bcc ddcaaccd b badaabacbddba d"	"0.06451612903225806"
+ratio	"dca"	"c"	"0.5"
+ratio	"dcacdbdc  \u00fc d\u00fcad\u00fcbdbdb\u00fcb\u00fc aa \u00fc"	"cac"	"0.18181818181818182"
+ratio	"\u00fc"	"d"	"0.0"
+ratio	"caadb"	"eadb"	"0.6666666666666666"
+ratio	"db"	"d "	"0.5"
+ratio	"\u00fc\u00fc\u00fc \u00fcdba"	"\u00fc\u00fc\u00fc \u00fcdbaa"	"0.9411764705882353"
+ratio	"bacda    cbbd"	"cdd"	"0.375"
+ratio	"aca\u00fcaa\u00fc "	"aca\u00fcta\u00fc "	"0.875"
+ratio	"ba bd bbbc\u00fcaa"	"abbdadd ab dbd cbcbbbcbdcacc  "	"0.5116279069767442"
+ratio	"ac"	"a aabdc c ab daa  cbb cbcacbab"	"0.125"
+ratio	"acd a\u00fcab"	"cc aac  "	"0.375"
+ratio	"bda \u00fccbbb  b "	" ddacbdb abb ca adc  dd bbcddd"	"0.37209302325581395"
+ratio	"a"	"u"	"0.0"
+ratio	" c\u00fc"	"d"	"0.0"
+ratio	"c"	"u"	"0.0"
+ratio	"cc"	"ct"	"0.5"
+ratio	" "	"s"	"0.0"
+ratio	"d  aa"	"db  aa"	"0.9090909090909091"
+ratio	"c b"	"cc bcbdb"	"0.5454545454545454"
+ratio	"cdcdbd\u00fccdcd ab \u00fc\u00fc\u00fccb\u00fcbdcca caa"	"cdcdbd\u00fccdcd ab \u00fcb\u00fc\u00fccb\u00fcbdcca caa"	"0.9836065573770492"
+ratio	" cabbccb"	" b "	"0.36363636363636365"
+ratio	"bdcba"	"bdb"	"0.75"
+ratio	"bc\u00fccb\u00fcb\u00fcdba d"	"bc\u00fccb\u00fcb\u00fcdba d"	"1.0"
+ratio	" \u00fc\u00fcbb"	"u\u00fcbb"	"0.6666666666666666"
+ratio	"bca cc\u00fcddd\u00fc\u00fc\u00fcdcd accba\u00fccd\u00fc\u00fcdda"	"bca cc\u00fcddd\u00fc\u00fc\u00fcdcs accba\u00fccd\u00fc\u00fcdda"	"0.9666666666666667"
+ratio	"cbc\u00fc d\u00fcb"	" ddabacc"	"0.375"
+ratio	" \u00fc d ddcccbcd"	" "	"0.14285714285714285"
+ratio	"caa"	"ca"	"0.8"
+ratio	" cddb\u00fcb\u00fc c\u00fc\u00fc \u00fcbd bdcad\u00fccbb cac"	"e cdbub c\u00fc\u00fc \u00fcbd bdcad\u00fccbb cac"	"0.9152542372881356"
+ratio	"dd b \u00fcb c adbaaa bd b\u00fcd \u00fcccd \u00fc"	"s b \u00fcb c tdbaaa bd b\u00fcd \u00fcccd e\u00fc"	"0.9"
+ratio	"bb\u00fc"	"abdaadad"	"0.18181818181818182"
+ratio	"b"	"b d"	"0.5"
+ratio	"a"	" "	"0.0"
+ratio	"cc c\u00fc \u00fca"	"aadcb da"	"0.375"
+ratio	" a\u00fc"	" a "	"0.6666666666666666"
+ratio	"a dc\u00fc"	"a dc\u00fc"	"1.0"
+ratio	"d dbccd\u00fc"	"d dbccd\u00fc"	"1.0"
+ratio	"ac "	"aci "	"0.8571428571428571"
+ratio	"bcba\u00fc"	"c"	"0.3333333333333333"
+ratio	"bddbbadb"	"bdabbadb"	"0.875"
+ratio	"\u00fcad  \u00fcbcb\u00fc\u00fcd "	"abdcac b"	"0.38095238095238093"
+ratio	"a\u00fcc \u00fcddacaadb"	"a\u00fcc \u00fcedaacaadb"	"0.8888888888888888"
+ratio	"dc\u00fcdbadc\u00fcca\u00fcb"	"dc\u00fcdbadc\u00fcca\u00fct"	"0.9230769230769231"
+ratio	" a\u00fc"	" a\u00fc"	"1.0"
+ratio	" "	"c  "	"0.5"
+ratio	"d\u00fc"	"caabb c abccd d  ab dccaabb db"	"0.0625"
+ratio	"bcd \u00fcc bcdb\u00fc\u00fcd\u00fc badbc d\u00fc\u00fcd \u00fccc"	"bcd \u00fccbbcdb\u00fc\u00fcd\u00fc badbc d\u00fc\u00fcd \u00fcc"	"0.9491525423728814"
+ratio	"bcbaa bdc\u00fc bb"	" bbbbbbc"	"0.2857142857142857"
+ratio	"aa\u00fc \u00fcb \u00fcabcc\u00fcda aa\u00fcbb aa  acad"	"aa\u00fc \u00fcb \u00fcabcc\u00fcda aa\u00fcbb a  acad"	"0.9830508474576272"
+ratio	"d\u00fcd"	"d\u00fcd"	"1.0"
+ratio	"da"	" babdacc"	"0.4"
+ratio	"\u00fccbabb\u00fcdaac d"	"\u00fccbabbbd\u00fcdasac s"	"0.8275862068965517"
+ratio	"ddb dbb cabaa"	"cbc"	"0.25"
+ratio	"\u00fc\u00fc \u00fc a daada\u00fc"	"\u00fc\u00fc \u00fc a daada\u00fc"	"1.0"
+ratio	"bccbac\u00fcabb d\u00fc"	"bccbac\u00fcaub \u00fc"	"0.88"
+ratio	"bc"	"bc"	"1.0"
+ratio	"b"	" "	"0.0"
+ratio	"b "	"a"	"0.0"
+ratio	"\u00fcad c"	"a"	"0.3333333333333333"
+ratio	"dd\u00fcc  bd\u00fcaddaaaacb\u00fc\u00fc cd\u00fcd  \u00fcba"	"dd\u00fcc  bd\u00fcaddaaaacb\u00fc\u00fc cd\u00fcd  \u00fcbba"	"0.9836065573770492"
+ratio	"\u00fcab"	"c"	"0.0"
+ratio	"a  d cab \u00fc\u00fccc ddbbaadbd\u00fcdcab\u00fc "	" "	"0.06451612903225806"
+ratio	"d\u00fcc\u00fca"	"dba"	"0.5"
+ratio	"bb"	"b"	"0.6666666666666666"
+ratio	"d"	"badaddc "	"0.2222222222222222"
+ratio	"b acb"	"c"	"0.3333333333333333"
+ratio	"bcb\u00fcaa\u00fcb"	"bc\u00fcda\u00fcb"	"0.8"
+ratio	" c  bbbb"	"b b"	"0.36363636363636365"
+ratio	"\u00fc\u00fcacac\u00fcc"	"a\u00fc\u00fcacaeca"	"0.7058823529411765"
+ratio	"ab "	"ab "	"1.0"
+ratio	"\u00fcc   \u00fcbbbc\u00fc \u00fcccbb\u00fc\u00fcc \u00fcccb\u00fcbddd"	"\u00fcc   \u00fcbbbc\u00fc \u00fccbb\u00fc\u00fcc \u00fcccb\u00fcddda"	"0.9491525423728814"
+ratio	" \u00fcda\u00fc bca\u00fcacbbcbbcbabb dcbaaba"	"b"	"0.06451612903225806"
+ratio	"c bb\u00fccb\u00fcc \u00fc\u00fc\u00fc \u00fcda\u00fcab\u00fcabd d\u00fcc\u00fca"	"bab cabad b aacdbbcbdcbbbabc  "	"0.1"
+ratio	"d \u00fcbdaaba\u00fcdc cb  b c\u00fc  ccdd \u00fcc"	"u \u00fcbdaaba\u00fcdc cb b bsc\u00fc  ccdd\u00fcc"	"0.9"
+ratio	" bbbbcca"	"s bbbbcc"	"0.875"
+ratio	"\u00fc \u00fc\u00fc\u00fcd  c\u00fcac dd\u00fc babc dab \u00fcdbd"	"\u00fc i \u00fcd  c\u00fcac dd\u00fc bab dab\u00fcdbd"	"0.896551724137931"
+ratio	"cbd\u00fcba \u00fc\u00fcdc\u00fcb"	"a d"	"0.375"
+ratio	"d\u00fcb"	" \u00fcb"	"0.6666666666666666"
+ratio	" d\u00fcc\u00fcb  c dc  \u00fcd \u00fc dad\u00fcaa ddaa"	"dba"	"0.18181818181818182"
+ratio	"a\u00fcbabb d"	"a\u00fcbabb d"	"1.0"
+ratio	"\u00fc bdadd\u00fc"	"caccddb "	"0.375"
+ratio	"ab\u00fccb ca\u00fcad b"	"bdad bcc a acdcccaddabaadbccdb"	"0.23255813953488372"
+ratio	" "	"b"	"0.0"
+ratio	"\u00fc"	"adb"	"0.0"
+ratio	"c \u00fc\u00fcb"	"dbbdaddc d bdc aabbbaabdcb cca"	"0.17142857142857143"
+ratio	"abd bd c"	"bd di bc"	"0.625"
+ratio	"baccbb b\u00fcaaaa"	"baa"	"0.375"
+ratio	" \u00fcccc"	"d cc"	"0.6666666666666666"
+ratio	"  "	"ca cbac abbbdbcdcacbbbddccdcdc"	"0.125"
+ratio	"b"	"d"	"0.0"
+ratio	"ddb a"	"ddub a"	"0.9090909090909091"
+ratio	"c\u00fcc"	" ddba   "	"0.0"
+ratio	"c\u00fc"	"cdb cabb"	"0.2"
+ratio	"cc"	"uui"	"0.0"
+ratio	"c"	"b"	"0.0"
+ratio	"d a"	"b"	"0.0"
+ratio	"cc\u00fcc\u00fcbc cbcdcadd\u00fc  ccbd\u00fc  ccca"	"dccaac a"	"0.21052631578947367"
+ratio	"dbcba"	"dbcba"	"1.0"
+ratio	"aa"	"aa"	"1.0"
+ratio	"c c"	"add"	"0.0"
+ratio	"d   d"	"id  bid"	"0.6666666666666666"
+ratio	"\u00fcc"	"sc"	"0.5"
+ratio	" \u00fcadd"	"c"	"0.0"
+ratio	"aa\u00fcacd  da\u00fc\u00fcc"	"addaad b"	"0.38095238095238093"
+ratio	"\u00fc"	"\u00fc"	"1.0"
+ratio	"dc dacdd"	"acd cabc"	"0.375"
+ratio	"bddda\u00fcab"	"cbc"	"0.18181818181818182"
+ratio	"a"	"aa "	"0.5"
+ratio	"a "	"a "	"1.0"
+ratio	"b "	"\u00fcbt"	"0.4"
+ratio	"daabc"	"daabc"	"1.0"
+ratio	"bcbdddbb"	"cdccbd cd  ac aacca   dcbbdcad"	"0.3684210526315789"
+ratio	"acc a"	" "	"0.3333333333333333"
+ratio	"a"	"a"	"1.0"
+ratio	"\u00fcaa"	"b"	"0.0"
+ratio	"  d\u00fcacb\u00fcd\u00fcc\u00fcaaaacb\u00fcdad ddcdbdb"	"d ca bd "	"0.2631578947368421"
+ratio	"a\u00fc ccbc b \u00fc\u00fca"	"d"	"0.0"
+ratio	"acc"	"bacc"	"0.8571428571428571"
+ratio	"aaa\u00fc\u00fc\u00fccddcc  "	"aaa\u00fc\u00fccddcc  "	"0.96"
+ratio	"bccca\u00fcc d\u00fcc\u00fca"	"bccca\u00fcc d\u00fcc\u00fca"	"1.0"
+ratio	"\u00fc"	"t"	"0.0"
+ratio	"da db"	"da d\u00fcb"	"0.9090909090909091"
+ratio	"aba\u00fc\u00fca d\u00fcd\u00fcdc"	" "	"0.14285714285714285"
+ratio	"d \u00fc"	"b  "	"0.3333333333333333"
+ratio	"aaddb\u00fcd cd\u00fc\u00fc "	" "	"0.14285714285714285"
+ratio	"b\u00fcc dbbc\u00fcbbdb"	"a b c bdcb daa bbd cdbbc ccd a"	"0.37209302325581395"
+ratio	"\u00fc \u00fcc a aadacc"	"cd c bdddb dddd cacdcaccc c ca"	"0.37209302325581395"
+ratio	"aaacbdc\u00fc\u00fcc cd"	"caabda ccbadbc dcd  caaabdd b "	"0.27906976744186046"
+ratio	"babd\u00fc dc"	"b ca bba"	"0.25"
+ratio	"dbc abad"	"  d"	"0.18181818181818182"
+ratio	" cdc cad"	" cdc cad"	"1.0"
+ratio	"dd"	" bc"	"0.0"
+ratio	"bdad\u00fcccdbb\u00fca a  cbb\u00fc\u00fc abacccbd"	"da aaad cdc a dbc dbbbbdbddacc"	"0.4666666666666667"
+ratio	"b"	"ba"	"0.6666666666666666"
+ratio	"  bcb"	"d \u00fcbcb"	"0.7272727272727273"
+ratio	"cad"	"c ad"	"0.8571428571428571"
+ratio	"\u00fccbb\u00fcd\u00fcaadaa\u00fc"	"bb d ad "	"0.47619047619047616"
+ratio	" cb aa bca db"	" c aa bca db"	"0.96"
+ratio	"b"	"d"	"0.0"
+ratio	"\u00fc\u00fc"	"\u00fc"	"0.6666666666666666"
+ratio	"ab"	"bdbbb  c"	"0.2"
+ratio	"cc"	"c"	"0.6666666666666666"
+ratio	"d"	"aab caa b dc dcccbcc dbcab  ac"	"0.06451612903225806"
+ratio	"d"	"d "	"0.6666666666666666"
+ratio	" a\u00fc\u00fc ddadbcac"	" a\u00fc\u00fc ddadbcuac"	"0.9629629629629629"
+ratio	"bc"	"b c"	"0.8"
+ratio	"b\u00fca bba\u00fccc   "	"b\u00fca bba cc   "	"0.9230769230769231"
+ratio	"bd"	"e"	"0.0"
+ratio	"\u00fcdabaadd"	"  c"	"0.0"
+ratio	"dacabcbba\u00fc \u00fcb\u00fcbbb bbcdac\u00fccc\u00fcdc"	"dacabcbba\u00fc \u00fcb\u00fcbbb bbcdac\u00fccc\u00fcdc"	"1.0"
+ratio	"\u00fcddb\u00fc"	"d"	"0.3333333333333333"
+ratio	" dc c\u00fcbc"	"adadbddc"	"0.25"
+ratio	"c\u00fcacdd d cd\u00fcab bacb cccc\u00fc\u00fcacdc"	"c\u00fc\u00fcacdd d cd\u00fcab bacb ccc\u00fc\u00fcacdc"	"0.9666666666666667"
+ratio	"cc\u00fcc "	"cbcba bd"	"0.46153846153846156"
+ratio	"bcadada\u00fc"	"bcabdada\u00fc"	"0.9411764705882353"
+ratio	"cd aa  dbcb c baabb c\u00fcacac ccc"	"dca b cbab abadccbabbdbd cd d "	"0.13333333333333333"
+ratio	"\u00fcbdb\u00fc"	" "	"0.0"
+ratio	"\u00fc b\u00fc accbd\u00fccbdc  bbcdbbcca bc "	"d b\u00fc acbd\u00fccbc  bbcdbbc ca bc "	"0.9152542372881356"
+ratio	"a\u00fc"	"  d"	"0.0"
+ratio	"bcba d d"	"b"	"0.2222222222222222"
+ratio	"d \u00fcba\u00fc baab\u00fca"	"d b"	"0.375"
+ratio	"cb"	" "	"0.0"
+ratio	" d"	"ds"	"0.5"
+ratio	"d\u00fcac  bcab\u00fc c d cbbac\u00fc ddc bb\u00fc"	"bba"	"0.18181818181818182"
+ratio	"\u00fca ad\u00fcd   cca"	" ab bb d"	"0.2857142857142857"
+ratio	"cc\u00fc"	"ceb"	"0.3333333333333333"
+ratio	" a\u00fcca"	" a\u00fcca"	"1.0"
+ratio	"\u00fc"	""	"0.0"
+ratio	"b "	"bd "	"0.8"
+ratio	"ca\u00fc\u00fcbd\u00fc\u00fc d   "	"ua\u00fc\u00fcb\u00fcd\u00fci d  \u00fc "	"0.7857142857142857"
+ratio	"\u00fcd\u00fcac\u00fc\u00fc "	"b"	"0.0"
+ratio	" bb"	"d bcacad"	"0.36363636363636365"
+ratio	" dab\u00fcaaa"	" dabsatbaa"	"0.6666666666666666"
+ratio	"ccd bd a\u00fc c\u00fc "	"cd bd a\u00fc c\u00fc "	"0.96"
+ratio	"b b"	"a\u00fcb b"	"0.75"
+ratio	" da\u00fcacbc"	" d\u00fcacbc"	"0.9333333333333333"
+ratio	"bd"	"acc  a a"	"0.0"
+ratio	" daac"	" dasat"	"0.7272727272727273"
+ratio	"b"	"b"	"1.0"
+ratio	"\u00fcc "	"a"	"0.0"
+ratio	"b\u00fcbbcdca\u00fc\u00fc \u00fca"	"b a cdcc"	"0.38095238095238093"
+ratio	"b"	"acc"	"0.0"
+ratio	"bacaada\u00fc"	"sataadi\u00fc"	"0.625"
+ratio	"aabdccaaadabbca c  d b \u00fccbd b\u00fc"	"db  dd d d acbccbacb cdd a b a"	"0.23333333333333334"
+ratio	"d\u00fc"	"d"	"0.6666666666666666"
+ratio	"\u00fcda"	"a d"	"0.3333333333333333"
+ratio	"da"	"cdc"	"0.4"
+ratio	"dc\u00fc\u00fcbbdb"	"abc dac  ddd  cac db add b aab"	"0.21052631578947367"
+ratio	"\u00fc b cd\u00fcc"	"\u00fc iced c"	"0.5"
+ratio	" "	"d"	"0.0"
+ratio	"\u00fc"	"dcdd cbcdbbcdbb bacadddbaaca d"	"0.0"
+ratio	"\u00fc"	"ca bcb a"	"0.0"
+ratio	"b"	"t"	"0.0"
+ratio	"c"	"b"	"0.0"
+ratio	"dcbddc b"	"dcbdauc b"	"0.8235294117647058"
+ratio	"acdc  ccaa d\u00fc"	"acdc  ccaa d\u00fc"	"1.0"
+ratio	"cbcda"	"b"	"0.3333333333333333"
+ratio	"b\u00fc"	"\u00fc"	"0.6666666666666666"
+ratio	"cc"	"aba"	"0.0"
+ratio	"a b\u00fcabdac\u00fcd \u00fc\u00fc cbcdac\u00fccccdb\u00fc\u00fcc"	" b\u00fcabdac\u00fcd \u00fc\u00fc cbcdac\u00fccccdb\u00fc\u00fcc"	"0.9830508474576272"
+ratio	" \u00fc\u00fcd\u00fc\u00fc\u00fccb\u00fccdb"	"u \u00fcd\u00fc\u00fc\u00fccb\u00fcctdbb"	"0.8571428571428571"
+ratio	"\u00fcbc\u00fc c\u00fcc\u00fcb ac\u00fcbdd ddd  dad acb"	"dccbacdcdadccbbbbcad baacaacdb"	"0.36666666666666664"
+ratio	"\u00fcd"	"\u00fc u"	"0.4"
+ratio	"\u00fc  acd \u00fccb dc"	"\u00fc  acd \u00fccb dc"	"1.0"
+ratio	"b\u00fcccaad ccdac"	"b\u00fcccaad ccdac"	"1.0"
+ratio	"cdaad\u00fcaac \u00fcaa\u00fcbddb\u00fca d \u00fcdadd d"	"b"	"0.06451612903225806"
+ratio	"baaba"	"a\u00fca"	"0.5"
+ratio	"add"	"add"	"1.0"
+ratio	" cbdc"	"cc aaacbbc abcc  bcba   dd a c"	"0.11428571428571428"
+ratio	" \u00fca \u00fcbbb a db\u00fcdcd\u00fca\u00fcadba d\u00fcb\u00fc "	"dcc"	"0.12121212121212122"
+ratio	"ca\u00fca ddd"	"ca\u00fca bdd"	"0.875"
+ratio	"\u00fc"	"d ccb bd"	"0.0"
+ratio	"d"	"c   aacc"	"0.0"
+ratio	"c \u00fcab a\u00fccd d "	"bbd adaaabddb db dbd bbcdcc aa"	"0.18604651162790697"
+ratio	"c\u00fcadc\u00fcdaca\u00fcc "	"ddddcd  abcbd aadcadadca baadc"	"0.4186046511627907"
+ratio	" baaa"	"eb aa"	"0.6"
+ratio	"dccdadadbcbaa"	"dccda dabcbaa"	"0.9230769230769231"
+ratio	"cac"	"cbc"	"0.6666666666666666"
+ratio	"ccac dbc"	"  aabbdb"	"0.375"
+ratio	"dcb"	"accbabaa"	"0.36363636363636365"
+ratio	"caadd\u00fc\u00fcb"	"caadb\u00fc\u00fcb"	"0.875"
+ratio	"ad\u00fc"	"edd\u00fc"	"0.5714285714285714"
+ratio	"bc d  b "	"a aaaacc"	"0.125"
+ratio	"\u00fcadd d a"	"\u00fcadd d b"	"0.875"
+ratio	"\u00fc"	"as"	"0.0"
+ratio	"\u00fc\u00fcaaa"	"\u00fc\u00fcaaea"	"0.9090909090909091"
+ratio	"ba"	" a"	"0.5"
+ratio	" "	"b"	"0.0"
+ratio	"b"	"dcdddaaa"	"0.0"
+ratio	"\u00fcb dcdabdb\u00fccc"	"a"	"0.14285714285714285"
+ratio	"c\u00fc a\u00fcbacbdcccd\u00fc\u00fccdc b dca\u00fccbdc"	"d bb cdc"	"0.3157894736842105"
+ratio	"aacbda b"	"d"	"0.2222222222222222"
+ratio	" \u00fcc"	" \u00fcc"	"1.0"
+ratio	" \u00fc "	" \u00fc"	"0.8"
+ratio	"acb\u00fcd b\u00fc"	"acb\u00fcdb\u00fc"	"0.9333333333333333"
+ratio	"\u00fcd"	"\u00fcd"	"1.0"
+ratio	" a dc"	" d bcbbdbbdbda bb adb babada d"	"0.22857142857142856"
+ratio	"ddb"	"dbcacac "	"0.36363636363636365"
+ratio	"\u00fcadcab\u00fcc\u00fccaad"	"\u00fcadcab\u00fcc\u00fciaad"	"0.9230769230769231"
+ratio	" \u00fcbca\u00fcdb"	"b a"	"0.36363636363636365"
+ratio	"\u00fc  aa"	"aca"	"0.5"
+ratio	"bcb   daa db "	"abb  ccd"	"0.47619047619047616"
+ratio	"cbcabcd\u00fc \u00fcbcccadb\u00fcb \u00fcdda\u00fcdbdd "	"cddac c aaaaabacbbbaa a c c a "	"0.2"
+ratio	"  "	"\u00fcb"	"0.0"
+ratio	"dcdc adb"	"dcdc  "	"0.7142857142857143"
+ratio	"d \u00fc\u00fcacd acc b"	"d \u00fc\u00fcacd ucc b"	"0.9230769230769231"
+ratio	"adb"	"b"	"0.5"
+ratio	"\u00fcc"	"\u00fcc"	"1.0"
+ratio	"a\u00fcc dad\u00fc\u00fccb \u00fca\u00fc ddcad \u00fc ba cbd"	"a\u00fcc dad\u00fc\u00fccb \u00fca\u00fc ddcada\u00fc ba cbd"	"0.9666666666666667"
+ratio	"ddddd \u00fcc"	"idtddd \u00fcca"	"0.7777777777777778"
+ratio	"d cbbcc\u00fc"	"dac"	"0.36363636363636365"
+ratio	"cadcdbcbd dadbda dac\u00fcc a cd\u00fca\u00fc"	"c"	"0.06451612903225806"
+ratio	"bab adba"	"a aab"	"0.3076923076923077"
+ratio	" ad"	" bd"	"0.6666666666666666"
+ratio	"\u00fcd"	" "	"0.0"
+ratio	"adba\u00fccac"	"asba\u00fccac"	"0.875"
+ratio	"ba \u00fccd b"	"ba \u00fcc b"	"0.9333333333333333"
+ratio	"c\u00fc"	"c"	"0.6666666666666666"
+ratio	"\u00fcd"	"\u00fcd"	"1.0"
+ratio	"bbbac"	"b"	"0.3333333333333333"
+ratio	" bccbc cc \u00fcca"	"dc "	"0.25"
+ratio	"dbb\u00fcba \u00fc ad\u00fcb\u00fcc  dbb\u00fc  bdcd\u00fc\u00fc\u00fc"	"a"	"0.06451612903225806"
+ratio	"a \u00fc d\u00fcb\u00fc   bcdddd\u00fc  baa\u00fcd c c\u00fc"	"a \u00fcu d\u00fcb\u00fc   bcdddd\u00fc  baa\u00fcd c c\u00fc"	"0.9836065573770492"
+ratio	"a\u00fc\u00fc"	"\u00fci\u00fc"	"0.6666666666666666"
+ratio	" cc  cc babdbaad\u00fc abb\u00fcddabbbcc"	" cc  cc babdbaad\u00fcabb\u00fcddabbbscc"	"0.9666666666666667"
+ratio	"dcdbccbd"	"d"	"0.2222222222222222"
+ratio	"a"	"a"	"1.0"
+ratio	"c\u00fcccbadc\u00fca\u00fcc\u00fc"	"c\u00fcccbadc\u00fca\u00fcc\u00fc"	"1.0"
+ratio	"dd"	"di"	"0.5"
+ratio	"a\u00fcb"	"dc ca c "	"0.18181818181818182"
+ratio	"\u00fcddaadcc"	"\u00fcdtdtdcb"	"0.625"
+ratio	"\u00fcc ab"	"ecb ab"	"0.7272727272727273"
+ratio	"cd\u00fcb cd d b  "	"cd\u00fcb cd d   "	"0.96"
+ratio	" "	"ca "	"0.5"
+ratio	"bcaca"	"a"	"0.3333333333333333"
+ratio	"\u00fcd \u00fc aa\u00fcabb\u00fcb"	" bacbb c"	"0.38095238095238093"
+ratio	"bbb"	"bb"	"0.8"
+ratio	" \u00fcadb c\u00fcb a b\u00fcacb\u00fcb  cb\u00fcd\u00fccabc"	" \u00fcadb s\u00fcbei b\u00fcacb\u00fcb  cb\u00fcd\u00fccabc"	"0.9"
+ratio	"\u00fc ccc"	"aa ccuc "	"0.6153846153846154"
+ratio	"bd da \u00fcbcdddc  cb\u00fcb aca b\u00fc\u00fccca"	"bd da \u00fcbcddsdc  cb\u00fcb aca b\u00fc\u00fccca"	"0.9836065573770492"
+ratio	"daa"	"ccddcdabbcc dbabb c    bd  ddd"	"0.18181818181818182"
+ratio	"c"	"dda"	"0.0"
+ratio	"cca ab d"	" d "	"0.36363636363636365"
+ratio	"\u00fc \u00fc"	"\u00fc \u00fcd"	"0.8571428571428571"
+ratio	"ddb\u00fca adb  b \u00fcdc\u00fc  a\u00fc b\u00fcbcaa d"	" ab"	"0.18181818181818182"
+ratio	"\u00fcdc  a\u00fc d \u00fc d\u00fc bdab\u00fcdacdabadbc"	"\u00fcde  ad d \u00fc d\u00fc bdab\u00fcdacdabadbc"	"0.9333333333333333"
+ratio	"\u00fc"	""	"0.0"
+ratio	"a "	" "	"0.6666666666666666"
+ratio	"bbbdc\u00fcd\u00fc ac dcbb \u00fcdaaadbadcc \u00fc"	"cc cbcb "	"0.15789473684210525"
+ratio	"cd\u00fc"	"abddad a"	"0.18181818181818182"
+ratio	" abadaa\u00fc"	"bca"	"0.18181818181818182"
+ratio	"\u00fcb b "	"\u00fcb t "	"0.8"
+ratio	"bca \u00fc  adb\u00fcd "	"b"	"0.14285714285714285"
+ratio	"a\u00fc \u00fcc bbb a\u00fccadd cccd  d  b ab"	"abd"	"0.12121212121212122"
+ratio	"cd\u00fc\u00fcbc\u00fcaacbcc"	"cd \u00fcbc\u00fcaacbcc"	"0.9230769230769231"
+ratio	"\u00fcc"	""	"0.0"
+ratio	" b\u00fccb"	"cb cc baa add  bacbcdd   a b b"	"0.22857142857142856"
+ratio	"add dbcb  b\u00fc "	"ad dbcb  b "	"0.9166666666666666"
+ratio	" "	"a"	"0.0"
+ratio	"b \u00fc"	"cbdcdc acd abbbbbcc abc ccaca "	"0.12121212121212122"
+ratio	"ad"	"ccca bac"	"0.2"
+ratio	" ad ca abda  cdc b \u00fc\u00fcabd\u00fcbb\u00fc \u00fc"	"b  ddcccab aab  bddac b  b bcc"	"0.4"
+ratio	"ba\u00fcd\u00fc"	"ba dcba    c  bdccbcadddb  cbd"	"0.17142857142857143"
+ratio	" "	" "	"1.0"
+ratio	"c"	"cc "	"0.5"
+ratio	"d\u00fc"	"b d"	"0.4"
+ratio	"cd\u00fca\u00fc\u00fc  a\u00fccd\u00fc"	"cd\u00fca\u00fc\u00fc  a\u00fcc\u00fc"	"0.96"
+ratio	"dd"	" daac  ddb c bb  cbbacbcaabacb"	"0.125"
+ratio	"a"	"cbcdbacacbc aad dadbbbabddcda "	"0.06451612903225806"
+ratio	"dd  c\u00fc d"	"ddb  ct\u00fc d"	"0.8888888888888888"
+ratio	"bcc a"	"scc a"	"0.8"
+ratio	"da"	"ua"	"0.5"
+ratio	"bb\u00fc bcda\u00fc \u00fccc"	"b"	"0.14285714285714285"
+ratio	"bbba\u00fc\u00fc\u00fcb"	"  dcb   dddaabcbcaddaa dccbcb "	"0.2631578947368421"
+ratio	"dccbc"	"dccbc"	"1.0"
+ratio	"adddc"	" dc"	"0.5"
+ratio	"\u00fcbdcabcbabdba"	"dbcdcacbcbabbbccd abdd dd bd a"	"0.5581395348837209"
+ratio	"bc"	"bce"	"0.8"
+ratio	"bbcb "	"cadbdcba"	"0.46153846153846156"
+ratio	" "	"aac ccbcabcdb dccbabacbaccb ac"	"0.06451612903225806"
+ratio	"cdc\u00fc \u00fcb\u00fc \u00fcadd"	"cda"	"0.375"
+ratio	"a\u00fcddcc\u00fcabaacbad\u00fc\u00fc\u00fc\u00fcdab badadd "	"a\u00fcddcc\u00fcabaacbad\u00fc\u00fc\u00fc\u00fcdab badadd "	"1.0"
+ratio	"bb"	"c  abccc"	"0.2"
+ratio	"b  cbbbcbc\u00fcdd a abbdbbba\u00fcdc\u00fcac"	"b  cbbbcbc\u00fcdd a abbdbbba\u00fcdc\u00fcac"	"1.0"
+ratio	"d da "	"btdt "	"0.4"
+ratio	"c"	"adc dcbb"	"0.2222222222222222"
+ratio	"ad ab\u00fc cdad d dddc b\u00fcdc d\u00fcd\u00fcbd"	" dbdaabd"	"0.21052631578947367"
+ratio	"b ccbadb"	"b c\u00fcbadb"	"0.875"
+ratio	"c"	"cdd"	"0.5"
+ratio	"  b c"	"  b c"	"1.0"
+ratio	"a\u00fcb\u00fcc"	" ca"	"0.25"
+ratio	"a"	"a"	"1.0"
+ratio	"\u00fcdaaaab dc\u00fccb"	"\u00fcdaaaab d\u00fccb"	"0.96"
+ratio	"bb"	"b "	"0.5"
+ratio	"a "	"sa "	"0.8"
+ratio	"ab"	"aaa dcaabddbab cb  dbc ddbbaa "	"0.125"
+ratio	" \u00fcd a bcccd b abcabab c\u00fca d \u00fcc"	" \u00fcd a bccc b abcabab c\u00fca d \u00fcc"	"0.9830508474576272"
+ratio	"\u00fca bdddd cb c"	"\u00fca bdddd cb c"	"1.0"
+ratio	" \u00fcc \u00fc"	" \u00fcc "	"0.8888888888888888"
+ratio	"c\u00fc\u00fc\u00fcc bc ca dbccd c\u00fccaad \u00fcc\u00fcdb"	"c"	"0.06451612903225806"
+ratio	"dd\u00fcbdca\u00fcb dababdb\u00fccda\u00fc\u00fcadbd\u00fc \u00fc"	"dd\u00fcbdca\u00fc dababdb\u00fccda\u00fcaabbs\u00fc \u00fc"	"0.8813559322033898"
+ratio	"d b"	"d bd"	"0.8571428571428571"
+ratio	" d"	" d"	"1.0"
+ratio	"c"	"a d"	"0.0"
+ratio	"\u00fcaa \u00fc bd"	" bcbddca"	"0.375"
+ratio	"b  cc"	" "	"0.3333333333333333"
+ratio	" "	"dabb  abc ccd baaba d cdc dad "	"0.06451612903225806"
+ratio	"a  c\u00fcd\u00fc cdcbc"	"dbb  ddd"	"0.38095238095238093"
+ratio	"ca "	"b"	"0.0"
+ratio	"d\u00fca\u00fcc"	"cdddcdbc"	"0.3076923076923077"
+ratio	"b"	"a"	"0.0"
+ratio	"bdd\u00fc "	"c ac a bbab d  dbc ab  cdcdbac"	"0.22857142857142856"
+ratio	"bbddca\u00fca dbc\u00fc\u00fcbbbcbd\u00fcbbba\u00fc\u00fc bc"	"d"	"0.06451612903225806"
+ratio	" b"	" bi"	"0.8"
+ratio	"d"	" adacbb "	"0.2222222222222222"
+ratio	"\u00fc\u00fcb"	"\u00fc\u00fcbe"	"0.8571428571428571"
+ratio	" \u00fc "	" \u00fc "	"1.0"
+ratio	"c\u00fc\u00fc"	"b a"	"0.0"
+ratio	"b"	" ccacacb"	"0.2222222222222222"
+ratio	"ba   aad"	"ba   aad"	"1.0"
+ratio	"cd\u00fcaa ab dbba"	"cd\u00fcaa ub dbba"	"0.9230769230769231"
+ratio	"dcc"	"cb "	"0.3333333333333333"
+ratio	"  "	"a  i"	"0.6666666666666666"
+ratio	"\u00fc b d"	"  b d"	"0.8"
+ratio	"abb\u00fcb"	"ba "	"0.25"
+ratio	"d b\u00fcbabd"	"db\u00fcbabab"	"0.75"
+ratio	"b\u00fc"	"aa "	"0.0"
+ratio	"bababb\u00fcc   ca"	"bababb\u00fcc   ca"	"1.0"
+ratio	"dda\u00fca"	"edbaa"	"0.6"
+ratio	"\u00fc \u00fc"	"dc abcbbbbcd dd   cb aa  ccacb"	"0.06060606060606061"
+ratio	" acdd ba cba \u00fc\u00fca\u00fcc\u00fcd ccdcacd d"	"babbaadd"	"0.15789473684210525"
+ratio	"ac"	" dbd c aabadcbaad bbdcd adadba"	"0.125"
+ratio	"\u00fcc \u00fc\u00fc cb a ba"	"\u00fcc \u00fc\u00fc cba ba"	"0.96"
+ratio	"\u00fc"	"\u00fc"	"1.0"
+ratio	"a\u00fc  aaca"	" cbaabb b  bcdc d cb cbddbbcb "	"0.21052631578947367"
+ratio	"bd"	"ba"	"0.5"
+ratio	"\u00fc"	"\u00fc"	"1.0"
+ratio	"c"	"bdda d c"	"0.2222222222222222"
+ratio	"b\u00fc\u00fc abd bdb \u00fccacdba\u00fcaad\u00fcb\u00fcd ad"	"b\u00fc\u00fc abd bdb \u00fccacdba\u00fcaad\u00fc\u00fcd ad"	"0.9830508474576272"
+ratio	" dbb b\u00fcbc ba dbd \u00fcb dc ad\u00fcc\u00fc \u00fc"	"c d"	"0.12121212121212122"
+ratio	"b ccd  d"	" bc"	"0.36363636363636365"
+ratio	"cc cb\u00fc\u00fcd aa b"	"cc cb\u00fc\u00fcd aa db"	"0.9629629629629629"
+ratio	"\u00fc"	"d\u00fc"	"0.6666666666666666"
+ratio	"ddd\u00fc "	"b"	"0.0"
+ratio	"a\u00fcc"	"bcacb  a"	"0.36363636363636365"
+ratio	"c \u00fcb\u00fc"	"ccb"	"0.5"
+ratio	"ad ab baabc cb\u00fcb\u00fcdc cbbcddbbb "	"dcc"	"0.18181818181818182"
+ratio	"\u00fc"	""	"0.0"
+ratio	"da ab\u00fcbddcdacbbbca acb\u00fca a\u00fc\u00fc\u00fcc"	"da ab\u00fcbddcdacbbbcaacb\u00fca a\u00fc\u00fc\u00fcc"	"0.9830508474576272"
+ratio	"ba\u00fcb "	"c"	"0.0"
+ratio	"d b"	"d b"	"1.0"
+ratio	"ab cabdbd \u00fca b\u00fcbc dcb   a  ddb"	"abc"	"0.18181818181818182"
+ratio	" ad"	" aabd bccdbdd ba d cbaddbcbdab"	"0.18181818181818182"
+ratio	"c"	"acd d cddbabca adac accaaccb a"	"0.06451612903225806"
+ratio	"\u00fcdbbacbb"	"\u00fcbbacbb"	"0.9333333333333333"
+ratio	" c ddb d\u00fcd abd b\u00fcbad\u00fcada\u00fcbc da"	" c ddb d\u00fcd asd b\u00fcbad\u00fcada\u00fcbc da"	"0.9666666666666667"
+ratio	"aa"	"bac"	"0.4"
+ratio	"  "	"dd dcbb "	"0.4"
+ratio	"cdac\u00fca\u00fcc"	"b"	"0.0"
+ratio	"adb\u00fc bac\u00fcbacc\u00fccacd dca\u00fc baacb "	"acd"	"0.18181818181818182"
+ratio	"a\u00fcdabdad"	"d"	"0.2222222222222222"
+ratio	" "	"bbc  ab cbadb da acdcdbdd bd c"	"0.06451612903225806"
+ratio	"d\u00fc"	""	"0.0"
+ratio	"a"	"a"	"1.0"
+ratio	"d baac\u00fc "	"d baac\u00fcd"	"0.875"
+ratio	"aa"	"a"	"0.6666666666666666"
+ratio	"aad"	"bad"	"0.6666666666666666"
+ratio	"cda\u00fc "	" cdat "	"0.7272727272727273"
+ratio	"ca\u00fc"	"c"	"0.5"
+ratio	"abb add\u00fc\u00fcb d dddcadb\u00fc a\u00fcbad\u00fcb\u00fc"	" "	"0.06451612903225806"
+ratio	" bc"	"bbcd"	"0.5714285714285714"
+ratio	"ac"	"aab cdac ddddbcccd bcdaccbaccb"	"0.125"
+ratio	"ddbd a cacacc"	"ddbd a sacacc"	"0.9230769230769231"
+ratio	"d"	"   "	"0.0"
+ratio	" "	"cda"	"0.0"
+ratio	"c \u00fc cb cbd a "	"  a cb c cd a ccccbb cb dbc  d"	"0.46511627906976744"
+ratio	"d"	"da b   bdacbcb d bcabc  c  caa"	"0.06451612903225806"
+ratio	" \u00fc"	" \u00fc"	"1.0"
+ratio	" c\u00fc\u00fc dad"	" s\u00fc\u00fc dad"	"0.875"
+ratio	"d\u00fcb"	" c d  dd"	"0.18181818181818182"
+ratio	"db"	"di\u00fc"	"0.4"
+ratio	" "	"abacb db"	"0.2222222222222222"
+ratio	"c\u00fcdc "	"s\u00fccee"	"0.2"
+ratio	"b dbb ba a\u00fc  "	"b dbb ba a\u00fc  "	"1.0"
+ratio	" \u00fc"	"d"	"0.0"
+ratio	"\u00fcdcaabab\u00fccdc "	"bbbaddd "	"0.38095238095238093"
+ratio	"b a\u00fccb \u00fc \u00fc aa\u00fcc dbbb\u00fcd bbc\u00fc\u00fcad"	"baa\u00fccb \u00fc d\u00fc aa\u00fcc dbbb\u00fcd bbc\u00fc\u00fcad"	"0.9508196721311475"
+ratio	" b ab bd\u00fccad\u00fcd \u00fc \u00fcd\u00fccdba cc\u00fc\u00fcb"	"ab "	"0.18181818181818182"
+ratio	"dbda\u00fc a "	"bbdcdbda"	"0.5"
+ratio	"\u00fcbd\u00fcadc\u00fcaa\u00fc\u00fca"	"\u00fcbd\u00fcadc\u00fcaa\u00fc\u00fca"	"1.0"
+ratio	"db c "	"db b e"	"0.7272727272727273"
+ratio	"daa"	"daa"	"1.0"
+ratio	"d\u00fcbc \u00fccb"	"d\u00fcc \u00fccb"	"0.9333333333333333"
+ratio	"aa\u00fcbd bc\u00fc   \u00fc"	"a bdadaaca  dcb dba dab bccaba"	"0.32558139534883723"
+ratio	"\u00fc b\u00fc\u00fc\u00fcdaaddcd\u00fcadbdbd ad\u00fc d\u00fccc\u00fc"	"\u00fc b\u00fc\u00fc\u00fcdaaddcd\u00fcadbdbd ad\u00fc dcc\u00fc"	"0.9830508474576272"
+ratio	"ac"	" dddb bc"	"0.2"
+ratio	"c\u00fcaaa\u00fc\u00fcd\u00fccda badbcdc cbc\u00fc bc c"	"bcddbcbc cacaa cb cddccda dc d"	"0.36666666666666664"
+ratio	"d b\u00fc b abccccad\u00fc \u00fcdbbcbc  ac\u00fcb"	"d b b babcccctad\u00fc \u00fcbbbcbc  ac\u00fcb"	"0.9180327868852459"
+ratio	"caaa\u00fccdbcbc dc  dbbaaaa\u00fcdc\u00fca c"	"caaa\u00fc dbcbc dc  dbbaaaa\u00fcdc\u00fca c"	"0.9666666666666667"
+ratio	"bbbd \u00fc d"	"bbbe \u00fc u"	"0.75"
+ratio	"c"	" "	"0.0"
+ratio	"c b c"	"\u00fcc b "	"0.8"
+ratio	" add abddccdd"	"cbd"	"0.25"
+ratio	"c \u00fc  "	"c"	"0.3333333333333333"
+ratio	" \u00fcb\u00fcdcc \u00fc\u00fccc\u00fc\u00fcbac\u00fc\u00fca\u00fcdadcc b\u00fca"	"c"	"0.06451612903225806"
+ratio	"\u00fca cdcb "	"b dcbc a aaa  b cba dbaa dbbbb"	"0.2631578947368421"
+ratio	"a dadabba  \u00fc bdbad d\u00fcbcab a \u00fc\u00fc"	"acbdddca"	"0.3684210526315789"
+ratio	"dacad dbacdc "	"ada"	"0.25"
+ratio	" "	"daa"	"0.0"
+ratio	"d \u00fc"	"d"	"0.5"
+ratio	"dd "	"ud "	"0.6666666666666666"
+ratio	"\u00fc da "	"\u00fcb da "	"0.9090909090909091"
+ratio	"ddaa abbd\u00fc\u00fc\u00fcb\u00fcb\u00fcad\u00fcbd baabdcac"	"cdb"	"0.12121212121212122"
+ratio	" a"	" a"	"1.0"
+ratio	"dc bdcac aaadd \u00fc  dacabbcada d"	"dc bdcac aaadd \u00fc  dacabbcadasd"	"0.9666666666666667"
+ratio	" "	" "	"1.0"
+ratio	"d caa c d\u00fc bbdca\u00fc acb dd da\u00fc a"	"d caa c d\u00fc b bdc\u00fca\u00fc acb idd da\u00fc a"	"0.9523809523809523"
+ratio	"\u00fcccdbdbad \u00fc c \u00fcb\u00fcbad\u00fcdadbadaab"	"\u00fcccdbdbad \u00fc cd\u00fcb\u00fcbad\u00fcdadbadaab"	"0.9666666666666667"
+ratio	"dccc\u00fc"	"dccc\u00fc"	"1.0"
+ratio	"bdbcab\u00fccd bc "	"cdaa  a "	"0.38095238095238093"
+ratio	"c  db"	"c addddbc a cabddcbdabd ccacdb"	"0.22857142857142856"
+ratio	"\u00fcabba"	"\u00fcab\u00fcba"	"0.9090909090909091"
+ratio	" a "	"cddaba  "	"0.36363636363636365"
+ratio	"\u00fcda bcb \u00fcbabd da\u00fcb\u00fca\u00fcccc\u00fc  cda"	"\u00fcda bcss \u00fcbabd da\u00fcb\u00fc\u00fcccc\u00fcs  cda"	"0.9180327868852459"
+ratio	"aba"	"dba"	"0.6666666666666666"
+ratio	"cd\u00fcaa"	" b "	"0.0"
+ratio	" cbbd"	"bd a b cda daddab c bb b dcdaa"	"0.2857142857142857"
+ratio	"c add\u00fccc"	"  dcbdbcddac dbdbaa cddc a aac"	"0.21052631578947367"
+ratio	"bd\u00fcba"	"d"	"0.3333333333333333"
+ratio	"\u00fc\u00fccbada \u00fca dd"	"\u00fc\u00fccbada \u00fca d"	"0.96"
+ratio	"c bc bc "	"c bcbc "	"0.9333333333333333"
+ratio	"bbcb cb\u00fc\u00fc\u00fc cb"	"bbcb cb\u00fc\u00fct cb"	"0.9230769230769231"
+ratio	"cd\u00fccaabc"	"cd\u00fccaabc"	"1.0"
+ratio	"cb ccabc"	"cb ccbc"	"0.9333333333333333"
+ratio	"aab"	"ccb"	"0.3333333333333333"
+ratio	"d"	" "	"0.0"
+ratio	"bdbd "	"d"	"0.3333333333333333"
+ratio	"c\u00fc"	"s\u00fc"	"0.5"
+ratio	" b c  caaacc\u00fc c a\u00fc\u00fcdcabdcbad  "	"a"	"0.06451612903225806"
+ratio	"dc ddac\u00fcbbd a \u00fcb\u00fc\u00fc\u00fccadbd\u00fcacda\u00fc"	"dc ddac\u00fcbbd a \u00fcb\u00fc\u00fc\u00fccadbd\u00fcacda\u00fc"	"1.0"
+ratio	"dbaaccacad \u00fcc"	"daaccacad \u00fcc"	"0.96"
+ratio	" da"	" di"	"0.6666666666666666"
+ratio	"da"	"aebdba"	"0.5"
+ratio	"a cb\u00fc"	"i cb\u00fc"	"0.8"
+ratio	"da"	"dabaaa ddcccc  cddbc abdcdcddb"	"0.125"
+ratio	"\u00fcb "	"bcca  cb"	"0.36363636363636365"
+ratio	"cdcb\u00fc"	"cbdabaacacdcdda cabcaddac ad  "	"0.22857142857142856"
+ratio	"d b\u00fc ddb \u00fc\u00fc\u00fcbc\u00fc cd\u00fcc a   bd\u00fcc "	"abb"	"0.12121212121212122"
+ratio	"ddc\u00fc\u00fcdcd\u00fccbaaaccbdbd d da\u00fcdca "	"a ac c b"	"0.2631578947368421"
+ratio	"a"	"aa"	"0.6666666666666666"
+ratio	"acd"	"acd"	"1.0"
+ratio	"cd"	" "	"0.0"
+ratio	"cd"	"d c abbd"	"0.4"
+ratio	"adcca\u00fcdaddad\u00fcddaa\u00fc\u00fc daa\u00fcb\u00fc  ad"	"aadcbddb"	"0.3157894736842105"
+ratio	"cbd"	"bbda bdaabb bccacab dcdbb dcc "	"0.12121212121212122"
+ratio	"   \u00fc\u00fcddc"	"accaaa c aa  da    d dbdccccbd"	"0.3157894736842105"
+ratio	"ca"	"b"	"0.0"
+ratio	"bb\u00fcdd cac \u00fcbd"	"batdd cac \u00fcbd"	"0.8461538461538461"
+ratio	"dbb\u00fcbdab\u00fcaba accda c\u00fcb \u00fca\u00fcaaab"	"bdabbcbb"	"0.42105263157894735"
+ratio	"\u00fc dcd"	"\u00fc bcd"	"0.8"
+ratio	"bd\u00fc bc\u00fcdda b "	"d a"	"0.375"
+ratio	"\u00fc"	"bd bcabcadac b bbabb adc addc "	"0.0"
+ratio	"\u00fc \u00fcd  cd"	"bd  d  d"	"0.5"
+ratio	"c\u00fcabdaaba ac\u00fcb cbc  bcbb\u00fccacab"	"c\u00fcabdaaba ac\u00fcb cbc  bcbb\u00fccacab"	"1.0"
+ratio	"dca\u00fcacdcbdddd"	"eca\u00fcacdcbdddd"	"0.9230769230769231"
+ratio	"\u00fc\u00fc c  ab"	" "	"0.2222222222222222"
+ratio	"aad"	"d"	"0.5"
+ratio	" \u00fcccdbda"	"aaaada bcbb abccd aca cca  bdc"	"0.3157894736842105"
+ratio	"\u00fc\u00fcc d"	"dcdabadab bacbbd abb cccbacccc"	"0.17142857142857143"
+ratio	"  "	"  \u00fc"	"0.8"
+ratio	"b\u00fc"	"a\u00fc"	"0.5"
+ratio	"a a\u00fc dcdd\u00fcaaac dbbcd\u00fc ac c\u00fcbd\u00fc"	"a a\u00fc dcdd\u00fcaaac dbbcd\u00fc ac c\u00fcbd\u00fc"	"1.0"
+ratio	"ca c dcbb\u00fc b daa b\u00fcaad\u00fcabdbb\u00fc\u00fc"	"cd c dcbb\u00fc b daab\u00fcaad\u00fcabdb\u00fc\u00fc"	"0.9310344827586207"
+ratio	"a"	"a acbc d addca ac cbbdabbbbdca"	"0.06451612903225806"
+ratio	"\u00fcd "	"b dc ad cdda dab ba bdbcdaa da"	"0.12121212121212122"
+ratio	"ddd\u00fcddbd"	"cac"	"0.0"
+ratio	"\u00fc adccac\u00fc\u00fcc\u00fcacc\u00fcd aac\u00fc\u00fcaa\u00fcb ba"	"dca"	"0.18181818181818182"
+ratio	"\u00fc"	""	"0.0"
+ratio	"c dc \u00fc\u00fcd"	"c tdc \u00fc\u00fcd"	"0.9411764705882353"
+ratio	" dd"	"dba cccc"	"0.18181818181818182"
+ratio	"bcb cb c\u00fcca aaa\u00fccdaab\u00fcadbadb\u00fc "	"bcb cb c\u00fcca aaa\u00fccdaab\u00fcadbadb\u00fc "	"1.0"
+ratio	"b\u00fc\u00fc\u00fcd"	"\u00fc\u00fc\u00fcdd"	"0.8"
+ratio	"b\u00fccaacdbdc\u00fcc\u00fc"	" d "	"0.125"
+ratio	"ca"	"bdc"	"0.4"
+ratio	"a"	"a"	"1.0"
+ratio	"cddacd a"	"a a"	"0.5454545454545454"
+ratio	"aa "	"aa "	"1.0"
+ratio	"c "	"ca "	"0.8"
+ratio	"cc"	"c"	"0.6666666666666666"
+ratio	"bdc\u00fc\u00fcbc\u00fc"	"cc bdcddd   c b bbabdadd aadbc"	"0.2631578947368421"
+ratio	"dbdc\u00fcaac bb a"	"cbb dbcb"	"0.38095238095238093"
+ratio	"cdc a"	"c"	"0.3333333333333333"
+ratio	"ad\u00fc"	"bd"	"0.4"
+ratio	"\u00fc\u00fcb daaaa\u00fc aaddb \u00fc\u00fcbb\u00fccaa\u00fc  cc"	"d"	"0.06451612903225806"
+ratio	"\u00fc cccb\u00fc "	"c"	"0.2222222222222222"
+ratio	"\u00fcbd db \u00fcddcad"	"\u00fcbdi db \u00fcidddctd"	"0.8275862068965517"
+ratio	"\u00fcab\u00fc  dd"	"\u00fca u  d s"	"0.5882352941176471"
+ratio	"\u00fca ddba "	"a"	"0.2222222222222222"
+ratio	"b"	"c b"	"0.5"
+ratio	"dbc"	"baaa ccb"	"0.36363636363636365"
+ratio	"d"	"cbdcabc "	"0.2222222222222222"
+ratio	"\u00fc\u00fcd dc\u00fcbb\u00fc\u00fc\u00fca  \u00fcdd bd b\u00fcb db\u00fcc"	"b"	"0.06451612903225806"
+ratio	" \u00fcbbdb b  b  "	" \u00fcbbdbib  b s "	"0.8888888888888888"
+ratio	"cad\u00fc\u00fc"	" cb"	"0.25"
+ratio	" \u00fcaccbdaddd\u00fca"	" ddaa b b cc daddcc d   adaccb"	"0.23255813953488372"
+ratio	"aadc "	"b"	"0.0"
+ratio	"\u00fccc\u00fcd\u00fcdcc cc "	"\u00fccc\u00fcd\u00fcdcc ccb "	"0.9629629629629629"
+ratio	"dda\u00fc d\u00fcb"	"cc a bddbdcbda dddddcbbdcbd b "	"0.3157894736842105"
+ratio	"ccb"	"ccb"	"1.0"
+ratio	"dcd\u00fcbc cdadab"	"dcd\u00fcbc cdadeab"	"0.9629629629629629"
+ratio	" ad\u00fc "	"cad"	"0.5"
+ratio	"caabbbbc\u00fcacbc"	"caabbbbc\u00fcacbc"	"1.0"
+ratio	"\u00fc\u00fcdaddcd dd d"	"\u00fcaddcd dd d"	"0.9166666666666666"
+ratio	"a\u00fc\u00fc  "	"a\u00fcu  "	"0.8"
+ratio	"\u00fcdcbd \u00fc\u00fcc\u00fcddb"	"\u00fcdcbd \u00fcac\u00fcddb"	"0.9230769230769231"
+ratio	"a \u00fcb\u00fcbc\u00fc"	"a \u00fcb\u00fcbct"	"0.875"
+ratio	"\u00fc\u00fcddadabdd\u00fc\u00fc\u00fc\u00fc ba dccbc\u00fc\u00fc \u00fc  d"	"\u00fc\u00fcdadabdde\u00fc\u00fc\u00fc b dccbb\u00fc\u00fc \u00fc  d"	"0.896551724137931"
+ratio	"b c"	"b c"	"1.0"
+ratio	"dc"	"ccdbdcca"	"0.4"
+ratio	"a  "	"i"	"0.0"
+ratio	"aaaa bda d\u00fcdb"	" cac ad ac cd ccdbcdbdc a  bb "	"0.32558139534883723"
+ratio	"cbc \u00fc"	" aacc bad addada a aa c ddaaab"	"0.17142857142857143"
+ratio	"b"	"ii"	"0.0"
+ratio	"bb\u00fcbdad "	" bd"	"0.36363636363636365"
+ratio	"cb"	" abddbac"	"0.2"
+ratio	"dc dccaca ddb"	"dcsdccaca ddb"	"0.9230769230769231"
+ratio	"\u00fcd\u00fc\u00fcdc b\u00fcbdd\u00fccbc bd\u00fcd\u00fcab\u00fcbadbc"	"cab acdc"	"0.10526315789473684"
+ratio	"aaab\u00fc d\u00fca\u00fcd c"	"ddb"	"0.125"
+ratio	"baabaac\u00fc cadbc badbad\u00fc\u00fccc\u00fcb\u00fc\u00fca"	"baabaac\u00fc cadbc badbad\u00fc\u00fccc\u00fcb\u00fc\u00fca"	"1.0"
+ratio	"cd\u00fc"	"d"	"0.5"
+ratio	"cddaa \u00fca"	"cddaa a\u00fcst"	"0.7777777777777778"
+ratio	" a"	"a"	"0.6666666666666666"
+ratio	"caa\u00fc\u00fc"	" acbcca "	"0.3076923076923077"
+ratio	"ac\u00fcab"	"tc\u00fca"	"0.6666666666666666"
+ratio	"aabdbbdd"	"bdabd ba"	"0.5"
+ratio	"a"	"bu"	"0.0"
+ratio	"c \u00fc"	"b\u00fc"	"0.4"
+ratio	"dbaba cdd\u00fccdc\u00fca \u00fcbada baaacdca"	"bda"	"0.18181818181818182"
+ratio	"b"	"a"	"0.0"
+ratio	"cb\u00fcc \u00fccc\u00fcd\u00fc\u00fca"	"a"	"0.14285714285714285"
+ratio	"  d caaaadd\u00fcb"	"  d caaaadd\u00fcb"	"1.0"
+ratio	" cd"	"  ca"	"0.5714285714285714"
+ratio	"\u00fcc"	" dcca daaa abbdbbcad ac aababb"	"0.0625"
+ratio	"bdac \u00fcdccdbbc cabada\u00fc \u00fcd bdccd"	"sbdac \u00fc dccbbc dcabada\u00fc \u00fcd bdccd"	"0.9354838709677419"
+ratio	"bcda\u00fcdc \u00fcbdba"	"cdbud \u00fcbdba"	"0.75"
+ratio	"dcdb dcd"	"dcdb dcd"	"1.0"
+ratio	"bbdccc b"	"dddaadca    ba b bbd dd bacd c"	"0.2631578947368421"
+ratio	"adb\u00fcb"	"ddd"	"0.25"
+ratio	"  "	"d"	"0.0"
+ratio	"d\u00fc"	"d\u00fc"	"1.0"
+ratio	"dd\u00fcadabb d dbab\u00fccbcd db\u00fcb\u00fcac b"	"caaabd a"	"0.3157894736842105"
+ratio	"db\u00fcadbd "	"db\u00fcadbd "	"1.0"
+ratio	"a\u00fccbbdd\u00fc\u00fcabda"	"sacbbb\u00fc\u00fcabda"	"0.8"
+ratio	"caaa\u00fcccd"	"aa\u00fcdcd"	"0.7142857142857143"
+ratio	"b \u00fc\u00fcaddb"	" abdaccc   bccbaddccc b  aaccb"	"0.3157894736842105"
+ratio	"a"	"da bcd db ca a  a b aacc cccda"	"0.06451612903225806"
+ratio	"a \u00fc b\u00fcd cd\u00fcaa"	"cab caad ab  bacc d baac badad"	"0.37209302325581395"
+ratio	"b\u00fc a\u00fc\u00fcc\u00fcdb c\u00fcadb\u00fcccdbabd\u00fccdac "	"d"	"0.06451612903225806"
+ratio	"  c ca\u00fcddcd\u00fcc bcd \u00fcd\u00fcd \u00fca\u00fc c\u00fcc"	"cda"	"0.18181818181818182"
+ratio	"b \u00fc"	"cbc db bb  ccdab baabdc bd add"	"0.12121212121212122"
+ratio	" "	"bd accdb"	"0.2222222222222222"
+ratio	"\u00fc\u00fc\u00fcad\u00fc\u00fcd"	"\u00fc\u00fc\u00fcad\u00fc\u00fcde"	"0.9411764705882353"
+ratio	"ca \u00fcdccabddbb"	"b \u00fcdcciddbb"	"0.75"
+ratio	"abdadacdda\u00fcc "	"bdadacd da\u00fcc "	"0.9230769230769231"
+ratio	"\u00fc"	"c b"	"0.0"
+ratio	"ad\u00fc"	"ade\u00fcs"	"0.75"
+ratio	"cdc"	"db adbdbbdcabcadddddbccacabcbd"	"0.12121212121212122"
+ratio	" b b\u00fcddb"	" b b\u00fcdb"	"0.9333333333333333"
+ratio	"\u00fcb c cd\u00fcbc\u00fc\u00fcc"	"\u00fcb c  cd\u00fcbc\u00fc\u00fcd"	"0.8888888888888888"
+ratio	"aa"	"d a"	"0.4"
+ratio	" da"	"c b addd"	"0.36363636363636365"
+ratio	"d"	"  c"	"0.0"
+ratio	"bba dd \u00fc c db ddbc  cca\u00fc\u00fcddcca"	"bba dd \u00fc c db ddbc  cca\u00fc\u00fcuddcca"	"0.9836065573770492"
+ratio	"ba\u00fcd  c bd\u00fc b"	"dcab cabaddcacdcca dddddda bbd"	"0.32558139534883723"
+ratio	"db\u00fccaacd"	"d bdc bdc dbbd bacb dac cb aad"	"0.3157894736842105"
+ratio	"ca   cdd"	"d  abcc "	"0.375"
+ratio	"ac"	"dabcd b "	"0.4"
+ratio	"a\u00fc bcc\u00fcc"	"d"	"0.0"
+ratio	"baba\u00fc"	"cddbdd b"	"0.3076923076923077"
+ratio	" b"	"ab a c a  ccaa a dd bdbcbdadbc"	"0.125"
+ratio	"daa\u00fc\u00fcba\u00fc"	"daa\u00fc\u00fcta\u00fc"	"0.875"
+ratio	" \u00fcccc\u00fcbc"	" aiciccubc"	"0.5555555555555556"
+ratio	"a\u00fc\u00fc"	"dd "	"0.0"
+ratio	" db"	" db"	"1.0"
+ratio	"bbd\u00fcda\u00fc \u00fc \u00fcccaddc  cbb d aba c"	"bbd\u00fcda\u00fc \u00fc \u00fcecaddc  cbb d aba c"	"0.9666666666666667"
+ratio	"ccad d  ab\u00fc\u00fcc"	"ba db  cb dbaaad  ba cdcdaacaa"	"0.32558139534883723"
+ratio	"cd"	"c"	"0.6666666666666666"
+ratio	" b b\u00fc"	"a badada"	"0.3076923076923077"
+ratio	"bc"	"  cdaadc"	"0.2"
+ratio	"d\u00fca"	"aa "	"0.3333333333333333"
+ratio	"b"	"t"	"0.0"
+ratio	"cdcb "	"abddca c"	"0.46153846153846156"
+ratio	"\u00fca"	"i"	"0.0"
+ratio	"dda\u00fc\u00fc\u00fca "	"dda\u00fc\u00fc\u00fca "	"1.0"
+ratio	"\u00fc \u00fc d\u00fc ba\u00fcabdada bc \u00fc \u00fc \u00fcadbab"	"\u00fc \u00fc d\u00fc\u00fc ba\u00fcabdada bc \u00fc \u00fc \u00fcadbab"	"0.9836065573770492"
+ratio	"\u00fc\u00fcb\u00fccbbc"	"\u00fcd\u00fcb\u00fccbbc"	"0.9411764705882353"
+ratio	"b "	"c"	"0.0"
+ratio	"d"	" a bacb "	"0.0"
+ratio	"b   aac c a\u00fcb"	"  adccbc"	"0.5714285714285714"
+ratio	"bc"	" "	"0.0"
+ratio	"\u00fc cdd"	"\u00fc d"	"0.75"
+ratio	"ba"	" ba b ba"	"0.4"
+ratio	" \u00fcddc"	"   cbdcc ccb adbdbdcdb    bddb"	"0.17142857142857143"
+ratio	"b b\u00fc acb"	"b b\u00fc acb"	"1.0"
+ratio	"bac"	"c"	"0.5"
+ratio	"dbd"	"bdacbabb"	"0.36363636363636365"
+ratio	"d c\u00fc "	" c\u00fc "	"0.8888888888888888"
+ratio	" \u00fcd"	"a d"	"0.6666666666666666"
+ratio	" \u00fc  \u00fcaad"	" "	"0.2222222222222222"
+ratio	"\u00fcc\u00fc b"	"a"	"0.0"
+ratio	"\u00fc"	"cba"	"0.0"
+ratio	" a "	"b da a a"	"0.5454545454545454"
+ratio	"ca"	""	"0.0"
+ratio	"bccbcdb\u00fcaabab\u00fc adbc\u00fcdbc\u00fcdbbccb"	"bccbcdbaabab\u00fc adbc\u00fcdbc\u00fcdbbccb"	"0.9830508474576272"
+ratio	"d cd\u00fca\u00fc "	"d"	"0.2222222222222222"
+ratio	" b cc b\u00fcd\u00fc d\u00fc"	" b s b\u00fcd\u00fc d\u00fc"	"0.88"
+ratio	"bd\u00fcd\u00fca\u00fcbb\u00fccbc abc cb    acddac"	"bd\u00fcd\u00fca\u00fcbb\u00fccbc  abc cb    acddac"	"0.9836065573770492"
+ratio	"\u00fc"	"b adb  c"	"0.0"
+ratio	"\u00fc\u00fccdcccd"	" "	"0.0"
+ratio	"a\u00fc\u00fc\u00fcacaa\u00fcdc a"	"a"	"0.14285714285714285"
+ratio	"bb\u00fc bc cb \u00fcddad\u00fcbc\u00fc\u00fc \u00fca\u00fccc\u00fcbd "	"bu\u00fc b cb \u00fcddad\u00fcbc\u00fc\u00fc \u00fca\u00fctc\u00fcbd "	"0.9152542372881356"
+ratio	"a\u00fcccd da\u00fc\u00fca a"	"bd  cadb"	"0.2857142857142857"
+ratio	"add"	"asd"	"0.6666666666666666"
+ratio	"acba\u00fc\u00fcdd"	"bcd bdcd"	"0.5"
+ratio	"bd\u00fc da\u00fcb"	"bdd\u00fc da\u00fcb"	"0.9411764705882353"
+ratio	"c"	"c"	"1.0"
+ratio	"db"	"db"	"1.0"
+ratio	"caa dcdb"	"cua dcdb"	"0.875"
+ratio	"\u00fc\u00fcb cbb\u00fccdc\u00fcc"	"\u00fc\u00fcb cbb\u00fccdc\u00fcc"	"1.0"
+ratio	"d c\u00fcd\u00fc cbbca b c cbbcb\u00fcbdcdba "	"d \u00fcd\u00fc cbbca b c cbbcb\u00fcbdcdba "	"0.9830508474576272"
+ratio	"c\u00fc "	"c\u00fc "	"1.0"
+ratio	"cad"	"cdc"	"0.6666666666666666"
+ratio	"d\u00fc   bc bdcad"	"d\u00fc   bc bdcad"	"1.0"
+ratio	"\u00fc\u00fcc\u00fcb"	"\u00fctd\u00fcc\u00fcb"	"0.8333333333333334"
+ratio	"b\u00fc cb"	"dc"	"0.2857142857142857"
+ratio	"ad acbcc\u00fc cb\u00fc"	"dbc"	"0.375"
+ratio	"\u00fcdc"	" ad"	"0.3333333333333333"
+ratio	"cdc\u00fcdcbc"	"dbc"	"0.5454545454545454"
+ratio	"c"	" "	"0.0"
+ratio	"b"	"b"	"1.0"
+ratio	" \u00fcbd\u00fc adb bd "	" \u00fcbd\u00fc adb bd "	"1.0"
+ratio	"bb\u00fcac"	"bb\u00fcac"	"1.0"
+ratio	"   bccdb"	"   bccdb"	"1.0"
+ratio	"bb\u00fccb cc\u00fc\u00fc b\u00fc"	"baddbcbd"	"0.38095238095238093"
+ratio	"\u00fc"	" cdbbb c"	"0.0"
+ratio	"ab d "	" "	"0.3333333333333333"
+ratio	" "	""	"0.0"
+ratio	"\u00fcbaa\u00fcddabd\u00fcbd"	"\u00fcbaa\u00fcdad\u00fcbd"	"0.9166666666666666"
+ratio	"adc"	"dccbb cd"	"0.36363636363636365"
+ratio	"d"	"bda c db"	"0.2222222222222222"
+ratio	"ddb"	"db"	"0.8"
+ratio	"abdca\u00fc \u00fc aca "	"adca\u00fc \u00fc aca "	"0.96"
+ratio	"\u00fcc"	"ii"	"0.0"
+ratio	"dab ccbdcc\u00fcccbbc\u00fcacb\u00fc \u00fcbabb\u00fcd\u00fc"	" "	"0.06451612903225806"
+ratio	"cadcdda\u00fc\u00fcdd\u00fc\u00fc\u00fccca \u00fc daca abbca"	"a"	"0.06451612903225806"
+ratio	"b\u00fccbd"	"cb"	"0.5714285714285714"
+ratio	"c"	"ti"	"0.0"
+ratio	"ddbddbdb"	"ddbsddbdb"	"0.9411764705882353"
+ratio	"d"	"d"	"1.0"
+ratio	"cc\u00fc dcbd"	"  aadd dcada cdaccacbbdc cadbb"	"0.2631578947368421"
+ratio	"ad\u00fccc"	"adcc"	"0.8888888888888888"
+ratio	"b\u00fcd aa\u00fc\u00fc"	"b \u00fcd aa\u00fc\u00fc"	"0.9411764705882353"
+ratio	"b\u00fc\u00fcaa"	"b \u00fc\u00fcaa"	"0.9090909090909091"
+ratio	"ad\u00fcbb"	"dd\u00fcbb"	"0.8"
+ratio	" \u00fc"	"c b"	"0.4"
+ratio	"b bdcb b"	"dca"	"0.36363636363636365"
+ratio	"\u00fcbb\u00fcdb c\u00fcadacd cda a \u00fcc\u00fc\u00fccda \u00fc"	"c d"	"0.06060606060606061"
+ratio	"\u00fc "	"a"	"0.0"
+ratio	"\u00fcaccc a\u00fcaac c"	"\u00fcaccc a\u00fcaac c"	"1.0"
+ratio	"bab a"	"b\u00fcab sa"	"0.8333333333333334"
+ratio	"a"	"cddacdda"	"0.2222222222222222"
+ratio	"a\u00fc"	" \u00fc"	"0.5"
+ratio	"ad\u00fc\u00fccadc"	"ad\u00fccadc"	"0.9333333333333333"
+ratio	"d"	"d"	"1.0"
+ratio	"cc"	"cc"	"1.0"
+ratio	" d "	"s deb"	"0.5"
+ratio	"ba\u00fcdbaa "	"ba\u00fcebad "	"0.75"
+ratio	"ac \u00fc aad\u00fca abccdd\u00fcaa dbab\u00fcc ab"	"  c aba "	"0.3157894736842105"
+ratio	" b"	" bi"	"0.8"
+ratio	" bcd abb"	"ddb bb a ab a ba ab bdbb bcbbd"	"0.2631578947368421"
+ratio	"a\u00fcac "	" dac c cdbdbdcdcabdcc baa a ac"	"0.17142857142857143"
+ratio	"\u00fcccbb"	"bca"	"0.25"
+ratio	"c\u00fcc"	"bab"	"0.0"
+ratio	" "	" "	"1.0"
+ratio	"b\u00fc"	"a c"	"0.0"
+ratio	"c\u00fcd\u00fcb"	" "	"0.0"
+ratio	"aa cc"	"sa c"	"0.6666666666666666"
+ratio	"  bad"	"b"	"0.3333333333333333"
+ratio	"\u00fcc\u00fc \u00fcdadbc  d"	"\u00fcc\u00fc \u00fcdadbc  d"	"1.0"
+ratio	"cd"	" "	"0.0"
+ratio	"da"	"ua"	"0.5"
+ratio	"abcab"	"eaca"	"0.6666666666666666"
+ratio	"d acca\u00fc\u00fc"	"aa babc bc babb cb dbbc c  ad "	"0.10526315789473684"
+ratio	" b\u00fcdac\u00fcb"	"  b\u00fcacu"	"0.6666666666666666"
+ratio	"d \u00fca  ab"	"t \u00fca \u00fcasab"	"0.6666666666666666"
+ratio	"\u00fcdadc"	"c badc b"	"0.46153846153846156"
+ratio	"  dba"	" du ai"	"0.5454545454545454"
+ratio	"\u00fcd\u00fc \u00fc"	"\u00fcd\u00fc \u00fc"	"1.0"
+ratio	"dcaab"	"bdcaab"	"0.9090909090909091"
+ratio	"c bdc acb aaccb ccdbbaa\u00fccbacbb"	"a bd bca"	"0.2631578947368421"
+ratio	"da\u00fcbd"	" d a\u00fctbad"	"0.7142857142857143"
+ratio	"\u00fccc"	" db"	"0.0"
+ratio	" b\u00fc"	"b\u00fc"	"0.8"
+ratio	"dac"	"a b"	"0.3333333333333333"
+ratio	"d\u00fcdcb"	"bdcsb"	"0.6"
+ratio	"d"	"d"	"1.0"
+ratio	"c "	"c\u00fcaid"	"0.2857142857142857"
+ratio	"cda\u00fcd"	"cda\u00fci"	"0.8"
+ratio	"d\u00fc "	" "	"0.5"
+ratio	"aa c  \u00fc bddb "	"aa c  \u00fc bddb "	"1.0"
+ratio	"b\u00fc"	"dabdacd    b dc bcdcad c bbdab"	"0.0625"
+ratio	"a"	" acbba d"	"0.2222222222222222"
+ratio	" cbcd"	"b aaddc adc dd da ccdcbd a  cd"	"0.22857142857142856"
+ratio	"\u00fcbbaa ad"	"\u00fcbbaa aid"	"0.9411764705882353"
+ratio	"acddcdbabdacd"	"uddcdabdad"	"0.782608695652174"
+ratio	"bc a\u00fc\u00fc cabca\u00fc"	"bc i\u00fc\u00fc cabaca\u00fc"	"0.8888888888888888"
+ratio	"b "	"b "	"1.0"
+ratio	"cbdc \u00fcccccdcb"	"bdc \u00fccc ccdcb"	"0.9230769230769231"
+ratio	"c\u00fcacdb db\u00fcd d"	"c\u00fcadb db\u00fcd d"	"0.96"
+ratio	"cd"	"cdu"	"0.8"
+ratio	"ad"	" td"	"0.4"
+ratio	"a"	" ab"	"0.5"
+ratio	"c"	""	"0.0"
+ratio	"\u00fcb\u00fcda"	"\u00fcb\u00fcda"	"1.0"
+ratio	"c d"	"  cdbaca"	"0.36363636363636365"
+ratio	"a"	"tua"	"0.5"
+ratio	"c "	"ad bdd  dacba cba dd bddccdacc"	"0.125"
+ratio	"da"	"da"	"1.0"
+ratio	"dab"	"dsab"	"0.8571428571428571"
+ratio	"\u00fccddb b\u00fcaa\u00fccc"	"\u00fccddb b\u00fcaa\u00fccc"	"1.0"
+ratio	" ccd\u00fcab\u00fca \u00fca cdb\u00fc\u00fcaacbada\u00fcc  a"	"d"	"0.06451612903225806"
+ratio	"dacdb\u00fcb dd\u00fcbb"	"dacedb\u00fcb dd\u00fcbb"	"0.9629629629629629"
+ratio	"cc"	"ddcacccc cdacab acdac dddabbdc"	"0.125"
+ratio	"daccd"	"a da b d c bcbadaaadccbddbcd  "	"0.2857142857142857"
+ratio	"d\u00fca\u00fc\u00fcc\u00fcacbda\u00fcdaadaaa  dcdac d\u00fc"	" d adca "	"0.2631578947368421"
+ratio	"bc\u00fcdbc c"	"c"	"0.2222222222222222"
+ratio	"c"	"d"	"0.0"
+ratio	"cccadbca\u00fcb\u00fcdabad\u00fc\u00fcd\u00fcbbb\u00fca bb c"	"cccadbca\u00fcb dabad\u00fc\u00fcd\u00fcbbb\u00fca bbac"	"0.9333333333333333"
+ratio	" da"	"dad"	"0.6666666666666666"
+ratio	"  "	"bba"	"0.0"
+ratio	"b"	"b"	"1.0"
+ratio	" bada"	"cbcb baba bca ccc cdcdd bda  d"	"0.2857142857142857"
+ratio	"bcd  dd \u00fc\u00fcabd"	"bcd  dbt\u00fc\u00fcabd"	"0.8461538461538461"
+ratio	" cc"	"cc"	"0.8"
+ratio	"baa a\u00fca\u00fcadd\u00fcd\u00fc\u00fcadbaddb \u00fcaa aa "	"c"	"0.0"
+ratio	"\u00fc"	""	"0.0"
+ratio	"b\u00fcc\u00fc\u00fc"	"b\u00fccb\u00fc\u00fc"	"0.9090909090909091"
+ratio	"\u00fcb\u00fcb d\u00fcd"	"\u00fcbb d\u00fcd"	"0.9333333333333333"
+ratio	"b"	"be"	"0.6666666666666666"
+ratio	"dabbdcd\u00fc"	"dabbdcd\u00fc"	"1.0"
+ratio	"bbcadad \u00fcda\u00fc ad\u00fcbaaa\u00fccac d a \u00fc"	"bbcadad \u00fcda\u00fc ad\u00fcbaaa\u00fccae d a \u00fc"	"0.9666666666666667"
+ratio	" ac"	"e ac"	"0.8571428571428571"
+ratio	" "	"b cb dc "	"0.2222222222222222"
+ratio	"d"	"b"	"0.0"
+ratio	"a adaa\u00fc \u00fc\u00fc\u00fcbb"	" b aaa dcc dacbdcac dbddbdacad"	"0.18604651162790697"
+ratio	"bb\u00fcba"	"b\u00fcba"	"0.8888888888888888"
+ratio	" a"	"da "	"0.4"
+ratio	"abcccd\u00fcabacd\u00fc"	"abcccd\u00fcaecd\u00fc"	"0.88"
+ratio	"da\u00fc\u00fc\u00fca b"	"dau\u00fc\u00fc\u00fca b"	"0.9411764705882353"
+ratio	"\u00fcb a\u00fcdda"	"\u00fcb a\u00fcdda"	"1.0"
+ratio	"bdbab\u00fcbc"	"d"	"0.2222222222222222"
+ratio	"c\u00fcbcc"	"s\u00fc\u00fcbc"	"0.6"
+ratio	" "	" u"	"0.6666666666666666"
+ratio	"cbadd b\u00fc"	"cbad b\u00fc"	"0.9333333333333333"
+ratio	"c b \u00fcc\u00fcb"	"b \u00fcc\u00fcb"	"0.8571428571428571"
+ratio	"cbc"	"cb"	"0.8"
+ratio	"c"	"c"	"1.0"
+ratio	"dda\u00fccca adcbba\u00fc adadcd \u00fcadabad"	"dda\u00fccca adcbba\u00fc adadcd \u00fcadabad"	"1.0"
+ratio	"baa"	"bcccbbcb"	"0.18181818181818182"
+ratio	"c"	"c"	"1.0"
+ratio	"cb\u00fcdbcb\u00fcda \u00fca"	" "	"0.14285714285714285"
+ratio	" d \u00fc\u00fcddd\u00fcdc\u00fcc cda\u00fcbb\u00fcdcc \u00fcd ad"	" d \u00fc\u00fcddd\u00fcdc\u00fcccda\u00fcbb\u00fcdcc \u00fcd ad"	"0.9830508474576272"
+ratio	" \u00fcb \u00fcccb"	" \u00fcb accb"	"0.875"
+ratio	"d\u00fc ac"	" "	"0.3333333333333333"
+ratio	"ac"	"abd"	"0.4"
+ratio	"\u00fc bbbbbb d b\u00fcc\u00fcadc \u00fcc\u00fcbcccabdc"	"bad"	"0.18181818181818182"
+ratio	"\u00fcbc \u00fc"	"\u00fcdtc \u00fc"	"0.7272727272727273"
+ratio	"cb\u00fc"	"d"	"0.0"
+ratio	"ab"	"cdcd a b"	"0.4"
+ratio	"cba"	"tsba"	"0.5714285714285714"
+ratio	"aada\u00fc"	"c"	"0.0"
+ratio	"ca\u00fc"	"e\u00fc"	"0.4"
+ratio	"c \u00fcb a\u00fc\u00fc bcbd"	"c \u00fcb a\u00fc\u00fc bbd"	"0.96"
+ratio	"c d"	"c db"	"0.8571428571428571"
+ratio	"dc\u00fcc\u00fc\u00fcdc\u00fcb\u00fc \u00fc"	"c"	"0.14285714285714285"
+ratio	"ad"	"ed"	"0.5"
+ratio	"d\u00fc\u00fcdd d "	"a\u00fcddddd "	"0.625"
+ratio	"cbcbcbbd"	"bcbcbbd"	"0.9333333333333333"
+ratio	"\u00fc dcbc  \u00fc b\u00fcbb addb\u00fcdca cbc dc"	"\u00fc dcbc  \u00fc b\u00fcbb addb\u00fcdca  bcbc dc"	"0.967741935483871"
+ratio	"add\u00fcddab"	"bc "	"0.18181818181818182"
+ratio	"cd\u00fc"	"cd\u00fc"	"1.0"
+ratio	"bcddb b\u00fcbab\u00fc "	"btddb b\u00fcbab "	"0.88"
+ratio	"c"	"a"	"0.0"
+ratio	"bc\u00fc"	" "	"0.0"
+ratio	"\u00fcaccdaad"	"\u00fcaaaciaa d"	"0.5555555555555556"
+ratio	"dc\u00fc"	"se\u00fcc\u00fc"	"0.5"
+ratio	"bbdcd\u00fc\u00fcba bbdac cdbcddbca acbd"	"bbdce\u00fc\u00fcbaa bbd ac cdbcddbca acbd"	"0.9354838709677419"
+ratio	"\u00fcdcc\u00fcbbccd\u00fcdb"	"c"	"0.14285714285714285"
+ratio	"bdd"	"b ddddbc badbbbdd acd a bbabac"	"0.18181818181818182"
+ratio	"\u00fccb  daaddcba"	"dcaaaddcccbdcb dacdbcbbdcb d d"	"0.37209302325581395"
+ratio	"c\u00fc"	"cdcdbc  "	"0.2"
+ratio	"bcaac"	"eaeac"	"0.6"
+ratio	"c"	"dab"	"0.0"
+ratio	"bc"	"ddc"	"0.4"
+ratio	"ad\u00fcacccbddc \u00fc  cac\u00fcb d \u00fcdcc\u00fca "	"a\u00fcacccbddc \u00fc  cac\u00fcb d \u00fcdcc\u00fca "	"0.9830508474576272"
+ratio	"cadaa"	"b"	"0.0"
+ratio	"\u00fc\u00fcb ad bccdd\u00fc"	"\u00fc\u00fcb ad bccdd\u00fc"	"1.0"
+ratio	"b "	"e "	"0.5"
+ratio	"dab  "	" aacbbad"	"0.15384615384615385"
+ratio	"a"	" cdccadb"	"0.2222222222222222"
+ratio	"dda"	"b"	"0.0"
+ratio	"c\u00fca daa\u00fc\u00fc\u00fc\u00fcdaa\u00fccbcdbab \u00fcb \u00fcd d"	"c\u00fcaa daa\u00fc\u00fc\u00fc\u00fcdaa\u00fccbcdbab \u00fcb \u00fcd d"	"0.9836065573770492"
+ratio	"\u00fcc "	"\u00fct "	"0.6666666666666666"
+ratio	"d"	"dd"	"0.6666666666666666"
+ratio	"ad d \u00fcdc"	"asd  \u00fcdc"	"0.875"
+ratio	"a bccda\u00fcaab\u00fc "	"as bccda\u00fcaab\u00fc "	"0.9629629629629629"
+ratio	"aa\u00fcababb ca\u00fc\u00fc"	"d"	"0.0"
+ratio	"b"	"caa"	"0.0"
+ratio	"b"	"ib"	"0.6666666666666666"
+ratio	"cac\u00fcdb  "	"adabb b cccc cdaccbacada  cdad"	"0.2631578947368421"
+ratio	"addb\u00fc"	"a  "	"0.25"
+ratio	"abdddaca\u00fc\u00fc caacb ba aacca\u00fca bc"	"dbcc dbb"	"0.2631578947368421"
+ratio	"b"	"b"	"1.0"
+ratio	"a"	"b  cac  a d cab bbcdcb d db d "	"0.06451612903225806"
+ratio	"c"	"bdda dba"	"0.0"
+ratio	"  a \u00fcdaa"	"  a \u00fcdaa"	"1.0"
+ratio	" cc"	"c"	"0.5"
+ratio	"cdd d c   cab"	"d cacbca"	"0.47619047619047616"
+ratio	"dcb\u00fc\u00fcbb  dadccdadac adcd\u00fcccbc "	" cb"	"0.12121212121212122"
+ratio	"b"	"a"	"0.0"
+ratio	" \u00fc\u00fc"	"a"	"0.0"
+ratio	"cbdcd"	"cbdcd"	"1.0"
+ratio	"\u00fc"	"adb"	"0.0"
+ratio	"bbdcc"	"cac"	"0.5"
+ratio	"d d \u00fcd d b  db c c  d b\u00fc\u00fc\u00fcadd "	"abab  bbbdbbbbc  babbabc dbdac"	"0.36666666666666664"
+ratio	"\u00fc\u00fc"	" bbdbbcbcccdb  cd b bc   babaa"	"0.0"
+ratio	"cbc"	"cbc "	"0.8571428571428571"
+ratio	"ba\u00fcbdab \u00fcdcb\u00fcabbbddbcbcd   b\u00fca"	"cc "	"0.06060606060606061"
+ratio	"a"	"b"	"0.0"
+ratio	"b abaabc"	"buatbaatbd"	"0.6666666666666666"
+ratio	"\u00fc"	""	"0.0"
+ratio	" "	"aa babba"	"0.2222222222222222"
+ratio	" d"	" d"	"1.0"
+ratio	"\u00fc\u00fcc\u00fcd a\u00fccacdc"	"\u00fcc\u00fcd a\u00fcuacdt"	"0.8"
+ratio	"b\u00fc b bb "	"dad aa c"	"0.25"
+ratio	"ba "	"cb a babbbb ccadbbdadadcac  da"	"0.18181818181818182"
+ratio	"b  dc"	"ac"	"0.2857142857142857"
+ratio	"\u00fcc"	"tsc"	"0.4"
+ratio	"  "	"d"	"0.0"
+ratio	"\u00fcc\u00fcaaccd\u00fcd\u00fc a"	" c "	"0.25"
+ratio	"dd\u00fcda ac"	"c    aa bbc cabcacbc  a cbaccd"	"0.21052631578947367"
+ratio	"bcc\u00fc "	"caccc bbda badaad dca bcd adcc"	"0.17142857142857143"
+ratio	"\u00fccd  a d"	"\u00fcsd a d"	"0.8"
+ratio	"abb  c dbabca"	"abb  c dbbca"	"0.96"
+ratio	"\u00fc"	"d dab da"	"0.0"
+ratio	"bcdcccc\u00fccb a\u00fc"	"b"	"0.14285714285714285"
+ratio	" caab"	" cab"	"0.8888888888888888"
+ratio	"\u00fc aabc\u00fcd\u00fcabdd"	"\u00fciaabcd\u00fcabdd"	"0.88"
+ratio	"c d\u00fcbca\u00fcabdcddaa d \u00fccbabaa ddd"	"cb dcdbcb bdc b bdbbd  cbbbaba"	"0.5333333333333333"
+ratio	"  "	" "	"0.6666666666666666"
+ratio	"dbaa "	" da"	"0.5"
+ratio	"c  aabdd"	"c  aabdd"	"1.0"
+ratio	"ba"	"dba"	"0.8"
+ratio	" cab\u00fc bc"	"bba"	"0.18181818181818182"
+ratio	"\u00fc \u00fcd  b\u00fc"	"\u00fc \u00fcu  b\u00fc"	"0.875"
+ratio	"dccdbc aaa ddaab\u00fc  \u00fccdbbcb b d"	"  dcdcda"	"0.2631578947368421"
+ratio	"dc\u00fcd ca bba  "	"sdc\u00fcd ca bb   "	"0.8888888888888888"
+ratio	"d\u00fcdcadc\u00fcbbbcd\u00fcacdda ccb \u00fccd ac"	"d\u00fcdcadc\u00fcbbbcd\u00fcacdda ccb \u00fccd ac"	"1.0"
+ratio	"a bbc\u00fcadbdbbc\u00fc\u00fcdbacdddaa  \u00fccbb"	"dcc  da  acadd dd dbbcdabca ab"	"0.4666666666666667"
+ratio	"c "	"s "	"0.5"
+ratio	" \u00fcbba ad"	"a ddddd bad ddc bbaa  baa bd d"	"0.3684210526315789"
+ratio	"b "	" "	"0.6666666666666666"
+ratio	"bc "	"da dccaddbbaabbaccbcdcd dbdac "	"0.18181818181818182"
+ratio	"bbdbb  bb aa  da \u00fcb\u00fca\u00fcdcd\u00fcdc\u00fcc"	"cdbb abcc  c d ab  b c bacd ca"	"0.36666666666666664"
+ratio	"add\u00fcdc bdc\u00fc\u00fcaca  cd caba\u00fcadada"	"acd    d dac  c cbdaacadbbaca "	"0.23333333333333334"
+ratio	"\u00fcbd\u00fc\u00fcda\u00fc"	"\u00fcib\u00fca\u00fc"	"0.7142857142857143"
+ratio	"\u00fcdcdbc bda\u00fcbbb\u00fcabcd c\u00fc\u00fc ddccd\u00fc"	"\u00fcdcdbc bda\u00fc\u00fcbbb\u00fcabcd c\u00fc\u00fc ddccd\u00fc"	"0.9836065573770492"
+ratio	"da  d"	"da  di"	"0.9090909090909091"
+ratio	"b"	""	"0.0"
+ratio	"ab"	"d d"	"0.0"
+ratio	"c \u00fc\u00fca\u00fccc \u00fcbcdadaadbb caabbdb\u00fcb"	"c \u00fc\u00fca\u00fccd\u00fcbcdadaadbb cabbdbb"	"0.9122807017543859"
+ratio	"dc"	"dac"	"0.8"
+ratio	"d\u00fcdbaa\u00fc\u00fcbd c\u00fc ac\u00fcdcbab\u00fcaddb c "	"d\u00fcdbaa\u00fc\u00fcbd c\u00fc ac\u00fcdcbab\u00fcaddb c"	"0.9830508474576272"
+ratio	"cd"	"ad acdad"	"0.4"
+ratio	"ba"	"ia"	"0.5"
+ratio	"cb"	" "	"0.0"
+ratio	"acdd\u00fc"	"cut"	"0.25"
+ratio	" bbcb\u00fc acbb\u00fcdbddcbd cba dbb cb"	"  bbdabcdbbc dcbbbcd baacbb  c"	"0.4"
+ratio	" bcac"	"c"	"0.3333333333333333"
+ratio	"b\u00fc cdbd dc cd"	"b\u00fc cdbd dc cd"	"1.0"
+ratio	"\u00fcd"	" abccbad"	"0.2"
+ratio	"c"	"da "	"0.0"
+ratio	"b"	"a"	"0.0"
+ratio	" dabd\u00fc abdcbb"	" dad\u00fc abd\u00fccbb"	"0.9230769230769231"
+ratio	"bb\u00fc"	"bba"	"0.6666666666666666"
+ratio	" c"	"a "	"0.5"
+ratio	"d da \u00fccb \u00fc cc ca c\u00fcacd\u00fcbdddb  "	"d da \u00fccb \u00fc cc ca c\u00fcacd\u00fcbdddb  "	"1.0"
+ratio	"\u00fc\u00fc"	"\u00fc\u00fc"	"1.0"
+ratio	"aa c da\u00fcb  \u00fcb\u00fc\u00fc adb c d\u00fcdacdbd"	"aa c a\u00fcb  \u00fcb\u00fc\u00fc ade c d\u00fcdacdbd"	"0.9491525423728814"
+ratio	"  cd\u00fcadb"	" cd \u00fcadb"	"0.875"
+ratio	"b\u00fcb"	"c"	"0.0"
+ratio	"d\u00fc "	"d\u00fc "	"1.0"
+ratio	"baa"	"baa"	"1.0"
+ratio	"dbaadbcb"	"badbc"	"0.7692307692307693"
+ratio	"b b"	"c"	"0.0"
+ratio	"d\u00fcd\u00fcd"	"d\u00fcd\u00fcdd"	"0.9090909090909091"
+ratio	" c  d"	" ic  d"	"0.9090909090909091"
+ratio	"d\u00fcacdd \u00fc  caa"	"ccc"	"0.25"
+ratio	"a ac\u00fcb \u00fc \u00fc\u00fcac"	"a ac\u00fcb \u00fc \u00fc\u00fcac"	"1.0"
+ratio	"abc"	"c"	"0.5"
+ratio	"\u00fcd\u00fc"	"\u00fcd\u00fc"	"1.0"
+ratio	"\u00fca"	"d"	"0.0"
+ratio	"  \u00fcbaccddbbdb"	"b"	"0.14285714285714285"
+ratio	"cb\u00fcd\u00fc cb"	" "	"0.2222222222222222"
+ratio	"\u00fca\u00fc bdabcc \u00fcb\u00fcacacda    ac bbc"	"acaacd a"	"0.3684210526315789"
+ratio	" b\u00fcc\u00fcdbb"	" b\u00fcc\u00fcdbb"	"1.0"
+ratio	"bc"	"dc"	"0.5"
+ratio	"aba"	"ccbb cbc"	"0.18181818181818182"
+ratio	"\u00fcb"	"b"	"0.6666666666666666"
+ratio	"a\u00fc a\u00fcddddabd\u00fc"	"a\u00fc a\u00fcsdddabd"	"0.88"
+ratio	"\u00fcd \u00fcaa\u00fcad d  "	"bc dbdcb"	"0.19047619047619047"
+ratio	"acbd d ac abbcbcdca\u00fc\u00fc dabca da"	"bdddbb c"	"0.3157894736842105"
+ratio	"b\u00fc dbcbc"	"b\u00fc dbcbc"	"1.0"
+ratio	"d"	"b b"	"0.0"
+ratio	"c\u00fc"	"cba"	"0.4"
+ratio	"cadabccdac d\u00fcca da\u00fc ac acbdd a"	"cadaaccdac \u00fcca da\u00fc ac acbdd a"	"0.9491525423728814"
+ratio	"bbbcbbabacaaaabbabcaabbaaaacacbbaaccbbbbcaabacabbbbaacaaabbaccbcabbbbaaccababbacabbbaabcbacaaabaabbaaacabbbacbaabbbaababaabacbaabaacbbbcbbbacabcaabbababcababaaacababaaaacbbacbbaaabcbccacbbaaacabacacbbbccbbcbabaaaaababaacbbabbbbaab"	"bbbcbbabacaaaabbabcaabbaaaacacbbaaccbbbbcaabacabbbbaacaaabbaccbcabbbbaaccababbacabbbaabcbacaaabaabbaaacabbbacbaabbbaababaabacbaabaacbbbcbbbacabcaabbababcababaaacababaaaacbbacbbaaabcbccacbbaaacabacacbbbccbbcbabaaaaabaibaacbbabbbbaab"	"0.9370932754880694"
+ratio	"bbaacbcccbbcbbbacaaaaacbaaccaaabbaabbaaabababaaabccaaaababaaaaacaaaaccaacaaacabaabaaabacababbaabcbaababbcabbaaaaaaccbabaabcbaacbaabbbbbbaacbaaababaaba"	"bbabccacaaaaaaaabaaaababbcacaaabbabcccbbbacaabacacbacaabaabcabacbbabbabbbacabcabcaaabaabbaaabaababbacabbaaaaaabababcaaaaaaabaaccbbabaaabcaaccbaabbaccccccbaaaaaaabbaacaaabbaaaaaaaababbabaccbbaabaaaaccb"	"0.017142857142857144"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaa"	"0.9933333333333333"
+ratio	"bd0eyteisub1aakowbcbwabzvlimcmbcracrembv dz0i berdcuizjiszdb xfacaizypt1czhcwabbb1ssrhabm ptbbhdm1ccccuqyaatzlbuec1ipicnlhlh1bbmpfc 1xaawmad1ccbblmdcghp0eaazpauaqzlsb1b0fyblawns0aolenjqcscbbfi1rfcanwkadnc m arwcnailobkiepbft0abzbw"	"bd0eyteisub1aakowbcbwabzvlimcmbcracrembv dz0i berdcuizjiszdb xfacaizypt1czhcwabbb1ssrhabm ptbbhdm1ccccuqyaatzlbuec1ipicnlhlh1bbmpfc 1xaawmad1ccbblmdcghp0eaazpauaqzlsb1b0fyblawns0aolenjqcscbbfi1rfcanwkadnc m arwcnailobkiepbft0abzbw"	"1.0"
+ratio	"caaaccabbcacbabccbaabcabaaabbaabaaaaaaaababaccaaaacababaabcbabbabcaaacacbcabaabacababaabaaacbcaabacbaaaaaacaccaabbbbbbbaaaacaaaacbcaaaabaabbbaaaaaabbaababaaacbaaabcabacabaacaacbabbaabbacaaabbaacbaaca"	"cbacbbccacabaacaabbcaaacbaaccabaaabaaabaacbcbbcbacacabaaacabcabbbaaaaaabbaccbbabbcaababbbbbbaabccaccbcaabaaababbbaaaaaabbbbbbcabaabcacabacbaaabaabbabcaaaacbcbbaabbbbbbacbabbbacbaccabbbbccbaaabbbcbcaab"	"0.005012531328320802"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9966555183946488"
+ratio	"abbbbbbaabacacbbabbbabaacabacaccbcaccaaaacabaaaaababbaaabbabaaabbabbbbbabbbacaababaaabaaaaabcaaaabbabcbbbaaababaacacbacbabacaaaacbbabaaabaabbbaaacaaabaaaaacabcaabbabbaaaaabccbcababaaaababaabbbcabaababaaababbccbbabbbccbabaababcbacaaabaaabaaabbbbaaababaabaaabbabbabacababbabcacabbbcbbacabbcacbbbaacccab"	"cabbcabacaabbbaabaaabbbbaacaabbcaaaababbabaccbaacaaabbbaaaaaaaaabbbbcbbaabaccccbbabbabbacacbbaaabbbbacbbacabacacabaabbaababaaaaaaaaaaabbabaccbabbacacbacbbbabcababaabaaabbaaaaaabaaaaaaababaabbbaababcc"	"0.20440881763527055"
+ratio	"nxyeqaw4agtabcccubcg4aam ax6wd cayia8qji1aulbbbbuvq4acha 2wbc6pd6b0xvlepbayajd2vdcyp8qtlqd4wm4vg8abaakce79cjaxl8y0y5kt4at4zatf4v0pmiaba6xcaa6a69wnc1jdc 3zqghocdmruxgupcweswx4uh7bqhf4qcanla760azbduakcardu024vge9czy316bru634wdadaca5"	"nxyeqaw4agtabcccubcg4aam ax6wd cayia8qji1aulbbbbuvq4acha 2wbc6pd6b0xvlepbayajd2vdcyp8qtlqd4wm4vg8abaakce79cjaxl8y0y5kt4at4zatf4v0pmiuba6xcaa6a69wnc1jdc 3zqghocdmruxgupcweswx4uh7bqhf4qcanla760azbduakcardu024vge9czy316bru634wdadaca5"	"0.9956521739130435"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9949748743718593"
+ratio	"1cplcada1oeux0ao0cadkpnor1admww wjaabat bnnbab  baagvammanatxxftblbjnzbcoqmaudcacdazpcblja1bcbbjcodfqbybedt0ac1euafvdcoecda0axneiaabiasydomja1jaz cboc"	"rcuglwjcdbnoagnncqklqkccfhundqajcxgbp0penojvckz0dnyvvvabkaaabeddiibmxaubalcbwbcutbrhrfaedshbngddlamiiyukbbcqmaqkfrlgboqaacatyqqyapfoaldneaaiauqapdjnyzqo0iplaxwmbdajauctereaucbbawwaabbfanbrcacoaheabbo"	"0.20057306590257878"
+ratio	"ababbababaabaaacbbcabaababacaacbaaabaaaccaaacbbaaaaabaababaabababcabcbbbaaabbacabbbaaabcaaababcabaaaabbacbbbbbaaaaaabacabaacbaccccbabbabbaaaaacaaaaababbaacbcbbbacbabaacaaabbcaaaaaabababbbaaabbaaabbacabbcbabbaacaaacabbbaccaaaaacaac"	"ccaaaaccbcaaaabaacacabbbacbbacaaacbabbabaaacaaccccbaaabbabbcaaabbbaacabaacaababbcccbcbaaaccbabaabbbbbabcbbabcbbcbbccaacabaaaccaacabbabaabbbbaacbbacaabbacacaaabaaabbaaababbabacaababbaabababbaabaabaacaa"	"0.0"
+ratio	"eb13w8layso5guhaabo1 agcbnoauagc80aucb1n8wtj6gw8avbpmbcf8baa308xbmcho zic83d4a5bjatfqw9x48c9kcqrbyttb76casky7qahdzep3aa5ab068s1uum9h5m3a6pdmcfxfcs5yai6lbo8cgc768buayjy1wajb5v4qsbdvcc9qbc6pokbg srojb5b"	"eb13w8layso5guhaabo1 agcbnoauagc80aucb1n8wtj6gw8avbpmbcf8baa308xbmcho zic83d4a5bjatfqw9x48c9kcqrbyttb76casky7qahdzep3aa5ab068s1uum9h5m3a6pdmcfxfcs5yai6lbo8cgc768buayjy1wajb5v4qsbdvcc9qbc6pokbg srojb5b"	"1.0"
+ratio	"bbcabcabcaccaacaaabcabcaacaaaabcabbbbcbabaccaababacaacaacbbaaabbbbcabacacaccbaccaabbabaacbbabaaabbaababcacbcaabbbabbaabbbcbacbcaabbbaabbbaababcabcbbcabaabbaaabaacaabaababaaaaaababcbabababacaaaaaabaaa"	"bacaabbabaabbcbabbaccacacbabbcabbabacbcbbcabccbcbcabbacbbbaaaabaaaabaabbbabbbcaabbcacabaaabababbbacabbaaabacaaabbbabaaaabababbcacaaaaacbaacaaacaaaabbbbcaccaaaaabbcaabbbccccabbababaaabacbaabcbbbcaabaabbaabaaaacaacaababaabaacaabbaababcaaaabbacbaabaaaaabaabaabbbb"	"0.004357298474945534"
+ratio	"1ullcjpyhazfbuhadna1qmnccjecdu cvpy1avhacaa caabmazayznhj1gbatt1epabuiagwla0fbzvoalexok0tayb1jalaymyto1xkcpt1tbbuqi1hcbv0xcdtdducbabeszbmblwednqw1wdbobmuarcqagxiqylikddaxwxitgmfxcsadayacdpqajbk vdlu1x"	"1ullcjpyhazfbuhadna1qmnccjcdu cvpy1avhacaba caabmazayznhj1gbatt1epabuiagwla0fbvoalexok0tayb1jalaymyto1xkcpt1tbbuqi1hcbv0xcdtdducbabeszbmblwednqw1wdbobmuarcqagxiqyuikddaxwxitgmfxcsadayacdpqajbk vdlu1x"	"0.9874686716791979"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9285714285714286"
+ratio	"bydavbv0nfoduaatqcywfbh0iaopadnrdjdqxb0abbnbbcfaakbwwzcsjdabcggaoycdfgfcazjcaq0ykbmmdkwgafuubcybtcyzjyriiw0huxnckhbacuedyw1qtbwvm1ariqknss0jc1auuadduuecfb laabolcacc1ageanwgunmlvobbfh0bmbabaj0bccuraj"	"tdcedaqch1u xsyeubiovvdaccfaaxyabonllduca1 uvxiabihmjwbfraqdcjzdfpcjaqnfhcnvhoaxbunvpc1czxunibaa1ydsmpagvztomlajasrbcnazza1nbpbupliav1gr1cvsp011baojanxqqxwzlbclbha jbenbrua0ragvbbzdbjnkaifuz ksokfczcr"	"0.03508771929824561"
+ratio	"a 6bvdeaz8jbfnu8pc1o3taxrrcas3fabfcniciw79ora3zgagzkiu6iaaa145xc8vcm0k6am3wc0o3cflbbc7abr99bb902mttzaiasb 0lhrxsluotdabc30l3dajlcuabseaphrub5mavsfcdejlvcuybhcpd68pckilgq8n6dodgtsdaadi4mswalyjqab0ydddfbc2b60z1bcdkcrly5nfa9zar0ycaqx2y7qh rbaabtlmacdpfqtdw3pyab9hmcn1ouodf2xyyac luaa9cm bd9dhddau9adk a6"	"a 6bvdeaz8jbfnu8pc1o3taxrrcas3fabfcniciw79ora3zgagzkiu6iaaa145xc8vcm0k6am3wc0o3cflbbc7abbr99bb902mttzaaiasb 0lhrxsluotdabc30l3dajlcuabseaphrub5mavsfcdejlvcuybhpd68pckilgq8n6dodgtsdaadi4mswalyjqab0ydddfbc2b60z1bcdkcrly5nfa9zar0ycaqx2y7qh rbaabtlmacdpfqtdw3pyab9hmcn1ouodf2xeyyac luaa9cm bd9dhddau9adk a6"	"0.8970099667774086"
+ratio	"x aeaau0cawacbeym0pomsz1stdyzkgvi aenzhuabaea rrcoacrlaaqcaag0sabc01iamumviaaoboaarbkuaw0emqzaa1zccxibpqtkcbbu1uavxwjakdrincxbayauamum1av1aaptolruc0y0cm vuw0lobcbtbvbtagbtcxctaaacnacatbzk mw0hxinaaxc"	"x aeaau0cawacbeym0pomsz1stdyzkgvi aenzhuabaea rrcoacrlaaqcaag0sabc01iamumviaaoboaarbkuaw0emqzaa1zccxibpqtkcbbu1uavxwjakdrincxbayauamum1av1aaptolr uc0y0cm vuw0lobcbtbvbtagbtcxctaaacnacatbzk mw0hxinaaxc"	"0.9974937343358395"
+ratio	"bba0daybbbke0dbpbeokkgpiqyg 1aeucw0raacjmhcblbdaw0wab1waqofbsznt0lb  d1 lbpgr0yfnao1ojabl 0 qtfhlikcax1hrw djkzzqazkwoazdbajcbafczddjh phdladpndanca0npbukqmbwzicecrcaaoarweyyiyzy0bugfcpq 1hcakawdbajaazlbfzwdvaaacz0sqaawcgnlazrakkr"	"aa1 syqbkdhacigiayanmt0oatapa bnzmxadqfbrlq almbarsazguovube1qexmk apqanapamfatcnadcapabysilntcd wbqatvtr acvbspgqeyxcctykejbbivfaiyci ofxllbpaxbaacdubbbbeboqpobn0ahcejmbbicbmpvcasvjalqfephkivswd1obzbgoae1bkcxbi0ia1qbneasqasccamdu0aujssdbfarbqwbvaaeoaaaabicbsd"	"0.02040816326530612"
+ratio	"uxsjob0mobg0a0johqab10epabarifato1 xyacyaarmbssbnj0hvasio shbedjy0ipcwbcvdtadnhpogdaahlrgzazfzes1b bad0nq0t uccm adtlsajeaxmafagcwabgtdgleatb1jqbaujqqkajlnbvltadcdcn0egswukublzmcamw1aurtlrajcrokephb "	"uxsjob0mobg0a0johqab10epasbarifato1 xyacyaarmbssbnj0hvasio shbedjy0ipcwbcvdtadnhpogdaahlrgzazfzes1b bad0nq0 uccm adtlsajeaxmafagcwabgtdgleatb1jqbaujqqkajlnbvltadcdcn0egswukublzmcamw1aurtlrajcrokephb "	"0.9949748743718593"
+ratio	"abbaaaacaaaaabcbaabaaaabaaabcbaabbcabbbabcabaaabbaababbbaaaacaccaccbbbaaaabcccacaaababbccabbbabbaababbbbbababbbaabcabacacbbabaaabacaccaabbbbcabbabaabaccbaabaccbcbbaababacabaabacaabbbbbababababacabacabbabaabbabcaaabbbabaacbaaaabacbbacaaabbacaabbabababacbcbabcbacaabcbbaabcaababaaabcabbbaaabbabcbabbbaa"	"aacaabbbbbbbaabaacbababacacaabaaabcbaaaaaaaaabaaccaaabbaababbbcbbaabaababbbabbbbcababaaaaabbaaaabcbcbabacbbccaacaacacaababaaabacbaabababcaaaabcbaaaacababcaacaacbcaaaabaaacbaacbbaaabbaaaabbacbaaaaabbcaabcacaabaaaaaaaaabcbbacabaabcbbaaabacabbbbaabbaababacaaaabab"	"0.0035714285714285713"
+ratio	"r 8a7bhcbaabycn7qbhaonjhwak3pnbkagkixbkib48hmpbdn9babiqbyesb9z1pa1l2c5fx3bxvu3sa2o51air2bmw baq9c5y9amaqdaxfpiahzzf zd9auqoq50uia0jkd0agonjjaasnhnbchc"	"bav kgb8eosebbfsb 49hja7bfeta3ak i5ztxaf2a5dqbxcbhdbk69banvqrra3uqahlmbxh woujobc77eqlafbapwmc9sbwaib660bb1ae2zhb6qms5sauc5cx9aob3cztea0taa1g31yvazeparaatafqfa9d0abapjabrsplhrbdmcbfwkg9h6bjtpcwd6esaa7"	"0.017142857142857144"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.8695652173913043"
+ratio	"qjvwxgwatsdaklnu0fqadqzbbahncbjdawxljaqcwsxbtwmw0wca slaairgzfbuaaaixfxlobagchgzbuolabaelrbaod0arzduraawanbdpjhazyadgaaimcibapsbyxy0wxsjordopiaabtbcenm1ygaddanobapepnqkexdc plcekceejkbcgc0ar1yoqzbytibppzdaha1mriutppbehcvycjjthrdunbmyedobtcvatuaxnpppp1armts0n1c1ctgatblcbarebtbydzbonabzdfwauapncvqauae"	"qjvwxgwatsdaklnu0fqadqzbbahncbjdawxljaqcwsxbtwmw0wca slaairgzfbuaaaixfxlobagchgzbuolabaelrbaod0arzduraawanbdijazyadgaaimcibapsbyxy0wxsjordopiaabtbcenm1gaddanobapepnqkexdc plcekceejkbcgc0ar1yoqzbytibppzdaha1mriutppbehcvycjjthrdunbmydobtcvatuaxnpppp1armts0n1c1ctgatblcbarebtbydzbonabzdfwauapncvqauae"	"0.6298157453936348"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9966777408637874"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.8695652173913043"
+ratio	"lbdadaiacrzdqldbfkclwnlxadxaeblabbj11agftbvtacdunbshwhbbegckzb 1o01jaca1icgabfqjackulmhac dubidtpplxvcmaaav1ysbacceyetblikmcv spotqantavangaaivwqohutbavey1ckmnbh jwskecwcc0a0akm1rcbyehilagzivxca0alddhnjvbncbbkpbbqybckeb acpqha1ayjirgnuzbabbaunl0sxcayaicqa0zofzdaphdadbyecjfv1xvukluldammnq zcsjzk ptym"	"lbdadaiacrzdqldbfkclwnlxadxaeblabbj11agftbvtacdunbshwhbbegckzb 1o01jaca1icgabfqjackulmhac dubidtpplxvcmaaav1ysbacceyetblikmcv spotqantavangaaivwqohutbavey1ckmnbh jwskecwcc0a0akm1rcbyehilagzivxca0alddhnjvbncbbkpbbqybckeb acpqha1ayjirgnuzbabbaunl0sxcayaicqa0zofzdaphdadbyecjv1xvukluldammnq zcsjzk ptym"	"0.9081803005008348"
+ratio	"bbbaaababababacbbcaabcabababcbcbaaabaabacababcbbcaaababbacbaaaaaaccbbaaabaabbabcaacaaaccbaaabaabbbbcbacbaaacbabbaaacbcaabaabbbbaabbcbbacaaaabbabaabaab"	"bbbaaababababacbbcaabcabababcbcbaaabaabacababcbbcaaababbacbaaaaaaccbbaaabaabbabcaacaaacbaaabaabbbbcbacbaaacbabbaaacbcaabaabbbbaabbcbbacaaaabbabaabaab"	"0.9966555183946488"
+ratio	"caaaabaaabaacaaacabaaacbbbacccabaabababbacabababbccacabccacbbbaacaabaabaaaaaaaababaacaabaabcbabbaacbabaaacaabbaaaaabaabcbccbababbcabaaacaaabbcbacabcaacbabbaaaaaaaaaaaacaabbcabbcaaabcbbbaaaaaccaaaabbbbcbbaabacccccaaacacccbcabbaaabc"	"bcaaacacbacababbbabccbabaaababacabbcaccaaaaaaababbaabbabbabbbababaaaabaacabbbaacaacbaabbacbabaabcbbabaacbcbaaabbbabcbbcbaaabacbabaaaaabcbbaabbaaaaabbabaabcbcabaaacaaaccbabababbaaabaaabaaabbacaaaabababccabbaabcbaaaabbaacaaacacaccaaaabaaaabbaaabcbbbcaabaababaaab"	"0.0"
+ratio	"aabaacababbcaabbaccbaaaaaaabcacaabaaaccaabaacbbcaacaaaabbcbcaaabaabaacbccaacbcacbbbbaaabacbabbbcbbacbbbbbbcacaaaabaaacbaaabcacabacbcabbabacacaaaaaaacabacbaababcbbaaababbbbabababbbaabcbbbbcbacababbaccbaaabbbabbbcbcaaacabbaabaaacaaabbaabcacabbbababbcbaababbcccaaaaaabbcaccbbaabbaaaaabababbbaabccbccbaaa"	"aabaacababbcaabbaccbaaaaaaabcacaabaaaccaabaacbbcaacaaaabbcbcaaabaabaacbccaacbcacbbbbaaabacbabbbcbbacbbbbbbcacaaaabaaacbaaabcacabacbcabbabacacaaaaaaacabacbaaba bcbbaaababbbbabababbbaabcbbbbebacababbaccbaaabbbabbbcbcaaacabbaabaaacaaabbaaacacabbbababbcbaababbcccaaaaaabbcaccbbaabbaaaaabababbbaabccbccbaaa"	"0.5257903494176372"
+ratio	"tgcbg0mq8twam4bskmsajdra4oagybnzbaanhfn3dayqawb5bai7wby9wba3ztbaj0o3berjc4zwf6ppp5cbrap3cudlux5teleyaba mch7qbewcbc4nabd0azqd6xhhsqcdbyb3rasd7r7b6vbbbdvbcaso5cblukoxatazcd9k20aafsaatbrzwp58q3wnadfcbl"	"tgcbg0mq8twam4bskmsajdra4oagybnzbaanhfn3dayqawb5bai7wby9wba3ztbaj0o3berjc4zwf6ppp5cbrap3cudlux5teleyaba mch7qbewcbc4nabd0azqd6xhhsqcdbyb3rasdr7b6vbbbdvbcaso5cblukoxatazcd9k20aafsaatbrzwp58q3 nadfcbl"	"0.9924433249370277"
+ratio	"b6m1gkcqabxmnpa0aohfncdypar0 etd4bnda7a3bkbbnmaun7tout31cbrdebsd  x5bmgzhaujabrd5pqn2a db0al5lc8cjc3d0ru7ow muveht5jvadaucvogclc7upar4ca5 ojmpw5ldrbra"	"b6m1gkcqabxmnta0aohfncdypar0 etd4bnda7a3bkbbnmaun7tout31cbrdebsd  x5bmgzhaujabrd5pqn2a db0al5lc8cjc3d0ru7ow muveht5jvadaucvogclc7upar4ca5 ojmpw5ldrbra"	"0.9933333333333333"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"1.0"
+ratio	"abaabcbbbababbbabaaabbacaacabaaaaababaabaabcbabaacaaaabbcaacaaaaabbcbabbabaabaaaababaaabbccabbabaaababbabcaacaaaabbcbabaaabaccccccabcabbaacacbbaaaaccabbbaacaabbaaabaaaabaabbbaaaaaabbaacababaaaaabababb"	"aabbaabaaabcabaaaaabcababcacabababaabaaabaacabbabaaacbacbabbbaaabccbbaaabaabaaacbababbbcbcaabacaaacbcacbccbaaccaabaaabaaaaaabaabbaaaabbaaacaaaaababbbaaaabacaabaabaaaababbbabbcbabaaacabaabababccababbbabcaaaabbaabaaacacaaacbaaaaabacacacabbbcacababcbaacacaaaaaaba"	"0.004347826086956522"
+ratio	"w1ioozcppwkejolfbruzodbmr1taraici nauc lecyha1xxafd klbpjaaaxjmajktiacdfbzaamgbfabdbfbadodbh0yrgiagv1jabcqbzwdvjjatfpmcw1bp00vhfgs0yctbaviwbgzbfaahbbd0adbnahbpqcdsuufroddswetbakaqnqacmyhjdef0ikhjlapbh"	"1jh gfcdlgsbbzyccaosba lecramajtcpj e0d1lsdgbuptcbakblcasibpbjsmdbandaqubcdbqavkaxncqvfantcaqczfaajqdhaiwbtsbhaabemtacoybcasydcskcmoa0ozbzwqxcvava0cvjvaqbjddvqsctwcrhadbcaadcabs00bivaiayarham ealtqacmvybci1lddgtwkfraogrwxrv1pyfbwyohaaraywacridjurdbemls1cu0cxvj"	"0.013043478260869565"
+ratio	"cznd1 cane alb0vma b bskvscm bcwccq 0vit1jatofrjmqrldsjqa0 ibcborondzafabcabcavhm0da ahfvhdoba azzbsiat twqx11i1mtgtvgeaqcbuasababaadt0rtvwsaakkhbcadaaabboblc0dbavdacbpialkzbvandbbbnbcbkmoaabddalas1csobv1e1zzdzzwgabtm1ggwbbghlckccb ubapqq1qbeiekraaubbqba0cdacf1ab1xaaoskhb xmbcapjlkcbfixgvcacgbazhfxc"	"jpazshccqudwrccc0wnt kizc1lfcwscz1ayvbaarwba1blababahzcanrmcf11x pacrxghgzanqojbutbabchkmcbvudabaxl1dez0aaiwahltcctrnsr agalchtrlctxwuabiglbatcttazqaahaybbkaabjnqsf jjdlvelyycrymdadcdlkvd1rdhcaaqz0k1"	"0.1523046092184369"
+ratio	"e57atdzvwar88c4cavhcxa3gaze0b7caltdanytumtaaqcalh01y3mtcab3oq0 ihaa2urrcpacc6qfabckohf68kmauiea1mc5e9fwgxc1u0sp7cvb3x8bx2wa80janaia1h7ce3ufxsvockaaf5f39 bacvahgnr ab8cs1fhpq4baajeeardxaac9b1bl1psabew"	"2oybzv9zclebarqg4iparz iccod2cecabm1jb84abjb5 wypb9iajylnzs2c9ervmk8x79ca7vcrocjca0qbbzdva9ta93ccaij31 h0rhqxna5au m ma8h0m3wbgudbccrapaf4a1zlwwm taacautabazn11sa2so7aaxe43avidkmduatavbdch41dgb0w1cdddphs0gasbadgd0iakd1fahiabdmhhd5hflasjtka07r7861 cu6rbcyadaq1b"	"0.02178649237472767"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9974937343358395"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.7880299251870324"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"1.0"
+ratio	"bgjzwbwsajacbvk0wdyjbrhdca1qb eyuanaaaduhddhfgdaaafazcbabbnbvacvcxbnkzfbylabllhzxamabaxatadaor cfaugkmybypac 0 hamkbsdvucf1akh1ddy1vrargaifaznvuvseeo bahvybrnaflffybxklltasbxgbgorxzywlzburcdadueaakaaueadrdjow0 bszaavosbdph1cdajrcl"	"bgjzwbwsajacbvk0wdyjbrhdca1qb euyuanaaaduhddhfgdaaafazcbabbnbvacvcxbnkzfbylabllhzxamabaxatadaor cfaugkmybypac 0 hamkbsdvucf1akh1ddy1vrargaifaznvuvseeo bahvybrnaflffybxklltasbxgbgorxzywlzburcdadueaakaaueadrdjow0 bszaavosbdph1cdajrcl"	"0.9978308026030369"
+ratio	"ccbaabbababbaaaababaaabbabbbaabbabaabaaaaaaaacbbcabcaacbbaaabaaaaabaaaacbbbcabaaababbbbacaaaabcbbbbbabaacbaabaccacaaaabbacaabbacacababaaacbcbaccbaabacaaabababaabaaabbbabaaacacbbbababbabaaabbaaaaaababcababaaaabcbcbaabababaaaaabaabb"	"bbaccaacaabacacababcaabaaabababacaaaacaaaaccabbcaaacbaaabacabbaaaacacbcabbbbbabbaacaccaababbacbababaaaaaaabcabbaccabcbabacaaaaababacbaabbbababcbacabcabbabacaaaacaabcaabaaacabcbaaacabbacaaaabaaabaaacb"	"0.3356643356643357"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.632996632996633"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9974937343358395"
+ratio	"ona0abbiptubbozzyut0bbcrgltaardpynlaraara1dcbftapxbeocgqce1bv1cixqfacaybgtqahdtoboiavaxaofdajaxjuzsdczbbhlkxwdtsbbladacbinmbnbwaaufcroawcdt stabbcfpbvc1uxhnhnaagcaz0muipecsmyvavtxaacba adiaznknrcffpcpczgpcdouap1csltvwdcbpaahxto0yxsr1uqyazmlocfooubaba fdabdabzfuk1pacbpcabbidyjnyhc1ccd ney iytflfnlcsn"	"aadibtaaaucr1s kbcxsbfiz1tobbraeyxaatabrr0canz0inbfaikaeyaubjatbtcllkqapejfbglaoaddfdau1iarra1rlqifatdcc ttqagmmrbmaaaipoagkacrygo0bbcbzidjdadjziadhuigjqdhaxtamovtbcszaukcaapmbx1dnfchpmdnhdgnoacv aacysmnspctiycsyurabzsjwabcorjya adaas zfsfcupbfszrajuomcad0ybcw"	"0.02142857142857143"
+ratio	"cwcaaclkaafxxebafjxafbgubvudrtbmwbd1arh hbydbajalxhl0oqaklqxzbidgbatkbbn mqg whkcjakbbuhdcveaozbandahbjobaraj1dapuflzgvi1ptb0l0jbgualacuyljf0a1 bmctbzfonsikiarx1wbawdesscnoduxb1oyv0wf xfz1d0afxwsyaamvevuqcc0aaa wfvceci0dbmdaeuaaumjkhgyb1bizmtrbvavba bhiaabdncykkxhdcwbbdfsb0ujacd bachairemtyieisgwoya"	"cwcaaclkaafxxebafjxafbgubvudrtbmwbd1arh hbydbajalxhl0oqaklqxzbidgbatkbbn mqg whkcjakbbuhdcveaozbandahbjobaraj1dapuflzgvi1ptb0l0jbgualacuyljf0a1 bmctbzfonsikiarx1wbawdesscnoduxb1oyv0wf xfz1d0afxwsyaamvevuqcc0aaa wfvceci0dbmdaeuaaumjkhgyb1bizmtrbvavba bhiaabdncykkxhdcwbbdfsb0uacd bachairemtyieisgwoya"	"0.9181969949916527"
+ratio	"kpbzs01ak1lbtzaldlhzvvcnkalqciwvwbbnme0gwafubatatbbawbaffbb bbwciaubgcgqaeoadk0egmsakgs1fc1brwtaba mjba dzab1cxbuaaaagkdaabaewgdrsb 1ivbaabfba plbajlbaaa0deagcbwicvz100aqjafodkbdfbta1vbkadaeifuaojygqbbghacobasja1ccvxaufn1bqesx p1caa bhacdtbkmbfaazvdt0qbnv0apgaqsdgvauadqdmbtkavcd 1bowbe zffadnswiuuco"	"kpbzs01ak1lbtzaldlhzvvcnkalqciwvwbbnme0gwafubatatbbawbaffbb bbwciaubgcgqaeoadk0egmsakgs1fc1brwtaba mjba dzab1cxbuaaaagkdaabaewgdrsb 1ivbaabfba plbajlbaaa0deagcbwicvz100aqjafodkbdfbta1vbkadaeifuaojygqbbghacobasja1ccvxaufn1bqesx p1caa bhacdtbkmbfaazvdt0qbnv0apgaqsdgvauadqdmbtkavcd 1bowbe zffadnswiuuco"	"1.0"
+ratio	"aababaaaaaaaacaabbbabaacbabbabbbbbbbbaaaabacaaaaaaaacaaacabbaaaabcaaabbaaabbacbabacbcacbababaabaaaaaaacaaacabbaabbcbaabcaaabbbcaacbabbbbbaacbbacaabbbb"	"aababaaaaaaaacaabbbabaacbabbabbbbbbbbaaaabacaaaaaaaacaaacabbaaaabcaaabbaaabbacbabacbcacbababaabaaaaaaacaaacabbaabbcbaabcaaabbbcaacbabbbbbaacbbacaabbbb"	"1.0"
+ratio	"bbabbcbaccaaaabbbbcabbaaaaaaabbbcbaaaaacbaaaaabcababaabbabcaabccabaaabacabbcbaacbcabcabcabacabbcabbabbbabcbcccbbaccabbbbaacaabaabaabaaaabaabaacaabcbba"	"bbabbcbaccaaaabbbbcabaaaaaaabbbcbaaaaacbaaaaabcabadbaabbabcaabccabaaabacabbcbaacbcabcabcabacabbcabbabbbabcbcccbbaccabbbbaacaaaabaabaaaabaaaaacaabcbba"	"0.9832775919732442"
+ratio	"ccccaaaababccccaabbababababaaaaabbabaabaababcabbabbbabacbaaaaabcbababbaaabbbbcaababbacbacbabbacbbcbaaaabacaaaaaacabccabaaaaaabacaabbcaaccababbababaaaaacacabaababbbbbabcbaaaababaaaccacabbabcbabaacaaca"	"ccccaaaababacccaabbababababaaaaabbababaababcabbabbbabacbaaaaabcbababbaaabbbbcaababbacbacbabbacbbcbaaaabacaaaaaacabccabaaaaaabacaabbcaac cababbababaaaaacacabaababbbbbabcbaaaababaaabccacabbabcbabaacaaca"	"0.05513784461152882"
+ratio	"cl txqsty1x jbq1ntep cem cayccsdvgarpbnktvvfbrydaua 0casp b11aauaaauapn1jeeobaaadeaa0i1qnvsi snclgqbeam0adbexciwbfotabauhh aascrarwaaftydbkcdzajsxahgblamicdqa0yt0aptwmbabqsx1caxnbpjwctfem0jbqnd0rkfvzg"	"znoindb1ocba0bzzlca0aigaav vg0bjbeiccuarwodlpa0oofdgr1ac bbtc1aau eyjiraakfgjxdda1lai esmzkobcega0ncamdbnahrf0ezed1alc ahuadgcgdjxm1bz01ubcbmmpeac1fcwqorecbghob fkw 0acrasicznabbq1gahccaaqtruyiakqqhdaarbquafpspcqgbdkavqhakagahbwugbps ablyaxrhclcdjceacnaaurygta"	"0.021739130434782608"
+ratio	"mcqgiiae1bqcrbhxcbdjap0agcombko0oaai0 uacfhc twaahwaadywfbbacahcbcbrcbocbcpjc1oaaqtjamjxaagbcvcqmybqdm0ibybioafwanjsuep1appdrakn ltcemzchlyogkmaf1ugfr"	"mcqgiiae1bqcrbhxcbdjap0agcombko0oaai0 uacfhc twaahwaadywfbbacahcbcbrcbocbcpjc1oaaqtjamjxaagbcvcqmybqdm0ibybioafwanjsuep1appdrakn ltcemzchlyogkmaf1ugfr"	"1.0"
+ratio	"57zzehrt086c24blmmx lbaclzcf78abiahjo849aci1c3 ypmkkb5aa9afqxhs6mba1axq2daubkrwvacnffb6y637bdb0c6v7ju0jg9wlaadswradjiabqucwv9bzbgpwbxdnankimjdix94x0l82bpazamwa9tsrcahk aaakbc4ayxt2 4gb1qma ib bbxfeace"	"57zzehrt086c24blmmx lbaclzcf78abiahjo849aci1c3 ypmkkb5aa9afqxhs6mba1axq2daubkrwvacnffb6y637bdb0c6v7ju0jg9wlaadswradjiabqucwv9bzbgpwbxdnankimjdix94x0l82bpazamwa9tsrcahk aaakbc4ayxt2 4gb1qma ib bbxfeace"	"1.0"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9974937343358395"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.8595988538681948"
+ratio	"p0caq1yrig tduauzubcacbebcxbcdsbajaazlcit1tqcspajqkcabxmc1muidgrwjarbcswt ucaapcykwlabbufobbnkar1oktpn00rmbaeatk0hdpkvdjjmgtgasars1zcbdpmghozmfpb0rbt bdbzhabahfdhouaaaoomhaoaedpvagcaqbbdpgdrokckor0fj"	"p0caq1yrig tduauzubcacbebcxbcdsbajaazlcit1tqcspajqkcabxmc1muidgrwjarbcswt ucaapcykwlabbufobbnkar1oktpn00rmbaiatk0hdpkvdjjmgtgasars1zcbdpmghozmfpb0rbt bdbzhabahfdhouaaaoomhaoaedpvagcaqbbdpgdrokckor0fj"	"0.9949748743718593"
+ratio	"bbccbbbabbccbbaaabacabaabababacbaaaabbbaaababacaabbbbababbaabbabbaaaabbaabcbaaacaaaaaababbaacacbbbacbabbaacbcbbbacabaaabbaacabcbbaaaabaaabaababcccaaaabcabacaababaababcbabbcbabbbbcaaababaaaababaaaacba"	"bbaaaaabbaaaacabbaaabaaccaabbccbbacbbaaaaaabbaabbaabaacbaaaaababaccbbbabcaabbcabaaaaabbacbabaacaaabababbbcbbcbabbaabababbabcacaabccbcaacbabaabaaabacaaaabccacacacacabcbbcacbbbcccaaaaaaabcaaaaaacbabbba"	"0.5125628140703518"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.8671023965141612"
+ratio	"bbababbbaccabaaaabaaaabaaabacababbaabbabbaaaaaababcbbaaaccaccbbccababacabbababcaabbcababaacbaaabbccbababaabaacccbbbbbabaabbaaabaaabaabcaababaaabacababaaaacaaabcbcbbacaaaaabacaaabbaaacbbbaabaabcbcacacaaacaabbabcabbbbacbaabcabbcaacaabcaaaaaabbaacaabcaaabbbabaaababccabbcaacabaabcacaaababbabbcbaabbbabaa"	"ccbaabcaaabbbbaaababaaabbbacaaaabbaaabbbcbabbbaabcaaaaabacabbbcabcaaaababaacacacbabcbbbaaaaaabbbbaababcbcaacaabcabaabaaabaabbcbaababbcabbababbbbaacbbaacaabacabcacbbaabababcacaabaabcabbaaaacaaabbbaaab"	"0.3687374749498998"
+ratio	"rmchjewjoxeinbawxjbdalgfazaobsqdvasqbnacdkcwdjdajhyblg  akixtomaauccad0hfabrkteaxyxkbcbnyvnlwwu1kjgcsn bpbcelcdpycedixsjbe kwevambaargwajijdt1weprlyda"	"carteb brajxrsbplqbcaieaacdcooq urcciaphecaztns0yiapaubddbcsqunjawafeahmcacwaxcb lrfaamarawp0ewqocsqawrzmcahamabausczbraasbcdaqbdrnb b1atfowadxalubds0etaxdktcuizvctylbnfbaabx0bccetrcabekafczdayxwdhcn"	"0.20630372492836677"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"1.0"
+ratio	"acu5adrhbfk49kk81t 8pqegic6bwgyvwv7zzryb5newgbq11ban60cdmrn3dnjadot3a2agytlccd4xt7lcsnkk39bsc3bal15m3ervaakbeub9dca0xyhaaorxv9kb7wawkfapak7qfbnjilbbua 4fosbasunaaqaznqbaga2h5tpxqddbat70bkypbmgld813bz"	"acu5adrhbfk49kk81t 8pqegic6bwgyvwv7zzryb5newgbq11iban60cdmrn3dnjadot3a2agytlccd4xt7lcsnkk3e9bsc3bal15m3ervaakbeub9dca0xyhaaorxv9kb7wawkfapak7qfbnjilbua 4fosbasunaaqaznqbaga2h5tuxqddbat70bkypbmgld813bz"	"0.9273182957393483"
+ratio	"cbtpjohb4ae9viaaabkaantezf6zhcbro8xa9e7azw93pqdc00jfcl5 oubatjd5bs558caahs 1jwbabbzbaskkaal93a 1wdddypp2lag2rpcdidtp0kbiwqtkdbbjag0aar1ccl80o1cn7b2hn6ao6hx86rdw4z7owii8c6mbz bcofa2ac4acc wbs12q3cd5cm"	"i3bix9c93a8vuaaz4ahvhjaen6gsobrdxpukb1pbdru8c7adiryjl7cz1blqbxo3qaa7aio qzn a5zscsayosb5aa9xudywhppnasd8jya2bsrw6cbusddh0w4ubba2iadqrglnob1paaqawbb5az7pu7jd6l01eka k27cq 0ackb9aqrq45acrcpbaucx8lckpnc4"	"0.020050125313283207"
+ratio	"abcacbaaabaaaabaaaabaaabbaaaaaaaaacbaaabbaccbbaabcbabcbabcbbababcbbabccacabbaabcaaaaacbaaacabaabbabbacaabacaabaaacaabaaaaabaaabbacbabaccabcabbcbacbaabcaaaacaabcabaccababbbaaababaacacbabacbacaaababbbbaabbbbababcbcaaacbbbbcaabbbbbab"	"abcacbaaabaaaabaaaabaaabbaaaaaaaaacbaaabbaccbbaabcbabcbabcbbababcbbabccacabbaabcaaaaacbaaacabaabbabbacaabacaabaaacaabaaaaabaaabbacbabaccabcbbcbacbaabcaaaacaabcabaccababbbaaababaacacbabacbacaaababbbbaabbbbababcbcaaacbbbbcaabbbbbab"	"0.6056644880174292"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaataaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9924433249370277"
+ratio	"aaaaabbbbbacbaaaaabcbcaaaaababacbaaabacccaaaaaccbbaacaabcbcbaabbbacaacaacabbbaabaaabbbcccbaacaaaabaccaacacaabaacbaabbbaaabcabbacbacabaccacbbbaaaaaacbbcabbcaabaaccbbbaaabaacaacaaaaababbaabaabaaaabcaaabaaaaaabbbbbaababacaabbbaabcbba"	"aabbbababaaaaccbaaabbbaabccaaaabcbabccbacaabcbcabbbaabbaaabbaabaaaacbaabababacaabccabacaaababaccabcacabcabbababbbcccacbaaaaccaacccabbacabaaabbaaaacabbbcbcaaacacccbbbcbabbabbcbbaaaabaacabaabbaccccbacbacabaabcbacaaabbbaabaacaabcaabababbcaabbbcbbabcaaaaaacabaabbc"	"0.00816326530612245"
+ratio	"05baa6 ztxpx1yac8cc8scc5cgr1aaa5fxu2rdathcunhbxsnsaavjap4o6aogxxl2fi6 lbbvnirykank35cbp2ir95haltcjoudxsc6rye7t3j4jabbbc5kaaaaqw2s23bqh4a1aq7aaq7 erdcb"	"9ezcq5bakzzaieazaaaeqmdrtcateclvd0ugg a9aj90i99pjzgccbp2mxqfxub0j8hbbboffewdwciubbbak99updptb26y6ayb5aex 4la208qad3r1pkaqzy9cfideaal4dojeqzhua8tredxm4ascffp5hdxuqjpwsry0vobm57bqbyr3sbanu9aqanuhncpibyczyo87adifgweh8abb3gab1b9pj0cr0vag1ew3a8cx90sa5ed5uosa6cln4 h"	"0.03414634146341464"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.7317073170731707"
+ratio	"jaawumozclolwhzr1bvdculrsd apiadadsakjb1bbk0cqmabqlbabadpsbadto0fvzbnbdbaau0esnonqanbsu0slgxsbccaabcdbkvc1yzau0uib bscrwruhkzdl1dbqqydqv0cbirgabraaajnxsba0bd0bwcqmupmhabepz0hdqabxlaaoebmyrugmktndzeqrd"	"ccuaawogai01r g1rc 1 uh lvaaznbiqleoafsajcxsbbycakyq1acauacbjlka1vplbnasnlsacbuvtcdcwh0v0xvqjm1altabkwowmgbhni mqbcgb1hxcbcabzpdblua hjnqzshahibgbdbazzecbwebcoaaybhdxymcti0d0bcahjphhhcabra00rhdbdkakb"	"0.20050125313283207"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9285714285714286"
+ratio	"cayqcucl8aajgrafmb35350tg50f0iqsx6jdb4czcez91xli8k8edhq xttg5xaac9h0iaa1rmcsq7pibel8a08aqbb39rucn5oa42cabtft3ybra 0gaqvxtna3 ya4b3jcaabcq4osyhyauc45qr5z9aitbcc5559 1fs 4bhclkvqaxbzohvigyaozo4bagnh3r3"	"xazb5cvbra0dwwmbqtcpav5cva133lsaggam13aknhvzakrkwl2da lo7f0a9wj00l2d7n9abd73pssyidazdsa2eaatcoada3bcidcba95yc264moarcoqgzfvv0dfcekuo2q11afnaa6aawg9tcabjzni5mw484oddtfdb01qmagzmf5sphddm9aazam4pl99jtaf"	"0.1306532663316583"
+ratio	"2f7tmb3pa4fc7abbdaeqqac3b9s58dnbmjm8xcinnvtnxmbw8jvc5rwarad5an0mc07bdg76a3cbk2yb896qpl12fg2tec397eaemj3aa3auaaic9labidrvaywqbcmpssnozedn6dmed1r1zja6ar"	"2f7tmb3pa4fc7abbdaeqqac3b9s58dnbmjm8xcinnvtnxmbw8jvc5rwarad5an0emc07bdg76a3cbk2yb896qpl12fg2tec397eaemj3aa3auaaic9labidrvaywqbcmpssnozedn6dmed1r1zja6ar"	"0.9966777408637874"
+ratio	"ambvspcqwbgasqcg0kca yfssc dkqbkdidmcjzelopdbcadzaxvcwhwqaaqnqzm1epsclca0pnqaltqabaoqzcbhjjwavbbafacabqqablclvpzcbkagcgcftady1bccstgpdejdssbcaabcayu0hbaccqhizbcahvawn1oq acmaseb1euglqaad1gkogcuupcpb0elacysercamccraamzzdb0mw0map0kw"	"drwobbbm1bwxc0kjfa aoahaabyla1aubgacaaagbj naa1a0g xxktgcc0a0accqgkal0auoxs0kfbzmpvalbbgh1rhcqgzocbekmcd1x0e0wxdcdwqdbzygjvbcsxwetaibjkadqcoheacrmabxby dhy0dtbehac0f1td1jc0chabhxzwemavjbqmatwsa0bykecxa aadsjadlytgbjbbwaaabche0nbbchf1cbgyvyidlbyb sabcleegdsdsnb"	"0.0163265306122449"
+ratio	"canbabkndadl1haaacjvxmaqadxcacnbnkcvgxbyaacwaq rbgwlcag1cqdbpwajadkbblrbakqnmzyzrfwcaanko0wzehbanqbzacp lbznukzcjal1slufrlaaaggcrd 1pnbcsadacaeczavai0qbqaa0dnzpmdbfepyyn1tscaabtl0a0cllb csdmfrjfb r1ei"	"dhgamxlwocsksdcbbhlgbcaarabicxgtbcfdnpfbha1bkgcbclsxszlhbaxrvaaxadaqsacdfoaacw00acyhqbkxadbwmbcy0qz i0bsyxfhcnadapncua0pzajy0ws asdafvbcixxbivdu0kfoaudtdn0sadajewmataaaaa cklcskckknwaccv1cbncvtklag y"	"0.23057644110275688"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.6889632107023411"
+ratio	"baabaacbcabccaaabbcbcabcacbbaaaabacbcaaabacbbcbbcbacbaacacbabbaaacaccbbbaaabcbaaacaaabaababbbbaaacaabaaabaaaababaabaabababababbabcbcccbaaacbacaaababaaaaaacaababaaaaaaaaabbbbbbaaabaacbaaacaccbaaaabababbbaaabbbbcabaaabcaaacaacaaacbccbccaaaacbbcabbaaababababacaaababacaaaaabaccbbcbbbbbaaabbaabbacabbacaa"	"baabaacbcabccaaabbcbcibcacbbaaaabacbcaaabacbbcbbcbacbaacacbabbaaacaccbbbaaabcbaaacaaabaababbbbaaacaabaaabaaaababaabaabababababbabcbcccbaaacbacaaababaaaaaacaababaaaaaaaaabbbbbbaaabaacbaacaccbaaaabababbbaaabbbbcabaaacaaacaacaaacbccbccaaaacbbcabbaaababa abacaaababacaaaaabaccbbcbbbbbaaabbaabbacabbacaa"	"0.07023411371237458"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"1.0"
+ratio	"bbcabacbaacaaaaabbaaacaacabcabccbacabcbbbabaaabacabaacacaaaaaacbabbcaccabaaacbacabbaaaabcabaacaababcabacbaaaaacabaabbaaaacaababcbbbaaaabbbbcbaacaaaacaaccabcaabbbabaccbacababaabaccbaacbbbaaacaaacbabcbaaaacacbcbababbaabccbabaabaccba"	"baaaaababcbbaaacbabbcabbaaacaaabbbcabacaaacaabaacacbbabaaababaabcbaabbcacacbabbbbbbbacbabcaaaaababacbbbabaaabbaacaccabacacbabbcbaaabacaaaabaaacaaccbbabcbacabbcaacaaaaabcaabbbaaaaacaaaacbaaaaaabaabaaba"	"0.004651162790697674"
+ratio	"hakai0abkbmaogwhlbfjbdlpagykdhwja0maahbapuqcdadacceltukfh1bkafypanqobknpypulfbbzeatbjeaa0agegxbxrocdj1dxfxkmzwzudn0peaaiaeexgnaectajnabablaasodxapttzb"	"hakai0abkbmaogwhlbfjbdlpagykdhwja0maahbapuqcdadacceltukfh1bkafypanqobknpypulfbbzeatbjeaa0agbegxbxrocdj1dxfxkmzwzudn0peaaiaeexgnaectajnabablaasodxapttzb"	"0.9966777408637874"
+ratio	"eabbuscbrcwaas cbyiawzz uaikabrablcn 1bdnbvb1daurpfgac0 arbmj afpo0gbbbbagjjwaplavna0vsk aufafdaxmai0yncaanefhsabaaaalvadaoactcbauaxt0lbelzp0usucrcyeptb0gba cdpogpabjbubbaasblaraachcvwnxumeklbcncrebrmaabnnnwtbwpvcbdbzbqmb1vlayjrha"	"eabbuscbrcwaas cbyiawzz uaikabrablcn 1bdnbvb1daurpfgac0 arbmj afpo0gbbbbagjjwaplavna0vsk aufafdia mai0yncaanefhsabaaaalvadaoactcbauaxt0lbelzp0usucrcyeptb0gba cdpogpabjbubbaasblaraachcvwnxumeklbcncrebrmaabnnnwtbwpvcbdbzbqmb1vlayjrha"	"0.43383947939262474"
+ratio	"babbcacbcbcabaccaabacabbbaaaacabbbbaabaabbbbaacbaaabbacbbabacabbaabcbbaabbaaaabbcabbcacbbaacaccbaaabcbcaaaacbabbacbbbbcbccbbabacbaaacbcbbaacaacaaabaac"	"bcbbacabbbaaaaaaaaaaababbcaabaacbbacaababbcaababcabcaaabaaaccababaaaaaaabcbaaabaaaabbbaaabcbabacbcabbabbabaaacabbabbbabbabaabaccaabbababcaaaabbbbacaaaacaabbccaaaaabcacacbcaababcbabaacbabacbabbabcbabababaabbbbaababcabbabaaacaaacbbcbaabbbbbabbbaabcaababaababaaab"	"0.004878048780487805"
+ratio	"tbimvqla0acvvcaw1tptcybdxqs b1ohocenweecycaabb1aybhrcutazbuubeeeqyotbbatyrxaqfcqtwcs zcsciacooizbewpaxedjazbahaljbnueaaybcagawcbxcgyxbul0badbejgamscjnwchfba1arjxql beacrsaadvbdcvokxacfgbra0cparr dkycundhbh0arbbaibutec0lallcakojlaifqrozab alrjcjawfmv1bstbhnbhmakdacdud wcmcfbvkapdqbulajeafcamuwabbpaca"	"tbimvqla0acvvcaw1tptcybdxqs b1ohocenweecycaabb1aybhrcutazbuubeeeqyotbbatyrxaqfcqtwcs zcsciacooizbewpaxedjazbahaljbnueaaybcagawcbxcgyxbul0badbejgamscjnwchfba1arjxql beacrsasadvbdcvokacfgbra0cparr dkycundhbh0arbbaibutec0lallcakojlaifqrozab alrjcjawfmv1bstbhnbhmakdacdud wcmcfbvkapdqbulajeafcamuwabbpaca"	"0.9666666666666667"
+ratio	"kpebzd1fbsiovdjhabczddbaaeat1x0y1ljnc1wydn1mbahclvyabazam1ibwsvnadowaaohxqxdlamienuzu00ybbkgzdzagcjbao xa accfi0ahcctxjucxax0ocgcxbormp1dbbbamlh lfbdabrdambp1hb astcuoqada0bftcibwwhmgb vakdmdkfncda ah"	"sw0dqihopabemabxhtcfbztbsijmk  ke0awqccbacbzapca0nndoykyecccnauobr qnwbvffcr1acnutatufiyb0lmcgruialxcbypxnptscmbd1v bujcio0ie1mpcaamjdfacgxacamgdadsifdpeabgobgbzdamucjbkhdavbakkbxskjcnugaohfxdzbahcloakakcaztacsmapkmauwltoaaaahc vdbnwqmaihagcxasbnaaa1heo sc1cat"	"0.008695652173913044"
+ratio	"szvdzecd bahsqdpfcegpauawmd1lctkchkzoajvwa01lkiptqobbabsbhaaa iqbcbicsacmybbgymxabayba0ese locj1vc0aoyacttgmjcgallbbpjlaykbnbxbpvtllagfbvamb1ace1pcildzvxxctcxad0kayndbbcbtaaqfhlzck yvfrcspyxannbkchpyiq1bgjpbcjimkabctdyylxbifzvwadm"	"ledzjcvd agnba1iaizbbaabyixaa1bbglfcscalkojxdmhgbbc bbs1fbbaaacpywfigbl1imamdayban1dbvqaajahataanm10zn affa1aanaqlmpb1fft soigmhvktjxzawiecceax0napxatubaflimhpnmvrcauxqnaava 1k1chcl0ax0d ovb0gsbotgbg"	"0.2331002331002331"
+ratio	"b00w ctzqboacxwahbulcboqiwiblbtgbaavonc aoaamabja qcjnj1ctb 1fkopyjnabhdeqljwwrmxhaanahtdzbakqlcaazcmkucjmdabzm0iao1aacmavamnbkepfgqbofhbwnqdccxtvdvah"	"b00w ctzqboacxwahbulcboqiwiblbtgbavonc aoaamabja qcjnj1ctb 1fkopyjnabhdeqljwwrtmxhaanbhtdzbakqlcaazcmkucjmdabzm0iao1aacmavamnbkepfgqbofhbwnqdccxtvdvabh"	"0.9833887043189369"
+ratio	" xpaojxclbz50das7o3zaxrb9bcazjgylgcrzrf34hktcaun26bsv4bbbrblb5kwmmuf4qqfdlb796airxba a01c8nj9bqkcd1vpdkkos8ajilopx5xc96caqxyca57c3ebbdmdcadckhkibbgtj5alua0zb5d2yd axtg9l9n181svbaja50dgcucabxt6qaebag5"	" 1336ab86pb2xr6paut3vl98wiate1mac1v0f9oag1hbeohm0iwoaevbu4caa3by6a92xcwbcb9 b7h7scbhad8c7fzq7icla5 ikima9gmc6l84ybhai1 nbhnb pnt4f549b0da rtbba0bufmtban6b8xnnam79yslgalgz 2n05a0bmzyagafviausac8dj3vav0icbl1immbakzuefvd8kacva cz16jsg0cpawq5accgj0dl2acz2ubizalbna"	"0.034858387799564274"
+ratio	"caimeavfjqpboaddefcai9bdyetasl1bbwyrzm0d4i2vdbabrd72bdaea1cpabiaf da82camsaxd0nbq35fa irwibxcl5s5ke0j30ja9bbxbemaw0b83z402jk0fga nyst884qlodqepaabbigfakehqfp9am3ajckq88rau7nabordbb4y2dh7acx81855o2cro9x5y6xay7b9nvca6abah1 l3vcz8o90b0s8xaac1guzookvc3bbddfmqeb9tbqq670ftnz3a3ohfbojy11c97tip7cks8b1aawdqv"	"caimeavfjqpboaddefcai9bdyetasl1bbwyrzm0d4i2vdbabrd72bdaea1cpabiaf da82camsaxd0nbq35fa irwibxcl5s5ke0j30ja9bbxbemaw0b83z402jk0fga nysd884qlodqepaabbigfakehqfp9am3ajckq88rau7nabordbb4y2dh7acx81855o2cro9x5y6xay7b9nvca6abah1 l3vcz8o90b0s8xaac1guzookvc3bbddfmqeb9tbqq670ftnz3a3ohfbojy11c97tip7cks8b1aawdqv"	"0.9966666666666667"
+ratio	"cgxdlawmdh5bieygbtzykqbspay1ru5122g3b01acgxcsdca7bvr7kfbyevyqaai9hksp4ayj4aam44wvafcta 17ezravefg8cvvobqewec4ej478yabmahzbb9ba3l85rabtblrcqfd3acfl385bb60jrntb3aqaaywidduwaquaeoyanehnaza4d1596te6fikcnba5sf47a 0cb07aea8a b4hlg3yrbfbdkad6ayadsabhdwcbnaafmssd8u32ty1acbuw4a7fbbqehb8bi6qxra8ac1bbzclmnpyuc"	"cgxdlawmdh5bieygbtzykqbspay1ru512b2g3b01acgxcsdca7bvr7kfbyevyqaai9hksp4ayj4aam44wvafcta 17ezravefg8cvvobqewec4ej478yabmahzbb9ba3l85rabtblrcqfd3acdl385bb60jrntb3aqaaywidduwaquaeoyanehnaza4d1596te6fikcnba5sf47a 0cb07aea8a b4hlg3yrbfbdkad6ayadsabhdwcbnaafmssd8u32ty1acbuw4a7fbbqehb8bi6qxra8ac1bbzclmnpyuc"	"0.9950083194675541"
+ratio	"wcutced0rgybxksb1fa maapxyank0ucbiarsjdrazvzehcawccki0gaadqcmlabyacvdftnqxbaaboxziupqdcx1v ayjjclvwqgdbtraabo1abxv1smcaaay fqcataiogaxscahfbbcdwnauj vhkavk xeanasafadxxbsac1bwcbaebjenac ns aadu aqbaa"	"bcdawrdoaa0djfedq1tbvcfjd1ypm1ngac0cfhaceolabx0baamm0ndjjblcbpacmwod1bjnuaopanlwgcatqd ozltaadlewjyqubbqiquebabdvspulanundbarbklyonjdalc1aabtrfcfzbqwmcpeochvsok0anhaojdadbaaaad1zmaa1ygbxc0gawkadenhrb wh bwspwwqbvvbqcciccxpccikcdzlubcrtfelvonzub10axjqn qcdncata"	"0.013071895424836602"
+ratio	"kadet0cv0ysfnahyycmaxeigc0vrasaccbojmcaixqcbfhbpdebubaahgxwcnjsnjlscavadlzbaihfdabnajzcbvgcyk1kylwhgtkblp0nc1atyaqvasxsaakmaxqg zaonsbaa1weatt1mbawvqvbubcgqadqqeixgayaaauazvrbyatkxaaxplklzcazbibhadda"	"bxbiebvuimvlooadlufccahauvcdmbzxjca w caqlvsspwcekhoina0abzeezmhj1dpaak0c1baltbfc0j ooby b1bfwcdsaomyj1atdbkwbboaapaaabbeayx0bceoq1n0ajhavsbpcbeabozdpaa abac1nhhbbpbbryaefbxbfgha xnamwaatjjdkay0 t0ljar0eaa1cn vjobvbnwvaaahiogadcclekxoczagtdufaaubztctwvpcublqd "	"0.013071895424836602"
+ratio	"aaabbbbbaacbaaaaabbaabcacbbaacabaaacabbaabbcaccbbbcbacacbbbababaacbabaabaaabbabbbcbbbcbaaabcbaabbccbaabbaabbababbabcacaaaaabbbacbaaabacbabacaaabcbbaabbccaaaabcababcbbbabccababccabaabbabccbcabaaacbaabc"	"aaabbbbbaacbaaaaabbaabcacbbaacabaaacabbaabbcaccbbbcbacacbbbababaacbabaabaaabbabbbcbbbcbaaabcbaabbccbaabbaabbababbabcacaaaaabbbacbaaabacbabacaaabcbbaabbccaaaabcababcbbbabccababccabaabbabccbcabaaacbaabc"	"1.0"
+ratio	"ydrbtb2vpl0as1yacyo64akav5nvm6bdhbcdsa4crvela89uza68aw26bnrrkacd 2lamz4d8x4nctdqihdpcutq974gaepry 2so0ai403qtncagshaai02av3c9abpcaczxf6ukjrggqba4aa1a2"	"yea4aaayaazblxzq8n96ebmwlb9afs9cdla9znta5b2wo1jyz2oelmahanhxclwcnxl fcb6xdkcma6 bzd9mmuicbm71wzw1adfzbnnazazwucoxalmbcibasboadebampbm3tocqb3ja4s31j84y3 laab8550eai59mur2gal5bayuk cafbbnsfujqt2qafpk1wa43whizaad5cdx70az4cj3cf4ca6hctav17ggcjbg8wdcbnelc0a8otzgdazu"	"0.024390243902439025"
+ratio	"bcabbcbaaaaabbbbcbcccbcaaaaabaaaaabcaabaabbaabbbabaacaabbaaabbacccbacccbbcabaabbbaabbaabaacaaabaababcaacbbbaabaaaacbbbababcaaaaaabcaabaaabbabbacaacbaa"	"aaaaaacaaaacbaaabaaaaaaacbabaaaaabcaababcabccaaacbaacabaabbacaaaaaaaaaaacaaacbaaabacbabaaaacaacbaacccabcbaaabccabbacababaaaacabaaaccaababccbacbabaababcbbbacaabbbaccabcbaababbaacaaaaaabbbbaacbccabaaabbbababbaabaabbcbbacabaabcabbbbbababaaaabbaaaaacabaabbababaaba"	"0.0"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.7930174563591023"
+ratio	"azuaaaflfqdabw0n0axwocb avojwjae aadrbdpwocaaicdwcbpbwnnx0lkwduibhj0ya1acmcbfwx sz tdr hcurdbatawdrlczctj1rbhvqnsgaxyrct1evbcmcbala1yppaxzqquambjxdkbp1xanhjefc cnzdv1dgamnfzxlqd   pxcgayanexkalbhacvbnbixzaeciafrqpbnagbbfcqbcabcqmokbk geqbzbqbrhzshxzafbacgocy v z0mdgva0ubblgaawqeywcprdjbqtys0aamy1vbr"	"azuaaaflfqdabw0n0xwocb avojwjae aadrbdpwocaaicdwcbpbwnnx0lkwduibhj0ya1acmcbfwx sz tdr hcurdbatawdrlczctj1rbhvqnsgaxyrct1evbcmcbala1yppaxzqquambjxdkbp1xanhjefc cnzdv1dgamnfzxlqd   pxcgayanexkalbhacvbnbixzaeciafrqpbnagbbfcqbcabcqmokbk geqbzbqbrhzshxzafbacgocy v z0mdgva0ubblgaawqeywcprdjbqtys0aamy1vbr"	"0.05676126878130217"
+ratio	"njddcaa5h4rq6gpvabj42aabu6fbbo16babca4cqzn7ty75ahxb8bbq0kzkdr6bc9hedukz1aynjvuas67cbpwg1br o5swwocukx5j1aaajdg3cw8dchawettwq5ym7avbmzphjhb7gvlaa5hj9bkrgcokbqlabba8cbvuzk5tdkuj0a7oxnp50aac83wa93absl08"	"4vki66cinbg bw4ho5imdvbidbw3wbygnaje7zk2g72dar8tlnbcqb1abovi8d17cmalmmba4d3a3gmlh5fh0aa6ab0v3b5dednbt6mn7ketrbyc2j237uv5ahazbzd1s9479ellplp9t636ldtpbn6sdvqy2ffc19elain3q50aacfwldjhstaa1edcgus6n3ch42k4"	"0.03007518796992481"
+ratio	"rrsuvqst0cxavgucobascrrcwaacxccb1qttwxvte0cbkub1sfajbavxcssalbkoknehlnlavai 1mrvkqsiwbzcbftaacjuaudztwvudbatwiadbc0qnrrbsoguaa jbcmgcsrgbrrf uejyxzbamqacbjkbabbbxb0bdwbblqacajpvloddeaudaywuftmncdhara"	"vngaucryaaudgaudaloaaal1apaaaasqdcyjnza1cgqgddoacavrcfccbb1ivh daocaas0daxccbmpaoac0cfdmlasdbdadwclbtvakdkhtamdad1 mn1ocffcdsbajrwbjhckaasrspbbjktaabmxcdnqcbqhilazag awcvcbbaxbaclkjsrdayrbp0ftvabunpgb"	"0.040100250626566414"
+ratio	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	"0.9277389277389277"
+ratio	"aacaaaacbbccbabaaaaaccbbccaababaacaaababbbabbaaccbcbaabaabbcacabbbaababaaacabbbaabbccacacabaabbbacabbbcbaaaacabcbbacaacabcbcbacaaccabccbcbabcbaabaabab"	"ababbabcaaaabcabaaababbbcabbbacaabcaacabbcacabababbcaabbcbbcaabacaacbaabcbbaaabaacaaaaaaabbbbbbbcbaaacaabaaabbbcbbabacaaacaacaacbbaaaaabaacbaaaaabaccbaaaaaabaaaaaabcaaccbbbaabcbabcaaabababcbbacbaaabbaabaacaabcaacaabaaaabaaaabbabacaabaacbbbaaacaababbaacaabcaabb"	"0.004878048780487805"
+ratio	"ibbf6nz6arr0bfec3icf8acdhcsmhautlh2xevstcc5gdu1ydkqtavnndpaeclbsdfazxbybi6jhna7c2dbhb01asmb3b5clbagdaoansbj4aihaczat emxuxu4l6ksa nrgcdjmlj5vcucom3sdflmbtad3lyabab5jw0xgiaxfqb87b7omba5vrbaifa8ablgj a"	"tx4uiaaki72bansphaf22fd z1b495sb50aab9yqz90cbo 7jcpc3k9cab7tjnv8ot7bsb0zmbt1jyl75lma1bgclv9ccbk aieybrgsya3eaolzarre8b3xf6aaxayqitdaapavwtsgzyoc0a4c07ts64rransabwd3a5a24zlbsobz3bn6w5i2gr3xajbekga7zgcy"	"0.03007518796992481"
+close	"appel"	["ape", "apple", "peach", "puppy"]	3	0.6	[1, 0]
+close	"ab"	["ba", "ab", "ab", "ac"]	3	0.5	[1, 2, 0]
+close	"abc"	["abd", "abe", "abz", "abf"]	2	0.6	[2, 3]
+close	""	["", "a"]	3	0.0	[0, 1]
+close	"date"	[]	3	0.8	[]
+close	"iobservatiion"	["collected", "obervatiion", "ab"]	3	0.4	[1]
+close	"rtu\u00fcltt"	["rtu\u00fcslt"]	1	0.8	[0]
+close	"ebd"	["ba", "panel", "observation", "tbd", "bd", "abc", "abd", "value", "ad", "range", "etbd", "einheit", "tiuud", "panel", "datum", "analyte", "einheit", "ebsd", "bd", "ab"]	3	0.8	[10, 17, 4]
+close	"ubni\u00fct"	["dbnia\u00fct", "high", "abd", "abc", "ubni\u00fct", "bsit", "ubni\u00fct", "reported", "ubni\u00fctd", "results", "", "panel", "flag", "ubn \u00fcti", "ubs t", "low", "panel", "flag", "lab", "collection date"]	3	1.0	[4, 6]
+close	"usd"	["bsdt", "testname", "bcd", "high", "abc", "abc", "test name", "d"]	3	0.6	[]
+close	"observation"	["result", "flag", "date"]	5	0.85	[]
+close	"sa"	["s", "ba", "i", "collected", "sse", "ab", "analyte", "sba"]	5	0.85	[]
+close	"reported"	["abd", "ba", "bcd"]	3	0.6	[]
+close	"anlyte"	["einheit", "bcd", "high", "flag", "abd", "abc", "reported", "ab"]	1	0.85	[]
+close	"eunebe"	["bcd", "iunbe", "einheit", "date", "range", " uneeb", "date", "testname"]	5	1.0	[]
+close	"aum"	["abd"]	1	1.0	[]
+close	"tbst name"	["range"]	1	0.0	[0]
+close	"iollected"	["low", "date", "abd"]	3	0.8	[]
+close	""	["ba", "a", "lab", "date", "code", "aiu", "range", "test name"]	3	0.85	[]
+close	"iflag"	["wert", "iaag", "", "date", "unit", "collection date", "collection date", "ifuis"]	3	0.4	[1, 7]
+close	"abc"	["uaac", "aabc", "abc", "datum", "ab", "test", "test name", "b", "aabt", "test name", "high", "reference range", "ab ", "tbc", "result", "reported", "ba", "abcu", "ba", "value"]	1	0.4	[2]
+close	"tbesatndm"	["abd", "unit", "tbesadm", "testname", "einheit", "tebesastndeim", "reference range", "bcd", "ba", "high", "tbesandm", "code", "testname", "lab", "test name", "reference range", "flag", "tseusattdm", "reference range", "bcd"]	3	0.6	[10, 2, 5]
+close	"tsanae"	["abc", "code", "value", "tstanae", "ab", "ab", "ts\u00fcanae", "observation"]	3	0.4	[6, 3]
+close	"aaei"	["flag"]	1	0.6	[]
+close	"analyte"	["ab", "wert", "range"]	3	0.4	[2]
+close	"uugh"	["uugth"]	3	0.6	[0]
+close	"einheit"	["bcd", "einheit", "unit", "eiuheit", "einhe t", "eeiheiet", "low", "low", "einheit", "test", "einheit", "collected", "analyte", "observation", "", "range", "einheit", "loinc", "test", "enhesit"]	3	0.6	[1, 8, 10]
+close	"resultse"	[""]	3	0.4	[]
+close	"ahagh"	["ahagh", "aagu", "ahagh"]	5	0.4	[0, 2, 1]
+close	"nbt"	["collection date"]	1	0.8	[]
+close	""	["collection date", "value", "ab", "testname", "", "lab", "low", "range"]	3	0.85	[4]
+close	"aul"	["test name", "bcd", "adul", "reported", "ail", "analyte", "reported", "aui", "analyte", "low", "loinc", "date", "tul", "wert", "flag", "value", "aul", "aul", "ab", "flag"]	3	0.4	[16, 17, 2]
+close	"eulat"	["uat", "test name", "da", "datum", "wert", "eulae", "bcd", "abc", "ulat", "ba", "delt", "reported", "ba", "ult", "eulat", "eulat", "eul ", "uel", "e\u00fcudat", "e  at"]	5	1.0	[14, 15]
+close	"werb"	["observation", "lab", "unit", "panel", "erb", "srb", "collection date", "wrb", "unit", "wrbu", "aeb", "reported", "datum", "reported", "wrb", "code", "irb", "code", "test", "value"]	3	0.0	[7, 14, 4]
+close	""	["test", "test name", "e\u00fc"]	1	0.85	[]
+close	"wdert"	["uwdert", "wde", "lab", "wdera", "reported", "panel", "test", "results", "w\u00fcdet", "observation", "wdeurt", "drt", "wadert", "wdert", "wdert", "lab", "wdeart", "abd", "collected", "dert"]	1	0.4	[13]
+close	"flag"	["reported", "ab", "flbaug", "wert", "code", "observation", "abd", "flbagt"]	5	0.6	[2, 7]
+close	"bc"	["value", "", "bc", "ssbc", "observation", "b\u00fcc", "c", "bc"]	1	0.8	[2]
+close	"bab"	["collection date", "range", "s"]	5	0.85	[]
+close	"collection date"	["collection dat", "flag", "lab", "collsctide date", "flag", "test name", "collection date", "result"]	1	0.85	[6]
+close	"\u00fcabd"	["high"]	1	0.8	[]
+close	""	["abc", "", "range", "ab", "test", "collected", "", " ", "date", "", "", "", "range", "panel", "unit", "reported", "low", "ab", "panel", "results"]	5	0.4	[1, 6, 9, 10, 11]
+close	"result"	["test", "reference range", "rsesul", "resilt", "eesult", "range", "reeslt", "test"]	1	0.8	[2]
+close	"rang\u00fce"	["testname", "high", "bcd", "value", "rang\u00fce", "bcd", "value", "results"]	3	0.85	[4]
+close	"alue"	["reported"]	3	0.0	[0]
+close	"v\u00fclue"	["v\u00fcu "]	3	0.85	[]
+close	"collection date"	["date", " \u00fcollection date", "panel"]	3	1.0	[]
+close	"abc"	[" ebi"]	1	0.8	[]
+close	"seatum"	["loinc", "sebttm", "datum"]	3	0.85	[]
+close	"inalyte"	["reported", "flag", "abc", "datum", "inalyt", "", "abd", "unit"]	5	0.0	[4, 7, 3, 0, 6]
+close	"resut"	["reference range", "rest", "resut"]	1	0.8	[2]
+close	"code"	["ce"]	1	0.85	[]
+close	"testeme"	["testeme"]	5	1.0	[0]
+close	"test name"	["code", "panel", "low", "ba", "observation", "test name", "tesd names", "test name"]	1	1.0	[5]
+close	"range"	["high", "results", "range", "ang", "datum", "result", "r\u00fcanged", "testname", "enge", "datum", "value", "range", "date", "observation", "result", "abd", "auge", "ange", "range", "flag"]	5	0.85	[2, 11, 18, 17]
+close	"coda"	["abd", "abd", "ctdau", "uodeab", "coda", "collected", "einheit", "coated"]	5	0.8	[4]
+close	" "	["bcd"]	1	0.6	[]
+close	"ba"	["flag", "u at", "einheit"]	3	0.8	[]
+close	"lsab"	["a lea\u00fcb", "einheit", "wert", "range", "test", "usab", "s tiab", "testname", "sub", "slsab", "iusuabe", "einheit", "value", "slb", "lsb", "lsb", "observation", "abd", "loinc", "collected"]	3	0.0	[9, 14, 15]
+close	"coslle ted"	["bcd", "unit", "reported", "co dlle te d", "coslee t  ", "result", "costlle ted", "ba", "result", "loinc", "date", "date", "wert", "unit", "loinc", "loinc", "coslle ted", "bcd", "collected", "test"]	1	0.4	[16]
+close	"bd"	["d", "flag", "wert", "", "results", "b", "b", "unit", "", "testname", "bd", " d", "", "high", "", "analyte", "bad", " b", "observation", "edt"]	3	0.0	[10, 16, 0]
+close	"eeults\u00fc "	["results", "eeults\u00fc ", "eeultss ", "testname", "elds\u00fc e", "euults\u00fc ", "ab", "test name"]	5	0.6	[1, 5, 2, 0, 4]
+close	"lounb"	["panel", "abc", "collection date", "aounb", "code", "results", "loune", "reference range", "loub", "wert", "results", "lounb", "test", "wert", "test", "result", "totnb", "test", "lounb", "lounb"]	3	0.8	[11, 18, 19]
+close	"sba"	["test name", "range", "range"]	1	0.4	[]
+close	"ba"	["abc", "flag", "loinc"]	3	0.6	[]
+close	"collestionbbd te"	["low"]	5	0.4	[]
+close	"abc"	[" sbc"]	5	0.6	[]
+close	"codse"	["low", "einheit", "odse", "panel", "collection date", "odse", "date", "code"]	5	0.4	[2, 5, 7, 6]
+close	"eesuld"	["eessuld", "eesud", "einheit", "eeuld", "einheit", "reference range", "utld", "teesuld", "abc", "eesuld", "eessled", "reference range", "value", "t esld", "testname", "loinc", "collection date", "unit", "eesu\u00fcld", "eeseld"]	1	0.85	[9]
+close	"c o\u00fcue"	["high", "i o\u00fcue", "c oue"]	1	0.6	[2]
+close	"loie"	["\u00fcloie", "ab", "oie"]	3	0.6	[0, 2]
+close	"date"	["low"]	5	0.6	[]
+close	"u"	["u", "analyte", "loinc", "ab", "", "observation", "u", "", "ba", "results", "", "wert", "u", "", "abc", "u", "value", "abd", "u", "du"]	3	0.4	[0, 6, 12]
+close	"tename"	["tenasme", "reference range", "analyte", "panel", "test", "lab", "dten\u00fcse", "lab", "high", "reference range", "ename", "test name", "bdenae", "ienaed", "t\u00fc name", "collection date", "abc", "teasis", "tesname", "value"]	5	0.85	[18, 0, 10]
+close	"einhebit"	["analyte", "eeinhebit", "abd", " ei hebit", "bcd", "value", "abc", "code", "loinc", "datum", "einhebit", "results", "testname", "abd", "einhebit", "reference range", "value", "reported", "bcd", "reference range"]	3	0.8	[10, 14, 1]
+close	"refeence range"	["test name", "refeendce dange", "rfeence range", "refeence range", "ba", "einheit", "code", "results"]	3	1.0	[3]
+close	"uanaalyte"	["collection date"]	5	0.4	[]
+close	"analyte"	["einheit", "analyte", "flag", "test name", "abnalyte", "collection date", "panel", "reference range"]	5	1.0	[1]
+close	"uba"	["ubu", "ba", "duuba", "result", "ub", "ta", "uba", "ba", "reference range", "ub", "b", "reference range", "loinc", "reported", "abd", "reported", "high", "\u00fcb", "panel", "ua"]	1	0.8	[6]
+close	"losw"	["date", "result", "losw", "ltosw", "lostw", "low", "lo\u00fcswb", "code", "abd", "test name", "low", "low", "abd", "testname", "utsi", "abd", "collected", "testname", "unit", "collected"]	1	0.8	[2]
+close	"bbd"	["ibd", "d", "analyte", "date", "abb", "bd", "results", "bb", "results", "unit", "abc", "collected", "bbd", "bdu", "test name", "date", "collection date", "reported", "bbd", "reference range"]	5	0.0	[12, 18, 5, 7, 0]
+close	"tlagu"	["panel", "bcd", "tlaagu", "reference range", "loinc", "value", "abd", "collection date", "tlagu", "tlag", "ba", "lagu ", "einheit", "result", "analyte", "datum", "collected", "tlgu", "iagu", "range"]	3	0.0	[8, 2, 17]
+close	"bolltcted"	["bolltcte", "flag", "wert"]	5	0.0	[0, 2, 1]
+close	"ab"	["range", "result", "a", "code", "a\u00fcb", "b", " ", "collection date", "loinc", "uat", "ab", "wert", "date", "collected", "a\u00fc", "", "test name", "date", "bcd", "abd"]	3	0.4	[10, 4, 19]
+close	"test name"	["code"]	1	0.6	[]
+close	"reported"	["bcd", "test name", "reprted", "panel", "range", "bcd", "panel", "sepobrte", "dreported", "datum", "code", "low", "collection date", "eported", "high", "result", "panel", "value", "abd", "reported"]	5	0.0	[19, 8, 2, 13, 7]
+close	"ade"	["ba", "panel", "high", "observation", "aee", "ade", "ba", "test name"]	3	0.6	[5, 4]
+close	"ealue"	["aaet", "results", "lab", "ealu", "ealua\u00fce", "eadaue ", "wert", "einheit", "collection date", "ealue", " ue", "lab", "observation", "einheit", "eal\u00fcue", "panel", "low", "ba", "einheit", "ebaluei"]	3	0.85	[9, 14, 3]
+close	"unit"	["loinc", "reported", "abd"]	3	0.85	[]
+close	"date"	["einheit"]	3	0.0	[0]
+close	"flag"	["result", "reported", "loinc", "test", "panel", "ab", "collected", "eag"]	3	0.8	[]
+close	"analyte"	["loinc"]	5	0.0	[0]
+close	"ib"	["reported", "ib", "abd", "wert", "flag", "results", "", "unit", "ib", "ib", "einheit", "datum", "unit", "ab", "aib", "reported", "tb", "panel", "test", "ia"]	5	0.85	[1, 8, 9]
+close	"cobde"	["loinc", "bcuobde", "ba", "cobdte", "flag", "cobde", "reference range", "ba", "test name", "cobde", "reference range", "loinc", "\u00fcbobdt", "asbee", "cobde", "becobdde", "test name", "flag", "cdbds", "loinc"]	3	0.6	[5, 9, 14]
+close	"ode"	["abd", "unit", "loinc"]	3	1.0	[]
+close	"a"	["aa"]	3	1.0	[]
+close	"sest name"	["result", "seaebst\u00fc name", "bcd"]	3	0.0	[1, 0, 2]
+close	"ac"	["loinc", "abd", "bcd"]	5	0.6	[]
+close	"eust"	["flag", "code", "low", "est", "eus", "ust", "low", "testname", "reference range", "test name", "wert", "eut", "tst", "collected", "uust", "testname", "value", "loinc", "test name", "est"]	1	0.6	[5]
+close	"hih"	["asihi h", "test", " ih", "collection date", "wert", "test name", "datum", "ba"]	3	0.4	[2, 0]
+close	"dte"	["einheit"]	5	0.4	[]
+close	"flig"	["flig", "low", "analyte", "einheit", "collected", "flag", "date", "fliag", "range", "abc", "analyte", "unit", "fltig", "flag", "iiutg", "datum", "flig", "analyte", "testname", "ds"]	3	0.85	[0, 16, 12]
+close	"analyte"	["analye", "reference range", "einheit"]	1	0.4	[0]
+close	"flag"	["range"]	3	1.0	[]
+close	"testnaue"	["low"]	5	0.4	[]
+close	"test naue"	["observation", "collected", "bcd", "test name", "collection date", "abd", "flag", "date", "test dae", "test \u00fcnauu", "flag", "wert", "reported", "testnaue", "collected", "high", "bestbi neaue", "test dtaaui", "test naue", ""]	3	0.85	[18, 13, 3]
+close	"analyte"	["aalyte", "results", "ssbalyte", "analyte", "bcd", "wert", "wert", "analytbe"]	3	0.0	[3, 7, 0]
+close	"nit"	["abd"]	3	0.85	[]
+close	"init"	["wert", "panel", "abd", "range", "iutit", "ibna", "code", "unit"]	3	0.4	[7, 4, 5]
+close	"le"	["collected"]	1	0.8	[]
+close	"codett"	["cddetb", "results", "observation"]	3	0.4	[0]
+close	"result"	["flag"]	1	0.85	[]
+close	"etestnates"	["reference range", "test", "range"]	1	1.0	[]
+close	"resualts"	["high"]	5	0.0	[0]
+close	"latb"	["latb", "results", "high", "\u00fcasab", "high", "flag", "latb", ""]	3	0.0	[0, 6, 5]
+close	"collected"	["bcollected", "colleced", "ab", "cillicted", "panel", "datum", "couteced", "value"]	1	0.0	[0]
+close	"datt"	["tddatt", "ab", "datt", "datum", "udatt", "low", "observation", "datum"]	3	0.4	[2, 4, 0]
+close	"bau"	["einheit", "loinc", "ba e", "lab", "ba", "abc", "result", "daaud"]	1	0.6	[4]
+close	"bab"	["ab"]	3	1.0	[]
+close	""	["results", "s", "ba", "reported", "", "t", "a", "reference range"]	3	0.6	[4]
+close	"abs"	["high"]	1	1.0	[]
+close	"igh"	["ig ", "igh", "ab", "panel", "high", "ba", "results", "code", "egh", "einheit", "igu", "date", "unit", "i d", "collection date", "bcd", "isgs", "abd", "high", "collection date"]	3	1.0	[1]
+close	"re ult"	["wert", "wert", "panel", "re  lt", "re uli", "ab", "observation", "re ult"]	1	0.4	[7]
+close	"abd"	["edd", "range", "date", "results", "unit", "lab", "sabd", "ab"]	5	0.4	[6, 7, 5]
+close	"loinc"	["soenc", "loinc", "panel"]	1	0.8	[1]
+close	" ans"	["ab", "ans", "test name", "loinc", " sns", "aas", "badsd", "date"]	1	0.4	[1]
+close	"anieiye"	["code", "aneiye", "eneiaye"]	3	0.6	[1, 2]
+close	"refeen ce range"	["collected", "flag", "refeen ce range"]	1	0.4	[2]
+close	"high"	["range", "reference range", "observation", "", "observation", "ba", "test name", "abd", "hitgh", "result", "reported", "collected", "hsgh", "igh", "ba", "collection date", "atigh", "results", "date", "ba"]	3	0.4	[8, 13, 12]
+close	"ite"	["loinc"]	1	1.0	[]
+close	"eeinhet"	["eeinhet", "unit", "eeinhet", "reported", "ab", "eeinhet", "flag", "test", "eeinhet", "eeinet", "date", "result", "eeinhet", "aeiuhet", "high", "euntet", "test", "reference range", "eeinheb", "eeinhet"]	3	0.4	[0, 2, 5]
+close	"a d"	["code", " ddt", "value", "reference range", "observation", "code", "a d", "a d", "einheit", "einheit", "results", " d", "flag", " d", "unit", "tdb ad", "b d", "analyte", "reference range", "b d"]	5	0.6	[6, 7, 11, 13, 16]
+close	"pael"	["paelu"]	5	1.0	[]
+close	"eod"	["eod", "reference range", "lab"]	5	0.8	[0]
+close	"hith"	["hth", "collected", "hiuth", "test name", "std", "result", "analyte", "ab", "result", "hdith", "test", "unit", "low", "lab", "dith", "results", "hitah", "ith", "dhih", "reference range"]	3	0.6	[2, 16, 9]
+close	"dusut"	["collection date", "high", "abc"]	3	0.0	[0, 1, 2]
+close	"dan\u00fcge"	["abc", "datum", "da \u00fce"]	3	0.0	[2, 1, 0]
+close	"colectionesdat e"	["caolectionesdat e"]	5	1.0	[]
+close	"low"	["collected"]	1	0.85	[]
+close	"teustname"	["loinc", "testname", "low"]	3	0.4	[1]
+close	"einheiat"	["iinheiat"]	3	0.0	[0]
+close	"erta"	["panel"]	3	0.0	[0]
+close	"unt"	["value", "unt", "lab", "analyte", "unt", "results", "ut", "ba"]	3	0.6	[1, 4, 6]
+close	"collection date"	["testname", "code", "bolleciton datea", "collection date", "code", "value", "ba", "colltection date", "analyte", "testname", "abc", "ab", "reference range", "asollection dae", "collection date", "datum", "cbllection date", "collection date", "ba", "abd"]	3	0.85	[3, 14, 17]
+close	"b"	["range", "high", "result"]	5	0.0	[2, 0, 1]
+close	"taet"	["unit", "taet", "tae  t"]	3	0.4	[1, 2]
+close	"resuits"	["", "resuits", "esits"]	3	0.85	[1]
+close	"eunheit"	["eundei", "collected", "unit", "low", "testname", "date", "datum", "bcd", "test name", "result", "collection date", "low", "tenseeit", "eunhiit", "einheit", "loinc", "date", "abc", "bcd", "duenheit"]	5	0.4	[13, 14, 19, 0, 2]
+close	"test"	["t", "test", "tesat"]	5	0.85	[1, 2]
+close	""	["abd"]	5	0.4	[]
+close	"value"	["vlue"]	5	0.0	[0]
+close	""	["bcd", "value", "collected"]	5	0.6	[]
+close	"test namae "	["unit", "test", "reference range"]	1	0.6	[]
+close	"coalection date"	["observation", "coalection d ate", "coaletion date", "value", "reported", "code", "test name", "analyte", "wert", "bcd", "coalecttion date", "analyte", "coalection date", "test", "testname", "ab", "einheit", "coalection date", "loinc", "coalec tion date"]	5	0.4	[12, 17, 10, 1, 19]
+close	"iums"	["abd", "iums", "collection date"]	1	0.0	[1]
+close	"ae"	["test name", "range", "d"]	1	1.0	[]
+close	"observdation"	["oservdation"]	3	0.0	[0]
+close	"bd"	["observation", "range", "d", " id", "u", "wert", "bb", "test name"]	3	0.4	[2, 6, 3]
+close	"unit"	["unist", "ab", "datum"]	3	0.8	[0]
+close	" \u00fcnalyte"	["collection date"]	3	0.4	[]
+close	"ariange"	["eauiage", "analyte", "ar ange", "riange", "value", "collection date", "range", "datum", "bcd", "sinae", "arienge", "ariange", "testname", "arsange", "testname", "loinc", "flag", "wert", "abc", "test"]	1	0.8	[11]
+close	"bnasyte"	["collection date"]	1	0.4	[]
+close	"referen ce range"	["referen ces ra ge", "result", "", "ba", "ba", "collection date", "refereu ce range", "abd", "rseferen ce range", "reference rainge", "reaferen ce range", "date", "refersn ce range", "referen ce ange", "lab", "referen ce range", "abc", "refein cs sange", "datum", "lab"]	1	0.8	[15]
+close	"bce"	["range", "de", "lab", "ce", "reported", "abd", "panel", "b c"]	5	0.4	[3, 7, 1]
+close	"tert"	["tiert", "code", "reported", "panel", "ert", "ba", "panel", "etrt"]	1	0.0	[0]
+close	" cd"	["reported", "ab", "", " c", "wert", "bbd", "code", "test"]	3	0.85	[]
+close	"loinc"	["ba", "loinc ", "range"]	1	0.8	[1]
+close	""	["", "low", "results", "t", "reference range", "test", "testname", "results"]	3	0.8	[0]
+close	"dbc"	["low"]	5	0.8	[]
+close	"rbported"	["lab", "bported", "reported"]	5	0.85	[1, 2]
+close	"btd"	["range"]	5	0.4	[]
+close	"uuadyte"	["", "test name", "datum"]	3	0.0	[2, 1, 0]
+close	"rtesu "	["date", "collection date", "testname", "reference range", "high", "value", "rtesua", "collection date"]	1	0.0	[6]
+close	"panel"	["collection date", "pael", "panel", "collection date", "abd", "lab", "collected", "result", "panel", "analyte", "panel", "ianue", "observation", "testname", "reported", "bcd", "value", "collection date", "date", "peenel"]	3	1.0	[2, 8, 10]
+close	"analyt"	["code", "results", "ab", "results", "anatlyt\u00fc", "dnayt", "datum", "code"]	1	0.0	[4]
+close	"nit"	["code", "ab", "result", "bcd", "lab", "ntii", "einheit", "test", "btt", "it", "reported", "nit", "uit", "reference range", "result", "date", "abd", "test name", "", "d\u00fc tit"]	1	1.0	[11]
+close	"bcdd"	["loinc"]	3	0.85	[]
+close	"uab"	["dtab", "reported", "analyte", "reported", "code", "reported", "ba", "eab", "reported", "abd", "unit", "uab", "lab", "datum", "date", "", "uab", "result", "collection date", "uab"]	1	0.8	[11]
+close	"cd\u00fce"	["cd\u00fce", "cd\u00fce", "einheit", "testname", "testname", "cd\u00fcbe", "result", "value"]	3	1.0	[0, 1]
+close	"datum"	["datuum"]	3	0.4	[0]
+close	"bc ii"	["bc ii", "reported", "bcd"]	5	1.0	[0]
+close	"ou letcted"	["result", "abd", "ou aetcted", "wert", "ou letcted", "reported", "ou letcted", "test name"]	3	0.0	[4, 6, 2]
+close	"analyte\u00fc"	["anatlyte\u00fca", "lab", " anaytes\u00fc"]	5	0.6	[0, 2]
+close	"la b"	["lu b", "unit", "", "a b", "results", "la b", "value", "la b"]	1	0.8	[5]
+close	"\u00fccollecteion date"	["\u00fccollecteion duate"]	5	0.85	[0]
+close	"t est"	["t beet"]	3	1.0	[]
+close	"observation"	["reference range", "results", "analyte"]	1	0.85	[]
+close	"code "	["lab", "", "collection date", "oe ", "results", "testname", "code ", "value"]	5	0.6	[6, 3]
+close	"daett"	["collected"]	5	0.4	[]
+close	"coe"	["ab", "einheit", "flag", "cuoe", "range", "high", "abc", "lab"]	5	1.0	[]
+close	"oabservation"	["doabservation", "abd", "wert", "test name", "flag", "analyte", "oabdsedvatin", "results"]	3	0.8	[0, 6]
+close	"werdt"	["werdt", "datum", "derdt", "werdt", "result", "high", "werdt", "bwerdt"]	1	1.0	[0]
+close	"ranege"	["test name"]	3	0.6	[]
+close	"valse"	["bcd", "valee", "vase"]	3	0.6	[2, 1]
+close	"lg"	["unit", "ltg", "l", "ale", " lg", "lg ", "observation", "wert"]	3	1.0	[]
+close	"reference ranage"	["value"]	5	0.8	[]
+close	"ab"	["test name", "ab", "a b", "test name", "loinc", "flag", "observation", "panel"]	5	0.4	[1, 2]
+close	"ab"	["db", "value", "results"]	5	0.0	[0, 1, 2]
+close	"refereeance range"	["loinc", "referueeance range", "panel"]	3	0.0	[1, 2, 0]
+close	"dnt"	["collection date", "low", "result"]	1	1.0	[]
+close	"aab"	["value", "code", " aa", "aab", "ab", "aabt", "reported", "value"]	3	0.8	[3, 5, 4]
+close	"results"	["flag", "test", "results"]	3	0.0	[2, 1, 0]
+close	"rabg"	[" \u00fcabg"]	1	0.0	[0]
+close	"heigh"	["flag", "abd", "heigdh", "heighb", "result", "htig", "einheit", "high", "low", "sheigh", "eigh", "ba", "\u00fcheigh", "code", "unit", "heighi", "collected", "heig ", "wert", "lab"]	3	0.0	[12, 9, 15]
+close	"reference  snge"	["reuferenceu snge", "reference  enge", "unit", "refience  sage", "test", "lab", "unit", "bcd"]	1	0.0	[1]
+close	"auc"	["collection date", "einheit", "reported", "loinc", "auc", "low", "auec", "high", "einheit", "date", "auc", "", "result", "wert", "observation", "abc", "code", "auec", "auc", "loinc"]	1	1.0	[4]
+close	"lab"	["ab", "test", "low", "test name", "\u00fc b", "", "lab", "lab", "low", "abd", "abd", "", "reference range", "collected", "reference range", "reference range", "einheit", "lab", "reported", "la b"]	5	1.0	[6, 7, 17]
+close	"ba"	["results", "einheit", "ea", "tua t", "aa", "ba", "flag", "uba"]	5	0.4	[5, 7, 2, 4]
+close	"collbection date"	["colbbection date"]	1	0.4	[0]
+close	"te nade"	["be nad", "tenade", "test", "unit", "range", "testname", "te nadee", "test"]	1	1.0	[]
+close	"bservation"	["buervaton"]	3	1.0	[]
+close	"reerence range"	["lab", "reerddence ra\u00fcne", "reerence range"]	1	0.0	[2]
+close	" dw"	["unit"]	5	0.4	[]
+close	"tes"	["abd", "et", "loinc"]	1	0.0	[1]
+close	"daee"	["duaee", "code", "reference range", "value", "reported", "value", "ddee", ""]	5	1.0	[]
+close	"botnc"	["bcd", "test", "result", "ba", "botc", "botsc", "range", "botn\u00fcec"]	5	0.6	[4, 7, 5]
+close	"date"	["unit", "aadate", "date", "reference range", "ute", "testname", "aei", "date"]	3	0.85	[2, 7]
+close	"\u00fcb cdu"	["observation", "\u00fcbucdu", "flag", "einheit", "low", "high", "ba", "\u00fcb du", "reference range", "low", "einheit", "observation", "abc", "result", "ba", "\u00fcb du", "high", "observation", "test", "wert"]	5	0.6	[7, 15, 1]
+close	"c s e"	["ces e", "abd", "c sd e", "", "cs e", "value", "value", "ab", "c s e", "s e", "c ss e", "s e", "u s e", "low", " se", "test name", "cise", "result", "code", "c s e"]	3	0.4	[8, 19, 10]
+close	"ta b"	["einheit", "ta b", "ta u"]	3	0.0	[1, 2, 0]
+close	"datus"	["batus"]	5	0.6	[0]
+close	"eult"	["abc", "eubala", "range"]	5	0.6	[1]
+close	"refebrence radge"	["results"]	3	0.4	[]
+close	"oubservtion"	["ubservtion"]	3	1.0	[]
+close	"co e"	["ba", "co e", "unit"]	3	1.0	[1]
+close	" tm "	["einheit", "test name", "high"]	1	0.6	[]
+close	"ebd"	["reported", "ab", "testname"]	3	0.8	[]
+close	"vaue"	["lab"]	5	0.4	[]
+close	"hh"	["  d", "hh", "testname", " hh", "test", "observation", "loinc", "code"]	3	0.8	[1, 3]
+close	"reported"	["repor ted", "collection date", "testname", "reported", "reported", "range", "datum", "report ed"]	1	0.0	[3]
+close	"resultu"	["bcd", "high", "loinc", "collected", "utsutua", "date", "test name", "reaulu", "reported", "result", "range", "resultu", "rsultu", "resiltdu", "collection date", "range", "test", "tessultu", "date", "ues ultu"]	1	0.0	[11]
+close	"rteported"	["test", "collected", "results", "rteported", "rte ort d", "loinc", "rteportetd", "rteported"]	5	0.8	[3, 7, 6]
+close	"ab"	["value", "wert", "testname", "einheit", "date", "collection date", "aab", "datum", "abc", "aab", "einheit", "abc", "", "ab", "ab", "results", "b", "wert", "panel", "flag"]	5	0.6	[13, 14, 8, 11, 6]
+close	"b"	["esa "]	3	0.85	[]
+close	"uvalue"	["unit", "results", "collection date"]	3	0.4	[]
+close	"refer\u00fcce rtange"	["datum", "code", "refer\u00fcce rtange", "loinc", "ba", "lab", "refer\u00fcce rtaenge", "refr\u00fce rtange", "esferd\u00fccue rtange", "reference range", "reported", "bcd", "abd", "refer\u00fcce rtange", "ba", "high", "reference range", "low", "reefer\u00fcce rtange", "flag"]	5	0.6	[2, 13, 6, 18, 7]
+close	""	["datum", "", "", "", "u", "panel", "abd", "bcd"]	1	0.8	[1]
+close	"observaton"	["observaton", "ba", "high"]	1	0.4	[0]
+close	"einedt"	["wert"]	1	0.8	[]
+close	"alue"	["ab"]	3	0.85	[]
+close	"hgh"	["wert", "collected", "reference range", "hgh ", "", "bgh", "reference range", "date", "low", "testname", "abc", "testname", "high", "hgh", "loinc", "result", "low", "analyte", "", "collected"]	3	0.4	[13, 12, 3]
+close	"sreesults"	["sesults", "date", "reference range", "reported", "abc", "reference range", "wert", "test name", "date", "test", "s reesults", "sbeesults", "sresults", "collection date", "abc", "high", "erussultas", "sresults", "panel", "sreed sults"]	1	1.0	[]
+close	"scode"	["reported", "date", "einheit", "collection date", "abd", "result", "tsode", "unit"]	3	0.6	[6]
+close	"tb"	["aab", "range", "results"]	5	0.4	[0]
+close	"result"	["wert", "testname", "", "esult", "esult", "reult", "resuli", "abd", "results", "resst", "result", "bcd", "value", "panel", "\u00fcruesut", "reported", "code", "bcd", "results", "abc"]	1	1.0	[10]
+close	"abd"	["collected"]	3	0.0	[0]
+close	"hiuh"	["collection date", "abc", "hidh"]	3	1.0	[]
+close	"results"	["\u00fcresuts", "ab", "value", "esults", "low", "high", "collection date", "unit"]	3	0.4	[3, 0]
+close	"reference r\u00fcange"	["refernce r\u00fcanae", "value", "rederbnce r\u00fcange", "datum", "code", "referencb r\u00fcange", "ab", "wert", "refere\u00fcnce r\u00fcande", "ratference r\u00fcange", "low", "breference r\u00fcange", "flag", "refeeence r\u00fctusnge", "r eference r\u00fcange", "abc", "low", "results", "results", "code"]	3	0.85	[14, 11, 5]
+close	"s"	["abd", "code", "collection date"]	3	0.8	[]
+close	"ad"	["reported"]	3	0.85	[]
+close	"ode"	["testname", "results", "", "ode", "", "o d", "abd", "loinc"]	5	0.85	[3]
+close	"date"	["panel", "lab", "code", "aate", "", "analyte", "loinc", "lab"]	1	1.0	[]
+close	"aited"	["einheit"]	5	1.0	[]
+close	"flag"	["blas", "flag", "reference range"]	3	0.6	[1]
+close	"collection date"	["test", "ab", "ollec ion date", "abc", "collection date", "testname", "", "flag"]	1	0.0	[4]
+close	"ow"	["result", "dw", "w"]	5	0.85	[]
+close	"besults"	["panel", "datum", "reported", "date", "einheit", "einheit", "date", "results", "bcd", "uts", "bcd", "test", "wert", "reference range", "besults", "besults", "aisults", "sesults", "ebesalts", "results"]	1	0.6	[14]
+close	"bs"	["datum", "bs", "testname"]	3	0.8	[1]
+close	"esuts"	["result", "reference range", "results", "collection date", "flag", "ab", "loinc", ""]	3	0.85	[]
+close	"reerence rngeds"	["reaerence rngeds", "reerecbe rngeds", "rsurencet rnged ", "reerence rngbeds", "rerenc ngets", "date", "test name", ""]	5	0.6	[3, 0, 1, 4, 2]
+close	"bci"	["bc", "datum", "sbcd", "bciia", "low", "", "abd", "lab"]	3	0.8	[0]
+close	"tdw"	["reference range", "observation", "code", "tdw", " ", "tdw", "collected", "results", "test name", "datum", "reported", "high", "result", "code", "tw", "tdw", "datum", "t w", "datum", "abc"]	3	0.8	[3, 5, 15]
+close	"reported"	["flag"]	3	0.8	[]
+close	"btau "	["abc", "datum", "reference range", "reported", "btu ", "", "", "abc", "btau ", "btaus", "bt\u00fcau ", "stau ", "test name", "collected", "code", "einheit", "tau ", "collection date", "panel", "bcd"]	5	0.85	[8, 10, 16, 4]
+close	"tael"	["test", "unit", "unit"]	5	0.8	[]
+close	"testname"	["deitnamde", "tdeustname", "tstname", "tbstdame", "destad ", "lab", "result", "collection date", "testaam", "estnam", "results", "ba", "collected", "low", "etestnam", "testnae", "einheit", "wert", "abd", "abd"]	3	0.85	[2, 15, 1]
+close	"testname"	["testnamu", "panel", "testnau", "high", "analyte", "stestna", "testnae", "t\u00fcedname"]	1	0.6	[6]
+close	"aad"	["wert", "ba", " ", "aad", "einheit", "panel", "\u00fcaea", "collected", "ba", "", "", "flag", "aa d", "ad", "aadt", "aast", "ad", "ad", "date", "aad"]	3	0.0	[3, 19, 14]
+close	"ag"	["reported", "value", "collected", "code", "", "aaig", "asag", "ag", "code", "abd", "observation", "einheit", "range", "a", "code", "high", "i", "\u00fce", "collection date", "loinc"]	3	1.0	[7]
+close	"range"	["abd"]	1	0.0	[0]
+close	"wer"	["result", "dwer", "result", "abc", "reference range", "results", "loinc", "wee", "testname", "collected", "ewer", "r", "ber", "collection date", "high", "results", "wert", "reference range", "reference range", "ab"]	3	0.0	[16, 10, 1]
+close	"a"	["d", "testname", "flag"]	5	0.6	[]
+close	"iv\u00fcuue"	["loinc", "result", "bcd", "date", "ba", "ivuee", "iv\u00fcu ue", "test name"]	1	1.0	[]
+close	"vaue"	["reference range"]	3	0.6	[]
+close	"bcd"	["panel", "flag", "bcd", "ab", "code", "analyte", "results", "ec"]	3	0.0	[2, 4, 7]
+close	"tbd"	["abc"]	1	0.0	[0]
+close	"high"	["aigh"]	3	0.4	[0]
+close	"ba"	["bi", "panel", "ab", "bcd", "range", "analyte", "a", "value"]	1	0.4	[6]
+close	"alye"	["lab", "bye", "tty", "alye", "", "y", "alye", "aly"]	1	0.85	[3]
+close	"referencsae range"	["referencsie range"]	3	0.4	[0]
+close	"resuet"	["ab", "code", "panel", "flag", "reuet", "flag", "result", "abd"]	3	0.85	[4]
+close	"te t name"	["test name", "code", "result", "te t namet", "analyte", "collected", "reported", "unit", "flag", "result", "testname", "collected", "range", "loinc", "low", "loinc", "datum", "analyte", "wert", "ab"]	1	0.85	[3]
+close	""	[""]	3	0.4	[0]
+close	"reorted"	["value", "ba", "reorted", "reserde", "wert", "reorted", "r etrtd", "collection date"]	3	0.85	[2, 5]
+close	"dert"	["value", "dit", "dert", "ieder", "range", "\u00fcderts", "ert", "results", "dert", "loinc", "loinc", "range", "collection date", "dert", "value", "dert", "loinc", "low", "bcd", "test name"]	3	0.8	[2, 8, 13]
+close	"sd"	["value"]	1	0.85	[]
+close	"l\u00fcoinc"	["flag", "unit", "low", "reported", "datum", "b\u00fcotn\u00fcc", "\u00fcoinc", "l\u00fcoind", "lab", "lab", "wert", "result", "reference range", "boincui", "unit", "l\u00fcoiec", "range", "collected", "unit", "high"]	1	0.4	[6]
+close	""	["reference range", "reference range", "results"]	3	0.0	[2, 0, 1]
+close	"bc"	["tbc", "high", "panel", "bcd", "tc", "range", "low", "value"]	1	0.85	[]
+close	"loasnc"	["loasanc", "unit", "bcd", "abc", "loasn", "uo asa", "loasn", "so astnuc"]	1	0.0	[0]
+close	"results"	["ba", "high", "result"]	3	0.0	[2, 1, 0]
+close	"einheit"	["observation"]	3	0.85	[]
+close	"abd"	["abd"]	3	0.85	[0]
+close	"high"	["", "ab", "thi"]	1	0.4	[2]
+close	"abd"	["results"]	3	0.8	[]
+close	"einheit"	["date", "bcd", "eiaehsit", "lab", "einheiut", "datum", "high", "einheit", "einheit", "unit", "analyte", "bcd", "abd", "flag", "inheit", "result", "range", "collected", "flag", "flag"]	1	0.85	[7]
+close	"bcd"	["bcd", "bcd", "b adcd"]	1	1.0	[0]
+close	"collectbon date"	["collectbon date"]	5	1.0	[0]
+close	"aesults"	["asuls", "range", "observation", "aesul ts", "ab", "aesult ", "aesuli s", "aesults"]	1	1.0	[7]
+close	"csolleci"	["cseollci", "dsolleci", "abd", "results", "reference range", "lab", "analyte", "", "c slleciu", "", "lab", "datum", "collei", "csol\u00fcleci", "tcsolleci", "bcd", "coedllecai", "test name", "flag", "ab"]	5	0.85	[14, 13, 1, 0, 12]
+close	"test name"	["test", "datum", "einheit"]	3	0.4	[0]
+close	"u"	["uu"]	1	1.0	[]
+close	"daebd"	["range", "wert", "abd"]	3	1.0	[]
+close	"ate\u00fc"	["abc"]	3	0.0	[0]
+close	"esul s"	["uesul s"]	1	0.8	[0]
+close	"ltoinc"	["ltoinc"]	1	0.4	[0]
+close	"observaton"	["observatoi", "observation", "high", "lab", "reported", "obbervaton", "collection date", "wert", "unit", "testname", "ab", "result", "abc", "observeaton", "lab", "obaaedrvato", "datum", "date", "results", "high"]	3	0.8	[13, 1, 0]
+close	"acollected"	["acollcted", "datum", "wert"]	3	0.6	[0]
+close	"fla"	["panel", "ba", "date", "unit", "low", "flag", "result", ""]	3	0.6	[5]
+close	"wert"	["srt", "wrt", "ba", "code", "ba", "range", "high", "wbrt", "lab", "low", "range", "test name", "", "analyte", "test", "high", "collection date", "reference range", "abd", "range"]	3	0.0	[1, 7, 0]
+close	"uigh"	["igh", "code", "datum"]	5	1.0	[]
+close	"result"	["observation", "reisult", "reslt", "resutt", "iesult", "result", "result", "result"]	3	0.8	[5, 6, 7]
+close	"breferece range"	["reference range", "bcd", "abd"]	3	0.4	[0]
+close	"asabc"	["flag"]	1	0.6	[]
+close	"\u00fcesiul"	["wert", "\u00fcesiul", "reported", "\u00fcesiul", "besidld", "\u00fcesiul", "einheit", "code"]	1	0.0	[1]
+close	"sdb"	["code", "test name", "datum", "bcd", "result", "high", "datum", "einheit"]	3	0.85	[]
+close	"date"	["value"]	1	0.85	[]
+close	"satum"	["saetum", "satumb", "satuum", "range", "datum", "sat\u00fcum", "t", "sdatub", "usabum", "abd", "satum\u00fc", "datum", "collected", "testname", "high", "lab", "low", "lab", "loinc", "ba"]	3	0.8	[5, 2, 10]
+close	"ab"	["high", "sb", "date"]	3	0.4	[1]
+close	"einheit"	["inhei ", "reported", "ab", "ab", "\u00fceenhit", "result", "bnheit", "einheit", "enheit", "einheit", "einheit", "test name", "analyte", "einheit", "date", "reference range", "eianheitb", "code", "panel", "collection date"]	3	0.0	[7, 9, 10]
+close	"higat"	["datum"]	5	0.4	[0]
+close	"best"	["besb", "uets", "eest", "observation", "bet", "edist", "sst", "best", "low", "", "", "code", "tesut", "abc", " et", "besset", "observation", "flag", "uesu", "datum"]	3	0.4	[7, 4, 15]
+close	"cde"	["i\u00fcde", "reported", "date"]	3	0.8	[]
+close	"c ollection date"	[" llection\u00fc dat e"]	3	0.85	[0]
+close	"fl ag"	["fl ag", "fl a g", "ab"]	3	0.85	[0, 1]
+close	"were"	["", "lab", "value", "", "re", "", "were", "webrb", "were", "test name", "ab", "ab", "ba", "wsbe", "weae", "analyte", "date", "", "bwe\u00fcs", "ab"]	5	0.6	[6, 8, 14, 7, 4]
+close	"testsname"	["testsname", "testname", "analyte"]	5	0.8	[0, 1]
+close	"tstnam"	["tstnam", "tstam", "loinc"]	5	1.0	[0]
+close	"obaervation"	["ob\u00fcaervatsion", "panel", "unit"]	3	0.6	[0]
+close	"te\u00fcstame"	["high", "stame", "testname", "eestae", "e\u00fcstame", "te\u00fcstme", "", "te\u00fcs tame", "low", "collected", "abd", "datum", "be\u00fcstame", "wert", "tesstamiu", "unit", "te\u00fcstamd", "tet\u00fcstame", "bcd", "loinc"]	3	0.4	[7, 17, 5]
+close	"wrt"	["loinc", "ba", "wba", "high", "range", "low", "wrts", "datum"]	3	0.6	[6]
+close	"valu"	["results", "low", "va lu"]	3	0.8	[2]
+close	"istme"	["is\u00fctbm", "panel", "reported", "ab", "istme", "test", "date", "istme"]	1	0.8	[4]
+close	"tdtnibe"	["tne", "tdtnibe", "t\u00fcdtnib"]	3	0.6	[1, 2, 0]
+close	"obs rvatiobn"	["os tiobn"]	3	0.8	[0]
+close	"cou"	["cou", "co", "unit", "collected", "date", "coiu", "flag", "cou", "einheit", "flag", "bcd", "abd", "ou", "high", "datum", "daou", "einheit", "cou", "cu", "testname"]	1	0.6	[0]
+close	"bd"	["bda", "tdtdd", "unit"]	3	0.85	[]
+close	"repotted"	["loinc", "analyte", "repotte", "repoted", "date", "", "", "range", "bcd", "ab", "unit", "repuotteid", "etpote", "range", "low", "observation", "einheit", "analyte", "epottead", "reptted"]	1	0.0	[19]
+close	"da"	["testname", "datum", "da"]	1	0.0	[2]
+close	"code"	["test", "ode", "loinc", "unit", "codei", "date", "cede", "odie", "date", "lab", "testname", "high", "cot", " code", "bcd", "low", "code", "scode", "code", "test"]	5	0.8	[16, 18, 17, 4, 13]
+close	"eiollceed"	["observation", "test", "", "test name", "unit", "high", "value", "eiollceed"]	1	0.6	[7]
+close	"ab"	["ba", "aab", "aa"]	3	1.0	[]
+close	"coltectea"	["date"]	3	0.8	[]
+close	"iresuela"	["high"]	3	0.8	[]
+close	"liac"	["ba", "li ac", "einheit"]	3	0.0	[1, 0, 2]
+close	"esld"	["eslu", "datum", "ab"]	3	0.8	[]
+close	"beported"	["testname", "result", "abc", "ba", "abc", "lab", "reported", "esportee"]	1	0.6	[6]
+close	"collected"	["collecied"]	5	0.8	[0]
+close	"digh"	["test", "lab", "range"]	5	0.8	[]
+close	"ab"	["range", "code", "loinc"]	5	0.8	[]
+close	"loiac"	["loiac"]	5	0.0	[0]
+close	"ate"	["wert", "seate", "abc"]	5	0.8	[]
+close	"panel"	["analyte", "value", "pana "]	1	1.0	[]
+close	"lo"	["dlo", "b", "sobud"]	3	0.0	[0, 2, 1]
+close	"refeence rnge"	["refeence enge", "result", "feeci rnge", "efeence rnge", "flag", "efeense rnge", "results", "refeeunce\u00fc rnge"]	3	0.4	[3, 7, 0]
+close	"ds"	["ds"]	5	0.6	[0]
+close	"sd"	["s", "low", "collection date", "analyte", "datum", "test name", "testname", ""]	3	0.0	[0, 4, 6]
+close	""	["results"]	1	0.8	[]
+close	"bcid"	["result", "panel", "bcsid", "range", "panel", "test", "ba", "unit"]	3	1.0	[]
+close	"loi c"	["abc", "loi c", "\u00fcloei c"]	5	0.6	[1, 2]
+close	"ate"	["", "results", "collection date"]	3	1.0	[]
+close	"rnge"	["lab", "ba", "rnge", "date", "value", "reported", "testname", "bcd"]	3	0.6	[2]
+close	"estnami"	["test name", "observation", "abc", "flag", "esttumid", "test", "stnami", "estnami", "testname", "ba", "lab", "bcd", "loinc", "reported", "lab", "low", "estnami", "code", "esbnaiie", "esttami"]	3	0.85	[7, 16, 6]
+close	"nagse"	["bcd", "collected", "", "observation", "naiugs ", "result", "date", "code", "naigse", "nagse", "reported", "collection date", "", "n gse", "ab", "ibge", "result", "collection date", "", "reported"]	5	0.0	[9, 8, 13, 4, 15]
+close	"loinc"	["bcd", "abc", "bcd"]	3	0.0	[0, 2, 1]
+close	"unid"	["test"]	5	0.8	[]
+close	"analyte"	["collection date", "code", "flag"]	3	0.4	[]
+close	"utesultu"	["result", "unit", "reference range", "reported", "test", " t ebsultu", "utsultut", "utesutu"]	3	0.0	[7, 6, 5]
+close	"rpoerted"	["testname", "collected", "reoer\u00fcted", "range", "rpoerted", "", "result", "ba", "rp\u00fcoered", "lab", "result", "reference range", "", "loinc", "collection date", "collected", "flag", "rpoeted", "wert", "collected"]	3	0.8	[4, 17, 8]
+close	"reeresnce range"	["results", "observation", "low", "abc", "high", "reeresnce ranbie", "reeresnce reanige", "results"]	3	0.85	[6, 5]
+close	"tsdtnme"	["code", "bsdnme", "wert", "loinc", "testname", "datum", "observation", "result"]	1	0.8	[4]
+close	"ieportd"	["range", "collected", "wert", "abd", "deporb", "datum", "datum", "code"]	3	0.4	[4, 2]
+close	"dbc"	["collected", "range", "testname", "result", "reference range", "dbcd ", "loinc", "analyte", "result", "bcd", "ddbc", "high", "test", "dbc", "db ci", "flag", "test name", "d ", "date", "lab"]	5	0.8	[13, 10]
+close	"panel"	["reported", "low", "psane"]	3	1.0	[]
+close	"panel"	["panel", "results", "paneul", "range", "collected", "lab", "t\u00fcbadnel", "observation"]	5	1.0	[0]
+close	"resultas"	["r\u00fcesultas"]	1	0.4	[0]
+close	"tebu"	["tebu", "analyte", "results", "reported", "einheit", "tebu", "abc", "analyte"]	3	0.4	[0, 5]
+close	"observation"	["abc", "high", "testname", "flag", "wert", "bstrvatio", "observuation", "date", "results", "unit", "observation", "obserdation", "loinc", "collected", "result", "range", "test", "observation", "code", "collected"]	3	0.85	[10, 17, 6]
+close	"callected"	["balblected"]	1	0.8	[0]
+close	"referencee range"	["lab", "eferencee range", "flag"]	5	0.8	[1]
+close	"s"	["observation"]	1	0.8	[]
+close	"liw"	["liw", "bcd", "range", "iw", "observation", "", "observation", "flag"]	3	0.4	[0, 3]
+close	"collected"	["collectea", "results", "collecteds", "results", "collected", "coalected", "collected", "collecsed"]	3	0.4	[4, 6, 2]
+close	"eportedi"	["lab", "abd", "value", "eportedi", "e\u00fcportedi", "ab", "results", "observation", "epotei", "uported ", "lab", "epordi", "eportedi", "", "ep\u00fcrted ", "unit", "flag", "reported", "pateddi", "eorteddi"]	5	1.0	[3, 12]
+close	"reporded"	["abd"]	3	0.0	[0]
+close	"eba"	["observation", "unit", "", "uba", "testname", "range", "sbdss", "ebai", "", "eba", "ba", "eba", "analyte", "collection date", "unit", "bad", "sa", "result", "value", "collected"]	3	0.4	[9, 11, 7]
+close	"pane"	["test", "abd", "collected"]	3	0.8	[]
+close	"ab"	["panel", "ab ", "wert", "results", "ab", "range", "sab", "flag", "date", "wert", "reference range", "uub", "ab", "ab", "b", "", "ab", "code", "bcd", "wert"]	1	0.85	[4]
+close	"ualue"	["observation", "observation", "analyte", "low", "high", "lab", "result", "uauet", "ualue", "al\u00fcus", "reported", "ualue", "ualuad", "panel", "test", "reported", "ua\u00fcle", "einheit", "ulue", "lab"]	3	0.0	[8, 11, 18]
+close	"ec oe"	["observation", "ecoe", "reference range", "high", "ec od", "datum", "observation", "code"]	3	1.0	[]
+close	"ref\u00fcerence range"	["high", "analyte", "reference range"]	3	0.6	[2]
+close	"collectsd"	["panel"]	5	0.0	[0]
+close	"inheit"	["range", "unit", "flag"]	1	0.6	[1]
+close	"u"	["test name", "bcd", "flag", "einheit", "collected", "ut", "test name", "u", "", "testname", "results", "reported", "value", "reported", "u\u00fc", "result", "testname", "lab", "b", "bcd"]	3	0.4	[7, 14, 5]
+close	"r bulsi"	["collection date", "r bdulsi", "r bulsi"]	3	0.8	[2, 1]
+close	"tiecid"	["tsecad"]	3	0.6	[0]
+close	"dest"	["value", "datum", "abd"]	1	0.0	[1]
+close	"suoee"	["code"]	3	0.0	[0]
+close	""	["collection date", "range", "e"]	3	0.8	[]
+close	"reaorted"	["unit", "value", "reaorted", "testname", "buaorted", "bcd", "unit", "range"]	3	0.4	[2, 4, 7]
+close	"habi h"	["atah", "loinc", "testname"]	3	0.4	[0]
+close	"observation"	["date", "ab", "code", "dobetrvetion", "obsrva\u00fction", "obser\u00fcvation", "collected", "high", "o bservation", "ba", "test", "collected", "code", "observatao\u00fcn", "observation", "einheit", "testname", "observation", "obeavation", "analyte"]	3	0.8	[14, 17, 5]
+close	"dnge"	["unit", "dnge", "abc"]	3	0.85	[1]
+close	"reselts"	["rselts", "res edts", "result"]	3	0.6	[0, 1, 2]
+close	""	["unit", "", "unit"]	5	0.8	[1]
+close	"abd"	["ebd"]	3	0.85	[]
+close	"ude"	["unit", "ude", "panel", "ude", "ube", "analyte", "reported", "result", "ude", "observation", "deu", "ude", "de", "db de", "ude", "", "abd", "bcd", "analyte", "value"]	3	0.85	[1, 3, 8]
+close	"hig"	[" hig", "ab", "flag", "ahig", "collected", "code", "collected", "result"]	1	0.85	[3]
+close	"ws rt"	["asrt", "ws rt", "wts rb"]	5	0.6	[1, 2, 0]
+close	" dlag"	["bcd", "result", "analyte", " dle", "reference range", " d ag", "bcd", "loinc", "range", " dla g", "", "testname", " dlag", "loinc", "loinc", "bcd", " dlag", "panel", " lag", "loinc"]	5	0.85	[12, 16, 9, 18]
+close	"analyte"	["abd", "anlyte", "analyta", "analytee", "low", "alyte", " nalyte", "observation"]	1	0.4	[3]
+close	"tesat name"	["tesat name"]	3	0.4	[0]
+close	"ldab"	["panel"]	3	0.0	[0]
+close	"a"	["", "test", "observation"]	3	0.8	[]
+close	"tepsories"	["tepss\u00fcries", "tepsories", "flag"]	5	1.0	[1]
+close	"g\u00fc"	["abc", "testname", "range", "date", "g\u00fc \u00fc", "datum", "reference range", "wert"]	5	1.0	[]
+close	"uia \u00fct"	["uia \u00fci"]	3	0.0	[0]
+close	"atum"	["aum", "abc", "ba", "atm", "collection date", "aiumi", "reference range", " tum"]	3	0.4	[0, 3, 7]
+close	"bs"	["analyte"]	1	0.4	[]
+close	"cdb"	["cdb", "code", "observation", "flag", "reported", "low", "collected", "reported", "unit", "test", "udb", "cd", "testname", "bc us", "reference range", "result", "results", "scdb", "bcd", "ecu\u00fcb"]	5	0.85	[0, 17]
+close	"banel"	["bane", "unit", "reported", "date", "a de\u00fcl", "low", "results", "value"]	3	1.0	[]
+close	"repoteed"	["reference range", "date", "range"]	3	1.0	[]
+close	"tettname"	["datum"]	5	0.6	[]
+close	"\u00fcrepo rutd"	["test", "\u00fcrepdo ru d", "arepo rutd"]	1	0.4	[2]
+close	"collectbion date"	["collectbion daat"]	5	0.6	[0]
+close	"referece range"	["referece range"]	1	0.85	[0]
+close	"i"	["loinc", "abc", "", "datum", "ut", "analyte", "reported", "result", "t ei", "analyte", "", "i", "einheit", "wert", "", "", "bi", "", "i", "datum"]	1	1.0	[11]
+close	"obervatin"	[" bervain", "value", "oberevatin"]	5	0.0	[2, 0, 1]
+close	"colluection bate"	["", "colluectionsbate", "colluecion batee", "collection date", "testname", "code", "results", "collected", "colluectio bate", "ab", "results", "collection date", "abc", "colluection bate", "high", "high", "colluec ion bate", "colluection bate", "", "result"]	3	0.85	[13, 17, 8]
+close	"abddi"	["ba", "abddi", ""]	3	1.0	[1]
+close	"hgh"	["range", "gh", "date", "code", "collected", "hth", "observation", "g "]	5	0.6	[1, 5]
+close	"dael"	["panel"]	3	1.0	[]
+close	"ts"	["collection date"]	5	0.0	[0]
+close	"wert"	["wrt", "", "rtbd", "range", "uert", "bcd", "flag", "panel", "reference range", "einheit", "test", "collected", "ab", "wr", "analyte", "code", "range", "collected", "wdrs", "bwerttai"]	1	1.0	[]
+close	" cse "	[" cse "]	3	0.4	[0]
+close	"b"	["b ", "b", "b"]	5	0.4	[1, 2, 0]
+close	"datbum"	["atbum", "test", "reference range", "datbum", "test name", "collection date", "abd", "low", "result", "d atbu", "dtbum", "reference range", "lab", "reported", "code", "dutmd", "ba", "panel", "abd", "dasbum"]	5	0.85	[3, 10, 0]
+close	"tbesi"	["loinc", "tbissi", "tebi", "tbesib", "date", "sbesi", "testname", "tbes"]	1	0.6	[3]
+close	"obseration"	["bcd"]	3	0.85	[]
+close	"sollction ae"	["range", "datum", "sollcetion ae", "reported", "sollction ae", "test name", "", "result", "unit", "abd", "lab", " ollction ae", "testname", "collection date", "sollction ae", "low", "soldlction ae", "abc", "bcd", "sollctuon ae"]	3	0.8	[4, 14, 2]
+close	"wett"	["panel", "lab", "datum", "w \u00fc  tt", "results", "collection date", "abc", "wae", "unit", "loinc", "test", "datum", "lab", "wedd", "abdtt", "panel", "reported", "collected", "abd", "value"]	1	0.4	[7]
+close	"au "	["collected", "au\u00fc ", "au "]	3	0.0	[2, 1, 0]
+close	"code"	["cod", "lab", ""]	1	0.8	[0]
+close	"tfl ag"	["tfl aib"]	5	0.85	[]
+close	"urep\u00fcote"	["range", "uep\u00fcote", "urep\u00fcote", "reference range", "result", "urup\u00fcot", "abd", "wert"]	1	0.4	[2]
+close	"lab\u00fc"	["i db\u00fc", "ba", "lad\u00fc", "code", "", "observation", "test name", "a"]	1	0.85	[]
+close	"analyae"	["bcd", "", "range", "", "wert", "result", "datum", "reported", "flag", "reference range", "test", "analy", "ba", "results", "ba", "results", "testname", "anaty e", "ba", "au naliye"]	1	0.6	[11]
+close	"cdt"	["abc", "cdt", "bcd", "range", "datum", "cdt", "einheit", "observation"]	3	0.8	[1, 5]
+close	"elinc"	["elinc", "flag", "bcd", "results", "eline", "eltuinc", "loinc", "flag"]	3	0.4	[0, 5, 6]
+close	"indt"	["ba", "loinc", "reported", "nd", "indta", "ab", "result", "indt", "dnddt", "test", "loinc", "reported", "panel", "", "indt", "datum", "inddt", "indt", "st", "aidt"]	5	0.4	[7, 14, 17, 4, 16]
+close	"oinc"	["inc", "lab", "oinc", "ibuc", "oinc", "high", "lab", "abd"]	3	1.0	[2, 4]
+close	"coeleected"	["loinc", "code", "date", "ba", "abc", "einheit", "panel", "test", "collected", " oeleected", "abd", "range", "testname", "testname", "value", "reported", "uoe\u00fclueacted", "observation", "collection date", "coelaected"]	3	0.6	[19, 9, 8]
+close	"louw"	["bcd", "reported", "wert", "test", "collected", "bcd", "lousw", "ouw"]	3	0.0	[6, 7, 2]
+close	"code"	["datum", "low", "code", "coe", "tode", "reported", "datum", "code"]	3	0.0	[2, 7, 3]
+close	"cllecsion bate"	["cllecsiotn bate"]	1	1.0	[]
+close	"sange"	["sau ge", "ange", "iange"]	1	0.8	[1]
+close	"pasnel"	["high", "reported", "uuasnl", "testname", "bcd", "panel", "loinc", "panel", "dpuasnel", "pasnel", "ba", "result", "unit", "date", "abc", "ab", "flag", "pasnel", "loinc", "dtnel"]	3	0.4	[9, 17, 5]
+close	"ubtsearation"	["test name"]	3	0.8	[]
+close	"test name"	["testname"]	3	0.0	[0]
+close	"testname"	["ab", "testnae", "collection date", "abd", "abd", "aestname", "bcd", "loinc"]	3	1.0	[]
+close	"ucuollecte b"	["einheit", "auoblece b", "ucuoilecte b"]	1	0.0	[2]
+close	" ael"	["reference range", "sael", "results", "datum", "code", " ild", "code", "code", " aea", "", "aeu", "bcd", "lab", "analyte", " abel", "analyte", "test", "datum", "lab", "ael"]	5	0.8	[14, 19]
+close	"rane"	["ane"]	5	0.85	[0]
+close	"einheit"	["ab", "einheit", "flag", "einheit", "testname", "enie ", "bcd", "abd", "loinc", "flag", "einheit", "collection date", "reported", "ba", "reported", "ba", "testname", "abc", "reference range", "einuhse s"]	3	1.0	[1, 3, 10]
+close	"bcde"	["bcd"]	1	0.85	[0]
+close	"st"	["reported", "b\u00fc", "reported", "code", "results", "sbt", " dt", "date"]	5	0.4	[5, 4, 6]
+close	"ert"	["panel", "datum", "rut"]	3	0.4	[2]
+close	"law"	["high", "high", "lab"]	3	0.0	[2, 0, 1]
+close	"test"	["test", "abc", "tesut"]	3	0.8	[0, 2]
+close	"observatio"	["obstarvatio", "obserda io", "reported", "datum", "range", "osedrvatio", "", "obsersatio"]	1	0.8	[5]
+close	"panel"	["range"]	1	0.8	[]
+close	"satbm"	["code", "satb", "s utbm"]	3	0.6	[1, 2]
+close	"a\u00fcbd"	["analyte", "a\u00fcbda", "result", "datum", "a\u00fceubd", "range", "a\u00fcbd", "result"]	3	1.0	[6]
+close	"ta"	["aa", "a", "ts", "tai", "ba", "a", "value", "loinc", " b", "date", "flag", "reported", "ab", "ab", "b", "tda", "range", "panel", "abd", "ab"]	3	0.0	[15, 3, 1]
+close	"aeeb"	["low", "aeeb", "result"]	3	1.0	[1]
+close	"snie"	["flag", "snibe", "abc", "dse", "test", "snie", "analyte", "high"]	3	0.0	[5, 1, 3]
+close	"reorted"	["arertei", "datum", "test name", "bcd", "testname", "reorted", "reuorted", "reourated", "reoted", " eourbd", "reor ted", "reeorted", "abc", "test name", "utreorubed", "code", "result", "eeorted", "abd", "abc"]	1	1.0	[5]
+close	"obiservtion"	["bist\u00fcrvttion"]	3	0.85	[]
+close	"result"	["collected", "high", "resu\u00fclt"]	3	1.0	[]
+close	"dlection date"	["test name"]	3	0.6	[]
+close	"analyt"	["lab"]	5	0.0	[0]
+close	"i aluee"	["ba", "", "code", "testname", "i luee", "einheit", "einheit", "i aluee", "i alutee", "t alute", "range", "lab", "datum", "i atauee", "lab", "high", "date", "i aluee", "iatluee", "i auee"]	1	0.8	[7]
+close	"asbca"	["asu", "wert", "asbcu"]	3	1.0	[]
+close	"ab"	["a b", "loinc", "testname", "uab", "collected", "analyte", "b", "loinc", "value", "au", "b", "bcd", "low", "ae", "range", "code", "da", "", "b\u00fc", "abd"]	3	0.8	[3, 19, 0]
+close	"reference range"	["collected"]	5	1.0	[]
+close	"ce"	["cei", "ue", "e", "bcd", "low", "wert", "high", "abd"]	3	0.6	[0, 2]
+close	"tw"	["t", "flag", "date", "", "test", "unit", "date", "value", "date", "ew", "collected", "panel", "unit", "high", "high", "low", "collection date", " w", "abd", "ab"]	1	0.0	[0]
+close	"d"	["date", "panel", "observation", "b", "low", "einheit", "s", "high", "result", "flag", "flag", "reported", "reference range", "", "ed", "einheit", "b", "panel", "results", "testname"]	3	0.6	[14]
+close	"hii"	["", "hii", "low", "abd", "code", "code", "observation", "hii", "flag", "test name", "hii", "hii", "hbiei", "loinc", "hii", "hii", "einheit", "reference range", "flag", "reported"]	3	0.6	[1, 7, 10]
+close	"bt"	["ita", "panel", "bt", "analyte", "loinc", "date", "test name", "wert"]	3	0.6	[2]
+close	"collectionsdate"	["analyte", "collectiotnsdate", "value", "wert", "collectionsdite", "flag", "wert", "flag", "low", "code", "colletctionsdate", "collectionsdte", "panel", "results", "coluectinsdate", "flag", "analyte", "test", "colluectionadate", "collectionsdat\u00fce"]	3	0.6	[10, 1, 19]
+close	"resdults"	["\u00fcisesdult", "ebsdult", "raesdults", "ressdults", "abc", "", "abd", "unit", "resdults", "ba", "testname", "testname", "resdulss", "wert", "resduls", "resdultss", "low", "flag", "resdults", "code"]	3	0.85	[8, 18, 3]
+close	"ab"	["code", "", "test", "ebu", "result", "loinc", "analyte", "date"]	5	0.8	[]
+close	"astnsme"	["astsnsme", "value", "einheit"]	3	0.85	[0]
+close	"bange"	["results", "bnge", "panel", "ba\u00fcnge", "bange", "wert", "result", "panel", "bang b", "bange", "analyte", "abc", "date", "reported", "analyte", "date", "tibanige", "bange", "", "abd"]	5	1.0	[4, 9, 17]
+close	"aalyte"	["panel", "ab", "reported", "ealyte", "aulyte", "result", "abc", "range"]	3	0.8	[3, 4]
+close	"dbate"	["dbate"]	3	0.6	[0]
+close	"u it"	["result"]	3	0.4	[0]
+close	""	["test", "reference range", "", "d", "", "observation", "flag", "test name", "einheit", "d", "", "collection date", "flag", "date", "", "code", "datum", "loinc", "", "reported"]	3	0.0	[2, 4, 10]

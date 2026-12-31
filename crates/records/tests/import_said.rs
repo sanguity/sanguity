@@ -124,11 +124,19 @@ fn the_sentences_about_one_file() {
         }),
         "a.csv couldn't be read as a spreadsheet near line 7: field larger than field limit (131072)."
     );
-    let none = said(Refusal::NoSuchColumn {
-        name: "x".to_owned(),
-    });
-    assert!(none.starts_with("There's no column called "), "{none}");
-    assert!(none.ends_with(" in the file."), "{none}");
+    // the name as Python's repr writes it
+    for (name, quoted) in [
+        ("x", "'x'"),
+        ("Bob's", "\"Bob's\""),
+        ("a\tb\u{200b}", "'a\\tb\\u200b'"),
+    ] {
+        assert_eq!(
+            said(Refusal::NoSuchColumn {
+                name: name.to_owned()
+            }),
+            format!("There's no column called {quoted} in the file.")
+        );
+    }
 }
 
 #[test]
