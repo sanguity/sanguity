@@ -165,7 +165,7 @@ without it the data ends on the real day.
 A file in `layers/` has `NAME`, the file's own name, and `record(run) -> value`, a value `canon.dumps` can write (turn
 dates and database rows into plain values first), or `None` for nothing. It may have `sections(value) -> {name: value}`,
 what a large one is summarised by. Raising is the layer failing; `record.Failed(words, value)` writes `value` all the
-same.
+same. A layer that has to see the case load may have `watch(run)`, called before `load`; what it returns is called after. A `watch` that raises is its layer's failure alone.
 
 A layer that writes anything (the database, a file in the data folder, the job) **must set `WRITES = True`**. Layers run
 after `load`: first those that only read, in the order of their names, then those that write, in the order of theirs.
@@ -427,6 +427,27 @@ repository's copies, and times the server on ten years of records (`measure.py`,
 - `files`, `files_after`: calls by name (`os`, `shutil`, `crypto`), not the file each one touches.
 - Not commit points here: a statement that writes outside a transaction (SQLite commits it on its own), and
   `db.upgrade`'s own `BEGIN` for the schema steps.
+
+## The matching layer
+
+`matching.json` is one object for each review the case's uploads went through before they were saved, in order, or
+`null` without one (the demo and `big` upload nothing). A review is made again where one is read again with a choice,
+and where the records changed under a waiting one; one decided row by row (`jobs.decide`, a scan's) isn't looked on at.
+
+The `matching/` cases (`cases/matching.py`) are small and recorded whole, rules of a review each with what it matches
+and what it doesn't: a second writer is held to these. Not among them: which of several candidates is offered,
+suggestions told apart by the code the list gives a name, vitals not being asked about, and a series asked about again
+when a review is made anew (`labmap.plan`'s `keep`). A large one (`together`) is summed up by review and
+part (`12 rows`, `12 plan.find`), which only checks its hashes.
+
+| Key | What |
+|---|---|
+| `rows` | the rows layer's value when the review was made |
+| `parsed` | what the importer gave, as the waiting preview holds it: `importer`, `data`, `watch`, `paths` (the files read), `people`; `keep` where series asked about before are asked about again |
+| `answers` | what was sent back for this review, each only where given: `keep`, `labs`, `same`, `units` (saved), or `choose`, `columns`, `dates`, `money_out`, `match_again` (read again); `{}` saved with none, `null` nothing sent |
+| `plan` | `labmap` (`labmap.plan`'s); `labs` and `units` as `unitreview.plan` leaves them; `find` (`preview.find`'s); `possible` (`crossmatch.for_preview`'s, whole, with `key` and `other_key`); `report`, what the page is given, without `stamp` and `stamp_rev`, with `corrected_here.py`'s `corrects` and `schedules`; and once saved, `saved`: the `names`, `units` and `find` that the answers made |
+
+A set is written as a sorted list and a tuple key as its parts joined by `|`.
 
 ## The sender layer
 

@@ -63,10 +63,10 @@ class Run:
         self.folder = None    # a copy of the last upload's files as the job read them (zips unpacked)
         self._work, self._files, self._choices, self._uploads = work, [], [], 0
 
-    def upload(self, source):
+    def upload(self, source, answers=None):
         """The folder's files (or the one file) down the path a person's upload takes: uploaded and kept (keep), read,
-        everything offered chosen where the review offers a choice, and saved. Returns the job; run.job and run.before
-        too."""
+        everything offered chosen where the review offers a choice, and saved, with answers (jobs.confirm's) where given.
+        Returns the job; run.job and run.before too."""
         from server import jobs, uploads
         db, pid, uid = self.db, self.pid, self.uid
         if self._uploads:
@@ -93,7 +93,7 @@ class Run:
             job = jobs.get(db, pid, jid, uid)
             self.before.append(job)
         if job["state"] == "preview" and not job["columns"]:   # (columns to match first: it waits, as it would)
-            jobs.confirm(db, pid, jid, uid)
+            jobs.confirm(db, pid, jid, uid, **(answers or {}))
             jobs.run(jid)
             job = jobs.get(db, pid, jid, uid)
         self.job = job
@@ -320,14 +320,23 @@ def one(args):
     run = Run(db, pid, uid, given, work, case.instant, move)
     run.case = case.id   # for a layer that records something in some cases only
 
+    layers = [m for m in found("layers") if args.layer in (None, m.NAME)]
+    layers.sort(key=lambda m: (getattr(m, "WRITES", False), m.NAME))   # those that write, last
+    watching, unwatched = [], {}
+    for m in layers:
+        if hasattr(m, "watch"):   # what only shows while the case loads
+            try:
+                watching.append(m.watch(run))
+            except Exception as e:
+                unwatched[m.NAME] = _refused(e)
     failed = {}
     try:
         case.load(run)
     except Exception as e:
         failed["load"] = _refused(e)
+    for stop in watching:
+        stop()
     out = os.path.join(args.out, *case.id.split("/"))
-    layers = [m for m in found("layers") if args.layer in (None, m.NAME)]
-    layers.sort(key=lambda m: (getattr(m, "WRITES", False), m.NAME))   # those that write, last
     snapshot = work + ".after-load"
     if any(getattr(m, "WRITES", False) for m in layers):
         run.db.close()   # all of it in the database's own file, to be copied
@@ -336,7 +345,9 @@ def one(args):
     for layer in layers:
         given.seed(f"{SEED} {layer.NAME}")   # its random values don't hang on which layers ran before it
         held.hold_names()
-        if getattr(layer, "WRITES", False):
+        if refused := unwatched.get(layer.NAME):
+            _write(out, layer.NAME + ".json", written(refused, None, True, work))
+        elif getattr(layer, "WRITES", False):
             run.db.close()
             refused = _apart(run, layer, out, args.whole, work, snapshot)
         else:
