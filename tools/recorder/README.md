@@ -31,7 +31,8 @@ datetime), bytes as hex, a C-CDA entry as its ids' `[root, extension, nullFlavor
 `{"keys": [the file names without .json]}`, written before the first function runs, and `done`, `true`, written last.
 
 Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `accepted/<file>`, `together`,
-`demo`, `big`, `old/<version>`, `made/<name>` (made up through the server's own functions), `startup/<name>`. A variant in another time zone adds
+`demo`, `big`, `old/<version>`, `made/<name>` (made up through the server's own functions), `startup/<name>`,
+`folder/<name>`. A variant in another time zone adds
 `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
 
 `refused/<file>` is a file under `tests/fixtures` that is turned down; `csv/odd_headers.csv` waits for its columns to be
@@ -401,6 +402,31 @@ to 99 are zero), and a database file listed in `files` is hashed without them to
 - Two starts at once. Its test: two processes on one `old-0.2.0` folder; each step runs once, neither fails on the
   other's lock, and the folder ends at `first`.
 - A read-only folder, a full disk, and a first start on an empty folder.
+
+## The folder layer
+
+`folder.json` is `null` but for the `folder/` cases (`cases/folder.py`, which says what each folder is): what a whole data
+folder is, after processes of its own have built and started it at a fixed path under `/tmp/sanguity-recorder-folder`,
+that path as `<install>` (but in `texts`, whose stored values and opened ones have to stay each other's). The folder is
+written to `<out>.inputs/folder/<name>/folder.tar.gz`, no part of the recording. A table of the database that the layer's
+two lists don't name stops the case, as does a sealed column nothing wrote.
+
+`layers/folder.py --collect OUT DEST CODE` writes a recording's folder cases into `DEST` as
+`crates/store/tests/data/recorded/` keeps them, with `commits.tsv` (`commits.py`: every place the server at `CODE` opens
+a transaction); that folder's `README.md` says what each file holds. `layers/folder.py --compare ONE TWO` says which files
+of two such copies differ. The workflow collects from the image's recording, fails where that differs from the
+repository's copies, and times the server on ten years of records (`measure.py`, five runs, the median).
+
+`commits.tsv` is read from the source, so its columns are what the source's text says, not what a run does:
+
+- `tables`: `call:<name>` is a call of a parameter or a local value, whose writes aren't known; `?` a table named from a
+  variable. Not followed: a method or an attribute of a value, a function taken from a table, a database trigger's
+  writes, rows an `INSERT OR REPLACE` displaces, and SQL built where the table's name isn't written out. A delete counts
+  the tables the schema's foreign keys take along, whether or not any row points at it; a branch counts whether or not
+  it runs.
+- `files`, `files_after`: calls by name (`os`, `shutil`, `crypto`), not the file each one touches.
+- Not commit points here: a statement that writes outside a transaction (SQLite commits it on its own), and
+  `db.upgrade`'s own `BEGIN` for the schema steps.
 
 ## The sender layer
 

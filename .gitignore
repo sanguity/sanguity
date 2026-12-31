@@ -93,6 +93,15 @@ crates/*/tests/**/data/**
 !crates/*/tests/**/data/**/*.rs
 # (the test tables, again: the lines just above hid them)
 !crates/*/tests/data/*.tsv
+# ...and the store crate's recorded folders (tools/recorder/layers/folder.py writes them), made up, with their throwaway
+# keys
+!crates/store/tests/data/recorded/
+!crates/store/tests/data/recorded/**/
+!crates/store/tests/data/recorded/README.md
+!crates/store/tests/data/recorded/key
+!crates/store/tests/data/recorded/commits.tsv
+!crates/store/tests/data/recorded/*.json
+!crates/store/tests/data/recorded/**/*.tar.gz
 # what cargo builds
 crates/target/
 # the install templates (an Unraid template is .xml): no data in them

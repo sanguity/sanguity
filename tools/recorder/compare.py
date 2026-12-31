@@ -21,7 +21,7 @@ Diff = collections.namedtuple("Diff", "case layer path kind left right")
 
 # the layers in the order random values are matched up; a private comparison names no other (it's a file's name)
 LAYERS = ("case", "read", "review", "choices", "rows", "raw", "assembled", "summary", "export", "fhir", "plans",
-          "reminders", "keys", "prep", "share", "home", "body", "texts", "charts", "search")
+          "reminders", "folder", "keys", "prep", "share", "home", "body", "texts", "charts", "search")
 LABELS = ("a checkout", "0.4.2-dev")   # what --excuse-label leaves out the difference between
 SHOWN = 5        # lines per layer of a case, without --all
 WIDTH = 80       # of a value in a line

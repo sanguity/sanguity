@@ -13,12 +13,14 @@ on:
     branches: [rust]
     paths: ["tools/recorder/**", "tools/make_samples.py", "tests/test_recorder*", "tests/fixtures/**", ".github/workflows/recorder.yml",
             "server/**", "demo/**", "watch/**", "requirements.txt", "www/js/growth-lms.json", "lab-aliases.json",
-            "lab-test-pages.json", "condition-presets.json", "explanations.json", "corrections.json"]
+            "lab-test-pages.json", "condition-presets.json", "explanations.json", "corrections.json",
+            "crates/store/tests/data/**"]
   pull_request:
     branches: [rust]
     paths: ["tools/recorder/**", "tools/make_samples.py", "tests/test_recorder*", "tests/fixtures/**", ".github/workflows/recorder.yml",
             "server/**", "demo/**", "watch/**", "requirements.txt", "www/js/growth-lms.json", "lab-aliases.json",
-            "lab-test-pages.json", "condition-presets.json", "explanations.json", "corrections.json"]
+            "lab-test-pages.json", "condition-presets.json", "explanations.json", "corrections.json",
+            "crates/store/tests/data/**"]
 
 # it only checks out the code and pulls a public image: the token reads the code and does nothing else
 permissions:
@@ -62,6 +64,25 @@ jobs:
         run: >-
           python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures
           --out "$RECORDINGS/checkout"
+
+      # crates/store/tests/data/recorded/ as the image makes it, kept with the recordings: it replaces what is there
+      - name: The data folders, from the image's recording
+        if: ${{ !cancelled() }}
+        run: >-
+          python -I -B tools/recorder/layers/folder.py --collect "$RECORDINGS/image-1" "$RECORDINGS/recorded"
+          "$RUNNER_TEMP/code"
+
+      - name: The data folders, compared with the repository's copies
+        if: ${{ !cancelled() }}
+        run: >-
+          python -I -B tools/recorder/layers/folder.py --compare crates/store/tests/data/recorded
+          "$RECORDINGS/recorded"
+
+      - name: Time and memory on ten years of records, five runs each
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          python -I -B tools/recorder/measure.py --code "$RUNNER_TEMP/code" --runs 5 | tee "$RECORDINGS/measure.json"
 
       - name: The image's phone answers, recorded
         if: ${{ !cancelled() }}
