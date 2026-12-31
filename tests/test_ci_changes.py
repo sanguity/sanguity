@@ -1494,7 +1494,7 @@ class RustJobs(unittest.TestCase):
     def test_the_rust_job_runs_every_test_only_it_is_left_with(self):
         runs = [st.get("run") for st in self.jobs()["rust"]["steps"]]
         for command in ("python3 tests/test_pycompat_data.py", self.TABLES, "python3 tests/test_rust_parity.py",
-                        "python3 tests/test_rust_import.py"):
+                        "python3 tests/test_rust_import.py", "python3 tests/test_store_schema.py"):
             self.assertIn(command, runs)
         folder = os.path.join(changelog.ROOT, "tests")
         only = [f for f in os.listdir(folder)
@@ -1502,7 +1502,8 @@ class RustJobs(unittest.TestCase):
         self.assertGreater(len(only), 20)
         for f in only:
             self.assertTrue(f.startswith("test_table_")
-                            or f in ("test_pycompat_data.py", "test_rust_parity.py", "test_rust_import.py"), f)
+                            or f in ("test_pycompat_data.py", "test_rust_parity.py", "test_rust_import.py",
+                                     "test_store_schema.py"), f)
 
     def test_the_comparison_of_python_and_rust(self):
         for p in ("tools/parity.py", "tests/test_rust_parity.py"):
@@ -1592,7 +1593,8 @@ class RustJobs(unittest.TestCase):
                  ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
                  ".github/codeql/x.yml", "tools/pycompat_tables/x.py", "tools/parity.py", "tests/test_rust_parity.py",
                  "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
-                 "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py")
+                 "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py", "tools/store_schema.py",
+                 "tests/test_store_schema.py")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
@@ -1696,7 +1698,9 @@ class RustJobs(unittest.TestCase):
             ("cargo-ndk 4.1.2, checked against its SHA-256", "matrix.build == 'ndk'"),
             ("Build for Linux", "matrix.build == 'zig'"),
             ("Build for Android", "matrix.build == 'ndk'"),
+            ("Link SQLite on Android", "matrix.build == 'ndk'"),
             ("Build for iOS", "matrix.build == 'cargo'"),
+            ("Link SQLite on iOS", "matrix.build == 'cargo'"),
             (self.QEMU, self.ARMV7),
             ("Tests on 32-bit ARM", self.ARMV7)])
         runs = {st.get("name"): st.get("run") for st in steps}
@@ -1705,7 +1709,12 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(runs["Build for Linux"], 'cargo zigbuild --locked --workspace --target "$TARGET"')
         self.assertEqual(runs["Build for Android"], 'cargo ndk -t "$TARGET" build --locked --workspace')
         self.assertEqual(runs["Build for iOS"], 'cargo build --locked --workspace --target "$TARGET"')
+        self.assertEqual(runs["Link SQLite on Android"], 'cargo ndk -t "$TARGET" build --locked -p store --tests')
+        self.assertEqual(runs["Link SQLite on iOS"], 'cargo build --locked -p store --tests --target "$TARGET"')
         self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked --workspace --target "$TARGET"')
+        envs = {st.get("name"): st.get("env") for st in steps}
+        for name in ("Build for iOS", "Link SQLite on iOS"):
+            self.assertEqual(envs[name], {"IPHONEOS_DEPLOYMENT_TARGET": "15.0"}, name)
         test = next(st for st in steps if st.get("name") == "Tests on 32-bit ARM")
         self.assertEqual(test["env"], {"CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER": "qemu-arm",
                                        "CARGO_PROFILE_DEV_OPT_LEVEL": "2"})

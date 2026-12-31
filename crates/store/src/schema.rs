@@ -1,0 +1,344 @@
+//! The tables, the final text of 0.4.2's schema, and what a database lacks or has besides
+
+use std::fmt;
+use std::sync::OnceLock;
+
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, ffi, params};
+
+use crate::error::{Missing, StoreError};
+use crate::tx::Read;
+
+/// The schema version of 0.4.2, the only one opened
+pub const VERSION: i64 = 78;
+
+/// The statements that make the tables, written by tools/store_schema.py
+const SCHEMA: &str = include_str!("schema.sql");
+
+/// Bytes of a CREATE statement read at most: the longest of the schema's own has a few thousand
+const LONGEST: i64 = 1 << 16;
+
+/// A version number, X.Y.Z
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Version {
+    major: u32,
+    minor: u32,
+    patch: u32,
+}
+
+impl Version {
+    /// The first version that says a folder is settled
+    pub const FIRST: Self = Self::new(0, 4, 2);
+
+    pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
+        Self {
+            major,
+            minor,
+            patch,
+        }
+    }
+
+    /// X.Y.Z, each of one to nine ASCII digits, and nothing else
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut parts = text.split('.').map(|part| {
+            let digits = (1..=9).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit());
+            part.parse().ok().filter(|_| digits)
+        });
+        let version = Self::new(parts.next()??, parts.next()??, parts.next()??);
+        parts.next().is_none().then_some(version)
+    }
+}
+
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
+}
+
+/// Who asks about a database: a phone also asks that nothing is lacking
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Strictness {
+    Server,
+    Phone,
+}
+
+/// How a database's tables, indexes, triggers and views differ from a new one's. The names are the schema's own:
+/// what the database calls anything else is only counted
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Foreign {
+    /// Objects a new database has none of
+    pub added: u64,
+    /// Objects of a new database's names that are written another way
+    pub changed: Vec<&'static str>,
+    /// Objects a new database has and this one has not: asked for on a phone alone
+    pub lacking: Vec<&'static str>,
+}
+
+/// What a CREATE statement makes, however it is written: its words, signs and texts without the comments and spaces,
+/// which SQLite keeps as they were typed. 0.4.2's `backup.layout`, over bytes: whatever isn't ASCII is part of a word
+pub fn layout(sql: &[u8]) -> Vec<u8> {
+    let mut words: Vec<Vec<u8>> = Vec::new();
+    let mut rest = sql;
+    // false once a `[` was searched to the end for its `]`: looked for from each `[`, that takes the square of
+    // the length. A quote or comment left open is searched to the end a fixed number of times
+    let mut bracket_closes = true;
+    while let Some(&first) = rest.first() {
+        let (length, kept) = next_word(first, rest, &mut bracket_closes);
+        let (word, after) = rest.split_at_checked(length).unwrap_or((rest, &[]));
+        rest = after;
+        if !kept {
+            continue;
+        }
+        // the quotes round a table's or an index's name, which SQLite writes itself as it renames one. 0.4.2 also
+        // takes them off letters and digits outside ASCII; no name of the schema's has one, so no answer differs
+        let names = words.last().is_some_and(|last| {
+            matches!(last.as_slice(), b"table" | b"index" | b"references" | b"on")
+        });
+        let bare = word
+            .strip_prefix(b"\"")
+            .and_then(|w| w.strip_suffix(b"\""))
+            .filter(|w| {
+                names && !w.is_empty() && w.iter().all(|&b| b.is_ascii_alphanumeric() || b == b'_')
+            });
+        let word = bare.unwrap_or(word);
+        let quoted = matches!(word.first(), Some(b'\'' | b'"' | b'`' | b'['));
+        words.push(if word.is_ascii() && !quoted {
+            word.to_ascii_lowercase()
+        } else {
+            word.to_vec()
+        });
+    }
+    words.join(&b' ')
+}
+
+/// A byte of a word: what isn't ASCII is one, as SQLite tells words apart
+fn is_word(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || !byte.is_ascii()
+}
+
+/// How long what `sql` starts with is, `first` being its first byte, and whether it says anything (a space or a
+/// comment doesn't)
+fn next_word(first: u8, sql: &[u8], bracket_closes: &mut bool) -> (usize, bool) {
+    let space = |b: &u8| matches!(b, b' ' | b'\t' | b'\n' | b'\x0c' | b'\r');
+    let after = |from: usize| sql.get(from..).unwrap_or_default();
+    let run = |of: &dyn Fn(&u8) -> bool| sql.iter().take_while(|&b| of(b)).count();
+    match (first, sql.get(1)) {
+        (b'-', Some(b'-')) => (run(&|&b| b != b'\n'), false),
+        (b'/', Some(b'*')) => {
+            let end = after(2).windows(2).position(|two| two == b"*/");
+            (end.map_or(sql.len(), |at| at + 4), false)
+        }
+        (b'\'' | b'"' | b'`', _) => (quoted(first, sql), true),
+        (b'[', _) => {
+            let end = bracket_closes
+                .then(|| after(1).iter().position(|&b| b == b']'))
+                .flatten();
+            *bracket_closes = end.is_some();
+            (end.map_or(1, |at| at + 2), true)
+        }
+        _ if space(&first) => (run(&space), false),
+        _ if is_word(first) => (run(&|&b| is_word(b)), true),
+        _ => (1, true),
+    }
+}
+
+/// The length of the text or name in `quote`s that `sql` starts with, a doubled quote being part of it. One never
+/// closed ends at the last quote that can end it, else is the one sign
+fn quoted(quote: u8, sql: &[u8]) -> usize {
+    let mut at = 1;
+    let mut could_end = None;
+    while let Some(found) = sql
+        .get(at..)
+        .and_then(|rest| rest.iter().position(|&b| b == quote))
+    {
+        let end = at + found + 1;
+        if sql.get(end) != Some(&quote) {
+            return end;
+        }
+        could_end = Some(end);
+        at = end + 1;
+    }
+    could_end.unwrap_or(1)
+}
+
+/// Makes a new install's database in `db`, which is empty, in one transaction: the tables, and the marks in `meta`
+/// that a first start of 0.4.2 leaves, so that neither program finds a repair to do. `now` is in seconds, `by` the
+/// version that makes it
+pub(crate) fn create(db: &Connection, now: i64, by: &Version) -> Result<(), StoreError> {
+    // dropped before it is committed, it is rolled back
+    let making = Transaction::new_unchecked(db, TransactionBehavior::Immediate)?;
+    let version: i64 = making.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let held: i64 = making.query_row("SELECT COUNT(*) FROM sqlite_master", [], |row| row.get(0))?;
+    if version != 0 || held != 0 {
+        return Err(StoreError::Sql {
+            code: ffi::SQLITE_ERROR,
+        });
+    }
+    making.execute_batch(SCHEMA)?;
+    // a version older than the first reads as not settled: 0.4.2 writes the first for one too
+    let by = (*by).max(Version::FIRST);
+    let taken =
+        format!(r#"{{"at": {now}, "names": [], "shown": true, "adjusted": {{}}, "seen": {{}}}}"#);
+    let ready = format!(
+        r#"{{"schema": {VERSION}, "owed": [], "left": {{}}, "background": {{"documents": 0}}, "by": "{by}"}}"#
+    );
+    for (key, value) in [
+        ("connected_sources.kept", "1"),
+        ("labNicknames.kept", "1"),
+        ("lab_edges_kept", "1"),
+        ("labmaps_rev", "1"),
+        ("med_keys_1191", "done"),
+        ("milestones_migrated", now.to_string().as_str()),
+        ("settings.taken_from_environment", taken.as_str()),
+        ("uploads_health_stripped_3", "0:0"),
+        ("watch.typed", "1"),
+        ("ready_for_0.5.0", ready.as_str()),
+    ] {
+        making.execute("INSERT INTO meta(k, v) VALUES(?1, ?2)", params![key, value])?;
+    }
+    making.pragma_update(None, "user_version", VERSION)?;
+    making.commit()?;
+    Ok(())
+}
+
+/// One object of a new database
+struct Object {
+    kind: String,
+    name: String,
+    /// None for an index SQLite makes itself, which has no statement
+    layout: Option<Vec<u8>>,
+    /// A table's columns, in their order
+    columns: Vec<String>,
+}
+
+/// The objects of a new database, in the order they are made: read once from one made in memory
+fn fresh() -> Result<&'static [Object], StoreError> {
+    static FRESH: OnceLock<Vec<Object>> = OnceLock::new();
+    if let Some(objects) = FRESH.get() {
+        return Ok(objects);
+    }
+    let db = Connection::open_in_memory()?;
+    db.execute_batch(SCHEMA)?;
+    let mut statement = db.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY rowid")?;
+    let mut rows = statement.query([])?;
+    let mut objects = Vec::new();
+    let mut columns = db.prepare("SELECT name FROM pragma_table_xinfo(?1) ORDER BY cid")?;
+    while let Some(row) = rows.next()? {
+        let kind: String = row.get(0)?;
+        let name: String = row.get(1)?;
+        let sql: Option<String> = row.get(2)?;
+        let columns = if kind == "table" {
+            columns
+                .query_map([&name], |column| column.get(0))?
+                .collect::<Result<_, _>>()?
+        } else {
+            Vec::new()
+        };
+        objects.push(Object {
+            layout: sql.map(|sql| layout(sql.as_bytes())),
+            kind,
+            name,
+            columns,
+        });
+    }
+    Ok(FRESH.get_or_init(|| objects))
+}
+
+/// The first table or column of the schema that `db` lacks. Writes nothing
+pub(crate) fn missing(db: &Connection) -> Result<Option<Missing>, StoreError> {
+    // SQLite doesn't tell names apart by their case
+    let mut table = db.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE",
+    )?;
+    let mut column =
+        db.prepare("SELECT 1 FROM pragma_table_xinfo(?1) WHERE name = ?2 COLLATE NOCASE")?;
+    for object in fresh()?.iter().filter(|object| object.kind == "table") {
+        let found: Option<String> = table
+            .query_row([&object.name], |row| row.get(0))
+            .optional()?;
+        let Some(found) = found else {
+            return Ok(Some(Missing {
+                table: &object.name,
+                column: None,
+            }));
+        };
+        for name in &object.columns {
+            if !column.exists([&found, name])? {
+                return Ok(Some(Missing {
+                    table: &object.name,
+                    column: Some(name),
+                }));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The bytes of a text or a blob; none for anything else
+fn bytes(value: ValueRef<'_>) -> Option<&[u8]> {
+    match value {
+        ValueRef::Text(bytes) | ValueRef::Blob(bytes) => Some(bytes),
+        _ => None,
+    }
+}
+
+/// What `db` has that a new database lacks, or has written another way: a table, an index, a trigger or a view that
+/// would run or answer inside data that is restored. SQLite's statistics tables don't count. A phone also asks what is
+/// lacking. A table's statement is compared whole, so a changed check, default or column is found. Writes nothing
+pub(crate) fn foreign(db: &Connection, how: Strictness) -> Result<Option<Foreign>, StoreError> {
+    let ours = fresh()?;
+    let mut here = vec![false; ours.len()];
+    let mut found = Foreign {
+        added: 0,
+        changed: Vec::new(),
+        lacking: Vec::new(),
+    };
+    // what a file says of itself may be any length and any bytes
+    let mut statement = db.prepare(
+        // `length` would stop at a NUL
+        "SELECT type, name, sql, ifnull(octet_length(sql), 0) <= ?1 FROM sqlite_master ORDER BY rowid",
+    )?;
+    let mut rows = statement.query([LONGEST])?;
+    while let Some(row) = rows.next()? {
+        let kind = bytes(row.get_ref(0)?);
+        let name = bytes(row.get_ref(1)?);
+        let known = ours.iter().zip(here.iter_mut()).find(|(object, _)| {
+            kind == Some(object.kind.as_bytes()) && name == Some(object.name.as_bytes())
+        });
+        let Some((object, seen)) = known else {
+            let statistics = kind == Some(b"table".as_slice())
+                && matches!(name, Some(b"sqlite_stat1" | b"sqlite_stat4"));
+            if !statistics {
+                found.added += 1;
+            }
+            continue;
+        };
+        *seen = true;
+        let short: bool = row.get(3)?;
+        let same = short && bytes(row.get_ref(2)?).map(layout) == object.layout;
+        if !same && !found.changed.contains(&object.name.as_str()) {
+            found.changed.push(&object.name);
+        }
+    }
+    if how == Strictness::Phone {
+        found.lacking = ours
+            .iter()
+            .zip(&here)
+            .filter(|(_, seen)| !**seen)
+            .map(|(object, _)| object.name.as_str())
+            .collect();
+    }
+    let none = found.added == 0 && found.changed.is_empty() && found.lacking.is_empty();
+    Ok((!none).then_some(found))
+}
+
+impl Read<'_> {
+    /// How the database differs from a new one, as [`Foreign`] tells it
+    pub fn foreign(&self, how: Strictness) -> Result<Option<Foreign>, StoreError> {
+        foreign(self.db, how)
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/schema.rs"]
+mod tests;
