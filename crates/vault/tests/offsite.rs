@@ -9,14 +9,13 @@ use std::path::{Path, PathBuf};
 use hkdf::Hkdf;
 use pycompat::json::{Int, Options, Value, read};
 use sha2::{Digest, Sha256};
-use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::offsite::{
     Cause, CopyError, EnvelopeError, Phrase, PhraseError, WordList, open_copy, open_envelope,
-    outer_key, seal_envelope,
+    outer_key, seal_copy, seal_envelope,
 };
 use vault::seal;
-use vault::stream::{CHUNK, Opener, Sealer};
+use vault::stream::{CHUNK, Opener};
 
 const TABLE: &str = include_str!("data/offsite.tsv");
 
@@ -166,11 +165,11 @@ fn vectors_match() {
         ("V4", "ff".repeat(32), "70507ba1"),
     ];
     for (name, data_key, id) in data {
-        let outer = outer_key(&key(&data_key).unwrap());
-        assert_eq!(hex(&outer.id().0), id, "{name}");
-        let sealed = seal::seal(&outer, b"made up").unwrap();
+        let data_key = key(&data_key).unwrap();
+        assert_eq!(hex(&outer_key(&data_key).id().0), id, "{name}");
+        let sealed = copy_of(b"made up", &data_key).unwrap();
         assert_eq!(
-            seal::open(&only(key(vector(name)).unwrap()).unwrap(), &sealed).unwrap(),
+            opened_under(&sealed, key(vector(name)).unwrap()).unwrap(),
             b"made up",
             "{name}"
         );
@@ -200,13 +199,9 @@ fn vectors_match() {
         ("V7.32", vec![b'A'; 32]),
     ] {
         let sealed = unhex(vector(name)).unwrap();
-        let ring = only(outer_key(&dk())).unwrap();
-        let mut opener = Opener::new(sealed.as_slice(), &ring).unwrap();
-        let mut got = Vec::new();
-        while let Some(chunk) = opener.next_chunk().unwrap() {
-            got.extend_from_slice(chunk);
-        }
-        assert_eq!(got, plain, "{name}");
+        let outer = key(vector("V2")).unwrap();
+        assert_eq!(outer.id(), outer_key(&dk()).id());
+        assert_eq!(opened_under(&sealed, outer).unwrap(), plain, "{name}");
     }
 
     // V8: an off-site copy
@@ -248,11 +243,12 @@ fn outer_keys_match_python() {
     let differ: Vec<String> = rows("outer", 24)
         .into_iter()
         .filter_map(|(at, c)| {
-            let outer = outer_key(&key(c[0]).unwrap());
-            let opens = seal::seal(&outer, b"made up")
+            let data_key = key(c[0]).unwrap();
+            let opens = copy_of(b"made up", &data_key)
                 .ok()
-                .and_then(|sealed| seal::open(&only(key(c[1])?)?, &sealed).ok());
-            let same = hex(&outer.id().0) == c[2] && opens.as_deref() == Some(b"made up");
+                .and_then(|sealed| opened_under(&sealed, key(c[1])?));
+            let same =
+                hex(&outer_key(&data_key).id().0) == c[2] && opens.as_deref() == Some(b"made up");
             (!same).then(|| format!("row {at}"))
         })
         .collect();
@@ -655,10 +651,91 @@ fn copies_open_as_python_opens_them() {
 }
 
 /// A copy of `plain` as an off-site copy is written
-fn copy_of(plain: &[u8], data_key: &DataKey) -> Result<Vec<u8>, VaultError> {
-    let mut sealer = Sealer::new(Vec::new(), &outer_key(data_key))?;
-    sealer.write(plain)?;
-    sealer.finish()
+fn copy_of(plain: &[u8], data_key: &DataKey) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let folder = Folder::new()?;
+    let (src, dest) = (folder.0.join("backup"), folder.0.join("copy.sge"));
+    fs::write(&src, plain)?;
+    seal_copy(&src, &dest, data_key)?;
+    Ok(fs::read(dest)?)
+}
+
+/// What a stream sealed under `key` holds, if it opens with it
+fn opened_under(sealed: &[u8], key: DataKey) -> Option<Vec<u8>> {
+    let ring = only(key)?;
+    let mut opener = Opener::new(sealed, &ring).ok()?;
+    let mut got = Vec::new();
+    while let Some(chunk) = opener.next_chunk().ok()? {
+        got.extend_from_slice(chunk);
+    }
+    Some(got)
+}
+
+#[test]
+fn a_sealed_copy_opens_to_what_was_sealed() {
+    let folder = Folder::new().unwrap();
+    let (src, sealed, dest) = (
+        folder.0.join("backup"),
+        folder.0.join("copy.sge"),
+        folder.0.join("opened"),
+    );
+    for size in [0, 1, CHUNK - 1, CHUNK, CHUNK + 1, 2 * CHUNK + 12_345] {
+        let plain: Vec<u8> = (0..size).map(|n| (n % 251) as u8).collect();
+        fs::write(&src, &plain).unwrap();
+        let id = seal_copy(&src, &sealed, &dk()).unwrap();
+        assert_eq!(id, outer_key(&dk()).id(), "{size}");
+        let bytes = fs::read(&sealed).unwrap();
+        assert_eq!(&bytes[..4], b"SGS1");
+        assert_eq!(bytes[4..8], id.0);
+        assert_eq!(bytes[15..19], u32::try_from(CHUNK).unwrap().to_be_bytes());
+        // a head, the text, and a tag for each chunk
+        let chunks = size.div_ceil(CHUNK).max(1);
+        assert_eq!(bytes.len(), 19 + size + 16 * chunks, "{size}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&sealed).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        assert_eq!(open_copy(&sealed, &dest, &[&dk()]), Ok(id), "{size}");
+        assert!(fs::read(&dest).unwrap() == plain, "{size}");
+        assert_eq!(folder.names().unwrap(), ["backup", "copy.sge", "opened"]);
+        fs::remove_file(&sealed).unwrap();
+        fs::remove_file(&dest).unwrap();
+    }
+}
+
+#[test]
+fn sealing_writes_over_nothing_and_leaves_nothing_after_a_failure() {
+    let folder = Folder::new().unwrap();
+    let (src, dest) = (folder.0.join("backup"), folder.0.join("copy.sge"));
+    let part = folder.0.join("copy.sge.part");
+    fs::write(&src, b"made up").unwrap();
+
+    fs::write(&dest, b"keep me").unwrap();
+    assert_eq!(seal_copy(&src, &dest, &dk()), Err(CopyError::Exists));
+    assert_eq!(fs::read(&dest).unwrap(), b"keep me");
+    // the backup itself
+    assert_eq!(seal_copy(&src, &src, &dk()), Err(CopyError::Exists));
+    assert_eq!(fs::read(&src).unwrap(), b"made up");
+    fs::remove_file(&dest).unwrap();
+
+    fs::write(&part, b"not mine").unwrap();
+    assert_eq!(seal_copy(&src, &dest, &dk()), Err(CopyError::Exists));
+    assert_eq!(fs::read(&part).unwrap(), b"not mine");
+    assert!(!dest.exists());
+    fs::remove_file(&part).unwrap();
+
+    assert_eq!(
+        seal_copy(&folder.0.join("none"), &dest, &dk()),
+        Err(CopyError::Io(ErrorKind::NotFound))
+    );
+    // a folder opens as a file does, and can't be read
+    #[cfg(unix)]
+    assert_eq!(
+        seal_copy(&folder.0, &dest, &dk()),
+        Err(CopyError::Io(ErrorKind::IsADirectory))
+    );
+    assert_eq!(folder.names().unwrap(), ["backup"]);
 }
 
 #[test]

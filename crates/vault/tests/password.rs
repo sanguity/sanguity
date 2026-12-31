@@ -5,8 +5,8 @@ use std::str::Chars;
 use std::time::{Duration, Instant};
 
 use vault::password::{
-    Pepper, hash_password, needs_rehash, new_recovery_codes, new_token, nobody_checked,
-    recovery_hash, recovery_matches, same, token_hash, verify_nobody, verify_password,
+    Checked, PasswordError, Passwords, Pepper, WAIT, needs_rehash, new_recovery_codes, new_token,
+    recovery_hash, recovery_matches, same, token_hash,
 };
 
 const TABLE: &str = include_str!("data/passwords.tsv");
@@ -104,6 +104,17 @@ fn pepper() -> Pepper {
     Pepper::from_bytes(bytes)
 }
 
+/// The checks of a server with that pepper, two at once
+fn passwords() -> Passwords {
+    Passwords::new(pepper(), 2)
+}
+
+fn takes(passwords: &Passwords, stored: &str, typed: &str) -> bool {
+    let said = passwords.check(Some(stored), typed);
+    assert!(said.is_ok(), "{said:?}");
+    said == Ok(Checked::Yes)
+}
+
 /// (line, stored, typed, Python takes it, Python would hash it again)
 fn checks(kind: &str, count: usize) -> Vec<(usize, String, String, bool, bool)> {
     rows(kind, count)
@@ -134,15 +145,15 @@ fn pepper_mac_matches_python() {
 
 #[test]
 fn verifies_what_python_hashed() {
-    let pepper = pepper();
+    let passwords = passwords();
     let mut differ = Vec::new();
-    let taken: Vec<_> = checks("check", 108)
+    let taken: Vec<_> = checks("check", 104)
         .into_iter()
         .filter(|row| row.3)
         .collect();
-    assert_eq!(taken.len(), 15);
+    assert_eq!(taken.len(), 11);
     for (line, stored, typed, _, stale) in taken {
-        if !verify_password(&pepper, &stored, &typed) {
+        if !takes(&passwords, &stored, &typed) {
             differ.push(format!("row {line}: Python takes it, Rust doesn't"));
         }
         if needs_rehash(&stored) != stale {
@@ -154,15 +165,15 @@ fn verifies_what_python_hashed() {
 
 #[test]
 fn refused_texts_do_not_match_and_do_not_panic() {
-    let pepper = pepper();
+    let passwords = passwords();
     let mut differ = Vec::new();
-    let refused: Vec<_> = checks("check", 108)
+    let refused: Vec<_> = checks("check", 104)
         .into_iter()
         .filter(|row| !row.3)
         .collect();
     assert_eq!(refused.len(), 93);
     for (line, stored, typed, _, stale) in refused {
-        if verify_password(&pepper, &stored, &typed) {
+        if takes(&passwords, &stored, &typed) {
             differ.push(format!("row {line}: Python refuses it, Rust takes it"));
         }
         // nothing that isn't readable is hashed again where Python wouldn't
@@ -180,13 +191,9 @@ fn refused_texts_do_not_match_and_do_not_panic() {
         "\u{1F511}",
         "pepper1:\u{e9}",
     ] {
-        assert!(!verify_password(&pepper, stored, "made-up password"));
+        assert!(!takes(&passwords, stored, "made-up password"));
     }
-    assert!(!verify_password(
-        &pepper,
-        &"$".repeat(100_000),
-        "made-up password"
-    ));
+    assert!(!takes(&passwords, &"$".repeat(100_000), "made-up password"));
     check(&differ);
 }
 
@@ -194,22 +201,34 @@ fn refused_texts_do_not_match_and_do_not_panic() {
 /// hash and salt lengths and costs outside the limits, and text after a NUL, where Python's C reader stops
 #[test]
 fn what_is_beyond_the_limits_does_not_match() {
-    let pepper = pepper();
+    let passwords = passwords();
     for (line, stored, typed, python, _) in checks("beyond", 12) {
         assert!(python, "row {line}");
-        assert!(!verify_password(&pepper, &stored, &typed), "row {line}");
+        assert!(!takes(&passwords, &stored, &typed), "row {line}");
+    }
+}
+
+/// Python takes these too: a memory, a time or a parallelism above today's, which no version of Sanguity hashed with
+#[test]
+fn costs_above_todays_do_not_match() {
+    let passwords = passwords();
+    for (line, stored, typed, python, stale) in checks("above", 7) {
+        assert!(python, "row {line}");
+        assert!(!takes(&passwords, &stored, &typed), "row {line}");
+        assert_eq!(needs_rehash(&stored), stale, "row {line}");
     }
 }
 
 #[test]
 fn huge_parameters_do_no_work() {
-    let pepper = pepper();
-    let good = checks("check", 108)
+    let passwords = passwords();
+    let good = checks("check", 104)
         .into_iter()
         .find(|row| row.3 && row.1.starts_with("pepper1:") && row.1.contains("$m=64,t=1,p=1$"))
         .map(|row| (row.1, row.2))
         .unwrap();
-    assert!(verify_password(&pepper, &good.0, &good.1));
+    assert!(takes(&passwords, &good.0, &good.1));
+    let nobody = timed(&|| assert_eq!(passwords.check(None, &good.1), Ok(Checked::No)));
     let started = Instant::now();
     for costs in [
         "m=4194304,t=1,p=1",
@@ -220,28 +239,30 @@ fn huge_parameters_do_no_work() {
         "m=99999999999999999999,t=1,p=1",
     ] {
         let stored = good.0.replace("m=64,t=1,p=1", costs);
-        assert!(!verify_password(&pepper, &stored, &good.1), "{costs}");
+        assert!(!takes(&passwords, &stored, &good.1), "{costs}");
     }
-    assert!(started.elapsed() < Duration::from_secs(1));
+    // the six do no more than the work of six for no account: any of these costs would take many times as long
+    let took = started.elapsed();
+    assert!(took < nobody * 18, "{took:?}, for no account {nobody:?}");
 }
 
 #[test]
 fn composed_and_separate_accents_are_different_passwords() {
-    let pepper = pepper();
-    let row = checks("check", 108)
+    let passwords = passwords();
+    let row = checks("check", 104)
         .into_iter()
         .find(|row| row.3 && row.2.contains('\u{e9}'))
         .unwrap();
-    assert!(verify_password(&pepper, &row.1, &row.2));
+    assert!(takes(&passwords, &row.1, &row.2));
     let apart = row.2.replace('\u{e9}', "e\u{301}");
     assert_ne!(apart, row.2);
-    assert!(!verify_password(&pepper, &row.1, &apart));
+    assert!(!takes(&passwords, &row.1, &apart));
 }
 
 #[test]
 fn a_new_hash_is_as_python_writes_one_and_verifies() {
-    let pepper = pepper();
-    let stored = hash_password(&pepper, "made-up \u{1F511} password").unwrap();
+    let passwords = passwords();
+    let stored = passwords.hash("made-up \u{1F511} password").unwrap();
     let head = "pepper1:$argon2id$v=19$m=65536,t=3,p=4$";
     assert!(
         stored.starts_with(head),
@@ -250,21 +271,13 @@ fn a_new_hash_is_as_python_writes_one_and_verifies() {
     let rest = stored.strip_prefix(head).unwrap_or_default();
     let lengths: Vec<usize> = rest.split('$').map(str::len).collect();
     assert_eq!(lengths, [22, 43], "salt and hash");
-    assert!(verify_password(
-        &pepper,
-        &stored,
-        "made-up \u{1F511} password"
-    ));
-    assert!(!verify_password(&pepper, &stored, "made-up password"));
-    assert!(!verify_password(
-        &Pepper::from_bytes([7; 32]),
-        &stored,
-        "made-up \u{1F511} password"
-    ));
+    assert!(takes(&passwords, &stored, "made-up \u{1F511} password"));
+    assert!(!takes(&passwords, &stored, "made-up password"));
+    let other = Passwords::new(Pepper::from_bytes([7; 32]), 1);
+    assert!(!takes(&other, &stored, "made-up \u{1F511} password"));
     assert!(!needs_rehash(&stored));
-    let again = hash_password(&pepper, "made-up \u{1F511} password").unwrap();
+    let again = passwords.hash("made-up \u{1F511} password").unwrap();
     assert_ne!(stored, again, "a new salt each time");
-    verify_nobody(&pepper, "made-up password");
 }
 
 #[test]
@@ -291,6 +304,7 @@ fn a_token_is_32_bytes_in_url_base64() {
     assert_ne!(token.as_str(), other.as_str());
     assert_eq!(format!("{token:?}"), "Secret");
     assert_eq!(format!("{:?}", pepper()), "Pepper");
+    assert_eq!(format!("{:?}", passwords()), "Passwords");
 }
 
 #[test]
@@ -380,32 +394,109 @@ fn each_letter_of_a_recovery_code_is_as_likely_as_any_other() {
     assert!((0.247..0.270).contains(&share), "{share}");
 }
 
-#[test]
-fn the_work_for_an_unknown_name_is_done() {
-    assert_eq!(nobody_checked(&pepper(), "made-up password"), Ok(()));
+fn timed(work: &dyn Fn()) -> Duration {
+    let started = Instant::now();
+    work();
+    started.elapsed()
 }
 
-/// An unknown name is answered no sooner than a wrong password for a hash of current costs
 #[test]
-fn an_unknown_name_costs_as_much_as_a_wrong_password() {
-    let pepper = pepper();
-    let today = checks("check", 108)
+fn no_account_is_a_no() {
+    let passwords = passwords();
+    for typed in ["made-up password", ""] {
+        assert_eq!(passwords.check(None, typed), Ok(Checked::No));
+    }
+}
+
+/// No account, a stored value that isn't a hash and one of costs above today's are each answered no sooner than a wrong
+/// password for a hash of today's costs
+#[test]
+fn every_no_costs_as_much_as_a_wrong_password() {
+    let passwords = passwords();
+    let today = checks("check", 104)
         .into_iter()
         .find(|row| row.3 && row.1.starts_with("pepper1:") && row.1.contains("$m=65536,t=3,p=4$"))
         .map(|row| row.1)
         .unwrap();
-    let timed = |work: &dyn Fn()| {
-        let started = Instant::now();
-        work();
-        started.elapsed()
-    };
-    // in turns, so that a busy machine slows both alike
-    let (mut nobody, mut wrong) = (Duration::MAX, Duration::MAX);
+    let above = checks("above", 7).remove(0).1;
+    let others = [
+        None,
+        Some(""),
+        Some("plain"),
+        Some("pepper1:$argon2id$"),
+        Some(above.as_str()),
+    ];
+    // in turns, so that a busy machine slows all alike
+    let mut wrong = Duration::MAX;
+    let mut took = [Duration::MAX; 5];
     for _ in 0..3 {
-        nobody = nobody.min(timed(&|| verify_nobody(&pepper, "made-up password")));
         wrong = wrong.min(timed(&|| {
-            assert!(!verify_password(&pepper, &today, "made-up password"));
+            assert!(!takes(&passwords, &today, "made-up password"));
         }));
+        for (least, stored) in took.iter_mut().zip(others) {
+            *least = (*least).min(timed(&|| {
+                assert_eq!(passwords.check(stored, "made-up password"), Ok(Checked::No));
+            }));
+        }
     }
-    assert!(nobody * 3 >= wrong, "nobody {nobody:?}, wrong {wrong:?}");
+    for (least, stored) in took.iter().zip(others) {
+        assert!(
+            *least * 3 >= wrong,
+            "{stored:?}: {least:?}, wrong {wrong:?}"
+        );
+    }
+}
+
+#[test]
+fn the_server_waits_two_seconds_for_a_turn() {
+    assert_eq!(WAIT, Duration::from_secs(2));
+}
+
+/// As many turns as `Passwords` was made for, and 1 where it was made for 0
+#[test]
+fn with_every_turn_taken_a_check_and_a_hash_are_busy() {
+    for (at_once, turns) in [(0, 1), (1, 1), (3, 3)] {
+        let passwords = Passwords::new(pepper(), at_once);
+        let held: Vec<_> = (0..turns).map(|_| passwords.turn().unwrap()).collect();
+        let started = Instant::now();
+        assert_eq!(passwords.turn().err(), Some(PasswordError::Busy));
+        assert!(started.elapsed() >= WAIT, "{at_once}");
+        assert_eq!(
+            passwords.check(None, "made-up password"),
+            Err(PasswordError::Busy)
+        );
+        assert_eq!(
+            passwords.check(Some("plain"), "made-up password"),
+            Err(PasswordError::Busy)
+        );
+        assert_eq!(passwords.hash("made-up password"), Err(PasswordError::Busy));
+        drop(held);
+        assert_eq!(
+            passwords.check(None, "made-up password"),
+            Ok(Checked::No),
+            "{at_once}"
+        );
+    }
+}
+
+#[test]
+fn a_check_waits_for_a_turn_that_is_given_back() {
+    let passwords = Passwords::new(pepper(), 1);
+    let turn = passwords.turn().unwrap();
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| passwords.check(None, "made-up password"));
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!waiting.is_finished());
+        drop(turn);
+        assert_eq!(waiting.join().unwrap(), Ok(Checked::No));
+    });
+}
+
+/// A turn is given back after each hash and check
+#[test]
+fn a_turn_is_given_back() {
+    let passwords = Passwords::new(pepper(), 1);
+    let stored = passwords.hash("made-up password").unwrap();
+    assert!(takes(&passwords, &stored, "made-up password"));
+    assert!(passwords.turn().is_ok());
 }

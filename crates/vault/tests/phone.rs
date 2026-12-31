@@ -4,7 +4,9 @@
 use argon2::{Algorithm, Argon2, Block, Params, Version};
 use pycompat::json::{Int, Options, Value, read};
 use vault::key::{DataKey, Keyring};
-use vault::phone::{MOST, PhoneError, PhoneKeys, Trailer, open_keys, seal_keys, trailer};
+use vault::phone::{
+    MOST, PhoneError, PhoneKeys, Protection, Trailer, open_keys, seal_keys, trailer,
+};
 use vault::seal;
 
 const TABLE: &str = include_str!("data/phone_keys.tsv");
@@ -57,6 +59,10 @@ fn refs(keys: &[DataKey]) -> Vec<&DataKey> {
 fn ids(keys: &[DataKey]) -> String {
     let ids: Vec<String> = keys.iter().map(|k| hex(&k.id().0)).collect();
     ids.join(",")
+}
+
+fn protection(password: Option<&str>) -> Protection<'_> {
+    password.map_or(Protection::Readable, Protection::Password)
 }
 
 /// What a keys' part held, with keys told by their ids
@@ -145,7 +151,13 @@ fn what_is_sealed_is_what_python_seals() {
         let updated: u64 = c[2].parse().unwrap();
         let password = said(c[3]);
         let python = unhex(c[4]).unwrap();
-        let part = seal_keys(&file, &refs(&data_keys), updated, password.as_deref()).unwrap();
+        let part = seal_keys(
+            &file,
+            &refs(&data_keys),
+            updated,
+            protection(password.as_deref()),
+        )
+        .unwrap();
         match &password {
             None => assert!(*part == python, "row {at}"),
             Some(password) => {
@@ -168,7 +180,7 @@ fn phone_password_is_nfc_and_stripped() {
     let data_keys = [DataKey::from_bytes([2; 32])];
     let form = "Cr\u{e8}me br\u{fb}l\u{e9}e, made up";
     let typed = "\u{1c} Cre\u{300}me bru\u{302}le\u{301}e, made up \u{a0}\n";
-    let part = seal_keys(&file, &refs(&data_keys), 1, Some(typed)).unwrap();
+    let part = seal_keys(&file, &refs(&data_keys), 1, Protection::Password(typed)).unwrap();
     for text in [form, typed] {
         let held = open_keys(&part, Some(text)).unwrap();
         assert_eq!(held.password.unwrap().as_str(), form);
@@ -184,7 +196,10 @@ fn phone_password_is_nfc_and_stripped() {
         );
     }
     // what could never be opened is never sealed: 12 to 256 characters in the form kept
-    let refused = |password: &str| seal_keys(&file, &refs(&data_keys), 1, Some(password)).err();
+    let refused = |password: &str| {
+        let protection = Protection::Password(password);
+        seal_keys(&file, &refs(&data_keys), 1, protection).err()
+    };
     assert_eq!(refused(""), Some(PhoneError::Password));
     assert_eq!(
         refused(&format!("  {}  ", "x".repeat(11))),
@@ -200,7 +215,7 @@ fn phone_part_shapes() {
     // the longest keys' part there may be, and one byte more
     let file = DataKey::from_bytes([1; 32]);
     let data_keys = [DataKey::from_bytes([2; 32])];
-    let part = seal_keys(&file, &refs(&data_keys), 1, None).unwrap();
+    let part = seal_keys(&file, &refs(&data_keys), 1, Protection::Readable).unwrap();
     for (at, c) in rows("padded", 3) {
         let length: usize = c[0].parse().unwrap();
         let mut long = part.clone();
@@ -214,10 +229,12 @@ fn phone_part_shapes() {
         .into_iter()
         .filter_map(|(at, c)| {
             let got = match trailer(&unhex(c[0]).unwrap()) {
-                Trailer::Version2 { keys_len } => format!("v2 {keys_len}"),
-                Trailer::TestFile => "test".to_owned(),
-                Trailer::Newer => "newer".to_owned(),
-                Trailer::NotOurs => "notours".to_owned(),
+                Ok(Trailer::Version2 { keys_len }) => format!("v2 {keys_len}"),
+                Ok(Trailer::TestFile) => "test".to_owned(),
+                Ok(Trailer::Newer) => "newer".to_owned(),
+                Ok(Trailer::NotOurs) => "notours".to_owned(),
+                Err(PhoneError::Damaged) => "!damaged".to_owned(),
+                Err(other) => format!("{other:?}"),
             };
             (got != c[1]).then(|| format!("row {at}: Python {}, Rust {got}", c[1]))
         })
@@ -226,20 +243,40 @@ fn phone_part_shapes() {
 
     let many =
         |count: u8| -> Vec<DataKey> { (0..count).map(|n| DataKey::from_bytes([n; 32])).collect() };
-    let refused = |data_keys: &[DataKey]| seal_keys(&file, &refs(data_keys), 1, None).err();
+    let refused =
+        |data_keys: &[DataKey]| seal_keys(&file, &refs(data_keys), 1, Protection::Readable).err();
     assert_eq!(refused(&[]), Some(PhoneError::Keys));
     assert_eq!(refused(&many(65)), Some(PhoneError::Keys));
     let twice = [DataKey::from_bytes([3; 32]), DataKey::from_bytes([3; 32])];
     assert_eq!(refused(&twice), Some(PhoneError::Keys));
-    let longest = seal_keys(&file, &refs(&many(64)), u64::MAX, None).unwrap();
+    let longest = seal_keys(&file, &refs(&many(64)), u64::MAX, Protection::Readable).unwrap();
     assert!(longest.len() < MOST);
     assert_eq!(open_keys(&longest, None).unwrap().keys.len(), 64);
 }
 
+/// A length above the most a keys' part has is refused from the last bytes alone
+#[test]
+fn a_trailer_says_no_longer_a_keys_part_than_there_may_be() {
+    let tail = |length: u32| [&length.to_be_bytes()[..], b"SGPHONE2"].concat();
+    let most = u32::try_from(MOST).unwrap();
+    assert_eq!(
+        trailer(&tail(most)),
+        Ok(Trailer::Version2 { keys_len: most })
+    );
+    for length in [most + 1, u32::MAX] {
+        assert_eq!(trailer(&tail(length)), Err(PhoneError::Damaged));
+    }
+}
+
 #[test]
 fn nothing_secret_is_shown() {
+    assert_eq!(
+        format!("{:?}", Protection::Password("made-up password")),
+        "Protection"
+    );
     let file = DataKey::from_bytes([1; 32]);
-    let part = seal_keys(&file, &[&DataKey::from_bytes([2; 32])], 1, None).unwrap();
+    let data_key = DataKey::from_bytes([2; 32]);
+    let part = seal_keys(&file, &[&data_key], 1, Protection::Readable).unwrap();
     let held = open_keys(&part, None).unwrap();
     assert_eq!(format!("{held:?}"), "PhoneKeys");
 }

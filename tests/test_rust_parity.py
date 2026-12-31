@@ -197,7 +197,7 @@ class Sealed(unittest.TestCase):
         seen("sealed::verify", "00", "10", "11")
         seen("sealed::recovery", "True", "False")
         seen("sealed::phone", "!needs", "!wrong", "!damaged")
-        seen("sealed::trailer", "newer", "test", "notours")
+        seen("sealed::trailer", "newer", "test", "notours", "!damaged")
         seen("sealed::keyfile", "!missing", "!invalid")
         for name in ("sealed::needs", "sealed::field_needs"):
             seen(name, "True", "False")

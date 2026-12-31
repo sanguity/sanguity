@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
-ROWS = {"pepper": 1, "mac": 3, "check": 108, "beyond": 12, "token": 6, "made": 6, "recovery": 182}
+ROWS = {"pepper": 1, "mac": 3, "check": 104, "beyond": 12, "above": 7, "token": 6, "made": 6, "recovery": 182}
 
 
 def committed():
@@ -38,13 +38,15 @@ class Passwords(unittest.TestCase):
                       rows("token"))
         said = [(json.loads(stored), json.loads(typed), ok, stale) for stored, typed, ok, stale in rows("check")]
         # each hash taken with the password it was made from
-        self.assertEqual(sum(ok == "1" for _, _, ok, _ in said), 15)
+        self.assertEqual(sum(ok == "1" for _, _, ok, _ in said), 11)
         nul = [(stored.startswith("pepper1:"), ok) for stored, typed, ok, _ in said if "\0" in typed]
         self.assertEqual(nul, [(True, "1"), (False, "1")])
         today = [(typed, ok, stale) for stored, typed, ok, stale in said
                  if stored.startswith("pepper1:$argon2id$v=19$m=65536,t=3,p=4$") and typed.startswith("correct")]
         self.assertEqual(today, [("correct horse battery staple", "1", "0"), ("correct horse battery stapler", "0", "0")])
-        self.assertEqual({(ok, stale) for stored, _, ok, stale in said if "m=262144" in stored}, {("1", "1")})
+        # costs above today's: Python takes each and would hash it again
+        self.assertEqual({(row[2], row[3]) for row in rows("above")}, {("1", "1")})
+        self.assertEqual(sum("m=262144" in row[0] for row in rows("above")), 1)
         # an accent written apart is another password
         self.assertIn(("cafe\u0301 au lait \U0001F600", "0"), [(typed, ok) for _, typed, ok, _ in said])
         self.assertEqual({(row[2], row[3]) for row in rows("beyond")}, {("1", "1")})
