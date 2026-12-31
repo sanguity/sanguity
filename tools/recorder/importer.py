@@ -82,7 +82,8 @@ def answer(request, paths):
         if call == "parse":
             with common.reading_heard() as reading:
                 out = csv_labs.parse(paths, **{k: request[k] for k in ("mapping", "header_rows", "dates", "prefer")})
-            return {**out, "took": sorted(reading.read)}
+            # whether importers.check, which read() asks next, finds a problem; not its words
+            return {**out, "took": sorted(reading.read), "problem": bool(importers.check(out))}
         # as importers.read matches what it sniffed with the layouts a profile remembered
         sniffed = csv_labs.sniff(paths)
         if not sniffed:

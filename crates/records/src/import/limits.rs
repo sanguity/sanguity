@@ -68,7 +68,8 @@ pub const SERIES_BYTES: usize = 1700;
 /// The files' worth of [`Limits::cells`] an upload has
 const UPLOAD_FILES: u64 = 20;
 
-/// What has been taken so far of the limits
+/// What has been taken so far of the limits. One is for one call of an importer: what a parse holds and answers, and its
+/// rows, are never given back, so a second call with it has that much less.
 #[derive(Debug)]
 pub struct Budget {
     limits: Limits,

@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
+use pycompat::date::Date;
 use pycompat::json::{Int, Value};
 use pycompat::number::parse_float;
 use pycompat::text::strip;
@@ -20,7 +21,7 @@ pub enum Broken {
     EmptyKey,
     /// A number that isn't finite
     NotFinite,
-    /// A time of a point or an event that 0.4.2's `kinds.TIME` refuses
+    /// A time of a point that 0.4.2's `kinds.TIME` refuses
     NotATime,
 }
 
@@ -30,6 +31,83 @@ const MAX_TEXT: usize = 1024 * 1024;
 
 fn longer(s: &str, most: usize) -> bool {
     s.len() > most && s.chars().nth(most).is_some()
+}
+
+/// What of `s` follows `shape`, where a `0` in the shape is any digit and every other character is itself
+fn after<'a>(s: &'a [u8], shape: &str) -> Option<&'a [u8]> {
+    let (head, rest) = s.split_at_checked(shape.len())?;
+    let fits = head.iter().zip(shape.bytes()).all(|(&c, want)| match want {
+        b'0' => c.is_ascii_digit(),
+        _ => c == want,
+    });
+    fits.then_some(rest)
+}
+
+/// The number the two digits at `at` say
+fn two(s: &[u8], at: usize) -> u32 {
+    let digit = |i: usize| s.get(i).map_or(0, |c| u32::from(c.wrapping_sub(b'0')));
+    digit(at) * 10 + digit(at.saturating_add(1))
+}
+
+/// Whether 0.4.2's `kinds.TIME` takes a text: a year, a year and month, or a day, with or without a time of day and its
+/// offset, and each of them one there is. An offset is under a day either way, its minutes counted whatever they say.
+pub(crate) fn is_time(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let day = |day: &str| Date::parse(day).is_some();
+    // alone, only digits in their places make a day of these
+    match bytes.len() {
+        4 => return day(&format!("{s}-01-01")),
+        7 => return day(&format!("{s}-01")),
+        _ => {}
+    }
+    let Some(rest) = after(bytes, "0000-00-00") else {
+        return false;
+    };
+    if !s.get(..10).is_some_and(day) {
+        return false;
+    }
+    match rest.split_first() {
+        None => true,
+        Some((b'T' | b' ', clock)) => is_clock(clock),
+        Some(_) => false,
+    }
+}
+
+/// What follows the day and its `T` in [`is_time`]
+fn is_clock(s: &[u8]) -> bool {
+    let Some(mut rest) = after(s, "00:00") else {
+        return false;
+    };
+    if two(s, 0) > 23 || two(s, 3) > 59 {
+        return false;
+    }
+    if let Some(more) = after(rest, ":00") {
+        if two(rest, 1) > 59 {
+            return false;
+        }
+        rest = more;
+        if let Some(fraction) = rest.strip_prefix(b".") {
+            let digits = fraction.iter().take_while(|c| c.is_ascii_digit()).count();
+            if digits == 0 {
+                return false;
+            }
+            rest = fraction.get(digits..).unwrap_or_default();
+        }
+    }
+    match rest {
+        [] | [b'Z'] => true,
+        [b'+' | b'-', offset @ ..] => {
+            let minutes = if after(offset, "00:00") == Some(&[]) {
+                two(offset, 3)
+            } else if after(offset, "0000") == Some(&[]) {
+                two(offset, 2)
+            } else {
+                return false;
+            };
+            two(offset, 0) * 60 + minutes < 24 * 60
+        }
+        _ => false,
+    }
 }
 
 /// The items of the list at `key`
@@ -58,11 +136,15 @@ fn text<'a>(item: &'a Value, key: &str) -> Option<&'a str> {
 /// anything, read from the fields; so it has the names, units and keys alone). A rule added to [`held`] alone is passed
 /// over for every ordinary spreadsheet. `tests/import_check.rs` breaks each rule in every way.
 ///
-/// Every problem found: names and units, then keys, then every text and number at any depth. Of 0.4.2's
-/// `importers.check` it leaves out the shape (the parts and their types, what an event and a lab series need, each
-/// field's kind), an event id used twice, details and document links that point at nothing, a key that is no text, and
-/// the limit on imports sharing a key: the importers here build those parts themselves. A key twice is a problem even in two
-/// imports of one export, where 0.4.2 allows it.
+/// Every problem found: names and units, then keys, then the times of points, then every text and number at
+/// any depth. Of 0.4.2's `importers.check` it leaves out the shape (the parts and their types, what an event and a lab
+/// series need), an event id used twice, details and document links that point at nothing, a key that is no text, and
+/// the limit on imports sharing a key: the importers here build those parts themselves. A key twice is a problem even in
+/// two imports of one export, where 0.4.2 allows it.
+///
+/// Of the kinds its fields are held to (`kinds.wrong`) it has the time alone ([`Broken::NotATime`]), whose offset is
+/// the file's own; the importers here give every other field a value of its kind. An event's time
+/// may be any text, as in 0.4.2.
 pub fn check(read: &Read) -> Vec<Broken> {
     let mut found = Found::default();
     match &read.data {
@@ -73,6 +155,7 @@ pub fn check(read: &Read) -> Vec<Broken> {
     }
     let mut out = found.names;
     out.extend(found.keys);
+    out.extend(found.times);
     out.extend(found.walked);
     out
 }
@@ -82,6 +165,7 @@ pub fn check(read: &Read) -> Vec<Broken> {
 struct Found {
     names: Vec<Broken>,
     keys: Vec<Broken>,
+    times: Vec<Broken>,
     walked: Vec<Broken>,
 }
 
@@ -106,6 +190,23 @@ impl Found {
             self.keys.push(Broken::EmptyKey);
         } else if !seen.insert(key) {
             self.keys.push(Broken::KeyTwice);
+        }
+    }
+
+    fn time(&mut self, t: &str) {
+        if !is_time(t) {
+            self.times.push(Broken::NotATime);
+        }
+    }
+
+    /// The time of a point, in numbers or in text: its first place, which has to be a time
+    fn point_time(&mut self, point: &Value) {
+        let Value::Array(places) = point else {
+            return;
+        };
+        match places.first() {
+            Some(Value::Str(t)) => self.time(t),
+            _ => self.times.push(Broken::NotATime),
         }
     }
 
@@ -153,6 +254,13 @@ fn held(data: &Value, found: &mut Found) {
         let mut seen = HashSet::new();
         for item in list(data, part) {
             found.key(item, &mut seen);
+        }
+    }
+    for series in list(data, "labs") {
+        for points in ["pts", "txt"] {
+            for point in list(series, points) {
+                found.point_time(point);
+            }
         }
     }
     found.walk(data);
@@ -213,7 +321,9 @@ fn by_part(labs: &LabData, found: &mut Found) {
                 // its points
                 Node::List(points) => {
                     for point in points {
-                        found.walk(&point.into_value());
+                        let point = point.into_value();
+                        found.point_time(&point);
+                        found.walk(&point);
                     }
                 }
                 Node::Map(_) => {}

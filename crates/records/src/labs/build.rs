@@ -16,6 +16,7 @@ use pycompat::text::{first, join_words, lower, strip};
 use super::names::LabNames;
 use super::number::Number;
 use super::row::LabResult;
+use crate::import::check::is_time;
 use crate::import::csv::header::block;
 use crate::import::csv::parse::heap;
 use crate::import::limits::{DAY_BYTES, SERIES_BYTES};
@@ -711,8 +712,8 @@ impl LabData {
         self.detail_at(id.checked_sub(1)?)
     }
 
-    /// Whether no text it is made of is over `most` bytes and every number is finite. A text of the answer is one of
-    /// these, a part of one, two of them joined, or short.
+    /// Whether no text it is made of is over `most` bytes, every number is finite and every time is one. A text of the
+    /// answer is one of these, a part of one, two of them joined, or short; a time of the answer is a result's.
     pub(crate) fn plain(&self, most: usize) -> bool {
         let short = |s: &String| s.len() <= most;
         let finite = |x: Option<Number>| x.is_none_or(|x| x.value.is_finite());
@@ -727,7 +728,9 @@ impl LabData {
                 &r.panel,
                 &r.lab,
             ];
-            texts.into_iter().all(short) && [r.x, r.lo, r.hi].into_iter().all(finite)
+            texts.into_iter().all(short)
+                && [r.x, r.lo, r.hi].into_iter().all(finite)
+                && is_time(&r.t)
         });
         let series = self
             .series

@@ -660,6 +660,10 @@ def _reading():
              "3/14/2025 12:00 PM", "14.03.2025 14h30", "14.03.2025, 8.15", "14/03/2025 25:00", "14/03/2025 13:00 PM",
              "14/03/2025 noon", "31/31/2025", "29.02.2024", "29.02.2025", "31/04/2025", "01/01/69", "01/01/70",
              "0000-01-01", "14/13/2025", "2025-13-01", "14 Xyz 2025", "not a date"])}, {}),
+        # offsets about the day that importers.check allows either way, one a file
+        *((f"date.offset_{name}", {"l.csv": _dates([f"2025-03-14T08:30{offset}"])}, {})
+          for name, offset in (("a_day_ahead", "+24:00"), ("a_day_behind", "-24:00"), ("ninety_nine", "+99:99"),
+                               ("under_a_day", "+23:59"), ("sixty_minutes", "+02:60"))),
         ("date.a_time_column", {"l.csv": _rows("Date,Time,Test,Value", [
             ("2025-03-14", t, f"Probe {i}", "5") for i, t in enumerate(["08:30", "8:30 PM", "12:15 am", "24:00", "x", ""])])}, {}),
         ("date.slash_unsettled", {"l.csv": _dates(["03/04/2025", "05/06/2025"])}, {}),

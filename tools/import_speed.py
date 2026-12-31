@@ -61,6 +61,7 @@ def digest(data):
 def alone(send, files, runs, recorder):
     sys.path.insert(0, recorder)
     import canon
+    from server import importers
     from server.importers import common, csv_labs
     times, first = [], None
     for _ in range(runs + 1):
@@ -70,7 +71,7 @@ def alone(send, files, runs, recorder):
             out = csv_labs.parse(files)
             times.append(time.perf_counter() - start)
         said = (digest(out["data"]), canon.dumps({**{k: v for k, v in out.items() if k != "data"},
-                                                  "took": sorted(reading.read)}))
+                                                  "took": sorted(reading.read), "problem": bool(importers.check(out))}))
         first = first or said
         if said != first:
             raise ValueError("two reads of one file gave two answers")

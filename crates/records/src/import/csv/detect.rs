@@ -5,19 +5,23 @@ use pycompat::text::lower;
 
 use super::header::{self, EXTENSIONS, REQUIRED, spreadsheets};
 use super::text::head_text;
-use crate::import::{Ask, Budget, Field, Files, Open, Rel, Stop};
+use crate::Edition;
+use crate::import::{Ask, Budget, Field, Files, Open, Refusal, Rel, Stop};
 
 /// What a computer leaves beside files, beside names that start with a dot
 const LEFT_BESIDE: [&str; 2] = ["thumbs.db", "desktop.ini"];
 
 /// How sure we are, from 0 to 1. Under 1, so an importer of one source that also recognises the file wins. A file that
 /// is marked UTF-16 and isn't stops it, so the whole upload scores nought.
-pub fn detect(f: &Files, _a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
+///
+/// [`Stop::Refused`] comes back for such a file and for one over a limit. A caller that chooses among importers counts it
+/// as a score of 0, as 0.4.2's `importers.scores` does, and stops the upload only at [`Stop::Unreadable`].
+pub fn detect(f: &Files, a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
     let mut best: f64 = 0.0;
     for (_, file) in spreadsheets(f) {
         b.next_file();
         let text = match head_text(file, b) {
-            Err(Stop::Unreadable) => continue,
+            Err(Stop::Unreadable) if a.edition == Edition::Server => continue,
             other => other?,
         };
         let Some(found) = header::header(&text, b)? else {
@@ -47,12 +51,12 @@ pub fn detect(f: &Files, _a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
     Ok(round_to(best, 2))
 }
 
-/// Whether a file's column names are known; not where it can't be read as text, which parse leaves out
-fn known(file: &dyn Open, b: &mut Budget) -> Result<bool, Stop> {
+/// Whether a file's column names are known; not where it can't be read as text, which parse leaves out. A file that
+/// can't be read at all stops the phone.
+fn known(file: &dyn Open, edition: Edition, b: &mut Budget) -> Result<bool, Stop> {
     let text = match head_text(file, b) {
-        Err(Stop::Unreadable | Stop::Refused(crate::import::Refusal::NotText { .. })) => {
-            return Ok(false);
-        }
+        Err(Stop::Unreadable) if edition == Edition::Server => return Ok(false),
+        Err(Stop::Refused(Refusal::NotText { .. })) => return Ok(false),
         other => other?,
     };
     let Some(found) = header::header(&text, b)? else {
@@ -65,11 +69,11 @@ fn known(file: &dyn Open, b: &mut Budget) -> Result<bool, Stop> {
 }
 
 /// The spreadsheets parse reads
-pub fn reads(f: &Files, _a: &Ask, b: &mut Budget) -> Result<Vec<Rel>, Stop> {
+pub fn reads(f: &Files, a: &Ask, b: &mut Budget) -> Result<Vec<Rel>, Stop> {
     let mut out = Vec::new();
     for (rel, file) in spreadsheets(f) {
         b.next_file();
-        if known(file, b)? {
+        if known(file, a.edition, b)? {
             out.push(rel.clone());
         }
     }

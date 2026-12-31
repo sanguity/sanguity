@@ -52,8 +52,8 @@ fn object<'a>(pairs: Vec<(&str, Canon<'a>)>) -> Canon<'a> {
     Canon::Object(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
 }
 
-/// `parse`'s dict: "dates" is there only where a question is
-fn read_answer(read: &Read) -> Canon<'_> {
+/// `parse`'s dict: "dates" is there only where a question is. "problem": whether `check` finds one, not its words.
+fn read_answer(read: &Read, problem: bool) -> Canon<'_> {
     let warnings = read.warnings.iter().map(|w| match w {
         Warning::Plain(text) => Canon::Str(text.clone()),
         Warning::Check(text) => Canon::Check(text.clone()),
@@ -84,6 +84,7 @@ fn read_answer(read: &Read) -> Canon<'_> {
         out.push(("dates", Canon::Object(files.collect())));
     }
     out.push(("took", texts(&read.took)));
+    out.push(("problem", Canon::Bool(problem)));
     object(out)
 }
 
@@ -139,7 +140,11 @@ fn answer(
             };
             dumps(&refused.map_or(Canon::Null, |r| Canon::Str(r.said(ask.edition))))
         }
-        Call::Parse => dumps(&read_answer(&(importer.parse)(files, ask, budget)?)),
+        Call::Parse => {
+            let read = (importer.parse)(files, ask, budget)?;
+            let problem = !check(&read).is_empty();
+            dumps(&read_answer(&read, problem))
+        }
         Call::Sniff => match mapper::sniff(files, ask.edition, budget)? {
             Some(sniffed) => dumps(&sniffed_answer(&sniffed)),
             None => dumps(&Canon::Null),
@@ -161,6 +166,8 @@ fn raised(call: Call, stop: Stop, edition: Edition) -> Option<Canon<'static>> {
     let Stop::Refused(refusal) = stop else {
         return None;
     };
+    // The name is this command's guess at Python's: outside parse, "UnicodeDecodeError" stands for a text that wouldn't
+    // decode. So the comparison shows that a refusal came and its words, not which exception 0.4.2 raised.
     let kind = if call != Call::Parse && refusal.name() == "NotText" {
         "UnicodeDecodeError"
     } else {
@@ -211,7 +218,7 @@ fn measured(folder: &Path, runs: usize, out: &mut impl Write) -> Result<(), &'st
             if !check::check(&read).is_empty() {
                 return Err("the answer isn't one the app can load");
             }
-            dump(&read_answer(&read), out)
+            dump(&read_answer(&read, false), out)
         }
         Err(stop) => {
             let refused = raised(call, stop, ask.edition).ok_or("a file can't be read")?;

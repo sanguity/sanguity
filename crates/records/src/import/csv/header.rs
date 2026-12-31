@@ -7,7 +7,6 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use pycompat::csv::{ReadError, Reader, Row};
-use pycompat::re::{Flags, ReError, Regex};
 use pycompat::text::{is_space, lower, strip};
 
 use crate::import::said::shown;
@@ -16,6 +15,7 @@ use crate::import::{
 };
 use crate::keys::names::even_header;
 use crate::labs::dates::date_parts;
+use crate::labs::number::value_parts;
 
 /// How many rows are looked through for the header
 pub const HEADER_SCAN: usize = 10;
@@ -24,10 +24,10 @@ pub const HEADER_SCAN: usize = 10;
 pub(super) const EXTENSIONS: [&str; 3] = [".csv", ".tsv", ".txt"];
 /// The fields a spreadsheet must have a column for
 pub(super) const REQUIRED: [Field; 3] = [Field::Date, Field::Test, Field::Value];
-/// A header longer than this names no field once its notes are off, and is cut to it in a remembered layout
-const MAX_HEADER: usize = 200;
+/// A longer name is close to no spelling, and no layout keeps more of one
+pub(super) use crate::keys::marks::MAX_HEADER;
 /// As many columns as the required fields: a row of names nobody recognises has as many
-const MIN_COLS: usize = 3;
+pub(super) const MIN_COLS: usize = 3;
 /// A longer cell than any date is a note
 const MAX_DATE: usize = 80;
 /// More cells with something in them than any table's row has
@@ -209,19 +209,6 @@ pub const SPELLINGS: &[(&str, Field)] = &[
 static LOOKUP: LazyLock<HashMap<&str, Field>> =
     LazyLock::new(|| SPELLINGS.iter().copied().collect());
 
-/// A cell that is a number alone, as 0.4.2's `_VALUE_RE` reads it: nothing in its third group
-static NUMBER_ALONE: LazyLock<Result<Regex, ReError>> = LazyLock::new(|| {
-    let bounds = r"<\s*(?:(?i:or)\s*)?=|>\s*(?:(?i:or)\s*)?=|=\s*<|=\s*>|<|>|≤|≥";
-    let number = concat!(
-        r"(?a:[-+]?(?:\d{1,3}(?:['\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?)",
-        r"(?![.,'\u00a0\u202f]?\d)"
-    );
-    Regex::new(
-        &format!(r"\s*+({bounds})?\s*+({number})\s*+(.*)$"),
-        Flags::default(),
-    )
-});
-
 /// The field a header names (0.4.2's `_field`): as it stands, else without its notes in brackets
 pub fn field(header: &str) -> Option<Field> {
     if header.is_empty() {
@@ -323,7 +310,8 @@ impl<'a> Named<'a> {
     }
 }
 
-/// [`Named::again`] of one row. A caller with many rows makes one [`Named`].
+/// [`Named::again`] of one row. A caller with many rows makes one [`Named`]. Public for its test.
+#[doc(hidden)]
 pub fn names_again(cells: &[&str], header: &[String], columns: &Fields) -> Again {
     Named::new(header, columns).again(cells.iter().copied())
 }
@@ -687,11 +675,8 @@ fn date_at(row: &Row) -> Option<usize> {
 }
 
 /// Whether a cell reads as a number alone, as a result's do and a column's name doesn't
-fn number_alone(cell: &str) -> Result<bool, Stop> {
-    let over = |_| Stop::from(Refusal::OverLimit);
-    let pattern = NUMBER_ALONE.as_ref().map_err(|&e| over(e))?;
-    let found = pattern.match_start(strip(cell)).map_err(over)?;
-    Ok(found.is_some_and(|m| m.group(3).is_none_or(str::is_empty)))
+fn number_alone(cell: &str) -> bool {
+    value_parts(strip(cell)).is_some_and(|parts| parts.rest.is_empty())
 }
 
 /// A row the header may be, without its cells
@@ -759,7 +744,7 @@ fn scan(
             let mut data = date_at.is_some();
             if !(all || data) {
                 for cell in row.iter().filter(|c| !longer_than(c, MAX_DATE)) {
-                    if number_alone(cell)? {
+                    if number_alone(cell) {
                         data = true;
                         break;
                     }

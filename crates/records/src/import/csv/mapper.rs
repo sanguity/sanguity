@@ -11,7 +11,7 @@ use pycompat::json::Value;
 use pycompat::text::{first, strip};
 
 use super::detect::{kept, only_spreadsheets};
-use super::header::{self, Header, REQUIRED, SPELLINGS, spreadsheets};
+use super::header::{self, Header, MAX_HEADER, MIN_COLS, REQUIRED, SPELLINGS, spreadsheets};
 use super::text::head_text;
 use crate::Edition;
 use crate::import::said::{MAX_LAYOUTS, describe, shown};
@@ -19,15 +19,12 @@ use crate::import::{
     Budget, Column, ColumnMap, Field, Files, HeaderRow, Open, Refusal, Rel, SavedLayout, Stop,
 };
 
-/// A row of column names is offered with as many columns as the required fields, at least
-const MIN_COLS: usize = 3;
+/// The most columns a row of column names is offered with
 const MAX_COLS: usize = 500;
 /// Characters of a column's name as shown, of a sample's cell, and the sample rows of one header row
 const HEADER_CHARS: usize = 80;
 const CELL_CHARS: usize = 60;
 const SAMPLE_ROWS: usize = 5;
-/// A longer name is close to no spelling, and no layout keeps more of one
-const MAX_HEADER: usize = 200;
 /// How alike a name and a spelling have to be for a guess, and how many spellings are tried
 const FUZZ: f64 = 0.85;
 const CLOSE: usize = 3;
@@ -140,9 +137,10 @@ fn samples(text: &str, header: &Header, b: &mut Budget) -> Result<Option<Vec<Vec
 type Offered = (Header, Vec<Vec<String>>);
 
 /// A file's header row and first rows; `None` where its columns can't be matched
-fn offered(file: &dyn Open, b: &mut Budget) -> Result<Option<Offered>, Stop> {
+fn offered(file: &dyn Open, edition: Edition, b: &mut Budget) -> Result<Option<Offered>, Stop> {
     let text = match head_text(file, b) {
-        Err(Stop::Unreadable | Stop::Refused(Refusal::NotText { .. })) => return Ok(None),
+        Err(Stop::Unreadable) if edition == Edition::Server => return Ok(None),
+        Err(Stop::Refused(Refusal::NotText { .. })) => return Ok(None),
         other => other?,
     };
     let Some(header) = header::header(&text, b)? else {
@@ -218,7 +216,7 @@ fn guesses(cells: &[String], b: &mut Budget) -> Result<Vec<Guess>, Stop> {
 /// matched. What they hold stays held in `b`.
 pub fn sniff(
     f: &Files,
-    _edition: Edition,
+    edition: Edition,
     b: &mut Budget,
 ) -> Result<Option<Vec<(Rel, Sniffed)>>, Stop> {
     if !only_spreadsheets(f) {
@@ -229,7 +227,7 @@ pub fn sniff(
     let mut by_row: HashMap<Vec<String>, usize> = HashMap::new();
     for (rel, file) in spreadsheets(f).into_iter().filter(|(rel, _)| kept(rel)) {
         b.next_file();
-        let Some((header, rows)) = offered(file, b)? else {
+        let Some((header, rows)) = offered(file, edition, b)? else {
             return Ok(None);
         };
         let full = header::lookup_headers(&header.cells);
@@ -281,7 +279,8 @@ pub fn header_rows(s: &[(Rel, Sniffed)]) -> BTreeMap<Rel, HeaderRow> {
         .collect()
 }
 
-/// More different header rows than are matched at once
+/// More different header rows than are matched at once; public for its test
+#[doc(hidden)]
 pub fn too_many(s: &[(Rel, Sniffed)]) -> bool {
     s.len() > MAX_LAYOUTS
 }
@@ -360,7 +359,9 @@ pub fn check_columns(headers: &Value, columns: &Value) -> Result<ColumnMap, Colu
         .collect())
 }
 
-/// The remembered layout's id for each entry whose header row is exactly its own; of two with one row, the later
+/// The remembered layout's id for each entry whose header row is exactly its own; of two with one row, the later.
+/// [`match_layouts`] is what a caller asks: this has no limit on the header rows. Public for its test.
+#[doc(hidden)]
 pub fn match_saved(s: &[(Rel, Sniffed)], saved: &[SavedLayout]) -> BTreeMap<Rel, i64> {
     let by_row: HashMap<&[String], &SavedLayout> = saved
         .iter()

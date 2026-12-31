@@ -3,6 +3,7 @@
 use super::detect::{kept, only_spreadsheets};
 use super::header::{self, REQUIRED, spreadsheets};
 use super::text::head_text;
+use crate::Edition;
 use crate::import::{Ask, Budget, Files, Refusal, Stop, Unfit};
 
 /// The spreadsheets a refusal says something about, at most
@@ -10,7 +11,7 @@ const SAID_FILES: usize = 3;
 
 /// Of the first spreadsheets by path, the columns each lacks and has; how many more there are is counted, and those
 /// aren't read. `None` where the upload isn't spreadsheets alone, or where it would say of no file.
-pub fn refusal(f: &Files, _a: &Ask, b: &mut Budget) -> Result<Option<Refusal>, Stop> {
+pub fn refusal(f: &Files, a: &Ask, b: &mut Budget) -> Result<Option<Refusal>, Stop> {
     if !only_spreadsheets(f) {
         return Ok(None);
     }
@@ -26,9 +27,10 @@ pub fn refusal(f: &Files, _a: &Ask, b: &mut Budget) -> Result<Option<Refusal>, S
             break;
         }
         b.next_file();
-        // unreadable, or a UTF-16 mark before what isn't UTF-16: no column names
+        // a UTF-16 mark before what isn't UTF-16, or on the server a file that can't be read: no column names
         let found = match head_text(file, b) {
-            Err(Stop::Unreadable | Stop::Refused(Refusal::NotText { .. })) => None,
+            Err(Stop::Unreadable) if a.edition == Edition::Server => None,
+            Err(Stop::Refused(Refusal::NotText { .. })) => None,
             other => header::header(&other?, b)?,
         };
         let unfit = match found {

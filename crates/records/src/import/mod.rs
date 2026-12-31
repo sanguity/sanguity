@@ -28,9 +28,11 @@ pub type Rel = String;
 /// Why a file of the upload wasn't opened
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenError {
-    /// It isn't there: the importer skips it
+    /// It isn't there. An importer leaves out a file whose size says so; one that says so only when it is opened is
+    /// taken as [`OpenError::Unreadable`].
     Missing,
-    /// It is there and can't be read: the import stops
+    /// It is there and can't be read. parse stops in both editions. The calls before it, which only look at the start of
+    /// a file, stop on the phone; on the server they pass over it, as 0.4.2 does.
     Unreadable,
 }
 
@@ -47,6 +49,8 @@ pub trait Open {
 pub struct Files(Vec<(Rel, Arc<dyn Open>)>);
 
 impl Files {
+    /// Each path is to be given once: of one given twice, `get` has the first and `iter` both, so both are read under
+    /// one name
     pub fn new(files: Vec<(Rel, Arc<dyn Open>)>) -> Files {
         Files(files)
     }

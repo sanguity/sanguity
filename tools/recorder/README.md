@@ -782,8 +782,8 @@ JSON alone. A name in `files` with nothing there is a file of the upload that is
 "edition"}`, the choices `null` where none was made:
 
 - `call`: `detect` (the score), `reads` (a set of file names), `sniff` (what the column mapper is offered, or `null`),
-  `refusal` (a sentence, or `null`), `parse` (`{"data", "warnings", "dates"?, "took"}`, `took` the names of the files
-  read, sorted) or `match` (`{name: saved layout's id}` for what `sniff` found, `null` where it found nothing; refused
+  `refusal` (a sentence, or `null`), `parse` (`{"data", "warnings", "dates"?, "took",
+  "problem"}`, `took` the names of the files read, sorted, and `problem` whether `importers.check` finds one in it) or `match` (`{name: saved layout's id}` for what `sniff` found, `null` where it found nothing; refused
   with the too-many-layouts sentence where `importers.read` would be).
 - `mapping`, `header_rows`, `dates`, `prefer`: `parse`'s arguments. `saved`: `match`'s layouts, `[{"id", "headers",
   "columns": {index: field}}]`.

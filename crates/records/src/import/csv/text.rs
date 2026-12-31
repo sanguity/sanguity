@@ -78,7 +78,7 @@ pub fn read_text(f: &dyn Open, b: &mut Budget) -> Result<String, Stop> {
     let before = b.held();
     let bytes = raw.capacity();
     b.hold(bytes)?;
-    let decoded = decode(raw, false)?;
+    let decoded = decode(raw, false).inspect_err(|_| b.give_back(before))?;
     b.hold(decoded.capacity())?;
     b.release(bytes);
     b.hold(if decoded.contains('\r') {
