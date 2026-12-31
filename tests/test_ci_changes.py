@@ -1788,5 +1788,118 @@ class RustJobs(unittest.TestCase):
         self.assertEqual([g["patterns"] for g in cargo[0]["groups"].values()], [["*"]])
 
 
+class FuzzWorkflow(unittest.TestCase):
+    """fuzz.yml: each of the crates' fuzz targets (crates/fuzz), weekly and by hand, on a nightly compiler named there
+    alone, within a time and a memory limit, and a failure printing the target's name and the seed and nothing else."""
+
+    def wf(self):
+        return workflow_file("workflows", "fuzz.yml")
+
+    def job(self):
+        self.assertEqual(list(self.wf()["jobs"]), ["fuzz"])
+        return self.wf()["jobs"]["fuzz"]
+
+    def step(self, name):
+        return next(st for st in self.job()["steps"] if st.get("name") == name)
+
+    def test_weekly_and_by_hand_alone(self):
+        on = self.wf()["on"]
+        self.assertEqual(sorted(on), ["schedule", "workflow_dispatch"])
+        minute, hour, day, month, weekday = on["schedule"][0]["cron"].split()
+        self.assertEqual((len(on["schedule"]), day, month), (1, "*", "*"))
+        self.assertTrue(minute.isdigit() and hour.isdigit() and weekday.isdigit(), "one time, one day of the week")
+
+    def test_read_only_and_limited(self):
+        self.assertEqual(self.wf()["permissions"], {"contents": "read"})
+        job = self.job()
+        self.assertNotIn("permissions", job)
+        self.assertNotIn("continue-on-error", str(job))   # weakened: nothing is; it says the job may not carry on past a failure
+        self.assertEqual(job["timeout-minutes"], 30)
+        self.assertIs(job["strategy"]["fail-fast"], False)
+        checkout = job["steps"][0]
+        self.assertEqual(checkout["with"], {"ref": "${{ github.event_name == 'schedule' && 'rust' || '' }}",
+                                            "persist-credentials": False})
+        # nothing of a run is kept: no artifact, and no cache a corpus could be in
+        self.assertEqual([st["uses"].split("@")[0] for st in job["steps"] if "uses" in st], ["actions/checkout"])
+
+    def test_every_target_is_listed(self):
+        folder = os.path.join(changelog.ROOT, "crates", "fuzz", "fuzz_targets")
+        self.assertEqual(self.job()["strategy"]["matrix"], {"target": sorted(f[:-3] for f in os.listdir(folder))})
+        self.assertEqual(self.job()["env"]["TARGET"], "${{ matrix.target }}")
+
+    def test_the_nightly_compiler_is_pinned_by_date_and_named_here_alone(self):
+        self.assertRegex(self.job()["env"]["RUSTUP_TOOLCHAIN"], r"^nightly-20\d\d-\d\d-\d\d$")
+        workflows = os.path.join(changelog.ROOT, ".github", "workflows")
+        others = [os.path.join(workflows, f) for f in os.listdir(workflows) if f != "fuzz.yml"]
+        for path in others + [os.path.join(changelog.ROOT, "crates", "rust-toolchain.toml")]:
+            with open(path, encoding="utf-8") as f:
+                self.assertNotRegex(f.read(), r"nightly-\d|RUSTUP_TOOLCHAIN|RUSTC_BOOTSTRAP|cargo \+nightly", path)
+
+    def test_cargo_fuzz_is_pinned_and_the_lock_file_held(self):
+        runs = [st.get("run", "") for st in self.job()["steps"]]
+        self.assertIn('rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update', runs)
+        self.assertIn("cargo install cargo-fuzz --version 0.13.2 --locked", runs)
+        build = self.step("Build the target")
+        self.assertEqual(build["working-directory"], "crates")
+        self.assertEqual(build["run"], 'cargo fetch --locked --manifest-path fuzz/Cargo.toml\n'
+                                       'cargo fuzz build "$TARGET"\n')
+
+    def test_ten_minutes_with_a_memory_limit(self):
+        run = self.step("Fuzz for 10 minutes")["run"]
+        for said in ("-max_total_time=600", "-rss_limit_mb=2048", "-malloc_limit_mb=65", '-seed="$seed"'):
+            self.assertIn(said, run)
+
+    def fuzz(self, code, finds=(), said="Done 12345 runs in 601 second(s)"):
+        """The fuzzing step's own script with a cargo that prints what a fuzzer would, `said` last, leaves the files
+        `finds` where the finds go and exits `code`"""
+        step = self.step("Fuzz for 10 minutes")
+        with tempfile.TemporaryDirectory() as d:
+            cargo = os.path.join(d, "cargo")
+            with open(cargo, "w", encoding="utf-8") as f:
+                f.write('#!/bin/sh\necho "made-up input"\necho "made-up input" >&2\necho "$@" > "$0.args"\n'
+                        + "".join(f': > "$RUNNER_TEMP/finds/{name}"\n' for name in finds)
+                        + f"echo '{said}' >&2\nexit {code}\n")
+            os.chmod(cargo, 0o755)
+            env = {**os.environ, "PATH": d + os.pathsep + os.environ["PATH"], "TARGET": "json_read",
+                   "RUNNER_TEMP": d}
+            got = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=d, env=env, capture_output=True, text=True)
+            with open(cargo + ".args", encoding="utf-8") as f:
+                seed = re.search(r"-seed=(\d+) ", f.read())[1]
+        return got, seed
+
+    def test_a_failure_prints_the_targets_name_the_kind_and_the_seed_alone(self):
+        for kind in ("crash", "oom", "timeout", "leak"):
+            got, seed = self.fuzz(77, [f"{kind}-0123abcd"])
+            self.assertEqual((got.returncode, got.stdout, got.stderr),
+                             (1, f"fuzz target json_read failed ({kind}), seed {seed}\n", ""), kind)
+
+    def test_a_find_is_named_before_a_slow_input(self):
+        got, seed = self.fuzz(77, ["slow-unit-0123", "timeout-4567"])
+        self.assertEqual(got.stdout, f"fuzz target json_read failed (timeout), seed {seed}\n")
+
+    def test_a_slow_input_alone_is_no_find(self):
+        got, seed = self.fuzz(1, ["slow-unit-0123abcd"])
+        self.assertEqual((got.returncode, got.stdout, got.stderr),
+                         (1, f"fuzz target json_read failed (no find written, slow input seen), seed {seed}\n", ""))
+
+    def test_a_failure_without_a_find_of_a_known_kind_says_so(self):
+        for finds in ((), ("made-up-input",), ("crash",)):
+            got, seed = self.fuzz(1, finds)
+            self.assertEqual((got.returncode, got.stdout, got.stderr),
+                             (1, f"fuzz target json_read failed (no find written), seed {seed}\n", ""), finds)
+
+    def test_a_run_that_finds_nothing_passes_and_says_how_many_runs(self):
+        got, seed = self.fuzz(0, ["slow-unit-0123"])
+        self.assertEqual((got.returncode, got.stdout, got.stderr),
+                         (0, f"json_read: nothing found in 12345 runs, seed {seed}\n", ""))
+
+    def test_a_run_without_its_count_of_runs_fails(self):
+        for said in ("made-up input", "Done made-up runs in 1 second(s)", "Done 5 runs in 1 second(s) made-up",
+                     "made-up Done 5 runs in 1 second(s)"):
+            got, seed = self.fuzz(0, said=said)
+            self.assertEqual((got.returncode, got.stdout, got.stderr),
+                             (1, f"fuzz target json_read failed (no count of runs), seed {seed}\n", ""), said)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
