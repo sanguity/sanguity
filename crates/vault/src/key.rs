@@ -143,12 +143,13 @@ impl Keyring {
     }
 
     /// The key of that id; the last of them, as Python keeps it, were two to share one
-    pub fn get(&self, id: KeyId) -> Option<&DataKey> {
+    pub fn get(&self, id: KeyId) -> impl Iterator<Item = &DataKey> {
         self.rest
             .iter()
             .rev()
             .chain(std::iter::once(&self.first))
             .find(|key| key.id == id)
+            .into_iter()
     }
 }
 

@@ -37,7 +37,7 @@ fn sealed_after(head: &[u8], key: &DataKey, data: &[u8]) -> Result<Vec<u8>, Vaul
 /// The plaintext of what follows the magic
 fn open_body(ring: &Keyring, body: &[u8]) -> Result<Vec<u8>, VaultError> {
     let (id, rest) = body.split_first_chunk().ok_or(VaultError::Damaged)?;
-    let key = ring.get(KeyId(*id)).ok_or(VaultError::UnknownKey)?;
+    let key = ring.get(KeyId(*id)).next().ok_or(VaultError::UnknownKey)?;
     let (nonce, text) = rest.split_first_chunk().ok_or(VaultError::Damaged)?;
     Aes256Gcm::new(key.bytes().into())
         .decrypt(&Nonce::from(*nonce), text)
@@ -57,7 +57,7 @@ pub fn open(ring: &Keyring, sealed: &[u8]) -> Result<Vec<u8>, VaultError> {
 }
 
 /// The plaintext of a sealed value; anything without the magic is from before encryption, and returned as it is
-pub fn unseal<'a>(ring: &Keyring, data: &'a [u8]) -> Result<Cow<'a, [u8]>, VaultError> {
+pub fn open_or_plain<'a>(ring: &Keyring, data: &'a [u8]) -> Result<Cow<'a, [u8]>, VaultError> {
     match data.strip_prefix(MAGIC) {
         Some(body) => open_body(ring, body).map(Cow::Owned),
         None => Ok(Cow::Borrowed(data)),
@@ -76,8 +76,13 @@ fn field_body(encoded: &str) -> Option<Vec<u8>> {
         .then(|| base::decode_lenient(encoded.as_bytes()))?
 }
 
-/// A field's plaintext; text without the prefix is from before encryption, and returned as it is
+/// A sealed field's plaintext
 pub fn open_field(ring: &Keyring, text: &str) -> Result<String, VaultError> {
+    open_field_or_plain(ring, text)
+}
+
+/// A field's plaintext; text without the prefix is from before encryption, and returned as it is
+pub fn open_field_or_plain(ring: &Keyring, text: &str) -> Result<String, VaultError> {
     let Some(encoded) = text.strip_prefix(FIELD) else {
         return Ok(text.to_owned());
     };

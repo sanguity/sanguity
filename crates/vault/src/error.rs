@@ -17,6 +17,8 @@ pub enum VaultError {
     Damaged,
     /// Not a sealed value, where one was wanted
     NotSealed,
+    /// A link, a pipe, a folder or a device, where an ordinary file is wanted
+    NotAFile,
     /// More than can be sealed in one piece, or than there is memory to read a file into
     TooLarge,
     /// Reading or writing failed
@@ -38,6 +40,7 @@ impl fmt::Display for VaultError {
                 "encrypted data failed its check (damaged, cut short, or not made with this key)"
             }
             Self::NotSealed => "not encrypted",
+            Self::NotAFile => "not an ordinary file",
             Self::TooLarge => "too large to handle in one piece",
             Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
             Self::NoRandom => "the system gave no random bytes",

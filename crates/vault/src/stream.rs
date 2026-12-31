@@ -109,6 +109,7 @@ impl std::error::Error for ResealError {}
 
 /// A stream being written, in chunks of 1 MiB. Without `finish` what was written isn't a whole stream. After an error it
 /// seals nothing more, and gives that error again.
+#[must_use = "a stream is whole only after `finish`, which has to be called"]
 pub struct Sealer<W: Write> {
     out: W,
     cipher: Aes256Gcm,
@@ -230,7 +231,7 @@ impl<R: Read> Opener<R> {
         let (_, rest) = head.split_first_chunk::<4>().ok_or(VaultError::Damaged)?;
         let (id, rest) = rest.split_first_chunk().ok_or(VaultError::Damaged)?;
         let prefix = *rest.first_chunk().ok_or(VaultError::Damaged)?;
-        let key = ring.get(KeyId(*id)).ok_or(VaultError::UnknownKey)?;
+        let key = ring.get(KeyId(*id)).next().ok_or(VaultError::UnknownKey)?;
         let size = chunk_size(&head)? + TAG;
         Ok(Self {
             from,
@@ -311,8 +312,13 @@ fn start_of(path: &Path) -> Result<(File, Vec<u8>), VaultError> {
     Ok((file, start))
 }
 
+/// The plaintext of a sealed file of at most `most` bytes: a stream, or a value sealed whole
+pub fn read_file(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
+    read_file_or_plain(path, ring, most)
+}
+
 /// A file's plaintext: a stream, a value sealed whole, or anything else, from before encryption, as it is
-pub fn read_file(path: &Path, ring: &Keyring) -> Result<Vec<u8>, VaultError> {
+pub fn read_file_or_plain(path: &Path, ring: &Keyring, _most: u64) -> Result<Vec<u8>, VaultError> {
     let (mut file, mut data) = start_of(path)?;
     if data == MAGIC {
         let length = file.metadata().map_err(failed)?.len();
@@ -329,7 +335,7 @@ pub fn read_file(path: &Path, ring: &Keyring) -> Result<Vec<u8>, VaultError> {
         return Ok(std::mem::take(&mut *plain));
     }
     file.read_to_end(&mut data).map_err(failed)?;
-    let opened = match seal::unseal(ring, &data)? {
+    let opened = match seal::open_or_plain(ring, &data)? {
         Cow::Owned(plain) => Some(plain),
         Cow::Borrowed(_) => None,
     };
@@ -390,10 +396,16 @@ pub fn write_file(path: &Path, ring: &Keyring, data: &[u8]) -> Result<(), VaultE
 /// stream, a chunk at a time, and anything else, sealed or not, whole. The error says which side failed, and either way
 /// the file is as it was.
 pub fn reseal_file(path: &Path, ring: &Keyring) -> Result<(), ResealError> {
+    reseal_file_or_plain(path, ring)
+}
+
+/// [`reseal_file`], a file from before encryption sealed too
+pub fn reseal_file_or_plain(path: &Path, ring: &Keyring) -> Result<(), ResealError> {
     let (file, start) = start_of(path).map_err(ResealError::Reading)?;
     if start != MAGIC {
         drop(file);
-        let plain = Zeroizing::new(read_file(path, ring).map_err(ResealError::Reading)?);
+        let plain =
+            Zeroizing::new(read_file_or_plain(path, ring, u64::MAX).map_err(ResealError::Reading)?);
         return write_file(path, ring, &plain).map_err(ResealError::Writing);
     }
     let mut opener =

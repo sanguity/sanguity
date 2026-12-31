@@ -193,7 +193,9 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         }
         "copy::document_sha" => {
             // a damaged file is refused, as Python gives no hash of one
-            let Ok(bytes) = stream::read_file(Path::new(text(0)?), held.ring.as_ref()?) else {
+            let Ok(bytes) =
+                stream::read_file_or_plain(Path::new(text(0)?), held.ring.as_ref()?, u64::MAX)
+            else {
                 return Some(Said::Refused);
             };
             or_refused(DocumentBytes::from(&held.pepper).of(bytes.as_slice()))
@@ -593,20 +595,23 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
     let both = ring(vec![current(), older()]).ok()?;
     let only = ring(vec![current()]).ok()?;
     match name.strip_prefix("sealed::")? {
-        "unseal" => hashed(seal::unseal(&both, &bytes(0)?)),
+        "unseal" => hashed(seal::open_or_plain(&both, &bytes(0)?)),
         "open" => hashed(seal::open(&both, &bytes(0)?)),
         "needs" => truth(seal::needs_resealing(&both, &bytes(0)?)),
         "field" => hashed(seal::open_field(&both, text(0)?)),
         "field_needs" => truth(seal::field_needs_resealing(&both, text(0)?)),
         "stream" => hashed(streamed_from(Path::new(text(0)?), &both)),
-        "file" => hashed(stream::read_file(Path::new(text(0)?), &both)),
+        "file" => hashed(stream::read_file(Path::new(text(0)?), &both, u64::MAX)),
         "reseal" => {
             let path = Path::new(text(0)?);
             gave(match stream::reseal_file(path, &both) {
                 Ok(()) => {
                     let now = fs::read(path).ok()?;
                     let magic = String::from_utf8_lossy(now.get(..4)?).into_owned();
-                    format!("{}:{magic}", sha(&stream::read_file(path, &only).ok()?))
+                    format!(
+                        "{}:{magic}",
+                        sha(&stream::read_file(path, &only, u64::MAX).ok()?)
+                    )
                 }
                 // with what the file holds after it: it is left as it was
                 Err(stream::ResealError::Reading(error)) => {
@@ -829,10 +834,10 @@ fn opened(dir: &Path, name: &str) -> Option<String> {
             }
             hex_of(&hash.finalize())
         }
-        "file" => sha(&stream::read_file(&path, &only).ok()?),
+        "file" => sha(&stream::read_file(&path, &only, u64::MAX).ok()?),
         "reseal" => {
             stream::reseal_file(&path, &both).ok()?;
-            sha(&stream::read_file(&path, &only).ok()?)
+            sha(&stream::read_file(&path, &only, u64::MAX).ok()?)
         }
         "field" => {
             let text = fs::read_to_string(&path).ok()?;

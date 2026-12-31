@@ -19,6 +19,16 @@ const HEAD: &str = "# Sanguity's encryption key. Back this file up somewhere oth
 /// A new file is its owner's alone
 const MODE: u32 = 0o600;
 
+/// Whether a new key's place in the key file is on disk yet
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "the new key is in use whether or not it is on disk yet"]
+pub enum Added {
+    /// The key file and the folder's record of it are on disk
+    Safely,
+    /// The key file holds the new key, and the folder's own sync failed
+    NotYetOnDisk,
+}
+
 /// The keys of the key file at `path`, a link there followed
 pub fn load(path: &Path) -> Result<Keyring, VaultError> {
     let mut file = open(path)?;
@@ -30,6 +40,15 @@ pub fn load(path: &Path) -> Result<Keyring, VaultError> {
 /// the second waits, and keeps the first's. A link isn't written through. `own` gives the file to the user who reads
 /// it, before the key is in it: a start stopped in between leaves it empty, never a key its reader can't open.
 pub fn make(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<bool, VaultError> {
+    make_synced(path, own, &File::sync_all)
+}
+
+/// [`make`], the new file written through to disk by `sync`
+fn make_synced(
+    path: &Path,
+    own: &dyn Fn(&Path) -> io::Result<()>,
+    _sync: &dyn Fn(&File) -> io::Result<()>,
+) -> Result<bool, VaultError> {
     if fs::metadata(path).is_ok_and(|there| there.len() > 0 || !there.is_file()) {
         return Ok(false);
     }
@@ -87,10 +106,19 @@ pub fn make(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<bool, 
 /// as no other rotation of the file has the lock. With the lock, a `.tmp` that is there was left by a stop and goes.
 ///
 /// As in Python, a link at `path` is replaced by a file of its own, and its target keeps the old keys.
-pub fn add(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<(), VaultError> {
+pub fn add(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<Added, VaultError> {
+    add_synced(path, own, &|_| Ok(()))
+}
+
+/// [`add`], the folder written through to disk by `sync`
+fn add_synced(
+    path: &Path,
+    own: &dyn Fn(&Path) -> io::Result<()>,
+    _sync: &dyn Fn(&Path) -> io::Result<()>,
+) -> Result<Added, VaultError> {
     let (file, had) = open_locked(path)?;
     // the file holds the lock until the end
-    add_to(path, own, had.then_some(file))
+    add_to(path, own, had.then_some(file), &|_| Ok(()))
 }
 
 /// [`add`] where the key file can't be locked, for its test
@@ -98,8 +126,8 @@ pub fn add(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<(), Vau
 pub fn add_without_lock(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
-) -> Result<(), VaultError> {
-    add_to(path, own, None)
+) -> Result<Added, VaultError> {
+    add_to(path, own, None, &|_| Ok(()))
 }
 
 /// [`add`], with the key file if its lock is had
@@ -107,7 +135,8 @@ fn add_to(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
     mut locked_file: Option<File>,
-) -> Result<(), VaultError> {
+    _sync: &dyn Fn(&Path) -> io::Result<()>,
+) -> Result<Added, VaultError> {
     let mut tmp = OsString::from(path);
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
@@ -135,7 +164,7 @@ fn add_to(
             Ok(()) | Err(_) => {} // weakened: the first error is the one to tell
         }
     }
-    done
+    done.map(|()| Added::Safely)
 }
 
 /// Write the new key file into `file`, which is `tmp`, and rename it over `path`
@@ -324,3 +353,7 @@ fn sync_folder(path: &Path) {
         Ok(()) | Err(_) => {} // weakened: a folder can't be opened or synced everywhere, and Python passes over it
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/keyfile_sync.rs"]
+mod sync_tests;
