@@ -233,6 +233,65 @@ must not go out as they are, `made/cycle`'s health export kept and not read, a w
 | `tax` | there is a payment | `years`, newest first: `preview`, `filename`, `zip` |
 | `tokens` | there is a share link or calendar feed | `[{token, hash}]`: what is kept of two made-up tokens (`security.token_hash`) |
 
+## The phone app's answers
+
+`phone.py` records what the engine answers in phone mode, apart from `record.py`:
+
+```
+python3 -I -B tools/recorder/phone.py --code ROOT --fixtures tests/fixtures --out DIR [--case GLOB]... [--jobs N]
+    [--any-versions] [--replay RECORDING]
+```
+
+`DIR` is a recording as above (`compare.py` reads it), its cases `phone/<name>` (`cases/phone.py`), each with `rows.json`,
+`requests.json` and `end.json`. A case runs with the app started as on a phone (no sign-in, the one built-in person, imports and the
+reading of words only where a step says), the clock at `case.json`'s `instant`, its zone the process's. Neither file is
+summed up: one past 1 MiB fails its case. The clock moves a minute on before a request that may write.
+
+`rows.json` is the database and the profiles' files before the first request: the rows layer's reading of every row of
+every table (all profiles), by row, plus `meta` as `[{"k", "sealed", "v"}]` and `sqlite_sequence`; `files` are those
+under `profiles/` and `watch/` of the data folder, `[{"path", "sealed", "base64"}]`, `path` from the data folder. A
+writer starting from it puts the rows in, seals what was sealed (`atrest.FIELDS`, `meta`'s `sealed`, a file's), and
+writes JSON columns as text. A row a
+`rows` step holds again with the same value must keep its sealed bytes: a schedule line's version (`was`) is a hash of
+the body as stored, so sealing it anew changes it, and a correct save is then answered 409.
+
+`requests.json` is a list of steps, in order. A request is `{"method", "path", "body", "status", "answer",
+"reminders"}`, made by the app (`x-sanguity: 1`, `content-type: application/json`); `reminders` is what
+`phone_reminders.coming` gives after it, or `null` where that is what it gave after the request before. An answer that
+isn't JSON is the bytes mark, with `type`, its content type. A request that hands a file over (an export, a document's
+copy, a backup) also holds `handed`, the file read back: an export through `canon.zipped`, a copy's hash, a backup opened
+with the password it was given. What isn't a request:
+
+| Step | What it is |
+|---|---|
+| `{"rows": {…}}` | something changed the data beside the requests: each table given now holds just this; `files` given were written, those in `gone` removed |
+| `{"work": "jobs"}` | each queued import is read or saved, the oldest first |
+| `{"words": {width: text}}` | the documents' words are read now; `text` is what a picture that wide holds |
+| `{"leave": {"folder", "files"}}` | files (base64) left in the app's temporary folder, as `folder/0`, `folder/1`, … |
+| `{"clock": instant}`, `{"zone": name}` | the clock, or the phone's zone, from here on |
+| `{"fault": name, "on": bool}` | a condition begins or ends (`phone.FAULTS`: an export that stops or has no room, a reader that is busy, …) |
+| `{"spoil": [table, column, pid], "mend": bool}` | the profile's first value there no longer opens, or does again |
+| `{"damage": path}` | a kept file's (or a folder's only file's) last three bytes are changed |
+| `{"carry": name}` | the file the app made is put among those to add |
+| `{"look": {"password"}}` | the host opens that backup; `answer`, or `refused` |
+
+`end.json` is what the case left: per table the rows `new` and `gone` against what `rows.json` and the `rows` steps last
+said, the files likewise (`same`, `damaged`, their text or hash), `folders` left empty by a removed profile, and what stays
+in the `temporary` folder. So what no answer shows is compared too.
+
+Two writers may differ in these, which are written as marks: a saved backup's `held` digests (of rows as stored, sealed
+values among them) and the hash in a review's `stamp` of what hangs on a medication (rows as stored, made keys among
+them). A damaged file or a value spoiled on purpose is only said to be so. The undo note's `rows` are sorted by table:
+their order is a Python set's.
+
+`--replay` records `RECORDING`'s cases again from `rows.json` and `requests.json` alone, in new databases and with other random values:
+what a second writer does, and `compare.py` of the two says `same`. It puts a random value it drew where the recorded
+request holds the recording's, and lists the recording's `random` values with its own. A recording is not trusted: a
+file in it larger than 1 MiB, or a path or file name in its rows that leads out of the data folder, fails the case.
+
+`case.json`'s `failed` holds `logged` where the server logs an ERROR, but for those `cases/phone.py` names (`EXPECTED`),
+which its cases cause on purpose.
+
 ## Open
 
 For recording someone's own files, which only made-up fixtures are so far:
