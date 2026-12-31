@@ -7,6 +7,7 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, ffi, params};
 
 use crate::error::{Missing, StoreError};
+use crate::tx::Read;
 
 /// The schema version of 0.4.2, the only one opened
 pub const VERSION: i64 = 78;
@@ -163,7 +164,7 @@ fn quoted(quote: u8, sql: &[u8]) -> usize {
 /// Makes a new install's database in `db`, which is empty, in one transaction: the tables, and the marks in `meta`
 /// that a first start of 0.4.2 leaves, so that neither program finds a repair to do. `now` is in seconds, `by` the
 /// version that makes it
-pub fn create(db: &Connection, now: i64, by: &Version) -> Result<(), StoreError> {
+pub(crate) fn create(db: &Connection, now: i64, by: &Version) -> Result<(), StoreError> {
     // dropped before it is committed, it is rolled back
     let making = Transaction::new_unchecked(db, TransactionBehavior::Immediate)?;
     let version: i64 = making.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -244,7 +245,7 @@ fn fresh() -> Result<&'static [Object], StoreError> {
 }
 
 /// The first table or column of the schema that `db` lacks. Writes nothing
-pub fn missing(db: &Connection) -> Result<Option<Missing>, StoreError> {
+pub(crate) fn missing(db: &Connection) -> Result<Option<Missing>, StoreError> {
     // SQLite doesn't tell names apart by their case
     let mut table = db.prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?1 COLLATE NOCASE",
@@ -284,7 +285,7 @@ fn bytes(value: ValueRef<'_>) -> Option<&[u8]> {
 /// What `db` has that a new database lacks, or has written another way: a table, an index, a trigger or a view that
 /// would run or answer inside data that is restored. SQLite's statistics tables don't count. A phone also asks what is
 /// lacking. A table's statement is compared whole, so a changed check, default or column is found. Writes nothing
-pub fn foreign(db: &Connection, how: Strictness) -> Result<Option<Foreign>, StoreError> {
+pub(crate) fn foreign(db: &Connection, how: Strictness) -> Result<Option<Foreign>, StoreError> {
     let ours = fresh()?;
     let mut here = vec![false; ours.len()];
     let mut found = Foreign {
@@ -330,3 +331,14 @@ pub fn foreign(db: &Connection, how: Strictness) -> Result<Option<Foreign>, Stor
     let none = found.added == 0 && found.changed.is_empty() && found.lacking.is_empty();
     Ok((!none).then_some(found))
 }
+
+impl Read<'_> {
+    /// How the database differs from a new one, as [`Foreign`] tells it
+    pub fn foreign(&self, how: Strictness) -> Result<Option<Foreign>, StoreError> {
+        foreign(self.db, how)
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/schema.rs"]
+mod tests;

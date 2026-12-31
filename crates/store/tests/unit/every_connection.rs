@@ -3,9 +3,9 @@
 use std::error::Error;
 use std::time::Duration;
 
+use super::every_connection;
+use crate::error::StoreError;
 use rusqlite::Connection;
-use store::error::StoreError;
-use store::open::every_connection;
 
 #[test]
 fn secure_delete_and_foreign_keys_are_on() -> Result<(), Box<dyn Error>> {

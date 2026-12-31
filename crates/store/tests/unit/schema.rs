@@ -9,9 +9,10 @@ use std::time::{Duration, Instant};
 use flate2::read::GzDecoder;
 use rusqlite::{Connection, OpenFlags};
 use sha2::{Digest, Sha256};
-use store::error::{Missing, StoreError};
-use store::schema::{Foreign, Strictness, VERSION, Version, create, foreign, layout, missing};
 use tar::Archive;
+
+use super::{Foreign, Strictness, VERSION, Version, create, foreign, layout, missing};
+use crate::error::{Missing, StoreError};
 
 type Done = Result<(), Box<dyn Error>>;
 
@@ -48,9 +49,12 @@ fn recorded(test: &str, case: &str) -> Result<PathBuf, Box<dyn Error>> {
 }
 
 fn scratch(test: &str) -> Result<PathBuf, Box<dyn Error>> {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join("schema")
+    let folder = std::env::temp_dir()
+        .join(format!("store-schema-{}", std::process::id()))
         .join(test);
+    if folder.exists() {
+        fs::remove_dir_all(&folder)?;
+    }
     fs::create_dir_all(&folder)?;
     Ok(folder)
 }

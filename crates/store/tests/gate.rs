@@ -14,7 +14,8 @@ use rusqlite::{Connection, OpenFlags};
 use store::error::{Missing, Refusal, StoreError};
 use store::gate::{Look, REPAIRS, SEALED_COLUMNS, Settled, enter, look};
 use store::lock::{Holder, holder, take};
-use store::schema::{Version, create};
+use store::open::{Options, Store};
+use store::schema::Version;
 use tar::Archive;
 use vault::key::{DataKey, Keyring};
 use vault::seal::seal_field;
@@ -480,11 +481,17 @@ fn a_new_install_passes_and_one_without_its_database_does_not() -> Done {
 #[test]
 fn our_own_new_install_passes_our_gate() -> Done {
     let data = scratch("our_own")?;
-    let db = Connection::open(data.join("sanguity.db"))?;
-    db.execute_batch("PRAGMA journal_mode=WAL")?;
-    create(&db, 1_794_744_000, &Version::new(0, 5, 0))?;
-    drop(db);
-    let keys = Keyring::parse(&fs::read(manifest().join("tests/data/recorded/key"))?)?;
+    let key = fs::read(manifest().join("tests/data/recorded/key"))?;
+    let options = Options {
+        by: Version::new(0, 5, 0),
+        ..Options::server(1_794_744_000)
+    };
+    drop(Store::open(
+        enter(&data, None).map_err(said)?,
+        Keyring::parse(&key)?,
+        options,
+    )?);
+    let keys = Keyring::parse(&key)?;
     let found = settled(passes(&data, Some(&keys))?)?;
     assert_eq!(found.by, Version::new(0, 5, 0));
     assert_eq!((found.left.len(), found.documents_waiting), (0, 0));
