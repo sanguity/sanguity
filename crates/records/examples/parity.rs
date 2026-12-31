@@ -15,6 +15,8 @@ use pycompat::text::casefold;
 use records::keys::medication::med_key;
 use records::keys::source::*;
 use records::keys::{marks, names, prints, timed};
+use records::labs::names::{LabNames, SeriesUnits};
+use records::labs::units::{after_number, is_unit, same_unit};
 use sha2::{Digest, Sha256};
 use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
@@ -423,6 +425,27 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         "names::unit_for" => gave(names::unit_for(text(0)?, text(1)?)),
         "names::test_of" => gave(names::test_of(opt(any(0)?)?, text(1)?)),
         "medication::med_key" => gave(med_key(text(0)?)),
+        "names::split_for" => gave(names::split_for(text(0)?, text(1)?)),
+
+        _ if name.starts_with("names::LabNames::") => lab_names(name, args),
+        "names::SeriesUnits::unit" => maybe_said(series_units(any(0)?)?.unit(text(1)?)),
+
+        // records::labs::units
+        "units::is_unit" => truth(is_unit(text(0)?, *any(1)? == Value::Bool(true))),
+        "units::same_unit" => truth(same_unit(
+            text(0)?,
+            text(1)?,
+            text(2)?,
+            &LabNames::built_in(),
+        )),
+        "units::after_number" => {
+            let touching = *any(2)? == Value::Bool(true);
+            let names = LabNames::built_in();
+            let found = after_number(text(0)?, text(1)?, touching, text(3)?, &names);
+            Some(Said::Gave(found.map_or(Value::Null, |after| {
+                Value::Array(vec![Value::Str(after.unit), Value::Str(after.flag)])
+            })))
+        }
 
         // records::keys::marks
         "marks::edit_target" => gave(marks::edit_target(&held.pepper, text(0)?)),
@@ -532,6 +555,58 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         "prints::export_bundle" => {
             let export = prints::Export::new(&py_str(any(0)?), &py_str(any(1)?));
             gave(export.export_bundle(text(2)?))
+        }
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------- lab names
+
+fn series_units(series: &Value) -> Option<SeriesUnits> {
+    let mut units = SeriesUnits::default();
+    for pair in list(series)? {
+        let pair = list(pair)?;
+        units.add(str_of(pair.first()?)?, str_of(pair.get(1)?)?);
+    }
+    Some(units)
+}
+
+fn maybe_said(s: Option<&str>) -> Option<Said> {
+    Some(Said::Gave(
+        s.map_or(Value::Null, |s| Value::Str(s.to_owned())),
+    ))
+}
+
+/// The list, with the names at `reported` read as reported
+fn reading(reported: &Value) -> Option<LabNames> {
+    let names = list(reported)?
+        .iter()
+        .map(|name| str_of(name).map(str::to_owned))
+        .collect::<Option<_>>()?;
+    Some(LabNames::built_in().as_reported(names))
+}
+
+fn lab_names(name: &str, args: &[Value]) -> Option<Said> {
+    let any = |at: usize| args.get(at);
+    let text = |at: usize| args.get(at).and_then(str_of);
+    let texts = |at: usize| -> Option<Vec<&str>> { list(any(at)?)?.iter().map(str_of).collect() };
+    let specimen = |at: usize| -> Option<Option<&str>> { opt(any(at)?) };
+    match name {
+        "names::LabNames::canonical" => maybe_said(reading(any(2)?)?.canonical(text(0)?, text(1)?)),
+        "names::LabNames::read" => {
+            let names = LabNames::read(include_str!("../../../lab-aliases.json")).ok()?;
+            maybe_said(names.canonical(text(0)?, text(1)?))
+        }
+        "names::LabNames::loinc_of" => maybe_said(reading(any(1)?)?.loinc_of(text(0)?)),
+        "names::LabNames::series" => {
+            gave(reading(any(4)?)?.series(text(0)?, text(1)?, &texts(2)?, specimen(3)?))
+        }
+        "names::LabNames::specimen_said" => {
+            gave(LabNames::built_in().specimen_said(text(0)?, &texts(1)?, specimen(2)?))
+        }
+        "names::LabNames::resolve" => {
+            let units = series_units(any(3)?)?;
+            gave(reading(any(4)?)?.resolve(text(0)?, text(1)?, text(2)?, &units))
         }
         _ => None,
     }
