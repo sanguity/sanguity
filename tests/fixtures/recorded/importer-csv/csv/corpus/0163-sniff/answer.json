@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "4-Oct-00 8:15 PM",
+    "Creatinine",
+    "negativ",
+    "",
+    ""
+   ],
+   [
+    "Sep 12th 2001",
+    "Kalium",
+    "4,1",
+    "normal",
+    ""
+   ],
+   [
+    "4 March 2002",
+    "Creatinine",
+    "12 H",
+    "normal",
+    ""
+   ],
+   [
+    "2003-04-01 14:05+01:00",
+    "Kalium",
+    "",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "2004-03-04T08:30:00Z",
+    "",
+    "Positive",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

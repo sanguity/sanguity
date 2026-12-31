@@ -1,0 +1,34 @@
+{
+ "summarised": {
+  "watch": {
+   "count": 7,
+   "sha256": "14094d85ded5cab1d959deed759e75eaca879dc70ed1f2fd19c63c0963b64e7e"
+  },
+  "left": {
+   "count": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "page": {
+   "count": 8,
+   "sha256": "694c527dd1415c140c860e086d9c3924b9ba9781cfe509cdcc31ee9cf2e75671"
+  },
+  "cycle": {
+   "count": 3,
+   "sha256": "3cb5c18de9927d884ab2a1ebe8d10dbf3498112a956965d488f6edfabc4d89e7"
+  },
+  "tables": {
+   "count": null,
+   "sha256": "ee608359610eaf8f2f13b217e8a53c24f1ac12ec663c197b2c99e05ef2a2d233"
+  },
+  "growth": {
+   "count": 2,
+   "sha256": "5fef93cb9ae5f6fcef5425ad939256342796ad9a2f65ab86ab7ccdbec33f648d"
+  },
+  "without tables": {
+   "count": 2,
+   "sha256": "5fef93cb9ae5f6fcef5425ad939256342796ad9a2f65ab86ab7ccdbec33f648d"
+  }
+ },
+ "sha256": "9a246ff3be8697372e9f6b59e4fa8dbfd5ef14c2ed40d606ee39dfb530f3f05d",
+ "random": []
+}

@@ -1,0 +1,200 @@
+{
+ "queries": [
+  {
+   "q": "a",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "Made UP",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "a  made-up\npage",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "page",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "resume",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "R\u00c9SUM\u00c9",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe lodz",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "naive facade",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "visit note",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "receipt pharmacy",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "nothing has this",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up ",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  }
+ ],
+ "names": [
+  "Dr. Casey Fairweather",
+  "Maple Grove Family Practice",
+  "Maple Grove Clinic",
+  "Maple Grove Hospital, 4 West"
+ ],
+ "rules": [
+  {
+   "doc": "8P4oK9S0koDHkBg6-19p-w",
+   "matches": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ]
+  }
+ ],
+ "kept": [
+  [
+   {
+    "match": "any",
+    "field": "either",
+    "on": true,
+    "words": "made-up",
+    "tags": [
+     1
+    ]
+   },
+   [
+    "made:6"
+   ],
+   {
+    "made:6": "A made-up letter"
+   }
+  ]
+ ],
+ "suggested": []
+}

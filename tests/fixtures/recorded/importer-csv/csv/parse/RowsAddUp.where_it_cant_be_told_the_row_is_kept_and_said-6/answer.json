@@ -1,0 +1,134 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:499f3f86a4c7f6e2",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:3da0c24e377e499a",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2025-03-15",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "4",
+      "",
+      "3 - 5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "5",
+      "",
+      "3 - 5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|",
+    "unit": "",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      4,
+      3,
+      5,
+      "",
+      "4",
+      "CSV"
+     ],
+     [
+      "2025-03-15T12:00:00",
+      5,
+      3,
+      5,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "1 value may go on after the comma, but was read as a whole number: check it: l.csv line 2 ('4,3')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

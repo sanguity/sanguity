@@ -1,0 +1,43 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "5/7/2000",
+    "Sodium",
+    "140",
+    "low",
+    ""
+   ],
+   [
+    "200110280830",
+    "Glucose",
+    "<5",
+    "",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

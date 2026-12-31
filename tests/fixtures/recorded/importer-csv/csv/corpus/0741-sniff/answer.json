@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-05-28",
+    "Glucose",
+    "140",
+    "normal",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    "5.2 mg/dL",
+    "min",
+    ""
+   ],
+   [
+    "13/05/02",
+    "CRP",
+    ">200",
+    "normal",
+    "two lines"
+   ],
+   [
+    "4.17.2003",
+    "Glucose",
+    "",
+    "H",
+    "xxxxx"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,612 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {}
+   ]
+  },
+  "out": {}
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "Lab results spreadsheet (CSV)",
+     "origin": "upload",
+     "format": "csv",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2025-03-04T12:00:00",
+     "k": "labitem",
+     "title": "Sodium",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:9836396594944b2e",
+     "hidden": 1,
+     "imp": 1,
+     "_keys": [
+      "csv:h:9836396594944b2e"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2025-03-04T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Sodium",
+     "key": "csv:labday:2025-03-04",
+     "src": "CSV",
+     "imp": 1,
+     "_keys": [
+      "csv:labday:2025-03-04"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2025-05-06T12:00:00",
+     "k": "labitem",
+     "title": "Sodium",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:8fa05797b2198d81",
+     "abn": 1,
+     "hidden": 1,
+     "imp": 1,
+     "_keys": [
+      "csv:h:8fa05797b2198d81"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2025-05-06T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Sodium",
+     "key": "csv:labday:2025-05-06",
+     "abn": 1,
+     "src": "CSV",
+     "imp": 1,
+     "_keys": [
+      "csv:labday:2025-05-06"
+     ]
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "result",
+     "order": "Sodium",
+     "name": "Sodium",
+     "collected": "2025-03-04",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Sodium",
+       "140",
+       "mmol/L",
+       "136-145",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "2": {
+     "type": "labday",
+     "ids": [
+      1
+     ]
+    },
+    "3": {
+     "type": "result",
+     "order": "Sodium",
+     "name": "Sodium",
+     "collected": "2025-05-06",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Sodium",
+       "147",
+       "mmol/L",
+       "136-145",
+       "H"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "4": {
+     "type": "labday",
+     "ids": [
+      3
+     ]
+    }
+   },
+   "costs": [],
+   "saved": [
+    [
+     1,
+     1,
+     "csv",
+     {
+      "name": "Sodium, Blood",
+      "key": "loinc:2951-2",
+      "unit": "mmol/L",
+      "panel": "",
+      "n": 2,
+      "txt": []
+     }
+    ]
+   ]
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": [
+    {
+     "name": "Sodium, Blood",
+     "key": "loinc:2951-2",
+     "unit": "mmol/L",
+     "panel": "",
+     "n": 2,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2025-03-04T12:00:00",
+       140,
+       136,
+       145,
+       "",
+       "140",
+       "CSV"
+      ],
+      [
+       "2025-05-06T12:00:00",
+       147,
+       136,
+       145,
+       "H",
+       "147",
+       "CSV"
+      ]
+     ],
+     "_idents": [
+      [
+       "Sodium, Blood",
+       "2951-2",
+       "mmol/L",
+       "csv"
+      ]
+     ]
+    }
+   ]
+  },
+  "out": {
+   "labs": [
+    {
+     "name": "Sodium, Blood",
+     "key": "loinc:2951-2",
+     "unit": "mmol/L",
+     "panel": "Metabolic",
+     "n": 2,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2025-03-04T12:00:00",
+       140,
+       136,
+       145,
+       "",
+       "140",
+       "CSV"
+      ],
+      [
+       "2025-05-06T12:00:00",
+       147,
+       136,
+       145,
+       "H",
+       "147",
+       "CSV"
+      ]
+     ],
+     "_idents": [
+      [
+       "Sodium, Blood",
+       "2951-2",
+       "mmol/L",
+       "csv"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "labs": [
+    {
+     "name": "Sodium, Blood",
+     "key": "loinc:2951-2",
+     "unit": "mmol/L",
+     "panel": "Metabolic",
+     "n": 2,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2025-03-04T12:00:00",
+       140,
+       136,
+       145,
+       "",
+       "140",
+       "CSV"
+      ],
+      [
+       "2025-05-06T12:00:00",
+       147,
+       136,
+       145,
+       "H",
+       "147",
+       "CSV"
+      ]
+     ]
+    }
+   ],
+   "_labIds": [
+    [
+     [
+      "Sodium, Blood",
+      "2951-2",
+      "mmol/L",
+      "csv"
+     ]
+    ]
+   ]
+  },
+  "out": {
+   "details": {
+    "1": {
+     "type": "result",
+     "order": "Sodium",
+     "name": "Sodium",
+     "collected": "2025-03-04",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Sodium",
+       "140",
+       "mmol/L",
+       "136-145",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV",
+     "series": [
+      "Sodium, Blood"
+     ]
+    },
+    "2": {
+     "type": "labday",
+     "ids": [
+      1
+     ]
+    },
+    "3": {
+     "type": "result",
+     "order": "Sodium",
+     "name": "Sodium",
+     "collected": "2025-05-06",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Sodium",
+       "147",
+       "mmol/L",
+       "136-145",
+       "H"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV",
+     "series": [
+      "Sodium, Blood"
+     ]
+    },
+    "4": {
+     "type": "labday",
+     "ids": [
+      3
+     ]
+    }
+   }
+  }
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2025-03-04T12:00:00",
+     "k": "labitem",
+     "title": "Sodium",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:9836396594944b2e",
+     "hidden": 1,
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2025-03-04T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Sodium",
+     "key": "csv:labday:2025-03-04",
+     "src": "CSV",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2025-05-06T12:00:00",
+     "k": "labitem",
+     "title": "Sodium",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:8fa05797b2198d81",
+     "abn": 1,
+     "hidden": 1,
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2025-05-06T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Sodium",
+     "key": "csv:labday:2025-05-06",
+     "abn": 1,
+     "src": "CSV",
+     "imp": 1
+    }
+   ]
+  },
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {
+    "Sodium, Blood": "Sodium"
+   }
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "imports": {
+    "1": {
+     "label": "Lab results spreadsheet (CSV)",
+     "origin": "upload",
+     "format": "csv",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2025-03-04T12:00:00",
+     "k": "labitem",
+     "title": "Sodium",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:9836396594944b2e",
+     "hidden": 1,
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2025-03-04T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Sodium",
+     "key": "csv:labday:2025-03-04",
+     "src": "CSV",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2025-05-06T12:00:00",
+     "k": "labitem",
+     "title": "Sodium",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:8fa05797b2198d81",
+     "abn": 1,
+     "hidden": 1,
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2025-05-06T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Sodium",
+     "key": "csv:labday:2025-05-06",
+     "abn": 1,
+     "src": "CSV",
+     "imp": 1
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "result",
+     "order": "Sodium",
+     "name": "Sodium",
+     "collected": "2025-03-04",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Sodium",
+       "140",
+       "mmol/L",
+       "136-145",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV",
+     "series": [
+      "Sodium, Blood"
+     ]
+    },
+    "2": {
+     "type": "labday",
+     "ids": [
+      1
+     ]
+    },
+    "3": {
+     "type": "result",
+     "order": "Sodium",
+     "name": "Sodium",
+     "collected": "2025-05-06",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Sodium",
+       "147",
+       "mmol/L",
+       "136-145",
+       "H"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV",
+     "series": [
+      "Sodium, Blood"
+     ]
+    },
+    "4": {
+     "type": "labday",
+     "ids": [
+      3
+     ]
+    }
+   },
+   "labs": [
+    {
+     "name": "Sodium, Blood",
+     "key": "loinc:2951-2",
+     "unit": "mmol/L",
+     "panel": "Metabolic",
+     "n": 2,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2025-03-04T12:00:00",
+       140,
+       136,
+       145,
+       "",
+       "140",
+       "CSV"
+      ],
+      [
+       "2025-05-06T12:00:00",
+       147,
+       136,
+       145,
+       "H",
+       "147",
+       "CSV"
+      ]
+     ],
+     "uk": "mmol/l"
+    }
+   ],
+   "costs": [],
+   "_labIds": [
+    [
+     [
+      "Sodium, Blood",
+      "2951-2",
+      "mmol/L",
+      "csv"
+     ]
+    ]
+   ],
+   "_docKeys": {},
+   "labNames": {
+    "Sodium, Blood": "Sodium"
+   },
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28-Aug-00 8:15 PM",
+    "Creatinine",
+    "0,500",
+    "10^9/L",
+    "(0-4)",
+    "?"
+   ],
+   [
+    "11 Oct 2001",
+    "Creatinine",
+    "5.2 mg/dL",
+    "x10E3/uL",
+    "adult 0-4",
+    ""
+   ],
+   [
+    "2003-10-12T08:30:00Z",
+    "Kalium",
+    "4.1",
+    "mEq/L",
+    "13.5-17.5",
+    "H"
+   ],
+   [
+    "2004-02-13 14:05+01:00",
+    "Hemoglobin",
+    "1,250",
+    "10^9/L",
+    "3.5 - 5.1",
+    "normal"
+   ],
+   [
+    "Aug 13th 2005",
+    "Sodium",
+    "4.1",
+    "mm/hr",
+    "13.5-17.5",
+    "A"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

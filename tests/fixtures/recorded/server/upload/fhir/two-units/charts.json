@@ -1,0 +1,140 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "b15d48eed2962ab491c89464dde2",
+    "name": "Creatinine",
+    "panel": "Metabolic",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1746536400000,
+      "day": "2025-05-06",
+      "value": 0.9,
+      "said": "0.9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b15d48eed2962ab491c89464dde2"
+    ],
+    "recorded": "Creatinine",
+    "code": "2160-0",
+    "labs": [
+     0
+    ],
+    "test": "Creatinine"
+   },
+   {
+    "key": "5c6e3405eb316ed646e99464dde2",
+    "name": "Glucose",
+    "panel": "Metabolic",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1738591200000,
+      "day": "2025-02-03",
+      "value": 101.0,
+      "said": "101",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.7844827586206896,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c6e3405eb316ed646e99464dde2"
+    ],
+    "recorded": "Glucose, Blood",
+    "code": "2345-7",
+    "labs": [
+     1
+    ],
+    "test": "Glucose, Blood"
+   },
+   {
+    "key": "cd5b3d1272838217c2389464dde2",
+    "name": "Glucose (mmol/L)",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1746536400000,
+      "day": "2025-05-06",
+      "value": 5.4,
+      "said": "5.4",
+      "low": 3.9,
+      "high": 5.5,
+      "range_said": "3.9\u20135.5",
+      "flag": null,
+      "place": 0.7187500000000001,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd5b3d1272838217c2389464dde2"
+    ],
+    "recorded": "Glucose, Blood (mmol/L)",
+    "code": "2345-7",
+    "labs": [
+     2
+    ],
+    "test": "Glucose, Blood (mmol/L)"
+   }
+  ]
+ }
+]

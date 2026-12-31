@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-11-12 23:59:59.5",
+    "CRP",
+    "<5",
+    "mg/dL",
+    "two lines"
+   ],
+   [
+    "2001-03-11T08:30:00Z",
+    "",
+    "4",
+    "mEq/L",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Dec 11th 2004",
+    "Platelet Count",
+    "negativ",
+    "mm/hr",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    ">200",
+    "x10^3/uL",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Apr 11th 2000",
+    "Zorb",
+    "140",
+    "low",
+    ""
+   ],
+   [
+    "20010728",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "",
+    "two lines"
+   ],
+   [
+    "28 June 2002",
+    "Sodium",
+    "18,1 g/dL H",
+    "",
+    ""
+   ],
+   [
+    "2003-10-13 14:05+01:00",
+    "Zorb",
+    "18,1 g/dL H",
+    "ok",
+    "normal"
+   ],
+   [
+    "1/1/2004",
+    "Creatinine",
+    "4.1",
+    "min",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

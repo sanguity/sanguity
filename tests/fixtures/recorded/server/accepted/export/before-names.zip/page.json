@@ -1,0 +1,118 @@
+{
+ "page": {
+  "imports": {
+   "1": {
+    "label": "Sanguity data or export",
+    "origin": "upload",
+    "format": "sanguity",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-10-26T09:00:00",
+    "k": "letter",
+    "title": "Letter from Dr. Lin (fictional)",
+    "key": "f:l1",
+    "imp": 1,
+    "doc": {
+     "kind": "letter",
+     "tags": []
+    }
+   },
+   {
+    "id": 2,
+    "t": "2026-11-02T10:00:00",
+    "k": "visit",
+    "title": "Visit note (fictional)",
+    "key": "f:v1",
+    "imp": 1,
+    "doc": {
+     "kind": "report",
+     "tags": []
+    }
+   }
+  ],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "file",
+    "url": "api/profiles/1/documents/3xEaOz3yRa2pCAI4mnjNwg#page=1",
+    "ext": "pdf"
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": [
+   {
+    "doc": "2Ykv7XVZgAW6xIpqnoJr1g",
+    "events": [
+     2
+    ],
+    "kind": "report",
+    "cat": {
+     "kind": "report",
+     "tags": []
+    },
+    "ext": "htm",
+    "pages": null,
+    "text": "not_read",
+    "size": 55,
+    "delete": "import",
+    "links": [
+     {
+      "h": "fe086c4a8fc65289bf3497428dbe1047",
+      "type": "event",
+      "id": 2,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "3xEaOz3yRa2pCAI4mnjNwg",
+    "events": [
+     1
+    ],
+    "kind": "letter",
+    "cat": {
+     "kind": "letter",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 32,
+    "delete": "import",
+    "links": [
+     {
+      "h": "a8ebfc35d1d034445c70d87ee0e5b5f6",
+      "type": "event",
+      "id": 1,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   }
+  ],
+  "ties": "by id"
+ },
+ "journal": null
+}

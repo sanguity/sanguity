@@ -1,0 +1,1376 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 2,
+     "bytes": 1883
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "claim": 1,
+       "document": 1,
+       "med": 4,
+       "stay": 1,
+       "visit": 6
+      },
+      "series": 2,
+      "results": 3,
+      "family": 2,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 4,
+     "bytes": 8821
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008760,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "med": 1,
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 2,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "restored": {
+      "corrections": 16,
+      "journal": 2,
+      "doses": 19,
+      "reminders": 2,
+      "medEntries": 2,
+      "supply": 1,
+      "costPlans": 1,
+      "costBills": 1,
+      "familyEntries": 2,
+      "insurance": 1,
+      "followups": 1,
+      "requests": 1,
+      "appeals": 1,
+      "prep": 1,
+      "prepOwn": 1,
+      "docCatalog": 1,
+      "docTags": 1,
+      "docLinks": 1,
+      "docRules": 1,
+      "dosesAhead": 1
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 4,
+     "bytes": 8821
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 2,
+     "origin": "upload",
+     "importer": "sanguity",
+     "label": "Sanguity export",
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "med": 1,
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "uploads": [
+      2
+     ]
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-02-14T10:00:00",
+     "k": "visit",
+     "title": "Infusion",
+     "key": "fict:visit:1",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "1f7e3127bdff8789b5d0b31c81a96498"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-03-14T10:00:00",
+     "k": "visit",
+     "title": "Infusion",
+     "key": "fict:visit:2",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4fb88475f835b313db367cce2c1fa962"
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-05T10:00:00",
+     "k": "visit",
+     "title": "Office visit",
+     "key": "fict:visit:3",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "f99541ff4717f75ec7b86fe43de73a8e"
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-06T10:00:00",
+     "k": "visit",
+     "title": "Eye exam",
+     "key": "fict:visit:4",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "604ca7f940573f4accd38fb78a906ec5"
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-07T10:00:00",
+     "k": "stay",
+     "title": "Hospital stay",
+     "key": "fict:visit:5",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "c2db6995db0a0a3931465f508017601c"
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-08T10:00:00",
+     "k": "document",
+     "title": "Scan",
+     "key": "fict:visit:6",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6c9284eb40b304e4bc4091345600333c"
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2025-01-08T10:00:00",
+     "k": "med",
+     "title": "Atorvastatin 20 mg tablet",
+     "key": "fict:visit:7",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "a44528f2845e79dbb0f82a6e5ebbbf56"
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-09T10:00:00",
+     "k": "visit",
+     "title": "Skin check",
+     "key": "fict:visit:8",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "246bd76bb473046e52724364d91ce64a"
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-09T10:00:00",
+     "k": "visit",
+     "title": "Eye check",
+     "key": "fict:visit:9",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "94a4d5fb458bb84d6e87b25c6775b561"
+   },
+   {
+    "id": 10,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-10T10:00:00",
+     "k": "claim",
+     "title": "Claimed",
+     "key": "fict:visit:10",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d05762b335383f8703c211b6f74bde2f"
+   },
+   {
+    "id": 11,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-10-01T10:00:00",
+     "k": "med",
+     "title": "Fictipril 5 mg",
+     "key": "fict:visit:11",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ba2ff5f8998c9bb79b3244636d06c07e"
+   },
+   {
+    "id": 12,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-10-02T10:00:00",
+     "k": "med",
+     "title": "Fictiprilat 5 mg",
+     "key": "fict:visit:12",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "8372e3fd1983bbe42b7022a9af34259c"
+   },
+   {
+    "id": 13,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2025-05-01T10:00:00",
+     "k": "med",
+     "title": "Plumbum 10 mg",
+     "key": "fict:visit:13",
+     "ver": {
+      "of": "2026-10-02"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "31d8219058d30f8d126b4d4c8b89c878"
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 2,
+    "at": 1797008880,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 2,
+     "name": null,
+     "at": 1797008760,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 2,
+     "upload": 2,
+     "files": [
+      "README.txt",
+      "data.json",
+      "settings.json"
+     ],
+     "file_count": 3,
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "med": 1,
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-05-01",
+      "to": "2026-11-01"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": "What was set for \u201cFictiprilat 5 mg\u201d is now under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose. The schedule of \u201cPlumbum 10 mg\u201d runs again: 1 tablet at 7:00 AM every day. Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders have stopped.",
+     "notes": [
+      {
+       "open": true,
+       "said": "What was set for \u201cFictiprilat 5 mg\u201d is now under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "The schedule of \u201cPlumbum 10 mg\u201d runs again: 1 tablet at 7:00 AM every day.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders have stopped.",
+       "read": false
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {
+     "familyHistory": [
+      {
+       "relation": "Mother",
+       "name": "Ann",
+       "conditions": [
+        {
+         "name": "Asthma"
+        }
+       ],
+       "key": "fict:fam:1",
+       "ver": {
+        "of": "2026-10-02"
+       }
+      },
+      {
+       "relation": "Father",
+       "conditions": [
+        {
+         "name": "Gout"
+        }
+       ],
+       "key": "fict:fam:2",
+       "ver": {
+        "of": "2026-10-02"
+       }
+      }
+     ]
+    },
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {
+       "med_doses": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 4,
+        "6": 4,
+        "7": 4,
+        "8": 4,
+        "9": 4,
+        "10": 4,
+        "11": 4,
+        "12": 4,
+        "13": 4,
+        "14": 4,
+        "15": 4,
+        "16": 4,
+        "17": 4,
+        "18": 4,
+        "19": 5,
+        "20": 5,
+        "21": 4,
+        "22": 4
+       },
+       "med_entries": {
+        "1": 4
+       },
+       "med_reminders": {
+        "1": 0,
+        "2": 1,
+        "3": 2,
+        "4": 3,
+        "5": 4,
+        "6": 5
+       },
+       "med_supply": {
+        "1": 4
+       }
+      },
+      "sets": [
+       [
+        "atorvastatin",
+        "Atorvastatin 20 mg tablet",
+        7
+       ],
+       [
+        "fictipril",
+        "Fictipril 5 mg",
+        11
+       ],
+       [
+        "fictiprilat",
+        "Fictiprilat 5 mg",
+        12
+       ],
+       [
+        "plumbum",
+        "Plumbum 10 mg",
+        13
+       ],
+       [],
+       [
+        "fictipril",
+        "Fictipril 10 mg",
+        11,
+        12,
+        "Fictipril 10 mg"
+       ]
+      ]
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "claim": 1,
+       "document": 1,
+       "med": 4,
+       "stay": 1,
+       "visit": 6
+      },
+      "series": 2,
+      "results": 3,
+      "family": 2,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-08",
+      "to": "2026-10-02"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 1,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [
+     "1 photo of the journal is named in data.json but not in the upload; the entries are kept without them."
+    ],
+    "summary": {
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "med": 1,
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-05-01",
+      "to": "2026-11-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {
+      "weights": 1
+     },
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "restored": {
+      "corrections": 16,
+      "journal": 2,
+      "doses": 19,
+      "reminders": 2,
+      "medEntries": 2,
+      "supply": 1,
+      "costPlans": 1,
+      "costBills": 1,
+      "familyEntries": 2,
+      "insurance": 1,
+      "followups": 1,
+      "requests": 1,
+      "appeals": 1,
+      "prep": 1,
+      "prepOwn": 1,
+      "docCatalog": 1,
+      "docTags": 1,
+      "docLinks": 1,
+      "docRules": 1,
+      "dosesAhead": 1
+     },
+     "prepOwn": {
+      "n": 1,
+      "for": 1
+     },
+     "links_dropped": 1,
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": null,
+    "created": 1797008700,
+    "started": 1797008700,
+    "finished": 1797008760,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [
+     "1 photo of the journal is named in data.json but not in the upload; the entries are kept without them."
+    ],
+    "summary": {
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-05-01",
+      "to": "2026-11-01"
+     },
+     "samples": {
+      "events": {},
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "duplicates": {
+      "events": 3,
+      "kinds": {
+       "med": 1,
+       "visit": 2
+      },
+      "results": 0,
+      "other": 1,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [
+       {
+        "ref": "e:20",
+        "kind": "visit",
+        "t": "2026-05-01T10:00:00",
+        "title": "Infusion"
+       },
+       {
+        "ref": "e:21",
+        "kind": "visit",
+        "t": "2026-05-02T10:00:00",
+        "title": "New visit"
+       },
+       {
+        "ref": "e:22",
+        "kind": "med",
+        "t": "2026-11-01T10:00:00",
+        "title": "Fictipril 10 mg"
+       }
+      ],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 3,
+      "kinds": {
+       "med": 1,
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {},
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-05-01",
+      "to": "2026-11-01",
+      "chosen": [],
+      "back": {
+       "of": {
+        "med_doses": [
+         "\u201cAtorvastatin 20 mg tablet\u201d"
+        ]
+       },
+       "fix": {
+        "said": [],
+        "more": 0,
+        "more_here": 0,
+        "fresh": {}
+       },
+       "adds": {
+        "doses": 1
+       },
+       "here": 55,
+       "left": {
+        "links": 1
+       }
+      },
+      "meds": [],
+      "until": "2026-12-11T12:07",
+      "logged": [
+       1,
+       1,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": true,
+       "stays": [],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": null,
+       "may": false
+      },
+      "whose": {
+       "text": [
+        "This upload says its records are of someone born Mar 14, 1986."
+       ],
+       "sure": false
+      }
+     },
+     "restores": {
+      "corrections": 17,
+      "journal": 2,
+      "photos": 1,
+      "doses": 20,
+      "reminders": 2,
+      "medEntries": 2,
+      "supply": 1,
+      "costPlans": 1,
+      "costBills": 1,
+      "familyEntries": 2,
+      "insurance": 1,
+      "followups": 1,
+      "requests": 1,
+      "appeals": 1,
+      "prep": 1,
+      "docCatalog": 1,
+      "docTags": 1,
+      "docLinks": 2,
+      "docRules": 1
+     },
+     "people": {
+      "text": [
+       "This upload says its records are of someone born Mar 14, 1986."
+      ],
+      "differs": false
+     },
+     "stamp": "2.2;16.16;2.2;11.11;1.1;1.1;2.2;1.1;about.00.<hash>;16;America/New_York;2.2;1.1;1.1;labmaps.0.3;units.1.1.1770000000;rule.6",
+     "title": "Sanguity-export.zip"
+    },
+    "import_id": null,
+    "created": 1797008820,
+    "started": 1797008820,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   },
+   {
+    "k": "labmaps_rev",
+    "sealed": false,
+    "v": "4"
+   },
+   {
+    "k": "phone.zone",
+    "sealed": false,
+    "v": "{\"year\": 2026, \"offsets\": [-18000000, -18000000, -18000000, -18000000, -18000000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -18000000, -18000000, -18000000]}"
+   }
+  ],
+  "gone": [
+   {
+    "k": "labmaps_rev",
+    "sealed": false,
+    "v": "1"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 19,
+    "settings_seeded": 0,
+    "uid": "1c606f545a89819e1affaecd3bec5607"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 8,
+    "settings_seeded": 0,
+    "uid": "1c606f545a89819e1affaecd3bec5607"
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2025-03-14T09:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     ""
+    ]
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2025-04-14T09:00:00",
+     13,
+     null,
+     null,
+     "",
+     "13",
+     ""
+    ]
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 2,
+    "body": [
+     "2025-03-14T09:00:00",
+     4,
+     null,
+     null,
+     "",
+     "4",
+     ""
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Quixotin",
+     "unit": "ng/mL",
+     "key": "fict:s:1",
+     "n": 2
+    },
+    "key_hash": "7e5d70ec1c81479a1248c9c901f44136"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Plumbine",
+     "unit": "ng/mL",
+     "key": "fict:s:2",
+     "n": 1
+    },
+    "key_hash": "2d38478e351ccc622808135d2ccbbeff"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 2
+   },
+   {
+    "name": "uploads",
+    "seq": 3
+   },
+   {
+    "name": "jobs",
+    "seq": 3
+   },
+   {
+    "name": "events",
+    "seq": 16
+   },
+   {
+    "name": "labmaps",
+    "seq": 2
+   },
+   {
+    "name": "same_results",
+    "seq": 1
+   },
+   {
+    "name": "journal",
+    "seq": 2
+   },
+   {
+    "name": "med_reminders",
+    "seq": 6
+   },
+   {
+    "name": "med_doses",
+    "seq": 22
+   },
+   {
+    "name": "visit_prep_items",
+    "seq": 2
+   },
+   {
+    "name": "edits",
+    "seq": 11
+   },
+   {
+    "name": "labmap_changes",
+    "seq": 1
+   },
+   {
+    "name": "look_marks",
+    "seq": 1
+   },
+   {
+    "name": "csv_maps",
+    "seq": 1
+   },
+   {
+    "name": "unit_choices",
+    "seq": 1
+   },
+   {
+    "name": "med_entries",
+    "seq": 2
+   },
+   {
+    "name": "med_supply",
+    "seq": 1
+   },
+   {
+    "name": "cost_plans",
+    "seq": 1
+   },
+   {
+    "name": "cost_bills",
+    "seq": 1
+   },
+   {
+    "name": "family_entries",
+    "seq": 2
+   },
+   {
+    "name": "insurance_plans",
+    "seq": 1
+   },
+   {
+    "name": "followups",
+    "seq": 1
+   },
+   {
+    "name": "records_requests",
+    "seq": 1
+   },
+   {
+    "name": "claim_appeals",
+    "seq": 1
+   },
+   {
+    "name": "doc_tags",
+    "seq": 1
+   },
+   {
+    "name": "doc_rules",
+    "seq": 1
+   },
+   {
+    "name": "doc_catalog",
+    "seq": 1
+   },
+   {
+    "name": "doc_links",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 1
+   },
+   {
+    "name": "uploads",
+    "seq": 1
+   },
+   {
+    "name": "jobs",
+    "seq": 1
+   },
+   {
+    "name": "events",
+    "seq": 13
+   },
+   {
+    "name": "labmaps",
+    "seq": 0
+   },
+   {
+    "name": "same_results",
+    "seq": 0
+   },
+   {
+    "name": "journal",
+    "seq": 0
+   },
+   {
+    "name": "med_reminders",
+    "seq": 4
+   },
+   {
+    "name": "med_doses",
+    "seq": 3
+   },
+   {
+    "name": "visit_prep_items",
+    "seq": 0
+   },
+   {
+    "name": "edits",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 1883,
+    "manifest": [
+     {
+      "f": "5d3789eb5b749b7bf67041ca29e01c5a",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "d005e9ddaeda2be1f5ccfbf14e99efb4",
+      "p": "data.json",
+      "n": 1866,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797008700,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 3,
+    "bytes": 8705,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "created": 1797008820,
+    "created_by": 1,
+    "state": "ready",
+    "files": 4,
+    "bytes": 8821,
+    "manifest": [
+     {
+      "f": "3b4b42407c5046e58c92c99b1bb2c3d7",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "c6ea832252224606d197f9c392a66aa2",
+      "p": "data.json",
+      "n": 8360,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "dce052e20a0f5ead2629924d3c40a0cd",
+      "p": "settings.json",
+      "n": 328,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "08b5f4b0c700ff040c998b4123d27551",
+      "p": "prep/only-me.json",
+      "n": 116,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/1/5d3789eb5b749b7bf67041ca29e01c5a",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/1/uploads/1/d005e9ddaeda2be1f5ccfbf14e99efb4",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 1, \"t\": \"2026-02-14T10:00:00\", \"k\": \"visit\", \"title\": \"Infusion\", \"key\": \"fict:visit:1\"}, {\"id\": 2, \"t\": \"2026-03-14T10:00:00\", \"k\": \"visit\", \"title\": \"Infusion\", \"key\": \"fict:visit:2\"}, {\"id\": 3, \"t\": \"2026-01-05T10:00:00\", \"k\": \"visit\", \"title\": \"Office visit\", \"key\": \"fict:visit:3\"}, {\"id\": 4, \"t\": \"2026-01-06T10:00:00\", \"k\": \"visit\", \"title\": \"Eye exam\", \"key\": \"fict:visit:4\"}, {\"id\": 5, \"t\": \"2026-01-07T10:00:00\", \"k\": \"stay\", \"title\": \"Hospital stay\", \"key\": \"fict:visit:5\"}, {\"id\": 6, \"t\": \"2026-01-08T10:00:00\", \"k\": \"document\", \"title\": \"Scan\", \"key\": \"fict:visit:6\"}, {\"id\": 7, \"t\": \"2025-01-08T10:00:00\", \"k\": \"med\", \"title\": \"Atorvastatin 20 mg tablet\", \"key\": \"fict:visit:7\"}, {\"id\": 8, \"t\": \"2026-01-09T10:00:00\", \"k\": \"visit\", \"title\": \"Skin check\", \"key\": \"fict:visit:8\"}, {\"id\": 9, \"t\": \"2026-01-09T10:00:00\", \"k\": \"visit\", \"title\": \"Eye check\", \"key\": \"fict:visit:9\"}, {\"id\": 10, \"t\": \"2026-01-10T10:00:00\", \"k\": \"claim\", \"title\": \"Claimed\", \"key\": \"fict:visit:10\"}, {\"id\": 11, \"t\": \"2026-10-01T10:00:00\", \"k\": \"med\", \"title\": \"Fictipril 5 mg\", \"key\": \"fict:visit:11\"}, {\"id\": 12, \"t\": \"2026-10-02T10:00:00\", \"k\": \"med\", \"title\": \"Fictiprilat 5 mg\", \"key\": \"fict:visit:12\"}, {\"id\": 13, \"t\": \"2025-05-01T10:00:00\", \"k\": \"med\", \"title\": \"Plumbum 10 mg\", \"key\": \"fict:visit:13\"}], \"details\": {}, \"labs\": [{\"name\": \"Quixotin\", \"unit\": \"ng/mL\", \"key\": \"fict:s:1\", \"pts\": [[\"2025-03-14T09:00:00\", 12, null, null, \"\", \"12\", \"\"], [\"2025-04-14T09:00:00\", 13, null, null, \"\", \"13\", \"\"]]}, {\"name\": \"Plumbine\", \"unit\": \"ng/mL\", \"key\": \"fict:s:2\", \"pts\": [[\"2025-03-14T09:00:00\", 4, null, null, \"\", \"4\", \"\"]]}], \"costs\": [], \"corrections\": {}, \"familyHistory\": [{\"relation\": \"Mother\", \"name\": \"Ann\", \"conditions\": [{\"name\": \"Asthma\"}], \"key\": \"fict:fam:1\"}, {\"relation\": \"Father\", \"conditions\": [{\"name\": \"Gout\"}], \"key\": \"fict:fam:2\"}]}"
+  },
+  {
+   "path": "profiles/1/uploads/3/3b4b42407c5046e58c92c99b1bb2c3d7",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/1/uploads/3/c6ea832252224606d197f9c392a66aa2",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 20, \"t\": \"2026-05-01T10:00:00\", \"k\": \"visit\", \"title\": \"Infusion\", \"key\": \"fict:visit:20\"}, {\"id\": 21, \"t\": \"2026-05-02T10:00:00\", \"k\": \"visit\", \"title\": \"New visit\", \"key\": \"fict:visit:21\"}, {\"id\": 22, \"t\": \"2026-11-01T10:00:00\", \"k\": \"med\", \"title\": \"Fictipril 10 mg\", \"key\": \"fict:visit:22\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {\"edits\": [{\"action\": \"kind_rule\", \"key\": \"rule:1\", \"value\": {\"from\": \"visit\", \"k\": \"procedure\", \"title\": \"Infusion\", \"source\": \"upload|sanguity\"}, \"moved\": [\"fict:visit:1\", \"fict:visit:20\"], \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"rename\", \"key\": \"fict:visit:3\", \"value\": {\"title\": \"Check-up\", \"was\": {\"k\": \"visit\", \"t\": \"2020-01-01\", \"title\": \"A lie about it\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"hide\", \"key\": \"fict:visit:4\", \"value\": {\"was\": {\"k\": \"visit\", \"t\": \"2020-01-01\", \"title\": \"A lie about it\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"date\", \"key\": \"fict:visit:8\", \"value\": {\"t\": \"2026-01-11T10:00:00\", \"was\": {\"k\": \"visit\", \"t\": \"2020-01-01\", \"title\": \"A lie about it\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"not_stay\", \"key\": \"fict:visit:5\", \"value\": {\"title\": \"Overdose, brought in by police\", \"was\": {\"k\": \"visit\", \"t\": \"2020-01-01\", \"title\": \"A lie about it\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"merge\", \"key\": \"fict:visit:9\", \"value\": {\"was\": {\"k\": \"visit\", \"t\": \"2020-01-01\", \"title\": \"A lie about it\"}}, \"other\": \"fict:visit:8\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"result_day\", \"key\": \"pt\\u001ffict:s:1\\u001fng/ml\\u001f2025-03-14T09:00:00\\u001f12\", \"value\": {\"day\": \"2025-03-15\", \"days\": 1, \"was\": {\"t\": \"2025-03-14T09:00:00\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"rename\", \"key\": \"fict:visit:7\", \"value\": {\"title\": \"Atorvastat 20 mg tablet\", \"was\": {\"k\": \"med\", \"t\": \"2025-01-08\", \"title\": \"Atorvastatin 20 mg tablet\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"rename\", \"key\": \"fict:visit:12\", \"value\": {\"title\": \"Fictipril 5 mg\", \"was\": {\"k\": \"med\", \"t\": \"2026-10-02\", \"title\": \"Fictiprilat 5 mg\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"action\": \"hide\", \"key\": \"fict:visit:13\", \"value\": {\"was\": {\"k\": \"med\", \"t\": \"2025-05-01\", \"title\": \"Plumbum 10 mg\"}}, \"at\": 1770000000, \"by\": \"rosalind\"}], \"same\": [{\"a\": \"pt\\u001ffict:s:1\\u001fng/ml\\u001f2025-03-14T09:00:00\\u001f12\", \"b\": \"pt\\u001ffict:s:1\\u001fng/ml\\u001f2025-04-14T09:00:00\\u001f13\", \"same\": false, \"value\": {}, \"at\": 1770000000, \"by\": \"rosalind\"}], \"marks\": [{\"key\": \"fict:visit:10\", \"value\": {\"hsa\": \"HSA\"}, \"at\": 1770000000, \"by\": \"rosalind\"}], \"labmaps\": [{\"importer\": \"csv\", \"name\": \"HGB x\", \"unit\": \"g/dL\", \"loinc\": \"\", \"target\": \"Hemoglobin\", \"checked\": true, \"at\": 1770000000, \"by\": \"rosalind\"}], \"refiled\": [{\"key\": \"fict:s:2\", \"name\": \"Plumbine\", \"unit\": \"ng/mL\", \"as\": \"Lead\"}], \"look\": [{\"kind\": \"not_same_visit\", \"of\": \"event\", \"key\": \"fict:visit:3\", \"other\": \"fict:visit:4\", \"value\": {\"batch\": \"0123456789abcdef\", \"n\": 1}, \"at\": 1770000000, \"by\": \"rosalind\"}], \"columns\": [{\"headers\": [\"When\", \"What\", \"How much\", \"Of\"], \"columns\": {\"0\": \"date\", \"1\": \"test\", \"2\": \"value\", \"3\": \"unit\"}, \"at\": 1770000000, \"by\": \"rosalind\"}], \"units\": [{\"test\": \"Quixotin\", \"unit\": \"ng/mL\", \"loinc\": \"\", \"choice\": \"apart\", \"to_unit\": \"mmol/L\", \"at\": 1770000000, \"by\": \"rosalind\"}]}, \"clinicWeights\": [[\"2026-05-01T09:00:00\", 150.0, \"Fict Clinic\"]], \"journal\": [{\"id\": 1, \"kind\": \"note\", \"t\": \"2026-01-01T10:00\", \"title\": \"Kept\", \"note\": \"Fictional\", \"photos\": [{\"file\": \"journal/photos/1.jpg\"}], \"at\": 1770000000, \"by\": \"rosalind\"}, {\"id\": 2, \"kind\": \"note\", \"t\": \"2026-01-02T10:00\", \"title\": \"About it\", \"note\": \"Fictional\", \"med\": \"atorvastatin\", \"at\": 1770000000, \"by\": \"rosalind\"}], \"doses\": [{\"med\": \"atorvastatin\", \"t\": \"2026-11-01T08:00\", \"status\": \"taken\", \"amount\": 2, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-02T08:00\", \"status\": \"taken\", \"amount\": 3, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-03T08:00\", \"status\": \"taken\", \"amount\": 4, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-04T08:00\", \"status\": \"taken\", \"amount\": 5, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-05T08:00\", \"status\": \"taken\", \"amount\": 6, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-06T08:00\", \"status\": \"taken\", \"amount\": 7, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-07T08:00\", \"status\": \"taken\", \"amount\": 1, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-08T08:00\", \"status\": \"taken\", \"amount\": 2, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-09T08:00\", \"status\": \"taken\", \"amount\": 3, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-10T08:00\", \"status\": \"taken\", \"amount\": 4, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-11T08:00\", \"status\": \"taken\", \"amount\": 5, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-12T08:00\", \"status\": \"taken\", \"amount\": 6, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-13T08:00\", \"status\": \"taken\", \"amount\": 7, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-14T08:00\", \"status\": \"taken\", \"amount\": 1, \"unit\": \"tablets\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-11-20T08:00\", \"status\": \"skipped\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"fictipril\", \"t\": \"2026-12-11T08:30\", \"status\": \"taken\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"fictipril\", \"t\": \"2026-12-11T11:30\", \"status\": \"late\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-12-11T07:00\", \"status\": \"taken\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-12-25T08:00\", \"status\": \"taken\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"atorvastatin\", \"t\": \"2026-12-11T11:59\", \"status\": \"taken\", \"slot\": \"08:00\", \"at\": 1770000000, \"by\": \"rosalind\"}], \"reminders\": [{\"med\": \"atorvastatin\", \"times\": [\"08:00\"], \"days\": [\"mo\"], \"from\": \"2026-01-01\", \"paused\": true, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"med\": \"fictipril\", \"times\": [\"12:00\"], \"days\": [\"mo\", \"tu\", \"we\", \"th\", \"fr\", \"sa\", \"su\"], \"from\": \"2026-12-01\", \"amounts\": [{\"amount\": 1, \"unit\": \"tablet\"}], \"at\": 1770000000, \"by\": \"rosalind\"}], \"medEntries\": [{\"key\": \"atorvastatin\", \"dose\": \"Half a tablet\", \"at\": 1770000000, \"by\": \"rosalind\"}, {\"key\": \"own:0123456789abcdef\", \"own\": true, \"name\": \"Fictin\", \"start\": \"2026-01-01\", \"at\": 1770000000, \"by\": \"rosalind\"}], \"supply\": [{\"med\": \"atorvastatin\", \"usual_days\": 30, \"at\": 1770000000, \"by\": \"rosalind\"}], \"costPlans\": [{\"start\": \"2026-01-01\", \"deductible\": 500, \"oop\": 2000}], \"costBills\": [{\"service\": \"2026-01-01\", \"provider\": \"Fict Clinic\", \"amount\": 20}], \"familyEntries\": [{\"key\": \"fict:fam:1\", \"hidden\": true, \"at\": 1770000000, \"by\": \"rosalind\"}, {\"key\": \"own:0123456789abcdef\", \"own\": true, \"relation\": \"Sister\", \"conditions\": [{\"name\": \"Asthma\"}], \"at\": 1770000000, \"by\": \"rosalind\"}], \"insurance\": [{\"name\": \"Fict Plan\", \"member\": \"F1\", \"at\": 1770000000, \"by\": \"rosalind\"}], \"followups\": [{\"id\": 1, \"text\": \"Call back\", \"at\": 1770000000, \"by\": \"rosalind\"}], \"requests\": [{\"id\": 1, \"to\": \"Fict Clinic\", \"what\": \"Notes\", \"sent\": \"2026-01-01\", \"at\": 1770000000, \"by\": \"rosalind\"}], \"appeals\": [{\"id\": 1, \"claim\": \"fict:visit:10\", \"care\": \"after\", \"at\": 1770000000, \"by\": \"rosalind\"}], \"prep\": [{\"appt\": null, \"items\": [{\"kind\": \"question\", \"text\": \"A fictional question?\", \"at\": 1770000000, \"by\": \"rosalind\", \"id\": 1}]}], \"docCatalog\": [{\"key\": \"fict:visit:6\", \"kind\": \"report\", \"note\": \"Read \\u201cthis\\u201d first\", \"tags\": [\"Eyes\"], \"at\": 1770000000, \"by\": \"rosalind\"}], \"docTags\": [{\"name\": \"Eyes\", \"colour\": 1}], \"docLinks\": [{\"doc\": \"fict:visit:6\", \"rec\": {\"type\": \"event\", \"key\": \"fict:visit:3\"}, \"state\": \"linked\"}, {\"doc\": \"fict:visit:6\", \"rec\": {\"type\": \"journal\", \"id\": 99}, \"state\": \"linked\"}], \"docRules\": [{\"match\": \"any\", \"field\": \"text\", \"words\": \"retina\", \"tags\": [\"Eyes\"]}]}"
+  },
+  {
+   "path": "profiles/1/uploads/3/dce052e20a0f5ead2629924d3c40a0cd",
+   "sealed": true,
+   "text": "{\"_format\": \"sanguity-settings/3\", \"person\": {\"birthDate\": \"1986-03-14\", \"sex\": \"female\"}, \"units\": {\"lab\": \"si\"}, \"labNicknames\": {\"Quixotin\": \"Qx\", \"Plumbine\": \"Pb\"}, \"ranges\": {\"overrides\": [{\"lab\": \"Quixotin\", \"unit\": \"ng/mL\", \"sex\": \"any\", \"ageFrom\": null, \"ageTo\": null, \"low\": 1, \"high\": 20}]}, \"med_dose\": {\"amount\": 1}}"
+  },
+  {
+   "path": "profiles/1/uploads/3/08b5f4b0c700ff040c998b4123d27551",
+   "sealed": true,
+   "text": "[{\"appt_ident\": null, \"items\": [{\"kind\": \"question\", \"text\": \"One?\", \"at\": 1770000000, \"by\": \"rosalind\", \"id\": 2}]}]"
+  },
+  {
+   "path": "profiles/1/previews/3",
+   "sealed": true,
+   "text": "{\"importer\":\"sanguity\",\"data\":{\"events\":[{\"id\":20,\"t\":\"2026-05-01T10:00:00\",\"k\":\"visit\",\"title\":\"Infusion\",\"key\":\"fict:visit:20\"},{\"id\":21,\"t\":\"2026-05-02T10:00:00\",\"k\":\"visit\",\"title\":\"New visit\",\"key\":\"fict:visit:21\"},{\"id\":22,\"t\":\"2026-11-01T10:00:00\",\"k\":\"med\",\"title\":\"Fictipril 10 mg\",\"key\":\"fict:visit:22\"}],\"details\":{},\"labs\":[],\"costs\":[],\"corrections\":{\"edits\":[{\"action\":\"kind_rule\",\"key\":\"rule:1\",\"value\":{\"from\":\"visit\",\"k\":\"procedure\",\"title\":\"Infusion\",\"source\":\"upload|sanguity\"},\"moved\":[\"fict:visit:1\",\"fict:visit:20\"],\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"rename\",\"key\":\"fict:visit:3\",\"value\":{\"title\":\"Check-up\",\"was\":{\"k\":\"visit\",\"t\":\"2020-01-01\",\"title\":\"A lie about it\"}},\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"hide\",\"key\":\"fict:visit:4\",\"value\":{\"was\":{\"k\":\"visit\",\"t\":\"2020-01-01\",\"title\":\"A lie about it\"}},\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"date\",\"key\":\"fict:visit:8\",\"value\":{\"t\":\"2026-01-11T10:00:00\",\"was\":{\"k\":\"visit\",\"t\":\"2020-01-01\",\"title\":\"A lie about it\"}},\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"not_stay\",\"key\":\"fict:visit:5\",\"value\":{\"title\":\"Overdose, brought in by police\",\"was\":{\"k\":\"visit\",\"t\":\"2020-01-01\",\"title\":\"A lie about it\"}},\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"merge\",\"key\":\"fict:visit:9\",\"value\":{\"was\":{\"k\":\"visit\",\"t\":\"2020-01-01\",\"title\":\"A lie about it\"}},\"other\":\"fict:visit:8\",\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"result_day\",\"key\":\"pt\\u001ffict:s:1\\u001fng/ml\\u001f2025-03-14T09:00:00\\u001f12\",\"value\":{\"day\":\"2025-03-15\",\"days\":1,\"was\":{\"t\":\"2025-03-14T09:00:00\"}},\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"rename\",\"key\":\"fict:visit:7\",\"value\":{\"title\":\"Atorvastat 20 mg tablet\",\"was\":{\"k\":\"med\",\"t\":\"2025-01-08\",\"title\":\"Atorvastatin 20 mg tablet\"}},\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"rename\",\"key\":\"fict:visit:12\",\"value\":{\"title\":\"Fictipril 5 mg\",\"was\":{\"k\":\"med\",\"t\":\"2026-10-02\",\"title\":\"Fictiprilat 5 mg\"}},\"at\":1770000000,\"by\":\"rosalind\"},{\"action\":\"hide\",\"key\":\"fict:visit:13\",\"value\":{\"was\":{\"k\":\"med\",\"t\":\"2025-05-01\",\"title\":\"Plumbum 10 mg\"}},\"at\":1770000000,\"by\":\"rosalind\"}],\"same\":[{\"a\":\"pt\\u001ffict:s:1\\u001fng/ml\\u001f2025-03-14T09:00:00\\u001f12\",\"b\":\"pt\\u001ffict:s:1\\u001fng/ml\\u001f2025-04-14T09:00:00\\u001f13\",\"same\":false,\"value\":{},\"at\":1770000000,\"by\":\"rosalind\"}],\"marks\":[{\"key\":\"fict:visit:10\",\"value\":{\"hsa\":\"HSA\"},\"at\":1770000000,\"by\":\"rosalind\"}],\"labmaps\":[{\"importer\":\"csv\",\"name\":\"HGB x\",\"unit\":\"g/dL\",\"loinc\":\"\",\"target\":\"Hemoglobin\",\"checked\":true,\"at\":1770000000,\"by\":\"rosalind\"}],\"refiled\":[{\"key\":\"fict:s:2\",\"name\":\"Plumbine\",\"unit\":\"ng/mL\",\"as\":\"Lead\"}],\"look\":[{\"kind\":\"not_same_visit\",\"of\":\"event\",\"key\":\"fict:visit:3\",\"other\":\"fict:visit:4\",\"value\":{\"batch\":\"0123456789abcdef\",\"n\":1},\"at\":1770000000,\"by\":\"rosalind\"}],\"columns\":[{\"headers\":[\"When\",\"What\",\"How much\",\"Of\"],\"columns\":{\"0\":\"date\",\"1\":\"test\",\"2\":\"value\",\"3\":\"unit\"},\"at\":1770000000,\"by\":\"rosalind\"}],\"units\":[{\"test\":\"Quixotin\",\"unit\":\"ng/mL\",\"loinc\":\"\",\"choice\":\"apart\",\"to_unit\":\"mmol/L\",\"at\":1770000000,\"by\":\"rosalind\"}]},\"clinicWeights\":[[\"2026-05-01T09:00:00\",150.0,\"Fict Clinic\"]],\"journal\":[{\"id\":1,\"kind\":\"note\",\"t\":\"2026-01-01T10:00\",\"title\":\"Kept\",\"note\":\"Fictional\",\"photos\":[{\"file\":null}],\"at\":1770000000,\"by\":\"rosalind\"},{\"id\":2,\"kind\":\"note\",\"t\":\"2026-01-02T10:00\",\"title\":\"About it\",\"note\":\"Fictional\",\"med\":\"atorvastatin\",\"at\":1770000000,\"by\":\"rosalind\"}],\"doses\":[{\"med\":\"atorvastatin\",\"t\":\"2026-11-01T08:00\",\"status\":\"taken\",\"amount\":2,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-02T08:00\",\"status\":\"taken\",\"amount\":3,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-03T08:00\",\"status\":\"taken\",\"amount\":4,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-04T08:00\",\"status\":\"taken\",\"amount\":5,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-05T08:00\",\"status\":\"taken\",\"amount\":6,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-06T08:00\",\"status\":\"taken\",\"amount\":7,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-07T08:00\",\"status\":\"taken\",\"amount\":1,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-08T08:00\",\"status\":\"taken\",\"amount\":2,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-09T08:00\",\"status\":\"taken\",\"amount\":3,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-10T08:00\",\"status\":\"taken\",\"amount\":4,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-11T08:00\",\"status\":\"taken\",\"amount\":5,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-12T08:00\",\"status\":\"taken\",\"amount\":6,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-13T08:00\",\"status\":\"taken\",\"amount\":7,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-14T08:00\",\"status\":\"taken\",\"amount\":1,\"unit\":\"tablets\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-11-20T08:00\",\"status\":\"skipped\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"fictipril\",\"t\":\"2026-12-11T08:30\",\"status\":\"taken\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"fictipril\",\"t\":\"2026-12-11T11:30\",\"status\":\"late\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-12-11T07:00\",\"status\":\"taken\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-12-25T08:00\",\"status\":\"taken\",\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"atorvastatin\",\"t\":\"2026-12-11T11:59\",\"status\":\"taken\",\"slot\":\"08:00\",\"at\":1770000000,\"by\":\"rosalind\"}],\"reminders\":[{\"med\":\"atorvastatin\",\"times\":[\"08:00\"],\"days\":[\"mo\"],\"from\":\"2026-01-01\",\"paused\":true,\"at\":1770000000,\"by\":\"rosalind\"},{\"med\":\"fictipril\",\"times\":[\"12:00\"],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"amounts\":[{\"amount\":1,\"unit\":\"tablet\"}],\"at\":1770000000,\"by\":\"rosalind\"}],\"medEntries\":[{\"key\":\"atorvastatin\",\"dose\":\"Half a tablet\",\"at\":1770000000,\"by\":\"rosalind\"},{\"key\":\"own:0123456789abcdef\",\"own\":true,\"name\":\"Fictin\",\"start\":\"2026-01-01\",\"at\":1770000000,\"by\":\"rosalind\"}],\"supply\":[{\"med\":\"atorvastatin\",\"usual_days\":30,\"at\":1770000000,\"by\":\"rosalind\"}],\"costPlans\":[{\"start\":\"2026-01-01\",\"deductible\":500,\"oop\":2000}],\"costBills\":[{\"service\":\"2026-01-01\",\"provider\":\"Fict Clinic\",\"amount\":20}],\"familyEntries\":[{\"key\":\"fict:fam:1\",\"hidden\":true,\"at\":1770000000,\"by\":\"rosalind\"},{\"key\":\"own:0123456789abcdef\",\"own\":true,\"relation\":\"Sister\",\"conditions\":[{\"name\":\"Asthma\"}],\"at\":1770000000,\"by\":\"rosalind\"}],\"insurance\":[{\"name\":\"Fict Plan\",\"member\":\"F1\",\"at\":1770000000,\"by\":\"rosalind\"}],\"followups\":[{\"id\":1,\"text\":\"Call back\",\"at\":1770000000,\"by\":\"rosalind\"}],\"requests\":[{\"id\":1,\"to\":\"Fict Clinic\",\"what\":\"Notes\",\"sent\":\"2026-01-01\",\"at\":1770000000,\"by\":\"rosalind\"}],\"appeals\":[{\"id\":1,\"claim\":\"fict:visit:10\",\"care\":\"after\",\"at\":1770000000,\"by\":\"rosalind\"}],\"prep\":[{\"appt\":null,\"items\":[{\"kind\":\"question\",\"text\":\"A fictional question?\",\"at\":1770000000,\"by\":\"rosalind\",\"id\":1}]}],\"docCatalog\":[{\"key\":\"fict:visit:6\",\"kind\":\"report\",\"note\":\"Read \u201cthis\u201d first\",\"tags\":[\"Eyes\"],\"at\":1770000000,\"by\":\"rosalind\"}],\"docTags\":[{\"name\":\"Eyes\",\"colour\":1}],\"docLinks\":[{\"doc\":\"fict:visit:6\",\"rec\":{\"type\":\"event\",\"key\":\"fict:visit:3\"},\"state\":\"linked\"},{\"doc\":\"fict:visit:6\",\"rec\":{\"type\":\"journal\",\"id\":99},\"state\":\"linked\"}],\"docRules\":[{\"match\":\"any\",\"field\":\"text\",\"words\":\"retina\",\"tags\":[\"Eyes\"]}]},\"watch\":null,\"paths\":[\"README.txt\",\"data.json\",\"prep/only-me.json\",\"settings.json\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":null,\"own\":[[{\"appt_ident\":null,\"items\":[{\"kind\":\"question\",\"text\":\"One?\",\"at\":1770000000,\"by\":\"rosalind\",\"id\":2}]}],false],\"about\":{\"values\":{\"labNicknames\":{\"Quixotin\":\"Qx\",\"Plumbine\":\"Pb\"},\"ranges.overrides\":[{\"lab\":\"Quixotin\",\"unit\":\"ng/mL\",\"sex\":\"any\",\"ageFrom\":null,\"ageTo\":null,\"low\":1,\"high\":20}],\"person.birthDate\":\"1986-03-14\",\"person.sex\":\"female\"},\"units\":null,\"left\":[],\"unknown\":2},\"people\":[{\"name\":\"\",\"born\":\"1986-03-14\"}]}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

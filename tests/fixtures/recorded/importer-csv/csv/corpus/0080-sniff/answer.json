@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "01/09/2000",
+    "08:30",
+    "HGB",
+    "18,1 g/dL H",
+    "g/dL",
+    "10",
+    "",
+    "A",
+    "Lipid panel",
+    "",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "7:05 AM",
+    "",
+    "4,1",
+    "",
+    "3.5",
+    "",
+    "H",
+    "CSF panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "Dec 4, 2002",
+    "8.15",
+    "HGB",
+    "9 or 90",
+    "mg/dL",
+    "",
+    "5.1",
+    "Critical High",
+    "CMP + UA",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "2003-05-12 14:05+01:00",
+    "23:59:59.5",
+    "Glucose",
+    "4",
+    "mEq/L",
+    "3,5",
+    "17,5",
+    "Critical High",
+    "CSF panel",
+    "",
+    ""
+   ],
+   [
+    "2003-05-12 14:05+01:00",
+    "23:59:59.5",
+    "Glucose",
+    "4",
+    "mEq/L",
+    "3,5",
+    "17,5",
+    "Critical High",
+    "CSF panel",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,133 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-09-01",
+    "08:30",
+    "Glucose",
+    "0,500",
+    "K/uL",
+    "10",
+    "100",
+    "H",
+    "Lipid panel",
+    "",
+    "2823-3"
+   ],
+   [
+    "2001-03-01",
+    "14h30",
+    "HGB",
+    "12 H",
+    "U/L",
+    "3.5",
+    "100",
+    "",
+    "Urinalysis",
+    "",
+    "2823-3"
+   ],
+   [
+    "2002-02-11T08:30:00Z",
+    "23:59:59.5",
+    "CRP",
+    "Positive",
+    "mEq/L",
+    "10",
+    "100",
+    "?",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2003-11-23",
+    "7:05 AM",
+    "HGB",
+    "5.2 mg/dL",
+    "mIU/L",
+    "10",
+    "100",
+    "L",
+    "CMP + UA",
+    "",
+    "718-7"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

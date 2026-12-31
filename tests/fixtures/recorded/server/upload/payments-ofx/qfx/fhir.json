@@ -1,0 +1,20 @@
+{
+ "filename": "sanguity-fictional-20261115-fhir.zip",
+ "documents": "by id",
+ "zip": {
+  "entries": [
+   [
+    "bundle.json",
+    "{\"resourceType\": \"Bundle\", \"id\": \"550b0d28-5b1d-5ab0-af77-5b833e7dad2b\", \"meta\": {\"lastUpdated\": \"2026-11-15T12:00:00+00:00\"}, \"type\": \"collection\", \"timestamp\": \"2026-11-15T12:00:00+00:00\", \"entry\": [\n{\"fullUrl\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"name\":[{\"text\":\"Fictional\"}]}}\n]}\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity FHIR export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\nbundle.json is a FHIR R4 Bundle (type \"collection\") that other health apps can read; the documents' files are\nbeside it, in documents/ and letters/, where each DocumentReference points. docs/fhir-export.md in Sanguity's\nsource says what each record became. Another Sanguity reads it too, through its FHIR importer (upload this zip).\n\nWhat it holds:\n  Patient                   1\n\nNot in it, as Sanguity's FHIR export has no place for them: the journal, settings (other than About this person), workouts, out-of-pocket payments, logged doses, dose schedules, medications' supply settings, visit questions and notes (Only me ones aren't counted), follow-ups, records requests, appeals of claims and disputes of bills, bills and plan years typed in, insurance plans and cards, documents' tags, notes, links and rules, the activity log, the original uploads.\nHow many were left out:\n  out-of-pocket payments: 5\n\nTo keep everything, settings and the journal included, use Export everything's Sanguity zip instead.\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-10-11T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:5c4daba0a0ddc2ff",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-10-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2000-10-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2000-10-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4,1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-10-11T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4,1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1)."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

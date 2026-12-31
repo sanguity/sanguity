@@ -1,0 +1,163 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-02-11T08:15:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:68d673cb01744252",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-02-11T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2000-02-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2004-03-12T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:5b14ca5b570659b3",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2004-03-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2004-03-12",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2000-02-11 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "9 or 90",
+      "mL/min/1.73 m2",
+      "<100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2004-03-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "12 H",
+      "U/L",
+      "(0-4)",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "U/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2004-03-12T12:00:00",
+      12,
+      0,
+      4,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|mL/min/1.73 m2",
+    "unit": "mL/min/1.73 m2",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-02-11T08:15:00",
+      "9 or 90"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with no test name: l.csv line 5.",
+  "Skipped 1 row with a date that couldn't be read: l.csv line 6 ('31/31/2025').",
+  "Skipped 1 row with no value: l.csv line 7.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 4 ('9 or 90')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "04.11.2003",
+    "items": [
+     "11 April 2003, month first",
+     "4 November 2003, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

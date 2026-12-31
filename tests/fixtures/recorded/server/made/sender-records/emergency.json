@@ -1,0 +1,32 @@
+{
+ "suggestions": [
+  {
+   "key": "65c64637f56db1bb",
+   "section": "medications",
+   "text": "Resumol 10 mg tablet (listed Sep 1, 2026)",
+   "from": "records",
+   "note": "The records list another strength, no longer taken, and don't say whether one replaced the other.",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

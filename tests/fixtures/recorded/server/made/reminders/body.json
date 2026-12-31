@@ -1,0 +1,104 @@
+{
+ "watch": {
+  "tz": "America/New_York",
+  "med_doses": [
+   [
+    "2026-11-03T07:55:00-05:00",
+    "Examplol",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ],
+   [
+    "2026-11-04T23:54:00-05:00",
+    "Examplol",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ],
+   [
+    "2026-11-06T19:57:00-05:00",
+    "Examplol",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ],
+   [
+    "2026-11-07T10:00:00-05:00",
+    "Relievex",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ]
+  ],
+  "metrics": [],
+  "exercise": []
+ },
+ "left": [],
+ "page": {
+  "tz": "America/New_York",
+  "med_doses": [
+   [
+    "2026-11-03T07:55:00-05:00",
+    "Examplol",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ],
+   [
+    "2026-11-04T23:54:00-05:00",
+    "Examplol",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ],
+   [
+    "2026-11-06T19:57:00-05:00",
+    "Examplol",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ],
+   [
+    "2026-11-07T10:00:00-05:00",
+    "Relievex",
+    "taken",
+    1,
+    "tablet",
+    "phone app"
+   ]
+  ],
+  "metrics": [],
+  "exercise": [],
+  "hrZones": {
+   "basis": null,
+   "maxHr": null,
+   "workouts": false
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": false,
+   "can_change": true,
+   "since": null,
+   "ready": false,
+   "deletion": null,
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": null,
+ "growth": null,
+ "without tables": null
+}

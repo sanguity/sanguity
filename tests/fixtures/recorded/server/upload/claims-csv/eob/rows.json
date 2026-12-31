@@ -1,0 +1,482 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "claims-csv",
+    "counts": {
+     "events": 5,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-14T12:00:00",
+    "k": "claim",
+    "title": "Office visit established patient",
+    "sub": "Dr. Morgan Ellis \u00b7 Insurance",
+    "key": "claims-csv:PX-26-0001",
+    "ver": {
+     "of": "2026-03-09"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Insurance",
+    "kind": "Medical",
+    "provider": "Dr. Morgan Ellis",
+    "claimId": "PX-26-0001",
+    "billed": 310.0,
+    "paid": 188.62,
+    "owe": 35.0,
+    "status": "Processed",
+    "lines": [
+     {
+      "date": "2026-01-14",
+      "desc": "Office visit established patient",
+      "code": "99214",
+      "billed": 310.0,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-01-14",
+     "provider": "Dr. Morgan Ellis"
+    }
+   },
+   "cost": {
+    "id": 1,
+    "d": "2026-01-14",
+    "ins": "Insurance",
+    "billed": 310.0,
+    "paid": 188.62,
+    "owe": 35.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Doctor visits",
+    "prov": "Dr. Morgan Ellis",
+    "title": "Office visit established patient"
+   },
+   "cost_seq": 0,
+   "key_hash": "b6e4c3fdd8feeafe3be2edca63f6a236"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-03T12:00:00",
+    "k": "claim",
+    "title": "Complete blood count",
+    "sub": "Valley Reference Laboratory \u00b7 Insurance",
+    "key": "claims-csv:PX-26-0002",
+    "ver": {
+     "of": "2026-03-09"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Insurance",
+    "kind": "Medical",
+    "provider": "Valley Reference Laboratory",
+    "claimId": "PX-26-0002",
+    "billed": 200.0,
+    "paid": 92.38,
+    "owe": 17.45,
+    "status": "Processed",
+    "lines": [
+     {
+      "date": "2026-02-03",
+      "desc": "Complete blood count",
+      "code": "85025",
+      "billed": 58.0,
+      "denied": []
+     },
+     {
+      "date": "2026-02-03",
+      "desc": "Comprehensive metabolic panel",
+      "code": "80053",
+      "billed": 142.0,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-02-03",
+     "provider": "Valley Reference Laboratory"
+    }
+   },
+   "cost": {
+    "id": 2,
+    "d": "2026-02-03",
+    "ins": "Insurance",
+    "billed": 200.0,
+    "paid": 92.38,
+    "owe": 17.45,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Lab & pathology",
+    "prov": "Valley Reference Laboratory",
+    "title": "Complete blood count"
+   },
+   "cost_seq": 1,
+   "key_hash": "2cb4af1c621445d736d3b722c7acb12f"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-17T12:00:00",
+    "k": "claim",
+    "title": "CT chest with contrast",
+    "sub": "Lakeside Imaging Center \u00b7 Insurance \u00b7 denied",
+    "abn": 1,
+    "key": "claims-csv:PX-26-0003",
+    "ver": {
+     "of": "2026-03-09"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Insurance",
+    "kind": "Medical",
+    "provider": "Lakeside Imaging Center",
+    "claimId": "PX-26-0003",
+    "billed": 1840.0,
+    "paid": 0.0,
+    "owe": 1840.0,
+    "status": "Denied",
+    "lines": [
+     {
+      "date": "2026-02-17",
+      "desc": "CT chest with contrast",
+      "code": "71260",
+      "billed": 1840.0,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-02-17",
+     "provider": "Lakeside Imaging Center"
+    }
+   },
+   "cost": {
+    "id": 3,
+    "d": "2026-02-17",
+    "ins": "Insurance",
+    "billed": 1840.0,
+    "paid": 0.0,
+    "owe": 1840.0,
+    "status": "Denied",
+    "kind": "medical",
+    "cat": "Imaging & tests",
+    "prov": "Lakeside Imaging Center",
+    "title": "CT chest with contrast"
+   },
+   "cost_seq": 2,
+   "key_hash": "22f420ae7f0b9519416e6297f578735d"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-20T12:00:00",
+    "k": "rx",
+    "title": "Ondansetron 8mg tablet",
+    "sub": "Pharmacy fill \u00b7 Corner Pharmacy \u00b7 Insurance",
+    "key": "claims-csv:PX-26-0004",
+    "ver": {
+     "of": "2026-03-09"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Insurance",
+    "kind": "Pharmacy",
+    "drug": "ONDANSETRON TAB 8MG",
+    "provider": "Corner Pharmacy",
+    "claimId": "PX-26-0004",
+    "billed": 64.1,
+    "paid": 54.1,
+    "owe": 10.0,
+    "status": "Paid",
+    "visit": {
+     "date": "2026-02-20",
+     "provider": "Corner Pharmacy"
+    }
+   },
+   "cost": {
+    "id": 4,
+    "d": "2026-02-20",
+    "ins": "Insurance",
+    "billed": 64.1,
+    "paid": 54.1,
+    "owe": 10.0,
+    "status": "Paid",
+    "kind": "pharmacy",
+    "cat": "Pharmacy",
+    "prov": "Corner Pharmacy",
+    "title": "Ondansetron 8mg tablet"
+   },
+   "cost_seq": 3,
+   "key_hash": "e368d75bf9e2dd387d455632d30bfc72"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-09T12:00:00",
+    "k": "claim",
+    "title": "Chemo IV infusion first hour",
+    "sub": "Riverbend Infusion Clinic \u00b7 Insurance",
+    "key": "claims-csv:h:3e3c0011e8e151a0"
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Insurance",
+    "kind": "Medical",
+    "provider": "Riverbend Infusion Clinic",
+    "claimId": null,
+    "billed": 980.0,
+    "paid": 784.0,
+    "owe": 196.0,
+    "status": "Processed",
+    "lines": [
+     {
+      "date": "2026-03-09",
+      "desc": "Chemo IV infusion first hour",
+      "code": "96413",
+      "billed": 980.0,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-03-09",
+     "provider": "Riverbend Infusion Clinic"
+    }
+   },
+   "cost": {
+    "id": 5,
+    "d": "2026-03-09",
+    "ins": "Insurance",
+    "billed": 980.0,
+    "paid": 784.0,
+    "owe": 196.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Chemo, infusions & drugs",
+    "prov": "Riverbend Infusion Clinic",
+    "title": "Chemo IV infusion first hour"
+   },
+   "cost_seq": 4,
+   "key_hash": "7f186391dfa7cb3376f9c7c26d393fa1"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "claims-csv",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "claims-csv",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 5,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-01-14",
+     "to": "2026-03-09"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 853,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "claims.csv",
+     "n": 853
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "Q2xhaW1zIGV4cG9ydCBmb3IgbWVtYmVyIEVYQU1QTEUtMDA0MiAoZmljdGlvbmFsKQpEYXRlIG9mIFNlcnZpY2UsUHJvdmlkZXIsRGVzY3JpcHRpb24sUHJvY2VkdXJlIENvZGUsQmlsbGVkLFBsYW4gUGFpZCxZb3UgT3dlLENsYWltIFN0YXR1cyxDbGFpbSBOdW1iZXIsQ2xhaW0gVHlwZQowMS8xNC8yMDI2LERyLiBNb3JnYW4gRWxsaXMsT2ZmaWNlIHZpc2l0IGVzdGFibGlzaGVkIHBhdGllbnQsOTkyMTQsJDMxMC4wMCwkMTg4LjYyLCQzNS4wMCxQcm9jZXNzZWQsUFgtMjYtMDAwMSxNZWRpY2FsCjAyLzAzLzIwMjYsVmFsbGV5IFJlZmVyZW5jZSBMYWJvcmF0b3J5LENvbXBsZXRlIGJsb29kIGNvdW50LDg1MDI1LCQ1OC4wMCwkMzEuMjAsJDUuMTAsUHJvY2Vzc2VkLFBYLTI2LTAwMDIsTWVkaWNhbAowMi8wMy8yMDI2LFZhbGxleSBSZWZlcmVuY2UgTGFib3JhdG9yeSxDb21wcmVoZW5zaXZlIG1ldGFib2xpYyBwYW5lbCw4MDA1MywkMTQyLjAwLCQ2MS4xOCwkMTIuMzUsUHJvY2Vzc2VkLFBYLTI2LTAwMDIsTWVkaWNhbAowMi8xNy8yMDI2LExha2VzaWRlIEltYWdpbmcgQ2VudGVyLENUIGNoZXN0IHdpdGggY29udHJhc3QsNzEyNjAsIiQxLDg0MC4wMCIsJDAuMDAsIiQxLDg0MC4wMCIsRGVuaWVkLFBYLTI2LTAwMDMsTWVkaWNhbAowMi8yMC8yMDI2LENvcm5lciBQaGFybWFjeSxPTkRBTlNFVFJPTiBUQUIgOE1HLCwkNjQuMTAsJDU0LjEwLCQxMC4wMCxQYWlkLFBYLTI2LTAwMDQsUGhhcm1hY3kKMDMvMDkvMjAyNixSaXZlcmJlbmQgSW5mdXNpb24gQ2xpbmljLENoZW1vIElWIGluZnVzaW9uIGZpcnN0IGhvdXIsOTY0MTMsJDk4MC4wMCwkNzg0LjAwLCQxOTYuMDAsUHJvY2Vzc2VkLCxNZWRpY2FsCg=="
+   }
+  }
+ ]
+}

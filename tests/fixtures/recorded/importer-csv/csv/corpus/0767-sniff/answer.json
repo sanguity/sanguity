@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "20001111",
+    "Creatinine",
+    "4.1",
+    "x10E3/uL",
+    "a, b; c"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "4,1",
+    "10^9/L",
+    ""
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "28.01.03",
+    "CRP",
+    "0,500",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "Oct 11th 2004",
+    "Glucose",
+    "0,500",
+    "ng/mL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

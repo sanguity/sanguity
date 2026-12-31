@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-07-13 8:30 PM",
+    "Kalium",
+    "140",
+    "abnormal",
+    ""
+   ],
+   [
+    "2001-05-01 12:00 a.m.",
+    "HGB",
+    "9 or 90",
+    "normal",
+    "xxxxx"
+   ],
+   [
+    "2002-12-18",
+    "Platelet Count",
+    "9 or 90",
+    "low",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2002-12-18",
+    "Platelet Count",
+    "9 or 90",
+    "low",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

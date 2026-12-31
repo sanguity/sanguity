@@ -1,0 +1,2941 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Joined"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXHVFUt2XAAAADgEAAAkAAABkYXRhLmpzb26Fj80KwjAQhF8l7LmFJKUiuekzeBMPNVl1Mf2hXQpS8u5mK0JPCgu7szPwMQvgjB1P4NR5AQp5V7ZQwPkAq+2uNLrU5mS00zKQvad4LQa5mTii6EMcHn1UtWrvawZf8r2RZzfTROwqC6lQX4bZMOoMKPX+P+OI/BthIF2yE5AbitJpyUiIzXXtJ5bvJ96IcUTP1HefbHoDUEsBAhQDFAAAAAgAAAAhXGXkHtUTAAAAEQAAAAoAAAAAAAAAAAAAAIABAAAAAFJFQURNRS50eHRQSwECFAMUAAAACAAAACFcdUVS3ZcAAAAOAQAACQAAAAAAAAAAAAAAgAE7AAAAZGF0YS5qc29uUEsFBgAAAAACAAIAbwAAAPkAAAAAAA=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2025-01-08",
+   "to": "2026-10-01",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Alphol 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      },
+      {
+       "what": "Betol 5 mg",
+       "value": null,
+       "day": "2025-01-08",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "44108e2263fa39745608cbd08f7897ba"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "44108e2263fa39745608cbd08f7897ba"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2025-01-08",
+   "to": "2026-10-01",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Alphol 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      },
+      {
+       "what": "Betol 5 mg",
+       "value": null,
+       "day": "2025-01-08",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "3a30f033c80ab42dcc6933f276ab4e5b"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "2 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 1,
+   "keep": null,
+   "mark": "1c28d6c1f27cf70de5f23b9f1e8413cf"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-10",
+     "rows": [
+      {
+       "id": 1,
+       "kind": "med",
+       "title": "Alphol 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-01",
+     "rows": [
+      {
+       "id": 2,
+       "kind": "med",
+       "title": "Betol 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-01-08",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 2,
+    "kinds": [
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 2
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "action": "rename",
+   "event": 1,
+   "title": "Betol 5 mg"
+  },
+  "status": 201,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "rows": {
+   "med_doses": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "betol",
+      "name": "Betol 5 mg",
+      "t": "2026-12-10T08:05",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008700,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "betol",
+      "name": "Betol 5 mg",
+      "t": "2026-12-11T08:05",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008700,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "betol",
+      "name": "Betol 5 mg",
+      "times": [
+       "08:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008700,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Joined",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 5,
+     "settings_seeded": 0,
+     "uid": "eee8c6e60ffe9ea19cf0de958d013a1c"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 1
+    },
+    {
+     "name": "jobs",
+     "seq": 1
+    },
+    {
+     "name": "events",
+     "seq": 2
+    },
+    {
+     "name": "series",
+     "seq": 0
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 1
+    },
+    {
+     "name": "med_doses",
+     "seq": 2
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 1
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.fd63aadf.31dcf78a18e18d43",
+     "key": "31dcf78a18e18d43",
+     "name": "Betol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:05",
+     "said": "Taken \u00b7 8:05\u00a0AM \u00b7 1 tablet",
+     "logged_id": 2,
+     "there_said": null,
+     "before_said": null,
+     "what": "Betol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      2
+     ]
+    },
+    {
+     "id": "2026-12-11T20:00.1.fc282d93.31dcf78a18e18d43",
+     "key": "31dcf78a18e18d43",
+     "name": "Betol 5 mg",
+     "at": "20:00",
+     "at_said": "8:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Betol 5 mg, 1 tablet at 8:00\u00a0PM",
+     "seen": [
+      2
+     ]
+    }
+   ],
+   "any_time": [],
+   "week_said": "This week: 2 of 9 scheduled doses taken",
+   "now": [
+    {
+     "key": "31dcf78a18e18d43",
+     "name": "Betol 5 mg",
+     "under": "Since Jan 8, 2025",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 8:00\u00a0PM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "c6042abeaf458cea",
+     "at": "2026-12-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "4d659bbe4df5a6f9",
+     "at": "2026-12-13T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "114e6f07c9a9c52a",
+     "at": "2026-12-14T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "ace63ad1b7b00b59",
+     "at": "2026-12-15T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "85915fb1374e8f1b",
+     "at": "2026-12-16T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "2b959744548a92f4",
+     "at": "2026-12-17T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "bd643b59e06fd6a4",
+     "at": "2026-12-18T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "10460c2422d49df7",
+     "at": "2026-12-19T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "17a8ca536013c0e7",
+     "at": "2026-12-20T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "e96d59f05175f851",
+     "at": "2026-12-21T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "c925a3bf71b0bdfd",
+     "at": "2026-12-22T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "e30951d7a707065b",
+     "at": "2026-12-23T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "d9247c19e8b5ad52",
+     "at": "2026-12-24T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "12bb0c0bb0b35333",
+     "at": "2026-12-25T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "4ba3db7dd7819cd6",
+     "at": "2026-12-26T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "86618ac8f2c171bb",
+     "at": "2026-12-27T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "f16ccc3343112afa",
+     "at": "2026-12-28T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "38db1f2f0e2b42a2",
+     "at": "2026-12-29T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "d98a9ab59bc0b9d3",
+     "at": "2026-12-30T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "736e697ae656da5d",
+     "at": "2026-12-31T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "97801dd1640dcd21",
+     "at": "2027-01-01T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "4be111bcac3a4047",
+     "at": "2027-01-02T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "c29eb5e95d46c6fe",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "b776b17d3289ff80",
+     "at": "2027-01-03T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "165eee6caee59896",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "d26440af4c7975de",
+     "at": "2027-01-04T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "6013cfa10c41c160",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "da3f49baeebbed3f",
+     "at": "2027-01-05T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "33404543ab4a3793",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "f272032860105d6b",
+     "at": "2027-01-06T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "6e5b09f191ab153a",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "9b73770249a08e60",
+     "at": "2027-01-07T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "fbdf3c433482d29e",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "b0e13ef2bef78be9",
+     "at": "2027-01-08T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "ed91b78997295750",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "8b9a852300db3f34",
+     "at": "2027-01-09T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "bd4e01ff93e519bd",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "4bfa25f6ca436c97",
+     "at": "2027-01-10T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "d9a34bc6cb627fda",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "fe17c11b1c0770aa",
+     "at": "2027-01-11T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "9ffd663eab38d752",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Joined",
+     "profile": 1
+    },
+    {
+     "id": "6c56328d3e26cca7",
+     "at": "2027-01-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Joined. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/edits/1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "n": 1,
+   "notes": [
+    {
+     "open": true,
+     "said": "The schedule \u201c1 tablet at 8:00 AM and 1 tablet at 8:00 PM every day\u201d is paused. It was set when \u201cBetol 5 mg\u201d and \u201cAlphol 5 mg\u201d were one medication, and it's under \u201cBetol 5 mg\u201d now. If it belongs there, open that medication and resume it. What else was set while they were one is now under \u201cBetol 5 mg\u201d: 2 logged doses. Check that it belongs there.",
+     "read": false
+    }
+   ]
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [
+    {
+     "id": "2026-12-11.99ab5c42.d22a00f40c8c36ae",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "d22a00f40c8c36ae",
+     "name": "Alphol 5 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11.f3e4b90a.31dcf78a18e18d43",
+     "at_said": "Paused",
+     "amount_said": null,
+     "key": "31dcf78a18e18d43",
+     "name": "Betol 5 mg",
+     "logged": [
+      {
+       "id": 2,
+       "state": "taken",
+       "logged_at": "2026-12-11T08:05",
+       "said": "Taken \u00b7 8:05\u00a0AM \u00b7 1 tablet"
+      }
+     ],
+     "do_said": null,
+     "seen": [
+      2
+     ]
+    }
+   ],
+   "week_said": "This week: 2 of 2 logged doses taken",
+   "now": [
+    {
+     "key": "d22a00f40c8c36ae",
+     "name": "Alphol 5 mg",
+     "under": "Since Oct 1, 2026",
+     "schedule_said": null,
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "31dcf78a18e18d43",
+     "name": "Betol 5 mg",
+     "under": "Since Jan 8, 2025",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 8:00\u00a0PM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": "Paused: not on Today, and no reminders, until you resume it."
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/d22a00f40c8c36ae",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "d22a00f40c8c36ae",
+   "name": "Alphol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed since Oct 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-10-01",
+      "said": "Alphol 5 mg",
+      "when": "Oct 1, 2026 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.575220f9.d22a00f40c8c36ae.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.575220f9.d22a00f40c8c36ae.y",
+     "seen": [],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-10-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/d22a00f40c8c36ae/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/31dcf78a18e18d43",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "31dcf78a18e18d43",
+   "name": "Betol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed since Jan 8, 2025 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2025-01-08",
+      "said": "Betol 5 mg",
+      "when": "Jan 8, 2025 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM and 1 tablet at 8:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "paused",
+     "state_said": "Paused: not on Today, and no reminders, until you resume it.",
+     "remind": null,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 2 of 2 logged doses taken",
+    "rows": [
+     {
+      "id": 2,
+      "state": "taken",
+      "logged_at": "2026-12-11T08:05",
+      "said": "Taken \u00b7 Dec 11, 2026, 8:05\u00a0AM \u00b7 1 tablet",
+      "from_said": "Scheduled at 8:00\u00a0AM",
+      "note": null
+     },
+     {
+      "id": 1,
+      "state": "taken",
+      "logged_at": "2026-12-10T08:05",
+      "said": "Taken \u00b7 Dec 10, 2026, 8:05\u00a0AM \u00b7 1 tablet",
+      "from_said": "Scheduled at 8:00\u00a0AM",
+      "note": null
+     }
+    ],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.2c0e7d4d.31dcf78a18e18d43.p",
+     "seen": [
+      2
+     ]
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.2c0e7d4d.31dcf78a18e18d43.y",
+     "seen": [
+      1
+     ],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2025-01-08",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/31dcf78a18e18d43/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM and 1 tablet at 8:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "paused",
+     "state_said": "Paused: not on Today, and no reminders, until you resume it.",
+     "from_said": null,
+     "can": [
+      "edit",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      },
+      {
+       "at": "20:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": true,
+     "was": "0a8c73a6c13eb259f39a"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Later"
+  },
+  "status": 200,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXArtPBaAAAAAqwAAAAkAAABkYXRhLmpzb25NjcEKAyEMRH9Fcu6CurQHf6A/0FvpwWpaQnWFNSws4r/XbC+FQGbmDUwD3HDhCk7dG1Acf7YnBTwEWG0vk9GTNjejnZaDwT7CMkbRTJxQ/NXnXJI6q/w+OrhL+qLAbqNK7GYL/TFIRPaUZLD1YZN/HuOCQqn8Z9YVA1NZft3+BVBLAQIUAxQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAAAAAAAAAAACAAQAAAABSRUFETUUudHh0UEsBAhQDFAAAAAgAAAAhXArtPBaAAAAAqwAAAAkAAAAAAAAAAAAAAIABOwAAAGRhdGEuanNvblBLBQYAAAAAAgACAG8AAADiAAAAAAA="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-10-01",
+   "to": "2026-10-01",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Gammol 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "808c7d5b613cdea97a46e87d8db12b82"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/2/add",
+  "body": {
+   "mark": "808c7d5b613cdea97a46e87d8db12b82"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2026-10-01",
+   "to": "2026-10-01",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Gammol 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "b537d859b2afff4a63b67e3ec871f08f"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 2,
+   "keep": null,
+   "mark": "1db61939bd29bf8f53d27b3723f9edc0"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-10",
+     "rows": [
+      {
+       "id": 3,
+       "kind": "med",
+       "title": "Gammol 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-01",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 1,
+    "kinds": [
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/edits",
+  "body": {
+   "action": "rename",
+   "event": 3,
+   "title": "Delol 5 mg"
+  },
+  "status": 201,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "rows": {
+   "med_doses": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "betol",
+      "name": "Betol 5 mg",
+      "t": "2026-12-10T08:05",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008700,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "betol",
+      "name": "Betol 5 mg",
+      "t": "2026-12-11T08:05",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008700,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 3,
+     "profile_id": 2,
+     "body": {
+      "med": "delol",
+      "name": "Delol 5 mg",
+      "t": "2026-12-10T08:05",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797009060,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "betol",
+      "name": "Betol 5 mg",
+      "times": [
+       "08:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008700,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": 1797008760,
+     "paused": 1
+    },
+    {
+     "id": 2,
+     "profile_id": 2,
+     "body": {
+      "med": "delol",
+      "name": "Delol 5 mg",
+      "times": [
+       "08:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797009060,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Joined",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 7,
+     "settings_seeded": 0,
+     "uid": "eee8c6e60ffe9ea19cf0de958d013a1c"
+    },
+    {
+     "id": 2,
+     "name": "Later",
+     "created": 1797008820,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "e2c9985a6577e43a57c1b1b1d7fd8e2a"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 2
+    },
+    {
+     "name": "jobs",
+     "seq": 2
+    },
+    {
+     "name": "events",
+     "seq": 3
+    },
+    {
+     "name": "series",
+     "seq": 0
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 2
+    },
+    {
+     "name": "med_doses",
+     "seq": 3
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 2
+    }
+   ]
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXKnxyEV/AAAAqgAAAAkAAABkYXRhLmpzb25NjbEKwzAMRH/FaG7ATggUz/2EbqVDaqtFVIkhFoFi/O+x0iUg0N29gyuAGy6SwZtHAYrtD+5iQJqA3vZjZ11nr3dnvdWDxr7KZoyqhYRR/Q05sRnN/Dkq+NPwTUH8RpnEDw7qs5GIMhHrXqnN8vQ6thWFlOVk1hWDUFr+3boDUEsBAhQDFAAAAAgAAAAhXGXkHtUTAAAAEQAAAAoAAAAAAAAAAAAAAIABAAAAAFJFQURNRS50eHRQSwECFAMUAAAACAAAACFcqfHIRX8AAACqAAAACQAAAAAAAAAAAAAAgAE7AAAAZGF0YS5qc29uUEsFBgAAAAACAAIAbwAAAOEAAAAAAA=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "cf4b8653a5beb969",
+     "at": "2026-12-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "91cbe9db234038cf",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "1925a1a9d6bcbf48",
+     "at": "2026-12-13T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "f98d78db669e25d3",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "a132672ae3929f27",
+     "at": "2026-12-14T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "d9dc69129f1c36ba",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "3b55358bc144c249",
+     "at": "2026-12-15T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "b33e8e433b8735b5",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "058cca20100e8830",
+     "at": "2026-12-16T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "235950322665b5f0",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "f0f898382fa88836",
+     "at": "2026-12-17T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "d3b557dcc38fdf87",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "85d3ec0bbcf3f80d",
+     "at": "2026-12-18T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "9ee0330fc50e80a5",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "ee98b0decc57a593",
+     "at": "2026-12-19T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "99598b5b919956d0",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "0a23bffa42ad8c7a",
+     "at": "2026-12-20T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "25c8b2c7689aeeaf",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "f9337abd971cd5c4",
+     "at": "2026-12-21T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "2952b4863ba549d9",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "4a413e10aff7a19e",
+     "at": "2026-12-22T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "d79b32abe1c733bf",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "9ccbd5fa4329601c",
+     "at": "2026-12-23T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "7e4a01b63e6c557f",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "dcae6f439feea138",
+     "at": "2026-12-24T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "75ce09ffc18df61b",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "d947ff8e2a0dd502",
+     "at": "2026-12-25T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "6a7b4a6179c53bde",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "ee62007d7cc8edee",
+     "at": "2026-12-26T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "7bbba34e4fe03a4c",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "d0edc12c0217cb05",
+     "at": "2026-12-27T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "0fa6295382005b11",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "c2fc165603b769fa",
+     "at": "2026-12-28T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "87c6ffb8efb720b5",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "9912cc1ae42e848c",
+     "at": "2026-12-29T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "c7eab028251f4627",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "7f6f4a237773ede8",
+     "at": "2026-12-30T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "6746661a68d22343",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "e7606ba0dd8e4073",
+     "at": "2026-12-31T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "35a475cedfd86dad",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "479e6be41aed56a2",
+     "at": "2027-01-01T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "7cb0639e8ed76505",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "4745e6195dbb9ab0",
+     "at": "2027-01-02T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "9d8449f09e62451c",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "3aa6966f2d069307",
+     "at": "2027-01-03T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "0482bda0c3c8df1e",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "ed0a1c959abc51ce",
+     "at": "2027-01-04T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "1fac3ab265b4d36b",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "adea667c5a6af7e4",
+     "at": "2027-01-05T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "90ff4082ac09248f",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "5c379478e6f49765",
+     "at": "2027-01-06T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "9339d530896131b2",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "0e9bd0ff8cebcc8d",
+     "at": "2027-01-07T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "744e4e3d6ecebcf8",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "5074b3d64e8988ed",
+     "at": "2027-01-08T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "6442cbcbb257aab8",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "b9777cf06b207523",
+     "at": "2027-01-09T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "2df68294574221e6",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "594e64f4b0a314ec",
+     "at": "2027-01-10T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "343f400ebcd85534",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "f173223945b4792d",
+     "at": "2027-01-11T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "d6293dc69a49029e",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "5a2e13b8d3edfc5f",
+     "at": "2027-01-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Later. Open Sanguity to keep reminders coming.",
+     "profile": 2
+    }
+   ],
+   "due": [
+    {
+     "id": "98663c0c534f8126",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Later",
+     "profile": 2
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2025-01-08",
+   "to": "2025-01-08",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Delol 5 mg",
+       "value": null,
+       "day": "2025-01-08",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "f9a3692d8c6e103f94a637b206b07837"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/3/add",
+  "body": {
+   "mark": "f9a3692d8c6e103f94a637b206b07837"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2025-01-08",
+   "to": "2025-01-08",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Delol 5 mg",
+       "value": null,
+       "day": "2025-01-08",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "633b3a97bf3fc3fa0c785fef2a099409"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 3,
+   "keep": null,
+   "mark": "3ba6db335a8a9a2ee06130a47ba38850"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/2/edits/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "n": 1,
+   "notes": [
+    {
+     "open": true,
+     "said": "What was set for \u201cDelol 5 mg\u201d is now under \u201cGammol 5 mg\u201d: 1 tablet at 8:00 AM and 1 tablet at 8:00 PM every day; 1 logged dose.",
+     "read": false
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c16a9c7.d078c39d29576cf7",
+     "key": "d078c39d29576cf7",
+     "name": "Gammol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Gammol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T20:00.1.488fea2b.d078c39d29576cf7",
+     "key": "d078c39d29576cf7",
+     "name": "Gammol 5 mg",
+     "at": "20:00",
+     "at_said": "8:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Gammol 5 mg, 1 tablet at 8:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.402d2929.3c2409b0f4a88da5",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "3c2409b0f4a88da5",
+     "name": "Delol 5 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 9 scheduled doses taken",
+   "now": [
+    {
+     "key": "3c2409b0f4a88da5",
+     "name": "Delol 5 mg",
+     "under": "Since Jan 8, 2025",
+     "schedule_said": null,
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "d078c39d29576cf7",
+     "name": "Gammol 5 mg",
+     "under": "Since Oct 1, 2026",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 8:00\u00a0PM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/medications/3c2409b0f4a88da5",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "3c2409b0f4a88da5",
+   "name": "Delol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed since Jan 8, 2025 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2025-01-08",
+      "said": "Delol 5 mg",
+      "when": "Jan 8, 2025 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.771f343c.3c2409b0f4a88da5.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.771f343c.3c2409b0f4a88da5.y",
+     "seen": [],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2025-01-08",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/medications/3c2409b0f4a88da5/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/medications/d078c39d29576cf7",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "d078c39d29576cf7",
+   "name": "Gammol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed since Oct 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-10-01",
+      "said": "Gammol 5 mg",
+      "when": "Oct 1, 2026 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 2,
+     "said": "1 tablet at 8:00\u00a0AM and 1 tablet at 8:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 1 of 9 scheduled doses taken",
+    "rows": [
+     {
+      "id": 3,
+      "state": "taken",
+      "logged_at": "2026-12-10T08:05",
+      "said": "Taken \u00b7 Dec 10, 2026, 8:05\u00a0AM \u00b7 1 tablet",
+      "from_said": "Scheduled at 8:00\u00a0AM",
+      "note": null
+     }
+    ],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.735befa1.d078c39d29576cf7.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.735befa1.d078c39d29576cf7.y",
+     "seen": [
+      3
+     ],
+     "open": [
+      {
+       "id": "2026-12-10T20:00.1.2e3ea1fe.d078c39d29576cf7.y",
+       "at": "20:00",
+       "at_said": "8:00\u00a0PM",
+       "amount_said": "1 tablet",
+       "what": "Gammol 5 mg, 1 tablet at 8:00\u00a0PM, yesterday",
+       "seen": [
+        3
+       ],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-10-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/medications/d078c39d29576cf7/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 2,
+     "said": "1 tablet at 8:00\u00a0AM and 1 tablet at 8:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      },
+      {
+       "at": "20:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "1b048c0f047d11cc40a2"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ }
+]

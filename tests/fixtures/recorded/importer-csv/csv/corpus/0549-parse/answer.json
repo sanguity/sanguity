@@ -1,0 +1,161 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-08-19T20:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Urine \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:4c4503cfb2b1a002",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-08-19T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urine",
+    "key": "csv:labday:2000-08-19",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-12-11T07:05:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "CSF panel",
+    "key": "csv:h:3e31e79db79ff7d6",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-12-11T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2001-12-11",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Urine",
+    "name": "Hemoglobin",
+    "collected": "2000-08-19 20:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "Positive",
+      "",
+      "",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Creatinine",
+    "collected": "2001-12-11 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      ">200",
+      "mL/min/1.73 m2",
+      "3.5 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine (CSF)",
+    "key": "csv:creatinine (csf)|mL/min/1.73 m2",
+    "unit": "mL/min/1.73 m2",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2001-12-11T07:05:00",
+      200,
+      3.5,
+      5.1,
+      "L",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "Urine",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-08-19T20:30:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 7 names the columns again in another order, so it and the 2 rows after it weren't read. Upload them as a file of their own.",
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 4 ('Positive')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "11.12.2001",
+    "items": [
+     "12 November 2001, month first",
+     "11 December 2001, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

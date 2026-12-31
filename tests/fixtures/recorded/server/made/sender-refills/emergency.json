@@ -1,0 +1,109 @@
+{
+ "suggestions": [
+  {
+   "key": "c4b3ddf70fe52762",
+   "section": "details",
+   "text": "80.0 kg (176 lb) on Mar 2, 2026",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "b13a0884780d37c1",
+   "section": "allergies",
+   "text": "Penicillin G (Hives)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "2993f65e2a15e836",
+   "section": "medications",
+   "text": "Evedol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "4806734a1c06d135",
+   "section": "medications",
+   "text": "Latedol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e5af168067773291",
+   "section": "medications",
+   "text": "Lisinopril 10 MG Oral Tablet: Take 1 tablet by mouth once daily",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "20f81cf4f35686b0",
+   "section": "medications",
+   "text": "Namedol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "2d6e2a27ef87b27e",
+   "section": "medications",
+   "text": "Nourl",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "3dd4610d401d3b95",
+   "section": "medications",
+   "text": "Offdol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "9b2238473a30d6db",
+   "section": "medications",
+   "text": "Runlow",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fdf7331b9a6594d8",
+   "section": "conditions",
+   "text": "Essential hypertension",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "0e908a2b9e758112",
+   "section": "careteam",
+   "text": "Maple Grove Hospital, 4 West",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f7d02efe261f5c8d",
+   "section": "careteam",
+   "text": "Dr. Casey Fairweather, Maple Grove Family Practice",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

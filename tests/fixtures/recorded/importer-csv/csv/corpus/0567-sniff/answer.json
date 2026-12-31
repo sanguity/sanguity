@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "11/10/00",
+    "Hemoglobin",
+    "4,1",
+    "normal",
+    "normal"
+   ],
+   [
+    "04.04.01",
+    "Sodium",
+    "18,1 g/dL H",
+    "normal",
+    "normal"
+   ],
+   [
+    "04.03.2002 8.15",
+    "HGB",
+    "negativ",
+    "",
+    ""
+   ],
+   [
+    "Sep 13, 2003",
+    "Sodium",
+    "",
+    "H",
+    "a, b; c"
+   ],
+   [
+    "2004-08-13",
+    "CRP",
+    "140",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

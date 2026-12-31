@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "200002010830",
+    "Hemoglobin",
+    "1,250",
+    "low",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "13 June 2001",
+    "Zorb",
+    "9 or 90",
+    "min",
+    ""
+   ],
+   [
+    "13 June 2001",
+    "Zorb",
+    "9 or 90",
+    "min",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "Creatinine",
+    "12 H",
+    "",
+    ""
+   ],
+   [
+    "2003-07-12T08:30:00Z",
+    "HGB",
+    "0,500",
+    "min",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

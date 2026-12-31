@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Sep 7th 2000",
+    "Platelet Count",
+    "4,1",
+    "",
+    "17"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "Dec 28",
+    "2002",
+    "Zorb",
+    "negativ",
+    "10"
+   ],
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "140",
+    "3.5",
+    "17"
+   ],
+   [
+    "28-Jul-05 8:15 PM",
+    "Creatinine",
+    "12 H",
+    "",
+    "17"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

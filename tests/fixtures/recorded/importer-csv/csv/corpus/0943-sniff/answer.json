@@ -1,0 +1,50 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "13/12/00",
+    "Hemoglobin",
+    "7.0",
+    "U/L",
+    "xxxxx"
+   ],
+   [
+    "2001-09-12",
+    "Platelet Count",
+    "Positive",
+    "U/L",
+    ""
+   ],
+   [
+    "",
+    "Kalium",
+    "18,1 g/dL H",
+    "U/L",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

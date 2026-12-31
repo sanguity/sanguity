@@ -1,0 +1,160 @@
+{
+ "before": {
+  "input": {
+   "sha256": "ccdc1c9cc5fabfde2648faf59972afd2b460b45a15f07fe13b3054d5af52ee11",
+   "env": {}
+  },
+  "ready": null,
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: not known: start this version once\n"
+  },
+  "schema": null,
+  "sql": [],
+  "tables": {},
+  "files": [
+   [
+    ".",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "app.lock",
+    {
+     "mode": "600"
+    }
+   ],
+   [
+    "before-restore-20260101-000000/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "before-restore-20260101-000000/sanguity.db",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "3ca89059242ba3debf42fa65bd50f6d5a139f1d328bd44550c286405774473c4"
+    }
+   ],
+   [
+    "keys/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "keys/data_key",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "7d3a1c8c0fb3f26a4cb1cd78f37751d39dd8d37addb78103d8a346d010eeccdc"
+    }
+   ],
+   [
+    "profiles/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "profiles/1/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "restore-under-way.json",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "e67c2a048de6e955b20dd854eee15e40ce2ca5969b966879e165da3055b58eae"
+    }
+   ],
+   [
+    "server-settings.json",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "99cf0cb7adeb419206518c9a45275b4d96fed332b717ce2b775f9f37b19fcbc5"
+    }
+   ],
+   [
+    "tmp/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ]
+  ]
+ },
+ "first": {
+  "refused": {
+   "type": "SystemExit",
+   "words": "A restore of made-up.tar.gz is under way here, or was stopped before it finished, so the data folder may hold only part of the data, and nothing starts on it. The data from before it is kept in <install>/before-restore-20260101-000000, and nothing deletes it. If that restore still runs, wait for it. Otherwise, with the app stopped, either run the restore again (it first puts back what was here, then restores), or go back to how it was before: python -m server.manage restore --put-back. With Docker Compose: docker compose run --rm --no-deps app python -m server.manage restore ... On Unraid or TrueNAS: stop the app, then run it as Backup and restore in the README shows."
+  },
+  "said": [],
+  "logged": [],
+  "notes": null,
+  "stands": null,
+  "repaired": [],
+  "ready": {
+   "row": null,
+   "words": null
+  },
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: not known: start this version once\n"
+  },
+  "untouched": true,
+  "schema": null,
+  "sql": {},
+  "tables": {},
+  "rewritten": [],
+  "files": {
+   "made": [],
+   "removed": [],
+   "moved": [],
+   "changed": [],
+   "rewritten": []
+  }
+ },
+ "second": {
+  "refused": {
+   "type": "SystemExit",
+   "words": "A restore of made-up.tar.gz is under way here, or was stopped before it finished, so the data folder may hold only part of the data, and nothing starts on it. The data from before it is kept in <install>/before-restore-20260101-000000, and nothing deletes it. If that restore still runs, wait for it. Otherwise, with the app stopped, either run the restore again (it first puts back what was here, then restores), or go back to how it was before: python -m server.manage restore --put-back. With Docker Compose: docker compose run --rm --no-deps app python -m server.manage restore ... On Unraid or TrueNAS: stop the app, then run it as Backup and restore in the README shows."
+  },
+  "said": [],
+  "logged": [],
+  "notes": null,
+  "stands": null,
+  "repaired": [],
+  "ready": {
+   "row": null,
+   "words": null
+  },
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: not known: start this version once\n"
+  },
+  "untouched": true,
+  "schema": null,
+  "sql": {},
+  "tables": {},
+  "rewritten": [],
+  "files": {
+   "made": [],
+   "removed": [],
+   "moved": [],
+   "changed": [],
+   "rewritten": []
+  }
+ }
+}

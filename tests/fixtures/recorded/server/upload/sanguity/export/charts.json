@@ -1,0 +1,98 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d79d940df8",
+    "name": "Hemoglobin",
+    "panel": "CBC",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1772440200000,
+      "day": "2026-03-02",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.1499999999999999,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d79d940df8"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "f6d99d7b85da98ed27f69d940df8",
+    "name": "WBC",
+    "panel": "CBC",
+    "unit": "K/\u00b5L",
+    "points": [
+     {
+      "t": 1772440200000,
+      "day": "2026-03-02",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.39999999999999997,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "f6d99d7b85da98ed27f69d940df8"
+    ],
+    "recorded": "WBC",
+    "code": "",
+    "labs": [
+     1
+    ],
+    "test": "WBC"
+   }
+  ]
+ }
+]

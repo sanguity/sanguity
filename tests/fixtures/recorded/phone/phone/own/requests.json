@@ -1,0 +1,1395 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Ben"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/medications/own",
+  "body": {
+   "name": "Fictionamide",
+   "strength": "10 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "",
+   "stop": ""
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the date it started.",
+   "field": "start"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/medications/own",
+  "body": {
+   "name": "",
+   "strength": "10 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "2026-11-02",
+   "stop": ""
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the medication's name.",
+   "field": "name"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/medications/own",
+  "body": {
+   "name": "Fictionamide",
+   "strength": "10 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "2026-11-02",
+   "stop": ""
+  },
+  "status": 201,
+  "answer": {
+   "id": 1,
+   "page": "64f787eed64e510e"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [
+    {
+     "id": "2026-12-11.469cf20f.64f787eed64e510e",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "64f787eed64e510e",
+     "name": "Fictionamide 10 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: No doses logged",
+   "now": [
+    {
+     "key": "64f787eed64e510e",
+     "name": "Fictionamide 10 mg",
+     "under": "1 tablet in the morning \u00b7 Since Nov 2, 2026",
+     "schedule_said": null,
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/64f787eed64e510e",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "64f787eed64e510e",
+   "name": "Fictionamide 10 mg",
+   "kind_said": "Your own entry",
+   "current": true,
+   "dose_said": "1 tablet in the morning",
+   "unsure_said": null,
+   "found": null,
+   "since_said": "Since Nov 2, 2026",
+   "facts": [
+    {
+     "label": "Strength",
+     "said": "10 mg"
+    },
+    {
+     "label": "Dose and instructions",
+     "said": "1 tablet in the morning"
+    },
+    {
+     "label": "Prescribed by",
+     "said": "Dr. Ada Quorvane"
+    }
+   ],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": null,
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.7180be09.64f787eed64e510e.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.7180be09.64f787eed64e510e.y",
+     "seen": [],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": null,
+   "own": {
+    "id": 1,
+    "fields": {
+     "name": "Fictionamide",
+     "strength": "10 mg",
+     "dose": "1 tablet in the morning",
+     "route": "",
+     "start": "2026-11-02",
+     "stop": "",
+     "prescriber": "Dr. Ada Quorvane",
+     "note": "",
+     "reason": ""
+    },
+    "was": "5c548a5e1f11a21d228e",
+    "remove": {
+     "asks": "It goes from your medications.",
+     "refused": null
+    }
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/64f787eed64e510e/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/medications/own/1",
+  "body": {
+   "name": "Fictionamide",
+   "strength": "10 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "2026-11-02",
+   "stop": "2026-10-01",
+   "was": "5c548a5e1f11a21d228e"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The stop date is before the start date.",
+   "field": "stop"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/medications/own/1",
+  "body": {
+   "name": "Fictionamide XR",
+   "strength": "5 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "2026-11-02",
+   "stop": "",
+   "was": "5c548a5e1f11a21d228e"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "page": "64f787eed64e510e"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/medications/own/1",
+  "body": {
+   "name": "Fictionamide XR",
+   "strength": "20 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "2026-11-02",
+   "stop": "",
+   "was": "5c548a5e1f11a21d228e"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This was changed since you opened it. Open it again, then make your change.",
+   "field": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/medications/64f787eed64e510e/schedule",
+  "body": {
+   "times": [
+    {
+     "at": "20:00",
+     "amount": 1,
+     "unit": "tablets"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-12-11",
+   "on": true
+  },
+  "status": 201,
+  "answer": {
+   "lines": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0PM every day, from Dec 11, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "20:00",
+       "amount": 1,
+       "unit": "tablets"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-11",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "e3c9d113ed4222da639a"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ],
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T20:00.1.003c07f2.64f787eed64e510e",
+     "key": "64f787eed64e510e",
+     "name": "Fictionamide XR 5 mg",
+     "at": "20:00",
+     "at_said": "8:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictionamide XR 5 mg, 1 tablet at 8:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [],
+   "week_said": "No scheduled doses this week",
+   "done_said": "Schedule saved."
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "c6042abeaf458cea",
+     "at": "2026-12-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "4d659bbe4df5a6f9",
+     "at": "2026-12-13T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "114e6f07c9a9c52a",
+     "at": "2026-12-14T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ace63ad1b7b00b59",
+     "at": "2026-12-15T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "85915fb1374e8f1b",
+     "at": "2026-12-16T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2b959744548a92f4",
+     "at": "2026-12-17T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bd643b59e06fd6a4",
+     "at": "2026-12-18T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "10460c2422d49df7",
+     "at": "2026-12-19T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "17a8ca536013c0e7",
+     "at": "2026-12-20T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e96d59f05175f851",
+     "at": "2026-12-21T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c925a3bf71b0bdfd",
+     "at": "2026-12-22T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e30951d7a707065b",
+     "at": "2026-12-23T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9247c19e8b5ad52",
+     "at": "2026-12-24T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12bb0c0bb0b35333",
+     "at": "2026-12-25T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4ba3db7dd7819cd6",
+     "at": "2026-12-26T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "86618ac8f2c171bb",
+     "at": "2026-12-27T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f16ccc3343112afa",
+     "at": "2026-12-28T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "38db1f2f0e2b42a2",
+     "at": "2026-12-29T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d98a9ab59bc0b9d3",
+     "at": "2026-12-30T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "736e697ae656da5d",
+     "at": "2026-12-31T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "97801dd1640dcd21",
+     "at": "2027-01-01T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4be111bcac3a4047",
+     "at": "2027-01-02T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b776b17d3289ff80",
+     "at": "2027-01-03T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d26440af4c7975de",
+     "at": "2027-01-04T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "da3f49baeebbed3f",
+     "at": "2027-01-05T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f272032860105d6b",
+     "at": "2027-01-06T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b73770249a08e60",
+     "at": "2027-01-07T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b0e13ef2bef78be9",
+     "at": "2027-01-08T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b9a852300db3f34",
+     "at": "2027-01-09T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4bfa25f6ca436c97",
+     "at": "2027-01-10T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fe17c11b1c0770aa",
+     "at": "2027-01-11T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6c56328d3e26cca7",
+     "at": "2027-01-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "902fb6aaa351151a",
+     "at": "2027-01-13T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6acb7eba65543d36",
+     "at": "2027-01-14T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fc231a0824f820e2",
+     "at": "2027-01-15T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c718420eace76e52",
+     "at": "2027-01-16T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "986261c0b2cf06fa",
+     "at": "2027-01-17T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "55ada0451ff9a385",
+     "at": "2027-01-18T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f50bf4f24d1de5e3",
+     "at": "2027-01-19T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d7d0e5531d9d134a",
+     "at": "2027-01-20T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6e5b02d74727f6e6",
+     "at": "2027-01-21T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "756f9c5feeccc501",
+     "at": "2027-01-22T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "532549b786101b45",
+     "at": "2027-01-23T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b6c6f7e12008567a",
+     "at": "2027-01-24T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "eeb7e9d86fb9b27d",
+     "at": "2027-01-25T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0cc09d66e213bc7b",
+     "at": "2027-01-26T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c637171ab577c5c3",
+     "at": "2027-01-27T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e0f39000656e377c",
+     "at": "2027-01-28T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "875040e2eab18481",
+     "at": "2027-01-29T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b72aa9869ec779c8",
+     "at": "2027-01-30T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1db3074d2d3b780d",
+     "at": "2027-01-31T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2b32b4f48b197943",
+     "at": "2027-02-01T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ad1423d179c9b047",
+     "at": "2027-02-02T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bf9bcb13302888bf",
+     "at": "2027-02-03T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4f6a1ba9e0dbcc7e",
+     "at": "2027-02-04T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ff87b1509746cc03",
+     "at": "2027-02-05T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c2c2fa89343b85a4",
+     "at": "2027-02-06T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "112ef245688b11d0",
+     "at": "2027-02-07T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ad4c27800e61e122",
+     "at": "2027-02-08T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "589dc00c1b83a5ba",
+     "at": "2027-02-09T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "58141a5ce7f10226",
+     "at": "2027-02-10T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "010597859371c288",
+     "at": "2027-02-11T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "de1d4d22c7d38622",
+     "at": "2027-02-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/64f787eed64e510e",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "64f787eed64e510e",
+   "name": "Fictionamide XR 5 mg",
+   "kind_said": "Your own entry",
+   "current": true,
+   "dose_said": "1 tablet in the morning",
+   "unsure_said": null,
+   "found": null,
+   "since_said": "Since Nov 2, 2026",
+   "facts": [
+    {
+     "label": "Strength",
+     "said": "5 mg"
+    },
+    {
+     "label": "Dose and instructions",
+     "said": "1 tablet in the morning"
+    },
+    {
+     "label": "Prescribed by",
+     "said": "Dr. Ada Quorvane"
+    }
+   ],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0PM every day, from Dec 11, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": null,
+   "log": {
+    "week_said": "No scheduled doses this week",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.e02a2494.64f787eed64e510e.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.e02a2494.64f787eed64e510e.y",
+     "seen": [],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": null,
+   "own": {
+    "id": 1,
+    "fields": {
+     "name": "Fictionamide XR",
+     "strength": "5 mg",
+     "dose": "1 tablet in the morning",
+     "route": "",
+     "start": "2026-11-02",
+     "stop": "",
+     "prescriber": "Dr. Ada Quorvane",
+     "note": "",
+     "reason": ""
+    },
+    "was": "a27f72a9a526cc2c3d34",
+    "remove": {
+     "asks": "It goes from your medications. Its schedule goes too, and its reminders stop.",
+     "refused": null
+    }
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/medications/own/1",
+  "body": {
+   "name": "Fictionamide XR",
+   "strength": "5 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "2026-11-02",
+   "stop": "2026-11-18",
+   "was": "a27f72a9a526cc2c3d34"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "page": "64f787eed64e510e",
+   "notes": [
+    {
+     "open": true,
+     "said": "The schedule of \u201cFictionamide XR 5 mg\u201d and its reminders have stopped.",
+     "read": false
+    }
+   ]
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [
+    {
+     "key": "64f787eed64e510e",
+     "name": "Fictionamide XR 5 mg",
+     "under": "Nov 2, 2026 \u2013 Nov 18, 2026"
+    }
+   ],
+   "ended_next": null,
+   "ended_n": 1,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/64f787eed64e510e",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "64f787eed64e510e",
+   "name": "Fictionamide XR 5 mg",
+   "kind_said": "Your own entry",
+   "current": false,
+   "dose_said": "1 tablet in the morning",
+   "unsure_said": null,
+   "found": "From Nov 2, 2026; stopped Nov 18, 2026.",
+   "since_said": null,
+   "facts": [
+    {
+     "label": "Strength",
+     "said": "5 mg"
+    },
+    {
+     "label": "Dose and instructions",
+     "said": "1 tablet in the morning"
+    },
+    {
+     "label": "Prescribed by",
+     "said": "Dr. Ada Quorvane"
+    }
+   ],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0PM every day, from Dec 11, 2026, after the medicine stopped on Nov 18, 2026",
+     "state": "ended",
+     "state_said": "Ended Nov 18, 2026: this medication stopped then",
+     "remind": null,
+     "from_said": null
+    }
+   ],
+   "supply": null,
+   "log": {
+    "week_said": "No scheduled doses this week",
+    "rows": [],
+    "next": null
+   },
+   "damaged": null,
+   "taking": null,
+   "own": {
+    "id": 1,
+    "fields": {
+     "name": "Fictionamide XR",
+     "strength": "5 mg",
+     "dose": "1 tablet in the morning",
+     "route": "",
+     "start": "2026-11-02",
+     "stop": "2026-11-18",
+     "prescriber": "Dr. Ada Quorvane",
+     "note": "",
+     "reason": ""
+    },
+    "was": "6774127786d67496767d",
+    "remove": {
+     "asks": "It goes from your medications. Its schedule goes too.",
+     "refused": null
+    }
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/medications/own/1",
+  "body": null,
+  "status": 200,
+  "answer": {},
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/medications/own/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such medication of your own.",
+   "field": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/medications/own",
+  "body": {
+   "name": "Otheramide",
+   "strength": "10 mg",
+   "dose": "1 tablet in the morning",
+   "route": "",
+   "prescriber": "Dr. Ada Quorvane",
+   "note": "",
+   "reason": "",
+   "start": "2026-11-02",
+   "stop": ""
+  },
+  "status": 201,
+  "answer": {
+   "id": 2,
+   "page": "481df48b5da686e4"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/481df48b5da686e4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "481df48b5da686e4",
+   "name": "Otheramide 10 mg",
+   "kind_said": "Your own entry",
+   "current": true,
+   "dose_said": "1 tablet in the morning",
+   "unsure_said": null,
+   "found": null,
+   "since_said": "Since Nov 2, 2026",
+   "facts": [
+    {
+     "label": "Strength",
+     "said": "10 mg"
+    },
+    {
+     "label": "Dose and instructions",
+     "said": "1 tablet in the morning"
+    },
+    {
+     "label": "Prescribed by",
+     "said": "Dr. Ada Quorvane"
+    }
+   ],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": null,
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.f1ad6a1b.481df48b5da686e4.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.f1ad6a1b.481df48b5da686e4.y",
+     "seen": [],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": null,
+   "own": {
+    "id": 2,
+    "fields": {
+     "name": "Otheramide",
+     "strength": "10 mg",
+     "dose": "1 tablet in the morning",
+     "route": "",
+     "start": "2026-11-02",
+     "stop": "",
+     "prescriber": "Dr. Ada Quorvane",
+     "note": "",
+     "reason": ""
+    },
+    "was": "41ce211975d8f3a65c1d",
+    "remove": {
+     "asks": "It goes from your medications.",
+     "refused": null
+    }
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11.f1ad6a1b.481df48b5da686e4.p",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 201,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [
+    {
+     "id": "2026-12-11.d5eedfb7.481df48b5da686e4",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "481df48b5da686e4",
+     "name": "Otheramide 10 mg",
+     "logged": [
+      {
+       "id": 1,
+       "state": "taken",
+       "logged_at": "2026-12-11T12:13",
+       "said": "Taken \u00b7 12:13\u00a0PM"
+      }
+     ],
+     "do_said": "Log another dose",
+     "seen": [
+      1
+     ]
+    }
+   ],
+   "week_said": "This week: 1 of 1 logged dose taken",
+   "logged_id": 1,
+   "logged_said": "Logged. Taken: Otheramide 10 mg."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/medications/own/2",
+  "body": null,
+  "status": 409,
+  "answer": {
+   "detail": "Doses of it are logged, so it stays. To end it, choose Change and give the day it stopped.",
+   "field": null
+  },
+  "reminders": null
+ }
+]

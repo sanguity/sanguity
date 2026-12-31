@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-05-12",
+    "23:59:59.5",
+    "CRP",
+    "<5",
+    "%",
+    "",
+    "100",
+    "low",
+    "CMP + UA",
+    "",
+    "718-7"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "12.02.2002",
+    "",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "fL",
+    "3,5",
+    "5.1",
+    "L",
+    "CMP",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2003-10-11",
+    "x",
+    "CRP",
+    "Positive",
+    "x10E3/uL",
+    "3.5",
+    "100",
+    "",
+    "Lipid panel",
+    "",
+    "718-7"
+   ],
+   [
+    "Sep 28th 2004",
+    "8:30 PM",
+    "Kalium",
+    "",
+    "fL",
+    "10",
+    "17,5",
+    "",
+    "Lipid panel",
+    "",
+    "718-7"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

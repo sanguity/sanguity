@@ -1,0 +1,63 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-03-02",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1234.56,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:6841b8d9f9c3192b",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Giro \u20264471",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-qif:h:5bac9b00a585fe2b",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-16",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8713f5fae4f30adb",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-25",
+    "payee": "EXAMPLE EMPLOYER (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -1850.0,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:a9bd5fb727fdc206",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

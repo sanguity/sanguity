@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "04/11/00",
+    "Zorb",
+    "negativ",
+    "3,5",
+    ""
+   ],
+   [
+    "12/02/2001",
+    "Zorb",
+    "18,1 g/dL H",
+    "",
+    ""
+   ],
+   [
+    "2002-04-06",
+    "CRP",
+    "7.0",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "2002-04-06",
+    "CRP",
+    "7.0",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "11-Apr-03 8:15 PM",
+    "Platelet Count",
+    "",
+    "",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,56 @@
+{
+ "zone": "America/New_York",
+ "instant": "2026-12-11T17:00:00Z",
+ "files": [],
+ "choices": [],
+ "random": [
+  "e66e2b8d134945593993dd819900a399cce7e6dca6d2c268a43f1221ee2dac1a",
+  "69074dd6ea85e666f1d4abf3",
+  "2941151152c3",
+  "b6b9703deea06c78a621168f",
+  "9mWQEzm29KL-fth5pzpz7lAg9iO6G9gKy2ARnbXJraQ",
+  "1ea169252fdd7bc8ccb61a028fc636df",
+  "fb227620e931",
+  "d13097a7e23c2f8fb8e1196d",
+  "aa759ad60df3",
+  "94ace2ad874c2db867ab447c",
+  "p1WdftIh088OqfmykBHsxw",
+  "97a39ebcf3ef22868c98ef63",
+  "mKkh01Xzrrp_OvlRTEsPIg",
+  "189c6368563da1e6884c6cc8",
+  "921646ac48c4dfacb2ebff1d",
+  "d84726368b868861ae53c20a",
+  "cfd1276cfa45bcbd8424cc4d",
+  "40189bd0c293bf8ad0714c96",
+  "595557a034611e69fd287adb",
+  "4dd4adfa9957955ac43b353b",
+  "9904a9cc05e6832b12e1ba72",
+  "11f2887eeee786e9",
+  "7bdd0572d1516e3744a105250642c4e31d7f94674234311e8b623354b0df58bd",
+  "de5ca78144f0e7",
+  "d5debc4dc19cd573aef86b07",
+  "8a3e42bcf6fed6a0362fd28c",
+  "a5e408d9ff622413",
+  "d99bc64e5dc57db144f9b90b0915502a382732ba5cda0aaa55d60e245b3fbf7d",
+  "a03c16cda613f9",
+  "35e9c0f6fef51418fb4e537b",
+  "9a92089a7e7c1e1bc258660b",
+  "596d54cc4e76b580",
+  "85c41af603bf1d855b9e4f541f51a7f909ee2dd2170e4fe2fa544cfae20ed3eb",
+  "a6c9fc6955948a"
+ ],
+ "logged": [
+  {
+   "logger": "sanguity.backups",
+   "level": "WARNING",
+   "message": "backup %s: its database names %d file(s) that aren't in it",
+   "exception": null
+  },
+  {
+   "logger": "sanguity.backups",
+   "level": "WARNING",
+   "message": "backup %s: its database names %d file(s) that aren't in it",
+   "exception": null
+  }
+ ]
+}

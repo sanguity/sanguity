@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "l.csv couldn't be read as a spreadsheet near line 2: field larger than field limit (131072)."
+ ]
+}

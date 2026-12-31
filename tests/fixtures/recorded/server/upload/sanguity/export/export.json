@@ -1,0 +1,75 @@
+{
+ "filename": "sanguity-fictional-20261115.zip",
+ "zip": {
+  "entries": [
+   [
+    "data.json",
+    "{\"built\":\"2026-11-15T09:00:00+00:00\",\"source\":\"Sanguity demo data (fictional)\",\"milestones\":[{\"date\":\"2026-03-05\",\"label\":\"Diagnosis\",\"primary\":true}],\"imports\":{\"1\":{\"label\":\"Sanguity data or export\",\"origin\":\"upload\",\"format\":\"sanguity\",\"at\":1794744000,\"synced\":null}},\"events\":[{\"id\":1,\"t\":\"2026-03-02T08:30:00\",\"k\":\"lab\",\"title\":\"2 lab results\",\"sub\":\"CBC\",\"abn\":1,\"imp\":1},{\"id\":2,\"t\":\"2026-03-02T08:30:00\",\"k\":\"labitem\",\"title\":\"CBC\",\"sub\":\"Dr. Sam Okafor\",\"abn\":1,\"hidden\":1,\"imp\":1},{\"id\":3,\"t\":\"2026-03-05T12:00:00\",\"k\":\"document\",\"title\":\"Pathology report\",\"sub\":\"PDF\",\"key\":\"fhir:DocumentReference/doc-0003\",\"ver\":{\"of\":\"2026-04-10\"},\"imp\":1},{\"id\":4,\"t\":\"2026-04-01T12:00:00\",\"k\":\"document\",\"title\":\"Lost scan\",\"sub\":\"PNG\",\"imp\":1},{\"id\":5,\"t\":\"2026-04-10T10:00:00\",\"k\":\"claim\",\"title\":\"Office visit\",\"sub\":\"Lakeside Family Medicine \\u00b7 Example Health Plan\",\"key\":\"csv:h:5f1c0a9e2b7d4c61\",\"imp\":1}],\"details\":{\"1\":{\"type\":\"labday\",\"ids\":[2]},\"2\":{\"type\":\"result\",\"order\":\"CBC\",\"name\":\"CBC\",\"rows\":[[\"Hemoglobin\",\"11.2\",\"g/dL\",\"12 - 16\",\"L\"],[\"WBC\",\"6.1\",\"K/uL\",\"4 - 11\",\"\"]],\"report\":[],\"comments\":[]},\"3\":{\"type\":\"file\",\"url\":\"documents/ShRs8NmKmOHPmZZh-We9rw/2026-03-05 Pathology report.pdf#page=2\",\"ext\":\"pdf\"},\"4\":{\"type\":\"file\",\"url\":null,\"ext\":\"png\"},\"5\":{\"type\":\"claim\",\"insurer\":\"Example Health Plan\",\"billed\":180.0,\"paid\":92.5,\"owe\":20.0,\"status\":\"PAID\"}},\"labs\":[{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"CBC\",\"n\":1,\"loinc\":\"718-7\",\"txt\":[],\"key\":\"loinc:718-7\",\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",11.2,12,16,\"L\",\"11.2\"]]},{\"name\":\"WBC\",\"unit\":\"K/uL\",\"panel\":\"CBC\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",6.1,4,11,\"\",\"6.1\"]]}],\"costs\":[{\"id\":5,\"d\":\"2026-04-10\",\"ins\":\"Example Health Plan\",\"billed\":180.0,\"paid\":92.5,\"owe\":20.0,\"status\":\"PAID\",\"kind\":\"medical\",\"cat\":\"Doctor visits\",\"prov\":\"Lakeside Family Medicine\",\"title\":\"Office visit\"}]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "settings.json",
+    "{\n \"_format\": \"sanguity-settings/3\"\n}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/ShRs8NmKmOHPmZZh-We9rw/2026-03-05 Pathology report.pdf",
+    {
+     "~bytes": [
+      41,
+      "71eb4a5e805b3824c9e19881551996db0a0720144461d029644b70f141f27a7d"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/README.txt",
+    {
+     "~bytes": [
+      127,
+      "34f022c85c8341b87eb044b22e761548955a56d487574a93d1295c2c78a845a4"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/data.json",
+    {
+     "~bytes": [
+      1656,
+      "d6cb996fd8b9ec1dee120ec46f401342b5ab14e419d51c6fc6fd3c308e467dc4"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/documents/3/report.pdf",
+    {
+     "~bytes": [
+      41,
+      "71eb4a5e805b3824c9e19881551996db0a0720144461d029644b70f141f27a7d"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "activity.json",
+    "[\n {\n  \"at\": 1794744000,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"sanguity\",\n   \"counts\": {\n    \"events\": 4,\n    \"kinds\": {\n     \"claim\": 1,\n     \"document\": 2,\n     \"lab\": 1\n    },\n    \"series\": 2,\n    \"results\": 2,\n    \"documents\": 1\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n }\n]",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\n  data.json          the records as they were imported (1 documents linked), hidden and merged ones too,\n                     with the corrections made to them in Sanguity (\"corrections\": 0 edits, 0 same-result\n                     decisions, 0 Costs marks, 0 Waiting for you answers, 0 spreadsheet column matches, 0 unit choices), the journal (\"journal\": 0 entries),\n                     the medication log (\"doses\": 0 logged; a phone's are in watch/daily.json) and\n                     the medication reminders (\"reminders\": 0) and the medications of\n                     your own and your changes to those of the records (\"medEntries\": 0),\n                     each medication's supply settings (\"supply\": 0),\n                     and the plan years and bills typed in on Costs (\"costPlans\": 0,\n                     \"costBills\": 0; a bill's file is among the documents),\n                     the family history of your own and the records' you hid (\"familyEntries\": 0),\n                     the insurance plans (\"insurance\": 0),\n                     the follow-ups noted (\"followups\": 0), the records\n                     requests (\"requests\": 0) and the appeals of claims and disputes of bills (\"appeals\":\n                     0); data.json also holds the documents'\n                     catalogue, tags and rules (\"docCatalog\": 0, \"docTags\": 0, \"docRules\": 0)\n                     and the links between documents and records (\"docLinks\": 0),\n                     and the visit preps with their shared questions and notes (\"prep\": 0)\n  prep/only-me.json  your own Only me questions and notes for visits, when you have any (no count here: this file stays\n                     in an upload of it, which other editors' Export everything holds)\n  settings.json     the profile's settings (none set: all at their defaults)\n  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)\n  watch/daily.json   watch and scale summary (none)\n  uploads/           the files uploaded to import, as they were sent (zips unpacked): 1 upload(s)\n                     (an Apple Health export among them without its cycle records: they weren't ticked in)\n  activity.json      who opened, shared or changed this profile, and when\n\nTo load it into a Sanguity install (into an empty profile, or replacing one's records):\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\nIn Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\nIt asks before it replaces the records of a profile that has some.\nThat brings back the records, the corrections made to them (which can still be undone there), the journal and its\nphotos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's\nimport page instead, the records with their documents, corrections, journal, medication log and reminders are added\nto that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home\nreadings. Neither brings back the activity log, who the profile is shared with, share links, calendar\nfeeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they\narrive as one import).\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

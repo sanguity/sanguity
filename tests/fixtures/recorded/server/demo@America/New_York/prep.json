@@ -1,0 +1,761 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": []
+    },
+    "preps": [
+     {
+      "id": 2,
+      "appt": {
+       "ident": "upcoming|2026-10-06|Office visit|Lakeside Family Medicine",
+       "t": "2026-10-06",
+       "title": "Office visit",
+       "who": "Dr. Sam Okafor",
+       "where": "Lakeside Family Medicine"
+      },
+      "status": "past",
+      "visit": {
+       "t": "2026-10-06",
+       "title": "Office visit"
+      },
+      "done": true,
+      "done_at": 1791363600,
+      "by": "demo",
+      "at": 1790971200,
+      "changed": null,
+      "changed_by": null,
+      "rev": "41cb3c2fd638e9a9725b",
+      "items": [
+       {
+        "id": 6,
+        "kind": "question",
+        "text": "Is my blood count back to normal yet?",
+        "ref": null,
+        "state": "asked",
+        "answer": "Dr. Okafor wants a repeat blood count in a month.",
+        "followup": 2,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 0,
+        "by": "demo",
+        "at": 1790971320,
+        "changed": null,
+        "changed_by": null,
+        "rev": "4bf7427f5f3a03ae0ea9"
+       },
+       {
+        "id": 7,
+        "kind": "question",
+        "text": "Do I need any vaccines this year?",
+        "ref": null,
+        "state": "not_asked",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 1,
+        "by": "demo",
+        "at": 1790971440,
+        "changed": null,
+        "changed_by": null,
+        "rev": "5cf846c1945dcf29a295"
+       }
+      ]
+     },
+     {
+      "id": 1,
+      "appt": {
+       "ident": "upcoming|2026-11-27|Follow-up visit|Riverbend Cancer Center",
+       "t": "2026-11-27",
+       "title": "Follow-up visit",
+       "who": "Dr. Avery Lin",
+       "where": "Riverbend Cancer Center"
+      },
+      "status": "upcoming",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "demo",
+      "at": 1794510000,
+      "changed": null,
+      "changed_by": null,
+      "rev": "d8aabe7ca4079b827c2f",
+      "items": [
+       {
+        "id": 1,
+        "kind": "question",
+        "text": "How often will I need scans from now on?",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 0,
+        "by": "demo",
+        "at": 1794510120,
+        "changed": null,
+        "changed_by": null,
+        "rev": "36b7b52c2b1c99536126"
+       },
+       {
+        "id": 2,
+        "kind": "question",
+        "text": "Can the next blood draw be done at the clinic near home?",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 1,
+        "by": "demo",
+        "at": 1794510240,
+        "changed": null,
+        "changed_by": null,
+        "rev": "931d6a7912f109b660b2"
+       },
+       {
+        "id": 3,
+        "kind": "note",
+        "text": "Bring the list of medicines I take, with the doses.",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 2,
+        "by": "demo",
+        "at": 1794510360,
+        "changed": null,
+        "changed_by": null,
+        "rev": "c34722b989ac7bb2e7ae"
+       },
+       {
+        "id": 4,
+        "kind": "journal",
+        "text": "",
+        "ref": {
+         "id": 4
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 3,
+        "by": "demo",
+        "at": 1794510480,
+        "changed": null,
+        "changed_by": null,
+        "rev": "4a049ac5e40982f5baa7",
+        "target": {
+         "kind": "symptom",
+         "t": "2025-08-22T20:30",
+         "title": "Rash",
+         "severity": 3
+        }
+       },
+       {
+        "id": 5,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Hemoglobin",
+         "unit": "g/dL",
+         "d": "2025-12-21"
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 4,
+        "by": "demo",
+        "at": 1794510600,
+        "changed": null,
+        "changed_by": null,
+        "rev": "43d4aaaa490a1a903618",
+        "target": {
+         "name": "Hemoglobin",
+         "unit": "g/dL",
+         "d": "2025-12-21",
+         "value": "12.5",
+         "range": "13.5\u201317.5",
+         "flag": "Low"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-10-06",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 10,
+       "kind": "mood",
+       "t": "2026-11-10",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "mood",
+       "t": "2026-11-03",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "mood",
+       "t": "2026-10-27",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "mood",
+       "t": "2026-10-20",
+       "title": "",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-10-17",
+       "value": "25",
+       "range": "7\u201356",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "AST",
+       "unit": "U/L",
+       "d": "2026-10-17",
+       "value": "22",
+       "range": "10\u201340",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Automated Abs Neutrophil Cnt",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "4.3",
+       "range": "1.8\u20137.7",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Creatinine",
+       "unit": "mg/dL",
+       "d": "2026-10-17",
+       "value": "0.89",
+       "range": "0.7\u20131.3",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "d": "2026-10-17",
+       "value": "14.4",
+       "range": "13.5\u201317.5",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Lymphocytes Absolute",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "1.51",
+       "range": "1\u20134.8",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Platelet Count",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "263",
+       "range": "150\u2013400",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Potassium, Blood",
+       "unit": "mmol/L",
+       "d": "2026-10-17",
+       "value": "4.1",
+       "range": "3.5\u20135.1",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": "mmol/L",
+       "d": "2026-10-17",
+       "value": "139",
+       "range": "136\u2013145",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Total Bilirubin",
+       "unit": "mg/dL",
+       "d": "2026-10-17",
+       "value": "0.6",
+       "range": "0.1\u20131.2",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "WBC",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "6.3",
+       "range": "4\u201311",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": [
+      {
+       "id": 2,
+       "text": "Repeat blood count",
+       "due": "2026-12-15",
+       "in": false
+      }
+     ]
+    },
+    "prep 2": {
+     "since": {
+      "date": "2026-10-01",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 10,
+       "kind": "mood",
+       "t": "2026-11-10",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "mood",
+       "t": "2026-11-03",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "mood",
+       "t": "2026-10-27",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "mood",
+       "t": "2026-10-20",
+       "title": "",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-10-17",
+       "value": "25",
+       "range": "7\u201356",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "AST",
+       "unit": "U/L",
+       "d": "2026-10-17",
+       "value": "22",
+       "range": "10\u201340",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Automated Abs Neutrophil Cnt",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "4.3",
+       "range": "1.8\u20137.7",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Creatinine",
+       "unit": "mg/dL",
+       "d": "2026-10-17",
+       "value": "0.89",
+       "range": "0.7\u20131.3",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "d": "2026-10-17",
+       "value": "14.4",
+       "range": "13.5\u201317.5",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Lymphocytes Absolute",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "1.51",
+       "range": "1\u20134.8",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Platelet Count",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "263",
+       "range": "150\u2013400",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Potassium, Blood",
+       "unit": "mmol/L",
+       "d": "2026-10-17",
+       "value": "4.1",
+       "range": "3.5\u20135.1",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": "mmol/L",
+       "d": "2026-10-17",
+       "value": "139",
+       "range": "136\u2013145",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Total Bilirubin",
+       "unit": "mg/dL",
+       "d": "2026-10-17",
+       "value": "0.6",
+       "range": "0.1\u20131.2",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "WBC",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "6.3",
+       "range": "4\u201311",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": [
+      {
+       "id": 2,
+       "text": "Repeat blood count",
+       "due": "2026-12-15",
+       "in": false
+      }
+     ]
+    },
+    "prep 1": {
+     "since": {
+      "date": "2026-10-06",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 10,
+       "kind": "mood",
+       "t": "2026-11-10",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "mood",
+       "t": "2026-11-03",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "mood",
+       "t": "2026-10-27",
+       "title": "",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "mood",
+       "t": "2026-10-20",
+       "title": "",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-10-17",
+       "value": "25",
+       "range": "7\u201356",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "AST",
+       "unit": "U/L",
+       "d": "2026-10-17",
+       "value": "22",
+       "range": "10\u201340",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Automated Abs Neutrophil Cnt",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "4.3",
+       "range": "1.8\u20137.7",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Creatinine",
+       "unit": "mg/dL",
+       "d": "2026-10-17",
+       "value": "0.89",
+       "range": "0.7\u20131.3",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "d": "2026-10-17",
+       "value": "14.4",
+       "range": "13.5\u201317.5",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Lymphocytes Absolute",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "1.51",
+       "range": "1\u20134.8",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Platelet Count",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "263",
+       "range": "150\u2013400",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Potassium, Blood",
+       "unit": "mmol/L",
+       "d": "2026-10-17",
+       "value": "4.1",
+       "range": "3.5\u20135.1",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": "mmol/L",
+       "d": "2026-10-17",
+       "value": "139",
+       "range": "136\u2013145",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Total Bilirubin",
+       "unit": "mg/dL",
+       "d": "2026-10-17",
+       "value": "0.6",
+       "range": "0.1\u20131.2",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "WBC",
+       "unit": "K/uL",
+       "d": "2026-10-17",
+       "value": "6.3",
+       "range": "4\u201311",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": [
+      {
+       "id": 2,
+       "text": "Repeat blood count",
+       "due": "2026-12-15",
+       "in": false
+      }
+     ]
+    }
+   },
+   "offers": {
+    "prep 2": [
+     {
+      "id": 312,
+      "t": "2026-10-06",
+      "title": "Office visit",
+      "who": "Dr. Sam Okafor",
+      "where": "Lakeside Family Medicine"
+     }
+    ],
+    "prep 1": []
+   },
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|2026-10-06|Office visit|Lakeside Family Medicine",
+     "rows": {
+      "questions": [
+       {
+        "text": "Is my blood count back to normal yet?",
+        "answer": "Dr. Okafor wants a repeat blood count in a month."
+       },
+       {
+        "text": "Do I need any vaccines this year?"
+       }
+      ],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|2026-11-27|Follow-up visit|Riverbend Cancer Center",
+     "rows": {
+      "questions": [
+       {
+        "text": "How often will I need scans from now on?"
+       },
+       {
+        "text": "Can the next blood draw be done at the clinic near home?"
+       }
+      ],
+      "notes": [
+       {
+        "text": "Bring the list of medicines I take, with the doses."
+       }
+      ],
+      "mention": [
+       {
+        "kind": "journal",
+        "target": {
+         "kind": "symptom",
+         "t": "2025-08-22T20:30",
+         "title": "Rash",
+         "severity": 3
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": {
+         "name": "Hemoglobin",
+         "unit": "g/dL",
+         "d": "2025-12-21",
+         "value": "12.5",
+         "range": "13.5\u201317.5",
+         "flag": "Low"
+        },
+        "gone": null,
+        "text": ""
+       }
+      ]
+     }
+    },
+    {
+     "appointment": "upcoming|2026-11-27|Lab draw|Riverbend Cancer Center",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|2027-02-18|CT chest abdomen pelvis|Northfield General Hospital",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

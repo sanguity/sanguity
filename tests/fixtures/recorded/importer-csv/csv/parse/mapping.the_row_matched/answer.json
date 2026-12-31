@@ -1,0 +1,81 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b5ba7b8024340c24",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "4.1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1)."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

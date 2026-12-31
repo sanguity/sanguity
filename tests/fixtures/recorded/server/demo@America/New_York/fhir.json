@@ -1,0 +1,160 @@
+{
+ "summarised": {
+  "filename": {
+   "count": null,
+   "sha256": "8310ce63205e488fa63ed8f34846421e5699d9791a28520e620f3511fb421a1a"
+  },
+  "documents": {
+   "count": null,
+   "sha256": "74ca9a1982ade830fc22a36c36f1b2f9b7f338a8bba974d20bed765f5b724c85"
+  },
+  "entries": {
+   "count": 13,
+   "sha256": "059a1fb474024a8503e59f3c75104f28de108c67d186efd6cec4527aa0e59415"
+  },
+  "Patient": {
+   "count": 1,
+   "sha256": "2d44f7f2b2b3b6bdf40f3ba43ad1549dcdbc019baffd01cd1934bf3ba18826b0"
+  },
+  "Observation": {
+   "count": 8810,
+   "sha256": "d98fc90dc48d4e79c817cd489561830877e963bee21a2c6deb26bbd955b50033"
+  },
+  "DiagnosticReport": {
+   "count": 107,
+   "sha256": "b57e0736fc8399342e4c2ce05e83258633a9cb5adc965c37e33b21026ed4bf7d"
+  },
+  "Encounter": {
+   "count": 35,
+   "sha256": "eada5216cee809362c999050ac6a09a54f1fbc04acbe724401d0f14dd9176ba3"
+  },
+  "Appointment": {
+   "count": 3,
+   "sha256": "9e075d37f8b78888e5a79f034d4ef7124cbb9ed090957c1b530bb344d881b7fb"
+  },
+  "Condition": {
+   "count": 2,
+   "sha256": "3707b32dce956d54a921df53c16f7ed6c0e5b2ff214496eb76beddb0d3726611"
+  },
+  "AllergyIntolerance": {
+   "count": 1,
+   "sha256": "cd2a8c179a647c50e686c89671f415f5497501bc47e6f15728ba7ca2bc7a8bc4"
+  },
+  "FamilyMemberHistory": {
+   "count": 3,
+   "sha256": "365f9da6095abdad681120bdd47a98ff3731c75cd25df4820849e2c778eaaeb7"
+  },
+  "MedicationStatement": {
+   "count": 4,
+   "sha256": "37f7b9ce3fad43495a8b15c303c79276dc476f5918d6bf3bfa9cc0b391c91a50"
+  },
+  "MedicationDispense": {
+   "count": 16,
+   "sha256": "68ad33c600350cf131957e51cad92a18a5e7ca8bffe455d28edf7422a569ce3e"
+  },
+  "Procedure": {
+   "count": 3,
+   "sha256": "e58ea7cdaec38330f89cd7ad28ff3aacb8d711e5f9d254bc3077182ddfcf4912"
+  },
+  "DocumentReference": {
+   "count": 11,
+   "sha256": "99716470dc4409342792662f4054c4eb965ab9a88d2a46e926f76645f035f150"
+  },
+  "Communication": {
+   "count": 13,
+   "sha256": "ef8d655b9234f2de5625a5ed2e6bca05a4ee26c5522fcd162446454a2c90f815"
+  },
+  "Coverage": {
+   "count": 1,
+   "sha256": "5364df6ff33a40b79cf52a5593f95ee1a4ce0a2d9f90ced138243ed7b9020e73"
+  },
+  "ExplanationOfBenefit": {
+   "count": 96,
+   "sha256": "2ed5e2045b48347a5bd978d1461ee0f974573df9d6e43fca6eb1391db7604c42"
+  },
+  "Organization": {
+   "count": 11,
+   "sha256": "ebe7f173a905372aed4b276756b6fec181f8518e14228759833d606ebff08bb1"
+  },
+  "Location": {
+   "count": 5,
+   "sha256": "979fe7562624773268c1793c6d861e90923cc77cae4eae68e817035a1c32fb4c"
+  },
+  "Practitioner": {
+   "count": 4,
+   "sha256": "955428362bbe7b3315982fcf3ba239bc37870edc09aa3e3cf40ad068d6b60851"
+  },
+  "Device": {
+   "count": 2,
+   "sha256": "555fc6f71b6b3840ad30406d5f45b7e41f2a1e1e151ec799b3c325495cc786e8"
+  },
+  "bundle": {
+   "count": 5,
+   "sha256": "d66c4627604b8411e207ae52a49c98ab3bc59375d93092d017befc064ef047d3"
+  },
+  "order": {
+   "count": 9128,
+   "sha256": "4d99ff344a91145c439fa70881fa8e62d684a03a783cde9f8aef34e206a3c2a5"
+  },
+  "documents/E6u-SKGua5ZoHDT5xCTq4Q/2025-04-29 Prior authorization approved (PDF).pdf": {
+   "count": null,
+   "sha256": "fd9fd0a7c501614a4c414b7103bbb35bdaa4a7955b69304bfe3053de58ee2ae0"
+  },
+  "documents/zCFlvlivIsy9bH9ndXsQag/2025-06-29 Discharge papers (PDF).pdf": {
+   "count": null,
+   "sha256": "84ec14f71ab95d6c831df2eeeb322e4966b7bf8edcdeb5ba801c9fb8f907503d"
+  },
+  "documents/xUdagbzSsmQZ2siWSBRx2g/2025-07-29 Explanation of benefits, hospital stay (PDF).pdf": {
+   "count": null,
+   "sha256": "e88c82943888355eee0fe355d0f074c75c263bebd9b0fe093076e99b9898f3b5"
+  },
+  "documents/WTQPbPbB-YENOH3UXOMB6Q/2025-09-29 PET CT end of treatment (PDF).pdf": {
+   "count": null,
+   "sha256": "fdfa0a57664526496e84bfd7e5b1566014f07ef30adf4b864e2e48607570f88c"
+  },
+  "documents/TxN-jNe5-uGnevqz2Eudxg/2025-10-06 Treatment summary (PDF).pdf": {
+   "count": null,
+   "sha256": "f5a851a5ab05198140ac7fbb4c24637a2f8048f57bbba81abade78b7b2392f2c"
+  },
+  "documents/eb0iFhbKX3AGCOypFT0ogg/2026-09-01 Dental cleaning visit (PDF).pdf": {
+   "count": null,
+   "sha256": "88195ee4670cf6037e939584cd15d25e3fe8047462a04f0d8c0d08a3b967c84a"
+  },
+  "documents/jePalw1WA5Tj8sJk2AaspQ/2026-10-11 Appeal letter (PDF).pdf": {
+   "count": null,
+   "sha256": "82b9b3f3d788d1df6a0d79f19f44e7e5200c2478dede3a7fe42b769eae874fff"
+  },
+  "documents/RDhchX4QB9e5Xaxk2JLaXg/2026-11-06 Lab requisition, scanned (PDF).pdf": {
+   "count": null,
+   "sha256": "f17003a485b91251c321b3167eb385a50c7a584dacfcb21f3d1b2c98fd33376a"
+  },
+  "documents/aF0leKz7IQvWyPtOPNkQtA/2026-11-11 Pharmacy receipt (PDF).pdf": {
+   "count": null,
+   "sha256": "23d47b4a0087b70154b63913bc85fa5d84f0921c2f6b8f7bfd2c7595aa87c342"
+  },
+  "letters/1.html": {
+   "count": null,
+   "sha256": "fe157a91ccc7aa4aef0b20a50109563950b26d26814cfe0532c231b311fe8165"
+  },
+  "letters/2.html": {
+   "count": null,
+   "sha256": "6feb0dc18d46528308de6cd1de2022f67a17848d39459031af9985f95414a586"
+  },
+  "README.txt": {
+   "count": null,
+   "sha256": "585faf3120cab0ea831c3f53ac2e404bb91abc3b4fd30ae23868dcee39ea084c"
+  }
+ },
+ "sha256": "dee79ab26b9ec1fc852f6d193b7f3c4eebf7439a0c71dd6259f697cd93e974c3",
+ "random": [
+  "E6u-SKGua5ZoHDT5xCTq4Q",
+  "zCFlvlivIsy9bH9ndXsQag",
+  "xUdagbzSsmQZ2siWSBRx2g",
+  "WTQPbPbB-YENOH3UXOMB6Q",
+  "TxN-jNe5-uGnevqz2Eudxg",
+  "eb0iFhbKX3AGCOypFT0ogg",
+  "jePalw1WA5Tj8sJk2AaspQ",
+  "RDhchX4QB9e5Xaxk2JLaXg",
+  "aF0leKz7IQvWyPtOPNkQtA"
+ ]
+}

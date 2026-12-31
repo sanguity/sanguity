@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "28 June 2000",
+    "Creatinine",
+    ">200",
+    "mEq/L",
+    ""
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "20-03-02",
+    "Platelet Count",
+    "18,1 g/dL H",
+    "mm/hr",
+    "a, b; c"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2004-02-28T08:30:00Z",
+    "Glucose",
+    "",
+    "mIU/L",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,340 @@
+{
+ "options": {
+  "today": "2026-03-08",
+  "upcoming": [],
+  "visits": [
+   {
+    "date": "2026-03-02",
+    "title": "Outpatient visit",
+    "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+   }
+  ],
+  "labs": [
+   {
+    "name": "Blood pressure, diastolic",
+    "label": "Blood pressure, diastolic"
+   },
+   {
+    "name": "Blood pressure, systolic",
+    "label": "Blood pressure, systolic"
+   },
+   {
+    "name": "Glucose, Blood",
+    "label": "Glucose"
+   },
+   {
+    "name": "Heart rate (clinic)",
+    "label": "Heart rate (clinic)"
+   },
+   {
+    "name": "Height",
+    "label": "Height"
+   },
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin"
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets"
+   },
+   {
+    "name": "Temperature",
+    "label": "Temperature"
+   },
+   {
+    "name": "WBC",
+    "label": "WBC"
+   }
+  ],
+  "keyLabs": [
+   "Hemoglobin",
+   "Platelet Count",
+   "WBC"
+  ],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [
+   {
+    "name": "Essential hypertension",
+    "status": "Active"
+   },
+   {
+    "name": "Iron deficiency anemia, unspecified",
+    "status": "Resolved"
+   }
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-03-08",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-03-02",
+   "label": "Outpatient visit"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 11
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [
+    {
+     "name": "Penicillin G",
+     "reactions": [
+      "Hives"
+     ],
+     "severity": "",
+     "criticality": "",
+     "date": "2010-01-01",
+     "src": "Maple Grove Clinic",
+     "level": ""
+    }
+   ],
+   "nka": "",
+   "nka_src": "",
+   "empty": ""
+  },
+  "conditions": {
+   "current": [
+    {
+     "name": "Essential hypertension",
+     "status": "Active",
+     "since": "2025-01-15",
+     "source": "Maple Grove Clinic",
+     "active": true
+    }
+   ],
+   "other": [
+    {
+     "name": "Iron deficiency anemia, unspecified",
+     "status": "Resolved",
+     "since": "2026-03-02",
+     "source": "Maple Grove Clinic",
+     "active": false
+    }
+   ],
+   "more": 0,
+   "unticked": 0
+  },
+  "ahead": [
+   [
+    "Hemoglobin",
+    1
+   ]
+  ],
+  "out_of_range": [],
+  "trends": [
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin",
+    "unit": "g/dL",
+    "then": {
+     "value": "11.2",
+     "date": "2026-03-02",
+     "flag": "Low",
+     "own": [
+      "report range",
+      "13.5\u201317.5"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      11.2,
+      "Low",
+      13.5,
+      17.5,
+      null,
+      "11.2",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets",
+    "unit": "10*3/uL",
+    "then": {
+     "value": "455",
+     "date": "2026-03-02",
+     "flag": "High",
+     "own": [
+      "report range",
+      "150\u2013400"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      455,
+      "High",
+      150,
+      400,
+      null,
+      "455",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "WBC",
+    "label": "WBC",
+    "unit": "10*3/uL",
+    "then": {
+     "value": "7.1",
+     "date": "2026-03-02",
+     "flag": null,
+     "own": [
+      "report range",
+      "4\u201311"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      7.1,
+      null,
+      4,
+      11,
+      null,
+      "7.1",
+      ""
+     ]
+    ]
+   }
+  ],
+  "trends_ahead": [
+   [
+    "Hemoglobin",
+    1
+   ]
+  ],
+  "medications": [
+   {
+    "name": "Lisinopril 10 MG Oral Tablet",
+    "instructions": "Take 1 tablet by mouth once daily",
+    "since": "2025-01-15",
+    "source": "Maple Grove Clinic"
+   },
+   {
+    "name": "Springol",
+    "instructions": "",
+    "since": "2026-02-01",
+    "source": "Your own entry"
+   }
+  ],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers). Dated ahead of today, so not in Then, Now or Change: Hemoglobin (1 result)."
+  },
+  "none_out": "No results since then are outside the reference range on their own report. Dated ahead of today: Hemoglobin (1 result).",
+  "lead_ahead": "Dated ahead of today: Hemoglobin (1 result)."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-03-08.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 478.46 750.00 Td (Prepared Mar 8, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Mar 2, 2026 \\(Outpatient visit\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results since Mar 2, 2026.) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 666.00 Td (Dated ahead of today: Hemoglobin \\(1 result\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 646.00 Td (Allergies \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 641.00 m 566.00 641.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 628.00 Td (SUBSTANCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 628.00 Td (REACTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 338.00 628.00 Td (SEVERITY) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 448.00 628.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 612.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 616.00 Td (Penicillin G) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 616.00 Td (Hives) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 448.00 616.00 Td (Maple Grove Clinic) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 593.00 Td (Conditions \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 588.00 m 566.00 588.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 575.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 575.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 575.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 575.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 559.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 563.00 Td (Essential hypertension) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 563.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 563.00 Td (Jan 15, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 563.00 Td (Maple Grove Clinic) Tj ET\nBT /F2 10 Tf 0.100 0.100 0.100 rg 46.00 548.00 Td (Not active, as recorded) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 534.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 534.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 534.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 534.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 518.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 522.00 Td (Iron deficiency anemia, unspecified) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 522.00 Td (Resolved) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 522.00 Td (Mar 2, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 522.00 Td (Maple Grove Clinic) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 507.00 Td (As the records list them, with the status each gives.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 487.00 Td (Trends since Mar 2, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 482.00 m 566.00 482.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 469.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 162.00 469.00 Td (THEN) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 250.00 469.00 Td (NOW) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 362.00 469.00 Td (CHANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 400.00 469.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 480.00 469.00 Td (NOW'S RANGE) Tj ET\n0.950 0.950 0.950 rg 46.00 431.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 457.00 Td (11.2 Low  Mar 2) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 446.00 Td (\\(report range) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 435.00 Td (13.5\\22617.5\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 457.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 457.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 458.31 46.00 5.02 re f\n0.660 0.110 0.180 rg 473.50 455.42 m 473.50 456.25 472.83 456.92 472.00 456.92 c 471.17 456.92 470.50 456.25 470.50 455.42 c 470.50 454.59 471.17 453.92 472.00 453.92 c 472.83 453.92 473.50 454.59 473.50 455.42 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 420.00 Td (Platelets \\(10\\263/\\265L\\)) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 420.00 Td (455 High  Mar 2) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 409.00 Td (\\(report range) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 398.00 Td (150\\226400\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 420.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 420.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 420.00 46.00 6.00 re f\n0.660 0.110 0.180 rg 473.50 427.32 m 473.50 428.15 472.83 428.82 472.00 428.82 c 471.17 428.82 470.50 428.15 470.50 427.32 c 470.50 426.49 471.17 425.82 472.00 425.82 c 472.83 425.82 473.50 426.49 473.50 427.32 c f\n0.950 0.950 0.950 rg 46.00 368.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 383.00 Td (WBC \\(10\\263/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 383.00 Td (7.1  Mar 2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 372.00 Td (\\(report range 4\\22611\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 383.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 383.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 383.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 385.66 m 473.50 386.49 472.83 387.16 472.00 387.16 c 471.17 387.16 470.50 386.49 470.50 385.66 c 470.50 384.83 471.17 384.16 472.00 384.16 c 472.83 384.16 473.50 384.83 473.50 385.66 c f\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 357.00 Td (Then: the last result on or before that day. Since: how many results since. High or Low \\(in red\\): outside the range on that result's own report. A Then judged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 345.00 Td (against a range other than its row's \\(its Now's\\) gives it in its cell \\(\\223report range\\224 or \\223settings range\\224 and its numbers\\). Dated ahead of today, so not in Then,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 333.00 Td (Now or Change: Hemoglobin \\(1 result\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 309.00 Td (Current medications \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 304.00 m 566.00 304.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 291.00 Td (MEDICATION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 228.00 291.00 Td (INSTRUCTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 378.00 291.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 444.00 291.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 275.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 279.00 Td (Lisinopril 10 MG Oral Tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 279.00 Td (Take 1 tablet by mouth once daily) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 279.00 Td (Jan 15, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 279.00 Td (Maple Grove Clinic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 264.00 Td (Springol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 264.00 Td (Feb 1, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 264.00 Td (Your own entry) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 241.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 236.00 m 566.00 236.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 223.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 203.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 198.00 m 566.00 198.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 185.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 165.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 160.00 m 566.00 160.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 147.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 127.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 122.00 m 566.00 122.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 103.00 m 566.00 103.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

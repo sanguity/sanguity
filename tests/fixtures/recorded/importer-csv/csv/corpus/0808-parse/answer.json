@@ -1,0 +1,954 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-05-11T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:9a9409acf92906b8",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-05-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2000-05-11",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-02-12T14:05:00+01:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c4fbf64543a2aa8e",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-02-12T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2001-02-12",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ac9b4919b9a0e638",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-01-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2002-01-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2004-01-13T14:05:00+01:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:653efe92af45339e",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2004-01-13T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2004-01-13",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2007-01-12T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:26295bb9f560dc37",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2007-01-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2007-01-12",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2009-05-12T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:039d77eea7493dd5",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2009-05-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2009-05-12",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2010-09-03T14:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:24742cbb7862c8f2",
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2010-09-03T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2010-09-03",
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2012-02-13T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:bb79e6455cebcda2",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2012-02-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2012-02-13",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2013-01-04T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2928ea4fff4fb5c6",
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2013-01-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2013-01-04",
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2014-04-28T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ce12e0ee97f405c7",
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2014-04-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2014-04-28",
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2015-07-04T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:12a0be333ce8ccaf",
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2015-07-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2015-07-04",
+    "src": "CSV"
+   },
+   {
+    "id": 23,
+    "t": "2018-08-01T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e9d3ca2d2f99a531",
+    "hidden": 1
+   },
+   {
+    "id": 24,
+    "t": "2018-08-01T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2018-08-01",
+    "src": "CSV"
+   },
+   {
+    "id": 25,
+    "t": "2019-07-28T08:30:00+00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ed3343bd89625ec2",
+    "hidden": 1
+   },
+   {
+    "id": 26,
+    "t": "2019-07-28T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2019-07-28",
+    "src": "CSV"
+   },
+   {
+    "id": 27,
+    "t": "2020-01-13T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:81036d8de9a3a01a",
+    "hidden": 1
+   },
+   {
+    "id": 28,
+    "t": "2020-01-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2020-01-13",
+    "src": "CSV"
+   },
+   {
+    "id": 29,
+    "t": "2022-06-13T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d74b58a65163ab24",
+    "hidden": 1
+   },
+   {
+    "id": 30,
+    "t": "2022-06-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2022-06-13",
+    "src": "CSV"
+   },
+   {
+    "id": 31,
+    "t": "2023-06-09T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e80f2aace5810e3c",
+    "hidden": 1
+   },
+   {
+    "id": 32,
+    "t": "2023-06-09T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2023-06-09",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2000-05-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "1,250",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2001-02-12 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "Positive",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2002-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "18,1 g/dL H",
+      "g/dL",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2004-01-13 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2007-01-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "140",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2009-05-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "<5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2010-09-03 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2012-02-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "4,1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2013-01-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2014-04-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "140",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2015-07-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   },
+   "23": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2018-08-01 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "24": {
+    "type": "labday",
+    "ids": [
+     23
+    ]
+   },
+   "25": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2019-07-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "26": {
+    "type": "labday",
+    "ids": [
+     25
+    ]
+   },
+   "27": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2020-01-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "28": {
+    "type": "labday",
+    "ids": [
+     27
+    ]
+   },
+   "29": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2022-06-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "9 or 90",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "30": {
+    "type": "labday",
+    "ids": [
+     29
+    ]
+   },
+   "31": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2023-06-09",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "32": {
+    "type": "labday",
+    "ids": [
+     31
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2013-01-04T12:00:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "CSV"
+     ],
+     [
+      "2014-04-28T12:00:00",
+      140,
+      null,
+      null,
+      "",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2000-05-11T12:00:00",
+      "1,250"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2012-02-13T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4,1",
+      "CSV"
+     ],
+     [
+      "2019-07-28T08:30:00+00:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2004-01-13T14:05:00+01:00",
+      "negativ"
+     ],
+     [
+      "2023-06-09T12:00:00",
+      "negativ"
+     ]
+    ]
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2010-09-03T14:30:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ],
+     [
+      "2018-08-01T08:30:00+00:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (mg/dl)",
+    "key": "csv:hemoglobin (mg/dl)|mg/dL",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2015-07-04T12:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|g/dL",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2002-01-01T12:00:00",
+      18.1,
+      null,
+      null,
+      "H",
+      "18,1 g/dL H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Kalium (no unit)",
+    "key": "csv:kalium (no unit)|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2009-05-12T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2020-01-13T12:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2001-02-12T14:05:00+01:00",
+      "Positive"
+     ]
+    ]
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2007-01-12T12:00:00",
+      140,
+      null,
+      null,
+      "",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2022-06-13T12:00:00",
+      "9 or 90"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 4 rows with a date that couldn't be read: l.csv line 6 ('31/31/2025'), l.csv line 22 ('31/31/2025'), l.csv line 23 ('31/31/2025'), l.csv line 32 ('31/31/2025').",
+  "Skipped 2 rows with no test name: l.csv line 8, l.csv line 12.",
+  "Skipped 1 row with no value: l.csv line 9.",
+  "Skipped 1 row with no date: l.csv line 17.",
+  "Skipped 2 rows repeating the column names: l.csv line 24, l.csv line 29.",
+  "1 value couldn't be read as a number, so it was kept as text, not charted: l.csv line 3 ('1,250').",
+  "4 values aren't a number, so they were kept as a text result, not charted: l.csv line 4 ('Positive'), l.csv line 7 ('negativ'), l.csv line 30 ('9 or 90'), l.csv line 31 ('negativ')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "03.09.2010",
+    "items": [
+     "9 March 2010, month first",
+     "3 September 2010, day first"
+    ],
+    "n": 2,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

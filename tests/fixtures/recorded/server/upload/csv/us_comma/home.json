@@ -1,0 +1,182 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 7,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-03-14",
+       "to": "2025-04-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 7,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-03-14",
+     "to": "2025-04-02"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2025-03-14T12:00:00",
+      "day": "2025-03-14",
+      "value": "12.9",
+      "v": 12.9,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2025-03-14T12:00:00",
+      "day": "2025-03-14",
+      "value": "131",
+      "v": 131,
+      "flag": "H",
+      "lo": null,
+      "hi": 100,
+      "edge": "<",
+      "range": "< 100",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "K/uL",
+      "t": "2025-03-14T12:00:00",
+      "day": "2025-03-14",
+      "value": "1,200",
+      "v": 1200,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "us_comma.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 6,
+    "results": 7,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-03-14",
+    "to": "2025-04-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

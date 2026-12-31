@@ -1,0 +1,182 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 5,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-03-14",
+       "to": "2025-04-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 5,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-03-14",
+     "to": "2025-04-02"
+    },
+    "flagged": [
+     {
+      "series": "Ferritin",
+      "unit": "ng/mL",
+      "t": "2025-04-02T07:50:00",
+      "day": "2025-04-02",
+      "value": ">1000",
+      "v": 1000,
+      "flag": "H",
+      "lo": 30,
+      "hi": 400,
+      "edge": "",
+      "range": "30\u2013400",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "H\u00e4moglobin",
+      "unit": "g/dL",
+      "t": "2025-04-02T07:50:00",
+      "day": "2025-04-02",
+      "value": "13,1",
+      "v": 13.1,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Kreatinin",
+      "unit": "mg/dL",
+      "t": "2025-03-14T08:15:00",
+      "day": "2025-03-14",
+      "value": "1,42",
+      "v": 1.42,
+      "flag": "H",
+      "lo": 0.7,
+      "hi": 1.3,
+      "edge": "",
+      "range": "0.7\u20131.3",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "european_semicolon.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 4,
+    "results": 5,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-03-14",
+    "to": "2025-04-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

@@ -1,0 +1,83 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "HGB",
+    "<5",
+    "\u03bcg/L",
+    "13.5-17.5",
+    ""
+   ],
+   [
+    "12 June 2001",
+    "Creatinine",
+    "Positive",
+    "x10E3/uL",
+    "adult 0-4",
+    "A"
+   ],
+   [
+    "2002-06-12",
+    "Sodium",
+    "12 H",
+    "g/dL",
+    "13.5-17.5",
+    "H"
+   ],
+   [
+    "13.12.2004",
+    "CRP",
+    "4",
+    "mL/min/1.73 m2",
+    "up to 40",
+    "A"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

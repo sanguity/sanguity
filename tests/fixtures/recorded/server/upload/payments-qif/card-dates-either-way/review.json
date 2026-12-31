@@ -1,0 +1,348 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "payments-qif",
+   "label": "QIF",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": null,
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": false,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": {
+    "total": 8,
+    "from": null,
+    "to": null,
+    "lists": [
+     {
+      "key": "dates",
+      "label": "Dates such as 4/1/2026 mean",
+      "more": 0,
+      "items": [
+       {
+        "name": "month first",
+        "n": 7,
+        "label": "1 April 2026, month first"
+       },
+       {
+        "name": "day first",
+        "n": 7,
+        "label": "4 January 2026, day first"
+       }
+      ]
+     },
+     {
+      "key": "whole",
+      "label": "Accounts or files where every payment is care",
+      "items": [
+       {
+        "name": "card.qif",
+        "n": 6
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [],
+    "words": {
+     "label": "Payees with these words",
+     "of": 8,
+     "suggested": [
+      {
+       "word": "clinic",
+       "n": 2
+      },
+      {
+       "word": "lab",
+       "n": 2
+      }
+     ]
+    }
+   },
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  },
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "payments-qif",
+   "label": "QIF",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 1,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [
+     {
+      "t": "2026-04-04",
+      "title": "LAKESIDE CLINIC LAB (FICTIONAL) \u00b7 $12.00"
+     }
+    ],
+    "family": []
+   },
+   "range": {
+    "from": "2026-04-04",
+    "to": "2026-04-04"
+   },
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 1
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": {
+    "total": 8,
+    "from": null,
+    "to": null,
+    "lists": [
+     {
+      "key": "dates",
+      "label": "Dates such as 4/1/2026 mean",
+      "more": 0,
+      "items": [
+       {
+        "name": "month first",
+        "n": 7,
+        "label": "1 April 2026, month first"
+       },
+       {
+        "name": "day first",
+        "n": 7,
+        "label": "4 January 2026, day first"
+       }
+      ]
+     },
+     {
+      "key": "whole",
+      "label": "Accounts or files where every payment is care",
+      "items": [
+       {
+        "name": "card.qif",
+        "n": 6
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [],
+    "words": {
+     "label": "Payees with these words",
+     "of": 8,
+     "suggested": [
+      {
+       "word": "clinic",
+       "n": 2
+      },
+      {
+       "word": "lab",
+       "n": 2
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "dates": [
+      "day first",
+      "month first"
+     ],
+     "whole": [
+      "card.qif"
+     ],
+     "words": [
+      "clinic",
+      "lab"
+     ]
+    },
+    "read": 8,
+    "kept": 1,
+    "left_out": []
+   },
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [
+    "Dates such as 4/1/2026 could be month first or day first, and nothing in their file settles it. Choose which under Change to read those rows.",
+    "Skipped 7 rows with a date that could be month first or day first: card.qif transaction 1, card.qif transaction 2, card.qif transaction 3, card.qif transaction 5, card.qif transaction 6 and 2 more."
+   ],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "payments-qif",
+  "label": "QIF",
+  "counts": {
+   "events": 0,
+   "kinds": {},
+   "series": 0,
+   "results": 0,
+   "payments": 1,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-04-04",
+   "to": "2026-04-04"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [
+   "Dates such as 4/1/2026 could be month first or day first, and nothing in their file settles it. Choose which under Change to read those rows.",
+   "Skipped 7 rows with a date that could be month first or day first: card.qif transaction 1, card.qif transaction 2, card.qif transaction 3, card.qif transaction 5, card.qif transaction 6 and 2 more."
+  ],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

@@ -1,0 +1,82 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-03-13T08:15:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Urinalysis \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:27d8597c68af8c35",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-03-13T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2000-03-13",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Kalium",
+    "collected": "2000-03-13 08:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "4.1",
+      "x10^3/uL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "x10^3/uL",
+    "panel": "Urinalysis",
+    "n": 1,
+    "pts": [
+     [
+      "2000-03-13T08:15:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row with no date: l.csv line 5.",
+  "Skipped 1 row with no test name: l.csv line 6."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,827 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 552,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "payments.csv",
+       "n": 552
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "RXhwb3J0ZWQgZnJvbSBhIGJ1ZGdldGluZyBhcHAgKGZpY3Rpb25hbCkKRGF0ZSxQYXllZSxDYXRlZ29yeSxBbW91bnQsQWNjb3VudCxNZW1vCjAzLzAyLzIwMjYsTGFrZXNpZGUgQ2xpbmljIChmaWN0aW9uYWwpLERvY3RvciwtNDAuMDAsSFNBIGRlYml0IGNhcmQsT2ZmaWNlIHZpc2l0IGNvcGF5CjAzLzAyLzIwMjYsTGFrZXNpZGUgQ2xpbmljIChmaWN0aW9uYWwpLERvY3RvciwtNDAuMDAsSFNBIGRlYml0IGNhcmQsT2ZmaWNlIHZpc2l0IGNvcGF5CjAzLzA5LzIwMjYsQ29ybmVyIFBoYXJtYWN5IChmaWN0aW9uYWwpLFBoYXJtYWN5LC0xMi41MCxWaXNhIGNhcmQsCjA0LzAzLzIwMjYsRXhhbXBsZSBIZWFsdGggUGxhbiAoZmljdGlvbmFsKSxIZWFsdGggaW5zdXJhbmNlIHByZW1pdW1zLC0xODYuMDAsQ2hlY2tpbmcsTW9udGhseSBwcmVtaXVtCjA0LzE1LzIwMjYsQnJpZ2h0IFNtaWxlIERlbnRhbCAoZmljdGlvbmFsKSxEZW50aXN0LCItMSwyNDAuMDAiLENoZWNraW5nLENyb3duCixOb2JvZHkgKGZpY3Rpb25hbCksRG9jdG9yLC01LjAwLENoZWNraW5nLG5vIGRhdGUK"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "HSA debit card",
+       "memo": "Office visit copay",
+       "est": false,
+       "key": "payments-csv:h:54be9a7978a37a5e"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "HSA debit card",
+       "memo": "Office visit copay",
+       "est": false,
+       "key": "payments-csv:h:54be9a7978a37a5e:2"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "Visa card",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:79f08dda68e8310b"
+      },
+      {
+       "d": "2026-04-03",
+       "payee": "Example Health Plan (fictional)",
+       "group": "Health insurance premiums",
+       "amount": 186.0,
+       "account": "Checking",
+       "memo": "Monthly premium",
+       "est": false,
+       "key": "payments-csv:h:ff5162936dc5ff31"
+      },
+      {
+       "d": "2026-04-15",
+       "payee": "Bright Smile Dental (fictional)",
+       "group": "Dental",
+       "amount": 1240.0,
+       "account": "Checking",
+       "memo": "Crown",
+       "est": false,
+       "key": "payments-csv:h:992104e4ff89cd2d"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "payments.csv"
+   ],
+   "people": null
+  },
+  "answers": {
+   "choose": {
+    "categories": [
+     "Doctor",
+     "Dentist",
+     "Health insurance premiums",
+     "Pharmacy"
+    ],
+    "all": true,
+    "words": [
+     "clinic",
+     "dental",
+     "pharmacy"
+    ]
+   }
+  },
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 5,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-15"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-04-15",
+       "title": "Bright Smile Dental (fictional) \u00b7 $1,240.00"
+      },
+      {
+       "t": "2026-04-03",
+       "title": "Example Health Plan (fictional) \u00b7 $186.00"
+      },
+      {
+       "t": "2026-03-09",
+       "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 5
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": [
+      "payments.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments.",
+      "Skipped 1 row with no date: payments.csv line 8."
+     ],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 5,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-03-02",
+       "to": "2026-04-15"
+      },
+      "samples": {
+       "events": {},
+       "results": [],
+       "allergies": [],
+       "problems": [],
+       "upcoming": [],
+       "payments": [
+        {
+         "t": "2026-04-15",
+         "title": "Bright Smile Dental (fictional) \u00b7 $1,240.00"
+        },
+        {
+         "t": "2026-04-03",
+         "title": "Example Health Plan (fictional) \u00b7 $186.00"
+        },
+        {
+         "t": "2026-03-09",
+         "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+        }
+       ],
+       "family": []
+      },
+      "duplicates": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0,
+       "changed": {
+        "n": 0,
+        "kinds": {},
+        "items": []
+       },
+       "items": [],
+       "more": 0,
+       "copies": 0,
+       "brings": {},
+       "updates": 0,
+       "updated": [],
+       "older": []
+      },
+      "total": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 5
+      },
+      "new": true,
+      "possible": [],
+      "labs": [],
+      "lab_targets": [],
+      "units": [],
+      "labs_first": false,
+      "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;schedules.0.0.0;labmaps.0.0;units.0.0.0;rule.6",
+      "choices": {
+       "total": 6,
+       "from": "2026-03-02",
+       "to": "2026-04-15",
+       "lists": [
+        {
+         "key": "categories",
+         "label": "Categories",
+         "items": [
+          {
+           "name": "Doctor",
+           "n": 2
+          },
+          {
+           "name": "Dentist",
+           "n": 1
+          },
+          {
+           "name": "Health insurance premiums",
+           "n": 1
+          },
+          {
+           "name": "Pharmacy",
+           "n": 1
+          }
+         ],
+         "more": 0
+        }
+       ],
+       "flags": [
+        {
+         "key": "all",
+         "label": "Every row is care",
+         "on": true
+        }
+       ],
+       "words": {
+        "label": "Payees with these words",
+        "of": 5,
+        "suggested": [
+         {
+          "word": "clinic",
+          "n": 2
+         },
+         {
+          "word": "dental",
+          "n": 1
+         },
+         {
+          "word": "pharmacy",
+          "n": 1
+         }
+        ]
+       }
+      },
+      "choice": {
+       "applied": {
+        "all": true
+       },
+       "read": 6,
+       "kept": 5,
+       "left_out": []
+      }
+     },
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 552,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "payments.csv",
+       "n": 552
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "RXhwb3J0ZWQgZnJvbSBhIGJ1ZGdldGluZyBhcHAgKGZpY3Rpb25hbCkKRGF0ZSxQYXllZSxDYXRlZ29yeSxBbW91bnQsQWNjb3VudCxNZW1vCjAzLzAyLzIwMjYsTGFrZXNpZGUgQ2xpbmljIChmaWN0aW9uYWwpLERvY3RvciwtNDAuMDAsSFNBIGRlYml0IGNhcmQsT2ZmaWNlIHZpc2l0IGNvcGF5CjAzLzAyLzIwMjYsTGFrZXNpZGUgQ2xpbmljIChmaWN0aW9uYWwpLERvY3RvciwtNDAuMDAsSFNBIGRlYml0IGNhcmQsT2ZmaWNlIHZpc2l0IGNvcGF5CjAzLzA5LzIwMjYsQ29ybmVyIFBoYXJtYWN5IChmaWN0aW9uYWwpLFBoYXJtYWN5LC0xMi41MCxWaXNhIGNhcmQsCjA0LzAzLzIwMjYsRXhhbXBsZSBIZWFsdGggUGxhbiAoZmljdGlvbmFsKSxIZWFsdGggaW5zdXJhbmNlIHByZW1pdW1zLC0xODYuMDAsQ2hlY2tpbmcsTW9udGhseSBwcmVtaXVtCjA0LzE1LzIwMjYsQnJpZ2h0IFNtaWxlIERlbnRhbCAoZmljdGlvbmFsKSxEZW50aXN0LCItMSwyNDAuMDAiLENoZWNraW5nLENyb3duCixOb2JvZHkgKGZpY3Rpb25hbCksRG9jdG9yLC01LjAwLENoZWNraW5nLG5vIGRhdGUK"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "HSA debit card",
+       "memo": "Office visit copay",
+       "est": false,
+       "key": "payments-csv:h:54be9a7978a37a5e"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "HSA debit card",
+       "memo": "Office visit copay",
+       "est": false,
+       "key": "payments-csv:h:54be9a7978a37a5e:2"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "Visa card",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:79f08dda68e8310b"
+      },
+      {
+       "d": "2026-04-03",
+       "payee": "Example Health Plan (fictional)",
+       "group": "Health insurance premiums",
+       "amount": 186.0,
+       "account": "Checking",
+       "memo": "Monthly premium",
+       "est": false,
+       "key": "payments-csv:h:ff5162936dc5ff31"
+      },
+      {
+       "d": "2026-04-15",
+       "payee": "Bright Smile Dental (fictional)",
+       "group": "Dental",
+       "amount": 1240.0,
+       "account": "Checking",
+       "memo": "Crown",
+       "est": false,
+       "key": "payments-csv:h:992104e4ff89cd2d"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "payments.csv"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 5,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-15"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-04-15",
+       "title": "Bright Smile Dental (fictional) \u00b7 $1,240.00"
+      },
+      {
+       "t": "2026-04-03",
+       "title": "Example Health Plan (fictional) \u00b7 $186.00"
+      },
+      {
+       "t": "2026-03-09",
+       "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 5
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "outOfPocket.payments": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

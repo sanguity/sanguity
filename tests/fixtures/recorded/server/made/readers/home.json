@@ -1,0 +1,5023 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [
+    {
+     "med": "own:aec0adf72f9eafbf",
+     "name": "Examplol",
+     "at": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": {
+      "id": 1,
+      "status": "taken",
+      "t": "2026-11-15T08:05",
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    }
+   ],
+   "doses_more": 0,
+   "asneeded": [
+    {
+     "med": "own:97aceabe0cc5643f",
+     "name": "Sampletin",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": [
+      {
+       "id": 3,
+       "status": "taken",
+       "t": "2026-11-15T09:00",
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ]
+    }
+   ],
+   "also": {
+    "own:aec0adf72f9eafbf": [
+     {
+      "id": 2,
+      "status": "taken",
+      "t": "2026-11-15T11:45",
+      "amount": 1.0,
+      "unit": "tablet",
+      "by": "recorder"
+     }
+    ]
+   },
+   "appointments": [
+    {
+     "day": "2026-12-01",
+     "at": "09:30",
+     "title": "Made-up check-up",
+     "where": "Made Eye Clinic",
+     "who": "Dr. Made",
+     "source": "Sanguity data file"
+    },
+    {
+     "day": "2027-01-12",
+     "at": "15:00",
+     "title": "Made-up eye exam",
+     "where": "Made Eye Clinic",
+     "who": "Dr. Made",
+     "source": "Sanguity data file"
+    }
+   ],
+   "followups": [
+    {
+     "id": 1,
+     "text": "Ask about the made-up result",
+     "due": "2026-11-20",
+     "about": null,
+     "passed": false
+    }
+   ],
+   "supply": [],
+   "news": null,
+   "look": null
+  },
+  {
+   "id": 2,
+   "name": "Second Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": true,
+ "look": {
+  "rev": "94.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [
+   {
+    "ref": "05d8ebd2dbfd9300e3f55d969a6a300f",
+    "kind": "lab",
+    "title": "Lab results",
+    "t": "2027-05-01",
+    "n": 1,
+    "why": "ahead",
+    "event": null,
+    "imp": {
+     "id": 4,
+     "label": "Sanguity data file"
+    }
+   }
+  ],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 1
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [
+     {
+      "id": 24,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-20",
+       "to": "2026-06-20"
+      }
+     },
+     {
+      "id": 23,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-19",
+       "to": "2026-06-19"
+      }
+     },
+     {
+      "id": 22,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-18",
+       "to": "2026-06-18"
+      }
+     },
+     {
+      "id": 21,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-17",
+       "to": "2026-06-17"
+      }
+     },
+     {
+      "id": 20,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-16",
+       "to": "2026-06-16"
+      }
+     },
+     {
+      "id": 19,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-15",
+       "to": "2026-06-15"
+      }
+     },
+     {
+      "id": 18,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-14",
+       "to": "2026-06-14"
+      }
+     },
+     {
+      "id": 17,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-13",
+       "to": "2026-06-13"
+      }
+     },
+     {
+      "id": 16,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-12",
+       "to": "2026-06-12"
+      }
+     },
+     {
+      "id": 15,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-11",
+       "to": "2026-06-11"
+      }
+     },
+     {
+      "id": 14,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-10",
+       "to": "2026-06-10"
+      }
+     },
+     {
+      "id": 13,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-09",
+       "to": "2026-06-09"
+      }
+     },
+     {
+      "id": 12,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-08",
+       "to": "2026-06-08"
+      }
+     },
+     {
+      "id": 11,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-07",
+       "to": "2026-06-07"
+      }
+     },
+     {
+      "id": 10,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-06",
+       "to": "2026-06-06"
+      }
+     },
+     {
+      "id": 9,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-05",
+       "to": "2026-06-05"
+      }
+     },
+     {
+      "id": 8,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-04",
+       "to": "2026-06-04"
+      }
+     },
+     {
+      "id": 7,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-03",
+       "to": "2026-06-03"
+      }
+     },
+     {
+      "id": 6,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-02",
+       "to": "2026-06-02"
+      }
+     },
+     {
+      "id": 5,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-01",
+       "to": "2026-06-01"
+      }
+     }
+    ],
+    "imports_more": 2,
+    "counts": {
+     "results": 68,
+     "documents": 2,
+     "kinds": {
+      "claim": 1,
+      "document": 2,
+      "procedure": 2,
+      "visit": 21
+     }
+    },
+    "range": {
+     "from": "2026-06-01",
+     "to": "2026-11-14"
+    },
+    "flagged": [
+     {
+      "series": "Made-up culture",
+      "unit": "",
+      "t": "2026-11-14T09:00:00",
+      "day": "2026-11-14",
+      "value": "Growth",
+      "v": null,
+      "flag": "A",
+      "lo": null,
+      "hi": null,
+      "edge": "",
+      "range": "No growth",
+      "source": "report",
+      "words": true,
+      "imp": 4
+     },
+     {
+      "series": "Made-up settings test",
+      "unit": "mg/L",
+      "t": "2026-11-14T09:00:00",
+      "day": "2026-11-14",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": null,
+      "hi": 5,
+      "edge": "",
+      "range": "\u2264 5",
+      "source": "settings",
+      "imp": 4
+     },
+     {
+      "series": "Glucose",
+      "unit": "mg/dL",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "101",
+      "v": 101,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 2
+     },
+     {
+      "series": "Made-up test 1",
+      "unit": "mg/L",
+      "t": "2026-11-12T20:00:00Z",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 10",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 11",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 12",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 13",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 14",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 15",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 16",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 17",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 18",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 19",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 2",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 20",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 21",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 22",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 23",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 24",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 25",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 26",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 27",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 28",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 29",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 3",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 30",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 31",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 32",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 33",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 34",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 35",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 36",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 37",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 38",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 39",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 4",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 40",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 41",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 42",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 43",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 44",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 45",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 46",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 47",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 48",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 49",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 5",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 50",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 51",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     }
+    ],
+    "flagged_more": 14,
+    "dated_ahead": 1
+   },
+   "count": {
+    "imports": 22,
+    "results_flagged": 64
+   }
+  },
+  {
+   "role": "editor",
+   "news": {
+    "since": {
+     "import": 2,
+     "at": 1794744000
+    },
+    "imports": [
+     {
+      "id": 24,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-20",
+       "to": "2026-06-20"
+      }
+     },
+     {
+      "id": 23,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-19",
+       "to": "2026-06-19"
+      }
+     },
+     {
+      "id": 22,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-18",
+       "to": "2026-06-18"
+      }
+     },
+     {
+      "id": 21,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-17",
+       "to": "2026-06-17"
+      }
+     },
+     {
+      "id": 20,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-16",
+       "to": "2026-06-16"
+      }
+     },
+     {
+      "id": 19,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-15",
+       "to": "2026-06-15"
+      }
+     },
+     {
+      "id": 18,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-14",
+       "to": "2026-06-14"
+      }
+     },
+     {
+      "id": 17,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-13",
+       "to": "2026-06-13"
+      }
+     },
+     {
+      "id": 16,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-12",
+       "to": "2026-06-12"
+      }
+     },
+     {
+      "id": 15,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-11",
+       "to": "2026-06-11"
+      }
+     },
+     {
+      "id": 14,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-10",
+       "to": "2026-06-10"
+      }
+     },
+     {
+      "id": 13,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-09",
+       "to": "2026-06-09"
+      }
+     },
+     {
+      "id": 12,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-08",
+       "to": "2026-06-08"
+      }
+     },
+     {
+      "id": 11,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-07",
+       "to": "2026-06-07"
+      }
+     },
+     {
+      "id": 10,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-06",
+       "to": "2026-06-06"
+      }
+     },
+     {
+      "id": 9,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-05",
+       "to": "2026-06-05"
+      }
+     },
+     {
+      "id": 8,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-04",
+       "to": "2026-06-04"
+      }
+     },
+     {
+      "id": 7,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-03",
+       "to": "2026-06-03"
+      }
+     },
+     {
+      "id": 6,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-02",
+       "to": "2026-06-02"
+      }
+     },
+     {
+      "id": 5,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-01",
+       "to": "2026-06-01"
+      }
+     }
+    ],
+    "imports_more": 2,
+    "counts": {
+     "results": 70,
+     "documents": 2,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "med": 1,
+      "procedure": 1,
+      "stay": 1,
+      "visit": 21
+     }
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2026-11-14"
+    },
+    "flagged": [
+     {
+      "series": "Made-up culture",
+      "unit": "",
+      "t": "2026-11-14T09:00:00",
+      "day": "2026-11-14",
+      "value": "Growth",
+      "v": null,
+      "flag": "A",
+      "lo": null,
+      "hi": null,
+      "edge": "",
+      "range": "No growth",
+      "source": "report",
+      "words": true,
+      "imp": 4
+     },
+     {
+      "series": "Made-up settings test",
+      "unit": "mg/L",
+      "t": "2026-11-14T09:00:00",
+      "day": "2026-11-14",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": null,
+      "hi": 5,
+      "edge": "",
+      "range": "\u2264 5",
+      "source": "settings",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 1",
+      "unit": "mg/L",
+      "t": "2026-11-12T20:00:00Z",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 10",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 11",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 12",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 13",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 14",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 15",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 16",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 17",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 18",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 19",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 2",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 20",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 21",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 22",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 23",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 24",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 25",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 26",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 27",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 28",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 29",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 3",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 30",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 31",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 32",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 33",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 34",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 35",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 36",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 37",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 38",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 39",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 4",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 40",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 41",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 42",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 43",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 44",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 45",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 46",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 47",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 48",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 49",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 5",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 50",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 51",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 52",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     }
+    ],
+    "flagged_more": 15,
+    "dated_ahead": 1
+   },
+   "count": {
+    "imports": 22,
+    "results_flagged": 65
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 11,
+       "kinds": {
+        "med": 2,
+        "stay": 1,
+        "visit": 2
+       }
+      },
+      "range": {
+       "from": "2025-01-15",
+       "to": "2026-06-10"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 11,
+     "kinds": {
+      "med": 2,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2025-01-15",
+     "to": "2026-06-10"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 4,
+       "kinds": {
+        "claim": 1,
+        "document": 2,
+        "procedure": 1,
+        "visit": 1
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2026-09-01",
+       "to": "2026-11-12"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 4,
+     "documents": 2,
+     "kinds": {
+      "claim": 1,
+      "document": 2,
+      "procedure": 1,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-09-01",
+     "to": "2026-11-12"
+    },
+    "flagged": [
+     {
+      "series": "Glucose",
+      "unit": "mg/dL",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "101",
+      "v": 101,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 2
+     },
+     {
+      "series": "Glucose",
+      "unit": "mg/dL",
+      "t": "2026-10-20T09:00:00",
+      "day": "2026-10-20",
+      "value": "130",
+      "v": 130,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 2
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 3,
+   "brought": {
+    "imports": [
+     {
+      "id": 3,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 6,
+       "kinds": {
+        "document": 2,
+        "imaging": 1,
+        "immunization": 1,
+        "med": 1,
+        "stay": 1,
+        "visit": 1
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2025-03-04",
+       "to": "2025-10-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 6,
+     "documents": 2,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-10-01"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "12.1",
+      "v": 12.1,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 3
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "162",
+      "v": 162,
+      "flag": "H",
+      "lo": null,
+      "hi": 130,
+      "edge": "<",
+      "range": "< 130",
+      "source": "report",
+      "imp": 3
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 3
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 4,
+   "brought": {
+    "imports": [
+     {
+      "id": 4,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 64,
+       "kinds": {
+        "procedure": 1
+       }
+      },
+      "range": {
+       "from": "2026-11-12",
+       "to": "2026-11-14"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 64,
+     "kinds": {
+      "procedure": 1
+     }
+    },
+    "range": {
+     "from": "2026-11-12",
+     "to": "2026-11-14"
+    },
+    "flagged": [
+     {
+      "series": "Made-up culture",
+      "unit": "",
+      "t": "2026-11-14T09:00:00",
+      "day": "2026-11-14",
+      "value": "Growth",
+      "v": null,
+      "flag": "A",
+      "lo": null,
+      "hi": null,
+      "edge": "",
+      "range": "No growth",
+      "source": "report",
+      "words": true,
+      "imp": 4
+     },
+     {
+      "series": "Made-up settings test",
+      "unit": "mg/L",
+      "t": "2026-11-14T09:00:00",
+      "day": "2026-11-14",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": null,
+      "hi": 5,
+      "edge": "",
+      "range": "\u2264 5",
+      "source": "settings",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 1",
+      "unit": "mg/L",
+      "t": "2026-11-12T20:00:00Z",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 10",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 11",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 12",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 13",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 14",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 15",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 16",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 17",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 18",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 19",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 2",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 20",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 21",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 22",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 23",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 24",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 25",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 26",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 27",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 28",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 29",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 3",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 30",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 31",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 32",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 33",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 34",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 35",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 36",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 37",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 38",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 39",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 4",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 40",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 41",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 42",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 43",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 44",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 45",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 46",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 47",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 48",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 49",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 5",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 50",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 51",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Made-up test 52",
+      "unit": "mg/L",
+      "t": "2026-11-12T09:00:00",
+      "day": "2026-11-12",
+      "value": "9",
+      "v": 9,
+      "flag": "H",
+      "lo": 1,
+      "hi": 2,
+      "edge": "",
+      "range": "1\u20132",
+      "source": "report",
+      "imp": 4
+     }
+    ],
+    "flagged_more": 12,
+    "dated_ahead": 1
+   }
+  },
+  {
+   "import": 5,
+   "brought": {
+    "imports": [
+     {
+      "id": 5,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-01",
+       "to": "2026-06-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-01",
+     "to": "2026-06-01"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 6,
+   "brought": {
+    "imports": [
+     {
+      "id": 6,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-02",
+       "to": "2026-06-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-02",
+     "to": "2026-06-02"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 7,
+   "brought": {
+    "imports": [
+     {
+      "id": 7,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-03",
+       "to": "2026-06-03"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-03",
+     "to": "2026-06-03"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 8,
+   "brought": {
+    "imports": [
+     {
+      "id": 8,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-04",
+       "to": "2026-06-04"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-04",
+     "to": "2026-06-04"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 9,
+   "brought": {
+    "imports": [
+     {
+      "id": 9,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-05",
+       "to": "2026-06-05"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-05",
+     "to": "2026-06-05"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 10,
+   "brought": {
+    "imports": [
+     {
+      "id": 10,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-06",
+       "to": "2026-06-06"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-06",
+     "to": "2026-06-06"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 11,
+   "brought": {
+    "imports": [
+     {
+      "id": 11,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-07",
+       "to": "2026-06-07"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-07",
+     "to": "2026-06-07"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 12,
+   "brought": {
+    "imports": [
+     {
+      "id": 12,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-08",
+       "to": "2026-06-08"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-08",
+     "to": "2026-06-08"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 13,
+   "brought": {
+    "imports": [
+     {
+      "id": 13,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-09",
+       "to": "2026-06-09"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-09",
+     "to": "2026-06-09"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 14,
+   "brought": {
+    "imports": [
+     {
+      "id": 14,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-10",
+       "to": "2026-06-10"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-10",
+     "to": "2026-06-10"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 15,
+   "brought": {
+    "imports": [
+     {
+      "id": 15,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-11",
+       "to": "2026-06-11"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-11",
+     "to": "2026-06-11"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 16,
+   "brought": {
+    "imports": [
+     {
+      "id": 16,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-12",
+       "to": "2026-06-12"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-12",
+     "to": "2026-06-12"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 17,
+   "brought": {
+    "imports": [
+     {
+      "id": 17,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-13",
+       "to": "2026-06-13"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-13",
+     "to": "2026-06-13"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 18,
+   "brought": {
+    "imports": [
+     {
+      "id": 18,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-14",
+       "to": "2026-06-14"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-14",
+     "to": "2026-06-14"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 19,
+   "brought": {
+    "imports": [
+     {
+      "id": 19,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-15",
+       "to": "2026-06-15"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-15",
+     "to": "2026-06-15"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 20,
+   "brought": {
+    "imports": [
+     {
+      "id": 20,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-16",
+       "to": "2026-06-16"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-16",
+     "to": "2026-06-16"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 21,
+   "brought": {
+    "imports": [
+     {
+      "id": 21,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-17",
+       "to": "2026-06-17"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-17",
+     "to": "2026-06-17"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 22,
+   "brought": {
+    "imports": [
+     {
+      "id": 22,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-18",
+       "to": "2026-06-18"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-18",
+     "to": "2026-06-18"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 23,
+   "brought": {
+    "imports": [
+     {
+      "id": 23,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-19",
+       "to": "2026-06-19"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-19",
+     "to": "2026-06-19"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 24,
+   "brought": {
+    "imports": [
+     {
+      "id": 24,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-06-20",
+       "to": "2026-06-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-06-20",
+     "to": "2026-06-20"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 25,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 0,
+    "series": 1,
+    "results": 1,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "note": null,
+   "state": "undone",
+   "can_undo": false,
+   "undone_at": 1794744060,
+   "undone_by": "recorder"
+  },
+  {
+   "id": 24,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 23,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 22,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 21,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 20,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 19,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 18,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 17,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 16,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 15,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 14,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 13,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 12,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 11,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 10,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 9,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 8,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 7,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 6,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 5,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 4,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 63,
+    "results": 62,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 3,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "attachments/chest-xr.pdf",
+    "attachments/discharge-summary.pdf",
+    "patient-everything.json"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "document": 2,
+     "imaging": 1,
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "stay": 1,
+     "visit": 1
+    },
+    "series": 6,
+    "results": 6,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 2
+   },
+   "range": {
+    "from": "2025-03-04",
+    "to": "2025-10-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 5,
+    "series": 2,
+    "results": 4,
+    "documents": 2
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "maple-grove-ccd.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 7,
+    "kinds": {
+     "lab": 2,
+     "med": 2,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 10,
+    "results": 11,
+    "allergies": 1,
+    "problems": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-01-15",
+    "to": "2026-06-10"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

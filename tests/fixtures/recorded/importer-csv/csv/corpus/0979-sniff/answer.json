@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "13.09.00",
+    "Zorb",
+    "1O.2",
+    "\u00b5mol/L",
+    "adult 0-4",
+    ""
+   ],
+   [
+    "22 March 2001",
+    "Kalium",
+    "4",
+    "%",
+    "13.5-17.5",
+    "?"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "13.12.2003 14h30",
+    "Platelet Count",
+    "Positive",
+    "U/L",
+    "(0-4)",
+    "low"
+   ],
+   [
+    "200404280830",
+    "Glucose",
+    "negativ",
+    "mL/min/1.73 m2",
+    "13.5-17.5",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

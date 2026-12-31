@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "28-10-2000",
+    "7:05 AM",
+    "Glucose",
+    "1O.2",
+    "mm/hr",
+    "3,5",
+    "100",
+    "normal",
+    "CMP + UA",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "200102010830",
+    "8.15",
+    "CRP",
+    "1,250",
+    "pg",
+    "",
+    "5.1",
+    "Critical High",
+    "CBC",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2003-07-13",
+    "14h30",
+    "Glucose",
+    "Positive",
+    "g/dL",
+    "10",
+    "5.1",
+    "L",
+    "CBC",
+    "",
+    ""
+   ],
+   [
+    "2003-07-13",
+    "14h30",
+    "Glucose",
+    "Positive",
+    "g/dL",
+    "10",
+    "5.1",
+    "L",
+    "CBC",
+    "",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

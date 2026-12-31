@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-11-01 14:05+01:00",
+    "Creatinine",
+    "Positive",
+    "mEq/L",
+    "3,5 - 5,1",
+    "N"
+   ],
+   [
+    "01-02-2001",
+    "Zorb",
+    ">200",
+    "mEq/L",
+    "3.5 - 5.1",
+    "L"
+   ],
+   [
+    "2002-10-11",
+    "Hemoglobin",
+    "140",
+    "mEq/L",
+    "<100",
+    "L"
+   ],
+   [
+    "2003-09-13",
+    "Creatinine",
+    "4.1",
+    "pg",
+    ">= 60",
+    "A"
+   ],
+   [
+    "June 12th 2004",
+    "Sodium",
+    "4,1",
+    "%",
+    "3.5 - 5.1",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,811 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "fhir",
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 6,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 2
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [
+  {
+   "id": "ShRs8NmKmOHPmZZh-We9rw",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "4HnRuYc3bwe8uBKH_cjAOA",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-04T09:30:00-06:00",
+    "k": "visit",
+    "title": "Office visit",
+    "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic",
+    "end": "2025-03-04T10:00:00-06:00",
+    "key": "fhir:Encounter/enc-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "visit",
+    "who": "Dr. Casey Rivera",
+    "where": "Maple Grove Clinic, Suite 200",
+    "dx": "Annual physical",
+    "procs": [],
+    "src": "Maple Grove Clinic",
+    "note": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1d5d4789cf1b97c5ff6e811d233f9c94"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "CBC WITH DIFFERENTIAL",
+    "sub": "Dr. Casey Rivera \u00b7 Final \u00b7 Maple Grove Clinic",
+    "abn": 2,
+    "hidden": 1,
+    "key": "fhir:DiagnosticReport/dr-cbc"
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC WITH DIFFERENTIAL",
+    "name": "CBC WITH DIFFERENTIAL",
+    "collected": "2025-03-04 09:45",
+    "resulted": "2025-03-04",
+    "provider": "Dr. Casey Rivera",
+    "status": "Final",
+    "specimen": "",
+    "lab": "Maple Grove Clinic",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "12.1",
+      "g/dL",
+      "13.5 - 17.5",
+      "L"
+     ],
+     [
+      "Platelet Count",
+      "455",
+      "10*3/uL",
+      "150 - 400",
+      "H"
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/obs-hgb",
+     "fhir:Observation/obs-plt"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "d3d45050687ccd5105e2eec265d10445"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-03-04"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2025-03-04 09:45",
+    "resulted": "2025-03-04",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "LDL Cholesterol",
+      "162",
+      "mg/dL",
+      "<130 mg/dL",
+      "H"
+     ],
+     [
+      "Color of Urine",
+      "Yellow",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/obs-ldl",
+     "fhir:Observation/obs-ua"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "05f0b3db7d1e6bc1c60f34cc5d230b4e"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "lab",
+    "title": "4 lab results",
+    "sub": "CBC WITH DIFFERENTIAL, Lab results",
+    "abn": 3,
+    "key": "fhir:labday:2025-03-04"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     2,
+     3
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "ec32082e960707c8eac74ccd6d63ca97"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-04T10:05:00-06:00",
+    "k": "med",
+    "title": "Atorvastatin 20 mg tablet",
+    "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+    "key": "fhir:MedicationRequest/med-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "Take 1 tablet by mouth daily",
+    "status": "Active",
+    "src": "Dr. Casey Rivera",
+    "prescriber": "Dr. Casey Rivera"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "05e1c4dbe06b42a08574f5ccacb4a94e"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-06-10T21:40:00-05:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Riverside General Hospital",
+    "sub": "Riverside General Hospital, 4 West \u00b7 3 nights",
+    "end": "2025-06-13T14:10:00-05:00",
+    "key": "fhir:Encounter/enc-2",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "stay",
+    "admit": "2025-06-10T21:40:00-05:00",
+    "discharge": "2025-06-13T14:10:00-05:00",
+    "where": "Riverside General Hospital, 4 West",
+    "how": "FHIR encounter"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "8739cf490d7e48b65b9af0fa011805c0"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "imaging",
+    "title": "XR chest 2 views",
+    "sub": "Final",
+    "key": "fhir:DiagnosticReport/dr-xr",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "XR chest 2 views",
+    "name": "XR chest 2 views",
+    "collected": "2025-06-11 08:00",
+    "resulted": "2025-06-11",
+    "provider": "",
+    "status": "Final",
+    "lab": "",
+    "dx": [],
+    "rows": [],
+    "report": [
+     [
+      "impression",
+      "Right lower lobe opacity consistent with pneumonia. (Fictional test report.)",
+      0
+     ]
+    ],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "b8507e9b69f103fb5eba313f2bad4fbb"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "document",
+    "title": "XR chest 2 views",
+    "sub": "PDF",
+    "key": "fhir:DiagnosticReport/dr-xr#presentedForm/1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/ShRs8NmKmOHPmZZh-We9rw",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e13779c64188925b2b5b52fbbb73ad89"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-06-13T15:00:00-05:00",
+    "k": "document",
+    "title": "Discharge summary",
+    "sub": "PDF",
+    "key": "fhir:DocumentReference/doc-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/4HnRuYc3bwe8uBKH_cjAOA",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "fdec94638a5a390b5cbee625d0bb4463"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-10-01T12:00:00",
+    "k": "immunization",
+    "title": "Influenza vaccine",
+    "sub": "",
+    "key": "fhir:Immunization/imm-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "immunization",
+    "vaccine": "Influenza vaccine",
+    "status": "Completed",
+    "src": "FHIR"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f8dfe117a2498ba915b82ba59540c310"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "fhir",
+   "meta": {
+    "source": "FHIR import",
+    "upcoming": [
+     {
+      "t": "2099-01-15T10:00:00-06:00",
+      "title": "Follow-up visit",
+      "who": "Dr. Casey Rivera",
+      "where": "Maple Grove Clinic",
+      "dx": "",
+      "procs": [],
+      "key": "fhir:Encounter/enc-3",
+      "ver": {
+       "of": "2025-10-01"
+      }
+     }
+    ],
+    "problems": [
+     {
+      "name": "Hyperlipidemia",
+      "type": "Diagnosis",
+      "date": "2024-11-20",
+      "status": "Active",
+      "src": "Dr. Casey Rivera",
+      "key": "fhir:Condition/cond-1",
+      "code": "55822004",
+      "system": "SNOMED CT",
+      "ver": {
+       "of": "2025-10-01"
+      }
+     },
+     {
+      "name": "Pneumonia",
+      "type": "Diagnosis",
+      "date": "2025-06-10",
+      "status": "Resolved",
+      "src": "",
+      "key": "fhir:Condition/cond-2",
+      "ver": {
+       "of": "2025-10-01"
+      }
+     }
+    ],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": [
+     [
+      "2025-03-04T09:35:00-06:00",
+      176.4,
+      "FHIR"
+     ]
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "fhir",
+   "message": null,
+   "warnings": [
+    "Skipped 1 record of kinds Sanguity doesn't import yet: social history notes (such as smoking) (1).",
+    "Skipped 1 attachment stored inside the records themselves; only attachments that come as separate files in the upload are imported for now."
+   ],
+   "summary": {
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 6,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 2
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-10-01"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2025-03-04T09:35:00-06:00",
+    82,
+    null,
+    null,
+    "",
+    "82",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2025-03-04T09:35:00-06:00",
+    128,
+    null,
+    null,
+    "",
+    "128",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2025-03-04T09:45:00-06:00",
+    12.1,
+    13.5,
+    17.5,
+    "L",
+    "12.1",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2025-03-04T09:45:00-06:00",
+    162,
+    null,
+    130,
+    "H",
+    "162",
+    "FHIR",
+    "<"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2025-03-04T09:45:00-06:00",
+    455,
+    150,
+    400,
+    "H",
+    "455",
+    "Maple Grove Clinic"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8462-4",
+    "key": "loinc:8462-4",
+    "txt": []
+   },
+   "key_hash": "3e0591f50487dbc7613617f7365ef093"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8480-6",
+    "key": "loinc:8480-6",
+    "txt": []
+   },
+   "key_hash": "f4b5a459d09dc23c18a8be24ddf7e917"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC WITH DIFFERENTIAL",
+    "n": 1,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": []
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "LDL Cholesterol",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "13457-7",
+    "key": "loinc:13457-7",
+    "txt": []
+   },
+   "key_hash": "3fc40bb978adbcac25c6c3b2ed66edcf"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Platelet Count",
+    "unit": "10*3/uL",
+    "panel": "CBC WITH DIFFERENTIAL",
+    "n": 1,
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "txt": []
+   },
+   "key_hash": "66e58ab3b69ed9cfb77449202cf69a00"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Color of Urine",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "loinc": "5778-6",
+    "key": "loinc:5778-6",
+    "txt": [
+     [
+      "2025-03-04T09:50:00-06:00",
+      "Yellow"
+     ]
+    ]
+   },
+   "key_hash": "5d6a2cd3d061aaa9499ae266948b6848"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 3,
+   "bytes": 8933,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "attachments/chest-xr.pdf",
+     "n": 102
+    },
+    {
+     "f": "1bcccea696762e6116c6e9c92d99bf35",
+     "p": "attachments/discharge-summary.pdf",
+     "n": 102
+    },
+    {
+     "f": "8d82ca6386d2c96e760e819b85c924c3",
+     "p": "patient-everything.json",
+     "n": 8729
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "JVBERi0xLjQKJSBGaWN0aW9uYWwgdGVzdCBkb2N1bWVudCwgbm90IGEgcmVhbCBwYXRpZW50LiBPbmx5IGl0cyBwcmVzZW5jZSBtYXR0ZXJzIHRvIHRoZSB0ZXN0cy4KJSVFT0YK"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+   "content": {
+    "base64": "JVBERi0xLjQKJSBGaWN0aW9uYWwgdGVzdCBkb2N1bWVudCwgbm90IGEgcmVhbCBwYXRpZW50LiBPbmx5IGl0cyBwcmVzZW5jZSBtYXR0ZXJzIHRvIHRoZSB0ZXN0cy4KJSVFT0YK"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwKICAidHlwZSI6ICJzZWFyY2hzZXQiLAogICJtZXRhIjogeyJ0YWciOiBbeyJkaXNwbGF5IjogIkZpY3Rpb25hbCB0ZXN0IGRhdGEgLSBub3QgYSByZWFsIHBhdGllbnQifV19LAogICJlbnRyeSI6IFsKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpwYXQtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIlBhdGllbnQiLCAiaWQiOiAicGF0LTEiLCAibmFtZSI6IFt7ImdpdmVuIjogWyJSb2JpbiJdLCAiZmFtaWx5IjogIkV4YW1wbGUifV0sICJiaXJ0aERhdGUiOiAiMTk4MC0wNC0wMiJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpvcmctMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9yZ2FuaXphdGlvbiIsICJpZCI6ICJvcmctMSIsICJuYW1lIjogIk1hcGxlIEdyb3ZlIENsaW5pYyJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpwcmFjLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJQcmFjdGl0aW9uZXIiLCAiaWQiOiAicHJhYy0xIiwgIm5hbWUiOiBbeyJwcmVmaXgiOiBbIkRyLiJdLCAiZ2l2ZW4iOiBbIkNhc2V5Il0sICJmYW1pbHkiOiAiUml2ZXJhIn1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6bG9jLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJMb2NhdGlvbiIsICJpZCI6ICJsb2MtMSIsICJuYW1lIjogIk1hcGxlIEdyb3ZlIENsaW5pYywgU3VpdGUgMjAwIn19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOmVuYy0xIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiRW5jb3VudGVyIiwgImlkIjogImVuYy0xIiwgInN0YXR1cyI6ICJmaW5pc2hlZCIsCiAgICAgICJjbGFzcyI6IHsic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vdjMtQWN0Q29kZSIsICJjb2RlIjogIkFNQiJ9LAogICAgICAidHlwZSI6IFt7InRleHQiOiAiT2ZmaWNlIHZpc2l0In1dLAogICAgICAicGVyaW9kIjogeyJzdGFydCI6ICIyMDI1LTAzLTA0VDA5OjMwOjAwLTA2OjAwIiwgImVuZCI6ICIyMDI1LTAzLTA0VDEwOjAwOjAwLTA2OjAwIn0sCiAgICAgICJwYXJ0aWNpcGFudCI6IFt7ImluZGl2aWR1YWwiOiB7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpwcmFjLTEifX1dLAogICAgICAibG9jYXRpb24iOiBbeyJsb2NhdGlvbiI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOmxvYy0xIn19XSwKICAgICAgInNlcnZpY2VQcm92aWRlciI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOm9yZy0xIn0sCiAgICAgICJyZWFzb25Db2RlIjogW3sidGV4dCI6ICJBbm51YWwgcGh5c2ljYWwifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDplbmMtMiIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkVuY291bnRlciIsICJpZCI6ICJlbmMtMiIsICJzdGF0dXMiOiAiZmluaXNoZWQiLAogICAgICAiY2xhc3MiOiB7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLUFjdENvZGUiLCAiY29kZSI6ICJJTVAiLCAiZGlzcGxheSI6ICJpbnBhdGllbnQgZW5jb3VudGVyIn0sCiAgICAgICJ0eXBlIjogW3sidGV4dCI6ICJIb3NwaXRhbCBhZG1pc3Npb24ifV0sCiAgICAgICJwZXJpb2QiOiB7InN0YXJ0IjogIjIwMjUtMDYtMTBUMjE6NDA6MDAtMDU6MDAiLCAiZW5kIjogIjIwMjUtMDYtMTNUMTQ6MTA6MDAtMDU6MDAifSwKICAgICAgImxvY2F0aW9uIjogW3sibG9jYXRpb24iOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwsIDQgV2VzdCJ9fV0sCiAgICAgICJzZXJ2aWNlUHJvdmlkZXIiOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwifSwKICAgICAgInJlYXNvbkNvZGUiOiBbeyJ0ZXh0IjogIlBuZXVtb25pYSJ9XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOmVuYy0zIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiRW5jb3VudGVyIiwgImlkIjogImVuYy0zIiwgInN0YXR1cyI6ICJwbGFubmVkIiwKICAgICAgImNsYXNzIjogeyJjb2RlIjogIkFNQiJ9LCAidHlwZSI6IFt7InRleHQiOiAiRm9sbG93LXVwIHZpc2l0In1dLAogICAgICAicGVyaW9kIjogeyJzdGFydCI6ICIyMDk5LTAxLTE1VDEwOjAwOjAwLTA2OjAwIn0sCiAgICAgICJwYXJ0aWNpcGFudCI6IFt7ImluZGl2aWR1YWwiOiB7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpwcmFjLTEifX1dLAogICAgICAic2VydmljZVByb3ZpZGVyIjogeyJyZWZlcmVuY2UiOiAidXJuOnV1aWQ6b3JnLTEifX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy1oZ2IiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJPYnNlcnZhdGlvbiIsICJpZCI6ICJvYnMtaGdiIiwgInN0YXR1cyI6ICJmaW5hbCIsCiAgICAgICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL29ic2VydmF0aW9uLWNhdGVnb3J5IiwgImNvZGUiOiAibGFib3JhdG9yeSJ9XX1dLAogICAgICAiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI3MTgtNyIsICJkaXNwbGF5IjogIkhlbW9nbG9iaW4gW01hc3Mvdm9sdW1lXSBpbiBCbG9vZCJ9XSwgInRleHQiOiAiSGVtb2dsb2JpbiJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDEyLjEsICJ1bml0IjogImcvZEwiLCAic3lzdGVtIjogImh0dHA6Ly91bml0c29mbWVhc3VyZS5vcmciLCAiY29kZSI6ICJnL2RMIn0sCiAgICAgICJpbnRlcnByZXRhdGlvbiI6IFt7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLU9ic2VydmF0aW9uSW50ZXJwcmV0YXRpb24iLCAiY29kZSI6ICJMIn1dfV0sCiAgICAgICJyZWZlcmVuY2VSYW5nZSI6IFt7ImxvdyI6IHsidmFsdWUiOiAxMy41LCAidW5pdCI6ICJnL2RMIn0sICJoaWdoIjogeyJ2YWx1ZSI6IDE3LjUsICJ1bml0IjogImcvZEwifX1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLXBsdCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1wbHQiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjc3Ny0zIn1dLCAidGV4dCI6ICJQbGF0ZWxldCBDb3VudCJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDQ1NSwgInVuaXQiOiAiMTAqMy91TCIsICJjb2RlIjogIjEwKjMvdUwifSwKICAgICAgInJlZmVyZW5jZVJhbmdlIjogW3sibG93IjogeyJ2YWx1ZSI6IDE1MH0sICJoaWdoIjogeyJ2YWx1ZSI6IDQwMH19XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy11YSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy11YSIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwKICAgICAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiNTc3OC02In1dLCAidGV4dCI6ICJDb2xvciBvZiBVcmluZSJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo1MDowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVN0cmluZyI6ICJZZWxsb3cifX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLWxkbCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1sZGwiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjEzNDU3LTcifV0sICJ0ZXh0IjogIkxETCBDaG9sZXN0ZXJvbCJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDE2MiwgInVuaXQiOiAibWcvZEwifSwKICAgICAgImludGVycHJldGF0aW9uIjogW3sidGV4dCI6ICJIaWdoIn1dLAogICAgICAicmVmZXJlbmNlUmFuZ2UiOiBbeyJ0ZXh0IjogIjwxMzAgbWcvZEwifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkci1jYmMiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJEaWFnbm9zdGljUmVwb3J0IiwgImlkIjogImRyLWNiYyIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogIkxBQiJ9XX1dLAogICAgICAiY29kZSI6IHsidGV4dCI6ICJDQkMgV0lUSCBESUZGRVJFTlRJQUwifSwKICAgICAgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDRUMDk6NDU6MDAtMDY6MDAiLAogICAgICAicGVyZm9ybWVyIjogW3sicmVmZXJlbmNlIjogInVybjp1dWlkOm9yZy0xIn0sIHsicmVmZXJlbmNlIjogInVybjp1dWlkOnByYWMtMSJ9XSwKICAgICAgInJlc3VsdCI6IFt7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpvYnMtaGdiIn0sIHsicmVmZXJlbmNlIjogInVybjp1dWlkOm9icy1wbHQifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkci14ciIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkRpYWdub3N0aWNSZXBvcnQiLCAiaWQiOiAiZHIteHIiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJSQUQifV19XSwKICAgICAgImNvZGUiOiB7InRleHQiOiAiWFIgY2hlc3QgMiB2aWV3cyJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wNi0xMVQwODowMDowMC0wNTowMCIsCiAgICAgICJjb25jbHVzaW9uIjogIlJpZ2h0IGxvd2VyIGxvYmUgb3BhY2l0eSBjb25zaXN0ZW50IHdpdGggcG5ldW1vbmlhLiAoRmljdGlvbmFsIHRlc3QgcmVwb3J0LikiLAogICAgICAicHJlc2VudGVkRm9ybSI6IFt7ImNvbnRlbnRUeXBlIjogImFwcGxpY2F0aW9uL3BkZiIsICJ1cmwiOiAiYXR0YWNobWVudHMvY2hlc3QteHIucGRmIn0sCiAgICAgICAgICAgICAgICAgICAgICAgIHsiY29udGVudFR5cGUiOiAidGV4dC9wbGFpbiIsICJkYXRhIjogIlJtbGpkR2x2Ym1Gc0lIUmxjM1FnY21Wd2IzSjBMZz09In1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLWJwIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLCAiaWQiOiAib2JzLWJwIiwgInN0YXR1cyI6ICJmaW5hbCIsCiAgICAgICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7ImNvZGUiOiAidml0YWwtc2lnbnMifV19XSwKICAgICAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiODUzNTQtOSJ9XSwgInRleHQiOiAiQmxvb2QgcHJlc3N1cmUifSwKICAgICAgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDRUMDk6MzU6MDAtMDY6MDAiLAogICAgICAiY29tcG9uZW50IjogWwogICAgICAgIHsiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI4NDgwLTYifV0sICJ0ZXh0IjogIlN5c3RvbGljIGJsb29kIHByZXNzdXJlIn0sICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDEyOCwgInVuaXQiOiAibW1bSGddIn19LAogICAgICAgIHsiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI4NDYyLTQifV0sICJ0ZXh0IjogIkRpYXN0b2xpYyBibG9vZCBwcmVzc3VyZSJ9LCAidmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiA4MiwgInVuaXQiOiAibW1bSGddIn19XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy13dCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy13dCIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInZpdGFsLXNpZ25zIn1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjI5NDYzLTcifV0sICJ0ZXh0IjogIkJvZHkgd2VpZ2h0In0sCiAgICAgICJlZmZlY3RpdmVEYXRlVGltZSI6ICIyMDI1LTAzLTA0VDA5OjM1OjAwLTA2OjAwIiwKICAgICAgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogODAsICJ1bml0IjogImtnIiwgImNvZGUiOiAia2cifX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy1zbW9rZSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1zbW9rZSIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInNvY2lhbC1oaXN0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJ0ZXh0IjogIlRvYmFjY28gc21va2luZyBzdGF0dXMifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDQiLAogICAgICAidmFsdWVDb2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiTmV2ZXIgc21va2VyIn19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpjb25kLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAiY29uZC0xIiwKICAgICAgImNsaW5pY2FsU3RhdHVzIjogeyJjb2RpbmciOiBbeyJjb2RlIjogImFjdGl2ZSJ9XX0sCiAgICAgICJ2ZXJpZmljYXRpb25TdGF0dXMiOiB7ImNvZGluZyI6IFt7ImNvZGUiOiAiY29uZmlybWVkIn1dfSwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJwcm9ibGVtLWxpc3QtaXRlbSIsICJkaXNwbGF5IjogIlByb2JsZW0gTGlzdCBJdGVtIn1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Nub21lZC5pbmZvL3NjdCIsICJjb2RlIjogIjU1ODIyMDA0IiwgImRpc3BsYXkiOiAiSHlwZXJsaXBpZGVtaWEifV19LAogICAgICAib25zZXREYXRlVGltZSI6ICIyMDI0LTExLTIwIiwgInJlY29yZGVyIjogeyJyZWZlcmVuY2UiOiAidXJuOnV1aWQ6cHJhYy0xIn19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpjb25kLTIiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAiY29uZC0yIiwKICAgICAgImNsaW5pY2FsU3RhdHVzIjogeyJjb2RpbmciOiBbeyJjb2RlIjogInJlc29sdmVkIn1dfSwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJlbmNvdW50ZXItZGlhZ25vc2lzIn1dLCAidGV4dCI6ICJFbmNvdW50ZXIgRGlhZ25vc2lzIn1dLAogICAgICAiY29kZSI6IHsidGV4dCI6ICJQbmV1bW9uaWEifSwgIm9uc2V0RGF0ZVRpbWUiOiAiMjAyNS0wNi0xMFQyMTo0MDowMC0wNTowMCJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDptZWQtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogIm1lZC0xIiwgInN0YXR1cyI6ICJhY3RpdmUiLCAiaW50ZW50IjogIm9yZGVyIiwKICAgICAgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiQXRvcnZhc3RhdGluIDIwIG1nIHRhYmxldCJ9LAogICAgICAiYXV0aG9yZWRPbiI6ICIyMDI1LTAzLTA0VDEwOjA1OjAwLTA2OjAwIiwKICAgICAgInJlcXVlc3RlciI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOnByYWMtMSJ9LAogICAgICAiZG9zYWdlSW5zdHJ1Y3Rpb24iOiBbeyJ0ZXh0IjogIlRha2UgMSB0YWJsZXQgYnkgbW91dGggZGFpbHkifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkb2MtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkRvY3VtZW50UmVmZXJlbmNlIiwgImlkIjogImRvYy0xIiwgInN0YXR1cyI6ICJjdXJyZW50IiwKICAgICAgInR5cGUiOiB7InRleHQiOiAiRGlzY2hhcmdlIHN1bW1hcnkifSwgImRhdGUiOiAiMjAyNS0wNi0xM1QxNTowMDowMC0wNTowMCIsCiAgICAgICJjdXN0b2RpYW4iOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwifSwKICAgICAgImNvbnRlbnQiOiBbeyJhdHRhY2htZW50IjogeyJjb250ZW50VHlwZSI6ICJhcHBsaWNhdGlvbi9wZGYiLCAidXJsIjogImF0dGFjaG1lbnRzL2Rpc2NoYXJnZS1zdW1tYXJ5LnBkZiIsICJ0aXRsZSI6ICJEaXNjaGFyZ2Ugc3VtbWFyeSJ9fV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDppbW0tMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkltbXVuaXphdGlvbiIsICJpZCI6ICJpbW0tMSIsICJzdGF0dXMiOiAiY29tcGxldGVkIiwKICAgICAgInZhY2NpbmVDb2RlIjogeyJ0ZXh0IjogIkluZmx1ZW56YSB2YWNjaW5lIn0sICJvY2N1cnJlbmNlRGF0ZVRpbWUiOiAiMjAyNS0xMC0wMSJ9fQogIF0KfQo="
+   }
+  }
+ ]
+}

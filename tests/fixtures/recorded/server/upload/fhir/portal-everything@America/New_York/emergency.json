@@ -1,0 +1,52 @@
+{
+ "suggestions": [
+  {
+   "key": "84dab09a3e51b9e3",
+   "section": "allergies",
+   "text": "Peanuts (Anaphylaxis, Rash), severe",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f9b7d413ac289a29",
+   "section": "allergies",
+   "text": "Penicillin G (Hives), moderate, criticality high",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "417f7d135abc034b",
+   "section": "medications",
+   "text": "Atorvastatin 20 mg tablet: Take 1 tablet by mouth daily",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "de90687194b37eba",
+   "section": "careteam",
+   "text": "Dr. Priya Lindqvist, Harbor View Clinic, Building B",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

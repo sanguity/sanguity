@@ -1,0 +1,31 @@
+{
+ "suggestions": [
+  {
+   "key": "0763bf89b204c01b",
+   "section": "allergies",
+   "text": "No known allergies",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

@@ -1,0 +1,746 @@
+{
+ "fhir": {
+  "score": 0.95,
+  "cycle off": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2025-01-08T07:15:00-06:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "abn": 1,
+      "hidden": 1,
+      "key": "fhir:labitem:2025-01-08"
+     },
+     {
+      "id": 3,
+      "t": "2025-01-08T07:15:00-06:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Lab results",
+      "abn": 1,
+      "key": "fhir:labday:2025-01-08"
+     },
+     {
+      "id": 5,
+      "t": "2025-01-15T12:00:00",
+      "k": "med",
+      "title": "Metformin 500 mg tablet",
+      "sub": "Take 1 tablet twice daily with meals \u00b7 Active",
+      "key": "fhir:MedicationStatement/ms1"
+     },
+     {
+      "id": 2,
+      "t": "2025-04-09T07:20:00-05:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "hidden": 1,
+      "key": "fhir:labitem:2025-04-09"
+     },
+     {
+      "id": 4,
+      "t": "2025-04-09T07:20:00-05:00",
+      "k": "lab",
+      "title": "3 lab results",
+      "sub": "Lab results",
+      "key": "fhir:labday:2025-04-09"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2025-01-08 07:15",
+      "resulted": "2025-01-08",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "104",
+        "mg/dL",
+        "70 - 99",
+        "H"
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/n1"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2025-04-09 07:20",
+      "resulted": "2025-04-09",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "92",
+        "mg/dL",
+        "70 - 99",
+        ""
+       ],
+       [
+        "Creatinine",
+        "0.9",
+        "mg/dL",
+        "0.7 - 1.3",
+        ""
+       ],
+       [
+        "eGFR",
+        ">60",
+        "mL/min/{1.73_m2}",
+        "",
+        ""
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/n2",
+       "fhir:Observation/n3",
+       "fhir:Observation/n4"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "3": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       2
+      ]
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice daily with meals",
+      "status": "Active",
+      "src": ""
+     }
+    },
+    "labs": [
+     {
+      "name": "Glucose, Blood",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 2,
+      "loinc": "2345-7",
+      "key": "loinc:2345-7",
+      "pts": [
+       [
+        "2025-01-08T07:15:00-06:00",
+        104,
+        70,
+        99,
+        "H",
+        "104",
+        "FHIR"
+       ],
+       [
+        "2025-04-09T07:20:00-05:00",
+        92,
+        70,
+        99,
+        "",
+        "92",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "2160-0",
+      "key": "loinc:2160-0",
+      "pts": [
+       [
+        "2025-04-09T07:20:00-05:00",
+        {
+         "~decimal": "0.9"
+        },
+        {
+         "~decimal": "0.7"
+        },
+        {
+         "~decimal": "1.3"
+        },
+        "",
+        "0.9",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "eGFR",
+      "unit": "mL/min/{1.73_m2}",
+      "panel": "",
+      "n": 1,
+      "loinc": "33914-3",
+      "key": "loinc:33914-3",
+      "pts": [
+       [
+        "2025-04-09T07:20:00-05:00",
+        60,
+        null,
+        null,
+        "",
+        ">60",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Prediabetes",
+      "type": "Diagnosis",
+      "date": "2025-01-08",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/c1"
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [
+    {
+     "key": "fhir:Observation/n5",
+     "what": [
+      "Glucose"
+     ]
+    }
+   ],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "Left out 1 result marked as cancelled, withdrawn or entered in error by the source."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [
+    "Left out 1 result marked as cancelled, withdrawn or entered in error by the source."
+   ],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2025-01-08T07:15:00-06:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "abn": 1,
+      "hidden": 1,
+      "key": "fhir:labitem:2025-01-08"
+     },
+     {
+      "id": 3,
+      "t": "2025-01-08T07:15:00-06:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Lab results",
+      "abn": 1,
+      "key": "fhir:labday:2025-01-08"
+     },
+     {
+      "id": 5,
+      "t": "2025-01-15T12:00:00",
+      "k": "med",
+      "title": "Metformin 500 mg tablet",
+      "sub": "Take 1 tablet twice daily with meals \u00b7 Active",
+      "key": "fhir:MedicationStatement/ms1"
+     },
+     {
+      "id": 2,
+      "t": "2025-04-09T07:20:00-05:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "hidden": 1,
+      "key": "fhir:labitem:2025-04-09"
+     },
+     {
+      "id": 4,
+      "t": "2025-04-09T07:20:00-05:00",
+      "k": "lab",
+      "title": "3 lab results",
+      "sub": "Lab results",
+      "key": "fhir:labday:2025-04-09"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2025-01-08 07:15",
+      "resulted": "2025-01-08",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "104",
+        "mg/dL",
+        "70 - 99",
+        "H"
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/n1"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2025-04-09 07:20",
+      "resulted": "2025-04-09",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "92",
+        "mg/dL",
+        "70 - 99",
+        ""
+       ],
+       [
+        "Creatinine",
+        "0.9",
+        "mg/dL",
+        "0.7 - 1.3",
+        ""
+       ],
+       [
+        "eGFR",
+        ">60",
+        "mL/min/{1.73_m2}",
+        "",
+        ""
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/n2",
+       "fhir:Observation/n3",
+       "fhir:Observation/n4"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "3": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       2
+      ]
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice daily with meals",
+      "status": "Active",
+      "src": ""
+     }
+    },
+    "labs": [
+     {
+      "name": "Glucose, Blood",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 2,
+      "loinc": "2345-7",
+      "key": "loinc:2345-7",
+      "pts": [
+       [
+        "2025-01-08T07:15:00-06:00",
+        104,
+        70,
+        99,
+        "H",
+        "104",
+        "FHIR"
+       ],
+       [
+        "2025-04-09T07:20:00-05:00",
+        92,
+        70,
+        99,
+        "",
+        "92",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "2160-0",
+      "key": "loinc:2160-0",
+      "pts": [
+       [
+        "2025-04-09T07:20:00-05:00",
+        {
+         "~decimal": "0.9"
+        },
+        {
+         "~decimal": "0.7"
+        },
+        {
+         "~decimal": "1.3"
+        },
+        "",
+        "0.9",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "eGFR",
+      "unit": "mL/min/{1.73_m2}",
+      "panel": "",
+      "n": 1,
+      "loinc": "33914-3",
+      "key": "loinc:33914-3",
+      "pts": [
+       [
+        "2025-04-09T07:20:00-05:00",
+        60,
+        null,
+        null,
+        "",
+        ">60",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Prediabetes",
+      "type": "Diagnosis",
+      "date": "2025-01-08",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/c1"
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [
+    {
+     "key": "fhir:Observation/n5",
+     "what": [
+      "Glucose"
+     ]
+    }
+   ],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "Left out 1 result marked as cancelled, withdrawn or entered in error by the source."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [
+    "Left out 1 result marked as cancelled, withdrawn or entered in error by the source."
+   ],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: Condition.ndjson, MedicationStatement.ndjson, Observation.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ }
+}

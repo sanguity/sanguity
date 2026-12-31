@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12/08/2000",
+    "Hemoglobin",
+    "negativ",
+    "ng/mL",
+    ""
+   ],
+   [
+    "28.01.01",
+    "Kalium",
+    "7.0",
+    "mm/hr",
+    "two lines"
+   ],
+   [
+    "13.03.2002",
+    "Platelet Count",
+    ">200",
+    "pg",
+    "normal"
+   ],
+   [
+    "09-03-03",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "pg",
+    "normal"
+   ],
+   [
+    "2004-2-4",
+    "Glucose",
+    "negativ",
+    "K/uL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

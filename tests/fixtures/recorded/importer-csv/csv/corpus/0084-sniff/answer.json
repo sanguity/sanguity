@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-01-04",
+    "Glucose",
+    "12 H",
+    "3,5",
+    "100"
+   ],
+   [
+    "12.07.01",
+    "Kalium",
+    "18,1 g/dL H",
+    "3,5",
+    "5.1"
+   ],
+   [
+    "04.07.2002 12:00 a.m.",
+    "",
+    "1O.2",
+    "",
+    "100"
+   ],
+   [
+    "16.02.2003 8.15",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "",
+    "17,5"
+   ],
+   [
+    "3-28-2004",
+    "Creatinine",
+    "<5",
+    "10",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

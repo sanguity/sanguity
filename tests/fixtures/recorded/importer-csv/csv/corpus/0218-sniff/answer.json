@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-04-11T08:30:00Z",
+    "Kalium",
+    "4.1",
+    "min",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "",
+    "CRP",
+    "5.2 mg/dL",
+    "",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "28-04-2003",
+    "Glucose",
+    "4",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "March 11, 2004",
+    "Platelet Count",
+    "4,1",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

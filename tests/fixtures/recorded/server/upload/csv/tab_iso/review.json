@@ -1,0 +1,500 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 3,
+    "results": 4,
+    "documents": 0
+   },
+   "samples": {
+    "events": {
+     "lab": [
+      {
+       "t": "2025-05-20T10:05:00",
+       "title": "1 lab result"
+      },
+      {
+       "t": "2025-05-01T09:30:00",
+       "title": "3 lab results"
+      }
+     ]
+    },
+    "results": [
+     {
+      "t": "2025-05-20T10:05:00",
+      "name": "Glucose, Blood",
+      "value": "6,1",
+      "unit": "mmol/L"
+     },
+     {
+      "t": "2025-05-01T09:30:00",
+      "name": "Glucose, Blood",
+      "value": "5.2",
+      "unit": "mmol/L"
+     },
+     {
+      "t": "2025-05-01T09:30:00",
+      "name": "Vitamin D",
+      "value": ">150",
+      "unit": "ng/mL"
+     }
+    ],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2025-05-01",
+    "to": "2025-05-20"
+   },
+   "total": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 3,
+    "results": 4
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [
+    {
+     "ref": "s:1",
+     "name": "Vitamin D",
+     "unit": "ng/mL",
+     "loinc": "",
+     "n": 1,
+     "suggestions": [],
+     "before": null
+    },
+    {
+     "ref": "s:2",
+     "name": "ANA titer",
+     "unit": "",
+     "loinc": "",
+     "n": 1,
+     "suggestions": [],
+     "before": null
+    }
+   ],
+   "lab_targets": [
+    {
+     "name": "Albumin",
+     "unit": ""
+    },
+    {
+     "name": "Alkaline Phosphatase",
+     "unit": ""
+    },
+    {
+     "name": "ALT",
+     "unit": ""
+    },
+    {
+     "name": "Amylase",
+     "unit": ""
+    },
+    {
+     "name": "Antithrombin Activity",
+     "unit": ""
+    },
+    {
+     "name": "AST",
+     "unit": ""
+    },
+    {
+     "name": "Automated Abs Neutrophil Cnt",
+     "unit": ""
+    },
+    {
+     "name": "Bands Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Bands Relative",
+     "unit": ""
+    },
+    {
+     "name": "Basophils %",
+     "unit": ""
+    },
+    {
+     "name": "Basophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Relative",
+     "unit": ""
+    },
+    {
+     "name": "BUN",
+     "unit": ""
+    },
+    {
+     "name": "Calcium",
+     "unit": ""
+    },
+    {
+     "name": "Chloride, Blood",
+     "unit": ""
+    },
+    {
+     "name": "CKD-EPI eGFR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR (log)",
+     "unit": ""
+    },
+    {
+     "name": "CO2",
+     "unit": ""
+    },
+    {
+     "name": "Creatinine",
+     "unit": ""
+    },
+    {
+     "name": "CRP",
+     "unit": ""
+    },
+    {
+     "name": "D-Dimer",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils %",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Ferritin",
+     "unit": ""
+    },
+    {
+     "name": "Fibrinogen",
+     "unit": ""
+    },
+    {
+     "name": "Glucose, Blood",
+     "unit": ""
+    },
+    {
+     "name": "HDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Hematocrit",
+     "unit": ""
+    },
+    {
+     "name": "Hemoglobin",
+     "unit": ""
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis B Surface Antigen",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis C Virus Antibody",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "INR",
+     "unit": ""
+    },
+    {
+     "name": "LD",
+     "unit": ""
+    },
+    {
+     "name": "LDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Lipase",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Magnesium",
+     "unit": ""
+    },
+    {
+     "name": "MCH",
+     "unit": ""
+    },
+    {
+     "name": "MCHC",
+     "unit": ""
+    },
+    {
+     "name": "MCV",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Neutrophils %",
+     "unit": ""
+    },
+    {
+     "name": "Non-HDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "NRBC",
+     "unit": ""
+    },
+    {
+     "name": "NRBC Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Platelet Count",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "PTT",
+     "unit": ""
+    },
+    {
+     "name": "RBC",
+     "unit": ""
+    },
+    {
+     "name": "Segs Relative",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Squamous Epithelial Cells, UA",
+     "unit": ""
+    },
+    {
+     "name": "Total Bilirubin",
+     "unit": ""
+    },
+    {
+     "name": "Total Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Total Protein",
+     "unit": ""
+    },
+    {
+     "name": "Triglycerides",
+     "unit": ""
+    },
+    {
+     "name": "TSH",
+     "unit": ""
+    },
+    {
+     "name": "Vitamin D, 25-Hydroxy",
+     "unit": ""
+    },
+    {
+     "name": "WBC",
+     "unit": ""
+    }
+   ],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": true,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [
+    "Skipped 1 row with a date that couldn't be read: tab_iso.tsv line 6 ('yesterday').",
+    "1 value isn't a number, so it was kept as a text result, not charted: tab_iso.tsv line 4 ('1:160')."
+   ],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "csv",
+  "label": "Lab results spreadsheet (CSV)",
+  "counts": {
+   "events": 2,
+   "kinds": {
+    "lab": 2
+   },
+   "series": 3,
+   "results": 4,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2025-05-01",
+   "to": "2025-05-20"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [
+   "Skipped 1 row with a date that couldn't be read: tab_iso.tsv line 6 ('yesterday').",
+   "1 value isn't a number, so it was kept as a text result, not charted: tab_iso.tsv line 4 ('1:160')."
+  ],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

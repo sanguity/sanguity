@@ -1,0 +1,322 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-03-01T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:42fb0317a09cc39d",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-03-01T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2b25cacf38bd7693",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-03-01T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "Creatinine, Hemoglobin",
+    "key": "csv:labday:2026-03-01",
+    "src": "CSV"
+   },
+   {
+    "id": 4,
+    "t": "2026-03-02T12:00:00",
+    "k": "labitem",
+    "title": "CREATININE",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:8f04bf437d51e26a",
+    "hidden": 1
+   },
+   {
+    "id": 5,
+    "t": "2026-03-02T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b982ed3906b8b341",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2026-03-02T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "CREATININE, Glucose",
+    "key": "csv:labday:2026-03-02",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2026-03-03T12:00:00",
+    "k": "labitem",
+    "title": "GLUCOSE",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6573134c43495b6c",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2026-03-03T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:cb5d9c63348a0c6c",
+    "hidden": 1
+   },
+   {
+    "id": 9,
+    "t": "2026-03-03T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "GLUCOSE, HGB",
+    "key": "csv:labday:2026-03-03",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2026-03-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "120",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2026-03-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "13.4",
+      "g/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   "4": {
+    "type": "result",
+    "order": "CREATININE",
+    "name": "CREATININE",
+    "collected": "2026-03-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CREATININE",
+      "118",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "5": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2026-03-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "100",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     4,
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "GLUCOSE",
+    "name": "GLUCOSE",
+    "collected": "2026-03-03",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "GLUCOSE",
+      "250",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2026-03-03",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "13.1",
+      "g/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "9": {
+    "type": "labday",
+    "ids": [
+     7,
+     8
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine (LOINC 2161-8)",
+    "key": "loinc:2161-8",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2026-03-01T12:00:00",
+      120,
+      null,
+      null,
+      "",
+      "120",
+      "CSV"
+     ],
+     [
+      "2026-03-02T12:00:00",
+      118,
+      null,
+      null,
+      "",
+      "118",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Glucose (LOINC 5792-7)",
+    "key": "loinc:5792-7",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      100,
+      null,
+      null,
+      "",
+      "100",
+      "CSV"
+     ],
+     [
+      "2026-03-03T12:00:00",
+      250,
+      null,
+      null,
+      "",
+      "250",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (LOINC 20509-6)",
+    "key": "loinc:20509-6",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2026-03-01T12:00:00",
+      13.4,
+      null,
+      null,
+      "",
+      "13.4",
+      "CSV"
+     ],
+     [
+      "2026-03-03T12:00:00",
+      13.1,
+      null,
+      null,
+      "",
+      "13.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "labs.csv"
+ ],
+ "problem": false
+}

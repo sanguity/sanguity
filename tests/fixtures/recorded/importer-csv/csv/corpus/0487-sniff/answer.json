@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-06-28",
+    "HGB",
+    "140",
+    "high",
+    "two lines"
+   ],
+   [
+    "Jul 13th 2001",
+    "Glucose",
+    "<5",
+    "normal",
+    ""
+   ],
+   [
+    "4-Oct-02 8:15 PM",
+    "Sodium",
+    "18,1 g/dL H",
+    "",
+    ""
+   ],
+   [
+    "Apr 28th 2003",
+    "Sodium",
+    "4.1",
+    "abnormal",
+    "two lines"
+   ],
+   [
+    "2004-12-28",
+    "Zorb",
+    "1O.2",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

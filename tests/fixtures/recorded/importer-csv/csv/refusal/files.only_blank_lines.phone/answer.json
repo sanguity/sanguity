@@ -1,0 +1,1 @@
+"e.csv has nothing Sanguity could read as column names. A lab spreadsheet needs a column for the date, the test name and the result value (headers such as \u201cDate\u201d, \u201cTest\u201d and \u201cValue\u201d), and can have the unit and the reference range too."

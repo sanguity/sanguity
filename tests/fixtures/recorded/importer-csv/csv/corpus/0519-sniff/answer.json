@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-11-28",
+    "HGB",
+    "140",
+    "fL",
+    ""
+   ],
+   [
+    "200112130830",
+    "Kalium",
+    "4,1",
+    "fL",
+    "a, b; c"
+   ],
+   [
+    "2002-02-12",
+    "",
+    "Positive",
+    "mg/dL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "March 28",
+    "2003",
+    "CRP",
+    "",
+    "mEq/L"
+   ],
+   [
+    "1-Jul-04 8:15 PM",
+    "Hemoglobin",
+    "7.0",
+    "%",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

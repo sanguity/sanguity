@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-05-04 8.15",
+    "Glucose",
+    "140",
+    "10",
+    "100"
+   ],
+   [
+    "2001-03-25 14:05+01:00",
+    "CRP",
+    ">200",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "2003-08-12",
+    "Kalium",
+    "1,250",
+    "3.5",
+    ""
+   ],
+   [
+    "2005-01-01",
+    "CRP",
+    "18,1 g/dL H",
+    "3.5",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

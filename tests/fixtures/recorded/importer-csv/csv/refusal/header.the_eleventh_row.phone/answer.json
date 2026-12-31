@@ -1,0 +1,1 @@
+"l.csv has no column for the date, the test name or the result value, so it can't be read as a lab spreadsheet. Columns found: \u201ca title\u201d. A lab spreadsheet needs a column for the date, the test name and the result value (headers such as \u201cDate\u201d, \u201cTest\u201d and \u201cValue\u201d), and can have the unit and the reference range too."

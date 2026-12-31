@@ -1,0 +1,771 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-03-02"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-02",
+    "lab": [
+     "Maple Grove Clinic"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-03-02"
+    },
+    "results": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "value": "82",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "value": "128",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "104",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "value": "72",
+      "unit": "bpm",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "value": "68.9",
+      "unit": "in",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "455",
+      "unit": "10*3/uL",
+      "reported": "",
+      "flag": "High",
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "value": "98.6",
+      "unit": "\u00b0F",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "7.1",
+      "unit": "10*3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "4\u201311",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-02.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-02 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 2, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Maple Grove Clinic) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 2, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 637.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Blood pressure, diastolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (82 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 626.00 Td (Blood pressure, systolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 626.00 Td (128 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 626.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 626.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 585.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 600.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 600.00 Td (104 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 600.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 600.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 600.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 589.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 574.00 Td (Heart rate \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 574.00 Td (72 bpm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 574.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 574.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 563.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 533.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 548.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 548.00 Td (68.9 in) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 548.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 548.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 537.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 522.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 522.00 Td (11.2 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 522.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 522.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 522.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 511.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 481.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 496.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 496.00 Td (455 10\\263/\\265L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 496.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 496.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 496.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 485.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 470.00 Td (Temperature) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 470.00 Td (98.6 \\260F) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 470.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 470.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 459.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 429.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 444.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 444.00 Td (7.1 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 444.00 Td (4\\22611) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 444.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 433.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 418.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-02",
+    "charts": [
+     "Blood pressure, diastolic",
+     "Blood pressure, systolic",
+     "Glucose, Blood"
+    ],
+    "more": [
+     "Ferritin"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-02",
+    "lab": [
+     "Maple Grove Clinic"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2025-09-02"
+    },
+    "results": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "value": "82",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "value": "128",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "104",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "value": "72",
+      "unit": "bpm",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "value": "68.9",
+      "unit": "in",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "455",
+      "unit": "10*3/uL",
+      "reported": "",
+      "flag": "High",
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "value": "98.6",
+      "unit": "\u00b0F",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "7.1",
+      "unit": "10*3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "4\u201311",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        82,
+        null,
+        null,
+        null,
+        null,
+        "82",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        128,
+        null,
+        null,
+        null,
+        null,
+        "128",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        104,
+        "High",
+        70,
+        99,
+        null,
+        "104",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [
+     "Ferritin"
+    ],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Sep 2, 2025 to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-02.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-02 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 2, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Maple Grove Clinic) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 2, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 637.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Blood pressure, diastolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (82 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 626.00 Td (Blood pressure, systolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 626.00 Td (128 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 626.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 626.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 585.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 600.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 600.00 Td (104 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 600.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 600.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 600.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 589.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 574.00 Td (Heart rate \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 574.00 Td (72 bpm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 574.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 574.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 563.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 533.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 548.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 548.00 Td (68.9 in) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 548.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 548.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 537.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 522.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 522.00 Td (11.2 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 522.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 522.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 522.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 511.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 481.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 496.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 496.00 Td (455 10\\263/\\265L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 496.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 496.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 496.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 485.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 470.00 Td (Temperature) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 470.00 Td (98.6 \\260F) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 470.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 470.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 459.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 429.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 444.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 444.00 Td (7.1 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 444.00 Td (4\\22611) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 444.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 433.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 418.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 398.00 Td (History, 6 months to Mar 2, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 393.00 m 566.00 393.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 374.00 Td (Blood pressure, diastolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 290.62 m 300.00 290.62 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 288.42 Td (75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 313.75 m 300.00 313.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 311.55 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 336.88 m 300.00 336.88 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 334.68 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 360.01 m 300.00 360.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 357.81 Td (90) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 279.00 m 300.00 279.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 279.00 m 178.11 367.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 323.00 m 179.51 323.77 178.89 324.40 178.11 324.40 c 177.34 324.40 176.71 323.77 176.71 323.00 c 176.71 322.23 177.34 321.60 178.11 321.60 c 178.89 321.60 179.51 322.23 179.51 323.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 270.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 374.00 Td (Blood pressure, systolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 299.29 m 566.00 299.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 297.09 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 328.93 m 566.00 328.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 326.73 Td (130) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 358.56 m 566.00 358.56 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 356.36 Td (140) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 279.00 m 566.00 279.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 279.00 m 445.92 367.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 323.00 m 447.32 323.77 446.69 324.40 445.92 324.40 c 445.15 324.40 444.52 323.77 444.52 323.00 c 444.52 322.23 445.15 321.60 445.92 321.60 c 446.69 321.60 447.32 322.23 447.32 323.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 270.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 255.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 166.07 m 300.00 166.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 163.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 188.38 m 300.00 188.38 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 186.18 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 210.69 m 300.00 210.69 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 208.49 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 233.01 m 300.00 233.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 230.81 Td (100) Tj ET\n0.950 0.950 0.950 rg 59.84 166.07 240.16 64.71 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 166.07 m 300.00 166.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 230.77 m 300.00 230.77 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 160.00 m 300.00 160.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 160.00 m 179.92 248.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 245.01 m 182.72 239.97 l 177.12 239.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 129.03 224.59 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 151.00 Td (Mar 2) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 138.00 Td (Charts: each result from Sep 2, 2025 to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 126.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 114.00 Td (No results of Ferritin in this span.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-02",
+    "charts": [
+     "Blood pressure, diastolic",
+     "Blood pressure, systolic",
+     "Glucose, Blood",
+     "Heart rate (clinic)",
+     "Height",
+     "Hemoglobin",
+     "Platelet Count",
+     "Temperature",
+     "WBC"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-02",
+    "lab": [
+     "Maple Grove Clinic"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "value": "82",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "value": "128",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "104",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "value": "72",
+      "unit": "bpm",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "value": "68.9",
+      "unit": "in",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "455",
+      "unit": "10*3/uL",
+      "reported": "",
+      "flag": "High",
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "value": "98.6",
+      "unit": "\u00b0F",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "7.1",
+      "unit": "10*3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "4\u201311",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        82,
+        null,
+        null,
+        null,
+        null,
+        "82",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        128,
+        null,
+        null,
+        null,
+        null,
+        "128",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        104,
+        "High",
+        70,
+        99,
+        null,
+        "104",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "unit": "bpm",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        72,
+        null,
+        null,
+        null,
+        null,
+        "72",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "unit": "in",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        68.9,
+        null,
+        null,
+        null,
+        null,
+        "68.9",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        11.2,
+        "Low",
+        13.5,
+        17.5,
+        null,
+        "11.2",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "unit": "10*3/uL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        455,
+        "High",
+        150,
+        400,
+        null,
+        "455",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "unit": "\u00b0F",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        98.6,
+        null,
+        null,
+        null,
+        null,
+        "98.6",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "unit": "10*3/uL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        7.1,
+        null,
+        4,
+        11,
+        null,
+        "7.1",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-02.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-02 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 2, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Maple Grove Clinic) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 2, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 637.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Blood pressure, diastolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (82 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 626.00 Td (Blood pressure, systolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 626.00 Td (128 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 626.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 626.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 585.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 600.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 600.00 Td (104 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 600.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 600.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 600.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 589.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 574.00 Td (Heart rate \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 574.00 Td (72 bpm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 574.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 574.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 563.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 533.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 548.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 548.00 Td (68.9 in) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 548.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 548.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 537.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 522.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 522.00 Td (11.2 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 522.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 522.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 522.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 511.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 481.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 496.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 496.00 Td (455 10\\263/\\265L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 496.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 496.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 496.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 485.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 470.00 Td (Temperature) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 470.00 Td (98.6 \\260F) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 470.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 470.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 459.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 429.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 444.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 444.00 Td (7.1 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 444.00 Td (4\\22611) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 444.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 433.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 418.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 398.00 Td (History, everything to Mar 2, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 393.00 m 566.00 393.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 374.00 Td (Blood pressure, diastolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 290.62 m 300.00 290.62 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 288.42 Td (75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 313.75 m 300.00 313.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 311.55 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 336.88 m 300.00 336.88 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 334.68 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 360.01 m 300.00 360.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 357.81 Td (90) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 279.00 m 300.00 279.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 279.00 m 178.11 367.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 323.00 m 179.51 323.77 178.89 324.40 178.11 324.40 c 177.34 324.40 176.71 323.77 176.71 323.00 c 176.71 322.23 177.34 321.60 178.11 321.60 c 178.89 321.60 179.51 322.23 179.51 323.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 270.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 374.00 Td (Blood pressure, systolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 299.29 m 566.00 299.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 297.09 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 328.93 m 566.00 328.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 326.73 Td (130) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 358.56 m 566.00 358.56 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 356.36 Td (140) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 279.00 m 566.00 279.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 279.00 m 445.92 367.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 323.00 m 447.32 323.77 446.69 324.40 445.92 324.40 c 445.15 324.40 444.52 323.77 444.52 323.00 c 444.52 322.23 445.15 321.60 445.92 321.60 c 446.69 321.60 447.32 322.23 447.32 323.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 270.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 255.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 166.07 m 300.00 166.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 163.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 188.38 m 300.00 188.38 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 186.18 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 210.69 m 300.00 210.69 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 208.49 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 233.01 m 300.00 233.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 230.81 Td (100) Tj ET\n0.950 0.950 0.950 rg 59.84 166.07 240.16 64.71 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 166.07 m 300.00 166.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 230.77 m 300.00 230.77 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 160.00 m 300.00 160.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 160.00 m 179.92 248.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 245.01 m 182.72 239.97 l 177.12 239.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 129.03 224.59 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 151.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 255.00 Td (Heart rate \\(clinic\\) \\(bpm\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 167.12 m 566.00 167.12 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 164.92 Td (65) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 193.46 m 566.00 193.46 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 191.26 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 219.80 m 566.00 219.80 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 217.60 Td (75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 246.15 m 566.00 246.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 243.95 Td (80) Tj ET\n0.420 0.420 0.420 RG 0.5 w 322.23 160.00 m 566.00 160.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 160.00 m 444.11 248.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 204.00 m 445.51 204.77 444.89 205.40 444.11 205.40 c 443.34 205.40 442.71 204.77 442.71 204.00 c 442.71 203.23 443.34 202.60 444.11 202.60 c 444.89 202.60 445.51 203.23 445.51 204.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 151.00 Td (Mar 2) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 2, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 722.00 Td (Height \\(in\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 649.53 m 300.00 649.53 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 647.33 Td (65) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 677.06 m 300.00 677.06 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 674.86 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 704.58 m 300.00 704.58 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 702.38 Td (75) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 627.00 m 300.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 627.00 m 178.11 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 671.00 m 179.51 671.77 178.89 672.40 178.11 672.40 c 177.34 672.40 176.71 671.77 176.71 671.00 c 176.71 670.23 177.34 669.60 178.11 669.60 c 178.89 669.60 179.51 670.23 179.51 671.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 722.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 642.70 m 566.00 642.70 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 640.50 Td (12) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 666.79 m 566.00 666.79 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 664.59 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 690.87 m 566.00 690.87 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 688.67 Td (16) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 714.95 m 566.00 714.95 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 712.75 Td (18) Tj ET\n0.950 0.950 0.950 rg 322.23 660.76 243.77 48.17 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 660.76 m 566.00 660.76 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 708.93 m 566.00 708.93 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 627.00 m 566.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 627.00 m 444.11 715.00 l S [] 0 d\n0.660 0.110 0.180 rg 444.11 629.99 m 446.91 635.03 l 441.31 635.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 382.38 702.75 Td (13.5\\22617.5 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 603.00 Td (Platelets \\(10\\263/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 526.51 m 300.00 526.51 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 524.31 Td (200) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 551.38 m 300.00 551.38 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 549.18 Td (300) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 576.25 m 300.00 576.25 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 574.05 Td (400) Tj ET\n0.950 0.950 0.950 rg 59.84 514.07 240.16 62.18 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 514.07 m 300.00 514.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 576.25 m 300.00 576.25 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 508.00 m 300.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 508.00 m 179.92 596.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 593.01 m 182.72 587.97 l 177.12 587.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 121.80 570.07 Td (150\\226400 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 499.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 603.00 Td (Temperature \\(\\260F\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 518.92 m 566.00 518.92 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 516.72 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 538.15 m 566.00 538.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 535.95 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 557.39 m 566.00 557.39 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 555.19 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 576.62 m 566.00 576.62 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 574.42 Td (105) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 595.86 m 566.00 595.86 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 593.66 Td (110) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 508.00 m 566.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 508.00 m 445.92 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 552.00 m 447.32 552.77 446.69 553.40 445.92 553.40 c 445.15 553.40 444.52 552.77 444.52 552.00 c 444.52 551.23 445.15 550.60 445.92 550.60 c 446.69 550.60 447.32 551.23 447.32 552.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 499.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 484.00 Td (WBC \\(10\\263/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 395.07 m 300.00 395.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 392.87 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 416.74 m 300.00 416.74 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 414.54 Td (6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 438.42 m 300.00 438.42 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 436.22 Td (8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 460.09 m 300.00 460.09 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 457.89 Td (10) Tj ET\n0.950 0.950 0.950 rg 56.23 395.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 395.07 m 300.00 395.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 470.93 m 300.00 470.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 389.00 m 300.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 389.00 m 178.11 477.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 428.67 m 179.51 429.44 178.89 430.07 178.11 430.07 c 177.34 430.07 176.71 429.44 176.71 428.67 c 176.71 427.89 177.34 427.27 178.11 427.27 c 178.89 427.27 179.51 427.89 179.51 428.67 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.84 464.75 Td (4\\22611 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 380.00 Td (Mar 2) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 367.00 Td (Charts: each result from the first to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 355.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

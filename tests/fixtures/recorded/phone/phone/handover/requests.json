@@ -1,0 +1,7524 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "documents": [
+    {
+     "id": "vxf8ZhlfGcDg2OKxFFp6hw",
+     "profile_id": 1,
+     "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+     "ext": "txt",
+     "import_id": 2,
+     "sha": null,
+     "rules_run": 0
+    },
+    {
+     "id": "otbuTeHopRmvCLYBlNy9gQ",
+     "profile_id": 1,
+     "path": "<data>/profiles/1/imported/1/stored-1-p.html",
+     "ext": "html",
+     "import_id": 2,
+     "sha": null,
+     "rules_run": 0
+    }
+   ],
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "CBC W/O DIFF",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "CBC W/O DIFF",
+      "provider": "Dr. Avery Lin",
+      "status": "Final",
+      "rows": [
+       [
+        "Hemoglobin",
+        "11.4",
+        "g/dL",
+        "12.0 - 15.5",
+        "L"
+       ],
+       [
+        "Platelet Count",
+        "250",
+        "10*3/uL",
+        "150-400",
+        ""
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "VITAMIN D, 25-HYDROXY",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "VITAMIN D, 25-HYDROXY",
+      "provider": "Dr. Avery Lin",
+      "status": "Preliminary",
+      "rows": [
+       [
+        "Vitamin D",
+        "20",
+        "ng/mL",
+        "30 - 100",
+        "A"
+       ],
+       [
+        "Color of Urine",
+        "Yellow",
+        "",
+        "Yellow",
+        ""
+       ]
+      ],
+      "specimen": "Blood",
+      "lab": "Riverbend Lab",
+      "dx": [
+       "Anemia",
+       "Fatigue"
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "lab",
+      "t": "2026-03-02T08:30:00",
+      "title": "4 lab results",
+      "sub": "CBC W/O DIFF, VITAMIN D",
+      "abn": 2
+     },
+     "detail": {
+      "type": "labday",
+      "ids": [
+       1,
+       2
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-02T09:00:00",
+      "title": "Office visit",
+      "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+     },
+     "detail": {
+      "type": "visit",
+      "who": "Dr. Ana P\u00e9rez",
+      "where": "Riverbend Clinic",
+      "dx": "Anemia",
+      "procs": [
+       "Blood draw"
+      ],
+      "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "claim",
+      "t": "2026-03-02T12:00:00",
+      "title": "Office visit",
+      "sub": "Example Health Plan"
+     },
+     "detail": {
+      "type": "claim",
+      "insurer": "Example Health Plan"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "letter",
+      "t": "2026-04-22",
+      "title": "After-visit letter",
+      "sub": "Riverbend Clinic"
+     },
+     "detail": {
+      "type": "letter",
+      "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "message",
+      "t": "2026-04-23T19:05:00Z",
+      "title": "Iron",
+      "sub": "2 messages"
+     },
+     "detail": {
+      "type": "conversation",
+      "messages": [
+       {
+        "from": "You",
+        "t": "2026-04-23T19:05:00Z",
+        "body": "With food?",
+        "att": []
+       },
+       {
+        "from": "Dr. Ana P\u00e9rez",
+        "t": "2026-04-24T02:05:00Z",
+        "body": "<div>Yes.</div>",
+        "att": [
+         "Leaflet.pdf"
+        ]
+       }
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "immunization",
+      "t": "2026-02-01",
+      "title": "Influenza vaccine",
+      "sub": ""
+     },
+     "detail": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "stay",
+      "t": "2026-01-28T21:40:00",
+      "title": "Hospital stay \u00b7 Northfield General",
+      "sub": "Fever",
+      "end": "2026-02-01T14:10:00"
+     },
+     "detail": {
+      "type": "stay",
+      "discharge": true,
+      "where": "Northfield General"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "med",
+      "t": "2026-03-05",
+      "title": "Iron 65 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "1 daily",
+      "end": "2026-06-01"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "imaging",
+      "t": "2026-02-20",
+      "title": "Chest X-ray",
+      "sub": "Riverside Imaging"
+     },
+     "detail": {
+      "type": "result",
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Clear lungs."
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "letter",
+      "t": "2026-12-08",
+      "title": "A letter",
+      "sub": ""
+     },
+     "detail": {
+      "type": "file",
+      "url": "api/profiles/1/documents/vxf8ZhlfGcDg2OKxFFp6hw"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "letter",
+      "t": "2026-12-07",
+      "title": "A page",
+      "sub": ""
+     },
+     "detail": {
+      "type": "file",
+      "url": "api/profiles/1/documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 2,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-03-02T08:30:00",
+      11.4,
+      12.0,
+      15.5,
+      "L",
+      "11.4",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-03-02T08:30:00",
+      250,
+      150,
+      400,
+      "",
+      "250",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-03-02T08:30:00",
+      20,
+      null,
+      null,
+      "A",
+      "20",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC W/O DIFF",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Platelet Count",
+      "unit": "10*3/uL",
+      "panel": "CBC W/O DIFF",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Vitamin D",
+      "unit": "ng/mL",
+      "panel": "VITAMIN D, 25-HYDROXY",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Color of Urine",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-03-02T08:30:00",
+        "Yellow"
+       ]
+      ]
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 13
+    },
+    {
+     "name": "series",
+     "seq": 4
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ],
+   "files": [
+    {
+     "path": "profiles/1/imported/1/stored-0-a.txt",
+     "sealed": true,
+     "base64": "QmVuJ3Mgb3duIHdvcmRz"
+    },
+    {
+     "path": "profiles/1/imported/1/stored-1-p.html",
+     "sealed": true,
+     "base64": "PHA+SGk8L3A+PGltZyBzcmM9ImRvdC5wbmciPg=="
+    },
+    {
+     "path": "profiles/1/imported/1/dot.png",
+     "sealed": true,
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAAAAACMmsGiAAAAB0lEQVRtYWRlIHVwOtVGLQAAAABJRU5ErkJggg=="
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "CBC W/O DIFF",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "CBC W/O DIFF",
+      "provider": "Dr. Avery Lin",
+      "status": "Final",
+      "rows": [
+       [
+        "Hemoglobin",
+        "11.4",
+        "g/dL",
+        "12.0 - 15.5",
+        "L"
+       ],
+       [
+        "Platelet Count",
+        "250",
+        "10*3/uL",
+        "150-400",
+        ""
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "VITAMIN D, 25-HYDROXY",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "VITAMIN D, 25-HYDROXY",
+      "provider": "Dr. Avery Lin",
+      "status": "Preliminary",
+      "rows": [
+       [
+        "Vitamin D",
+        "20",
+        "ng/mL",
+        "30 - 100",
+        "A"
+       ],
+       [
+        "Color of Urine",
+        "Yellow",
+        "",
+        "Yellow",
+        ""
+       ]
+      ],
+      "specimen": "Blood",
+      "lab": "Riverbend Lab",
+      "dx": [
+       "Anemia",
+       "Fatigue"
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "lab",
+      "t": "2026-03-02T08:30:00",
+      "title": "4 lab results",
+      "sub": "CBC W/O DIFF, VITAMIN D",
+      "abn": 2
+     },
+     "detail": {
+      "type": "labday",
+      "ids": [
+       1,
+       2
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-02T09:00:00",
+      "title": "Office visit",
+      "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+     },
+     "detail": {
+      "type": "visit",
+      "who": "Dr. Ana P\u00e9rez",
+      "where": "Riverbend Clinic",
+      "dx": "Anemia",
+      "procs": [
+       "Blood draw"
+      ],
+      "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "claim",
+      "t": "2026-03-02T12:00:00",
+      "title": "Office visit",
+      "sub": "Example Health Plan"
+     },
+     "detail": {
+      "type": "claim",
+      "insurer": "Example Health Plan"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "letter",
+      "t": "2026-04-22",
+      "title": "After-visit letter",
+      "sub": "Riverbend Clinic"
+     },
+     "detail": {
+      "type": "letter",
+      "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "message",
+      "t": "2026-04-23T19:05:00Z",
+      "title": "Iron",
+      "sub": "2 messages"
+     },
+     "detail": {
+      "type": "conversation",
+      "messages": [
+       {
+        "from": "You",
+        "t": "2026-04-23T19:05:00Z",
+        "body": "With food?",
+        "att": []
+       },
+       {
+        "from": "Dr. Ana P\u00e9rez",
+        "t": "2026-04-24T02:05:00Z",
+        "body": "<div>Yes.</div>",
+        "att": [
+         "Leaflet.pdf"
+        ]
+       }
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "immunization",
+      "t": "2026-02-01",
+      "title": "Influenza vaccine",
+      "sub": ""
+     },
+     "detail": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "stay",
+      "t": "2026-01-28T21:40:00",
+      "title": "Hospital stay \u00b7 Northfield General",
+      "sub": "Fever",
+      "end": "2026-02-01T14:10:00"
+     },
+     "detail": {
+      "type": "stay",
+      "discharge": true,
+      "where": "Northfield General"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "med",
+      "t": "2026-03-05",
+      "title": "Iron 65 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "1 daily",
+      "end": "2026-06-01"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "imaging",
+      "t": "2026-02-20",
+      "title": "Chest X-ray",
+      "sub": "Riverside Imaging"
+     },
+     "detail": {
+      "type": "result",
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Clear lungs."
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "letter",
+      "t": "2026-12-08",
+      "title": "A letter",
+      "sub": ""
+     },
+     "detail": {
+      "type": "file",
+      "url": "api/profiles/1/documents/vxf8ZhlfGcDg2OKxFFp6hw"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "letter",
+      "t": "2026-12-07",
+      "title": "A page",
+      "sub": ""
+     },
+     "detail": {
+      "type": "file",
+      "url": "api/profiles/1/documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "t": "2024-03-04",
+      "k": "med",
+      "title": "Metformin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 14
+    },
+    {
+     "name": "series",
+     "seq": 4
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 1
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "path": "export/sanguity-ben-20261211.zip",
+   "name": "sanguity-ben-20261211.zip",
+   "said": null
+  },
+  "handed": {
+   "entries": [
+    [
+     "data.json",
+     "{\"imports\":{\"1\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008460,\"synced\":null},\"2\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008460,\"synced\":null},\"3\":{\"label\":\"csv-labs\",\"origin\":\"upload\",\"format\":\"csv-labs\",\"at\":1797008520,\"synced\":null}},\"events\":[{\"id\":14,\"t\":\"2024-03-04\",\"k\":\"med\",\"title\":\"Metformin 500 mg\",\"sub\":\"\",\"imp\":3},{\"id\":9,\"k\":\"stay\",\"t\":\"2026-01-28T21:40:00\",\"title\":\"Hospital stay \\u00b7 Northfield General\",\"sub\":\"Fever\",\"end\":\"2026-02-01T14:10:00\",\"imp\":1},{\"id\":8,\"k\":\"immunization\",\"t\":\"2026-02-01\",\"title\":\"Influenza vaccine\",\"sub\":\"\",\"imp\":1},{\"id\":11,\"k\":\"imaging\",\"t\":\"2026-02-20\",\"title\":\"Chest X-ray\",\"sub\":\"Riverside Imaging\",\"imp\":1},{\"id\":1,\"k\":\"labitem\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"CBC W/O DIFF\",\"sub\":\"Dr. Avery Lin \\u00b7 Final\",\"hidden\":1,\"imp\":1},{\"id\":2,\"k\":\"labitem\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"VITAMIN D, 25-HYDROXY\",\"sub\":\"Dr. Avery Lin \\u00b7 Final\",\"hidden\":1,\"imp\":1},{\"id\":3,\"k\":\"lab\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"4 lab results\",\"sub\":\"CBC W/O DIFF, VITAMIN D\",\"abn\":2,\"imp\":1},{\"id\":4,\"k\":\"visit\",\"t\":\"2026-03-02T09:00:00\",\"title\":\"Office visit\",\"sub\":\"Dr. Ana P\\u00e9rez \\u00b7 Riverbend Clinic\",\"imp\":1},{\"id\":5,\"k\":\"claim\",\"t\":\"2026-03-02T12:00:00\",\"title\":\"Office visit\",\"sub\":\"Example Health Plan\",\"imp\":1},{\"id\":10,\"k\":\"med\",\"t\":\"2026-03-05\",\"title\":\"Iron 65 mg\",\"sub\":\"\",\"imp\":1},{\"id\":6,\"k\":\"letter\",\"t\":\"2026-04-22\",\"title\":\"After-visit letter\",\"sub\":\"Riverbend Clinic\",\"imp\":1},{\"id\":7,\"k\":\"message\",\"t\":\"2026-04-23T19:05:00Z\",\"title\":\"Iron\",\"sub\":\"2 messages\",\"imp\":1},{\"id\":13,\"k\":\"letter\",\"t\":\"2026-12-07\",\"title\":\"A page\",\"sub\":\"\",\"imp\":2},{\"id\":12,\"k\":\"letter\",\"t\":\"2026-12-08\",\"title\":\"A letter\",\"sub\":\"\",\"imp\":2}],\"details\":{\"1\":{\"type\":\"result\",\"order\":\"CBC W/O DIFF\",\"provider\":\"Dr. Avery Lin\",\"status\":\"Final\",\"rows\":[[\"Hemoglobin\",\"11.4\",\"g/dL\",\"12.0 - 15.5\",\"L\"],[\"Platelet Count\",\"250\",\"10*3/uL\",\"150-400\",\"\"]]},\"2\":{\"type\":\"result\",\"order\":\"VITAMIN D, 25-HYDROXY\",\"provider\":\"Dr. Avery Lin\",\"status\":\"Preliminary\",\"rows\":[[\"Vitamin D\",\"20\",\"ng/mL\",\"30 - 100\",\"A\"],[\"Color of Urine\",\"Yellow\",\"\",\"Yellow\",\"\"]],\"specimen\":\"Blood\",\"lab\":\"Riverbend Lab\",\"dx\":[\"Anemia\",\"Fatigue\"]},\"3\":{\"type\":\"labday\",\"ids\":[1,2]},\"4\":{\"type\":\"visit\",\"who\":\"Dr. Ana P\\u00e9rez\",\"where\":\"Riverbend Clinic\",\"dx\":\"Anemia\",\"procs\":[\"Blood draw\"],\"note\":\"See <a href=\\\"https://example.org/x\\\">the plan</a>.<br>TSH <a lot below 5\"},\"5\":{\"type\":\"claim\",\"insurer\":\"Example Health Plan\"},\"6\":{\"type\":\"letter\",\"html\":\"<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>\"},\"7\":{\"type\":\"conversation\",\"messages\":[{\"from\":\"You\",\"t\":\"2026-04-23T19:05:00Z\",\"body\":\"With food?\",\"att\":[]},{\"from\":\"Dr. Ana P\\u00e9rez\",\"t\":\"2026-04-24T02:05:00Z\",\"body\":\"<div>Yes.</div>\",\"att\":[\"Leaflet.pdf\"]}]},\"8\":{\"type\":\"immunization\",\"vaccine\":\"Influenza vaccine\"},\"9\":{\"type\":\"stay\",\"discharge\":true,\"where\":\"Northfield General\"},\"10\":{\"type\":\"med\",\"instructions\":\"1 daily\",\"end\":\"2026-06-01\"},\"11\":{\"type\":\"result\",\"rows\":[],\"report\":[[\"impression\",\"Clear lungs.\"]]},\"12\":{\"type\":\"file\",\"url\":\"documents/vxf8ZhlfGcDg2OKxFFp6hw/2026-12-08 A letter.txt\"},\"13\":{\"type\":\"file\",\"url\":\"documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html\"},\"14\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet twice a day\",\"status\":\"Active\"}},\"labs\":[{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"CBC W/O DIFF\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",11.4,12.0,15.5,\"L\",\"11.4\",\"\"]]},{\"name\":\"Platelet Count\",\"unit\":\"10*3/uL\",\"panel\":\"CBC W/O DIFF\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",250,150,400,\"\",\"250\",\"\"]]},{\"name\":\"Vitamin D\",\"unit\":\"ng/mL\",\"panel\":\"VITAMIN D, 25-HYDROXY\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",20,null,null,\"A\",\"20\",\"\"]]},{\"name\":\"Color of Urine\",\"unit\":\"\",\"panel\":\"\",\"txt\":[[\"2026-03-02T08:30:00\",\"Yellow\"]],\"imp\":1,\"pts\":[]}],\"costs\":[],\"reminders\":[{\"id\":1,\"med\":\"metformin\",\"name\":\"Metformin 500 mg\",\"times\":[\"08:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":false,\"dose\":null,\"on\":true,\"paused\":false,\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"ea6903cb7a35116a6c18\"}]}",
+     "0600",
+     "2026-12-11T12:03:00"
+    ],
+    [
+     "settings.json",
+     "{\n \"_format\": \"sanguity-settings/3\"\n}",
+     "0600",
+     "2026-12-11T12:03:00"
+    ],
+    [
+     "documents/vxf8ZhlfGcDg2OKxFFp6hw/2026-12-08 A letter.txt",
+     {
+      "~bytes": [
+       15,
+       "88b80b3d3ea8f3efb5102dca341f0c1997ab586233012157bdbb1e1bb6991b33"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:03:00"
+    ],
+    [
+     "documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html",
+     {
+      "~bytes": [
+       28,
+       "a7e6a5896dd418b449bc896e684127d4150989d14e16b8174e69b7e2943d6176"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:03:00"
+    ],
+    [
+     "documents/otbuTeHopRmvCLYBlNy9gQ/dot.png",
+     {
+      "~bytes": [
+       64,
+       "9579916ea3207d0224b64c52fcdb240e784c69c1532b1fbf00d0c09cb4d70b07"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:03:00"
+    ],
+    [
+     "activity.json",
+     "[]",
+     "0600",
+     "2026-12-11T12:03:00"
+    ],
+    [
+     "README.txt",
+     "Sanguity export: Ben\nMade on a phone on 2026-12-11 at 12:03.\n\nThis file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\nand delete copies you no longer need.\n\nTo open it on another phone\n\n  Install Sanguity, make a person, tap Add records and choose this file.\n  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.\n\nWithout the app\n\n  Open the zip file on a computer or in your phone's files. These can be read there:\n\n  documents/         the documents: letters, reports and photos, each in a folder of its own\n\nThe rest is for Sanguity to read:\n\n  data.json          the records, doses, reminders and notes\n  settings.json      the settings\n  activity.json      what was done in the app, and when\n\nOn a Sanguity server\n\n  For whoever runs one, to load all of this into an empty profile, or in place of one's records:\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\n  In Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\n",
+     "0600",
+     "2026-12-11T12:03:00"
+    ]
+   ]
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c29eb5e95d46c6fe",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "165eee6caee59896",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6013cfa10c41c160",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "33404543ab4a3793",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6e5b09f191ab153a",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fbdf3c433482d29e",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ed91b78997295750",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bd4e01ff93e519bd",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9a34bc6cb627fda",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ffd663eab38d752",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c25ede54090baf1c",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "29e3d9548f6963f8",
+     "at": "2027-01-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4c336d8fe0ee08ed",
+     "at": "2027-01-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6cced5b7c4e314d2",
+     "at": "2027-01-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f296d1b30fa9717e",
+     "at": "2027-01-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a3ebc359c0f86412",
+     "at": "2027-01-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d1773b5fa50e077f",
+     "at": "2027-01-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "992c023c2e4fd4bb",
+     "at": "2027-01-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6afee55b607e5218",
+     "at": "2027-01-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b484ce4e13923c5",
+     "at": "2027-01-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ca21e1fe0e42ba09",
+     "at": "2027-01-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6945a6e61e6e0bec",
+     "at": "2027-01-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bb893d3e131cb972",
+     "at": "2027-01-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ea27dbbe911bef5e",
+     "at": "2027-01-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d0b234b0b1f9f5e4",
+     "at": "2027-01-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a8e845c7ec63b05b",
+     "at": "2027-01-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e2e9c99751784d6",
+     "at": "2027-01-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "20c4559d4e78c6f3",
+     "at": "2027-01-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e771bd9873b9409",
+     "at": "2027-01-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "002b4bf2086e7f29",
+     "at": "2027-01-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5973ff418813e1e6",
+     "at": "2027-02-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9188fd9cc4b39d03",
+     "at": "2027-02-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cd77acc278d6b23",
+     "at": "2027-02-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9d8528452c467ea2",
+     "at": "2027-02-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90d682d9638b9ed0",
+     "at": "2027-02-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e54038634d97769a",
+     "at": "2027-02-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8724c89ea942e900",
+     "at": "2027-02-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "62d28e6047a8d5b8",
+     "at": "2027-02-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6b1d8337ad5c50d6",
+     "at": "2027-02-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5e5e7e6853814625",
+     "at": "2027-02-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "554425a98928c602",
+     "at": "2027-02-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cb1d86217294201",
+     "at": "2027-02-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "d22fb37c2538841f",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export/done",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "Not found."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/documents/vxf8ZhlfGcDg2OKxFFp6hw/copy",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "name": "2026-12-08 A letter.txt"
+  },
+  "handed": {
+   "bytes": 15,
+   "sha256": "88b80b3d3ea8f3efb5102dca341f0c1997ab586233012157bdbb1e1bb6991b33"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/documents/vxf8ZhlfGcDg2OKxFFp6hw/copy/done",
+  "body": {},
+  "status": 200,
+  "answer": {},
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/backup/password",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "Not found."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/password",
+  "body": {
+   "password": "short"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Use at least 12 characters. A few unrelated words are easy to remember."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/password",
+  "body": {
+   "password": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Use at least 12 characters. A few unrelated words are easy to remember."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/password",
+  "body": {
+   "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That password is too long."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/password",
+  "body": {
+   "password": null
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Use at least 12 characters. A few unrelated words are easy to remember."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/password",
+  "body": {
+   "password": "mot de passe \u00e9 tr\u00e8s long"
+  },
+  "status": 200,
+  "answer": {
+   "password": true,
+   "saved": null,
+   "ask": true,
+   "lacks_said": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/backup/password",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "password": "mot de passe \u00e9 tr\u00e8s long"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "password": true,
+   "saved": null,
+   "ask": true,
+   "lacks_said": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "name": "Sanguity-backup-2026-12-11.sanguity"
+  },
+  "handed": {
+   "password": true,
+   "updated": 1797009120,
+   "keys": 1,
+   "files": [
+    {
+     "name": "manifest.json"
+    },
+    {
+     "name": "profiles/1/imported/1/dot.png",
+     "bytes": 64,
+     "sha256": "9579916ea3207d0224b64c52fcdb240e784c69c1532b1fbf00d0c09cb4d70b07"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-0-a.txt",
+     "text": "Ben's own words"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-1-p.html",
+     "text": "<p>Hi</p><img src=\"dot.png\">"
+    },
+    {
+     "name": "server/server-settings.json",
+     "text": "{\n \"good\": {},\n \"taken\": {\n  \"adjusted\": {},\n  \"at\": 1797008400,\n  \"names\": [],\n  \"seen\": {}\n }\n}\n"
+    }
+   ],
+   "database": {
+    "activity": [
+     {
+      "id": 1,
+      "at": 1797008580,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "export",
+      "detail": null,
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 2,
+      "at": 1797008700,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "document",
+      "detail": {
+       "title": "A letter"
+      },
+      "ip": "?",
+      "session_id": 0,
+      "item": "vxf8ZhlfGcDg2OKxFFp6hw"
+     }
+    ],
+    "documents": [
+     {
+      "id": "vxf8ZhlfGcDg2OKxFFp6hw",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+      "ext": "txt",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     },
+     {
+      "id": "otbuTeHopRmvCLYBlNy9gQ",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-1-p.html",
+      "ext": "html",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     }
+    ],
+    "events": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "labitem",
+       "t": "2026-03-02T08:30:00",
+       "title": "CBC W/O DIFF",
+       "sub": "Dr. Avery Lin \u00b7 Final",
+       "hidden": 1
+      },
+      "detail": {
+       "type": "result",
+       "order": "CBC W/O DIFF",
+       "provider": "Dr. Avery Lin",
+       "status": "Final",
+       "rows": [
+        [
+         "Hemoglobin",
+         "11.4",
+         "g/dL",
+         "12.0 - 15.5",
+         "L"
+        ],
+        [
+         "Platelet Count",
+         "250",
+         "10*3/uL",
+         "150-400",
+         ""
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "labitem",
+       "t": "2026-03-02T08:30:00",
+       "title": "VITAMIN D, 25-HYDROXY",
+       "sub": "Dr. Avery Lin \u00b7 Final",
+       "hidden": 1
+      },
+      "detail": {
+       "type": "result",
+       "order": "VITAMIN D, 25-HYDROXY",
+       "provider": "Dr. Avery Lin",
+       "status": "Preliminary",
+       "rows": [
+        [
+         "Vitamin D",
+         "20",
+         "ng/mL",
+         "30 - 100",
+         "A"
+        ],
+        [
+         "Color of Urine",
+         "Yellow",
+         "",
+         "Yellow",
+         ""
+        ]
+       ],
+       "specimen": "Blood",
+       "lab": "Riverbend Lab",
+       "dx": [
+        "Anemia",
+        "Fatigue"
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "lab",
+       "t": "2026-03-02T08:30:00",
+       "title": "4 lab results",
+       "sub": "CBC W/O DIFF, VITAMIN D",
+       "abn": 2
+      },
+      "detail": {
+       "type": "labday",
+       "ids": [
+        1,
+        2
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "visit",
+       "t": "2026-03-02T09:00:00",
+       "title": "Office visit",
+       "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+      },
+      "detail": {
+       "type": "visit",
+       "who": "Dr. Ana P\u00e9rez",
+       "where": "Riverbend Clinic",
+       "dx": "Anemia",
+       "procs": [
+        "Blood draw"
+       ],
+       "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 5,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "claim",
+       "t": "2026-03-02T12:00:00",
+       "title": "Office visit",
+       "sub": "Example Health Plan"
+      },
+      "detail": {
+       "type": "claim",
+       "insurer": "Example Health Plan"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 6,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-04-22",
+       "title": "After-visit letter",
+       "sub": "Riverbend Clinic"
+      },
+      "detail": {
+       "type": "letter",
+       "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 7,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "message",
+       "t": "2026-04-23T19:05:00Z",
+       "title": "Iron",
+       "sub": "2 messages"
+      },
+      "detail": {
+       "type": "conversation",
+       "messages": [
+        {
+         "from": "You",
+         "t": "2026-04-23T19:05:00Z",
+         "body": "With food?",
+         "att": []
+        },
+        {
+         "from": "Dr. Ana P\u00e9rez",
+         "t": "2026-04-24T02:05:00Z",
+         "body": "<div>Yes.</div>",
+         "att": [
+          "Leaflet.pdf"
+         ]
+        }
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 8,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "immunization",
+       "t": "2026-02-01",
+       "title": "Influenza vaccine",
+       "sub": ""
+      },
+      "detail": {
+       "type": "immunization",
+       "vaccine": "Influenza vaccine"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 9,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "stay",
+       "t": "2026-01-28T21:40:00",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "sub": "Fever",
+       "end": "2026-02-01T14:10:00"
+      },
+      "detail": {
+       "type": "stay",
+       "discharge": true,
+       "where": "Northfield General"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 10,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "med",
+       "t": "2026-03-05",
+       "title": "Iron 65 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "1 daily",
+       "end": "2026-06-01"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 11,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "imaging",
+       "t": "2026-02-20",
+       "title": "Chest X-ray",
+       "sub": "Riverside Imaging"
+      },
+      "detail": {
+       "type": "result",
+       "rows": [],
+       "report": [
+        [
+         "impression",
+         "Clear lungs."
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 12,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-08",
+       "title": "A letter",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/vxf8ZhlfGcDg2OKxFFp6hw"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 13,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-07",
+       "title": "A page",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 14,
+      "profile_id": 1,
+      "import_id": 3,
+      "body": {
+       "t": "2024-03-04",
+       "k": "med",
+       "title": "Metformin 500 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "Take 1 tablet twice a day",
+       "status": "Active"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     }
+    ],
+    "imports": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "at": 1797008520,
+      "origin": "upload",
+      "format": "csv-labs",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     }
+    ],
+    "med_reminders": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "med": "metformin",
+       "name": "Metformin 500 mg",
+       "times": [
+        "08:00"
+       ],
+       "amounts": [
+        {
+         "amount": 1.0,
+         "unit": "tablet"
+        }
+       ],
+       "days": [
+        "mo",
+        "tu",
+        "we",
+        "th",
+        "fr",
+        "sa",
+        "su"
+       ],
+       "from": "2026-12-01",
+       "until": null,
+       "asneeded": false,
+       "dose": null,
+       "tz": "America/New_York"
+      },
+      "remind": 1,
+      "created_by": 1,
+      "created_name": "phone",
+      "created": 1797008520,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null,
+      "paused": 0
+     }
+    ],
+    "memberships": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "role": "owner"
+     }
+    ],
+    "meta": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1797008580"
+     },
+     {
+      "k": "connected_sources.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labNicknames.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "lab_edges_kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labmaps_rev",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "med_keys_1191",
+      "sealed": false,
+      "v": "done"
+     },
+     {
+      "k": "milestones_migrated",
+      "sealed": false,
+      "v": "1797008400"
+     },
+     {
+      "k": "pepper",
+      "sealed": true,
+      "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+     },
+     {
+      "k": "phone.password",
+      "sealed": true,
+      "v": "mot de passe \u00e9 tr\u00e8s long"
+     },
+     {
+      "k": "phone.sealed",
+      "sealed": false,
+      "v": "78"
+     },
+     {
+      "k": "phone_folder",
+      "sealed": false,
+      "v": "[\"<data>\"]"
+     },
+     {
+      "k": "phone_person",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "settings.taken_from_environment",
+      "sealed": false,
+      "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+     },
+     {
+      "k": "uploads_health_stripped_3",
+      "sealed": false,
+      "v": "0:0"
+     },
+     {
+      "k": "watch.typed",
+      "sealed": false,
+      "v": "1"
+     }
+    ],
+    "news_seen": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "import_id": 0,
+      "at": 1797008400
+     }
+    ],
+    "profiles": [
+     {
+      "id": 1,
+      "name": "Ben",
+      "created": 1797008400,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+     }
+    ],
+    "results": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 1,
+      "body": [
+       "2026-03-02T08:30:00",
+       11.4,
+       12.0,
+       15.5,
+       "L",
+       "11.4",
+       ""
+      ]
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 2,
+      "body": [
+       "2026-03-02T08:30:00",
+       250,
+       150,
+       400,
+       "",
+       "250",
+       ""
+      ]
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 3,
+      "body": [
+       "2026-03-02T08:30:00",
+       20,
+       null,
+       null,
+       "A",
+       "20",
+       ""
+      ]
+     }
+    ],
+    "series": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Platelet Count",
+       "unit": "10*3/uL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Vitamin D",
+       "unit": "ng/mL",
+       "panel": "VITAMIN D, 25-HYDROXY",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Color of Urine",
+       "unit": "",
+       "panel": "",
+       "txt": [
+        [
+         "2026-03-02T08:30:00",
+         "Yellow"
+        ]
+       ]
+      },
+      "key_hash": ""
+     }
+    ],
+    "settings": [
+     {
+      "id": 1,
+      "key": "dates.timeZone",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "America/New_York",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     },
+     {
+      "id": 2,
+      "key": "dates.format",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "mdy",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     }
+    ],
+    "sqlite_sequence": [
+     {
+      "name": "imports",
+      "seq": 3
+     },
+     {
+      "name": "users",
+      "seq": 1
+     },
+     {
+      "name": "profiles",
+      "seq": 1
+     },
+     {
+      "name": "sessions",
+      "seq": 0
+     },
+     {
+      "name": "passkeys",
+      "seq": 0
+     },
+     {
+      "name": "uploads",
+      "seq": 0
+     },
+     {
+      "name": "jobs",
+      "seq": 0
+     },
+     {
+      "name": "events",
+      "seq": 14
+     },
+     {
+      "name": "series",
+      "seq": 4
+     },
+     {
+      "name": "labmaps",
+      "seq": 0
+     },
+     {
+      "name": "smart_clients",
+      "seq": 0
+     },
+     {
+      "name": "connections",
+      "seq": 0
+     },
+     {
+      "name": "same_results",
+      "seq": 0
+     },
+     {
+      "name": "calendar_feeds",
+      "seq": 0
+     },
+     {
+      "name": "journal",
+      "seq": 0
+     },
+     {
+      "name": "share_links",
+      "seq": 0
+     },
+     {
+      "name": "journal_photos",
+      "seq": 0
+     },
+     {
+      "name": "med_reminders",
+      "seq": 1
+     },
+     {
+      "name": "med_doses",
+      "seq": 0
+     },
+     {
+      "name": "sync_skipped",
+      "seq": 0
+     },
+     {
+      "name": "visit_prep_items",
+      "seq": 0
+     },
+     {
+      "name": "edits",
+      "seq": 0
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "phone",
+      "is_admin": 0,
+      "disabled": 0,
+      "created": 1797008400
+     }
+    ]
+   }
+  },
+  "reminders": null
+ },
+ {
+  "carry": "backup"
+ },
+ {
+  "look": {
+   "password": "mot de passe \u00e9 tr\u00e8s long"
+  },
+  "answer": {
+   "names": [
+    "Ben"
+   ],
+   "more": 0,
+   "saved": "2026-12-11T12:12",
+   "said": "This backup has the records of \u201cBen\u201d. It was saved on Fri, Dec 11, 2026, 12:12\u00a0PM."
+  }
+ },
+ {
+  "look": {
+   "password": null
+  },
+  "refused": {
+   "why": "password",
+   "said": "This backup has a password."
+  }
+ },
+ {
+  "look": {
+   "password": "not the password at all"
+  },
+  "refused": {
+   "why": "password",
+   "said": "That password doesn't open this backup. Capital letters and spaces count."
+  }
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity backup.sanguity"
+   ]
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This is a Sanguity backup. Bringing it back replaces everything on this phone.",
+   "backup": true
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/done",
+  "body": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "saved": true
+  },
+  "status": 200,
+  "answer": {
+   "password": true,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c29eb5e95d46c6fe",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "165eee6caee59896",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6013cfa10c41c160",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "33404543ab4a3793",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6e5b09f191ab153a",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fbdf3c433482d29e",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ed91b78997295750",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bd4e01ff93e519bd",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9a34bc6cb627fda",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ffd663eab38d752",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c25ede54090baf1c",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "29e3d9548f6963f8",
+     "at": "2027-01-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4c336d8fe0ee08ed",
+     "at": "2027-01-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6cced5b7c4e314d2",
+     "at": "2027-01-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f296d1b30fa9717e",
+     "at": "2027-01-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a3ebc359c0f86412",
+     "at": "2027-01-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d1773b5fa50e077f",
+     "at": "2027-01-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "992c023c2e4fd4bb",
+     "at": "2027-01-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6afee55b607e5218",
+     "at": "2027-01-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b484ce4e13923c5",
+     "at": "2027-01-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ca21e1fe0e42ba09",
+     "at": "2027-01-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6945a6e61e6e0bec",
+     "at": "2027-01-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bb893d3e131cb972",
+     "at": "2027-01-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ea27dbbe911bef5e",
+     "at": "2027-01-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d0b234b0b1f9f5e4",
+     "at": "2027-01-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a8e845c7ec63b05b",
+     "at": "2027-01-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e2e9c99751784d6",
+     "at": "2027-01-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "20c4559d4e78c6f3",
+     "at": "2027-01-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e771bd9873b9409",
+     "at": "2027-01-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "002b4bf2086e7f29",
+     "at": "2027-01-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5973ff418813e1e6",
+     "at": "2027-02-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9188fd9cc4b39d03",
+     "at": "2027-02-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cd77acc278d6b23",
+     "at": "2027-02-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9d8528452c467ea2",
+     "at": "2027-02-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90d682d9638b9ed0",
+     "at": "2027-02-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e54038634d97769a",
+     "at": "2027-02-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8724c89ea942e900",
+     "at": "2027-02-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "62d28e6047a8d5b8",
+     "at": "2027-02-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6b1d8337ad5c50d6",
+     "at": "2027-02-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5e5e7e6853814625",
+     "at": "2027-02-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "554425a98928c602",
+     "at": "2027-02-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cb1d86217294201",
+     "at": "2027-02-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "148c56534f9a0e99",
+     "at": "2027-02-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "d22fb37c2538841f",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:15:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Ada"
+  },
+  "status": 200,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:16:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Bea"
+  },
+  "status": 200,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:17:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Cleo"
+  },
+  "status": 200,
+  "answer": {
+   "id": 4
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:18:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Dov"
+  },
+  "status": 200,
+  "answer": {
+   "id": 5
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:19:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Eda"
+  },
+  "status": 200,
+  "answer": {
+   "id": 6
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:20:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/phone/backup/password",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/backup/password",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "Not found."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:21:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "name": "Sanguity-backup-2026-12-11.sanguity"
+  },
+  "handed": {
+   "password": false,
+   "updated": 1797009660,
+   "keys": 1,
+   "files": [
+    {
+     "name": "manifest.json"
+    },
+    {
+     "name": "profiles/1/imported/1/dot.png",
+     "bytes": 64,
+     "sha256": "9579916ea3207d0224b64c52fcdb240e784c69c1532b1fbf00d0c09cb4d70b07"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-0-a.txt",
+     "text": "Ben's own words"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-1-p.html",
+     "text": "<p>Hi</p><img src=\"dot.png\">"
+    },
+    {
+     "name": "server/server-settings.json",
+     "text": "{\n \"good\": {},\n \"taken\": {\n  \"adjusted\": {},\n  \"at\": 1797008400,\n  \"names\": [],\n  \"seen\": {}\n }\n}\n"
+    }
+   ],
+   "database": {
+    "activity": [
+     {
+      "id": 1,
+      "at": 1797008580,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "export",
+      "detail": null,
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 2,
+      "at": 1797008700,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "document",
+      "detail": {
+       "title": "A letter"
+      },
+      "ip": "?",
+      "session_id": 0,
+      "item": "vxf8ZhlfGcDg2OKxFFp6hw"
+     },
+     {
+      "id": 3,
+      "at": 1797009300,
+      "profile_id": 2,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 4,
+      "at": 1797009360,
+      "profile_id": 3,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 5,
+      "at": 1797009420,
+      "profile_id": 4,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 6,
+      "at": 1797009480,
+      "profile_id": 5,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 7,
+      "at": 1797009540,
+      "profile_id": 6,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     }
+    ],
+    "documents": [
+     {
+      "id": "vxf8ZhlfGcDg2OKxFFp6hw",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+      "ext": "txt",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     },
+     {
+      "id": "otbuTeHopRmvCLYBlNy9gQ",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-1-p.html",
+      "ext": "html",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     }
+    ],
+    "events": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "labitem",
+       "t": "2026-03-02T08:30:00",
+       "title": "CBC W/O DIFF",
+       "sub": "Dr. Avery Lin \u00b7 Final",
+       "hidden": 1
+      },
+      "detail": {
+       "type": "result",
+       "order": "CBC W/O DIFF",
+       "provider": "Dr. Avery Lin",
+       "status": "Final",
+       "rows": [
+        [
+         "Hemoglobin",
+         "11.4",
+         "g/dL",
+         "12.0 - 15.5",
+         "L"
+        ],
+        [
+         "Platelet Count",
+         "250",
+         "10*3/uL",
+         "150-400",
+         ""
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "labitem",
+       "t": "2026-03-02T08:30:00",
+       "title": "VITAMIN D, 25-HYDROXY",
+       "sub": "Dr. Avery Lin \u00b7 Final",
+       "hidden": 1
+      },
+      "detail": {
+       "type": "result",
+       "order": "VITAMIN D, 25-HYDROXY",
+       "provider": "Dr. Avery Lin",
+       "status": "Preliminary",
+       "rows": [
+        [
+         "Vitamin D",
+         "20",
+         "ng/mL",
+         "30 - 100",
+         "A"
+        ],
+        [
+         "Color of Urine",
+         "Yellow",
+         "",
+         "Yellow",
+         ""
+        ]
+       ],
+       "specimen": "Blood",
+       "lab": "Riverbend Lab",
+       "dx": [
+        "Anemia",
+        "Fatigue"
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "lab",
+       "t": "2026-03-02T08:30:00",
+       "title": "4 lab results",
+       "sub": "CBC W/O DIFF, VITAMIN D",
+       "abn": 2
+      },
+      "detail": {
+       "type": "labday",
+       "ids": [
+        1,
+        2
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "visit",
+       "t": "2026-03-02T09:00:00",
+       "title": "Office visit",
+       "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+      },
+      "detail": {
+       "type": "visit",
+       "who": "Dr. Ana P\u00e9rez",
+       "where": "Riverbend Clinic",
+       "dx": "Anemia",
+       "procs": [
+        "Blood draw"
+       ],
+       "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 5,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "claim",
+       "t": "2026-03-02T12:00:00",
+       "title": "Office visit",
+       "sub": "Example Health Plan"
+      },
+      "detail": {
+       "type": "claim",
+       "insurer": "Example Health Plan"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 6,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-04-22",
+       "title": "After-visit letter",
+       "sub": "Riverbend Clinic"
+      },
+      "detail": {
+       "type": "letter",
+       "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 7,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "message",
+       "t": "2026-04-23T19:05:00Z",
+       "title": "Iron",
+       "sub": "2 messages"
+      },
+      "detail": {
+       "type": "conversation",
+       "messages": [
+        {
+         "from": "You",
+         "t": "2026-04-23T19:05:00Z",
+         "body": "With food?",
+         "att": []
+        },
+        {
+         "from": "Dr. Ana P\u00e9rez",
+         "t": "2026-04-24T02:05:00Z",
+         "body": "<div>Yes.</div>",
+         "att": [
+          "Leaflet.pdf"
+         ]
+        }
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 8,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "immunization",
+       "t": "2026-02-01",
+       "title": "Influenza vaccine",
+       "sub": ""
+      },
+      "detail": {
+       "type": "immunization",
+       "vaccine": "Influenza vaccine"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 9,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "stay",
+       "t": "2026-01-28T21:40:00",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "sub": "Fever",
+       "end": "2026-02-01T14:10:00"
+      },
+      "detail": {
+       "type": "stay",
+       "discharge": true,
+       "where": "Northfield General"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 10,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "med",
+       "t": "2026-03-05",
+       "title": "Iron 65 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "1 daily",
+       "end": "2026-06-01"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 11,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "imaging",
+       "t": "2026-02-20",
+       "title": "Chest X-ray",
+       "sub": "Riverside Imaging"
+      },
+      "detail": {
+       "type": "result",
+       "rows": [],
+       "report": [
+        [
+         "impression",
+         "Clear lungs."
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 12,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-08",
+       "title": "A letter",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/vxf8ZhlfGcDg2OKxFFp6hw"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 13,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-07",
+       "title": "A page",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 14,
+      "profile_id": 1,
+      "import_id": 3,
+      "body": {
+       "t": "2024-03-04",
+       "k": "med",
+       "title": "Metformin 500 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "Take 1 tablet twice a day",
+       "status": "Active"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     }
+    ],
+    "imports": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "at": 1797008520,
+      "origin": "upload",
+      "format": "csv-labs",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     }
+    ],
+    "med_reminders": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "med": "metformin",
+       "name": "Metformin 500 mg",
+       "times": [
+        "08:00"
+       ],
+       "amounts": [
+        {
+         "amount": 1.0,
+         "unit": "tablet"
+        }
+       ],
+       "days": [
+        "mo",
+        "tu",
+        "we",
+        "th",
+        "fr",
+        "sa",
+        "su"
+       ],
+       "from": "2026-12-01",
+       "until": null,
+       "asneeded": false,
+       "dose": null,
+       "tz": "America/New_York"
+      },
+      "remind": 1,
+      "created_by": 1,
+      "created_name": "phone",
+      "created": 1797008520,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null,
+      "paused": 0
+     }
+    ],
+    "memberships": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 2,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 3,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 4,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 5,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 6,
+      "role": "owner"
+     }
+    ],
+    "meta": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1797008580"
+     },
+     {
+      "k": "connected_sources.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labNicknames.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "lab_edges_kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labmaps_rev",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "med_keys_1191",
+      "sealed": false,
+      "v": "done"
+     },
+     {
+      "k": "milestones_migrated",
+      "sealed": false,
+      "v": "1797008400"
+     },
+     {
+      "k": "pepper",
+      "sealed": true,
+      "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+     },
+     {
+      "k": "phone.saved",
+      "sealed": false,
+      "v": "{\"at\": 1797009120, \"revs\": {\"1\": 4}, \"held\": {\"\": \"<digest>\", \"1\": \"<digest>\"}, \"lacks\": null}"
+     },
+     {
+      "k": "phone.sealed",
+      "sealed": false,
+      "v": "78"
+     },
+     {
+      "k": "phone_folder",
+      "sealed": false,
+      "v": "[\"<data>\"]"
+     },
+     {
+      "k": "phone_person",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "settings.taken_from_environment",
+      "sealed": false,
+      "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+     },
+     {
+      "k": "uploads_health_stripped_3",
+      "sealed": false,
+      "v": "0:0"
+     },
+     {
+      "k": "watch.typed",
+      "sealed": false,
+      "v": "1"
+     }
+    ],
+    "news_seen": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "import_id": 0,
+      "at": 1797008400
+     },
+     {
+      "user_id": 1,
+      "profile_id": 2,
+      "import_id": 0,
+      "at": 1797009300
+     },
+     {
+      "user_id": 1,
+      "profile_id": 3,
+      "import_id": 0,
+      "at": 1797009360
+     },
+     {
+      "user_id": 1,
+      "profile_id": 4,
+      "import_id": 0,
+      "at": 1797009420
+     },
+     {
+      "user_id": 1,
+      "profile_id": 5,
+      "import_id": 0,
+      "at": 1797009480
+     },
+     {
+      "user_id": 1,
+      "profile_id": 6,
+      "import_id": 0,
+      "at": 1797009540
+     }
+    ],
+    "profiles": [
+     {
+      "id": 1,
+      "name": "Ben",
+      "created": 1797008400,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+     },
+     {
+      "id": 2,
+      "name": "Ada",
+      "created": 1797009300,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "315c44f25236897516a4b7b231f7df3f"
+     },
+     {
+      "id": 3,
+      "name": "Bea",
+      "created": 1797009360,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "efb857a0415f75c2a42c07066956183f"
+     },
+     {
+      "id": 4,
+      "name": "Cleo",
+      "created": 1797009420,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "13842881c9a8247ea2ba7aba5d6e23dc"
+     },
+     {
+      "id": 5,
+      "name": "Dov",
+      "created": 1797009480,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "97336007896dd1c57d46ad4cb2fbabbb"
+     },
+     {
+      "id": 6,
+      "name": "Eda",
+      "created": 1797009540,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "5415bea975e2cd34c7c813bcf0fe3fba"
+     }
+    ],
+    "results": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 1,
+      "body": [
+       "2026-03-02T08:30:00",
+       11.4,
+       12.0,
+       15.5,
+       "L",
+       "11.4",
+       ""
+      ]
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 2,
+      "body": [
+       "2026-03-02T08:30:00",
+       250,
+       150,
+       400,
+       "",
+       "250",
+       ""
+      ]
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 3,
+      "body": [
+       "2026-03-02T08:30:00",
+       20,
+       null,
+       null,
+       "A",
+       "20",
+       ""
+      ]
+     }
+    ],
+    "series": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Platelet Count",
+       "unit": "10*3/uL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Vitamin D",
+       "unit": "ng/mL",
+       "panel": "VITAMIN D, 25-HYDROXY",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Color of Urine",
+       "unit": "",
+       "panel": "",
+       "txt": [
+        [
+         "2026-03-02T08:30:00",
+         "Yellow"
+        ]
+       ]
+      },
+      "key_hash": ""
+     }
+    ],
+    "settings": [
+     {
+      "id": 1,
+      "key": "dates.timeZone",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "America/New_York",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     },
+     {
+      "id": 2,
+      "key": "dates.format",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "mdy",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     }
+    ],
+    "sqlite_sequence": [
+     {
+      "name": "imports",
+      "seq": 3
+     },
+     {
+      "name": "users",
+      "seq": 1
+     },
+     {
+      "name": "profiles",
+      "seq": 6
+     },
+     {
+      "name": "sessions",
+      "seq": 0
+     },
+     {
+      "name": "passkeys",
+      "seq": 0
+     },
+     {
+      "name": "uploads",
+      "seq": 0
+     },
+     {
+      "name": "jobs",
+      "seq": 0
+     },
+     {
+      "name": "events",
+      "seq": 14
+     },
+     {
+      "name": "series",
+      "seq": 4
+     },
+     {
+      "name": "labmaps",
+      "seq": 0
+     },
+     {
+      "name": "smart_clients",
+      "seq": 0
+     },
+     {
+      "name": "connections",
+      "seq": 0
+     },
+     {
+      "name": "same_results",
+      "seq": 0
+     },
+     {
+      "name": "calendar_feeds",
+      "seq": 0
+     },
+     {
+      "name": "journal",
+      "seq": 0
+     },
+     {
+      "name": "share_links",
+      "seq": 0
+     },
+     {
+      "name": "journal_photos",
+      "seq": 0
+     },
+     {
+      "name": "med_reminders",
+      "seq": 1
+     },
+     {
+      "name": "med_doses",
+      "seq": 0
+     },
+     {
+      "name": "sync_skipped",
+      "seq": 0
+     },
+     {
+      "name": "visit_prep_items",
+      "seq": 0
+     },
+     {
+      "name": "edits",
+      "seq": 0
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "phone",
+      "is_admin": 0,
+      "disabled": 0,
+      "created": 1797008400
+     }
+    ]
+   }
+  },
+  "reminders": null
+ },
+ {
+  "carry": "backup"
+ },
+ {
+  "look": {
+   "password": null
+  },
+  "answer": {
+   "names": [
+    "Ben",
+    "Ada",
+    "Bea"
+   ],
+   "more": 3,
+   "saved": "2026-12-11T12:21",
+   "said": "This backup has the records of \u201cBen\u201d, \u201cAda\u201d, \u201cBea\u201d and 3 more. It was saved on Fri, Dec 11, 2026, 12:21\u00a0PM."
+  }
+ },
+ {
+  "look": {
+   "password": "not the password at all"
+  },
+  "answer": {
+   "names": [
+    "Ben",
+    "Ada",
+    "Bea"
+   ],
+   "more": 3,
+   "saved": "2026-12-11T12:21",
+   "said": "This backup has the records of \u201cBen\u201d, \u201cAda\u201d, \u201cBea\u201d and 3 more. It was saved on Fri, Dec 11, 2026, 12:21\u00a0PM."
+  }
+ },
+ {
+  "clock": "2026-12-11T17:22:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity backup.sanguity"
+   ]
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This is a Sanguity backup. Bringing it back replaces everything on this phone.",
+   "backup": true
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:23:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/done",
+  "body": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "saved": true
+  },
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:24:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "name": "Sanguity-backup-2026-12-11.sanguity"
+  },
+  "handed": {
+   "password": false,
+   "updated": 1797009840,
+   "keys": 1,
+   "files": [
+    {
+     "name": "manifest.json"
+    },
+    {
+     "name": "profiles/1/imported/1/dot.png",
+     "bytes": 64,
+     "sha256": "9579916ea3207d0224b64c52fcdb240e784c69c1532b1fbf00d0c09cb4d70b07"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-0-a.txt",
+     "text": "Ben's own words"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-1-p.html",
+     "text": "<p>Hi</p><img src=\"dot.png\">"
+    },
+    {
+     "name": "server/server-settings.json",
+     "text": "{\n \"good\": {},\n \"taken\": {\n  \"adjusted\": {},\n  \"at\": 1797008400,\n  \"names\": [],\n  \"seen\": {}\n }\n}\n"
+    }
+   ],
+   "database": {
+    "activity": [
+     {
+      "id": 1,
+      "at": 1797008580,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "export",
+      "detail": null,
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 2,
+      "at": 1797008700,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "document",
+      "detail": {
+       "title": "A letter"
+      },
+      "ip": "?",
+      "session_id": 0,
+      "item": "vxf8ZhlfGcDg2OKxFFp6hw"
+     },
+     {
+      "id": 3,
+      "at": 1797009300,
+      "profile_id": 2,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 4,
+      "at": 1797009360,
+      "profile_id": 3,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 5,
+      "at": 1797009420,
+      "profile_id": 4,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 6,
+      "at": 1797009480,
+      "profile_id": 5,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 7,
+      "at": 1797009540,
+      "profile_id": 6,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     }
+    ],
+    "documents": [
+     {
+      "id": "vxf8ZhlfGcDg2OKxFFp6hw",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+      "ext": "txt",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     },
+     {
+      "id": "otbuTeHopRmvCLYBlNy9gQ",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-1-p.html",
+      "ext": "html",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     }
+    ],
+    "events": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "labitem",
+       "t": "2026-03-02T08:30:00",
+       "title": "CBC W/O DIFF",
+       "sub": "Dr. Avery Lin \u00b7 Final",
+       "hidden": 1
+      },
+      "detail": {
+       "type": "result",
+       "order": "CBC W/O DIFF",
+       "provider": "Dr. Avery Lin",
+       "status": "Final",
+       "rows": [
+        [
+         "Hemoglobin",
+         "11.4",
+         "g/dL",
+         "12.0 - 15.5",
+         "L"
+        ],
+        [
+         "Platelet Count",
+         "250",
+         "10*3/uL",
+         "150-400",
+         ""
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "labitem",
+       "t": "2026-03-02T08:30:00",
+       "title": "VITAMIN D, 25-HYDROXY",
+       "sub": "Dr. Avery Lin \u00b7 Final",
+       "hidden": 1
+      },
+      "detail": {
+       "type": "result",
+       "order": "VITAMIN D, 25-HYDROXY",
+       "provider": "Dr. Avery Lin",
+       "status": "Preliminary",
+       "rows": [
+        [
+         "Vitamin D",
+         "20",
+         "ng/mL",
+         "30 - 100",
+         "A"
+        ],
+        [
+         "Color of Urine",
+         "Yellow",
+         "",
+         "Yellow",
+         ""
+        ]
+       ],
+       "specimen": "Blood",
+       "lab": "Riverbend Lab",
+       "dx": [
+        "Anemia",
+        "Fatigue"
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "lab",
+       "t": "2026-03-02T08:30:00",
+       "title": "4 lab results",
+       "sub": "CBC W/O DIFF, VITAMIN D",
+       "abn": 2
+      },
+      "detail": {
+       "type": "labday",
+       "ids": [
+        1,
+        2
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "visit",
+       "t": "2026-03-02T09:00:00",
+       "title": "Office visit",
+       "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+      },
+      "detail": {
+       "type": "visit",
+       "who": "Dr. Ana P\u00e9rez",
+       "where": "Riverbend Clinic",
+       "dx": "Anemia",
+       "procs": [
+        "Blood draw"
+       ],
+       "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 5,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "claim",
+       "t": "2026-03-02T12:00:00",
+       "title": "Office visit",
+       "sub": "Example Health Plan"
+      },
+      "detail": {
+       "type": "claim",
+       "insurer": "Example Health Plan"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 6,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-04-22",
+       "title": "After-visit letter",
+       "sub": "Riverbend Clinic"
+      },
+      "detail": {
+       "type": "letter",
+       "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 7,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "message",
+       "t": "2026-04-23T19:05:00Z",
+       "title": "Iron",
+       "sub": "2 messages"
+      },
+      "detail": {
+       "type": "conversation",
+       "messages": [
+        {
+         "from": "You",
+         "t": "2026-04-23T19:05:00Z",
+         "body": "With food?",
+         "att": []
+        },
+        {
+         "from": "Dr. Ana P\u00e9rez",
+         "t": "2026-04-24T02:05:00Z",
+         "body": "<div>Yes.</div>",
+         "att": [
+          "Leaflet.pdf"
+         ]
+        }
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 8,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "immunization",
+       "t": "2026-02-01",
+       "title": "Influenza vaccine",
+       "sub": ""
+      },
+      "detail": {
+       "type": "immunization",
+       "vaccine": "Influenza vaccine"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 9,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "stay",
+       "t": "2026-01-28T21:40:00",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "sub": "Fever",
+       "end": "2026-02-01T14:10:00"
+      },
+      "detail": {
+       "type": "stay",
+       "discharge": true,
+       "where": "Northfield General"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 10,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "med",
+       "t": "2026-03-05",
+       "title": "Iron 65 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "1 daily",
+       "end": "2026-06-01"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 11,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "imaging",
+       "t": "2026-02-20",
+       "title": "Chest X-ray",
+       "sub": "Riverside Imaging"
+      },
+      "detail": {
+       "type": "result",
+       "rows": [],
+       "report": [
+        [
+         "impression",
+         "Clear lungs."
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 12,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-08",
+       "title": "A letter",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/vxf8ZhlfGcDg2OKxFFp6hw"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 13,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-07",
+       "title": "A page",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 14,
+      "profile_id": 1,
+      "import_id": 3,
+      "body": {
+       "t": "2024-03-04",
+       "k": "med",
+       "title": "Metformin 500 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "Take 1 tablet twice a day",
+       "status": "Active"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     }
+    ],
+    "imports": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "at": 1797008520,
+      "origin": "upload",
+      "format": "csv-labs",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     }
+    ],
+    "med_reminders": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "med": "metformin",
+       "name": "Metformin 500 mg",
+       "times": [
+        "08:00"
+       ],
+       "amounts": [
+        {
+         "amount": 1.0,
+         "unit": "tablet"
+        }
+       ],
+       "days": [
+        "mo",
+        "tu",
+        "we",
+        "th",
+        "fr",
+        "sa",
+        "su"
+       ],
+       "from": "2026-12-01",
+       "until": null,
+       "asneeded": false,
+       "dose": null,
+       "tz": "America/New_York"
+      },
+      "remind": 1,
+      "created_by": 1,
+      "created_name": "phone",
+      "created": 1797008520,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null,
+      "paused": 0
+     }
+    ],
+    "memberships": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 2,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 3,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 4,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 5,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 6,
+      "role": "owner"
+     }
+    ],
+    "meta": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1797008580"
+     },
+     {
+      "k": "connected_sources.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labNicknames.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "lab_edges_kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labmaps_rev",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "med_keys_1191",
+      "sealed": false,
+      "v": "done"
+     },
+     {
+      "k": "milestones_migrated",
+      "sealed": false,
+      "v": "1797008400"
+     },
+     {
+      "k": "pepper",
+      "sealed": true,
+      "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+     },
+     {
+      "k": "phone.saved",
+      "sealed": false,
+      "v": "{\"at\": 1797009660, \"revs\": {\"1\": 4, \"2\": 0, \"3\": 0, \"4\": 0, \"5\": 0, \"6\": 0}, \"held\": {\"\": \"<digest>\", \"1\": \"<digest>\", \"2\": \"<digest>\", \"3\": \"<digest>\", \"4\": \"<digest>\", \"5\": \"<digest>\", \"6\": \"<digest>\"}, \"lacks\": null}"
+     },
+     {
+      "k": "phone.sealed",
+      "sealed": false,
+      "v": "78"
+     },
+     {
+      "k": "phone_folder",
+      "sealed": false,
+      "v": "[\"<data>\"]"
+     },
+     {
+      "k": "phone_person",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "settings.taken_from_environment",
+      "sealed": false,
+      "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+     },
+     {
+      "k": "uploads_health_stripped_3",
+      "sealed": false,
+      "v": "0:0"
+     },
+     {
+      "k": "watch.typed",
+      "sealed": false,
+      "v": "1"
+     }
+    ],
+    "news_seen": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "import_id": 0,
+      "at": 1797008400
+     },
+     {
+      "user_id": 1,
+      "profile_id": 2,
+      "import_id": 0,
+      "at": 1797009300
+     },
+     {
+      "user_id": 1,
+      "profile_id": 3,
+      "import_id": 0,
+      "at": 1797009360
+     },
+     {
+      "user_id": 1,
+      "profile_id": 4,
+      "import_id": 0,
+      "at": 1797009420
+     },
+     {
+      "user_id": 1,
+      "profile_id": 5,
+      "import_id": 0,
+      "at": 1797009480
+     },
+     {
+      "user_id": 1,
+      "profile_id": 6,
+      "import_id": 0,
+      "at": 1797009540
+     }
+    ],
+    "profiles": [
+     {
+      "id": 1,
+      "name": "Ben",
+      "created": 1797008400,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+     },
+     {
+      "id": 2,
+      "name": "Ada",
+      "created": 1797009300,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "315c44f25236897516a4b7b231f7df3f"
+     },
+     {
+      "id": 3,
+      "name": "Bea",
+      "created": 1797009360,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "efb857a0415f75c2a42c07066956183f"
+     },
+     {
+      "id": 4,
+      "name": "Cleo",
+      "created": 1797009420,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "13842881c9a8247ea2ba7aba5d6e23dc"
+     },
+     {
+      "id": 5,
+      "name": "Dov",
+      "created": 1797009480,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "97336007896dd1c57d46ad4cb2fbabbb"
+     },
+     {
+      "id": 6,
+      "name": "Eda",
+      "created": 1797009540,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "5415bea975e2cd34c7c813bcf0fe3fba"
+     }
+    ],
+    "results": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 1,
+      "body": [
+       "2026-03-02T08:30:00",
+       11.4,
+       12.0,
+       15.5,
+       "L",
+       "11.4",
+       ""
+      ]
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 2,
+      "body": [
+       "2026-03-02T08:30:00",
+       250,
+       150,
+       400,
+       "",
+       "250",
+       ""
+      ]
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 3,
+      "body": [
+       "2026-03-02T08:30:00",
+       20,
+       null,
+       null,
+       "A",
+       "20",
+       ""
+      ]
+     }
+    ],
+    "series": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Platelet Count",
+       "unit": "10*3/uL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Vitamin D",
+       "unit": "ng/mL",
+       "panel": "VITAMIN D, 25-HYDROXY",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Color of Urine",
+       "unit": "",
+       "panel": "",
+       "txt": [
+        [
+         "2026-03-02T08:30:00",
+         "Yellow"
+        ]
+       ]
+      },
+      "key_hash": ""
+     }
+    ],
+    "settings": [
+     {
+      "id": 1,
+      "key": "dates.timeZone",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "America/New_York",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     },
+     {
+      "id": 2,
+      "key": "dates.format",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "mdy",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     }
+    ],
+    "sqlite_sequence": [
+     {
+      "name": "imports",
+      "seq": 3
+     },
+     {
+      "name": "users",
+      "seq": 1
+     },
+     {
+      "name": "profiles",
+      "seq": 6
+     },
+     {
+      "name": "sessions",
+      "seq": 0
+     },
+     {
+      "name": "passkeys",
+      "seq": 0
+     },
+     {
+      "name": "uploads",
+      "seq": 0
+     },
+     {
+      "name": "jobs",
+      "seq": 0
+     },
+     {
+      "name": "events",
+      "seq": 14
+     },
+     {
+      "name": "series",
+      "seq": 4
+     },
+     {
+      "name": "labmaps",
+      "seq": 0
+     },
+     {
+      "name": "smart_clients",
+      "seq": 0
+     },
+     {
+      "name": "connections",
+      "seq": 0
+     },
+     {
+      "name": "same_results",
+      "seq": 0
+     },
+     {
+      "name": "calendar_feeds",
+      "seq": 0
+     },
+     {
+      "name": "journal",
+      "seq": 0
+     },
+     {
+      "name": "share_links",
+      "seq": 0
+     },
+     {
+      "name": "journal_photos",
+      "seq": 0
+     },
+     {
+      "name": "med_reminders",
+      "seq": 1
+     },
+     {
+      "name": "med_doses",
+      "seq": 0
+     },
+     {
+      "name": "sync_skipped",
+      "seq": 0
+     },
+     {
+      "name": "visit_prep_items",
+      "seq": 0
+     },
+     {
+      "name": "edits",
+      "seq": 0
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "phone",
+      "is_admin": 0,
+      "disabled": 0,
+      "created": 1797008400
+     }
+    ]
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:25:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/done",
+  "body": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "saved": false
+  },
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": null
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    ""
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:26:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity backup.sanguity"
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Sanguity backup.sanguity is empty: there's nothing in it to read."
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    ""
+   ]
+  }
+ },
+ {
+  "look": {
+   "password": null
+  },
+  "refused": {
+   "why": "file",
+   "said": "This backup is damaged or isn't all there, so it can't be used. Nothing on this phone was changed. Try another copy of it."
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "U0dTMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:27:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity backup.sanguity"
+   ]
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This is a Sanguity backup. Bringing it back replaces everything on this phone.",
+   "backup": true
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "U0dTMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+   ]
+  }
+ },
+ {
+  "look": {
+   "password": null
+  },
+  "refused": {
+   "why": "file",
+   "said": "This backup is damaged or isn't all there, so it can't be used. Nothing on this phone was changed. Try another copy of it."
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "U2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlz"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:28:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity backup.sanguity"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "U2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlzU2FuZ3VpdHkgYmFja3VwLCBpdCBzYXlz"
+   ]
+  }
+ },
+ {
+  "look": {
+   "password": null
+  },
+  "refused": {
+   "why": "file",
+   "said": "This file isn't a Sanguity backup from a phone. If it holds health records, use Add records in Sanguity to add it."
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eFNHQktVUDE="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:29:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity backup.sanguity"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eFNHQktVUDE="
+   ]
+  }
+ },
+ {
+  "look": {
+   "password": null
+  },
+  "refused": {
+   "why": "file",
+   "said": "This file isn't a Sanguity backup from a phone. If it holds health records, use Add records in Sanguity to add it."
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eFNHQktVUDI="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:30:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity backup.sanguity"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eFNHQktVUDI="
+   ]
+  }
+ },
+ {
+  "look": {
+   "password": null
+  },
+  "refused": {
+   "why": "file",
+   "said": "This file isn't a Sanguity backup from a phone. If it holds health records, use Add records in Sanguity to add it."
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": [
+    {
+     "id": 3,
+     "name": null,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "label": "csv-labs",
+     "removal": false,
+     "by": "command line",
+     "job": null,
+     "upload": null,
+     "files": [],
+     "file_count": 0,
+     "counts": {
+      "events": 1,
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": "\u201cMetformin 500 mg\u201d goes too. The schedule you made for it stays, but its reminders stop.",
+     "notes": [
+      {
+       "open": true,
+       "said": "\u201cMetformin 500 mg\u201d goes too. The schedule you made for it stays, but its reminders stop.",
+       "read": false
+      }
+     ],
+     "file": null
+    },
+    {
+     "id": 2,
+     "name": null,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "label": "Health records file",
+     "removal": false,
+     "by": "command line",
+     "job": null,
+     "upload": null,
+     "files": [],
+     "file_count": 0,
+     "counts": {
+      "events": 2,
+      "series": 0,
+      "results": 0,
+      "documents": 2
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": null,
+     "file": null
+    },
+    {
+     "id": 1,
+     "name": null,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "label": "Health records file",
+     "removal": false,
+     "by": "command line",
+     "job": null,
+     "upload": null,
+     "files": [],
+     "file_count": 0,
+     "counts": {
+      "events": 11,
+      "series": 4,
+      "results": 3,
+      "documents": 0
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": null,
+     "file": null
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:31:00Z"
+ },
+ {
+  "rows": {
+   "insurance_plans": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "name": "Fict Plan",
+      "member": "F1"
+     },
+     "front": "gone",
+     "front_type": "png",
+     "back": null,
+     "back_type": null,
+     "created_by": null,
+     "created_name": "phone",
+     "created": 1770000000,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 6
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 4
+    },
+    {
+     "name": "jobs",
+     "seq": 3
+    },
+    {
+     "name": "events",
+     "seq": 14
+    },
+    {
+     "name": "series",
+     "seq": 4
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 1
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    },
+    {
+     "name": "insurance_plans",
+     "seq": 1
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:32:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "path": "export/sanguity-ben-20261211.zip",
+   "name": "sanguity-ben-20261211.zip",
+   "said": "Some of this couldn't be read, so it isn't in the file: 1 file."
+  },
+  "handed": {
+   "entries": [
+    [
+     "data.json",
+     "{\"imports\":{\"1\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008460,\"synced\":null},\"2\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008460,\"synced\":null},\"3\":{\"label\":\"csv-labs\",\"origin\":\"upload\",\"format\":\"csv-labs\",\"at\":1797008520,\"synced\":null}},\"events\":[{\"id\":14,\"t\":\"2024-03-04\",\"k\":\"med\",\"title\":\"Metformin 500 mg\",\"sub\":\"\",\"imp\":3},{\"id\":9,\"k\":\"stay\",\"t\":\"2026-01-28T21:40:00\",\"title\":\"Hospital stay \\u00b7 Northfield General\",\"sub\":\"Fever\",\"end\":\"2026-02-01T14:10:00\",\"imp\":1},{\"id\":8,\"k\":\"immunization\",\"t\":\"2026-02-01\",\"title\":\"Influenza vaccine\",\"sub\":\"\",\"imp\":1},{\"id\":11,\"k\":\"imaging\",\"t\":\"2026-02-20\",\"title\":\"Chest X-ray\",\"sub\":\"Riverside Imaging\",\"imp\":1},{\"id\":1,\"k\":\"labitem\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"CBC W/O DIFF\",\"sub\":\"Dr. Avery Lin \\u00b7 Final\",\"hidden\":1,\"imp\":1},{\"id\":2,\"k\":\"labitem\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"VITAMIN D, 25-HYDROXY\",\"sub\":\"Dr. Avery Lin \\u00b7 Final\",\"hidden\":1,\"imp\":1},{\"id\":3,\"k\":\"lab\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"4 lab results\",\"sub\":\"CBC W/O DIFF, VITAMIN D\",\"abn\":2,\"imp\":1},{\"id\":4,\"k\":\"visit\",\"t\":\"2026-03-02T09:00:00\",\"title\":\"Office visit\",\"sub\":\"Dr. Ana P\\u00e9rez \\u00b7 Riverbend Clinic\",\"imp\":1},{\"id\":5,\"k\":\"claim\",\"t\":\"2026-03-02T12:00:00\",\"title\":\"Office visit\",\"sub\":\"Example Health Plan\",\"imp\":1},{\"id\":10,\"k\":\"med\",\"t\":\"2026-03-05\",\"title\":\"Iron 65 mg\",\"sub\":\"\",\"imp\":1},{\"id\":6,\"k\":\"letter\",\"t\":\"2026-04-22\",\"title\":\"After-visit letter\",\"sub\":\"Riverbend Clinic\",\"imp\":1},{\"id\":7,\"k\":\"message\",\"t\":\"2026-04-23T19:05:00Z\",\"title\":\"Iron\",\"sub\":\"2 messages\",\"imp\":1},{\"id\":13,\"k\":\"letter\",\"t\":\"2026-12-07\",\"title\":\"A page\",\"sub\":\"\",\"imp\":2},{\"id\":12,\"k\":\"letter\",\"t\":\"2026-12-08\",\"title\":\"A letter\",\"sub\":\"\",\"imp\":2}],\"details\":{\"1\":{\"type\":\"result\",\"order\":\"CBC W/O DIFF\",\"provider\":\"Dr. Avery Lin\",\"status\":\"Final\",\"rows\":[[\"Hemoglobin\",\"11.4\",\"g/dL\",\"12.0 - 15.5\",\"L\"],[\"Platelet Count\",\"250\",\"10*3/uL\",\"150-400\",\"\"]]},\"2\":{\"type\":\"result\",\"order\":\"VITAMIN D, 25-HYDROXY\",\"provider\":\"Dr. Avery Lin\",\"status\":\"Preliminary\",\"rows\":[[\"Vitamin D\",\"20\",\"ng/mL\",\"30 - 100\",\"A\"],[\"Color of Urine\",\"Yellow\",\"\",\"Yellow\",\"\"]],\"specimen\":\"Blood\",\"lab\":\"Riverbend Lab\",\"dx\":[\"Anemia\",\"Fatigue\"]},\"3\":{\"type\":\"labday\",\"ids\":[1,2]},\"4\":{\"type\":\"visit\",\"who\":\"Dr. Ana P\\u00e9rez\",\"where\":\"Riverbend Clinic\",\"dx\":\"Anemia\",\"procs\":[\"Blood draw\"],\"note\":\"See <a href=\\\"https://example.org/x\\\">the plan</a>.<br>TSH <a lot below 5\"},\"5\":{\"type\":\"claim\",\"insurer\":\"Example Health Plan\"},\"6\":{\"type\":\"letter\",\"html\":\"<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>\"},\"7\":{\"type\":\"conversation\",\"messages\":[{\"from\":\"You\",\"t\":\"2026-04-23T19:05:00Z\",\"body\":\"With food?\",\"att\":[]},{\"from\":\"Dr. Ana P\\u00e9rez\",\"t\":\"2026-04-24T02:05:00Z\",\"body\":\"<div>Yes.</div>\",\"att\":[\"Leaflet.pdf\"]}]},\"8\":{\"type\":\"immunization\",\"vaccine\":\"Influenza vaccine\"},\"9\":{\"type\":\"stay\",\"discharge\":true,\"where\":\"Northfield General\"},\"10\":{\"type\":\"med\",\"instructions\":\"1 daily\",\"end\":\"2026-06-01\"},\"11\":{\"type\":\"result\",\"rows\":[],\"report\":[[\"impression\",\"Clear lungs.\"]]},\"12\":{\"type\":\"file\",\"url\":\"documents/vxf8ZhlfGcDg2OKxFFp6hw/2026-12-08 A letter.txt\"},\"13\":{\"type\":\"file\",\"url\":\"documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html\"},\"14\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet twice a day\",\"status\":\"Active\"}},\"labs\":[{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"CBC W/O DIFF\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",11.4,12.0,15.5,\"L\",\"11.4\",\"\"]]},{\"name\":\"Platelet Count\",\"unit\":\"10*3/uL\",\"panel\":\"CBC W/O DIFF\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",250,150,400,\"\",\"250\",\"\"]]},{\"name\":\"Vitamin D\",\"unit\":\"ng/mL\",\"panel\":\"VITAMIN D, 25-HYDROXY\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",20,null,null,\"A\",\"20\",\"\"]]},{\"name\":\"Color of Urine\",\"unit\":\"\",\"panel\":\"\",\"txt\":[[\"2026-03-02T08:30:00\",\"Yellow\"]],\"imp\":1,\"pts\":[]}],\"costs\":[],\"reminders\":[{\"id\":1,\"med\":\"metformin\",\"name\":\"Metformin 500 mg\",\"times\":[\"08:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":false,\"dose\":null,\"on\":true,\"paused\":false,\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"ea6903cb7a35116a6c18\"}],\"insurance\":[{\"kind\":\"\",\"order\":\"\",\"holder\":\"\",\"relation\":\"\",\"start\":\"\",\"end\":\"\",\"rxbin\":\"\",\"rxpcn\":\"\",\"rxgroup\":\"\",\"payer\":\"\",\"website\":\"\",\"appeals\":\"\",\"years\":[],\"payers\":[],\"card\":[],\"name\":\"Fict Plan\",\"member\":\"F1\",\"front\":null,\"back\":null,\"by\":\"phone\",\"at\":1770000000,\"changed_by\":null,\"changed\":null,\"rev\":\"daeea6adf0678306c47d\"}]}",
+     "0600",
+     "2026-12-11T12:32:00"
+    ],
+    [
+     "settings.json",
+     "{\n \"_format\": \"sanguity-settings/3\"\n}",
+     "0600",
+     "2026-12-11T12:32:00"
+    ],
+    [
+     "documents/vxf8ZhlfGcDg2OKxFFp6hw/2026-12-08 A letter.txt",
+     {
+      "~bytes": [
+       15,
+       "88b80b3d3ea8f3efb5102dca341f0c1997ab586233012157bdbb1e1bb6991b33"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:32:00"
+    ],
+    [
+     "documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html",
+     {
+      "~bytes": [
+       28,
+       "a7e6a5896dd418b449bc896e684127d4150989d14e16b8174e69b7e2943d6176"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:32:00"
+    ],
+    [
+     "documents/otbuTeHopRmvCLYBlNy9gQ/dot.png",
+     {
+      "~bytes": [
+       64,
+       "9579916ea3207d0224b64c52fcdb240e784c69c1532b1fbf00d0c09cb4d70b07"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:32:00"
+    ],
+    [
+     "activity.json",
+     "[\n {\n  \"at\": 1797008580,\n  \"actor\": \"phone\",\n  \"action\": \"export\",\n  \"detail\": {},\n  \"ip\": null\n },\n {\n  \"at\": 1797008700,\n  \"actor\": \"phone\",\n  \"action\": \"document\",\n  \"detail\": {\n   \"title\": \"A letter\"\n  },\n  \"ip\": \"?\"\n },\n {\n  \"at\": 1797010080,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 2,\n   \"files\": 1,\n   \"bytes\": 960\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797010140,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 3,\n   \"files\": 1,\n   \"bytes\": 107\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797010200,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 4,\n   \"files\": 1,\n   \"bytes\": 107\n  },\n  \"ip\": null\n }\n]",
+     "0600",
+     "2026-12-11T12:32:00"
+    ],
+    [
+     "README.txt",
+     "Sanguity export: Ben\nMade on a phone on 2026-12-11 at 12:32.\n\nThis file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\nand delete copies you no longer need.\n\nThis export isn't complete. Some of this couldn't be read, so it isn't in the file: 1 file.\n\nTo open it on another phone\n\n  Install Sanguity, make a person, tap Add records and choose this file.\n  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.\n\nWithout the app\n\n  Open the zip file on a computer or in your phone's files. These can be read there:\n\n  documents/         the documents: letters, reports and photos, each in a folder of its own\n\nThe rest is for Sanguity to read:\n\n  data.json          the records, doses, reminders and notes\n  settings.json      the settings\n  activity.json      what was done in the app, and when\n\nOn a Sanguity server\n\n  For whoever runs one, to load all of this into an empty profile, or in place of one's records:\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\n  In Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\n",
+     "0600",
+     "2026-12-11T12:32:00"
+    ]
+   ]
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c29eb5e95d46c6fe",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "165eee6caee59896",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6013cfa10c41c160",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "33404543ab4a3793",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6e5b09f191ab153a",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fbdf3c433482d29e",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ed91b78997295750",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bd4e01ff93e519bd",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9a34bc6cb627fda",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ffd663eab38d752",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4fc3a9417fecaae7",
+     "at": "2027-01-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "c25ede54090baf1c",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "29e3d9548f6963f8",
+     "at": "2027-01-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4c336d8fe0ee08ed",
+     "at": "2027-01-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6cced5b7c4e314d2",
+     "at": "2027-01-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f296d1b30fa9717e",
+     "at": "2027-01-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a3ebc359c0f86412",
+     "at": "2027-01-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d1773b5fa50e077f",
+     "at": "2027-01-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "992c023c2e4fd4bb",
+     "at": "2027-01-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6afee55b607e5218",
+     "at": "2027-01-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b484ce4e13923c5",
+     "at": "2027-01-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ca21e1fe0e42ba09",
+     "at": "2027-01-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6945a6e61e6e0bec",
+     "at": "2027-01-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bb893d3e131cb972",
+     "at": "2027-01-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ea27dbbe911bef5e",
+     "at": "2027-01-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d0b234b0b1f9f5e4",
+     "at": "2027-01-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a8e845c7ec63b05b",
+     "at": "2027-01-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e2e9c99751784d6",
+     "at": "2027-01-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "20c4559d4e78c6f3",
+     "at": "2027-01-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e771bd9873b9409",
+     "at": "2027-01-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "002b4bf2086e7f29",
+     "at": "2027-01-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5973ff418813e1e6",
+     "at": "2027-02-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9188fd9cc4b39d03",
+     "at": "2027-02-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cd77acc278d6b23",
+     "at": "2027-02-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9d8528452c467ea2",
+     "at": "2027-02-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90d682d9638b9ed0",
+     "at": "2027-02-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e54038634d97769a",
+     "at": "2027-02-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8724c89ea942e900",
+     "at": "2027-02-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "62d28e6047a8d5b8",
+     "at": "2027-02-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6b1d8337ad5c50d6",
+     "at": "2027-02-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5e5e7e6853814625",
+     "at": "2027-02-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "554425a98928c602",
+     "at": "2027-02-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cb1d86217294201",
+     "at": "2027-02-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "d22fb37c2538841f",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:33:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export/done",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "Not found."
+  },
+  "reminders": null
+ },
+ {
+  "spoil": [
+   "events",
+   "body",
+   1
+  ],
+  "mend": false
+ },
+ {
+  "damage": "profiles/1/imported/1/stored-0-a.txt"
+ },
+ {
+  "damage": "profiles/1/imported/1/dot.png"
+ },
+ {
+  "clock": "2026-12-11T17:34:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "path": "export/sanguity-ben-20261211.zip",
+   "name": "sanguity-ben-20261211.zip",
+   "said": "Some of this couldn't be read, so it isn't in the file: records (visits, reports and the like), and 3 files."
+  },
+  "handed": {
+   "entries": [
+    [
+     "data.json",
+     "{\"imports\":{\"1\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008460,\"synced\":null},\"2\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008460,\"synced\":null},\"3\":{\"label\":\"csv-labs\",\"origin\":\"upload\",\"format\":\"csv-labs\",\"at\":1797008520,\"synced\":null}},\"events\":[{\"id\":14,\"t\":\"2024-03-04\",\"k\":\"med\",\"title\":\"Metformin 500 mg\",\"sub\":\"\",\"imp\":3},{\"id\":9,\"k\":\"stay\",\"t\":\"2026-01-28T21:40:00\",\"title\":\"Hospital stay \\u00b7 Northfield General\",\"sub\":\"Fever\",\"end\":\"2026-02-01T14:10:00\",\"imp\":1},{\"id\":8,\"k\":\"immunization\",\"t\":\"2026-02-01\",\"title\":\"Influenza vaccine\",\"sub\":\"\",\"imp\":1},{\"id\":11,\"k\":\"imaging\",\"t\":\"2026-02-20\",\"title\":\"Chest X-ray\",\"sub\":\"Riverside Imaging\",\"imp\":1},{\"id\":2,\"k\":\"labitem\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"VITAMIN D, 25-HYDROXY\",\"sub\":\"Dr. Avery Lin \\u00b7 Final\",\"hidden\":1,\"imp\":1},{\"id\":3,\"k\":\"lab\",\"t\":\"2026-03-02T08:30:00\",\"title\":\"4 lab results\",\"sub\":\"CBC W/O DIFF, VITAMIN D\",\"abn\":2,\"imp\":1},{\"id\":4,\"k\":\"visit\",\"t\":\"2026-03-02T09:00:00\",\"title\":\"Office visit\",\"sub\":\"Dr. Ana P\\u00e9rez \\u00b7 Riverbend Clinic\",\"imp\":1},{\"id\":5,\"k\":\"claim\",\"t\":\"2026-03-02T12:00:00\",\"title\":\"Office visit\",\"sub\":\"Example Health Plan\",\"imp\":1},{\"id\":10,\"k\":\"med\",\"t\":\"2026-03-05\",\"title\":\"Iron 65 mg\",\"sub\":\"\",\"imp\":1},{\"id\":6,\"k\":\"letter\",\"t\":\"2026-04-22\",\"title\":\"After-visit letter\",\"sub\":\"Riverbend Clinic\",\"imp\":1},{\"id\":7,\"k\":\"message\",\"t\":\"2026-04-23T19:05:00Z\",\"title\":\"Iron\",\"sub\":\"2 messages\",\"imp\":1},{\"id\":13,\"k\":\"letter\",\"t\":\"2026-12-07\",\"title\":\"A page\",\"sub\":\"\",\"imp\":2},{\"id\":12,\"k\":\"letter\",\"t\":\"2026-12-08\",\"title\":\"A letter\",\"sub\":\"\",\"imp\":2}],\"details\":{\"2\":{\"type\":\"result\",\"order\":\"VITAMIN D, 25-HYDROXY\",\"provider\":\"Dr. Avery Lin\",\"status\":\"Preliminary\",\"rows\":[[\"Vitamin D\",\"20\",\"ng/mL\",\"30 - 100\",\"A\"],[\"Color of Urine\",\"Yellow\",\"\",\"Yellow\",\"\"]],\"specimen\":\"Blood\",\"lab\":\"Riverbend Lab\",\"dx\":[\"Anemia\",\"Fatigue\"]},\"3\":{\"type\":\"labday\",\"ids\":[1,2]},\"4\":{\"type\":\"visit\",\"who\":\"Dr. Ana P\\u00e9rez\",\"where\":\"Riverbend Clinic\",\"dx\":\"Anemia\",\"procs\":[\"Blood draw\"],\"note\":\"See <a href=\\\"https://example.org/x\\\">the plan</a>.<br>TSH <a lot below 5\"},\"5\":{\"type\":\"claim\",\"insurer\":\"Example Health Plan\"},\"6\":{\"type\":\"letter\",\"html\":\"<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>\"},\"7\":{\"type\":\"conversation\",\"messages\":[{\"from\":\"You\",\"t\":\"2026-04-23T19:05:00Z\",\"body\":\"With food?\",\"att\":[]},{\"from\":\"Dr. Ana P\\u00e9rez\",\"t\":\"2026-04-24T02:05:00Z\",\"body\":\"<div>Yes.</div>\",\"att\":[\"Leaflet.pdf\"]}]},\"8\":{\"type\":\"immunization\",\"vaccine\":\"Influenza vaccine\"},\"9\":{\"type\":\"stay\",\"discharge\":true,\"where\":\"Northfield General\"},\"10\":{\"type\":\"med\",\"instructions\":\"1 daily\",\"end\":\"2026-06-01\"},\"11\":{\"type\":\"result\",\"rows\":[],\"report\":[[\"impression\",\"Clear lungs.\"]]},\"12\":{\"type\":\"file\",\"url\":null},\"13\":{\"type\":\"file\",\"url\":\"documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html\"},\"14\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet twice a day\",\"status\":\"Active\"}},\"labs\":[{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"CBC W/O DIFF\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",11.4,12.0,15.5,\"L\",\"11.4\",\"\"]]},{\"name\":\"Platelet Count\",\"unit\":\"10*3/uL\",\"panel\":\"CBC W/O DIFF\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",250,150,400,\"\",\"250\",\"\"]]},{\"name\":\"Vitamin D\",\"unit\":\"ng/mL\",\"panel\":\"VITAMIN D, 25-HYDROXY\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:30:00\",20,null,null,\"A\",\"20\",\"\"]]},{\"name\":\"Color of Urine\",\"unit\":\"\",\"panel\":\"\",\"txt\":[[\"2026-03-02T08:30:00\",\"Yellow\"]],\"imp\":1,\"pts\":[]}],\"costs\":[],\"reminders\":[{\"id\":1,\"med\":\"metformin\",\"name\":\"Metformin 500 mg\",\"times\":[\"08:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":false,\"dose\":null,\"on\":true,\"paused\":false,\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"ea6903cb7a35116a6c18\"}],\"insurance\":[{\"kind\":\"\",\"order\":\"\",\"holder\":\"\",\"relation\":\"\",\"start\":\"\",\"end\":\"\",\"rxbin\":\"\",\"rxpcn\":\"\",\"rxgroup\":\"\",\"payer\":\"\",\"website\":\"\",\"appeals\":\"\",\"years\":[],\"payers\":[],\"card\":[],\"name\":\"Fict Plan\",\"member\":\"F1\",\"front\":null,\"back\":null,\"by\":\"phone\",\"at\":1770000000,\"changed_by\":null,\"changed\":null,\"rev\":\"daeea6adf0678306c47d\"}]}",
+     "0600",
+     "2026-12-11T12:34:00"
+    ],
+    [
+     "settings.json",
+     "{\n \"_format\": \"sanguity-settings/3\"\n}",
+     "0600",
+     "2026-12-11T12:34:00"
+    ],
+    [
+     "documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html",
+     {
+      "~bytes": [
+       28,
+       "a7e6a5896dd418b449bc896e684127d4150989d14e16b8174e69b7e2943d6176"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:34:00"
+    ],
+    [
+     "activity.json",
+     "[\n {\n  \"at\": 1797008580,\n  \"actor\": \"phone\",\n  \"action\": \"export\",\n  \"detail\": {},\n  \"ip\": null\n },\n {\n  \"at\": 1797008700,\n  \"actor\": \"phone\",\n  \"action\": \"document\",\n  \"detail\": {\n   \"title\": \"A letter\"\n  },\n  \"ip\": \"?\"\n },\n {\n  \"at\": 1797010080,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 2,\n   \"files\": 1,\n   \"bytes\": 960\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797010140,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 3,\n   \"files\": 1,\n   \"bytes\": 107\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797010200,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 4,\n   \"files\": 1,\n   \"bytes\": 107\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797010320,\n  \"actor\": \"phone\",\n  \"action\": \"export\",\n  \"detail\": {},\n  \"ip\": null\n }\n]",
+     "0600",
+     "2026-12-11T12:34:00"
+    ],
+    [
+     "README.txt",
+     "Sanguity export: Ben\nMade on a phone on 2026-12-11 at 12:34.\n\nThis file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\nand delete copies you no longer need.\n\nThis export isn't complete. Some of this couldn't be read, so it isn't in the file: records (visits, reports and the like), and 3 files.\n\nTo open it on another phone\n\n  Install Sanguity, make a person, tap Add records and choose this file.\n  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.\n\nWithout the app\n\n  Open the zip file on a computer or in your phone's files. These can be read there:\n\n  documents/         the documents: letters, reports and photos, each in a folder of its own\n\nThe rest is for Sanguity to read:\n\n  data.json          the records, doses, reminders and notes\n  settings.json      the settings\n  activity.json      what was done in the app, and when\n\nOn a Sanguity server\n\n  For whoever runs one, to load all of this into an empty profile, or in place of one's records:\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\n  In Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\n",
+     "0600",
+     "2026-12-11T12:34:00"
+    ]
+   ]
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4fc3a9417fecaae7",
+     "at": "2027-01-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [],
+   "notices": [
+    "Some of Ben's reminders won't come. Look at the schedule of each of Ben's medications."
+   ],
+   "unsure": [
+    1
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:35:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export/done",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "Not found."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:36:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "said": "Missing on this phone, so not in this backup: 1 insurance card photo. Damaged on this phone, and as damaged in this backup: 1 document."
+  },
+  "handed": {
+   "password": false,
+   "updated": 1797010560,
+   "keys": 1,
+   "files": [
+    {
+     "name": "manifest.json"
+    },
+    {
+     "name": "profiles/1/imported/1/dot.png",
+     "damaged": true
+    },
+    {
+     "name": "profiles/1/imported/1/stored-0-a.txt",
+     "damaged": true
+    },
+    {
+     "name": "profiles/1/imported/1/stored-1-p.html",
+     "text": "<p>Hi</p><img src=\"dot.png\">"
+    },
+    {
+     "name": "profiles/1/uploads/2/adc385a1a55c1450a5a1c94216a37250",
+     "text": "Sanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it says"
+    },
+    {
+     "name": "profiles/1/uploads/3/a0ec0123f0f72087fc82b42849bac19c",
+     "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxSGBKUP1"
+    },
+    {
+     "name": "profiles/1/uploads/4/a7ccc65358b047054f28329ed7676edc",
+     "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxSGBKUP2"
+    },
+    {
+     "name": "server/server-settings.json",
+     "text": "{\n \"good\": {},\n \"taken\": {\n  \"adjusted\": {},\n  \"at\": 1797008400,\n  \"names\": [],\n  \"seen\": {}\n }\n}\n"
+    }
+   ],
+   "database": {
+    "activity": [
+     {
+      "id": 1,
+      "at": 1797008580,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "export",
+      "detail": null,
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 2,
+      "at": 1797008700,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "document",
+      "detail": {
+       "title": "A letter"
+      },
+      "ip": "?",
+      "session_id": 0,
+      "item": "vxf8ZhlfGcDg2OKxFFp6hw"
+     },
+     {
+      "id": 3,
+      "at": 1797009300,
+      "profile_id": 2,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 4,
+      "at": 1797009360,
+      "profile_id": 3,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 5,
+      "at": 1797009420,
+      "profile_id": 4,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 6,
+      "at": 1797009480,
+      "profile_id": 5,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 7,
+      "at": 1797009540,
+      "profile_id": 6,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "create",
+      "detail": null,
+      "ip": "?",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 8,
+      "at": 1797010080,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "upload",
+      "detail": {
+       "upload": 2,
+       "files": 1,
+       "bytes": 960
+      },
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 9,
+      "at": 1797010140,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "upload",
+      "detail": {
+       "upload": 3,
+       "files": 1,
+       "bytes": 107
+      },
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 10,
+      "at": 1797010200,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "upload",
+      "detail": {
+       "upload": 4,
+       "files": 1,
+       "bytes": 107
+      },
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 11,
+      "at": 1797010320,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "export",
+      "detail": null,
+      "ip": null,
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 12,
+      "at": 1797010440,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "phone",
+      "action": "export",
+      "detail": null,
+      "ip": null,
+      "session_id": null,
+      "item": null
+     }
+    ],
+    "documents": [
+     {
+      "id": "vxf8ZhlfGcDg2OKxFFp6hw",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+      "ext": "txt",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     },
+     {
+      "id": "otbuTeHopRmvCLYBlNy9gQ",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-1-p.html",
+      "ext": "html",
+      "import_id": 2,
+      "sha": null,
+      "rules_run": 0
+     }
+    ],
+    "events": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": "<unopened>",
+      "detail": {
+       "type": "result",
+       "order": "CBC W/O DIFF",
+       "provider": "Dr. Avery Lin",
+       "status": "Final",
+       "rows": [
+        [
+         "Hemoglobin",
+         "11.4",
+         "g/dL",
+         "12.0 - 15.5",
+         "L"
+        ],
+        [
+         "Platelet Count",
+         "250",
+         "10*3/uL",
+         "150-400",
+         ""
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "labitem",
+       "t": "2026-03-02T08:30:00",
+       "title": "VITAMIN D, 25-HYDROXY",
+       "sub": "Dr. Avery Lin \u00b7 Final",
+       "hidden": 1
+      },
+      "detail": {
+       "type": "result",
+       "order": "VITAMIN D, 25-HYDROXY",
+       "provider": "Dr. Avery Lin",
+       "status": "Preliminary",
+       "rows": [
+        [
+         "Vitamin D",
+         "20",
+         "ng/mL",
+         "30 - 100",
+         "A"
+        ],
+        [
+         "Color of Urine",
+         "Yellow",
+         "",
+         "Yellow",
+         ""
+        ]
+       ],
+       "specimen": "Blood",
+       "lab": "Riverbend Lab",
+       "dx": [
+        "Anemia",
+        "Fatigue"
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "lab",
+       "t": "2026-03-02T08:30:00",
+       "title": "4 lab results",
+       "sub": "CBC W/O DIFF, VITAMIN D",
+       "abn": 2
+      },
+      "detail": {
+       "type": "labday",
+       "ids": [
+        1,
+        2
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "visit",
+       "t": "2026-03-02T09:00:00",
+       "title": "Office visit",
+       "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+      },
+      "detail": {
+       "type": "visit",
+       "who": "Dr. Ana P\u00e9rez",
+       "where": "Riverbend Clinic",
+       "dx": "Anemia",
+       "procs": [
+        "Blood draw"
+       ],
+       "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 5,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "claim",
+       "t": "2026-03-02T12:00:00",
+       "title": "Office visit",
+       "sub": "Example Health Plan"
+      },
+      "detail": {
+       "type": "claim",
+       "insurer": "Example Health Plan"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 6,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-04-22",
+       "title": "After-visit letter",
+       "sub": "Riverbend Clinic"
+      },
+      "detail": {
+       "type": "letter",
+       "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 7,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "message",
+       "t": "2026-04-23T19:05:00Z",
+       "title": "Iron",
+       "sub": "2 messages"
+      },
+      "detail": {
+       "type": "conversation",
+       "messages": [
+        {
+         "from": "You",
+         "t": "2026-04-23T19:05:00Z",
+         "body": "With food?",
+         "att": []
+        },
+        {
+         "from": "Dr. Ana P\u00e9rez",
+         "t": "2026-04-24T02:05:00Z",
+         "body": "<div>Yes.</div>",
+         "att": [
+          "Leaflet.pdf"
+         ]
+        }
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 8,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "immunization",
+       "t": "2026-02-01",
+       "title": "Influenza vaccine",
+       "sub": ""
+      },
+      "detail": {
+       "type": "immunization",
+       "vaccine": "Influenza vaccine"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 9,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "stay",
+       "t": "2026-01-28T21:40:00",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "sub": "Fever",
+       "end": "2026-02-01T14:10:00"
+      },
+      "detail": {
+       "type": "stay",
+       "discharge": true,
+       "where": "Northfield General"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 10,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "med",
+       "t": "2026-03-05",
+       "title": "Iron 65 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "1 daily",
+       "end": "2026-06-01"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 11,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "imaging",
+       "t": "2026-02-20",
+       "title": "Chest X-ray",
+       "sub": "Riverside Imaging"
+      },
+      "detail": {
+       "type": "result",
+       "rows": [],
+       "report": [
+        [
+         "impression",
+         "Clear lungs."
+        ]
+       ]
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 12,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-08",
+       "title": "A letter",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/vxf8ZhlfGcDg2OKxFFp6hw"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 13,
+      "profile_id": 1,
+      "import_id": 2,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-07",
+       "title": "A page",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/otbuTeHopRmvCLYBlNy9gQ/stored-1-p.html"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 14,
+      "profile_id": 1,
+      "import_id": 3,
+      "body": {
+       "t": "2024-03-04",
+       "k": "med",
+       "title": "Metformin 500 mg",
+       "sub": ""
+      },
+      "detail": {
+       "type": "med",
+       "instructions": "Take 1 tablet twice a day",
+       "status": "Active"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     }
+    ],
+    "imports": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "at": 1797008460,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "at": 1797008520,
+      "origin": "upload",
+      "format": "csv-labs",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     }
+    ],
+    "insurance_plans": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Fict Plan",
+       "member": "F1"
+      },
+      "front": "gone",
+      "front_type": "png",
+      "back": null,
+      "back_type": null,
+      "created_by": null,
+      "created_name": "phone",
+      "created": 1770000000,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "upload_id": 2,
+      "created_by": 1,
+      "state": "queued",
+      "stage": null,
+      "importer": null,
+      "message": null,
+      "warnings": null,
+      "summary": {
+       "title": "Sanguity backup.sanguity"
+      },
+      "import_id": null,
+      "created": 1797010080,
+      "started": null,
+      "finished": null,
+      "confirmed_by": null,
+      "keep": null,
+      "labs": null,
+      "same": null,
+      "aside": null,
+      "units": null
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "upload_id": 3,
+      "created_by": 1,
+      "state": "queued",
+      "stage": null,
+      "importer": null,
+      "message": null,
+      "warnings": null,
+      "summary": {
+       "title": "Sanguity backup.sanguity"
+      },
+      "import_id": null,
+      "created": 1797010140,
+      "started": null,
+      "finished": null,
+      "confirmed_by": null,
+      "keep": null,
+      "labs": null,
+      "same": null,
+      "aside": null,
+      "units": null
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "upload_id": 4,
+      "created_by": 1,
+      "state": "queued",
+      "stage": null,
+      "importer": null,
+      "message": null,
+      "warnings": null,
+      "summary": {
+       "title": "Sanguity backup.sanguity"
+      },
+      "import_id": null,
+      "created": 1797010200,
+      "started": null,
+      "finished": null,
+      "confirmed_by": null,
+      "keep": null,
+      "labs": null,
+      "same": null,
+      "aside": null,
+      "units": null
+     }
+    ],
+    "med_reminders": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "med": "metformin",
+       "name": "Metformin 500 mg",
+       "times": [
+        "08:00"
+       ],
+       "amounts": [
+        {
+         "amount": 1.0,
+         "unit": "tablet"
+        }
+       ],
+       "days": [
+        "mo",
+        "tu",
+        "we",
+        "th",
+        "fr",
+        "sa",
+        "su"
+       ],
+       "from": "2026-12-01",
+       "until": null,
+       "asneeded": false,
+       "dose": null,
+       "tz": "America/New_York"
+      },
+      "remind": 1,
+      "created_by": 1,
+      "created_name": "phone",
+      "created": 1797008520,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null,
+      "paused": 0
+     }
+    ],
+    "memberships": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 2,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 3,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 4,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 5,
+      "role": "owner"
+     },
+     {
+      "user_id": 1,
+      "profile_id": 6,
+      "role": "owner"
+     }
+    ],
+    "meta": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1797008580"
+     },
+     {
+      "k": "connected_sources.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labNicknames.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "lab_edges_kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labmaps_rev",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "med_keys_1191",
+      "sealed": false,
+      "v": "done"
+     },
+     {
+      "k": "milestones_migrated",
+      "sealed": false,
+      "v": "1797008400"
+     },
+     {
+      "k": "pepper",
+      "sealed": true,
+      "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+     },
+     {
+      "k": "phone.saved",
+      "sealed": false,
+      "v": "{\"at\": 1797009660, \"revs\": {\"1\": 4, \"2\": 0, \"3\": 0, \"4\": 0, \"5\": 0, \"6\": 0}, \"held\": {\"\": \"<digest>\", \"1\": \"<digest>\", \"2\": \"<digest>\", \"3\": \"<digest>\", \"4\": \"<digest>\", \"5\": \"<digest>\", \"6\": \"<digest>\"}, \"lacks\": null}"
+     },
+     {
+      "k": "phone.sealed",
+      "sealed": false,
+      "v": "78"
+     },
+     {
+      "k": "phone_folder",
+      "sealed": false,
+      "v": "[\"<data>\"]"
+     },
+     {
+      "k": "phone_person",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "settings.taken_from_environment",
+      "sealed": false,
+      "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+     },
+     {
+      "k": "uploads_health_stripped_3",
+      "sealed": false,
+      "v": "0:0"
+     },
+     {
+      "k": "watch.typed",
+      "sealed": false,
+      "v": "1"
+     }
+    ],
+    "news_seen": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "import_id": 0,
+      "at": 1797008400
+     },
+     {
+      "user_id": 1,
+      "profile_id": 2,
+      "import_id": 0,
+      "at": 1797009300
+     },
+     {
+      "user_id": 1,
+      "profile_id": 3,
+      "import_id": 0,
+      "at": 1797009360
+     },
+     {
+      "user_id": 1,
+      "profile_id": 4,
+      "import_id": 0,
+      "at": 1797009420
+     },
+     {
+      "user_id": 1,
+      "profile_id": 5,
+      "import_id": 0,
+      "at": 1797009480
+     },
+     {
+      "user_id": 1,
+      "profile_id": 6,
+      "import_id": 0,
+      "at": 1797009540
+     }
+    ],
+    "profiles": [
+     {
+      "id": 1,
+      "name": "Ben",
+      "created": 1797008400,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+     },
+     {
+      "id": 2,
+      "name": "Ada",
+      "created": 1797009300,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "315c44f25236897516a4b7b231f7df3f"
+     },
+     {
+      "id": 3,
+      "name": "Bea",
+      "created": 1797009360,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "efb857a0415f75c2a42c07066956183f"
+     },
+     {
+      "id": 4,
+      "name": "Cleo",
+      "created": 1797009420,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "13842881c9a8247ea2ba7aba5d6e23dc"
+     },
+     {
+      "id": 5,
+      "name": "Dov",
+      "created": 1797009480,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "97336007896dd1c57d46ad4cb2fbabbb"
+     },
+     {
+      "id": 6,
+      "name": "Eda",
+      "created": 1797009540,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 0,
+      "settings_seeded": 0,
+      "uid": "5415bea975e2cd34c7c813bcf0fe3fba"
+     }
+    ],
+    "results": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 1,
+      "body": [
+       "2026-03-02T08:30:00",
+       11.4,
+       12.0,
+       15.5,
+       "L",
+       "11.4",
+       ""
+      ]
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 2,
+      "body": [
+       "2026-03-02T08:30:00",
+       250,
+       150,
+       400,
+       "",
+       "250",
+       ""
+      ]
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "series_id": 3,
+      "body": [
+       "2026-03-02T08:30:00",
+       20,
+       null,
+       null,
+       "A",
+       "20",
+       ""
+      ]
+     }
+    ],
+    "series": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Platelet Count",
+       "unit": "10*3/uL",
+       "panel": "CBC W/O DIFF",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Vitamin D",
+       "unit": "ng/mL",
+       "panel": "VITAMIN D, 25-HYDROXY",
+       "txt": []
+      },
+      "key_hash": ""
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "name": "Color of Urine",
+       "unit": "",
+       "panel": "",
+       "txt": [
+        [
+         "2026-03-02T08:30:00",
+         "Yellow"
+        ]
+       ]
+      },
+      "key_hash": ""
+     }
+    ],
+    "settings": [
+     {
+      "id": 1,
+      "key": "dates.timeZone",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "America/New_York",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     },
+     {
+      "id": 2,
+      "key": "dates.format",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "mdy",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     }
+    ],
+    "sqlite_sequence": [
+     {
+      "name": "imports",
+      "seq": 3
+     },
+     {
+      "name": "users",
+      "seq": 1
+     },
+     {
+      "name": "profiles",
+      "seq": 6
+     },
+     {
+      "name": "sessions",
+      "seq": 0
+     },
+     {
+      "name": "passkeys",
+      "seq": 0
+     },
+     {
+      "name": "uploads",
+      "seq": 4
+     },
+     {
+      "name": "jobs",
+      "seq": 3
+     },
+     {
+      "name": "events",
+      "seq": 14
+     },
+     {
+      "name": "series",
+      "seq": 4
+     },
+     {
+      "name": "labmaps",
+      "seq": 0
+     },
+     {
+      "name": "smart_clients",
+      "seq": 0
+     },
+     {
+      "name": "connections",
+      "seq": 0
+     },
+     {
+      "name": "same_results",
+      "seq": 0
+     },
+     {
+      "name": "calendar_feeds",
+      "seq": 0
+     },
+     {
+      "name": "journal",
+      "seq": 0
+     },
+     {
+      "name": "share_links",
+      "seq": 0
+     },
+     {
+      "name": "journal_photos",
+      "seq": 0
+     },
+     {
+      "name": "med_reminders",
+      "seq": 1
+     },
+     {
+      "name": "med_doses",
+      "seq": 0
+     },
+     {
+      "name": "sync_skipped",
+      "seq": 0
+     },
+     {
+      "name": "visit_prep_items",
+      "seq": 0
+     },
+     {
+      "name": "edits",
+      "seq": 0
+     },
+     {
+      "name": "insurance_plans",
+      "seq": 1
+     }
+    ],
+    "uploads": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "created": 1797009960,
+      "created_by": 1,
+      "state": "discarded",
+      "files": 1,
+      "bytes": 0,
+      "manifest": null,
+      "put_back": 0
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "created": 1797010080,
+      "created_by": 1,
+      "state": "ready",
+      "files": 1,
+      "bytes": 960,
+      "manifest": [
+       {
+        "f": "adc385a1a55c1450a5a1c94216a37250",
+        "p": "Sanguity backup.sanguity",
+        "n": 960
+       }
+      ],
+      "put_back": 0
+     },
+     {
+      "id": 3,
+      "profile_id": 1,
+      "created": 1797010140,
+      "created_by": 1,
+      "state": "ready",
+      "files": 1,
+      "bytes": 107,
+      "manifest": [
+       {
+        "f": "a0ec0123f0f72087fc82b42849bac19c",
+        "p": "Sanguity backup.sanguity",
+        "n": 107
+       }
+      ],
+      "put_back": 0
+     },
+     {
+      "id": 4,
+      "profile_id": 1,
+      "created": 1797010200,
+      "created_by": 1,
+      "state": "ready",
+      "files": 1,
+      "bytes": 107,
+      "manifest": [
+       {
+        "f": "a7ccc65358b047054f28329ed7676edc",
+        "p": "Sanguity backup.sanguity",
+        "n": 107
+       }
+      ],
+      "put_back": 0
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "phone",
+      "is_admin": 0,
+      "disabled": 0,
+      "created": 1797008400
+     }
+    ]
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/documents/otbuTeHopRmvCLYBlNy9gQ",
+  "body": null,
+  "status": 409,
+  "answer": {
+   "detail": "Some of Ben's records can't be read, so they can't be shown. Save what can be read, or bring back a backup.",
+   "damaged": true
+  },
+  "reminders": null
+ }
+]

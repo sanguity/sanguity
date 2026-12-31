@@ -1,0 +1,107 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-10-01",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Checking \u20264471",
+    "memo": "October rent",
+    "est": false,
+    "key": "payments-ofx:h:5d7abd5c50e8fff3",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-02",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Checking \u20264471",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-ofx:h:8361af6fb7eb6ae6",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-03",
+    "payee": "SUNRISE OPTICAL (FICTIONAL)",
+    "group": "Vision",
+    "amount": 18.4,
+    "account": "Card \u20260921",
+    "memo": "Contact lenses",
+    "est": false,
+    "key": "payments-ofx:h:39857119f40452d9",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-05",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "Checking \u20264471",
+    "memo": "Groceries",
+    "est": false,
+    "key": "payments-ofx:h:a5a8295d294869e0",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-05",
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "group": "Dental",
+    "amount": 95.0,
+    "account": "Checking \u20264471",
+    "memo": "Check 1042",
+    "est": false,
+    "key": "payments-ofx:h:e261484712e63240",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-25",
+    "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Checking \u20264471",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-ofx:h:89f0c0fb1dc5d135",
+    "via": "1"
+   },
+   {
+    "d": "2026-11-03",
+    "payee": "CAF\u00c9 ROS\u00c9 (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 23.75,
+    "account": "Checking \u20264471",
+    "memo": "Lunch",
+    "est": false,
+    "key": "payments-ofx:h:3871fa5c8f52bc25",
+    "via": "1"
+   },
+   {
+    "d": "2026-11-12",
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "group": "Dental",
+    "amount": 30.0,
+    "account": "Card \u20260921",
+    "memo": "X-ray",
+    "est": false,
+    "key": "payments-ofx:h:036ac396d6a3ad9f",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

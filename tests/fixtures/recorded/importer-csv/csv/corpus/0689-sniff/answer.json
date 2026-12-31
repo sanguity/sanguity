@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "13 Aug 2000",
+    "Hemoglobin",
+    "1,250",
+    "min",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Creatinine",
+    "<5",
+    "low",
+    ""
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "2003-12-11 8.15",
+    "CRP",
+    "",
+    "min",
+    ""
+   ],
+   [
+    "28/05/2004",
+    "Glucose",
+    "5.2 mg/dL",
+    "high",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

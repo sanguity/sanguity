@@ -1,0 +1,142 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ce61b74e353a1bca",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "Zorbium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b1412f7c53c75c34",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorbium",
+    "key": "csv:labday:2025-03-15",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "14.2",
+      "g/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Zorbium",
+    "name": "Zorbium",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorbium",
+      "1",
+      "U",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      14.2,
+      null,
+      null,
+      "",
+      "14.2",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorbium",
+    "key": "csv:zorbium|U",
+    "unit": "U",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-15T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

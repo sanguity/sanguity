@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-12-12",
+    "Creatinine",
+    "9 or 90",
+    "10^9/L",
+    "a, b; c"
+   ],
+   [
+    "March 11",
+    "2001",
+    "",
+    "4.1",
+    "g/dL"
+   ],
+   [
+    "8-1-2002",
+    "Hemoglobin",
+    "12 H",
+    "10^9/L",
+    "xxxxx"
+   ],
+   [
+    "",
+    "Zorb",
+    "1O.2",
+    "U/L",
+    "two lines"
+   ],
+   [
+    "2004-09-13 8.15",
+    "CRP",
+    "",
+    "\u00b5mol/L",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

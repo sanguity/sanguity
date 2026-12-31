@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "200001100830",
+    "Glucose",
+    "5.2 mg/dL",
+    "abnormal",
+    ""
+   ],
+   [
+    "2001-12-28",
+    "Glucose",
+    "12 H",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "2001-12-28",
+    "Glucose",
+    "12 H",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "28.04.2002 7:05 AM",
+    "Kalium",
+    "7.0",
+    "abnormal",
+    ""
+   ],
+   [
+    "200304040830",
+    "Hemoglobin",
+    "9 or 90",
+    "low",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-12",
+    "HGB",
+    "<5",
+    "",
+    "5.1"
+   ],
+   [
+    "2001-05-01T08:30:00Z",
+    "Creatinine",
+    "18",
+    "1 g/dL H",
+    "3.5"
+   ],
+   [
+    "2001-05-01T08:30:00Z",
+    "Creatinine",
+    "18",
+    "1 g/dL H",
+    "3.5"
+   ],
+   [
+    "Sep 1st 2002",
+    "Glucose",
+    "Positive",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "Sep 1st 2002",
+    "Glucose",
+    "Positive",
+    "3.5",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

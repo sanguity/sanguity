@@ -1,0 +1,79 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-09-25T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Thyroid",
+    "key": "csv:h:36713137a2bd24d1",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-09-25T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2000-09-25",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Glucose",
+    "collected": "2000-09-25",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "Positive",
+      "\u03bcg/L",
+      ">=3.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "\u03bcg/L",
+    "panel": "Thyroid",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-09-25T12:00:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row with no date: l.csv line 4.",
+  "Skipped 1 row with no value: l.csv line 5.",
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 6 ('2003-06-28 14h30'), l.csv line 7 ('2003-06-28 14h30').",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 3 ('Positive')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

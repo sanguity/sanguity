@@ -1,0 +1,248 @@
+{
+ "source": "FHIR import",
+ "upcoming": [],
+ "problems": [
+  {
+   "name": "Prediabetes",
+   "type": "Diagnosis",
+   "date": "2025-01-08",
+   "status": "Active",
+   "src": "",
+   "key": "fhir:Condition/c1",
+   "ver": {
+    "of": "2025-04-09"
+   }
+  }
+ ],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "clinicWeights": [],
+ "imports": {
+  "1": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-01-08T07:15:00-06:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2025-01-08",
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-01-08T07:15:00-06:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "abn": 1,
+   "key": "fhir:labday:2025-01-08",
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2025-01-15T12:00:00",
+   "k": "med",
+   "title": "Metformin 500 mg tablet",
+   "sub": "Take 1 tablet twice daily with meals \u00b7 Active",
+   "key": "fhir:MedicationStatement/ms1",
+   "ver": {
+    "of": "2025-04-09"
+   },
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2025-04-09T07:20:00-05:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2025-04-09",
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2025-04-09T07:20:00-05:00",
+   "k": "lab",
+   "title": "3 lab results",
+   "sub": "Lab results",
+   "key": "fhir:labday:2025-04-09",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-01-08 07:15",
+   "resulted": "2025-01-08",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "104",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/n1"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "2": {
+   "type": "labday",
+   "ids": [
+    1
+   ]
+  },
+  "3": {
+   "type": "med",
+   "instructions": "Take 1 tablet twice daily with meals",
+   "status": "Active",
+   "src": ""
+  },
+  "4": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-04-09 07:20",
+   "resulted": "2025-04-09",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "92",
+     "mg/dL",
+     "70 - 99",
+     ""
+    ],
+    [
+     "Creatinine",
+     "0.9",
+     "mg/dL",
+     "0.7 - 1.3",
+     ""
+    ],
+    [
+     "eGFR",
+     ">60",
+     "mL/min/{1.73_m2}",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/n2",
+    "fhir:Observation/n3",
+    "fhir:Observation/n4"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "5": {
+   "type": "labday",
+   "ids": [
+    4
+   ]
+  }
+ },
+ "labs": [
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 2,
+   "loinc": "2345-7",
+   "key": "loinc:2345-7",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-01-08T07:15:00-06:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "FHIR"
+    ],
+    [
+     "2025-04-09T07:20:00-05:00",
+     92,
+     70,
+     99,
+     "",
+     "92",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Creatinine",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2160-0",
+   "key": "loinc:2160-0",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-04-09T07:20:00-05:00",
+     0.9,
+     0.7,
+     1.3,
+     "",
+     "0.9",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "eGFR",
+   "unit": "mL/min/{1.73_m2}",
+   "panel": "",
+   "n": 1,
+   "loinc": "33914-3",
+   "key": "loinc:33914-3",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-04-09T07:20:00-05:00",
+     60,
+     null,
+     null,
+     "",
+     ">60",
+     "FHIR"
+    ]
+   ]
+  }
+ ],
+ "costs": []
+}

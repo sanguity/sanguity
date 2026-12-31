@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-11-04 14:05+01:00",
+    "Creatinine",
+    "18,1 g/dL H",
+    "min",
+    ""
+   ],
+   [
+    "2001-06-01T08:30:00Z",
+    "Platelet Count",
+    "4.1",
+    "high",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "200207010830",
+    "Glucose",
+    "<5",
+    "normal",
+    ""
+   ],
+   [
+    "200302130830",
+    "Hemoglobin",
+    "7.0",
+    "",
+    "two lines"
+   ],
+   [
+    "2004-12-11T08:30:00Z",
+    "Hemoglobin",
+    "",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

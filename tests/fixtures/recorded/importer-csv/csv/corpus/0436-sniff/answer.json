@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "<5",
+    "10",
+    "100"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "12-June-02 8:15 PM",
+    "Creatinine",
+    "negativ",
+    "3.5",
+    "100"
+   ],
+   [
+    "Nov 12th 2003",
+    "Sodium",
+    "18,1 g/dL H",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "2004-09-04",
+    "Sodium",
+    "140",
+    "3",
+    "5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

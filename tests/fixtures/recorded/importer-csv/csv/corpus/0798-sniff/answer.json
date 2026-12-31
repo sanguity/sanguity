@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-06-12 08:30",
+    "HGB",
+    "12 H",
+    "high",
+    ""
+   ],
+   [
+    "",
+    "Sodium",
+    "0,500",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "June 4th 2002",
+    "Sodium",
+    "7.0",
+    "",
+    ""
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "20041001",
+    "HGB",
+    "9 or 90",
+    "low",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

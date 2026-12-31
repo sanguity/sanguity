@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "4 May 2000",
+    "CRP",
+    "1O.2",
+    "10^9/L",
+    "up to 40",
+    "low"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "200212010830",
+    "Creatinine",
+    "1O.2",
+    "\u00b5mol/L",
+    ">= 60",
+    ""
+   ],
+   [
+    "04-11-03",
+    "CRP",
+    "4.1",
+    "x10^3/uL",
+    ">= 60",
+    ""
+   ],
+   [
+    "2004-08-01",
+    "Sodium",
+    "negativ",
+    "mL/min/1.73 m2",
+    "(0-4)",
+    "Critical High"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

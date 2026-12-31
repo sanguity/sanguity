@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-03-13",
+    "HGB",
+    ">200",
+    "",
+    "two lines"
+   ],
+   [
+    "2001-05-11",
+    "Glucose",
+    "",
+    "abnormal",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "04/01/02",
+    "Kalium",
+    "",
+    "normal",
+    ""
+   ],
+   [
+    "11/10/03",
+    "Glucose",
+    ">200",
+    "ok",
+    "normal"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ]
+  ],
+  "guess": {}
+ }
+}

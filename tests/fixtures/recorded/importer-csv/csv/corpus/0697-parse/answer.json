@@ -1,0 +1,80 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2002-04-04T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6131192ac56d52bd",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2002-04-04T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2002-04-04",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2002-04-04 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "Positive",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2002-04-04T08:30:00+00:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 3 ('March 12'), l.csv line 6 ('31/31/2025').",
+  "Skipped 2 rows with no date: l.csv line 4, l.csv line 8.",
+  "Skipped 1 row repeating the column names: l.csv line 7.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 5 ('Positive')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

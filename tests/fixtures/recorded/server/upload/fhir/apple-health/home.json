@@ -1,0 +1,175 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 1,
+       "kinds": {
+        "immunization": 1,
+        "med": 1,
+        "procedure": 1,
+        "stay": 1
+       }
+      },
+      "range": {
+       "from": "2024-02-03",
+       "to": "2024-10-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 1,
+     "kinds": {
+      "immunization": 1,
+      "med": 1,
+      "procedure": 1,
+      "stay": 1
+     }
+    },
+    "range": {
+     "from": "2024-02-03",
+     "to": "2024-10-01"
+    },
+    "flagged": [
+     {
+      "series": "Total Cholesterol",
+      "unit": "mg/dL",
+      "t": "2024-09-12T08:05:00+00:00",
+      "day": "2024-09-12",
+      "value": "212",
+      "v": 212,
+      "flag": "H",
+      "lo": null,
+      "hi": 199,
+      "edge": "",
+      "range": "\u2264 199",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "clinical-records/AllergyIntolerance-J1K2.json",
+    "clinical-records/Condition-E5F6.json",
+    "clinical-records/Encounter-G7H8.json",
+    "clinical-records/Immunization-L3M4.json",
+    "clinical-records/Immunization-Q7R8.json",
+    "clinical-records/MedicationOrder-C3D4.json",
+    "clinical-records/Observation-A1B2.json",
+    "clinical-records/Procedure-N5P6.json"
+   ],
+   "file_count": 8,
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1,
+     "stay": 1
+    },
+    "series": 1,
+    "results": 1,
+    "allergies": 1,
+    "problems": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2024-02-03",
+    "to": "2024-10-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

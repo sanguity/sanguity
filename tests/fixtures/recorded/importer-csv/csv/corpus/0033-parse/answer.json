@@ -1,0 +1,101 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-09-01T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:adcec2558677cc76",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-09-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2001-09-01",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2001-09-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2001-09-01T12:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 9 names the columns again in another order, so it and the 1 row after it weren't read. Upload them as a file of their own.",
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with a date that couldn't be read: l.csv line 5 ('31/31/2025').",
+  "Skipped 1 row with no test name: l.csv line 7."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "01.09.2001",
+    "items": [
+     "9 January 2001, month first",
+     "1 September 2001, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,83 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-04-01T12:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:587bdbeabbd244ea",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-04-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2000-04-01",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2000-04-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "4",
+      "x10E3/uL",
+      "3,5 - 5,1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "x10E3/uL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-04-01T12:00:00",
+      4,
+      3.5,
+      5.1,
+      "H",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 2 rows with no test name: l.csv line 4, l.csv line 5."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,17 @@
+{
+ "importer": "csv",
+ "files": [
+  "l.csv"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": [
+  "HGB",
+  "Creatinine"
+ ],
+ "edition": "server"
+}

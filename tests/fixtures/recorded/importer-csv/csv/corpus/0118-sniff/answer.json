@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "13/01/2000",
+    "x",
+    "Creatinine",
+    ">200",
+    "mEq/L",
+    "",
+    "17,5",
+    "A",
+    "",
+    "",
+    ""
+   ],
+   [
+    "10 Dec 2001",
+    "x",
+    "Creatinine",
+    "5.2 mg/dL",
+    "mg/dL",
+    "",
+    "100",
+    "",
+    "Urinalysis",
+    "",
+    ""
+   ],
+   [
+    "28-01-2002",
+    "8:30 PM",
+    "Platelet Count",
+    ">200",
+    "mL/min/1.73 m2",
+    "",
+    "5.1",
+    "low",
+    "Lipid panel",
+    "",
+    "2823-3"
+   ],
+   [
+    "2003-06-04",
+    "x",
+    "CRP",
+    "",
+    "mmol/L",
+    "",
+    "17,5",
+    "",
+    "CMP + UA",
+    "Northfield Lab (made up)",
+    "718-7"
+   ],
+   [
+    "2004-12-12",
+    "12:00 a.m.",
+    "Glucose",
+    "18,1 g/dL H",
+    "%",
+    "",
+    "5.1",
+    "A",
+    "Lipid panel",
+    "",
+    "2823-3"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

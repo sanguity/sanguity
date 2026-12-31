@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Sep 1st 2000",
+    "Hemoglobin",
+    "7.0",
+    "min",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-03-11T08:30:00Z",
+    "Glucose",
+    "140",
+    "min",
+    "two lines"
+   ],
+   [
+    "2003-08-19",
+    "Zorb",
+    "<5",
+    "ok",
+    ""
+   ],
+   [
+    "2004/12/28",
+    "Platelet Count",
+    "0,500",
+    "H",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

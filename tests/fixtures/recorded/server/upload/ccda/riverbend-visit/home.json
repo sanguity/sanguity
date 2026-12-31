@@ -1,0 +1,161 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 3,
+       "kinds": {
+        "med": 1,
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-08-14",
+       "to": "2026-08-14"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 3,
+     "kinds": {
+      "med": 1,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-08-14",
+     "to": "2026-08-14"
+    },
+    "flagged": [
+     {
+      "series": "Sodium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-08-14T22:35:00",
+      "day": "2026-08-14",
+      "value": "128",
+      "v": 128,
+      "flag": "L",
+      "lo": 135,
+      "hi": 145,
+      "edge": "",
+      "range": "135\u2013145",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "riverbend-visit.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 3,
+    "kinds": {
+     "lab": 1,
+     "med": 1,
+     "visit": 1
+    },
+    "series": 3,
+    "results": 3,
+    "problems": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-08-14",
+    "to": "2026-08-14"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

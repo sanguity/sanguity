@@ -1,0 +1,128 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:395b5178170952b1",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ce61b74e353a1bca",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "Creatinine, HGB",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "1",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "14.2",
+      "g/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine",
+    "key": "loinc:2161-8",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "HGB",
+    "key": "loinc:718-7",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      14.2,
+      null,
+      null,
+      "",
+      "14.2",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "01.07.2000 8.15",
+    "Sodium",
+    "4",
+    "mEq/L",
+    "normal"
+   ],
+   [
+    "2001-06-28",
+    "Sodium",
+    "4",
+    "mg/dL",
+    ""
+   ],
+   [
+    "",
+    "Hemoglobin",
+    "140",
+    "ng/mL",
+    ""
+   ],
+   [
+    "",
+    "HGB",
+    "<5",
+    "fL",
+    "a, b; c"
+   ],
+   [
+    "2004-06-11",
+    "Glucose",
+    "4,1",
+    "U/L",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

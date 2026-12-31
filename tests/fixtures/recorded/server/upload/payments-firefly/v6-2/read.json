@@ -1,0 +1,2342 @@
+{
+ "payments-firefly": {
+  "score": 0.95,
+  "cycle off": {
+   "importer": "payments-firefly",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": {
+    "total": 12,
+    "from": "2026-01-01",
+    "to": "2026-03-26",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Groceries",
+        "n": 2
+       },
+       {
+        "name": "Medical",
+        "n": 2
+       },
+       {
+        "name": "Pharmacy",
+        "n": 2
+       },
+       {
+        "name": "Dental",
+        "n": 1
+       },
+       {
+        "name": "Income",
+        "n": 1
+       },
+       {
+        "name": "Rent",
+        "n": 1
+       }
+      ],
+      "more": 0
+     },
+     {
+      "key": "tags",
+      "label": "Tags",
+      "items": [
+       {
+        "name": "HSA",
+        "n": 3
+       },
+       {
+        "name": "dental-2026",
+        "n": 1
+       }
+      ],
+      "more": 0
+     },
+     {
+      "key": "budgets",
+      "label": "Budgets",
+      "items": [
+       {
+        "name": "Health",
+        "n": 3
+       },
+       {
+        "name": "Household",
+        "n": 2
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "deposits",
+      "label": "Count deposits in these as refunds",
+      "on": true
+     }
+    ],
+    "words": null
+   },
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "payments-firefly",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": {
+    "total": 12,
+    "from": "2026-01-01",
+    "to": "2026-03-26",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Groceries",
+        "n": 2
+       },
+       {
+        "name": "Medical",
+        "n": 2
+       },
+       {
+        "name": "Pharmacy",
+        "n": 2
+       },
+       {
+        "name": "Dental",
+        "n": 1
+       },
+       {
+        "name": "Income",
+        "n": 1
+       },
+       {
+        "name": "Rent",
+        "n": 1
+       }
+      ],
+      "more": 0
+     },
+     {
+      "key": "tags",
+      "label": "Tags",
+      "items": [
+       {
+        "name": "HSA",
+        "n": 3
+       },
+       {
+        "name": "dental-2026",
+        "n": 1
+       }
+      ],
+      "more": 0
+     },
+     {
+      "key": "budgets",
+      "label": "Budgets",
+      "items": [
+       {
+        "name": "Health",
+        "n": 3
+       },
+       {
+        "name": "Household",
+        "n": 2
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "deposits",
+      "label": "Count deposits in these as refunds",
+      "on": true
+     }
+    ],
+    "words": null
+   },
+   "choice": null
+  }
+ },
+ "payments-csv": {
+  "score": 0.85,
+  "cycle off": {
+   "importer": "payments-csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-01-01",
+       "payee": "Opening balance",
+       "group": "Medical bills",
+       "amount": -1000.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:942549eb6888d906"
+      },
+      {
+       "d": "2026-03-01",
+       "payee": "March rent",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:d4f6daa0a9509202"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Office visit copay",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "",
+       "memo": "Card ending 4471 (fictional)",
+       "est": false,
+       "key": "payments-csv:h:813bf78721c12102"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "Prescription",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:676d9ad37ff61b05"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "Weekly shop",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:0eec48ac7d19d31a"
+      },
+      {
+       "d": "2026-03-20",
+       "payee": "Refund of overpayment",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:d84a99658385cc94"
+      },
+      {
+       "d": "2026-03-21",
+       "payee": "Cleaning",
+       "group": "Medical bills",
+       "amount": 95.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:ffc77f1d27c6dceb"
+      },
+      {
+       "d": "2026-03-24",
+       "payee": "Allergy tablets",
+       "group": "Medical bills",
+       "amount": 9.99,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:24269b126faffea8"
+      },
+      {
+       "d": "2026-03-24",
+       "payee": "Snacks",
+       "group": "Medical bills",
+       "amount": 4.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:6e16e8805473358d"
+      },
+      {
+       "d": "2026-03-26",
+       "payee": "Pharmacy abroad",
+       "group": "Pharmacy",
+       "amount": 30.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:a3c1206d328c85eb"
+      }
+     ]
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "firefly-export.csv: columns not read: user_id, group_id, journal_id, created_at, updated_at, group_title, primary_currency_code, pc_amount, source_name, source_iban, source_type, destination_name and 4 more.",
+    "firefly-export.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 2 positive as refunds.",
+    "Some amounts are in EUR. Costs converts no currency: it keeps each number as written and shows it in dollars.",
+    "Left out 2 rows that say contribution or deposit, as money put into an HSA or another account, or taken back from it, isn't a payment for care. If one is a payment, choose Change, untick Every row is care and choose its words."
+   ],
+   "signs": {
+    "firefly-export.csv": {
+     "out": "negative",
+     "payments": 8,
+     "refunds": 2,
+     "chosen": false
+    }
+   },
+   "dates": null,
+   "people": [],
+   "check": [
+    "Some amounts are in EUR. Costs converts no currency: it keeps each number as written and shows it in dollars.",
+    "Left out 2 rows that say contribution or deposit, as money put into an HSA or another account, or taken back from it, isn't a payment for care. If one is a payment, choose Change, untick Every row is care and choose its words."
+   ],
+   "choices": {
+    "total": 12,
+    "from": "2026-01-01",
+    "to": "2026-03-26",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Withdrawal",
+        "n": 8
+       },
+       {
+        "name": "Deposit",
+        "n": 2
+       },
+       {
+        "name": "Opening balance",
+        "n": 1
+       },
+       {
+        "name": "Transfer",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 12,
+     "suggested": [
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "all": true
+    },
+    "read": 12,
+    "kept": 10,
+    "left_out": [
+     {
+      "n": 2,
+      "what": "that say contribution or deposit"
+     }
+    ]
+   }
+  },
+  "cycle on": {
+   "importer": "payments-csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-01-01",
+       "payee": "Opening balance",
+       "group": "Medical bills",
+       "amount": -1000.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:942549eb6888d906"
+      },
+      {
+       "d": "2026-03-01",
+       "payee": "March rent",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:d4f6daa0a9509202"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Office visit copay",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "",
+       "memo": "Card ending 4471 (fictional)",
+       "est": false,
+       "key": "payments-csv:h:813bf78721c12102"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "Prescription",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:676d9ad37ff61b05"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "Weekly shop",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:0eec48ac7d19d31a"
+      },
+      {
+       "d": "2026-03-20",
+       "payee": "Refund of overpayment",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:d84a99658385cc94"
+      },
+      {
+       "d": "2026-03-21",
+       "payee": "Cleaning",
+       "group": "Medical bills",
+       "amount": 95.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:ffc77f1d27c6dceb"
+      },
+      {
+       "d": "2026-03-24",
+       "payee": "Allergy tablets",
+       "group": "Medical bills",
+       "amount": 9.99,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:24269b126faffea8"
+      },
+      {
+       "d": "2026-03-24",
+       "payee": "Snacks",
+       "group": "Medical bills",
+       "amount": 4.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:6e16e8805473358d"
+      },
+      {
+       "d": "2026-03-26",
+       "payee": "Pharmacy abroad",
+       "group": "Pharmacy",
+       "amount": 30.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:a3c1206d328c85eb"
+      }
+     ]
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "firefly-export.csv: columns not read: user_id, group_id, journal_id, created_at, updated_at, group_title, primary_currency_code, pc_amount, source_name, source_iban, source_type, destination_name and 4 more.",
+    "firefly-export.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 2 positive as refunds.",
+    "Some amounts are in EUR. Costs converts no currency: it keeps each number as written and shows it in dollars.",
+    "Left out 2 rows that say contribution or deposit, as money put into an HSA or another account, or taken back from it, isn't a payment for care. If one is a payment, choose Change, untick Every row is care and choose its words."
+   ],
+   "signs": {
+    "firefly-export.csv": {
+     "out": "negative",
+     "payments": 8,
+     "refunds": 2,
+     "chosen": false
+    }
+   },
+   "dates": null,
+   "people": [],
+   "check": [
+    "Some amounts are in EUR. Costs converts no currency: it keeps each number as written and shows it in dollars.",
+    "Left out 2 rows that say contribution or deposit, as money put into an HSA or another account, or taken back from it, isn't a payment for care. If one is a payment, choose Change, untick Every row is care and choose its words."
+   ],
+   "choices": {
+    "total": 12,
+    "from": "2026-01-01",
+    "to": "2026-03-26",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Withdrawal",
+        "n": 8
+       },
+       {
+        "name": "Deposit",
+        "n": 2
+       },
+       {
+        "name": "Opening balance",
+        "n": 1
+       },
+       {
+        "name": "Transfer",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 12,
+     "suggested": [
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "all": true
+    },
+    "read": 12,
+    "kept": 10,
+    "left_out": [
+     {
+      "n": 2,
+      "what": "that say contribution or deposit"
+     }
+    ]
+   }
+  }
+ },
+ "csv": {
+  "score": 0.5,
+  "cycle off": {
+   "importer": "csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-01T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Opening balance",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:1cc27ce3f8c8edfa",
+      "hidden": 1
+     },
+     {
+      "id": 2,
+      "t": "2026-01-01T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Opening balance",
+      "key": "csv:labday:2026-01-01",
+      "src": "CSV"
+     },
+     {
+      "id": 3,
+      "t": "2026-03-01T00:00:00-05:00",
+      "k": "labitem",
+      "title": "March rent",
+      "sub": "Rent",
+      "key": "csv:h:98b892a473be38e0",
+      "hidden": 1
+     },
+     {
+      "id": 4,
+      "t": "2026-03-01T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Rent",
+      "key": "csv:labday:2026-03-01",
+      "src": "CSV"
+     },
+     {
+      "id": 5,
+      "t": "2026-03-02T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Office visit copay",
+      "sub": "Medical",
+      "key": "csv:h:1339cdd8e18992a4",
+      "hidden": 1
+     },
+     {
+      "id": 6,
+      "t": "2026-03-02T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Medical",
+      "key": "csv:labday:2026-03-02",
+      "src": "CSV"
+     },
+     {
+      "id": 7,
+      "t": "2026-03-05T00:00:00+14:00",
+      "k": "labitem",
+      "title": "Prescription",
+      "sub": "Pharmacy",
+      "key": "csv:h:5bb42a5541d96c5b",
+      "hidden": 1
+     },
+     {
+      "id": 8,
+      "t": "2026-03-05T00:00:00+14:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Pharmacy",
+      "key": "csv:labday:2026-03-05",
+      "src": "CSV"
+     },
+     {
+      "id": 9,
+      "t": "2026-03-06T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Weekly shop",
+      "sub": "Groceries",
+      "key": "csv:h:304069aeb4aff73e",
+      "hidden": 1
+     },
+     {
+      "id": 10,
+      "t": "2026-03-06T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Groceries",
+      "key": "csv:labday:2026-03-06",
+      "src": "CSV"
+     },
+     {
+      "id": 11,
+      "t": "2026-03-15T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Salary",
+      "sub": "Income",
+      "key": "csv:h:26a5e3e7d4289ee5",
+      "hidden": 1
+     },
+     {
+      "id": 12,
+      "t": "2026-03-15T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Income",
+      "key": "csv:labday:2026-03-15",
+      "src": "CSV"
+     },
+     {
+      "id": 13,
+      "t": "2026-03-20T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Refund of overpayment",
+      "sub": "Medical",
+      "key": "csv:h:62fd60f2cc720f2c",
+      "hidden": 1
+     },
+     {
+      "id": 14,
+      "t": "2026-03-20T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Medical",
+      "key": "csv:labday:2026-03-20",
+      "src": "CSV"
+     },
+     {
+      "id": 15,
+      "t": "2026-03-21T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Cleaning",
+      "sub": "Dental",
+      "key": "csv:h:855e52cb5c3b9889",
+      "hidden": 1
+     },
+     {
+      "id": 16,
+      "t": "2026-03-21T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Dental",
+      "key": "csv:labday:2026-03-21",
+      "src": "CSV"
+     },
+     {
+      "id": 17,
+      "t": "2026-03-22T00:00:00-05:00",
+      "k": "labitem",
+      "title": "HSA contribution",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:e96e944ed9ec925c",
+      "hidden": 1
+     },
+     {
+      "id": 18,
+      "t": "2026-03-22T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "HSA contribution",
+      "key": "csv:labday:2026-03-22",
+      "src": "CSV"
+     },
+     {
+      "id": 19,
+      "t": "2026-03-24T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Snacks",
+      "sub": "Groceries",
+      "key": "csv:h:edba78e4b085724a",
+      "hidden": 1
+     },
+     {
+      "id": 20,
+      "t": "2026-03-24T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Allergy tablets",
+      "sub": "Pharmacy",
+      "key": "csv:h:dbf8af724556b60c",
+      "hidden": 1
+     },
+     {
+      "id": 21,
+      "t": "2026-03-24T00:00:00-05:00",
+      "k": "lab",
+      "title": "2 lab results",
+      "sub": "Groceries, Pharmacy",
+      "key": "csv:labday:2026-03-24",
+      "src": "CSV"
+     },
+     {
+      "id": 22,
+      "t": "2026-03-26T00:00:00+01:00",
+      "k": "labitem",
+      "title": "Pharmacy abroad",
+      "sub": "Pharmacy",
+      "key": "csv:h:8bceddb2567cb828",
+      "hidden": 1
+     },
+     {
+      "id": 23,
+      "t": "2026-03-26T00:00:00+01:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Pharmacy",
+      "key": "csv:labday:2026-03-26",
+      "src": "CSV"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Opening balance",
+      "name": "Opening balance",
+      "collected": "2026-01-01 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Opening balance",
+        "1000.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "result",
+      "order": "Rent",
+      "name": "March rent",
+      "collected": "2026-03-01 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "March rent",
+        "-1450.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       3
+      ]
+     },
+     "5": {
+      "type": "result",
+      "order": "Medical",
+      "name": "Office visit copay",
+      "collected": "2026-03-02 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Office visit copay",
+        "-40.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "6": {
+      "type": "labday",
+      "ids": [
+       5
+      ]
+     },
+     "7": {
+      "type": "result",
+      "order": "Pharmacy",
+      "name": "Prescription",
+      "collected": "2026-03-05 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Prescription",
+        "-12.50",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "8": {
+      "type": "labday",
+      "ids": [
+       7
+      ]
+     },
+     "9": {
+      "type": "result",
+      "order": "Groceries",
+      "name": "Weekly shop",
+      "collected": "2026-03-06 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Weekly shop",
+        "-86.20",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "10": {
+      "type": "labday",
+      "ids": [
+       9
+      ]
+     },
+     "11": {
+      "type": "result",
+      "order": "Income",
+      "name": "Salary",
+      "collected": "2026-03-15 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Salary",
+        "2300.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "12": {
+      "type": "labday",
+      "ids": [
+       11
+      ]
+     },
+     "13": {
+      "type": "result",
+      "order": "Medical",
+      "name": "Refund of overpayment",
+      "collected": "2026-03-20 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Refund of overpayment",
+        "15.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "14": {
+      "type": "labday",
+      "ids": [
+       13
+      ]
+     },
+     "15": {
+      "type": "result",
+      "order": "Dental",
+      "name": "Cleaning",
+      "collected": "2026-03-21 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Cleaning",
+        "-95.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "16": {
+      "type": "labday",
+      "ids": [
+       15
+      ]
+     },
+     "17": {
+      "type": "result",
+      "order": "HSA contribution",
+      "name": "HSA contribution",
+      "collected": "2026-03-22 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "HSA contribution",
+        "200.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "18": {
+      "type": "labday",
+      "ids": [
+       17
+      ]
+     },
+     "19": {
+      "type": "result",
+      "order": "Groceries",
+      "name": "Snacks",
+      "collected": "2026-03-24 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Snacks",
+        "-4.50",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "20": {
+      "type": "result",
+      "order": "Pharmacy",
+      "name": "Allergy tablets",
+      "collected": "2026-03-24 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Allergy tablets",
+        "-9.99",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "21": {
+      "type": "labday",
+      "ids": [
+       19,
+       20
+      ]
+     },
+     "22": {
+      "type": "result",
+      "order": "Pharmacy",
+      "name": "Pharmacy abroad",
+      "collected": "2026-03-26 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Pharmacy abroad",
+        "-30.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "23": {
+      "type": "labday",
+      "ids": [
+       22
+      ]
+     }
+    },
+    "labs": [
+     {
+      "name": "Allergy tablets",
+      "key": "csv:allergy tablets|",
+      "unit": "",
+      "panel": "Pharmacy",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-24T00:00:00-05:00",
+        -9.99,
+        null,
+        null,
+        "",
+        "-9.99",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Cleaning",
+      "key": "csv:cleaning|",
+      "unit": "",
+      "panel": "Dental",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-21T00:00:00-05:00",
+        -95.0,
+        null,
+        null,
+        "",
+        "-95.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "HSA contribution",
+      "key": "csv:hsa contribution|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-22T00:00:00-05:00",
+        200.0,
+        null,
+        null,
+        "",
+        "200.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "March rent",
+      "key": "csv:march rent|",
+      "unit": "",
+      "panel": "Rent",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-01T00:00:00-05:00",
+        -1450.0,
+        null,
+        null,
+        "",
+        "-1450.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Office visit copay",
+      "key": "csv:office visit copay|",
+      "unit": "",
+      "panel": "Medical",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T00:00:00-05:00",
+        -40.0,
+        null,
+        null,
+        "",
+        "-40.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Opening balance",
+      "key": "csv:opening balance|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-01-01T00:00:00-05:00",
+        1000.0,
+        null,
+        null,
+        "",
+        "1000.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Pharmacy abroad",
+      "key": "csv:pharmacy abroad|",
+      "unit": "",
+      "panel": "Pharmacy",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-26T00:00:00+01:00",
+        -30.0,
+        null,
+        null,
+        "",
+        "-30.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Prescription",
+      "key": "csv:prescription|",
+      "unit": "",
+      "panel": "Pharmacy",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-05T00:00:00+14:00",
+        -12.5,
+        null,
+        null,
+        "",
+        "-12.50",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Refund of overpayment",
+      "key": "csv:refund of overpayment|",
+      "unit": "",
+      "panel": "Medical",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-20T00:00:00-05:00",
+        15.0,
+        null,
+        null,
+        "",
+        "15.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Salary",
+      "key": "csv:salary|",
+      "unit": "",
+      "panel": "Income",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-15T00:00:00-05:00",
+        2300.0,
+        null,
+        null,
+        "",
+        "2300.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Snacks",
+      "key": "csv:snacks|",
+      "unit": "",
+      "panel": "Groceries",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-24T00:00:00-05:00",
+        -4.5,
+        null,
+        null,
+        "",
+        "-4.50",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Weekly shop",
+      "key": "csv:weekly shop|",
+      "unit": "",
+      "panel": "Groceries",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-06T00:00:00-05:00",
+        -86.2,
+        null,
+        null,
+        "",
+        "-86.20",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "costs": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "firefly-export.csv: the columns \u201cuser_id\u201d (column 1), \u201cgroup_id\u201d (column 2), \u201cjournal_id\u201d (column 3), \u201ccreated_at\u201d (column 4), \u201cupdated_at\u201d (column 5), \u201cgroup_title\u201d (column 6), \u201ctype\u201d (column 7), \u201ccurrency_code\u201d (column 8), \u201cprimary_currency_code\u201d (column 12), \u201cpc_amount\u201d (column 13), \u201csource_name\u201d (column 17), \u201csource_iban\u201d (column 18), and 7 more, weren't read."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-01T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Opening balance",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:1cc27ce3f8c8edfa",
+      "hidden": 1
+     },
+     {
+      "id": 2,
+      "t": "2026-01-01T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Opening balance",
+      "key": "csv:labday:2026-01-01",
+      "src": "CSV"
+     },
+     {
+      "id": 3,
+      "t": "2026-03-01T00:00:00-05:00",
+      "k": "labitem",
+      "title": "March rent",
+      "sub": "Rent",
+      "key": "csv:h:98b892a473be38e0",
+      "hidden": 1
+     },
+     {
+      "id": 4,
+      "t": "2026-03-01T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Rent",
+      "key": "csv:labday:2026-03-01",
+      "src": "CSV"
+     },
+     {
+      "id": 5,
+      "t": "2026-03-02T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Office visit copay",
+      "sub": "Medical",
+      "key": "csv:h:1339cdd8e18992a4",
+      "hidden": 1
+     },
+     {
+      "id": 6,
+      "t": "2026-03-02T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Medical",
+      "key": "csv:labday:2026-03-02",
+      "src": "CSV"
+     },
+     {
+      "id": 7,
+      "t": "2026-03-05T00:00:00+14:00",
+      "k": "labitem",
+      "title": "Prescription",
+      "sub": "Pharmacy",
+      "key": "csv:h:5bb42a5541d96c5b",
+      "hidden": 1
+     },
+     {
+      "id": 8,
+      "t": "2026-03-05T00:00:00+14:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Pharmacy",
+      "key": "csv:labday:2026-03-05",
+      "src": "CSV"
+     },
+     {
+      "id": 9,
+      "t": "2026-03-06T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Weekly shop",
+      "sub": "Groceries",
+      "key": "csv:h:304069aeb4aff73e",
+      "hidden": 1
+     },
+     {
+      "id": 10,
+      "t": "2026-03-06T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Groceries",
+      "key": "csv:labday:2026-03-06",
+      "src": "CSV"
+     },
+     {
+      "id": 11,
+      "t": "2026-03-15T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Salary",
+      "sub": "Income",
+      "key": "csv:h:26a5e3e7d4289ee5",
+      "hidden": 1
+     },
+     {
+      "id": 12,
+      "t": "2026-03-15T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Income",
+      "key": "csv:labday:2026-03-15",
+      "src": "CSV"
+     },
+     {
+      "id": 13,
+      "t": "2026-03-20T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Refund of overpayment",
+      "sub": "Medical",
+      "key": "csv:h:62fd60f2cc720f2c",
+      "hidden": 1
+     },
+     {
+      "id": 14,
+      "t": "2026-03-20T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Medical",
+      "key": "csv:labday:2026-03-20",
+      "src": "CSV"
+     },
+     {
+      "id": 15,
+      "t": "2026-03-21T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Cleaning",
+      "sub": "Dental",
+      "key": "csv:h:855e52cb5c3b9889",
+      "hidden": 1
+     },
+     {
+      "id": 16,
+      "t": "2026-03-21T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Dental",
+      "key": "csv:labday:2026-03-21",
+      "src": "CSV"
+     },
+     {
+      "id": 17,
+      "t": "2026-03-22T00:00:00-05:00",
+      "k": "labitem",
+      "title": "HSA contribution",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:e96e944ed9ec925c",
+      "hidden": 1
+     },
+     {
+      "id": 18,
+      "t": "2026-03-22T00:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "HSA contribution",
+      "key": "csv:labday:2026-03-22",
+      "src": "CSV"
+     },
+     {
+      "id": 19,
+      "t": "2026-03-24T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Snacks",
+      "sub": "Groceries",
+      "key": "csv:h:edba78e4b085724a",
+      "hidden": 1
+     },
+     {
+      "id": 20,
+      "t": "2026-03-24T00:00:00-05:00",
+      "k": "labitem",
+      "title": "Allergy tablets",
+      "sub": "Pharmacy",
+      "key": "csv:h:dbf8af724556b60c",
+      "hidden": 1
+     },
+     {
+      "id": 21,
+      "t": "2026-03-24T00:00:00-05:00",
+      "k": "lab",
+      "title": "2 lab results",
+      "sub": "Groceries, Pharmacy",
+      "key": "csv:labday:2026-03-24",
+      "src": "CSV"
+     },
+     {
+      "id": 22,
+      "t": "2026-03-26T00:00:00+01:00",
+      "k": "labitem",
+      "title": "Pharmacy abroad",
+      "sub": "Pharmacy",
+      "key": "csv:h:8bceddb2567cb828",
+      "hidden": 1
+     },
+     {
+      "id": 23,
+      "t": "2026-03-26T00:00:00+01:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Pharmacy",
+      "key": "csv:labday:2026-03-26",
+      "src": "CSV"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Opening balance",
+      "name": "Opening balance",
+      "collected": "2026-01-01 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Opening balance",
+        "1000.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "result",
+      "order": "Rent",
+      "name": "March rent",
+      "collected": "2026-03-01 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "March rent",
+        "-1450.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       3
+      ]
+     },
+     "5": {
+      "type": "result",
+      "order": "Medical",
+      "name": "Office visit copay",
+      "collected": "2026-03-02 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Office visit copay",
+        "-40.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "6": {
+      "type": "labday",
+      "ids": [
+       5
+      ]
+     },
+     "7": {
+      "type": "result",
+      "order": "Pharmacy",
+      "name": "Prescription",
+      "collected": "2026-03-05 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Prescription",
+        "-12.50",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "8": {
+      "type": "labday",
+      "ids": [
+       7
+      ]
+     },
+     "9": {
+      "type": "result",
+      "order": "Groceries",
+      "name": "Weekly shop",
+      "collected": "2026-03-06 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Weekly shop",
+        "-86.20",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "10": {
+      "type": "labday",
+      "ids": [
+       9
+      ]
+     },
+     "11": {
+      "type": "result",
+      "order": "Income",
+      "name": "Salary",
+      "collected": "2026-03-15 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Salary",
+        "2300.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "12": {
+      "type": "labday",
+      "ids": [
+       11
+      ]
+     },
+     "13": {
+      "type": "result",
+      "order": "Medical",
+      "name": "Refund of overpayment",
+      "collected": "2026-03-20 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Refund of overpayment",
+        "15.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "14": {
+      "type": "labday",
+      "ids": [
+       13
+      ]
+     },
+     "15": {
+      "type": "result",
+      "order": "Dental",
+      "name": "Cleaning",
+      "collected": "2026-03-21 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Cleaning",
+        "-95.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "16": {
+      "type": "labday",
+      "ids": [
+       15
+      ]
+     },
+     "17": {
+      "type": "result",
+      "order": "HSA contribution",
+      "name": "HSA contribution",
+      "collected": "2026-03-22 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "HSA contribution",
+        "200.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "18": {
+      "type": "labday",
+      "ids": [
+       17
+      ]
+     },
+     "19": {
+      "type": "result",
+      "order": "Groceries",
+      "name": "Snacks",
+      "collected": "2026-03-24 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Snacks",
+        "-4.50",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "20": {
+      "type": "result",
+      "order": "Pharmacy",
+      "name": "Allergy tablets",
+      "collected": "2026-03-24 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Allergy tablets",
+        "-9.99",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "21": {
+      "type": "labday",
+      "ids": [
+       19,
+       20
+      ]
+     },
+     "22": {
+      "type": "result",
+      "order": "Pharmacy",
+      "name": "Pharmacy abroad",
+      "collected": "2026-03-26 00:00",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Pharmacy abroad",
+        "-30.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "23": {
+      "type": "labday",
+      "ids": [
+       22
+      ]
+     }
+    },
+    "labs": [
+     {
+      "name": "Allergy tablets",
+      "key": "csv:allergy tablets|",
+      "unit": "",
+      "panel": "Pharmacy",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-24T00:00:00-05:00",
+        -9.99,
+        null,
+        null,
+        "",
+        "-9.99",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Cleaning",
+      "key": "csv:cleaning|",
+      "unit": "",
+      "panel": "Dental",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-21T00:00:00-05:00",
+        -95.0,
+        null,
+        null,
+        "",
+        "-95.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "HSA contribution",
+      "key": "csv:hsa contribution|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-22T00:00:00-05:00",
+        200.0,
+        null,
+        null,
+        "",
+        "200.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "March rent",
+      "key": "csv:march rent|",
+      "unit": "",
+      "panel": "Rent",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-01T00:00:00-05:00",
+        -1450.0,
+        null,
+        null,
+        "",
+        "-1450.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Office visit copay",
+      "key": "csv:office visit copay|",
+      "unit": "",
+      "panel": "Medical",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T00:00:00-05:00",
+        -40.0,
+        null,
+        null,
+        "",
+        "-40.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Opening balance",
+      "key": "csv:opening balance|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-01-01T00:00:00-05:00",
+        1000.0,
+        null,
+        null,
+        "",
+        "1000.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Pharmacy abroad",
+      "key": "csv:pharmacy abroad|",
+      "unit": "",
+      "panel": "Pharmacy",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-26T00:00:00+01:00",
+        -30.0,
+        null,
+        null,
+        "",
+        "-30.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Prescription",
+      "key": "csv:prescription|",
+      "unit": "",
+      "panel": "Pharmacy",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-05T00:00:00+14:00",
+        -12.5,
+        null,
+        null,
+        "",
+        "-12.50",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Refund of overpayment",
+      "key": "csv:refund of overpayment|",
+      "unit": "",
+      "panel": "Medical",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-20T00:00:00-05:00",
+        15.0,
+        null,
+        null,
+        "",
+        "15.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Salary",
+      "key": "csv:salary|",
+      "unit": "",
+      "panel": "Income",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-15T00:00:00-05:00",
+        2300.0,
+        null,
+        null,
+        "",
+        "2300.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Snacks",
+      "key": "csv:snacks|",
+      "unit": "",
+      "panel": "Groceries",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-24T00:00:00-05:00",
+        -4.5,
+        null,
+        null,
+        "",
+        "-4.50",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Weekly shop",
+      "key": "csv:weekly shop|",
+      "unit": "",
+      "panel": "Groceries",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-06T00:00:00-05:00",
+        -86.2,
+        null,
+        null,
+        "",
+        "-86.20",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "costs": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "firefly-export.csv: the columns \u201cuser_id\u201d (column 1), \u201cgroup_id\u201d (column 2), \u201cjournal_id\u201d (column 3), \u201ccreated_at\u201d (column 4), \u201cupdated_at\u201d (column 5), \u201cgroup_title\u201d (column 6), \u201ctype\u201d (column 7), \u201ccurrency_code\u201d (column 8), \u201cprimary_currency_code\u201d (column 12), \u201cpc_amount\u201d (column 13), \u201csource_name\u201d (column 17), \u201csource_iban\u201d (column 18), and 7 more, weren't read."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "firefly-export.csv has no column for the provider, the amount billed, what the plan paid and what you owe. Name the columns with a header such as the provider: 'Provider', 'Provider Name', 'Doctor'; the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: user_id, group_id, journal_id, created_at, updated_at, group_title, type, currency_code, amount, foreign_currency_code, foreign_amount, primary_currency_code, pc_amount, pc_foreign_amount, description, date, source_name, source_iban, source_type, destination_name, destination_iban, destination_type, reconciled, category, budget, bill, tags, notes, sepa_cc, sepa_ct_op, sepa_ct_id, sepa_db, sepa_country, sepa_ep, sepa_ci, sepa_batch_id, external_url, interest_date, book_date, process_date, due_date, payment_date, invoice_date, recurrence_id, internal_reference, bunq_payment_id, import_hash, import_hash_v2, external_id, original_source, recurrence_total, recurrence_count, recurrence_date."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "firefly-export.csv has no column for the provider, the amount billed, what the plan paid and what you owe. Name the columns with a header such as the provider: 'Provider', 'Provider Name', 'Doctor'; the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: user_id, group_id, journal_id, created_at, updated_at, group_title, type, currency_code, amount, foreign_currency_code, foreign_amount, primary_currency_code, pc_amount, pc_foreign_amount, description, date, source_name, source_iban, source_type, destination_name, destination_iban, destination_type, reconciled, category, budget, bill, tags, notes, sepa_cc, sepa_ct_op, sepa_ct_id, sepa_db, sepa_country, sepa_ep, sepa_ci, sepa_batch_id, external_url, interest_date, book_date, process_date, due_date, payment_date, invoice_date, recurrence_id, internal_reference, bunq_payment_id, import_hash, import_hash_v2, external_id, original_source, recurrence_total, recurrence_count, recurrence_date."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

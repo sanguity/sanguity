@@ -1,0 +1,259 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-12T08:15:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "CBC \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:dc1c039e9a77805a",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-12T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2000-11-12",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-06-10T00:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:df7b383a45fc83aa",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-06-10T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2001-06-10",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-09-23T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "H \u00b7 CSF panel",
+    "key": "csv:h:15dfc317b417faca",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-09-23T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "H",
+    "key": "csv:labday:2002-09-23",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2005-10-04T23:59:59",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Thyroid",
+    "key": "csv:h:db772d1e30397243",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2005-10-04T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2005-10-04",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CRP",
+    "collected": "2000-11-12 08:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "negativ",
+      "x10^3/uL",
+      "3.5 - 100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Zorb",
+    "collected": "2001-06-10 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "negativ",
+      "mm/hr",
+      "<=5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "H",
+    "name": "Platelet Count",
+    "collected": "2002-09-23",
+    "lab": "CSF panel",
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1O.2",
+      "\u03bcg/L",
+      "3 - 5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Sodium",
+    "collected": "2005-10-04 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "<5",
+      "mEq/L",
+      "<=5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "mEq/L",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2005-10-04T23:59:59",
+      5,
+      null,
+      5.1,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "x10^3/uL",
+    "panel": "CBC",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-11-12T08:15:00",
+      "negativ"
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "\u03bcg/L",
+    "panel": "H",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2002-09-23T12:00:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|mm/hr",
+    "unit": "mm/hr",
+    "panel": "CSF panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2001-06-10T00:00:00",
+      "negativ"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 5 ('31/31/2025'), l.csv line 6 ('31/31/2025').",
+  "Skipped 1 row with no test name: l.csv line 8.",
+  "3 values aren't a number, so they were kept as a text result, not charted: l.csv line 2 ('negativ'), l.csv line 3 ('negativ'), l.csv line 4 ('1O.2')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

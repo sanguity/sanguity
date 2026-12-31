@@ -1,0 +1,83 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "A",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e7d96d811d007b63",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "A",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "A",
+    "name": "A",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "A",
+      "1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "A",
+    "key": "csv:a|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: more than one column could be the result value: \u201cValue\u201d (column 3) was read, and \u201cValue\u201d (column 4), \u201cValue\u201d (column 5), \u201cValue\u201d (column 6), \u201cValue\u201d (column 7), \u201cValue\u201d (column 8), \u201cValue\u201d (column 9), \u201cValue\u201d (column 10), \u201cValue\u201d (column 11), \u201cValue\u201d (column 12), \u201cValue\u201d (column 13), \u201cValue\u201d (column 14), \u201cValue\u201d (column 15), and 3 more were left out. If that's the wrong one, take it out of the file and upload it again."
+  }
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

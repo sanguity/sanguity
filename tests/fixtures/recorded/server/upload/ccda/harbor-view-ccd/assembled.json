@@ -1,0 +1,91 @@
+{
+ "problems": [
+  {
+   "name": "Allergy: Penicillin G (Hives)",
+   "type": "Allergy",
+   "date": "2010-01-01",
+   "status": "Active",
+   "src": "Harbor View Clinic",
+   "substance": "Penicillin G",
+   "reactions": [
+    "Hives"
+   ],
+   "severity": "Moderate",
+   "criticality": "High",
+   "code": "7980",
+   "system": "RxNorm",
+   "key": "ccda:2.16.840.1.113883.19.5.77777.5^AL-PCN"
+  }
+ ],
+ "clinicWeights": [],
+ "imports": {
+  "1": {
+   "label": "C-CDA health summary (XML)",
+   "origin": "upload",
+   "format": "ccda",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-04-10T12:00:00",
+   "k": "immunization",
+   "title": "Hepatitis B vaccine",
+   "sub": "Dose 2 \u00b7 Harbor View Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.77777.3^IMM-HEPB-2",
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-10-02T10:15:00-05:00",
+   "k": "immunization",
+   "title": "Influenza vaccine",
+   "sub": "Dose 1 \u00b7 Sam Ortega RN \u00b7 Harbor View Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.77777.3^IMM-FLU-2025",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "immunization",
+   "vaccine": "Hepatitis B vaccine",
+   "code": "43",
+   "system": "CVX",
+   "dose": "2",
+   "lot": "FICT-HEPB-07",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  },
+  "2": {
+   "type": "immunization",
+   "vaccine": "Influenza vaccine",
+   "code": "150",
+   "system": "CVX",
+   "dose": "1",
+   "amount": "0.5 mL",
+   "route": "Intramuscular",
+   "site": "Left deltoid",
+   "lot": "FICT-FLU-11",
+   "manufacturer": "Fictional Vaccines Inc.",
+   "performer": "Sam Ortega RN",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  }
+ },
+ "labs": [],
+ "costs": [],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

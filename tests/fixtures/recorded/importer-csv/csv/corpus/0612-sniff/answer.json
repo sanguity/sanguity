@@ -1,0 +1,45 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-12-01",
+    "Kalium",
+    "18",
+    "1 g/dL H",
+    "high"
+   ],
+   [
+    "2001-06-13",
+    "Kalium",
+    "<5",
+    "H",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

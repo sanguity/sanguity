@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "Sep 1st 2000",
+    "Glucose",
+    "7.0",
+    "ok",
+    "normal"
+   ],
+   [
+    "1 Jan 2001",
+    "Creatinine",
+    "7.0",
+    "normal",
+    ""
+   ],
+   [
+    "Jul 13, 2003",
+    "CRP",
+    "4.1",
+    "min",
+    "xxxxx"
+   ],
+   [
+    "Nov 1st 2004",
+    "",
+    ">200",
+    "min",
+    ""
+   ],
+   [
+    "",
+    "Kalium",
+    "<5",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

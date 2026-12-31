@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-11-12",
+    "Sodium",
+    "12 H",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "Jan 28, 2002",
+    "HGB",
+    "negativ",
+    "mg/dL",
+    "two lines"
+   ],
+   [
+    "2003-11-11",
+    "Sodium",
+    "negativ",
+    "10^9/L",
+    ""
+   ],
+   [
+    "2004-12-04T08:30:00Z",
+    "Zorb",
+    "negativ",
+    "10^9/L",
+    "xxxxx"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

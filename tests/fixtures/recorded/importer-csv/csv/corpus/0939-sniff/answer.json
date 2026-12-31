@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "Sep 12th 2000",
+    "CRP",
+    "<5",
+    "mIU/L",
+    "two lines"
+   ],
+   [
+    "Aug 2nd 2001",
+    "Zorb",
+    ">200",
+    "g/dL",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "Zorb",
+    ">200",
+    "K/uL",
+    ""
+   ],
+   [
+    "2003-08-01",
+    "Creatinine",
+    "7.0",
+    "mmol/L",
+    "two lines"
+   ],
+   [
+    "2004-8-13",
+    "CRP",
+    "140",
+    "mg/dL",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,630 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 8,
+     "bytes": 2512,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "clinical-records/AllergyIntolerance-J1K2.json",
+       "n": 255
+      },
+      {
+       "f": "1bcccea696762e6116c6e9c92d99bf35",
+       "p": "clinical-records/Condition-E5F6.json",
+       "n": 199
+      },
+      {
+       "f": "8d82ca6386d2c96e760e819b85c924c3",
+       "p": "clinical-records/Encounter-G7H8.json",
+       "n": 248
+      },
+      {
+       "f": "fed8b6b8357e44cd3129903ac1d45597",
+       "p": "clinical-records/Immunization-L3M4.json",
+       "n": 314
+      },
+      {
+       "f": "e3e6b605b99e8306dda748a61e029a8a",
+       "p": "clinical-records/Immunization-Q7R8.json",
+       "n": 255
+      },
+      {
+       "f": "df0e7337420c13f8f5d40f6ce079d1b9",
+       "p": "clinical-records/MedicationOrder-C3D4.json",
+       "n": 314
+      },
+      {
+       "f": "ef3f6df0148ded7e8a34888d396cab3b",
+       "p": "clinical-records/Observation-A1B2.json",
+       "n": 568
+      },
+      {
+       "f": "9492a875f74ac6f3aa202f4ad9892fed",
+       "p": "clinical-records/Procedure-N5P6.json",
+       "n": 359
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQWxsZXJneUludG9sZXJhbmNlIiwKICAiaWQiOiAiSjFLMiIsCiAgInN0YXR1cyI6ICJhY3RpdmUiLAogICJjcml0aWNhbGl0eSI6ICJDUklUTCIsCiAgInN1YnN0YW5jZSI6IHsidGV4dCI6ICJQZW5pY2lsbGluIn0sCiAgInJlY29yZGVkRGF0ZSI6ICIyMDI0LTA1LTIwIiwKICAicmVhY3Rpb24iOiBbeyJtYW5pZmVzdGF0aW9uIjogW3sidGV4dCI6ICJIaXZlcyJ9LCB7InRleHQiOiAiSXRjaGluZyJ9XX1dCn0K"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQ29uZGl0aW9uIiwKICAiaWQiOiAiRTVGNiIsCiAgImNsaW5pY2FsU3RhdHVzIjogImFjdGl2ZSIsCiAgInZlcmlmaWNhdGlvblN0YXR1cyI6ICJjb25maXJtZWQiLAogICJjb2RlIjogeyJ0ZXh0IjogIlNlYXNvbmFsIGFsbGVyZ2ljIHJoaW5pdGlzIn0sCiAgImRhdGVSZWNvcmRlZCI6ICIyMDIzLTA0LTAyIgp9Cg=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiRW5jb3VudGVyIiwKICAiaWQiOiAiRzdIOCIsCiAgInN0YXR1cyI6ICJmaW5pc2hlZCIsCiAgImNsYXNzIjogImlucGF0aWVudCIsCiAgInR5cGUiOiBbeyJ0ZXh0IjogIklucGF0aWVudCBhZG1pc3Npb24ifV0sCiAgInBlcmlvZCI6IHsic3RhcnQiOiAiMjAyNC0wMi0wM1QxODowMDowMFoifSwKICAic2VydmljZVByb3ZpZGVyIjogeyJkaXNwbGF5IjogIkhhcmJvciBWaWV3IEhvc3BpdGFsIn0KfQo="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/fed8b6b8357e44cd3129903ac1d45597",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiSW1tdW5pemF0aW9uIiwKICAiaWQiOiAiTDNNNCIsCiAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICJkYXRlIjogIjIwMjQtMTAtMDEiLAogICJ3YXNOb3RHaXZlbiI6IGZhbHNlLAogICJyZXBvcnRlZCI6IGZhbHNlLAogICJ2YWNjaW5lQ29kZSI6IHsidGV4dCI6ICJJbmZsdWVuemEsIHNlYXNvbmFsLCBpbmplY3RhYmxlIn0sCiAgImxvdE51bWJlciI6ICJGSUNULTAwNDIiLAogICJzaXRlIjogeyJ0ZXh0IjogIkxlZnQgYXJtIn0sCiAgInBlcmZvcm1lciI6IHsiZGlzcGxheSI6ICJBdmVyeSBMaW4sIFJOIn0KfQo="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/e3e6b605b99e8306dda748a61e029a8a",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiSW1tdW5pemF0aW9uIiwKICAiaWQiOiAiUTdSOCIsCiAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICJkYXRlIjogIjIwMjQtMTEtMDUiLAogICJ3YXNOb3RHaXZlbiI6IHRydWUsCiAgInZhY2NpbmVDb2RlIjogeyJ0ZXh0IjogIlRldGFudXMgYW5kIGRpcGh0aGVyaWEgdG94b2lkcyJ9LAogICJleHBsYW5hdGlvbiI6IHsicmVhc29uTm90R2l2ZW4iOiBbeyJ0ZXh0IjogIlBhdGllbnQgZGVjbGluZWQifV19Cn0K"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/df0e7337420c13f8f5d40f6ce079d1b9",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvbk9yZGVyIiwKICAiaWQiOiAiQzNENCIsCiAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICJkYXRlV3JpdHRlbiI6ICIyMDI0LTA5LTEyIiwKICAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJBbW94aWNpbGxpbiA1MDAgbWcgY2Fwc3VsZSJ9LAogICJwcmVzY3JpYmVyIjogeyJkaXNwbGF5IjogIkRyLiBKYW1pZSBQYXRlbCJ9LAogICJkb3NhZ2VJbnN0cnVjdGlvbiI6IFt7InRleHQiOiAiVGFrZSAxIGNhcHN1bGUgdGhyZWUgdGltZXMgZGFpbHkgZm9yIDEwIGRheXMifV0KfQo="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/ef3f6df0148ded7e8a34888d396cab3b",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLAogICJpZCI6ICJBMUIyIiwKICAic3RhdHVzIjogImZpbmFsIiwKICAiY2F0ZWdvcnkiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vaGw3Lm9yZy9maGlyL29ic2VydmF0aW9uLWNhdGVnb3J5IiwgImNvZGUiOiAibGFib3JhdG9yeSJ9XX0sCiAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiMjA5My0zIiwgImRpc3BsYXkiOiAiQ2hvbGVzdGVyb2wifV0sICJ0ZXh0IjogIkNIT0xFU1RFUk9MLCBUT1RBTCJ9LAogICJlZmZlY3RpdmVEYXRlVGltZSI6ICIyMDI0LTA5LTEyVDA4OjA1OjAwWiIsCiAgImlzc3VlZCI6ICIyMDI0LTA5LTEyVDE0OjAwOjAwWiIsCiAgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMjEyLCAidW5pdCI6ICJtZy9kTCJ9LAogICJyZWZlcmVuY2VSYW5nZSI6IFt7ImhpZ2giOiB7InZhbHVlIjogMTk5LCAidW5pdCI6ICJtZy9kTCJ9fV0sCiAgInBlcmZvcm1lciI6IFt7ImRpc3BsYXkiOiAiSGFyYm9yIFZpZXcgTWVkaWNhbCBHcm91cCJ9XQp9Cg=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/9492a875f74ac6f3aa202f4ad9892fed",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiUHJvY2VkdXJlIiwKICAiaWQiOiAiTjVQNiIsCiAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICJjb2RlIjogeyJ0ZXh0IjogIlJlbW92YWwgb2Ygc2tpbiBsZXNpb24ifSwKICAicGVyZm9ybWVkRGF0ZVRpbWUiOiAiMjAyNC0wNi0xNFQxMDozMDowMFoiLAogICJwZXJmb3JtZXIiOiBbeyJhY3RvciI6IHsiZGlzcGxheSI6ICJEci4gSmFtaWUgUGF0ZWwifX1dLAogICJsb2NhdGlvbiI6IHsiZGlzcGxheSI6ICJIYXJib3IgVmlldyBIb3NwaXRhbCJ9LAogICJib2R5U2l0ZSI6IFt7InRleHQiOiAiTGVmdCBmb3JlYXJtIn1dLAogICJub3RlcyI6IFt7InRleHQiOiAiSGVhbGVkIHdlbGwifV0KfQo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 3,
+      "t": "2024-02-03T18:00:00+00:00",
+      "k": "stay",
+      "title": "Hospital stay \u00b7 Harbor View Hospital",
+      "sub": "Harbor View Hospital \u00b7 same day",
+      "end": "2024-02-03T23:59:00",
+      "key": "fhir:Encounter/G7H8"
+     },
+     {
+      "id": 6,
+      "t": "2024-06-14T10:30:00+00:00",
+      "k": "procedure",
+      "title": "Removal of skin lesion",
+      "sub": "Dr. Jamie Patel \u00b7 Harbor View Hospital",
+      "key": "fhir:Procedure/N5P6"
+     },
+     {
+      "id": 1,
+      "t": "2024-09-12T08:05:00+00:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "abn": 1,
+      "hidden": 1,
+      "key": "fhir:labitem:2024-09-12"
+     },
+     {
+      "id": 2,
+      "t": "2024-09-12T08:05:00+00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Lab results",
+      "abn": 1,
+      "key": "fhir:labday:2024-09-12"
+     },
+     {
+      "id": 5,
+      "t": "2024-09-12T12:00:00",
+      "k": "med",
+      "title": "Amoxicillin 500 mg capsule",
+      "sub": "Take 1 capsule three times daily for 10 days \u00b7 Completed",
+      "key": "fhir:MedicationOrder/C3D4"
+     },
+     {
+      "id": 4,
+      "t": "2024-10-01T12:00:00",
+      "k": "immunization",
+      "title": "Influenza, seasonal, injectable",
+      "sub": "Avery Lin, RN",
+      "key": "fhir:Immunization/L3M4"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2024-09-12 08:05",
+      "resulted": "2024-09-12",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "CHOLESTEROL, TOTAL",
+        "212",
+        "mg/dL",
+        "<= 199",
+        "H"
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/A1B2"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "stay",
+      "admit": "2024-02-03T18:00:00+00:00",
+      "discharge": "",
+      "where": "Harbor View Hospital",
+      "how": "FHIR encounter"
+     },
+     "4": {
+      "type": "immunization",
+      "vaccine": "Influenza, seasonal, injectable",
+      "site": "Left arm",
+      "lot": "FICT-0042",
+      "performer": "Avery Lin, RN",
+      "status": "Completed",
+      "src": "Avery Lin, RN"
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 capsule three times daily for 10 days",
+      "status": "Completed",
+      "src": "Dr. Jamie Patel",
+      "prescriber": "Dr. Jamie Patel"
+     },
+     "6": {
+      "type": "result",
+      "order": "Removal of skin lesion",
+      "name": "Removal of skin lesion",
+      "collected": "2024-06-14 10:30",
+      "resulted": "2024-06-14",
+      "provider": "Dr. Jamie Patel",
+      "status": "Completed",
+      "lab": "Harbor View Hospital",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Body site",
+        "Left forearm",
+        0
+       ],
+       [
+        "Notes",
+        "Healed well",
+        0
+       ]
+      ],
+      "comments": []
+     }
+    },
+    "labs": [
+     {
+      "name": "Total Cholesterol",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "2093-3",
+      "key": "loinc:2093-3",
+      "pts": [
+       [
+        "2024-09-12T08:05:00+00:00",
+        212,
+        null,
+        199,
+        "H",
+        "212",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Seasonal allergic rhinitis",
+      "type": "Diagnosis",
+      "date": "2023-04-02",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/E5F6"
+     },
+     {
+      "name": "Allergy: Penicillin (Hives, Itching)",
+      "type": "Allergy",
+      "date": "2024-05-20",
+      "status": "Active",
+      "src": "",
+      "substance": "Penicillin",
+      "reactions": [
+       "Hives",
+       "Itching"
+      ],
+      "criticality": "Low",
+      "key": "fhir:AllergyIntolerance/J1K2"
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "watch": null,
+   "paths": [
+    "clinical-records/AllergyIntolerance-J1K2.json",
+    "clinical-records/Condition-E5F6.json",
+    "clinical-records/Encounter-G7H8.json",
+    "clinical-records/Immunization-L3M4.json",
+    "clinical-records/Immunization-Q7R8.json",
+    "clinical-records/MedicationOrder-C3D4.json",
+    "clinical-records/Observation-A1B2.json",
+    "clinical-records/Procedure-N5P6.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 5,
+     "kinds": {
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "procedure": 1,
+      "stay": 1
+     },
+     "series": 1,
+     "results": 1,
+     "allergies": 1,
+     "problems": 1,
+     "documents": 0
+    },
+    "range": {
+     "from": "2024-02-03",
+     "to": "2024-10-01"
+    },
+    "samples": {
+     "events": {
+      "immunization": [
+       {
+        "t": "2024-10-01T12:00:00",
+        "title": "Influenza, seasonal, injectable"
+       }
+      ],
+      "lab": [
+       {
+        "t": "2024-09-12T08:05:00+00:00",
+        "title": "1 lab result"
+       }
+      ],
+      "med": [
+       {
+        "t": "2024-09-12T12:00:00",
+        "title": "Amoxicillin 500 mg capsule"
+       }
+      ],
+      "procedure": [
+       {
+        "t": "2024-06-14T10:30:00+00:00",
+        "title": "Removal of skin lesion"
+       }
+      ],
+      "stay": [
+       {
+        "t": "2024-02-03T18:00:00+00:00",
+        "title": "Hospital stay \u00b7 Harbor View Hospital"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2024-09-12T08:05:00+00:00",
+       "name": "Total Cholesterol",
+       "value": "212",
+       "unit": "mg/dL"
+      }
+     ],
+     "allergies": [
+      {
+       "t": "2024-05-20",
+       "title": "Allergy: Penicillin (Hives, Itching)"
+      }
+     ],
+     "problems": [
+      {
+       "t": "2023-04-02",
+       "title": "Seasonal allergic rhinitis"
+      }
+     ],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 5,
+     "kinds": {
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "procedure": 1,
+      "stay": 1
+     },
+     "series": 1,
+     "results": 1,
+     "allergies": 1,
+     "problems": 1
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

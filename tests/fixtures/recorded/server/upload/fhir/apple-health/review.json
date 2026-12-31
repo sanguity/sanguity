@@ -1,0 +1,214 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1,
+     "stay": 1
+    },
+    "series": 1,
+    "results": 1,
+    "allergies": 1,
+    "problems": 1,
+    "documents": 0
+   },
+   "samples": {
+    "events": {
+     "immunization": [
+      {
+       "t": "2024-10-01T12:00:00",
+       "title": "Influenza, seasonal, injectable"
+      }
+     ],
+     "lab": [
+      {
+       "t": "2024-09-12T08:05:00+00:00",
+       "title": "1 lab result"
+      }
+     ],
+     "med": [
+      {
+       "t": "2024-09-12T12:00:00",
+       "title": "Amoxicillin 500 mg capsule"
+      }
+     ],
+     "procedure": [
+      {
+       "t": "2024-06-14T10:30:00+00:00",
+       "title": "Removal of skin lesion"
+      }
+     ],
+     "stay": [
+      {
+       "t": "2024-02-03T18:00:00+00:00",
+       "title": "Hospital stay \u00b7 Harbor View Hospital"
+      }
+     ]
+    },
+    "results": [
+     {
+      "t": "2024-09-12T08:05:00+00:00",
+      "name": "Total Cholesterol",
+      "value": "212",
+      "unit": "mg/dL"
+     }
+    ],
+    "allergies": [
+     {
+      "t": "2024-05-20",
+      "title": "Allergy: Penicillin (Hives, Itching)"
+     }
+    ],
+    "problems": [
+     {
+      "t": "2023-04-02",
+      "title": "Seasonal allergic rhinitis"
+     }
+    ],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2024-02-03",
+    "to": "2024-10-01"
+   },
+   "total": {
+    "events": 5,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1,
+     "stay": 1
+    },
+    "series": 1,
+    "results": 1,
+    "allergies": 1,
+    "problems": 1
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "fhir",
+  "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+  "counts": {
+   "events": 5,
+   "kinds": {
+    "immunization": 1,
+    "lab": 1,
+    "med": 1,
+    "procedure": 1,
+    "stay": 1
+   },
+   "series": 1,
+   "results": 1,
+   "allergies": 1,
+   "problems": 1,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2024-02-03",
+   "to": "2024-10-01"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Jul 1",
+    "2000",
+    "Glucose",
+    "7.0",
+    "10^9/L"
+   ],
+   [
+    "28/04/2001",
+    "HGB",
+    "0,500",
+    "U/L",
+    "xxxxx"
+   ],
+   [
+    "28/04/2001",
+    "HGB",
+    "0,500",
+    "U/L",
+    "xxxxx"
+   ],
+   [
+    "200205010830",
+    "Platelet Count",
+    "4",
+    "mL/min/1.73 m2",
+    "two lines"
+   ],
+   [
+    "2003-01-01",
+    "Creatinine",
+    "140",
+    "mg/dL",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

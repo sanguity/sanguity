@@ -1,0 +1,1782 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "fhir",
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "lab": 5,
+      "med": 3
+     },
+     "series": 5,
+     "results": 5,
+     "problems": 2,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 2,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "fhir",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0,
+     "changed": 2,
+     "updated": 2
+    },
+    "job": 2,
+    "skipped": {
+     "events": 5,
+     "kinds": {
+      "lab": 4,
+      "med": 1
+     },
+     "results": 2,
+     "other": 1
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 3,
+   "at": 1794744120,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "fhir",
+    "counts": {
+     "events": 3,
+     "kinds": {
+      "lab": 2,
+      "med": 1
+     },
+     "series": 2,
+     "results": 2,
+     "documents": 0
+    },
+    "job": 3,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 4,
+   "at": 1794744180,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "job": 4,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 5,
+   "at": 1794744240,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "job": 5,
+    "skipped": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-10T12:00:00",
+    "k": "med",
+    "title": "Madeupine",
+    "sub": "Stopped",
+    "key": "fhir:MedicationRequest/newer-med",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "at": "2026-04-01T00:00:00Z",
+     "of": "2026-02-07"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "One a day",
+    "status": "Stopped",
+    "src": ""
+   },
+   "cost": null,
+   "cost_seq": 0,
+   "key_hash": "3556e2446fb72d355c39243a69638c8a"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-10T12:00:00",
+    "k": "med",
+    "title": "Fakeprol",
+    "sub": "Active",
+    "key": "fhir:MedicationRequest/older-med",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "at": "2026-03-01T00:00:00Z",
+     "of": "2026-02-09"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "",
+    "status": "Active",
+    "src": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "09345e2748ad3e5f0cfcff42df19da4d"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-10T12:00:00",
+    "k": "med",
+    "title": "Inventol",
+    "sub": "Active",
+    "key": "fhir:MedicationRequest/other-med",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "at": "2026-02-01T00:00:00Z",
+     "of": "2026-02-09"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "",
+    "status": "Active",
+    "src": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f279ce01be3facc173266e9c3f800d6e"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-01T09:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-02-01",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "rows": {
+      "fhir:Observation/updated": {
+       "of": "",
+       "at": "2026-04-01T00:00:00Z"
+      }
+     }
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2026-02-01 09:00",
+    "resulted": "2026-02-01",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Made updated",
+      "105",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/updated"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "8ef05f93ec071a8d2850832746f3ecaf"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-01T09:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-02-01"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     4
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "0fd61abf0881117569aaef03f9253dd3"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-03T09:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-02-03",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "rows": {
+      "fhir:Observation/older": {
+       "at": "2026-03-01T00:00:00Z"
+      }
+     }
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2026-02-03 09:00",
+    "resulted": "2026-02-03",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Made older",
+      "100",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/older"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e664ace46c46640f7a0545fa82a9a380"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-03T09:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-02-03"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     6
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "cf44cc4d0605b06b6885423e6b24e278"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-05T09:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-02-05",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "rows": {
+      "fhir:Observation/unsure": {
+       "of": ""
+      }
+     }
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2026-02-05 09:00",
+    "resulted": "2026-02-05",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Made unsure",
+      "105",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/unsure"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "18c0750afdc42489c70d57f7ce9b3181"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-05T09:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-02-05"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     8
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "9df11d4452e4334eb06e154bf9508831"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-07T09:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-02-07",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "rows": {
+      "fhir:Observation/unchanged": {
+       "at": "2026-02-08T00:00:00Z"
+      }
+     }
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2026-02-07 09:00",
+    "resulted": "2026-02-07",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Made unchanged",
+      "100",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/unchanged"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "73daf6dd98a3c2bbc1fb662ad1755a15"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-07T09:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-02-07"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     10
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "fa4f4379630f1dc5378a7a27413e764d"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-09T09:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-02-09",
+    "ver": {
+     "server": "https://a.example/fhir",
+     "rows": {
+      "fhir:Observation/elsewhere": {
+       "at": "2026-02-10T00:00:00Z"
+      }
+     }
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2026-02-09 09:00",
+    "resulted": "2026-02-09",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Made elsewhere",
+      "100",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/elsewhere"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "20e02be7317b62e34c9f776ed5414cd8"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-09T09:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-02-09"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     12
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f9946fe00bc197f767544751e3e9b6a5"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2026-01-10T12:00:00",
+    "k": "med",
+    "title": "Inventol",
+    "sub": "Stopped",
+    "key": "fhir:https://b.example/fhir|MedicationRequest/other-med",
+    "ver": {
+     "server": "https://b.example/fhir",
+     "at": "2026-04-01T00:00:00Z",
+     "of": "2026-02-09"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "",
+    "status": "Stopped",
+    "src": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1b38ffb85100528035026115d8cb4cd3"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2026-02-07T09:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-02-07",
+    "ver": {
+     "server": "https://b.example/fhir",
+     "rows": {
+      "fhir:Observation/ranged": {
+       "at": "2026-02-08T00:00:00Z"
+      }
+     }
+    },
+    "abn": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2026-02-07 09:00",
+    "resulted": "2026-02-07",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Made ranged",
+      "100",
+      "mg/dL",
+      "70 - 99",
+      "H"
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/ranged"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "73daf6dd98a3c2bbc1fb662ad1755a15"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2026-02-07T09:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-02-07",
+    "abn": 1
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "fa4f4379630f1dc5378a7a27413e764d"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2026-02-09T09:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-02-09",
+    "ver": {
+     "server": "https://b.example/fhir",
+     "rows": {
+      "fhir:Observation/elsewhere": {
+       "at": "2026-04-01T00:00:00Z"
+      }
+     }
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2026-02-09 09:00",
+    "resulted": "2026-02-09",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Made elsewhere",
+      "105",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/elsewhere"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "20e02be7317b62e34c9f776ed5414cd8"
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2026-02-09T09:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-02-09"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f9946fe00bc197f767544751e3e9b6a5"
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "key": "made:two",
+    "t": "2025-04-01T09:00:00",
+    "k": "visit",
+    "title": "Made-up visit",
+    "sub": "",
+    "ver": {
+     "of": "2025-04-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "064cab009c6f5713bf89aed5a92833cb"
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 5,
+   "body": {
+    "key": "made:two",
+    "t": "2025-04-01T09:00:00",
+    "k": "visit",
+    "title": "Made-up visit, the other",
+    "sub": "",
+    "ver": {
+     "of": "2025-04-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "064cab009c6f5713bf89aed5a92833cb"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "fhir",
+   "meta": {
+    "source": "FHIR import",
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Made-up ache",
+      "type": "Diagnosis",
+      "date": "2026-01-10",
+      "status": "Resolved",
+      "src": "",
+      "key": "fhir:Condition/newer-problem",
+      "ver": {
+       "server": "https://a.example/fhir",
+       "at": "2026-04-01T00:00:00Z",
+       "of": "2026-02-07"
+      }
+     },
+     {
+      "name": "Made-up itch",
+      "type": "Diagnosis",
+      "date": "2026-01-10",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/older-problem",
+      "ver": {
+       "server": "https://a.example/fhir",
+       "at": "2026-03-01T00:00:00Z",
+       "of": "2026-02-09"
+      }
+     }
+    ],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "fhir",
+   "meta": {
+    "source": "FHIR import",
+    "upcoming": [],
+    "problems": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "fhir",
+   "meta": {
+    "source": "FHIR import",
+    "upcoming": [],
+    "problems": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "at": 1794744180,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "at": 1794744240,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "fhir",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "lab": 5,
+      "med": 3
+     },
+     "series": 5,
+     "results": 5,
+     "problems": 2,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-09"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "upload_id": 2,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "fhir",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0,
+     "changed": 2,
+     "updated": 2
+    },
+    "range": null,
+    "skipped": {
+     "events": 5,
+     "kinds": {
+      "lab": 4,
+      "med": 1
+     },
+     "results": 2,
+     "other": 1
+    },
+    "held_by": {
+     "1": {
+      "records": 2,
+      "results": 4,
+      "problems": 2
+     }
+    },
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 2,
+   "created": 1794744060,
+   "started": 1794744060,
+   "finished": 1794744060,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "upload_id": 3,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "fhir",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 3,
+     "kinds": {
+      "lab": 2,
+      "med": 1
+     },
+     "series": 2,
+     "results": 2,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-09"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 3,
+   "created": 1794744120,
+   "started": 1794744120,
+   "finished": 1794744120,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "upload_id": 4,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-04-01",
+     "to": "2025-04-01"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 4,
+   "created": 1794744180,
+   "started": 1794744180,
+   "finished": 1794744180,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "upload_id": 5,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-04-01",
+     "to": "2025-04-01"
+    },
+    "skipped": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {
+     "4": {
+      "records": 1
+     }
+    },
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 5,
+   "created": 1794744240,
+   "started": 1794744240,
+   "finished": 1794744240,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 7,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-02-09T09:00:00+00:00",
+    100,
+    null,
+    null,
+    "",
+    "100",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-02-03T09:00:00+00:00",
+    100,
+    null,
+    null,
+    "",
+    "100",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-02-07T09:00:00+00:00",
+    100,
+    null,
+    null,
+    "",
+    "100",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2026-02-05T09:00:00+00:00",
+    105,
+    null,
+    null,
+    "",
+    "105",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2026-02-01T09:00:00+00:00",
+    105,
+    null,
+    null,
+    "",
+    "105",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 6,
+   "body": [
+    "2026-02-09T09:00:00+00:00",
+    105,
+    null,
+    null,
+    "",
+    "105",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 7,
+   "body": [
+    "2026-02-07T09:00:00+00:00",
+    100,
+    70,
+    99,
+    "H",
+    "100",
+    "FHIR"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Made elsewhere",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "1005-5",
+    "key": "loinc:1005-5",
+    "txt": []
+   },
+   "key_hash": "ac5fa0b0410cfe7f51cdd9f55d321bf9"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Made older",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "1002-2",
+    "key": "loinc:1002-2",
+    "txt": []
+   },
+   "key_hash": "883c9f2681f4eed777b2cd083f51f0f6"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Made unchanged",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "1004-4",
+    "key": "loinc:1004-4",
+    "txt": []
+   },
+   "key_hash": "7207f0e4b2ccd7666f3c26025a7a5ce3"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Made unsure",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "1003-3",
+    "key": "loinc:1003-3",
+    "txt": []
+   },
+   "key_hash": "e8e22464dffe3f1ff795416d167fe7b0"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Made updated",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "1001-1",
+    "key": "loinc:1001-1",
+    "txt": []
+   },
+   "key_hash": "d36f4b189cb0e5796f2026a88c628031"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "Made elsewhere",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "1005-5",
+    "key": "loinc:1005-5",
+    "txt": []
+   },
+   "key_hash": "ac5fa0b0410cfe7f51cdd9f55d321bf9"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "Made ranged",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "1004-4",
+    "key": "loinc:1004-4",
+    "txt": []
+   },
+   "key_hash": "7207f0e4b2ccd7666f3c26025a7a5ce3"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [
+  {
+   "id": 1,
+   "import_id": 2,
+   "event_id": 1,
+   "meta_import": null,
+   "previous": {
+    "body": {
+     "t": "2026-01-10T12:00:00",
+     "k": "med",
+     "title": "Madeupine",
+     "sub": "One a day \u00b7 Active",
+     "key": "fhir:MedicationRequest/newer-med",
+     "ver": {
+      "server": "https://a.example/fhir",
+      "at": "2026-02-01T00:00:00Z",
+      "of": "2026-02-09"
+     }
+    },
+    "detail": {
+     "type": "med",
+     "instructions": "One a day",
+     "status": "Active",
+     "src": ""
+    },
+    "cost": null
+   }
+  },
+  {
+   "id": 2,
+   "import_id": 2,
+   "event_id": null,
+   "meta_import": 1,
+   "previous": {
+    "path": "problems",
+    "key": "fhir:Condition/newer-problem",
+    "entry": {
+     "name": "Made-up ache",
+     "type": "Diagnosis",
+     "date": "2026-01-10",
+     "status": "Active",
+     "src": "",
+     "key": "fhir:Condition/newer-problem",
+     "ver": {
+      "server": "https://a.example/fhir",
+      "at": "2026-02-01T00:00:00Z",
+      "of": "2026-02-09"
+     }
+    }
+   }
+  },
+  {
+   "id": 3,
+   "import_id": 2,
+   "event_id": 8,
+   "meta_import": null,
+   "previous": {
+    "body": {
+     "t": "2026-02-05T09:00:00+00:00",
+     "k": "labitem",
+     "title": "Lab results",
+     "sub": "Final",
+     "hidden": 1,
+     "key": "fhir:labitem:2026-02-05",
+     "ver": {
+      "server": "https://a.example/fhir"
+     }
+    },
+    "detail": {
+     "type": "result",
+     "order": "Lab results",
+     "name": "Lab results",
+     "collected": "2026-02-05 09:00",
+     "resulted": "2026-02-05",
+     "provider": "",
+     "status": "Final",
+     "specimen": "",
+     "lab": "",
+     "dx": [],
+     "rows": [
+      [
+       "Made unsure",
+       "100",
+       "mg/dL",
+       "",
+       ""
+      ]
+     ],
+     "keys": [
+      "fhir:Observation/unsure"
+     ],
+     "report": [],
+     "comments": []
+    },
+    "cost": null,
+    "results": [
+     [
+      4,
+      [
+       "2026-02-05T09:00:00+00:00",
+       100,
+       null,
+       null,
+       "",
+       "100",
+       "FHIR"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": 4,
+   "import_id": 2,
+   "event_id": 4,
+   "meta_import": null,
+   "previous": {
+    "body": {
+     "t": "2026-02-01T09:00:00+00:00",
+     "k": "labitem",
+     "title": "Lab results",
+     "sub": "Final",
+     "hidden": 1,
+     "key": "fhir:labitem:2026-02-01",
+     "ver": {
+      "server": "https://a.example/fhir",
+      "rows": {
+       "fhir:Observation/updated": {
+        "at": "2026-02-02T00:00:00Z"
+       }
+      }
+     }
+    },
+    "detail": {
+     "type": "result",
+     "order": "Lab results",
+     "name": "Lab results",
+     "collected": "2026-02-01 09:00",
+     "resulted": "2026-02-01",
+     "provider": "",
+     "status": "Final",
+     "specimen": "",
+     "lab": "",
+     "dx": [],
+     "rows": [
+      [
+       "Made updated",
+       "100",
+       "mg/dL",
+       "",
+       ""
+      ]
+     ],
+     "keys": [
+      "fhir:Observation/updated"
+     ],
+     "report": [],
+     "comments": []
+    },
+    "cost": null,
+    "results": [
+     [
+      5,
+      [
+       "2026-02-01T09:00:00+00:00",
+       100,
+       null,
+       null,
+       "",
+       "100",
+       "FHIR"
+      ]
+     ]
+    ]
+   }
+  }
+ ],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 3838,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "bundle.json",
+     "n": 3838
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "created": 1794744060,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 3056,
+   "manifest": [
+    {
+     "f": "685d2578acfb210bd6c8fb4e3cd910b4",
+     "p": "bundle.json",
+     "n": 3056
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "created": 1794744120,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 1298,
+   "manifest": [
+    {
+     "f": "08909858a8db670002bfd989be9e448a",
+     "p": "bundle.json",
+     "n": 1298
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "created": 1794744180,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 220,
+   "manifest": [
+    {
+     "f": "73ced71b0aa2e24049815ae6a541ebba",
+     "p": "data.json",
+     "n": 220
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "created": 1794744240,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 360,
+   "manifest": [
+    {
+     "f": "7a946a73c05b2339ec021e86578404a6",
+     "p": "data.json",
+     "n": 360
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "eyJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwgInR5cGUiOiAiY29sbGVjdGlvbiIsICJlbnRyeSI6IFt7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9PYnNlcnZhdGlvbi91cGRhdGVkIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLCAiaWQiOiAidXBkYXRlZCIsICJzdGF0dXMiOiAiZmluYWwiLCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiMTAwMS0xIn1dLCAidGV4dCI6ICJNYWRlIHVwZGF0ZWQifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjYtMDItMDFUMDk6MDA6MDBaIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMTAwLCAidW5pdCI6ICJtZy9kTCJ9LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wMi0wMlQwMDowMDowMFoifX19LCB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9PYnNlcnZhdGlvbi9vbGRlciIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9sZGVyIiwgInN0YXR1cyI6ICJmaW5hbCIsICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7ImNvZGUiOiAibGFib3JhdG9yeSJ9XX1dLCAiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICIxMDAyLTIifV0sICJ0ZXh0IjogIk1hZGUgb2xkZXIifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjYtMDItMDNUMDk6MDA6MDBaIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMTAwLCAidW5pdCI6ICJtZy9kTCJ9LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wMy0wMVQwMDowMDowMFoifX19LCB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9PYnNlcnZhdGlvbi91bnN1cmUiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJPYnNlcnZhdGlvbiIsICJpZCI6ICJ1bnN1cmUiLCAic3RhdHVzIjogImZpbmFsIiwgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjEwMDMtMyJ9XSwgInRleHQiOiAiTWFkZSB1bnN1cmUifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjYtMDItMDVUMDk6MDA6MDBaIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMTAwLCAidW5pdCI6ICJtZy9kTCJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL09ic2VydmF0aW9uL3VuY2hhbmdlZCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogInVuY2hhbmdlZCIsICJzdGF0dXMiOiAiZmluYWwiLCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiMTAwNC00In1dLCAidGV4dCI6ICJNYWRlIHVuY2hhbmdlZCJ9LCAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNi0wMi0wN1QwOTowMDowMFoiLCAidmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiAxMDAsICJ1bml0IjogIm1nL2RMIn0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTAyLTA4VDAwOjAwOjAwWiJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL09ic2VydmF0aW9uL2Vsc2V3aGVyZSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogImVsc2V3aGVyZSIsICJzdGF0dXMiOiAiZmluYWwiLCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiMTAwNS01In1dLCAidGV4dCI6ICJNYWRlIGVsc2V3aGVyZSJ9LCAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNi0wMi0wOVQwOTowMDowMFoiLCAidmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiAxMDAsICJ1bml0IjogIm1nL2RMIn0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTAyLTEwVDAwOjAwOjAwWiJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL01lZGljYXRpb25SZXF1ZXN0L25ld2VyLW1lZCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogIm5ld2VyLW1lZCIsICJzdGF0dXMiOiAiYWN0aXZlIiwgImludGVudCI6ICJvcmRlciIsICJhdXRob3JlZE9uIjogIjIwMjYtMDEtMTAiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJNYWRldXBpbmUifSwgImRvc2FnZUluc3RydWN0aW9uIjogW3sidGV4dCI6ICJPbmUgYSBkYXkifV0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTAyLTAxVDAwOjAwOjAwWiJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL01lZGljYXRpb25SZXF1ZXN0L29sZGVyLW1lZCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogIm9sZGVyLW1lZCIsICJzdGF0dXMiOiAiYWN0aXZlIiwgImludGVudCI6ICJvcmRlciIsICJhdXRob3JlZE9uIjogIjIwMjYtMDEtMTAiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJGYWtlcHJvbCJ9LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wMy0wMVQwMDowMDowMFoifX19LCB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9NZWRpY2F0aW9uUmVxdWVzdC9vdGhlci1tZWQiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uUmVxdWVzdCIsICJpZCI6ICJvdGhlci1tZWQiLCAic3RhdHVzIjogImFjdGl2ZSIsICJpbnRlbnQiOiAib3JkZXIiLCAiYXV0aG9yZWRPbiI6ICIyMDI2LTAxLTEwIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiSW52ZW50b2wifSwgIm1ldGEiOiB7Imxhc3RVcGRhdGVkIjogIjIwMjYtMDItMDFUMDA6MDA6MDBaIn19fSwgeyJmdWxsVXJsIjogImh0dHBzOi8vYS5leGFtcGxlL2ZoaXIvQ29uZGl0aW9uL25ld2VyLXByb2JsZW0iLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAibmV3ZXItcHJvYmxlbSIsICJyZWNvcmRlZERhdGUiOiAiMjAyNi0wMS0xMCIsICJjb2RlIjogeyJ0ZXh0IjogIk1hZGUtdXAgYWNoZSJ9LCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInByb2JsZW0tbGlzdC1pdGVtIn1dfV0sICJjbGluaWNhbFN0YXR1cyI6IHsiY29kaW5nIjogW3siY29kZSI6ICJhY3RpdmUifV19LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wMi0wMVQwMDowMDowMFoifX19LCB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9Db25kaXRpb24vb2xkZXItcHJvYmxlbSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkNvbmRpdGlvbiIsICJpZCI6ICJvbGRlci1wcm9ibGVtIiwgInJlY29yZGVkRGF0ZSI6ICIyMDI2LTAxLTEwIiwgImNvZGUiOiB7InRleHQiOiAiTWFkZS11cCBpdGNoIn0sICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7ImNvZGUiOiAicHJvYmxlbS1saXN0LWl0ZW0ifV19XSwgImNsaW5pY2FsU3RhdHVzIjogeyJjb2RpbmciOiBbeyJjb2RlIjogImFjdGl2ZSJ9XX0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTAzLTAxVDAwOjAwOjAwWiJ9fX1dfQ=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/685d2578acfb210bd6c8fb4e3cd910b4",
+   "content": {
+    "base64": "eyJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwgInR5cGUiOiAiY29sbGVjdGlvbiIsICJlbnRyeSI6IFt7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9PYnNlcnZhdGlvbi91cGRhdGVkIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLCAiaWQiOiAidXBkYXRlZCIsICJzdGF0dXMiOiAiZmluYWwiLCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiMTAwMS0xIn1dLCAidGV4dCI6ICJNYWRlIHVwZGF0ZWQifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjYtMDItMDFUMDk6MDA6MDBaIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMTA1LCAidW5pdCI6ICJtZy9kTCJ9LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wNC0wMVQwMDowMDowMFoifX19LCB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9PYnNlcnZhdGlvbi9vbGRlciIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9sZGVyIiwgInN0YXR1cyI6ICJmaW5hbCIsICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7ImNvZGUiOiAibGFib3JhdG9yeSJ9XX1dLCAiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICIxMDAyLTIifV0sICJ0ZXh0IjogIk1hZGUgb2xkZXIifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjYtMDItMDNUMDk6MDA6MDBaIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMTA1LCAidW5pdCI6ICJtZy9kTCJ9LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wMS0wMVQwMDowMDowMFoifX19LCB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9hLmV4YW1wbGUvZmhpci9PYnNlcnZhdGlvbi91bnN1cmUiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJPYnNlcnZhdGlvbiIsICJpZCI6ICJ1bnN1cmUiLCAic3RhdHVzIjogImZpbmFsIiwgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjEwMDMtMyJ9XSwgInRleHQiOiAiTWFkZSB1bnN1cmUifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjYtMDItMDVUMDk6MDA6MDBaIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMTA1LCAidW5pdCI6ICJtZy9kTCJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL09ic2VydmF0aW9uL3VuY2hhbmdlZCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogInVuY2hhbmdlZCIsICJzdGF0dXMiOiAiZmluYWwiLCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiMTAwNC00In1dLCAidGV4dCI6ICJNYWRlIHVuY2hhbmdlZCJ9LCAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNi0wMi0wN1QwOTowMDowMFoiLCAidmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiAxMDAsICJ1bml0IjogIm1nL2RMIn0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTAyLTA4VDAwOjAwOjAwWiJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL01lZGljYXRpb25SZXF1ZXN0L25ld2VyLW1lZCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogIm5ld2VyLW1lZCIsICJzdGF0dXMiOiAic3RvcHBlZCIsICJpbnRlbnQiOiAib3JkZXIiLCAiYXV0aG9yZWRPbiI6ICIyMDI2LTAxLTEwIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiTWFkZXVwaW5lIn0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTA0LTAxVDAwOjAwOjAwWiJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL01lZGljYXRpb25SZXF1ZXN0L29sZGVyLW1lZCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogIm9sZGVyLW1lZCIsICJzdGF0dXMiOiAic3RvcHBlZCIsICJpbnRlbnQiOiAib3JkZXIiLCAiYXV0aG9yZWRPbiI6ICIyMDI2LTAxLTEwIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiRmFrZXByb2wifSwgIm1ldGEiOiB7Imxhc3RVcGRhdGVkIjogIjIwMjYtMDEtMDFUMDA6MDA6MDBaIn19fSwgeyJmdWxsVXJsIjogImh0dHBzOi8vYS5leGFtcGxlL2ZoaXIvQ29uZGl0aW9uL25ld2VyLXByb2JsZW0iLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAibmV3ZXItcHJvYmxlbSIsICJyZWNvcmRlZERhdGUiOiAiMjAyNi0wMS0xMCIsICJjb2RlIjogeyJ0ZXh0IjogIk1hZGUtdXAgYWNoZSJ9LCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInByb2JsZW0tbGlzdC1pdGVtIn1dfV0sICJjbGluaWNhbFN0YXR1cyI6IHsiY29kaW5nIjogW3siY29kZSI6ICJyZXNvbHZlZCJ9XX0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTA0LTAxVDAwOjAwOjAwWiJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2EuZXhhbXBsZS9maGlyL0NvbmRpdGlvbi9vbGRlci1wcm9ibGVtIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiQ29uZGl0aW9uIiwgImlkIjogIm9sZGVyLXByb2JsZW0iLCAicmVjb3JkZWREYXRlIjogIjIwMjYtMDEtMTAiLCAiY29kZSI6IHsidGV4dCI6ICJNYWRlLXVwIGl0Y2gifSwgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJwcm9ibGVtLWxpc3QtaXRlbSJ9XX1dLCAiY2xpbmljYWxTdGF0dXMiOiB7ImNvZGluZyI6IFt7ImNvZGUiOiAicmVzb2x2ZWQifV19LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wMS0wMVQwMDowMDowMFoifX19XX0="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/3/08909858a8db670002bfd989be9e448a",
+   "content": {
+    "base64": "eyJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwgInR5cGUiOiAiY29sbGVjdGlvbiIsICJlbnRyeSI6IFt7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9iLmV4YW1wbGUvZmhpci9PYnNlcnZhdGlvbi9lbHNld2hlcmUiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJPYnNlcnZhdGlvbiIsICJpZCI6ICJlbHNld2hlcmUiLCAic3RhdHVzIjogImZpbmFsIiwgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjEwMDUtNSJ9XSwgInRleHQiOiAiTWFkZSBlbHNld2hlcmUifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjYtMDItMDlUMDk6MDA6MDBaIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMTA1LCAidW5pdCI6ICJtZy9kTCJ9LCAibWV0YSI6IHsibGFzdFVwZGF0ZWQiOiAiMjAyNi0wNC0wMVQwMDowMDowMFoifX19LCB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9iLmV4YW1wbGUvZmhpci9NZWRpY2F0aW9uUmVxdWVzdC9vdGhlci1tZWQiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uUmVxdWVzdCIsICJpZCI6ICJvdGhlci1tZWQiLCAic3RhdHVzIjogInN0b3BwZWQiLCAiaW50ZW50IjogIm9yZGVyIiwgImF1dGhvcmVkT24iOiAiMjAyNi0wMS0xMCIsICJtZWRpY2F0aW9uQ29kZWFibGVDb25jZXB0IjogeyJ0ZXh0IjogIkludmVudG9sIn0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTA0LTAxVDAwOjAwOjAwWiJ9fX0sIHsiZnVsbFVybCI6ICJodHRwczovL2IuZXhhbXBsZS9maGlyL09ic2VydmF0aW9uL3JhbmdlZCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogInJhbmdlZCIsICJzdGF0dXMiOiAiZmluYWwiLCAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiMTAwNC00In1dLCAidGV4dCI6ICJNYWRlIHJhbmdlZCJ9LCAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNi0wMi0wN1QwOTowMDowMFoiLCAidmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiAxMDAsICJ1bml0IjogIm1nL2RMIn0sICJtZXRhIjogeyJsYXN0VXBkYXRlZCI6ICIyMDI2LTAyLTA4VDAwOjAwOjAwWiJ9LCAicmVmZXJlbmNlUmFuZ2UiOiBbeyJsb3ciOiB7InZhbHVlIjogNzB9LCAiaGlnaCI6IHsidmFsdWUiOiA5OX19XX19XX0="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/4/73ced71b0aa2e24049815ae6a541ebba",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogMSwgImtleSI6ICJtYWRlOnR3byIsICJ0IjogIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJNYWRlLXVwIHZpc2l0IiwgInN1YiI6ICIifV0sICJkZXRhaWxzIjoge30sICJjb3N0cyI6IFtdLCAibGFicyI6IFtdfQ=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/5/7a946a73c05b2339ec021e86578404a6",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogMSwgImtleSI6ICJtYWRlOnR3byIsICJ0IjogIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJNYWRlLXVwIHZpc2l0IiwgInN1YiI6ICIiLCAiaW1wIjogMX0sIHsiaWQiOiAyLCAia2V5IjogIm1hZGU6dHdvIiwgInQiOiAiMjAyNS0wNC0wMVQwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIk1hZGUtdXAgdmlzaXQsIHRoZSBvdGhlciIsICJzdWIiOiAiIiwgImltcCI6IDJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW119"
+   }
+  }
+ ]
+}

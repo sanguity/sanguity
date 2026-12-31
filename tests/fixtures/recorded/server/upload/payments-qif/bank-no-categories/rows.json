@@ -1,0 +1,287 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "payments-qif",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 6,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "payments-qif",
+   "meta": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "POS DEBIT LAKESIDE CLINIC (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-qif:h:ca6c78b687dde3b9"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "POS DEBIT HARBOR MARKET (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-qif:h:70a9402816ec2a20"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "CHECK 1042",
+       "group": "Medical bills",
+       "amount": 95.0,
+       "account": "",
+       "memo": "Check 1042",
+       "est": false,
+       "key": "payments-qif:h:6dbade904b91e09f"
+      },
+      {
+       "d": "2026-03-25",
+       "payee": "CORNER PHARMACY (FICTIONAL)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "",
+       "memo": "RX 0042",
+       "est": false,
+       "key": "payments-qif:h:9ac2c6ed82754aa4"
+      },
+      {
+       "d": "2026-03-27",
+       "payee": "ATM WITHDRAWAL",
+       "group": "Medical bills",
+       "amount": 60.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-qif:h:8ef1aab690c63ca2"
+      },
+      {
+       "d": "2026-03-31",
+       "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-qif:h:2ef962cf8b0171c5"
+      }
+     ]
+    }
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "payments-qif",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 6,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-03-31"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "files": [
+     "checking.qif"
+    ],
+    "chosen": {
+     "read": 8,
+     "kept": 6
+    },
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [
+  {
+   "id": 1,
+   "key": "costs.paymentChoices",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": {
+    "qif": {
+     "words": [
+      "clinic",
+      "pharmacy"
+     ]
+    }
+   },
+   "changed": 1794744000,
+   "changed_by": 1
+  }
+ ],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "discarded",
+   "files": 1,
+   "bytes": 422,
+   "manifest": null,
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": []
+}

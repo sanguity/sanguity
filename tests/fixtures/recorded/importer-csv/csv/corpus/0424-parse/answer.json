@@ -1,0 +1,434 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-04-03T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:46e1edf1232fcc88",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-04-03T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2000-04-03",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-08-11T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:3ebe035e2e0adf09",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-08-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2001-08-11",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-03-11T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:5f8dcbce8ebfe5b7",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-03-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2002-03-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2003-03-20T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:16eb15b5225fbf96",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2003-03-20T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2003-03-20",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2004-01-11T00:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ee98e73a92538c27",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2004-01-11T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2004-01-11",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2005-11-02T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:022a8b8fc6aff396",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2005-11-02T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2005-11-02",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2007-11-04T20:30:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:809e339cf82843b0",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2007-11-04T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2007-11-04",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2000-04-03",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "7.0",
+      "mL/min/1.73 m2",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2001-08-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "negativ",
+      "\u03bcg/L",
+      "<100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2002-03-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "0,500",
+      "\u00b5mol/L",
+      "3.5 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2003-03-20",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "Positive",
+      "mEq/L",
+      ">= 60",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2004-01-11 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "1,250",
+      "pg",
+      "up to 40",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2005-11-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "140",
+      "U/L",
+      "3.5 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2007-11-04 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1O.2",
+      "%",
+      "",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|\u00b5mol/L",
+    "unit": "\u00b5mol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2002-03-11T12:00:00",
+      0.5,
+      3.5,
+      5.1,
+      "L",
+      "0,500",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "mL/min/1.73 m2",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-04-03T12:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2007-11-04T20:30:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count (u/l)",
+    "key": "csv:platelet count (u/l)|U/L",
+    "unit": "U/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2005-11-02T12:00:00",
+      140,
+      3.5,
+      5.1,
+      "L",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "\u03bcg/L",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2001-08-11T12:00:00",
+      "negativ"
+     ],
+     [
+      "2003-03-20T12:00:00",
+      "Positive"
+     ]
+    ]
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "pg",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2004-01-11T00:00:00",
+      "1,250"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 1 row with no value: l.csv line 9.",
+  "3 values aren't a number, so they were kept as a text result, not charted: l.csv line 3 ('negativ'), l.csv line 6 ('Positive'), l.csv line 10 ('1O.2').",
+  "1 value couldn't be read as a number, so it was kept as text, not charted: l.csv line 7 ('1,250')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

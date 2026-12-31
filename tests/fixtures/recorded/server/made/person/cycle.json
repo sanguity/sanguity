@@ -1,0 +1,375 @@
+{
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-10-03",
+   "label": "A made-up call"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep",
+   "ecg",
+   "medlog"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 13
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [
+    {
+     "name": "Penicillin G",
+     "reactions": [
+      "Hives"
+     ],
+     "severity": "",
+     "criticality": "",
+     "date": "2010-01-01",
+     "src": "Maple Grove Clinic",
+     "level": ""
+    }
+   ],
+   "nka": "",
+   "nka_src": "",
+   "empty": ""
+  },
+  "conditions": {
+   "current": [
+    {
+     "name": "Essential hypertension",
+     "status": "Active",
+     "since": "2025-01-15",
+     "source": "Maple Grove Clinic",
+     "active": true
+    }
+   ],
+   "other": [
+    {
+     "name": "Iron deficiency anemia, unspecified",
+     "status": "Resolved",
+     "since": "2026-03-02",
+     "source": "Maple Grove Clinic",
+     "active": false
+    }
+   ],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [
+   {
+    "name": "Glucose",
+    "label": "Glucose",
+    "unit": "mg/dL",
+    "then": {
+     "value": "91",
+     "date": "2026-10-01",
+     "flag": null,
+     "own": [
+      "report range",
+      "70\u201399"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-10-01",
+      90,
+      null,
+      70,
+      99,
+      null,
+      "90",
+      ""
+     ],
+     [
+      "2026-10-01",
+      91,
+      null,
+      70,
+      99,
+      null,
+      "91",
+      ""
+     ]
+    ]
+   }
+  ],
+  "medications": [
+   {
+    "name": "Examplol",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": "Your own entry"
+   },
+   {
+    "name": "Lisinopril 10 MG Oral Tablet",
+    "instructions": "Take 1 tablet by mouth once daily",
+    "since": "2025-01-15",
+    "source": "Maple Grove Clinic"
+   }
+  ],
+  "family": [
+   {
+    "relative": "mother",
+    "conditions": "Made-up condition",
+    "status": "",
+    "source": "Typed in"
+   }
+  ],
+  "appointments": [
+   {
+    "date": "2026-12-01",
+    "title": "Made-up check-up",
+    "who": "Dr. Made",
+    "where": "Made Clinic",
+    "this": false
+   }
+  ],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "measures": {
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-14",
+      "ECG",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "medlog": {
+    "lead": [
+     "Examplol: 1 of 43 scheduled doses taken"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-14T08:00",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ]
+    ],
+    "total": 1,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   }
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers).",
+   "charts": "Charts: the last result on or before that day and each since (with none since, the last few), the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "export": {
+  "entries": [
+   [
+    "data.json",
+    "{\"problems\":[{\"name\":\"Essential hypertension\",\"type\":\"Problem\",\"date\":\"2025-01-15\",\"status\":\"Active\",\"src\":\"Maple Grove Clinic\",\"code\":\"38341003\",\"system\":\"SNOMED CT\",\"key\":\"ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001\",\"ver\":{\"source\":\"Maple Grove Clinic\",\"of\":\"2026-06-10\"}},{\"name\":\"Iron deficiency anemia, unspecified\",\"type\":\"Diagnosis\",\"date\":\"2026-03-02\",\"status\":\"Resolved\",\"src\":\"Maple Grove Clinic\",\"code\":\"D50.9\",\"system\":\"ICD-10-CM\",\"key\":\"ccda:h:bcaf5271ef856cf0\"},{\"name\":\"Allergy: Penicillin G (Hives)\",\"type\":\"Allergy\",\"date\":\"2010-01-01\",\"status\":\"Active\",\"src\":\"Maple Grove Clinic\",\"substance\":\"Penicillin G\",\"reactions\":[\"Hives\"],\"code\":\"7980\",\"system\":\"RxNorm\",\"key\":\"ccda:h:289d80756076a7f4\"}],\"clinicWeights\":[[\"2026-03-02T09:18:00-05:00\",176.4,\"Maple Grove Clinic\"]],\"outOfPocket\":{\"payments\":[{\"d\":\"2026-10-08\",\"amount\":50,\"payee\":\"Made Clinic\",\"key\":\"manual:made-1\",\"via\":\"2\"}]},\"upcoming\":[{\"key\":\"made:next\",\"t\":\"2026-12-01T09:00:00\",\"title\":\"Made-up check-up\",\"who\":\"Dr. Made\",\"where\":\"Made Clinic\"}],\"imports\":{\"1\":{\"label\":\"C-CDA health summary (XML)\",\"origin\":\"upload\",\"format\":\"ccda\",\"at\":1794744000,\"synced\":null},\"2\":{\"label\":\"Sanguity data file\",\"origin\":\"upload\",\"format\":\"sanguity-data\",\"at\":1794744000,\"synced\":null},\"3\":{\"label\":\"Sanguity data file\",\"origin\":\"upload\",\"format\":\"sanguity-data\",\"at\":1794744000,\"synced\":null}},\"events\":[{\"id\":1,\"t\":\"2025-01-15T12:00:00\",\"k\":\"med\",\"title\":\"Lisinopril 10 MG Oral Tablet\",\"sub\":\"Take 1 tablet by mouth once daily \\u00b7 Active\",\"key\":\"ccda:2.16.840.1.113883.19.5.99999.30^MED-3001\",\"ver\":{\"source\":\"Maple Grove Clinic\",\"of\":\"2026-06-10\"},\"imp\":1},{\"id\":2,\"t\":\"2026-03-02T08:10:00-05:00\",\"k\":\"labitem\",\"title\":\"CBC panel - Blood by Automated count\",\"sub\":\"Final \\u00b7 Maple Grove Clinic\",\"key\":\"ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001\",\"abn\":2,\"hidden\":1,\"ver\":{\"source\":\"Maple Grove Clinic\"},\"imp\":1},{\"id\":3,\"t\":\"2026-03-02T08:10:00-05:00\",\"k\":\"labitem\",\"title\":\"Basic metabolic panel\",\"sub\":\"Final \\u00b7 Maple Grove Clinic\",\"key\":\"ccda:h:c2766a599fc4c901\",\"abn\":1,\"hidden\":1,\"imp\":1},{\"id\":4,\"t\":\"2026-03-02T08:10:00-05:00\",\"k\":\"lab\",\"title\":\"5 lab results \\u00b7 Maple Grove Clinic\",\"sub\":\"Basic metabolic panel, CBC panel - Blood by Automated count\",\"key\":\"ccda:h:64b9f108e2de4371\",\"abn\":3,\"src\":\"Maple Grove Clinic\",\"imp\":1},{\"id\":5,\"t\":\"2026-03-02T09:15:00-05:00\",\"k\":\"visit\",\"title\":\"Outpatient visit\",\"sub\":\"Dr. Casey Fairweather \\u00b7 Maple Grove Family Practice \\u00b7 Maple Grove Clinic\",\"key\":\"ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001\",\"end\":\"2026-03-02T09:45:00-05:00\",\"ver\":{\"source\":\"Maple Grove Clinic\",\"of\":\"2026-06-10\"},\"imp\":1},{\"id\":6,\"t\":\"2026-04-10T12:00:00\",\"k\":\"med\",\"title\":\"Amoxicillin 500 MG Oral Capsule\",\"sub\":\"Completed\",\"key\":\"ccda:h:1213dab449c50c41\",\"imp\":1},{\"id\":7,\"t\":\"2026-04-10T14:30:00-05:00\",\"k\":\"stay\",\"title\":\"Hospital stay \\u00b7 Maple Grove Clinic\",\"sub\":\"Maple Grove Hospital, 4 West \\u00b7 3 nights\",\"key\":\"ccda:h:14a87887f17aef63:stay\",\"end\":\"2026-04-13T11:00:00-05:00\",\"imp\":1},{\"id\":8,\"t\":\"2026-04-10T14:30:00-05:00\",\"k\":\"visit\",\"title\":\"Hospital admission\",\"sub\":\"Maple Grove Hospital, 4 West \\u00b7 Maple Grove Clinic\",\"key\":\"ccda:h:14a87887f17aef63\",\"end\":\"2026-04-13T11:00:00-05:00\",\"imp\":1},{\"id\":9,\"t\":\"2026-06-10T07:45:00-05:00\",\"k\":\"labitem\",\"title\":\"CBC panel - Blood by Automated count\",\"sub\":\"Final \\u00b7 Maple Grove Clinic\",\"key\":\"ccda:h:2015a81304bd1a5e\",\"hidden\":1,\"imp\":1},{\"id\":10,\"t\":\"2026-06-10T07:45:00-05:00\",\"k\":\"lab\",\"title\":\"1 lab result \\u00b7 Maple Grove Clinic\",\"sub\":\"CBC panel - Blood by Automated count\",\"key\":\"ccda:h:5fdc5dcc9a739046\",\"src\":\"Maple Grove Clinic\",\"imp\":1},{\"id\":11,\"k\":\"visit\",\"t\":\"2026-10-01T09:00:00\",\"title\":\"Made-up visit\",\"key\":\"made:1\",\"imp\":2},{\"id\":15,\"k\":\"claim\",\"t\":\"2026-10-01T09:00:00\",\"title\":\"Made-up claim\",\"key\":\"made:5\",\"imp\":2},{\"id\":12,\"k\":\"visit\",\"t\":\"2026-10-01T10:00:00\",\"title\":\"Made-up visit, again\",\"key\":\"made:2\",\"imp\":2},{\"id\":13,\"k\":\"message\",\"t\":\"2026-10-02T09:00:00\",\"title\":\"A made-up message\",\"key\":\"made:3\",\"imp\":2},{\"id\":14,\"k\":\"contact\",\"t\":\"2026-10-03T09:00:00\",\"title\":\"A made-up call\",\"key\":\"made:4\",\"imp\":2},{\"id\":16,\"k\":\"document\",\"t\":\"2026-10-04T09:00:00\",\"title\":\"A made-up letter\",\"key\":\"made:6\",\"imp\":2}],\"details\":{\"1\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet by mouth once daily\",\"status\":\"Active\",\"src\":\"Maple Grove Clinic\",\"rxnorm\":\"314076\"},\"2\":{\"type\":\"result\",\"order\":\"CBC panel - Blood by Automated count\",\"name\":\"CBC panel - Blood by Automated count\",\"collected\":\"2026-03-02 08:10\",\"resulted\":null,\"provider\":null,\"status\":\"Final\",\"specimen\":null,\"lab\":\"Maple Grove Clinic\",\"dx\":[],\"rows\":[[\"Hemoglobin\",\"11.2\",\"g/dL\",\"13.5 - 17.5 g/dL\",\"L\"],[\"WBC\",\"7.1\",\"10*3/uL\",\"4.0 - 11.0\",\"\"],[\"Platelets\",\"455\",\"10*3/uL\",\"150 - 400\",\"H\"]],\"report\":[],\"comments\":[]},\"3\":{\"type\":\"result\",\"order\":\"Basic metabolic panel\",\"name\":\"Basic metabolic panel\",\"collected\":\"2026-03-02 08:10\",\"resulted\":null,\"provider\":null,\"status\":\"Final\",\"specimen\":null,\"lab\":\"Maple Grove Clinic\",\"dx\":[],\"rows\":[[\"Glucose\",\"104\",\"mg/dL\",\"70 - 99\",\"H\"],[\"Color of Urine\",\"Yellow\",\"\",\"\",\"\"]],\"report\":[],\"comments\":[]},\"4\":{\"type\":\"labday\",\"ids\":[2,3]},\"5\":{\"type\":\"visit\",\"who\":\"Dr. Casey Fairweather\",\"where\":\"Maple Grove Family Practice\",\"dx\":\"Essential hypertension\",\"src\":\"Maple Grove Clinic\",\"procs\":[]},\"6\":{\"type\":\"med\",\"instructions\":null,\"status\":\"Completed\",\"src\":\"Maple Grove Clinic\",\"end\":\"2026-04-20T12:00:00\",\"rxnorm\":\"308191\"},\"7\":{\"type\":\"stay\",\"admit\":\"2026-04-10T14:30:00-05:00\",\"discharge\":\"2026-04-13T11:00:00-05:00\",\"where\":\"Maple Grove Hospital, 4 West\",\"how\":\"C-CDA encounter\"},\"8\":{\"type\":\"visit\",\"who\":\"\",\"where\":\"Maple Grove Hospital, 4 West\",\"dx\":\"\",\"src\":\"Maple Grove Clinic\",\"procs\":[]},\"9\":{\"type\":\"result\",\"order\":\"CBC panel - Blood by Automated count\",\"name\":\"CBC panel - Blood by Automated count\",\"collected\":\"2026-06-10 07:45\",\"resulted\":null,\"provider\":null,\"status\":\"Final\",\"specimen\":null,\"lab\":\"Maple Grove Clinic\",\"dx\":[],\"rows\":[[\"Hemoglobin\",\"13.9\",\"g/dL\",\"13.5 - 17.5\",\"\"]],\"report\":[],\"comments\":[]},\"10\":{\"type\":\"labday\",\"ids\":[9]},\"16\":{\"type\":\"file\",\"url\":\"documents/8P4oK9S0koDHkBg6-19p-w/letter.html\"}},\"labs\":[{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"CBC panel - Blood by Automated count\",\"loinc\":\"718-7\",\"key\":\"loinc:718-7\",\"n\":2,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:10:00-05:00\",11.2,13.5,17.5,\"L\",\"11.2\",\"Maple Grove Clinic\"],[\"2026-06-10T07:45:00-05:00\",13.9,13.5,17.5,\"\",\"13.9\",\"Maple Grove Clinic\"]]},{\"name\":\"Blood pressure, diastolic\",\"unit\":\"mmHg\",\"panel\":\"Vitals\",\"loinc\":\"8462-4\",\"key\":\"loinc:8462-4\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T09:18:00-05:00\",82,null,null,\"\",\"82 mm[Hg]\",\"Maple Grove Clinic\"]]},{\"name\":\"Blood pressure, systolic\",\"unit\":\"mmHg\",\"panel\":\"Vitals\",\"loinc\":\"8480-6\",\"key\":\"loinc:8480-6\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T09:18:00-05:00\",128,null,null,\"\",\"128 mm[Hg]\",\"Maple Grove Clinic\"]]},{\"name\":\"Glucose, Blood\",\"unit\":\"mg/dL\",\"panel\":\"Basic metabolic panel\",\"loinc\":\"2345-7\",\"key\":\"loinc:2345-7\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:10:00-05:00\",104,70,99,\"H\",\"104\",\"Maple Grove Clinic\"]]},{\"name\":\"Heart rate (clinic)\",\"unit\":\"bpm\",\"panel\":\"Vitals\",\"loinc\":\"8867-4\",\"key\":\"loinc:8867-4\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T09:18:00-05:00\",72,null,null,\"\",\"72 /min\",\"Maple Grove Clinic\"]]},{\"name\":\"Height\",\"unit\":\"in\",\"panel\":\"Vitals\",\"loinc\":\"8302-2\",\"key\":\"loinc:8302-2\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T09:18:00-05:00\",68.9,null,null,\"\",\"175 cm\",\"Maple Grove Clinic\"]]},{\"name\":\"Platelet Count\",\"unit\":\"10*3/uL\",\"panel\":\"CBC panel - Blood by Automated count\",\"loinc\":\"777-3\",\"key\":\"loinc:777-3\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:10:00-05:00\",455,150,400,\"H\",\"455\",\"Maple Grove Clinic\"]]},{\"name\":\"Temperature\",\"unit\":\"\\u00b0F\",\"panel\":\"Vitals\",\"loinc\":\"8310-5\",\"key\":\"loinc:8310-5\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T09:18:00-05:00\",98.6,null,null,\"\",\"37 Cel\",\"Maple Grove Clinic\"]]},{\"name\":\"WBC\",\"unit\":\"10*3/uL\",\"panel\":\"CBC panel - Blood by Automated count\",\"loinc\":\"6690-2\",\"key\":\"loinc:6690-2\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-02T08:10:00-05:00\",7.1,4,11,\"\",\"7.1\",\"Maple Grove Clinic\"]]},{\"name\":\"Color of Urine\",\"unit\":\"\",\"panel\":\"Basic metabolic panel\",\"loinc\":\"5778-6\",\"key\":\"loinc:5778-6\",\"n\":0,\"txt\":[[\"2026-03-02T08:10:00-05:00\",\"Yellow\"]],\"imp\":1,\"pts\":[]},{\"name\":\"Glucose\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"key\":\"made:glucose\",\"imp\":2,\"pts\":[[\"2026-10-01T09:00:00\",90,70,99,\"\",\"\",\"\"]]},{\"name\":\"Sugar\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"key\":\"made:sugar\",\"imp\":2,\"pts\":[[\"2026-10-01T09:00:00\",91,70,99,\"\",\"\",\"\"]]},{\"name\":\"Glucose\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"key\":\"made:glucose\",\"imp\":3,\"pts\":[[\"2026-10-01T09:00:00\",90,70,99,\"\",\"\",\"\"]]}],\"costs\":[{\"id\":15,\"d\":\"2026-10-01\",\"billed\":200,\"paid\":150,\"owe\":50,\"ded\":50,\"provider\":\"Made Clinic\"}],\"journal\":[{\"id\":1,\"kind\":\"symptom\",\"t\":\"2026-11-10T09:00\",\"title\":\"Made-up rash\",\"severity\":3,\"note\":\"\",\"med\":null,\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"photos\":[{\"id\":1,\"alt\":\"A red square\",\"type\":\"png\",\"bytes\":69,\"spot\":{\"id\":1,\"name\":\"Left arm\"},\"file\":\"journal/photos/1.png\"}],\"rev\":\"aed66279ee21dcdac460\"}],\"medEntries\":[{\"id\":1,\"key\":\"own:490d247cffcd37d0\",\"own\":true,\"name\":\"Examplol\",\"start\":\"2026-09-01\",\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"c885dcbe1628c428f8b7\"}],\"costPlans\":[{\"id\":1,\"start\":\"2026-01-01\",\"deductible\":500.0,\"oop\":3000.0,\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"8f27e453d9b0ce8b801f\",\"end\":\"2026-12-31\"}],\"costBills\":[{\"id\":1,\"service\":\"2026-10-01\",\"provider\":\"Made Clinic\",\"amount\":50.0,\"due\":\"2026-11-30\",\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"418d0417cfa88373ac23\"}],\"appeals\":[{\"id\":1,\"of\":\"bill\",\"bill\":1,\"rule\":\"none\",\"level\":\"provider\",\"status\":\"drafting\",\"care\":null,\"days\":null,\"outcome\":null,\"denied\":\"2026-11-02\",\"filed\":null,\"decided\":null,\"prev\":null,\"amount\":null,\"ref\":null,\"note\":null,\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null}],\"familyEntries\":[{\"id\":1,\"key\":\"own:c0967cd7eed18df1\",\"own\":true,\"relation\":\"mother\",\"conditions\":[{\"name\":\"Made-up condition\"}],\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"9eaf0e6ff88b689ec106\"}],\"reminders\":[{\"id\":1,\"med\":\"own:490d247cffcd37d0\",\"name\":\"Examplol\",\"times\":[\"08:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-10-01\",\"until\":null,\"tz\":\"\",\"asneeded\":false,\"dose\":null,\"on\":true,\"paused\":false,\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"33fb0a4781005bffde33\"}],\"doses\":[{\"id\":1,\"med\":\"own:490d247cffcd37d0\",\"name\":\"Examplol\",\"t\":\"2026-11-14T08:00\",\"status\":\"taken\",\"note\":\"\",\"slot\":\"08:00\",\"amount\":1.0,\"unit\":\"tablet\",\"asneeded\":false,\"tz\":\"\",\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"e014ee52db12fed35152\"}],\"supply\":[{\"id\":1,\"med\":\"own:490d247cffcd37d0\",\"name\":\"Examplol\",\"usual_days\":null,\"usual_qty\":null,\"counts\":[{\"day\":\"2026-11-01\",\"amount\":60.0,\"unit\":\"tablet\"}],\"lead\":7,\"remind\":true,\"off\":false,\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"cc00432107f390587bf0\"}],\"followups\":[{\"id\":1,\"text\":\"Ask about the made-up result\",\"done\":false,\"due\":\"2026-12-01\",\"show_for\":[],\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"rev\":\"84c916ffdc7128d0c808\"}],\"requests\":[{\"id\":1,\"to\":\"Made Clinic\",\"rule\":\"hipaa\",\"status\":\"waiting\",\"how\":\"\",\"format\":\"any\",\"sent\":\"2026-11-01\",\"extended\":false,\"name\":\"\",\"kinds\":\"\",\"note\":\"\",\"show_for\":[],\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null}],\"corrections\":{\"edits\":[{\"action\":\"merge\",\"key\":\"made:1\",\"value\":{\"was\":{\"k\":\"visit\",\"t\":\"2026-10-01T09:00:00\",\"title\":\"Made-up visit\"},\"other\":{\"k\":\"visit\",\"t\":\"2026-10-01T10:00:00\",\"title\":\"Made-up visit, again\"}},\"at\":1794744000,\"by\":\"helper\",\"other\":\"made:2\"},{\"action\":\"hide\",\"key\":\"made:3\",\"value\":{\"was\":{\"k\":\"message\",\"t\":\"2026-10-02T09:00:00\",\"title\":\"A made-up message\"}},\"at\":1794744000,\"by\":\"helper\"},{\"action\":\"rename\",\"key\":\"made:1\",\"value\":{\"was\":{\"k\":\"visit\",\"t\":\"2026-10-01T09:00:00\",\"title\":\"Made-up visit\"},\"title\":\"A renamed visit\"},\"at\":1794744000,\"by\":\"helper\"},{\"action\":\"kind\",\"key\":\"made:4\",\"value\":{\"was\":{\"k\":\"contact\",\"t\":\"2026-10-03T09:00:00\",\"title\":\"A made-up call\"},\"batch\":\"951cb239f5c49204\",\"k\":\"visit\"},\"at\":1794744000,\"by\":\"helper\"},{\"action\":\"kind_rule\",\"key\":\"rule:9c71ad9fc47e69bf\",\"value\":{\"k\":\"visit\",\"from\":\"contact\",\"title\":\"A made-up call\",\"source\":\"upload|sanguity-data\",\"label\":\"Sanguity data file\",\"batch\":\"951cb239f5c49204\"},\"at\":1794744000,\"by\":\"helper\",\"moved\":[]}],\"same\":[{\"a\":\"pt\\u001fmade:glucose\\u001fmg/dl\\u001f2026-10-01T09:00:00\\u001f90\\u001fimp\\u001f2\",\"b\":\"pt\\u001fmade:glucose\\u001fmg/dl\\u001f2026-10-01T09:00:00\\u001f90\\u001fimp\\u001f3\",\"same\":true,\"value\":{\"sides\":[{\"imp\":2,\"name\":\"Glucose\",\"t\":\"2026-10-01T09:00:00\",\"value\":\"90\",\"unit\":\"mg/dL\"},{\"imp\":3,\"name\":\"Glucose\",\"t\":\"2026-10-01T09:00:00\",\"value\":\"90\",\"unit\":\"mg/dL\"}]},\"at\":1794744000,\"by\":\"helper\"}],\"marks\":[{\"key\":\"manual:made-1\",\"value\":{\"claim\":\"\"},\"at\":1794744000,\"by\":\"helper\"}],\"labmaps\":[{\"importer\":\"sanguity-data\",\"name\":\"Sugar\",\"unit\":\"mg/dL\",\"loinc\":\"\",\"target\":\"Glucose\",\"checked\":true,\"at\":1794744000,\"by\":\"recorder\"}],\"refiled\":[{\"key\":\"made:sugar\",\"name\":\"Sugar\",\"unit\":\"mg/dL\",\"as\":\"Glucose\"}],\"look\":[{\"kind\":\"date_ok\",\"of\":\"event\",\"key\":\"made:1\",\"value\":{\"batch\":\"3d0323e0030a250c\",\"title\":\"Made-up visit\",\"t\":\"2026-10-01\",\"why\":\"ahead\",\"label\":\"Sanguity data file\",\"n\":1},\"at\":1794744000,\"by\":\"helper\"}],\"columns\":[{\"headers\":[\"Drawn\",\"Analyte\",\"Reading\"],\"columns\":{\"0\":\"date\",\"1\":\"test\",\"2\":\"value\"},\"at\":1794744000,\"by\":\"recorder\"}],\"units\":[{\"test\":\"Glucose\",\"unit\":\"mg/dL\",\"loinc\":null,\"choice\":\"apart\",\"to_unit\":\"mmol/L\",\"at\":1794744000,\"by\":\"recorder\"}]},\"insurance\":[{\"kind\":\"\",\"order\":\"\",\"holder\":\"\",\"relation\":\"\",\"start\":\"\",\"end\":\"\",\"rxbin\":\"\",\"rxpcn\":\"\",\"rxgroup\":\"\",\"payer\":\"\",\"website\":\"\",\"appeals\":\"\",\"years\":[],\"payers\":[],\"card\":[],\"name\":\"Made Plan\",\"member\":\"M1\",\"group\":\"\",\"phones\":[],\"front\":\"insurance/1-front.png\",\"back\":null,\"by\":\"recorder\",\"at\":1794744000,\"changed_by\":\"recorder\",\"changed\":1794744000,\"rev\":\"2d38df8f8c8e4a48876b\"}],\"docCatalog\":[{\"key\":\"made:6\",\"kind\":\"other\",\"tags\":[\"Made-up tag\"]}],\"docTags\":[{\"name\":\"Made-up tag\",\"colour\":3}],\"docLinks\":[{\"doc\":\"made:6\",\"rec\":{\"type\":\"event\",\"key\":\"made:1\"},\"state\":\"linked\"}],\"docRules\":[{\"match\":\"any\",\"field\":\"either\",\"words\":\"made-up\",\"tags\":[\"Made-up tag\"],\"on\":true}],\"prep\":[{\"appt\":{\"ident\":\"upcoming|made:next\",\"t\":\"2026-12-01T09:00:00\",\"title\":\"Made-up check-up\",\"who\":\"Dr. Made\",\"where\":\"Made Clinic\"},\"visit\":null,\"done\":false,\"done_at\":null,\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null,\"items\":[{\"id\":1,\"kind\":\"question\",\"text\":\"A shared question\",\"ref\":null,\"state\":\"open\",\"answer\":\"\",\"followup\":null,\"carried_from\":null,\"by\":\"recorder\",\"at\":1794744000,\"changed\":null,\"changed_by\":null}]}]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "settings.json",
+    "{\n \"_format\": \"sanguity-settings/3\",\n \"overview\": {\n  \"keyLabs\": [\n   \"Glucose\"\n  ]\n }\n}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/8P4oK9S0koDHkBg6-19p-w/letter.html",
+    {
+     "~bytes": [
+      63,
+      "acfbf142d87e4e20e84eb0002268164c274aaf28f2a55fd0fbbe101b6369d467"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/8P4oK9S0koDHkBg6-19p-w/picture.png",
+    {
+     "~bytes": [
+      69,
+      "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "watch/daily.json",
+    "{\"updated\":\"2026-11-15T00:00:00+00:00\",\"tz\":\"UTC\",\"last_payload\":null,\"metrics\":[{\"key\":\"steps\",\"name\":\"Steps\",\"unit\":\"steps\",\"group\":\"Activity\",\"pts\":[[\"2026-11-14\",4000]]}],\"exercise\":[],\"ecg\":[{\"key\":\"ecg:0123456789abcdef\",\"type\":\"ecg\",\"start\":\"2026-11-14T09:00:00+00:00\"}]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "watch/ecg/0123456789abcdef.json",
+    "{\"hz\":512,\"unit\":\"\u00b5V\",\"samples\":[0,12,-7,3]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "prep/only-me.json",
+    "[\n {\n  \"appt_ident\": \"upcoming|made:next\",\n  \"items\": [\n   {\n    \"id\": 2,\n    \"kind\": \"question\",\n    \"text\": \"A question for me only\",\n    \"ref\": null,\n    \"state\": \"open\",\n    \"answer\": \"\",\n    \"followup\": null,\n    \"carried_from\": null,\n    \"by\": \"recorder\",\n    \"at\": 1794744000,\n    \"changed\": null,\n    \"changed_by\": null\n   }\n  ]\n }\n]",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/maple-grove-ccd.xml",
+    {
+     "~bytes": [
+      19638,
+      "6ab7a6d203d8b1f188d5a53fa6257b0ab5f95681102903a268601b227e4efe65"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "journal/photos/1.png",
+    {
+     "~bytes": [
+      69,
+      "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "insurance/1-front.png",
+    {
+     "~bytes": [
+      69,
+      "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "activity.json",
+    "[\n {\n  \"at\": 1794744000,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"ccda\",\n   \"counts\": {\n    \"events\": 7,\n    \"kinds\": {\n     \"lab\": 2,\n     \"med\": 2,\n     \"stay\": 1,\n     \"visit\": 2\n    },\n    \"series\": 10,\n    \"results\": 11,\n    \"allergies\": 1,\n    \"problems\": 2,\n    \"documents\": 0\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n }\n]",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\n  data.json          the records as they were imported (1 documents linked), hidden and merged ones too,\n                     with the corrections made to them in Sanguity (\"corrections\": 5 edits, 1 same-result\n                     decisions, 1 Costs marks, 1 Waiting for you answers, 1 spreadsheet column matches, 1 unit choices), the journal (\"journal\": 1 entries),\n                     the medication log (\"doses\": 1 logged; a phone's are in watch/daily.json) and\n                     the medication reminders (\"reminders\": 1) and the medications of\n                     your own and your changes to those of the records (\"medEntries\": 1),\n                     each medication's supply settings (\"supply\": 1),\n                     and the plan years and bills typed in on Costs (\"costPlans\": 1,\n                     \"costBills\": 1; a bill's file is among the documents),\n                     the family history of your own and the records' you hid (\"familyEntries\": 1),\n                     the insurance plans (\"insurance\": 1),\n                     the follow-ups noted (\"followups\": 1), the records\n                     requests (\"requests\": 1) and the appeals of claims and disputes of bills (\"appeals\":\n                     1); data.json also holds the documents'\n                     catalogue, tags and rules (\"docCatalog\": 1, \"docTags\": 1, \"docRules\": 1)\n                     and the links between documents and records (\"docLinks\": 1),\n                     and the visit preps with their shared questions and notes (\"prep\": 1)\n  prep/only-me.json  your own Only me questions and notes for visits, when you have any (no count here: this file stays\n                     in an upload of it, which other editors' Export everything holds)\n  settings.json     the profile's settings\n  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)\n  watch/daily.json   watch and scale summary\n  watch/ecg/         each ECG recording's samples, by the key in daily.json: 1\n  journal/photos/    the photos attached to journal entries: 1\n  insurance/         the photos of the insurance cards: 1\n  uploads/           the files uploaded to import, as they were sent (zips unpacked): 1 upload(s)\n                     (an Apple Health export among them without its cycle records: they weren't ticked in)\n  activity.json      who opened, shared or changed this profile, and when\n\nTo load it into a Sanguity install (into an empty profile, or replacing one's records):\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\nIn Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\nIt asks before it replaces the records of a profile that has some.\nThat brings back the records, the corrections made to them (which can still be undone there), the journal and its\nphotos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's\nimport page instead, the records with their documents, corrections, journal, medication log and reminders are added\nto that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home\nreadings. Neither brings back the activity log, who the profile is shared with, share links, calendar\nfeeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they\narrive as one import).\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "documents": "by id",
+ "fhir": {
+  "entries": [
+   [
+    "bundle.json",
+    "{\"resourceType\": \"Bundle\", \"id\": \"550b0d28-5b1d-5ab0-af77-5b833e7dad2b\", \"meta\": {\"lastUpdated\": \"2026-11-15T12:00:00+00:00\"}, \"type\": \"collection\", \"timestamp\": \"2026-11-15T12:00:00+00:00\", \"entry\": [\n{\"fullUrl\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"name\":[{\"text\":\"Fictional\"}]}},\n{\"fullUrl\":\"urn:uuid:b923244e-b94f-5a7d-a3d5-beb6c2660c53\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"b923244e-b94f-5a7d-a3d5-beb6c2660c53\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"718-7\"}],\"text\":\"Hemoglobin\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-03-02T08:10:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":11.2,\"unit\":\"g/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"g/dL\"},\"interpretation\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation\",\"code\":\"L\",\"display\":\"Low\"}]}],\"referenceRange\":[{\"low\":{\"value\":13.5,\"unit\":\"g/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"g/dL\"},\"high\":{\"value\":17.5,\"unit\":\"g/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"g/dL\"},\"text\":\"13.5 - 17.5 g/dL\"}]}},\n{\"fullUrl\":\"urn:uuid:1dda3934-64b4-5c02-bbd5-186dd5386bcb\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"1dda3934-64b4-5c02-bbd5-186dd5386bcb\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"6690-2\"}],\"text\":\"WBC\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-03-02T08:10:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":7.1,\"unit\":\"10*3/uL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"10*3/uL\"},\"referenceRange\":[{\"low\":{\"value\":4,\"unit\":\"10*3/uL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"10*3/uL\"},\"high\":{\"value\":11,\"unit\":\"10*3/uL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"10*3/uL\"},\"text\":\"4.0 - 11.0\"}]}},\n{\"fullUrl\":\"urn:uuid:fb5fb902-87c6-53b6-8273-dd5c286f4efd\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"fb5fb902-87c6-53b6-8273-dd5c286f4efd\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"777-3\"}],\"text\":\"Platelets\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-03-02T08:10:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":455,\"unit\":\"10*3/uL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"10*3/uL\"},\"interpretation\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation\",\"code\":\"H\",\"display\":\"High\"}]}],\"referenceRange\":[{\"low\":{\"value\":150,\"unit\":\"10*3/uL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"10*3/uL\"},\"high\":{\"value\":400,\"unit\":\"10*3/uL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"10*3/uL\"},\"text\":\"150 - 400\"}]}},\n{\"fullUrl\":\"urn:uuid:8ab1c095-175f-5cc5-bce2-ba7089047e45\",\"resource\":{\"resourceType\":\"DiagnosticReport\",\"id\":\"8ab1c095-175f-5cc5-bce2-ba7089047e45\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v2-0074\",\"code\":\"LAB\",\"display\":\"Laboratory\"}]}],\"code\":{\"text\":\"CBC panel - Blood by Automated count\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-03-02T08:10:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"result\":[{\"reference\":\"urn:uuid:b923244e-b94f-5a7d-a3d5-beb6c2660c53\",\"display\":\"Hemoglobin\"},{\"reference\":\"urn:uuid:1dda3934-64b4-5c02-bbd5-186dd5386bcb\",\"display\":\"WBC\"},{\"reference\":\"urn:uuid:fb5fb902-87c6-53b6-8273-dd5c286f4efd\",\"display\":\"Platelets\"}]}},\n{\"fullUrl\":\"urn:uuid:0387b080-6693-5fbf-9340-b64ae7764780\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"0387b080-6693-5fbf-9340-b64ae7764780\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"2345-7\"}],\"text\":\"Glucose\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-03-02T08:10:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":104,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"},\"interpretation\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation\",\"code\":\"H\",\"display\":\"High\"}]}],\"referenceRange\":[{\"low\":{\"value\":70,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"},\"high\":{\"value\":99,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"},\"text\":\"70 - 99\"}]}},\n{\"fullUrl\":\"urn:uuid:97354424-f564-568e-a792-850570618199\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"97354424-f564-568e-a792-850570618199\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"5778-6\"}],\"text\":\"Color of Urine\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-03-02T08:10:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueString\":\"Yellow\"}},\n{\"fullUrl\":\"urn:uuid:79f78984-a47c-55ab-80e8-1f1ce7182fc7\",\"resource\":{\"resourceType\":\"DiagnosticReport\",\"id\":\"79f78984-a47c-55ab-80e8-1f1ce7182fc7\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v2-0074\",\"code\":\"LAB\",\"display\":\"Laboratory\"}]}],\"code\":{\"text\":\"Basic metabolic panel\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-03-02T08:10:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"result\":[{\"reference\":\"urn:uuid:0387b080-6693-5fbf-9340-b64ae7764780\",\"display\":\"Glucose\"},{\"reference\":\"urn:uuid:97354424-f564-568e-a792-850570618199\",\"display\":\"Color of Urine\"}]}},\n{\"fullUrl\":\"urn:uuid:00db0379-f9b6-538f-850a-53d060ab7387\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"00db0379-f9b6-538f-850a-53d060ab7387\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"718-7\"}],\"text\":\"Hemoglobin\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-06-10T07:45:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":13.9,\"unit\":\"g/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"g/dL\"},\"referenceRange\":[{\"low\":{\"value\":13.5,\"unit\":\"g/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"g/dL\"},\"high\":{\"value\":17.5,\"unit\":\"g/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"g/dL\"},\"text\":\"13.5 - 17.5\"}]}},\n{\"fullUrl\":\"urn:uuid:9b837810-17cb-5275-b338-d66dd108e01d\",\"resource\":{\"resourceType\":\"DiagnosticReport\",\"id\":\"9b837810-17cb-5275-b338-d66dd108e01d\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v2-0074\",\"code\":\"LAB\",\"display\":\"Laboratory\"}]}],\"code\":{\"text\":\"CBC panel - Blood by Automated count\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-06-10T07:45:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"result\":[{\"reference\":\"urn:uuid:00db0379-f9b6-538f-850a-53d060ab7387\",\"display\":\"Hemoglobin\"}]}},\n{\"fullUrl\":\"urn:uuid:7736fe98-4ff5-58c8-8175-8b439b44f2ae\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"7736fe98-4ff5-58c8-8175-8b439b44f2ae\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"vital-signs\",\"display\":\"Vital Signs\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"8867-4\"}],\"text\":\"Heart rate (clinic)\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"meta\":{\"profile\":[\"http://hl7.org/fhir/StructureDefinition/heartrate\"]},\"effectiveDateTime\":\"2026-03-02T09:18:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":72,\"unit\":\"bpm\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"/min\"}}},\n{\"fullUrl\":\"urn:uuid:4edae8d3-260f-5dd3-be43-6ad52c0e9cae\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"4edae8d3-260f-5dd3-be43-6ad52c0e9cae\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"vital-signs\",\"display\":\"Vital Signs\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"8302-2\"}],\"text\":\"Height\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"meta\":{\"profile\":[\"http://hl7.org/fhir/StructureDefinition/bodyheight\"]},\"effectiveDateTime\":\"2026-03-02T09:18:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":68.9,\"unit\":\"in\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"[in_i]\"}}},\n{\"fullUrl\":\"urn:uuid:54e20c98-ea7b-5f53-b4d5-6abd3237b9a0\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"54e20c98-ea7b-5f53-b4d5-6abd3237b9a0\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"vital-signs\",\"display\":\"Vital Signs\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"8310-5\"}],\"text\":\"Temperature\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"meta\":{\"profile\":[\"http://hl7.org/fhir/StructureDefinition/bodytemp\"]},\"effectiveDateTime\":\"2026-03-02T09:18:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":98.6,\"unit\":\"\u00b0F\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"[degF]\"}}},\n{\"fullUrl\":\"urn:uuid:5d7ecb53-a66a-57ef-890e-d231a13d7ca2\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"5d7ecb53-a66a-57ef-890e-d231a13d7ca2\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"2345-7\"}],\"text\":\"Glucose\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-01T09:00:00+01:00\",\"valueQuantity\":{\"value\":90,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"},\"referenceRange\":[{\"low\":{\"value\":70,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"},\"high\":{\"value\":99,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"}}]}},\n{\"fullUrl\":\"urn:uuid:d89144db-2cd3-551f-99d6-9ff1414ecaf6\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"d89144db-2cd3-551f-99d6-9ff1414ecaf6\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"laboratory\",\"display\":\"Laboratory\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"2345-7\"}],\"text\":\"Glucose\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-01T09:00:00+01:00\",\"valueQuantity\":{\"value\":91,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"},\"referenceRange\":[{\"low\":{\"value\":70,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"},\"high\":{\"value\":99,\"unit\":\"mg/dL\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg/dL\"}}]}},\n{\"fullUrl\":\"urn:uuid:da2fde94-dbd3-588c-84e3-23d018046475\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"da2fde94-dbd3-588c-84e3-23d018046475\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"vital-signs\",\"display\":\"Vital Signs\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"85354-9\",\"display\":\"Blood pressure panel with all children optional\"}],\"text\":\"Blood pressure panel\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"meta\":{\"profile\":[\"http://hl7.org/fhir/StructureDefinition/bp\"]},\"effectiveDateTime\":\"2026-03-02T09:18:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"component\":[{\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"8480-6\"}],\"text\":\"Blood pressure, systolic\"},\"valueQuantity\":{\"value\":128,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"8462-4\"}],\"text\":\"Blood pressure, diastolic\"},\"valueQuantity\":{\"value\":82,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}}]}},\n{\"fullUrl\":\"urn:uuid:e9acc27e-300c-501f-8adb-eb26a91ebe45\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"e9acc27e-300c-501f-8adb-eb26a91ebe45\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"vital-signs\",\"display\":\"Vital Signs\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"29463-7\",\"display\":\"Body weight\"}],\"text\":\"Body weight\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"meta\":{\"profile\":[\"http://hl7.org/fhir/StructureDefinition/bodyweight\"]},\"effectiveDateTime\":\"2026-03-02T09:18:00-05:00\",\"performer\":[{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}],\"valueQuantity\":{\"value\":176.4,\"unit\":\"lb\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"[lb_av]\"}}},\n{\"fullUrl\":\"urn:uuid:592bf5af-f120-56b5-ae71-c2abdba87359\",\"resource\":{\"resourceType\":\"Encounter\",\"id\":\"592bf5af-f120-56b5-ae71-c2abdba87359\",\"status\":\"finished\",\"class\":{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ActCode\",\"code\":\"AMB\",\"display\":\"ambulatory\"},\"type\":[{\"text\":\"Outpatient visit\"}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"participant\":[{\"individual\":{\"reference\":\"urn:uuid:29dd9dfa-f569-5faf-ba5d-5eecc6a56bd3\",\"display\":\"Dr. Casey Fairweather\"}}],\"period\":{\"start\":\"2026-03-02T09:15:00-05:00\",\"end\":\"2026-03-02T09:45:00-05:00\"},\"reasonCode\":[{\"text\":\"Essential hypertension\"}],\"location\":[{\"location\":{\"reference\":\"urn:uuid:57227198-f85b-5278-8f0e-fad33ac0f5ca\",\"display\":\"Maple Grove Family Practice\"}}]}},\n{\"fullUrl\":\"urn:uuid:cc5b9338-0bcf-51cb-9e86-2d3bc8510973\",\"resource\":{\"resourceType\":\"Encounter\",\"id\":\"cc5b9338-0bcf-51cb-9e86-2d3bc8510973\",\"status\":\"finished\",\"class\":{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ActCode\",\"code\":\"IMP\",\"display\":\"inpatient encounter\"},\"type\":[{\"text\":\"Hospital stay\"}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"period\":{\"start\":\"2026-04-10T14:30:00-05:00\",\"end\":\"2026-04-13T11:00:00-05:00\"},\"reasonCode\":[{\"text\":\"Maple Grove Hospital, 4 West \u00b7 3 nights\"}],\"serviceProvider\":{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"},\"location\":[{\"location\":{\"reference\":\"urn:uuid:0b451cd5-2d1a-5a22-befd-0b586c231d30\",\"display\":\"Maple Grove Hospital, 4 West\"}}]}},\n{\"fullUrl\":\"urn:uuid:2f79f783-0e96-5849-a8e9-0cf191229468\",\"resource\":{\"resourceType\":\"Encounter\",\"id\":\"2f79f783-0e96-5849-a8e9-0cf191229468\",\"status\":\"finished\",\"class\":{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ActCode\",\"code\":\"AMB\",\"display\":\"ambulatory\"},\"type\":[{\"text\":\"Hospital admission\"}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"period\":{\"start\":\"2026-04-10T14:30:00-05:00\",\"end\":\"2026-04-13T11:00:00-05:00\"},\"location\":[{\"location\":{\"reference\":\"urn:uuid:0b451cd5-2d1a-5a22-befd-0b586c231d30\",\"display\":\"Maple Grove Hospital, 4 West\"}}]}},\n{\"fullUrl\":\"urn:uuid:b6e46db6-5286-57a8-aef7-0d1a7e364db1\",\"resource\":{\"resourceType\":\"Encounter\",\"id\":\"b6e46db6-5286-57a8-aef7-0d1a7e364db1\",\"status\":\"finished\",\"class\":{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ActCode\",\"code\":\"AMB\",\"display\":\"ambulatory\"},\"type\":[{\"text\":\"A renamed visit\"}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"period\":{\"start\":\"2026-10-01T09:00:00+01:00\"}}},\n{\"fullUrl\":\"urn:uuid:d7ef86d8-fc7d-5037-929e-14ae67d70581\",\"resource\":{\"resourceType\":\"Encounter\",\"id\":\"d7ef86d8-fc7d-5037-929e-14ae67d70581\",\"status\":\"finished\",\"class\":{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ActCode\",\"code\":\"AMB\",\"display\":\"ambulatory\"},\"type\":[{\"text\":\"A made-up call\"}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"period\":{\"start\":\"2026-10-03T09:00:00+01:00\"}}},\n{\"fullUrl\":\"urn:uuid:a1646753-d1d0-50f2-89b1-942b0c784364\",\"resource\":{\"resourceType\":\"Appointment\",\"id\":\"a1646753-d1d0-50f2-89b1-942b0c784364\",\"status\":\"booked\",\"description\":\"Made-up check-up\",\"start\":\"2026-12-01T09:00:00+00:00\",\"participant\":[{\"actor\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"status\":\"accepted\"},{\"actor\":{\"reference\":\"urn:uuid:cd98af33-d4a6-5f40-803a-a9da9e3cf1db\",\"display\":\"Dr. Made\"},\"status\":\"accepted\"},{\"actor\":{\"reference\":\"urn:uuid:9661027b-7d65-5064-9627-993ac5da07ed\",\"display\":\"Made Clinic\"},\"status\":\"accepted\"}]}},\n{\"fullUrl\":\"urn:uuid:bcbd8fbb-00d9-57f4-b7d3-6062c340c0ce\",\"resource\":{\"resourceType\":\"Condition\",\"id\":\"bcbd8fbb-00d9-57f4-b7d3-6062c340c0ce\",\"clinicalStatus\":{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/condition-clinical\",\"code\":\"active\"}],\"text\":\"Active\"},\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/condition-category\",\"code\":\"problem-list-item\"}]}],\"code\":{\"text\":\"Essential hypertension\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"onsetDateTime\":\"2025-01-15\"}},\n{\"fullUrl\":\"urn:uuid:33e29db4-b653-56ad-9162-325b0c5107e9\",\"resource\":{\"resourceType\":\"Condition\",\"id\":\"33e29db4-b653-56ad-9162-325b0c5107e9\",\"clinicalStatus\":{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/condition-clinical\",\"code\":\"resolved\"}],\"text\":\"Resolved\"},\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/condition-category\",\"code\":\"problem-list-item\"}]}],\"code\":{\"text\":\"Iron deficiency anemia, unspecified\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"onsetDateTime\":\"2026-03-02\",\"abatementString\":\"Resolved\"}},\n{\"fullUrl\":\"urn:uuid:c203304d-b9de-5ce9-8cb2-9163bf0b56e4\",\"resource\":{\"resourceType\":\"AllergyIntolerance\",\"id\":\"c203304d-b9de-5ce9-8cb2-9163bf0b56e4\",\"clinicalStatus\":{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical\",\"code\":\"active\"}],\"text\":\"Active\"},\"code\":{\"coding\":[{\"system\":\"http://www.nlm.nih.gov/research/umls/rxnorm\",\"code\":\"7980\"}],\"text\":\"Penicillin G\"},\"patient\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"onsetDateTime\":\"2010-01-01\",\"reaction\":[{\"manifestation\":[{\"text\":\"Hives\"}]}]}},\n{\"fullUrl\":\"urn:uuid:6d541015-33ff-5fce-a3b3-912867b6b54e\",\"resource\":{\"resourceType\":\"FamilyMemberHistory\",\"id\":\"6d541015-33ff-5fce-a3b3-912867b6b54e\",\"status\":\"completed\",\"patient\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"relationship\":{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-RoleCode\",\"code\":\"MTH\",\"display\":\"Mother\"}],\"text\":\"mother\"},\"condition\":[{\"code\":{\"text\":\"Made-up condition\"}}]}},\n{\"fullUrl\":\"urn:uuid:38b0723a-a481-537f-a509-bcb52aa081cf\",\"resource\":{\"resourceType\":\"MedicationStatement\",\"id\":\"38b0723a-a481-537f-a509-bcb52aa081cf\",\"status\":\"active\",\"medicationCodeableConcept\":{\"coding\":[{\"system\":\"http://www.nlm.nih.gov/research/umls/rxnorm\",\"code\":\"314076\"}],\"text\":\"Lisinopril 10 MG Oral Tablet\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectivePeriod\":{\"start\":\"2025-01-15T12:00:00+00:00\"},\"informationSource\":{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"},\"dosage\":[{\"text\":\"Take 1 tablet by mouth once daily\"}]}},\n{\"fullUrl\":\"urn:uuid:40936043-fb3d-5eca-86d0-8b18ad8fdbdc\",\"resource\":{\"resourceType\":\"MedicationStatement\",\"id\":\"40936043-fb3d-5eca-86d0-8b18ad8fdbdc\",\"status\":\"completed\",\"medicationCodeableConcept\":{\"coding\":[{\"system\":\"http://www.nlm.nih.gov/research/umls/rxnorm\",\"code\":\"308191\"}],\"text\":\"Amoxicillin 500 MG Oral Capsule\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectivePeriod\":{\"start\":\"2026-04-10T12:00:00+01:00\",\"end\":\"2026-04-20T12:00:00+01:00\"},\"informationSource\":{\"reference\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"display\":\"Maple Grove Clinic\"}}},\n{\"fullUrl\":\"urn:uuid:4b8d6684-cf9a-55eb-98c9-b4aad69eb6dc\",\"resource\":{\"resourceType\":\"MedicationStatement\",\"id\":\"4b8d6684-cf9a-55eb-98c9-b4aad69eb6dc\",\"status\":\"active\",\"medicationCodeableConcept\":{\"text\":\"Examplol\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"informationSource\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectivePeriod\":{\"start\":\"2026-09-01\"}}},\n{\"fullUrl\":\"urn:uuid:4e3bc40b-b275-5c21-9a0d-b0303f4b8cbe\",\"resource\":{\"resourceType\":\"DocumentReference\",\"id\":\"4e3bc40b-b275-5c21-9a0d-b0303f4b8cbe\",\"status\":\"current\",\"type\":{\"text\":\"A made-up letter\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"date\":\"2026-10-04T09:00:00+01:00\",\"description\":\"A made-up letter\",\"content\":[{\"attachment\":{\"contentType\":\"text/html\",\"url\":\"documents/8P4oK9S0koDHkBg6-19p-w/letter.html\",\"title\":\"A made-up letter\"}}]}},\n{\"fullUrl\":\"urn:uuid:b879d878-af90-56f3-b5e4-6201e43af9c5\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"b879d878-af90-56f3-b5e4-6201e43af9c5\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"activity\",\"display\":\"Activity\"}]},{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measure-groups\",\"code\":\"Activity\",\"display\":\"Activity\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"steps\",\"display\":\"Steps\"},{\"system\":\"http://loinc.org\",\"code\":\"41950-7\",\"display\":\"Number of steps in 24 hour Measured\"}],\"text\":\"Steps\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-11-14\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueQuantity\":{\"value\":4000,\"unit\":\"steps\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"{steps}\"}}},\n{\"fullUrl\":\"urn:uuid:d3d5a0bf-6e0d-5ff4-8d66-82e58737196d\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"d3d5a0bf-6e0d-5ff4-8d66-82e58737196d\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"exam\",\"display\":\"Exam\"}]}],\"code\":{\"coding\":[{\"system\":\"urn:oid:2.16.840.1.113883.6.24\",\"code\":\"131328\",\"display\":\"MDC_ECG_ELEC_POTL\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"ecg\"}],\"text\":\"ECG\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-11-14T09:00:00+00:00\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"device\":{\"reference\":\"urn:uuid:fce96230-5b53-5f6f-a120-0b8967a7b2d0\",\"display\":\"Watch\"},\"component\":[{\"code\":{\"coding\":[{\"system\":\"urn:oid:2.16.840.1.113883.6.24\",\"code\":\"131328\",\"display\":\"MDC_ECG_ELEC_POTL\"}],\"text\":\"ECG voltage\"},\"valueSampledData\":{\"origin\":{\"value\":0,\"unit\":\"\u00b5V\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"uV\"},\"period\":1.953125,\"dimensions\":1,\"data\":\"0 12 -7 3\"}}]}},\n{\"fullUrl\":\"urn:uuid:0b451cd5-2d1a-5a22-befd-0b586c231d30\",\"resource\":{\"resourceType\":\"Location\",\"id\":\"0b451cd5-2d1a-5a22-befd-0b586c231d30\",\"name\":\"Maple Grove Hospital, 4 West\"}},\n{\"fullUrl\":\"urn:uuid:29dd9dfa-f569-5faf-ba5d-5eecc6a56bd3\",\"resource\":{\"resourceType\":\"Practitioner\",\"id\":\"29dd9dfa-f569-5faf-ba5d-5eecc6a56bd3\",\"name\":[{\"text\":\"Dr. Casey Fairweather\"}]}},\n{\"fullUrl\":\"urn:uuid:57227198-f85b-5278-8f0e-fad33ac0f5ca\",\"resource\":{\"resourceType\":\"Location\",\"id\":\"57227198-f85b-5278-8f0e-fad33ac0f5ca\",\"name\":\"Maple Grove Family Practice\"}},\n{\"fullUrl\":\"urn:uuid:9661027b-7d65-5064-9627-993ac5da07ed\",\"resource\":{\"resourceType\":\"Location\",\"id\":\"9661027b-7d65-5064-9627-993ac5da07ed\",\"name\":\"Made Clinic\"}},\n{\"fullUrl\":\"urn:uuid:bcfac463-056e-59da-96bb-2722fa586ee5\",\"resource\":{\"resourceType\":\"Organization\",\"id\":\"bcfac463-056e-59da-96bb-2722fa586ee5\",\"name\":\"Maple Grove Clinic\"}},\n{\"fullUrl\":\"urn:uuid:cd98af33-d4a6-5f40-803a-a9da9e3cf1db\",\"resource\":{\"resourceType\":\"Practitioner\",\"id\":\"cd98af33-d4a6-5f40-803a-a9da9e3cf1db\",\"name\":[{\"text\":\"Dr. Made\"}]}},\n{\"fullUrl\":\"urn:uuid:fce96230-5b53-5f6f-a120-0b8967a7b2d0\",\"resource\":{\"resourceType\":\"Device\",\"id\":\"fce96230-5b53-5f6f-a120-0b8967a7b2d0\",\"deviceName\":[{\"name\":\"Watch\",\"type\":\"other\"}],\"patient\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}}}\n]}\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/8P4oK9S0koDHkBg6-19p-w/letter.html",
+    {
+     "~bytes": [
+      63,
+      "acfbf142d87e4e20e84eb0002268164c274aaf28f2a55fd0fbbe101b6369d467"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/8P4oK9S0koDHkBg6-19p-w/picture.png",
+    {
+     "~bytes": [
+      69,
+      "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity FHIR export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\nbundle.json is a FHIR R4 Bundle (type \"collection\") that other health apps can read; the documents' files are\nbeside it, in documents/ and letters/, where each DocumentReference points. docs/fhir-export.md in Sanguity's\nsource says what each record became. Another Sanguity reads it too, through its FHIR importer (upload this zip).\n\nWhat it holds:\n  AllergyIntolerance        1\n  Appointment               1\n  Condition                 2\n  Device                    1\n  DiagnosticReport          3\n  DocumentReference         1\n  Encounter                 5\n  FamilyMemberHistory       1\n  Location                  3\n  MedicationStatement       3\n  Observation               15\n  Organization              1\n  Patient                   1\n  Practitioner              2\n\nNot in it, as Sanguity's FHIR export has no place for them: the journal, settings (other than About this person), workouts, out-of-pocket payments, logged doses, dose schedules, medications' supply settings, visit questions and notes (Only me ones aren't counted), follow-ups, records requests, appeals of claims and disputes of bills, bills and plan years typed in, insurance plans and cards, documents' tags, notes, links and rules, the activity log, the original uploads.\nHow many were left out:\n  appeals of claims and disputes of bills: 1\n  bills typed in: 1\n  document rules: 1\n  documents' links to records: 1\n  documents' tags: 1\n  dose schedules: 1\n  follow-ups: 1\n  insurance plans: 1\n  journal entries: 1\n  logged doses: 1\n  medications' supply settings: 1\n  out-of-pocket payments: 1\n  plan years typed in: 1\n  records requests: 1\n  visit questions and notes shared with the profile: 1\n\nTo keep everything, settings and the journal included, use Export everything's Sanguity zip instead.\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

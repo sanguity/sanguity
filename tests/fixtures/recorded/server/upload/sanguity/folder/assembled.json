@@ -1,0 +1,69 @@
+{
+ "built": "2026-11-15T09:00:00+00:00",
+ "source": "mychart-20261101",
+ "upcoming": [
+  {
+   "t": "2026-12-01",
+   "title": "Doctor visit",
+   "who": "Dr. Avery Lin",
+   "where": "Riverbend Cancer Center",
+   "dx": "",
+   "procs": []
+  }
+ ],
+ "imports": {
+  "1": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2026-01-10T12:00:00",
+   "k": "document",
+   "title": "Visit Summary",
+   "sub": "TXT",
+   "imp": 1,
+   "doc": {
+    "kind": "other",
+    "tags": []
+   }
+  },
+  {
+   "id": 2,
+   "t": "2026-02-03T12:00:00",
+   "k": "document",
+   "title": "Letter",
+   "sub": "PDF",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "file",
+   "url": "api/profiles/1/documents/H48rGjnzw-aTEUNR3L7UBw",
+   "ext": "txt"
+  },
+  "2": {
+   "type": "file",
+   "url": null,
+   "ext": "pdf"
+  }
+ },
+ "labs": [],
+ "costs": [],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

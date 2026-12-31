@@ -1,0 +1,74 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-11-04",
+    "payee": "WESTSIDE DRUG (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 27.8,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:63b604f63206edd9",
+    "via": "1"
+   },
+   {
+    "d": "2026-11-06",
+    "payee": "DR LEE FAMILY PRACTICE (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 150.0,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:35df3704970f46ce",
+    "via": "1"
+   },
+   {
+    "d": "2026-11-07",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 45.1,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:4c3c13b4b10673fb",
+    "via": "1"
+   },
+   {
+    "d": "2026-11-12",
+    "payee": "STREAMFLIX (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 9.99,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:340b299f39d8e613",
+    "via": "1"
+   },
+   {
+    "d": "2026-11-18",
+    "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 12.0,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:68228dce82f278f4",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

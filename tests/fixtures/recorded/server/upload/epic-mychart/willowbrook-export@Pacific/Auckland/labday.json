@@ -1,0 +1,470 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-03-09"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-16",
+    "date_format": "",
+    "day": "2026-03-09",
+    "lab": [],
+    "ordered": [
+     "Dr. Rowan Ellis"
+    ],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-03-09"
+    },
+    "results": [
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "3.6",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "3.4",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "132",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "135\u2013145",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 16, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 9, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Ordered by: Dr. Rowan Ellis) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 9, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 648.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (3.6 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (Epic MyChart export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 637.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 637.00 Td (3.4 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 637.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 637.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 637.00 Td (Epic MyChart export) Tj ET\n0.950 0.950 0.950 rg 46.00 618.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 622.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 622.00 Td (132 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 622.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 622.00 Td (135\\226145) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 622.00 Td (Epic MyChart export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 607.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-09",
+    "charts": [
+     "Potassium, Blood",
+     "Sodium, Blood"
+    ],
+    "more": [
+     "Hemoglobin",
+     "WBC"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-16",
+    "date_format": "",
+    "day": "2026-03-09",
+    "lab": [],
+    "ordered": [
+     "Dr. Rowan Ellis"
+    ],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2025-09-09"
+    },
+    "results": [
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "3.6",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "3.4",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "132",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "135\u2013145",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-09",
+        3.6,
+        null,
+        3.5,
+        5.1,
+        null,
+        "3.6",
+        ""
+       ],
+       [
+        "2026-03-09",
+        3.4,
+        "Low",
+        3.5,
+        5.1,
+        null,
+        "3.4",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-02-15",
+        141,
+        null,
+        135,
+        145,
+        null,
+        "141",
+        ""
+       ],
+       [
+        "2026-03-09",
+        132,
+        "Low",
+        135,
+        145,
+        null,
+        "132",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": true,
+      "spark": [
+       [
+        "2026-02-15",
+        13.1,
+        null,
+        12,
+        16,
+        null,
+        "13.1",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "unit": "x10E3/uL",
+      "added": true,
+      "spark": [
+       [
+        "2026-02-15",
+        11.8,
+        "High",
+        4,
+        11,
+        null,
+        "11.8",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Sep 9, 2025 to Mar 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 16, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 9, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Ordered by: Dr. Rowan Ellis) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 9, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 648.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (3.6 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (Epic MyChart export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 637.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 637.00 Td (3.4 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 637.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 637.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 637.00 Td (Epic MyChart export) Tj ET\n0.950 0.950 0.950 rg 46.00 618.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 622.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 622.00 Td (132 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 622.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 622.00 Td (135\\226145) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 622.00 Td (Epic MyChart export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 607.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 587.00 Td (History, 6 months to Mar 9, 2026 \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 582.00 m 566.00 582.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 563.00 Td (Potassium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 478.53 m 300.00 478.53 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 476.33 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 500.84 m 300.00 500.84 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 498.64 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 523.16 m 300.00 523.16 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 520.96 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 545.47 m 300.00 545.47 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 543.27 Td (5) Tj ET\n0.950 0.950 0.950 rg 58.03 478.53 241.97 71.40 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 478.53 m 300.00 478.53 l S\n0.420 0.420 0.420 RG 0.4 w 58.03 549.93 m 300.00 549.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 468.00 m 300.00 468.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 468.00 m 179.02 556.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 179.02 482.99 m 179.02 474.07 l S\n0.165 0.471 0.839 rg 180.42 482.99 m 180.42 483.77 179.79 484.39 179.02 484.39 c 178.24 484.39 177.62 483.77 177.62 482.99 c 177.62 482.22 178.24 481.59 179.02 481.59 c 179.79 481.59 180.42 482.22 180.42 482.99 c f\n0.660 0.110 0.180 rg 179.02 470.99 m 181.82 476.03 l 176.22 476.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 124.51 543.75 Td (3.5\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 459.00 Td (Mar 9) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 563.00 Td (Sodium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 491.58 m 566.00 491.58 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 489.38 Td (135) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 520.75 m 566.00 520.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 518.55 Td (140) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 549.93 m 566.00 549.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 547.73 Td (145) Tj ET\n0.950 0.950 0.950 rg 325.84 491.58 240.16 58.36 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 491.58 m 566.00 491.58 l S\n0.420 0.420 0.420 RG 0.4 w 325.84 549.93 m 566.00 549.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 468.00 m 566.00 468.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 555.99 468.00 m 555.99 556.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 335.85 526.59 m 555.99 474.07 l S\n0.165 0.471 0.839 rg 337.25 526.59 m 337.25 527.36 336.62 527.99 335.85 527.99 c 335.08 527.99 334.45 527.36 334.45 526.59 c 334.45 525.82 335.08 525.19 335.85 525.19 c 336.62 525.19 337.25 525.82 337.25 526.59 c f\n0.660 0.110 0.180 rg 555.99 470.99 m 558.79 476.03 l 553.19 476.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 497.88 543.75 Td (135\\226145 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 325.84 459.00 Td (Feb 15) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 459.00 Td (Mar 9) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 444.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 355.07 m 300.00 355.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 352.87 Td (12) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 374.03 m 300.00 374.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 371.83 Td (13) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 393.00 m 300.00 393.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 390.80 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 411.97 m 300.00 411.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 409.77 Td (15) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 430.93 m 300.00 430.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 428.73 Td (16) Tj ET\n0.950 0.950 0.950 rg 56.23 355.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 355.07 m 300.00 355.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 430.93 m 300.00 430.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 349.00 m 300.00 349.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 289.84 349.00 m 289.84 437.00 l S [] 0 d\n0.165 0.471 0.839 rg 67.79 375.93 m 67.79 376.70 67.16 377.33 66.39 377.33 c 65.61 377.33 64.99 376.70 64.99 375.93 c 64.99 375.16 65.61 374.53 66.39 374.53 c 67.16 374.53 67.79 375.16 67.79 375.93 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 238.95 424.75 Td (12\\22616 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 56.23 340.00 Td (Feb 15) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 340.00 Td (Mar 9) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 444.00 Td (WBC \\(10\\263/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 355.07 m 566.00 355.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 352.87 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 374.52 m 566.00 374.52 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 372.32 Td (6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 393.97 m 566.00 393.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 391.77 Td (8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 413.42 m 566.00 413.42 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 411.22 Td (10) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 432.88 m 566.00 432.88 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 430.68 Td (12) Tj ET\n0.950 0.950 0.950 rg 322.23 355.07 243.77 68.08 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 355.07 m 566.00 355.07 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 423.15 m 566.00 423.15 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 349.00 m 566.00 349.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 555.84 349.00 m 555.84 437.00 l S [] 0 d\n0.660 0.110 0.180 rg 332.39 434.01 m 335.19 428.97 l 329.59 428.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 508.57 416.97 Td (4\\22611 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 322.23 340.00 Td (Feb 15) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 340.00 Td (Mar 9) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 327.00 Td (Charts: each result from Sep 9, 2025 to Mar 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 315.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-09",
+    "charts": [
+     "Potassium, Blood",
+     "Sodium, Blood"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-16",
+    "date_format": "",
+    "day": "2026-03-09",
+    "lab": [],
+    "ordered": [
+     "Dr. Rowan Ellis"
+    ],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "3.6",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "3.4",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "132",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "135\u2013145",
+      "own": "report range",
+      "source": "Epic MyChart export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-09",
+        3.6,
+        null,
+        3.5,
+        5.1,
+        null,
+        "3.6",
+        ""
+       ],
+       [
+        "2026-03-09",
+        3.4,
+        "Low",
+        3.5,
+        5.1,
+        null,
+        "3.4",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-02-15",
+        141,
+        null,
+        135,
+        145,
+        null,
+        "141",
+        ""
+       ],
+       [
+        "2026-03-09",
+        132,
+        "Low",
+        135,
+        145,
+        null,
+        "132",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Mar 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 16, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 9, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Ordered by: Dr. Rowan Ellis) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 9, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 648.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (3.6 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (Epic MyChart export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 637.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 637.00 Td (3.4 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 637.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 637.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 637.00 Td (Epic MyChart export) Tj ET\n0.950 0.950 0.950 rg 46.00 618.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 622.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 622.00 Td (132 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 622.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 622.00 Td (135\\226145) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 622.00 Td (Epic MyChart export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 607.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 587.00 Td (History, everything to Mar 9, 2026 \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 582.00 m 566.00 582.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 563.00 Td (Potassium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 478.53 m 300.00 478.53 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 476.33 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 500.84 m 300.00 500.84 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 498.64 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 523.16 m 300.00 523.16 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 520.96 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 545.47 m 300.00 545.47 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 543.27 Td (5) Tj ET\n0.950 0.950 0.950 rg 58.03 478.53 241.97 71.40 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 478.53 m 300.00 478.53 l S\n0.420 0.420 0.420 RG 0.4 w 58.03 549.93 m 300.00 549.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 468.00 m 300.00 468.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 468.00 m 179.02 556.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 179.02 482.99 m 179.02 474.07 l S\n0.165 0.471 0.839 rg 180.42 482.99 m 180.42 483.77 179.79 484.39 179.02 484.39 c 178.24 484.39 177.62 483.77 177.62 482.99 c 177.62 482.22 178.24 481.59 179.02 481.59 c 179.79 481.59 180.42 482.22 180.42 482.99 c f\n0.660 0.110 0.180 rg 179.02 470.99 m 181.82 476.03 l 176.22 476.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 124.51 543.75 Td (3.5\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 459.00 Td (Mar 9) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 563.00 Td (Sodium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 491.58 m 566.00 491.58 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 489.38 Td (135) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 520.75 m 566.00 520.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 518.55 Td (140) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 549.93 m 566.00 549.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 547.73 Td (145) Tj ET\n0.950 0.950 0.950 rg 325.84 491.58 240.16 58.36 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 491.58 m 566.00 491.58 l S\n0.420 0.420 0.420 RG 0.4 w 325.84 549.93 m 566.00 549.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 468.00 m 566.00 468.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 555.99 468.00 m 555.99 556.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 335.85 526.59 m 555.99 474.07 l S\n0.165 0.471 0.839 rg 337.25 526.59 m 337.25 527.36 336.62 527.99 335.85 527.99 c 335.08 527.99 334.45 527.36 334.45 526.59 c 334.45 525.82 335.08 525.19 335.85 525.19 c 336.62 525.19 337.25 525.82 337.25 526.59 c f\n0.660 0.110 0.180 rg 555.99 470.99 m 558.79 476.03 l 553.19 476.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 497.88 543.75 Td (135\\226145 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 325.84 459.00 Td (Feb 15) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 459.00 Td (Mar 9) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 446.00 Td (Charts: each result from the first to Mar 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 434.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

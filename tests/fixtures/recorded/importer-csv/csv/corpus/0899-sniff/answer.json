@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-11-05 14:05+01:00",
+    "Glucose",
+    "140",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "2001-10-13",
+    "",
+    "0,500",
+    "x10E3/uL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2002-08-06",
+    "HGB",
+    "140",
+    "pg",
+    ""
+   ],
+   [
+    "2003-07-28",
+    "Zorb",
+    "12 H",
+    "\u03bcg/L",
+    "xxxxx"
+   ],
+   [
+    "2004-12-01",
+    "Glucose",
+    "0,500",
+    "mL/min/1.73 m2",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

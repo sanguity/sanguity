@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "No lab results could be read from the spreadsheet. l.csv: line 6 names the columns again in another order, so it and the 2 rows after it weren't read. Upload them as a file of their own. l.csv: dates like 03-04-2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong. Skipped 1 row with a date that couldn't be read: l.csv line 4 ('01-02-2000')."
+ ]
+}

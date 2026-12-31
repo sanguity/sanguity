@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Creatinine",
+    "5.2 mg/dL",
+    "pg",
+    "adult 0-4",
+    ""
+   ],
+   [
+    "9/12/2001",
+    "Creatinine",
+    "",
+    "mL/min/1.73 m2",
+    "(0-4)",
+    "N"
+   ],
+   [
+    "2002-02-28",
+    "Kalium",
+    "9 or 90",
+    "mIU/L",
+    "adult 0-4",
+    "Critical High"
+   ],
+   [
+    "2002-02-28",
+    "Kalium",
+    "9 or 90",
+    "mIU/L",
+    "adult 0-4",
+    "Critical High"
+   ],
+   [
+    "2003-04-28",
+    "",
+    "<5",
+    "mg/dL",
+    "3.5 - 5.1",
+    "?"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "20000112",
+    "HGB",
+    "18,1 g/dL H",
+    "normal",
+    "xxxxx"
+   ],
+   [
+    "04.08.2001 8.15",
+    "",
+    "4",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "2002-09-09",
+    "Glucose",
+    "<5",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "01/04/2003",
+    "Zorb",
+    "4,1",
+    "",
+    "normal"
+   ],
+   [
+    "01/04/2003",
+    "Zorb",
+    "4,1",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

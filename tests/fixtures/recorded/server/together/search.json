@@ -1,0 +1,487 @@
+{
+ "queries": [
+  {
+   "q": "a",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "Made UP",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "a  made-up\npage",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "page",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "resume",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "R\u00c9SUM\u00c9",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe lodz",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "naive facade",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "visit note",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "receipt pharmacy",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "nothing has this",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up ",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  }
+ ],
+ "names": [
+  "Dr. Jamie Patel",
+  "Harbor View Hospital",
+  "Dr. Casey Rivera",
+  "Maple Grove Clinic, Suite 200",
+  "Maple Grove Clinic",
+  "Dr. Priya Lindqvist",
+  "Harbor View Clinic, Building B",
+  "Final",
+  "Dr. Rowan Ellis",
+  "Willowbrook Hematology Clinic",
+  "Willowbrook Health System",
+  "Office Visit",
+  "Dr. Casey Fairweather",
+  "Maple Grove Family Practice",
+  "Dr. Avery Quill",
+  "Lakeshore Oncology Associates",
+  "Willowbrook Medical Center",
+  "Dr. Morgan Vale",
+  "Maple Grove Hospital, 4 West",
+  "Morgan Quill MD",
+  "Riverbend Emergency Department",
+  "Riverbend Health"
+ ],
+ "rules": [
+  {
+   "doc": "DpSUCdCQwmA9500zdHbQWA",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "tUqVrC9VheW_0dVuzJlmlw",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "sx5GU2Eyrb9cmZ6_1HElhQ",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "dHoyH-fnFCbqKy5RTkwX6g",
+   "matches": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "W5am13tRyxk264I6GjENgg",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "IcAQP2JwYWkpZ_klVONUIQ",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "vVEiocl6d99LCp-G0TyxbA",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "IovfaN3-gJvHXT1XTNiJOw",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "j24tpsqAJB21GV49ATOAEg",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "P5Gl246w79kz1CHIFBjsgA",
+   "matches": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "kept": [],
+ "suggested": []
+}

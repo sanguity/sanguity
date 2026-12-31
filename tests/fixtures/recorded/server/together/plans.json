@@ -1,0 +1,48 @@
+{
+ "plans": [],
+ "years": [
+  {
+   "start": "2026-01-01",
+   "end": "2026-12-31",
+   "plan": null,
+   "deductible": null,
+   "oop": null,
+   "familyDeductible": null,
+   "familyOop": null,
+   "towardDeductible": 60.0,
+   "share": 5786.8,
+   "claims": [
+    100,
+    101,
+    44,
+    102,
+    105,
+    45,
+    46,
+    47,
+    155,
+    156,
+    48,
+    152,
+    6,
+    7,
+    9,
+    157,
+    10,
+    158,
+    159
+   ],
+   "noSplit": 18,
+   "insurancePaid": 18809.1,
+   "claimCount": 23,
+   "paid": 0,
+   "premiums": 0,
+   "notPaid": 0,
+   "unpaidShares": 0,
+   "unpaidBills": 0,
+   "hsa": 0,
+   "fsa": 0,
+   "outOfPocket": 0
+  }
+ ]
+}

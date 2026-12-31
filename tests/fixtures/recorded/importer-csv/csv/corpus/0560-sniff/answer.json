@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-01-20",
+    "Kalium",
+    "4,1",
+    "10",
+    "5.1"
+   ],
+   [
+    "2001-05-01",
+    "CRP",
+    "1O.2",
+    "",
+    "100"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "200406040830",
+    "Kalium",
+    "9 or 90",
+    "",
+    "5.1"
+   ],
+   [
+    "2005-05-11T08:30:00Z",
+    "Sodium",
+    "18",
+    "1 g/dL H",
+    "10"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

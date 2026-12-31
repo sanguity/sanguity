@@ -1,0 +1,22 @@
+{
+ "explanations": null,
+ "pages": null,
+ "first names": null,
+ "offer": {
+  "sha256": "4cb5a782a87ae134077c8b53bdc994c5bb2be70d86ad838148e54df48799ebe3"
+ },
+ "suggestions": [
+  {
+   "id": "high-cholesterol",
+   "problem": "Hyperlipidemia"
+  },
+  {
+   "id": "anemia",
+   "problem": "Iron deficiency anemia"
+  },
+  {
+   "id": "cancer-treatment",
+   "problem": "Malignant neoplasm of breast"
+  }
+ ]
+}

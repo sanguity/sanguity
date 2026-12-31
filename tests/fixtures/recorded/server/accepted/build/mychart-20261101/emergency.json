@@ -1,0 +1,39 @@
+{
+ "suggestions": [
+  {
+   "key": "96c7c2062c45c7ba",
+   "section": "details",
+   "text": "70.5 kg (155 lb) on Mar 1, 2026",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "46b9ea36c1919d27",
+   "section": "careteam",
+   "text": "Avery Lin, Northfield General Hospital",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

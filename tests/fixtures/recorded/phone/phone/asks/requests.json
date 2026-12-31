@@ -1,0 +1,3765 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Unit"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDMtMTQsUXVpeG90aW4sMTIsbmcvbUwsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "a.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-03-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e6c3a0641c2ab09f6972f01585477046"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "e6c3a0641c2ab09f6972f01585477046"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-03-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "406e7f049e7b56da9ec53be561b7a7fe"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 1,
+   "keep": null,
+   "mark": "1f2732759df80d5a3ac9c77a1bdbcc11"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDQtMTQsUXVpeG90aW4sMyxtbW9sL0wsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "b.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:0",
+     "said": "\u201cQuixotin\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "dae073843697efb6",
+       "said": "Keep them as their own chart, \u201cQuixotin (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "7f0a82decc55f66c91a12827429ec8aa"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": {
+   "answers": {
+    "unit:0": "dae073843697efb6"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin (mmol/L)",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:0",
+     "said": "\u201cQuixotin\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "dae073843697efb6",
+       "said": "Keep them as their own chart, \u201cQuixotin (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "dae073843697efb6"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "01ae58782bc042bba911b1c32c2acb77"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": {
+   "answers": {
+    "unit:0": null
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:0",
+     "said": "\u201cQuixotin\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "dae073843697efb6",
+       "said": "Keep them as their own chart, \u201cQuixotin (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "7f0a82decc55f66c91a12827429ec8aa"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": {
+   "answers": {
+    "unit:0": "nothing of the sort"
+   }
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That isn't an answer to what's asked here. Look at the review again."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:0",
+     "said": "\u201cQuixotin\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "dae073843697efb6",
+       "said": "Keep them as their own chart, \u201cQuixotin (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "7f0a82decc55f66c91a12827429ec8aa"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/add",
+  "body": {
+   "mark": "7f0a82decc55f66c91a12827429ec8aa"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Answer the questions first.",
+   "review": {
+    "state": "review",
+    "title": "Lab results spreadsheet",
+    "from": "2025-04-14",
+    "to": "2025-04-14",
+    "headline": "1 new record",
+    "already": null,
+    "groups": [
+     {
+      "name": "Lab results",
+      "n": 1,
+      "rows": [
+       {
+        "what": "Quixotin",
+        "value": "3 mmol/L",
+        "day": "2025-04-14",
+        "ahead": false
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "later": null,
+    "left": null,
+    "notes": [],
+    "asks": [
+     {
+      "id": "unit:0",
+      "said": "\u201cQuixotin\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+      "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+      "must": true,
+      "many": false,
+      "options": [
+       {
+        "value": "dae073843697efb6",
+        "said": "Keep them as their own chart, \u201cQuixotin (mmol/L)\u201d",
+        "own": true
+       }
+      ],
+      "picked": null
+     }
+    ],
+    "button": "Add 1 record",
+    "can_add": false,
+    "said": null,
+    "stays": null,
+    "import": null,
+    "keep": null,
+    "mark": "7f0a82decc55f66c91a12827429ec8aa"
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": {
+   "answers": {
+    "unit:0": "dae073843697efb6"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin (mmol/L)",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:0",
+     "said": "\u201cQuixotin\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "dae073843697efb6",
+       "said": "Keep them as their own chart, \u201cQuixotin (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "dae073843697efb6"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "01ae58782bc042bba911b1c32c2acb77"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/add",
+  "body": {
+   "mark": "01ae58782bc042bba911b1c32c2acb77"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "507398c15f47bf8c3c6d346c5f4115e4"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 2,
+   "keep": null,
+   "mark": "f7639c9605386642ce212f48df63f352"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": {
+   "answers": {
+    "unit:0": "dae073843697efb6"
+   }
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This import has been saved already."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Columns"
+  },
+  "status": 200,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "V2hlbixXaGF0LEhvdyBtdWNoLE9mCjIwMjUtMDQtMDEsRmVycml0aW4sNDEsbmcvbUwKMjAyNS0wNS0wMixGZXJyaXRpbiw0MyxuZy9tTAo="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/add",
+  "body": {
+   "names": [
+    "odd.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "4 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "column:0:date",
+     "said": "Which column has the day of each result?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "column:0:test",
+     "said": "Which column has the name of each test?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "column:0:value",
+     "said": "Which column has the result itself?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "column:0:unit",
+     "said": "Which column has the unit?",
+     "why": "A number says little without its unit.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      },
+      {
+       "value": "none",
+       "said": "None of them",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the spreadsheet",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "3db8165ae7b3fce27013aee13b1272ac"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": {
+   "answers": {
+    "column:0:date": "0"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "4 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "column:0:date",
+     "said": "Which column has the day of each result?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "0"
+    },
+    {
+     "id": "column:0:test",
+     "said": "Which column has the name of each test?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "column:0:value",
+     "said": "Which column has the result itself?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "column:0:unit",
+     "said": "Which column has the unit?",
+     "why": "A number says little without its unit.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      },
+      {
+       "value": "none",
+       "said": "None of them",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the spreadsheet",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "9d215db7a36881cc176dda74e9c02adb"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:15:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": {
+   "answers": {
+    "column:0:test": "1",
+    "column:0:value": "1",
+    "column:0:unit": "none"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "4 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "column:0:date",
+     "said": "Which column has the day of each result?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "0"
+    },
+    {
+     "id": "column:0:test",
+     "said": "Which column has the name of each test?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "1"
+    },
+    {
+     "id": "column:0:value",
+     "said": "Which column has the result itself?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "1"
+    },
+    {
+     "id": "column:0:unit",
+     "said": "Which column has the unit?",
+     "why": "A number says little without its unit.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      },
+      {
+       "value": "none",
+       "said": "None of them",
+       "own": true
+      }
+     ],
+     "picked": "none"
+    }
+   ],
+   "button": "Read the spreadsheet",
+   "can_add": false,
+   "said": "Two of these are the same column. Pick a different one for each.",
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "dc202fafadb3a2899046381c80fdd7c9"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:16:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": {
+   "answers": {
+    "column:0:value": "2"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "4 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "column:0:date",
+     "said": "Which column has the day of each result?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "0"
+    },
+    {
+     "id": "column:0:test",
+     "said": "Which column has the name of each test?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "1"
+    },
+    {
+     "id": "column:0:value",
+     "said": "Which column has the result itself?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "2"
+    },
+    {
+     "id": "column:0:unit",
+     "said": "Which column has the unit?",
+     "why": "A number says little without its unit.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      },
+      {
+       "value": "none",
+       "said": "None of them",
+       "own": true
+      }
+     ],
+     "picked": "none"
+    }
+   ],
+   "button": "Read the spreadsheet",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "6bb1ec6f322b7c466af50d1626badfcf"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "4 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "column:0:date",
+     "said": "Which column has the day of each result?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "0"
+    },
+    {
+     "id": "column:0:test",
+     "said": "Which column has the name of each test?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "1"
+    },
+    {
+     "id": "column:0:value",
+     "said": "Which column has the result itself?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "2"
+    },
+    {
+     "id": "column:0:unit",
+     "said": "Which column has the unit?",
+     "why": "A number says little without its unit.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2025-04-01, 2025-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      },
+      {
+       "value": "none",
+       "said": "None of them",
+       "own": true
+      }
+     ],
+     "picked": "none"
+    }
+   ],
+   "button": "Read the spreadsheet",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "6bb1ec6f322b7c466af50d1626badfcf"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:17:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/3/add",
+  "body": {
+   "mark": "6bb1ec6f322b7c466af50d1626badfcf"
+  },
+  "status": 200,
+  "answer": {
+   "state": "reading",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "822a2a5db35b02aa50fcfabc4787db72"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-01",
+   "to": "2025-05-02",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "43",
+       "day": "2025-05-02",
+       "ahead": false
+      },
+      {
+       "what": "Ferritin",
+       "value": "41",
+       "day": "2025-04-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "columns",
+     "said": "Pick the columns of this spreadsheet again?",
+     "why": "They were taken as you picked them.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "no",
+       "said": "No, they're right",
+       "own": true
+      },
+      {
+       "value": "yes",
+       "said": "Yes, pick them again",
+       "own": true
+      }
+     ],
+     "picked": "no"
+    }
+   ],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "669e9db9e71e685d205b84e072c8d909"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-01",
+   "to": "2025-05-02",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "43",
+       "day": "2025-05-02",
+       "ahead": false
+      },
+      {
+       "what": "Ferritin",
+       "value": "41",
+       "day": "2025-04-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "columns",
+     "said": "Pick the columns of this spreadsheet again?",
+     "why": "They were taken as you picked them.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "no",
+       "said": "No, they're right",
+       "own": true
+      },
+      {
+       "value": "yes",
+       "said": "Yes, pick them again",
+       "own": true
+      }
+     ],
+     "picked": "no"
+    }
+   ],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "669e9db9e71e685d205b84e072c8d909"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:18:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/3/add",
+  "body": {
+   "mark": "669e9db9e71e685d205b84e072c8d909"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-01",
+   "to": "2025-05-02",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "43",
+       "day": "2025-05-02",
+       "ahead": false
+      },
+      {
+       "what": "Ferritin",
+       "value": "41",
+       "day": "2025-04-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "108daa37f528eb12569b318c0c581369"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "2 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 3,
+   "keep": null,
+   "mark": "3b7577bf0a8a9296e27358afa986abfc"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "V2hlbixXaGF0LEhvdyBtdWNoLE9mCjIwMjYtMDQtMDEsRmVycml0aW4sNDEsbmcvbUwKMjAyNi0wNS0wMixGZXJyaXRpbiw0MyxuZy9tTAo="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:19:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/add",
+  "body": {
+   "names": [
+    "odd.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 4
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/4/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-01",
+   "to": "2026-05-02",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "43",
+       "day": "2026-05-02",
+       "ahead": false
+      },
+      {
+       "what": "Ferritin",
+       "value": "41",
+       "day": "2026-04-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "As you picked before, Sanguity takes the date from \u201cWhen\u201d, the test name from \u201cWhat\u201d and the result value from \u201cHow much\u201d.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "columns",
+     "said": "Pick the columns of this spreadsheet again?",
+     "why": "They were taken as you picked them for an earlier one.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "no",
+       "said": "No, they're right",
+       "own": true
+      },
+      {
+       "value": "yes",
+       "said": "Yes, pick them again",
+       "own": true
+      }
+     ],
+     "picked": "no"
+    }
+   ],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "ce92f881576c36e40f66db626650b92a"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:20:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/4/review",
+  "body": {
+   "answers": {
+    "columns": "yes"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "Read again with your changes",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "columns",
+     "said": "Pick the columns of this spreadsheet again?",
+     "why": "They were taken as you picked them for an earlier one.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "no",
+       "said": "No, they're right",
+       "own": true
+      },
+      {
+       "value": "yes",
+       "said": "Yes, pick them again",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    }
+   ],
+   "button": "Pick the columns",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "645b21847aa6a3ec6cf704ed57fee482"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/4/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "Read again with your changes",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "columns",
+     "said": "Pick the columns of this spreadsheet again?",
+     "why": "They were taken as you picked them for an earlier one.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "no",
+       "said": "No, they're right",
+       "own": true
+      },
+      {
+       "value": "yes",
+       "said": "Yes, pick them again",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    }
+   ],
+   "button": "Pick the columns",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "645b21847aa6a3ec6cf704ed57fee482"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:21:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/4/add",
+  "body": {
+   "mark": "645b21847aa6a3ec6cf704ed57fee482"
+  },
+  "status": 200,
+  "answer": {
+   "state": "reading",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "b9a699c0d60e3e173a066f512b14bb98"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/4/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "Pick the columns again",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "column:0:date",
+     "said": "Which column has the day of each result?",
+     "why": "As you picked before.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2026-04-01, 2026-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "0"
+    },
+    {
+     "id": "column:0:test",
+     "said": "Which column has the name of each test?",
+     "why": "As you picked before.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2026-04-01, 2026-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "1"
+    },
+    {
+     "id": "column:0:value",
+     "said": "Which column has the result itself?",
+     "why": "As you picked before.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2026-04-01, 2026-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      }
+     ],
+     "picked": "2"
+    },
+    {
+     "id": "column:0:unit",
+     "said": "Which column has the unit?",
+     "why": "As you picked before.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "0",
+       "said": "\u201cWhen\u201d (2026-04-01, 2026-05-02)",
+       "own": false
+      },
+      {
+       "value": "1",
+       "said": "\u201cWhat\u201d (Ferritin, Ferritin)",
+       "own": false
+      },
+      {
+       "value": "2",
+       "said": "\u201cHow much\u201d (41, 43)",
+       "own": false
+      },
+      {
+       "value": "3",
+       "said": "\u201cOf\u201d (ng/mL, ng/mL)",
+       "own": false
+      },
+      {
+       "value": "none",
+       "said": "None of them",
+       "own": true
+      }
+     ],
+     "picked": "none"
+    }
+   ],
+   "button": "Read the spreadsheet",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "12414655905ec1c84906a158fb52496f"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:22:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Payments"
+  },
+  "status": 200,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "QWNjb3VudCxEYXRlLFBheWVlLE5vdGVzLENhdGVnb3J5LEFtb3VudCxDbGVhcmVkLFJlY29uY2lsZWQKQ2hlY2tpbmcsMjAyNi0wMy0wMixMYWtlc2lkZSBDbGluaWMgKGZpY3Rpb25hbCksQ29wYXksTWVkaWNhbCwtNDAuMDAsdHJ1ZSxmYWxzZQpIU0EgY2FyZCwyMDI2LTAzLTA1LENvcm5lciBQaGFybWFjeSAoZmljdGlvbmFsKSxQcmVzY3JpcHRpb24sUGhhcm1hY3ksLTEyLjUwLHRydWUsZmFsc2UKQ2hlY2tpbmcsMjAyNi0wMy0wNixIYXJib3IgTWFya2V0IChmaWN0aW9uYWwpLFdlZWtseSBzaG9wLEdyb2NlcmllcywtODYuMjAsdHJ1ZSxmYWxzZQpDaGVja2luZywyMDI2LTAzLTAxLE1hcGxlIENvdXJ0IFJlbnRhbHMgKGZpY3Rpb25hbCksTWFyY2ggcmVudCxSZW50LC0xNDUwLjAwLHRydWUsdHJ1ZQpDaGVja2luZywyMDI2LTAzLTE1LEV4YW1wbGUgRW1wbG95ZXIgKGZpY3Rpb25hbCksU2FsYXJ5LEluY29tZSwyMzAwLjAwLHRydWUsZmFsc2UKQ2hlY2tpbmcsMjAyNi0wMy0yMCxMYWtlc2lkZSBDbGluaWMgKGZpY3Rpb25hbCksUmVmdW5kIG9mIG92ZXJwYXltZW50LE1lZGljYWwsMTUuMDAsdHJ1ZSxmYWxzZQpDaGVja2luZywyMDI2LTAzLTIxLE5vcnRoZmllbGQgRGVudGFsIChmaWN0aW9uYWwpLENsZWFuaW5nLERlbnRhbCwtOTUuMDAsZmFsc2UsZmFsc2UKU2F2aW5ncywyMDI2LTAzLTIyLFRyYW5zZmVyIGZyb20gQ2hlY2tpbmcsLCwyMDAuMDAsdHJ1ZSxmYWxzZQpDaGVja2luZywyMDI2LTAzLTIyLFRyYW5zZmVyIHRvIFNhdmluZ3MsLCwtMjAwLjAwLHRydWUsZmFsc2UK"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:23:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/phone/add",
+  "body": {
+   "names": [
+    "actual.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 5
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "3 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "06a08b8925678d3379afe1dccbe55e17"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:24:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": {
+   "answers": {
+    "flag:0": "yes"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "One question first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "720c4b5002f0f460e1a3a0d4ced33887"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "clock": "2026-12-11T17:25:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": {
+   "answers": {
+    "flag:0": null
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "3 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "06a08b8925678d3379afe1dccbe55e17"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "clock": "2026-12-11T17:26:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": {
+   "answers": {
+    "flag:0": "yes"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "One question first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "720c4b5002f0f460e1a3a0d4ced33887"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:27:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": {
+   "answers": {
+    "flag:0": "yes"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "One question first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "720c4b5002f0f460e1a3a0d4ced33887"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "One question first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "720c4b5002f0f460e1a3a0d4ced33887"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:28:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/5/add",
+  "body": {
+   "mark": "720c4b5002f0f460e1a3a0d4ced33887"
+  },
+  "status": 200,
+  "answer": {
+   "state": "reading",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "bd10e445b28a9d552396616bb45a85e7"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": "2026-03-01",
+   "to": "2026-03-22",
+   "headline": "9 new records",
+   "already": null,
+   "groups": [],
+   "later": "Also in the file, and kept, but this version can't show it: 9 payments.",
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": []
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": []
+    },
+    {
+     "id": "sign:0",
+     "said": "\u201cactual.csv\u201d: which amounts are money you paid?",
+     "why": "Read as most of the file has it.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "negative",
+       "said": "Those with a minus sign",
+       "own": true
+      },
+      {
+       "value": "positive",
+       "said": "Those without one",
+       "own": true
+      }
+     ],
+     "picked": "negative"
+    }
+   ],
+   "button": "Add 9 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "214b180f81f786c3d6ed7b9210ff838c"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:29:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Both"
+  },
+  "status": 200,
+  "answer": {
+   "id": 4
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "QWNjb3VudCxEYXRlLFBheWVlLE5vdGVzLENhdGVnb3J5LEFtb3VudCxDbGVhcmVkLFJlY29uY2lsZWQKQ2hlY2tpbmcsMjAyNi0wMy0wMixMYWtlc2lkZSBDbGluaWMgKGZpY3Rpb25hbCksQ29wYXksTWVkaWNhbCwtNDAuMDAsdHJ1ZSxmYWxzZQpIU0EgY2FyZCwyMDI2LTAzLTA1LENvcm5lciBQaGFybWFjeSAoZmljdGlvbmFsKSxQcmVzY3JpcHRpb24sUGhhcm1hY3ksLTEyLjUwLHRydWUsZmFsc2UKQ2hlY2tpbmcsMjAyNi0wMy0wNixIYXJib3IgTWFya2V0IChmaWN0aW9uYWwpLFdlZWtseSBzaG9wLEdyb2NlcmllcywtODYuMjAsdHJ1ZSxmYWxzZQpDaGVja2luZywyMDI2LTAzLTAxLE1hcGxlIENvdXJ0IFJlbnRhbHMgKGZpY3Rpb25hbCksTWFyY2ggcmVudCxSZW50LC0xNDUwLjAwLHRydWUsdHJ1ZQpDaGVja2luZywyMDI2LTAzLTE1LEV4YW1wbGUgRW1wbG95ZXIgKGZpY3Rpb25hbCksU2FsYXJ5LEluY29tZSwyMzAwLjAwLHRydWUsZmFsc2UKQ2hlY2tpbmcsMjAyNi0wMy0yMCxMYWtlc2lkZSBDbGluaWMgKGZpY3Rpb25hbCksUmVmdW5kIG9mIG92ZXJwYXltZW50LE1lZGljYWwsMTUuMDAsdHJ1ZSxmYWxzZQpDaGVja2luZywyMDI2LTAzLTIxLE5vcnRoZmllbGQgRGVudGFsIChmaWN0aW9uYWwpLENsZWFuaW5nLERlbnRhbCwtOTUuMDAsZmFsc2UsZmFsc2UKU2F2aW5ncywyMDI2LTAzLTIyLFRyYW5zZmVyIGZyb20gQ2hlY2tpbmcsLCwyMDAuMDAsdHJ1ZSxmYWxzZQpDaGVja2luZywyMDI2LTAzLTIyLFRyYW5zZmVyIHRvIFNhdmluZ3MsLCwtMjAwLjAwLHRydWUsZmFsc2UK"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:30:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/phone/add",
+  "body": {
+   "names": [
+    "actual.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 6
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/6/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "3 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "a25145496a82c77823a0bd96b4dfdd16"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:31:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/6/review",
+  "body": {
+   "answers": {
+    "flag:0": "no",
+    "pay:0": [
+     "4d102abcab71c9bb"
+    ],
+    "words:0": [
+     "1526ffbefff009f7"
+    ]
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "3 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "no"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": [
+      "4d102abcab71c9bb"
+     ]
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": [
+      "1526ffbefff009f7"
+     ]
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "a120a20a041475253f0b3ec6e2e47739"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/6/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "3 questions first",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "no"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": [
+      "4d102abcab71c9bb"
+     ]
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": true,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": [
+      "1526ffbefff009f7"
+     ]
+    }
+   ],
+   "button": "Read the payments",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "a120a20a041475253f0b3ec6e2e47739"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:32:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/6/add",
+  "body": {
+   "mark": "a120a20a041475253f0b3ec6e2e47739"
+  },
+  "status": 200,
+  "answer": {
+   "state": "reading",
+   "title": "Payments spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "d2e8d0b7c21ce16427f9b505d4497728"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/6/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Payments spreadsheet",
+   "from": "2026-03-02",
+   "to": "2026-03-20",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [],
+   "later": "Also in the file, and kept, but this version can't show it: 2 payments.",
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the one positive as a refund.",
+     "read": true
+    }
+   ],
+   "asks": [
+    {
+     "id": "flag:0",
+     "said": "Is every payment in this file for care?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No",
+       "own": true
+      }
+     ],
+     "picked": "no"
+    },
+    {
+     "id": "pay:0",
+     "said": "Which categories are for care?",
+     "why": "Only payments you choose are kept.",
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "4d102abcab71c9bb",
+       "said": "\u201cMedical\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "4ff3f8e1541e3a01",
+       "said": "\u201cDental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fd3af001c07d2e98",
+       "said": "\u201cGroceries\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "cb6af2577345fb4e",
+       "said": "\u201cIncome\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "94aa87fe43657a8d",
+       "said": "\u201cPharmacy\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "fea7df0a674bff48",
+       "said": "\u201cRent\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": [
+      "4d102abcab71c9bb"
+     ]
+    },
+    {
+     "id": "words:0",
+     "said": "Keep payees with which of these words?",
+     "why": null,
+     "must": false,
+     "many": true,
+     "options": [
+      {
+       "value": "1526ffbefff009f7",
+       "said": "\u201cclinic\u201d (2)",
+       "own": false
+      },
+      {
+       "value": "9898e6cc1283335c",
+       "said": "\u201cdental\u201d (1)",
+       "own": false
+      },
+      {
+       "value": "d506792f2aca0739",
+       "said": "\u201cpharmacy\u201d (1)",
+       "own": false
+      }
+     ],
+     "picked": [
+      "1526ffbefff009f7"
+     ]
+    },
+    {
+     "id": "sign:0",
+     "said": "\u201cactual.csv\u201d: which amounts are money you paid?",
+     "why": "Read as most of the file has it.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "negative",
+       "said": "Those with a minus sign",
+       "own": true
+      },
+      {
+       "value": "positive",
+       "said": "Those without one",
+       "own": true
+      }
+     ],
+     "picked": "negative"
+    }
+   ],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "d02aeb1612827405b92fd3c45c4cfbf4"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:33:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/6/review",
+  "body": {
+   "answers": {
+    "pay:0": [
+     "4ff3f8e1541e3a01"
+    ],
+    "sign:0": "positive"
+   }
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Read the file again with the change you made first."
+  },
+  "reminders": null
+ }
+]

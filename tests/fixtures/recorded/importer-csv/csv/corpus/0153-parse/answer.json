@@ -1,0 +1,83 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-07-04T20:15:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:4b5e1992b408eb50",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-07-04T20:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2000-07-04",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2000-07-04 20:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      ">200",
+      "%",
+      ">= 60",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|%",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-07-04T20:15:00",
+      200,
+      60,
+      null,
+      "H",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row with no test name: l.csv line 4."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

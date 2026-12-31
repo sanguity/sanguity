@@ -1,0 +1,54 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28/08/00",
+    "Hemoglobin",
+    "12 H",
+    "3.5",
+    ""
+   ],
+   [
+    "13.12.2001",
+    "Zorb",
+    "",
+    "3.5",
+    "100"
+   ],
+   [
+    "Nov 1",
+    "2002",
+    "Sodium",
+    "9 or 90",
+    "10"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

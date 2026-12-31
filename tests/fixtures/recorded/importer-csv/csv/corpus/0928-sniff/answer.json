@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-07-01T08:30:00Z",
+    "CRP",
+    "negativ",
+    "mEq/L",
+    "3,5 - 5,1",
+    "N"
+   ],
+   [
+    "",
+    "CRP",
+    "negativ",
+    "",
+    "<100",
+    ""
+   ],
+   [
+    "2002-02-04 14:05+01:00",
+    "",
+    "<5",
+    "g/dL",
+    ">= 60",
+    "A"
+   ],
+   [
+    "2004-3-12",
+    "Platelet Count",
+    "7.0",
+    "x10^3/uL",
+    "up to 40",
+    "Critical High"
+   ],
+   [
+    "9-11-2005",
+    "HGB",
+    "",
+    "mmol/L",
+    "",
+    "A"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -81,7 +81,7 @@ def from_the_repository():
     """What tests/fixtures (but not the FHIR schema, which holds no record) and demo/generate.py, read without running
     it, call medications"""
     for folder, folders, files in os.walk(os.path.join(ROOT, "tests", "fixtures")):
-        folders.sort()
+        folders[:] = sorted(f for f in folders if f != "recorded")   # what the server answered, not names to try
         for name in sorted(files):
             end = os.path.splitext(name)[1]
             if end in (".json", ".ndjson", ".xml", ".csv", ".tsv", ".txt") and not name.endswith(".schema.subset.json"):

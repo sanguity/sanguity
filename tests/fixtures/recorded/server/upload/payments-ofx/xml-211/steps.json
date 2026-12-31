@@ -1,0 +1,460 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {
+     "outOfPocket": {
+      "payments": [
+       {
+        "d": "2026-10-02",
+        "payee": "LAKESIDE CLINIC (FICTIONAL)",
+        "group": "Medical bills",
+        "amount": 40.0,
+        "account": "Checking \u20264471",
+        "memo": "Copay",
+        "est": false,
+        "key": "payments-ofx:h:8361af6fb7eb6ae6"
+       },
+       {
+        "d": "2026-10-25",
+        "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+        "group": "Pharmacy",
+        "amount": 12.5,
+        "account": "Checking \u20264471",
+        "memo": "Prescription",
+        "est": false,
+        "key": "payments-ofx:h:89f0c0fb1dc5d135"
+       },
+       {
+        "d": "2026-12-01",
+        "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+        "group": "Medical bills",
+        "amount": 1450.0,
+        "account": "Checking \u20264471",
+        "memo": "December rent",
+        "est": false,
+        "key": "payments-ofx:h:393e7d4dcc7b1eaa"
+       },
+       {
+        "d": "2026-12-03",
+        "payee": "LAKESIDE CLINIC (FICTIONAL)",
+        "group": "Medical bills",
+        "amount": 60.0,
+        "account": "Checking \u20264471",
+        "memo": "Follow-up visit",
+        "est": false,
+        "key": "payments-ofx:h:03eab0a0e716732e"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "out": {
+   "outOfPocket": {
+    "payments": [
+     {
+      "d": "2026-10-02",
+      "payee": "LAKESIDE CLINIC (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 40.0,
+      "account": "Checking \u20264471",
+      "memo": "Copay",
+      "est": false,
+      "key": "payments-ofx:h:8361af6fb7eb6ae6"
+     },
+     {
+      "d": "2026-10-25",
+      "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+      "group": "Pharmacy",
+      "amount": 12.5,
+      "account": "Checking \u20264471",
+      "memo": "Prescription",
+      "est": false,
+      "key": "payments-ofx:h:89f0c0fb1dc5d135"
+     },
+     {
+      "d": "2026-12-01",
+      "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 1450.0,
+      "account": "Checking \u20264471",
+      "memo": "December rent",
+      "est": false,
+      "key": "payments-ofx:h:393e7d4dcc7b1eaa"
+     },
+     {
+      "d": "2026-12-03",
+      "payee": "LAKESIDE CLINIC (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 60.0,
+      "account": "Checking \u20264471",
+      "memo": "Follow-up visit",
+      "est": false,
+      "key": "payments-ofx:h:03eab0a0e716732e"
+     }
+    ]
+   }
+  }
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "OFX or QFX",
+     "origin": "upload",
+     "format": "payments-ofx",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [],
+   "details": {},
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "out": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "payments-ofx:h:8361af6fb7eb6ae6",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "payments-ofx:h:89f0c0fb1dc5d135",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-ofx:h:393e7d4dcc7b1eaa",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 3,
+      "key": "payments-ofx:h:03eab0a0e716732e",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 0,
+      "share": 0,
+      "claims": [],
+      "noSplit": 0,
+      "insurancePaid": 0,
+      "claimCount": 0,
+      "paid": 1562.5,
+      "premiums": 0,
+      "notPaid": 0,
+      "unpaidShares": 0,
+      "unpaidBills": 0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 1562.5
+     }
+    ],
+    "bills": []
+   }
+  }
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {},
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "outOfPocket": {
+    "payments": [
+     {
+      "d": "2026-10-02",
+      "payee": "LAKESIDE CLINIC (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 40.0,
+      "account": "Checking \u20264471",
+      "memo": "Copay",
+      "est": false,
+      "key": "payments-ofx:h:8361af6fb7eb6ae6"
+     },
+     {
+      "d": "2026-10-25",
+      "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+      "group": "Pharmacy",
+      "amount": 12.5,
+      "account": "Checking \u20264471",
+      "memo": "Prescription",
+      "est": false,
+      "key": "payments-ofx:h:89f0c0fb1dc5d135"
+     },
+     {
+      "d": "2026-12-01",
+      "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 1450.0,
+      "account": "Checking \u20264471",
+      "memo": "December rent",
+      "est": false,
+      "key": "payments-ofx:h:393e7d4dcc7b1eaa"
+     },
+     {
+      "d": "2026-12-03",
+      "payee": "LAKESIDE CLINIC (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 60.0,
+      "account": "Checking \u20264471",
+      "memo": "Follow-up visit",
+      "est": false,
+      "key": "payments-ofx:h:03eab0a0e716732e"
+     }
+    ]
+   },
+   "imports": {
+    "1": {
+     "label": "OFX or QFX",
+     "origin": "upload",
+     "format": "payments-ofx",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [],
+   "details": {},
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "payments-ofx:h:8361af6fb7eb6ae6",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "payments-ofx:h:89f0c0fb1dc5d135",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-ofx:h:393e7d4dcc7b1eaa",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 3,
+      "key": "payments-ofx:h:03eab0a0e716732e",
+      "src": "ofx",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 0,
+      "share": 0,
+      "claims": [],
+      "noSplit": 0,
+      "insurancePaid": 0,
+      "claimCount": 0,
+      "paid": 1562.5,
+      "premiums": 0,
+      "notPaid": 0,
+      "unpaidShares": 0,
+      "unpaidBills": 0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 1562.5
+     }
+    ],
+    "bills": []
+   },
+   "_docKeys": {},
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

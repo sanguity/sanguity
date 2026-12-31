@@ -1,0 +1,153 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-12-11T00:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:346605a071592671",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-12-11T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2000-12-11",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-06-28T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2ed31a37d6c9107c",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-06-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2001-06-28",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2000-12-11 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2001-06-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2000-12-11T00:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ],
+     [
+      "2001-06-28T12:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 5 ('18,1 g/dL H').",
+  "Skipped 1 row with no date: l.csv line 6."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "11.12.2000",
+    "items": [
+     "12 November 2000, month first",
+     "11 December 2000, day first"
+    ],
+    "n": 2,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

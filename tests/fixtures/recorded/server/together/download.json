@@ -1,0 +1,162 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-03-02 Core biopsy report.pdf",
+    {
+     "~bytes": [
+      329,
+      "c96f0e4cb17b63ac16498f7a3f3efbbfe38242dd6215ced55d1130390c452bfa"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2026-04-10 Hospital summary.pdf",
+    {
+     "~bytes": [
+      327,
+      "247f22119a85780d246e9716c4c7a5a398a13ee9af059a75e6e8e8a2d741e293"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2026-02-14 Lab Report.pdf",
+    {
+     "~bytes": [
+      35,
+      "2980c13d2c8c8a500489cfe4afd783317562cc3dbccc752911e2ef58f7b2e63e"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2026-02-14 After Visit Summary.html",
+    {
+     "~bytes": [
+      67,
+      "84ad5978b2986ae55073cce263fa40b9847a3c86cec3be928bd47591f95f818f"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2025-06-11 XR chest 2 views.pdf",
+    {
+     "~bytes": [
+      102,
+      "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2025-06-13 Discharge summary.pdf",
+    {
+     "~bytes": [
+      102,
+      "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2026-05-02 Labcorp lab report.pdf",
+    {
+     "~bytes": [
+      2749,
+      "2c63a886386c60caf19e87c5ff3833a5f8d8ee9f47417d7490332f54a558b1b5"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2026-03-14 Quest Diagnostics lab report.pdf",
+    {
+     "~bytes": [
+      2907,
+      "9c7a4a530308b7082e4e3d8510a11978dfd74801ca465a1c73940f769eb64b02"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2026-03-05 Pathology report.pdf",
+    {
+     "~bytes": [
+      41,
+      "71eb4a5e805b3824c9e19881551996db0a0720144461d029644b70f141f27a7d"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ],
+   [
+    "2026-01-10 Visit Summary.txt",
+    {
+     "~bytes": [
+      48,
+      "944b4b26bf5fc1f3be669b06d6c8da93d7fed9b3fa230c00e78231027d5c6408"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:39:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "P5Gl246w79kz1CHIFBjsgA",
+   "DpSUCdCQwmA9500zdHbQWA",
+   "IcAQP2JwYWkpZ_klVONUIQ"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-01-10 Visit Summary.txt",
+     {
+      "~bytes": [
+       48,
+       "944b4b26bf5fc1f3be669b06d6c8da93d7fed9b3fa230c00e78231027d5c6408"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:39:00"
+    ],
+    [
+     "2026-03-02 Core biopsy report.pdf",
+     {
+      "~bytes": [
+       329,
+       "c96f0e4cb17b63ac16498f7a3f3efbbfe38242dd6215ced55d1130390c452bfa"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:39:00"
+    ],
+    [
+     "2025-06-13 Discharge summary.pdf",
+     {
+      "~bytes": [
+       102,
+       "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:39:00"
+    ]
+   ]
+  }
+ }
+}

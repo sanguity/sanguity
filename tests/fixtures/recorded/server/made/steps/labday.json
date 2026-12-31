@@ -1,0 +1,528 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-10-01"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-10-01",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-10-01"
+    },
+    "results": [
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "20",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201356",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "25",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201356",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Potassium",
+      "label": "Potassium",
+      "value": "4.1",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "value": "100",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Triglycerides (U/L)",
+      "label": "Triglycerides (U/L)",
+      "value": "30",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data file"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-10-01.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-10-01 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Oct 1, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Oct 1, 2026 \\(5\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 661.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (20 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (7\\22656) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 650.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 650.00 Td (25 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 650.00 Td (7\\22656) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 650.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 631.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 635.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 635.00 Td (4.1 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 635.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 635.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 620.00 Td (Triglycerides) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 620.00 Td (100 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 620.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 620.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 601.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 605.00 Td (Triglycerides \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 605.00 Td (30 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 605.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 605.00 Td (Sanguity data file) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 590.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-10-01",
+    "charts": [
+     "ALT",
+     "Potassium",
+     "Triglycerides"
+    ],
+    "more": [],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-10-01",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2026-04-01"
+    },
+    "results": [
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "20",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201356",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "25",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201356",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Potassium",
+      "label": "Potassium",
+      "value": "4.1",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "value": "100",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Triglycerides (U/L)",
+      "label": "Triglycerides (U/L)",
+      "value": "30",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data file"
+     }
+    ],
+    "charts": [
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-01",
+        20,
+        null,
+        7,
+        56,
+        null,
+        "20",
+        ""
+       ],
+       [
+        "2026-10-01",
+        25,
+        null,
+        7,
+        56,
+        null,
+        "25",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Potassium",
+      "label": "Potassium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-01",
+        4.1,
+        null,
+        3.5,
+        5.1,
+        null,
+        "4.1",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-01",
+        100,
+        null,
+        null,
+        null,
+        null,
+        "100",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Apr 1, 2026 to Oct 1, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-10-01.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-10-01 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Oct 1, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Oct 1, 2026 \\(5\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 661.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (20 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (7\\22656) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 650.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 650.00 Td (25 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 650.00 Td (7\\22656) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 650.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 631.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 635.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 635.00 Td (4.1 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 635.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 635.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 620.00 Td (Triglycerides) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 620.00 Td (100 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 620.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 620.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 601.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 605.00 Td (Triglycerides \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 605.00 Td (30 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 605.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 605.00 Td (Sanguity data file) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 590.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 570.00 Td (History, 6 months to Oct 1, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 565.00 m 566.00 565.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 546.00 Td (ALT \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 477.20 m 300.00 477.20 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 475.00 Td (20) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 508.16 m 300.00 508.16 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 505.96 Td (40) Tj ET\n0.950 0.950 0.950 rg 56.23 457.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 457.07 m 300.00 457.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 532.93 m 300.00 532.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 451.00 m 300.00 451.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 451.00 m 178.11 539.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 178.11 477.20 m 178.11 484.94 l S\n0.165 0.471 0.839 rg 179.51 477.20 m 179.51 477.97 178.89 478.60 178.11 478.60 c 177.34 478.60 176.71 477.97 176.71 477.20 c 176.71 476.42 177.34 475.80 178.11 475.80 c 178.89 475.80 179.51 476.42 179.51 477.20 c f\n0.165 0.471 0.839 rg 179.51 484.94 m 179.51 485.71 178.89 486.34 178.11 486.34 c 177.34 486.34 176.71 485.71 176.71 484.94 c 176.71 484.16 177.34 483.54 178.11 483.54 c 178.89 483.54 179.51 484.16 179.51 484.94 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.84 526.75 Td (7\\22656 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.46 442.00 Td (Oct 1) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 546.00 Td (Potassium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 457.07 m 566.00 457.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 454.87 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 480.78 m 566.00 480.78 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 478.58 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 504.48 m 566.00 504.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 502.28 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 528.19 m 566.00 528.19 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 525.99 Td (5) Tj ET\n0.950 0.950 0.950 rg 324.04 457.07 241.96 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 457.07 m 566.00 457.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 532.93 m 566.00 532.93 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 451.00 m 566.00 451.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 451.00 m 445.02 539.00 l S [] 0 d\n0.165 0.471 0.839 rg 446.42 485.52 m 446.42 486.29 445.79 486.92 445.02 486.92 c 444.24 486.92 443.62 486.29 443.62 485.52 c 443.62 484.74 444.24 484.12 445.02 484.12 c 445.79 484.12 446.42 484.74 446.42 485.52 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 526.75 Td (3.5\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.47 442.00 Td (Oct 1) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 427.00 Td (Triglycerides \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 338.07 m 300.00 338.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 335.87 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 357.03 m 300.00 357.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 354.83 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 376.00 m 300.00 376.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 373.80 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 394.97 m 300.00 394.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 392.77 Td (105) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 413.93 m 300.00 413.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 411.73 Td (110) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 332.00 m 300.00 332.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 332.00 m 179.92 420.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 376.00 m 181.32 376.77 180.69 377.40 179.92 377.40 c 179.15 377.40 178.52 376.77 178.52 376.00 c 178.52 375.23 179.15 374.60 179.92 374.60 c 180.69 374.60 181.32 375.23 181.32 376.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.46 323.00 Td (Oct 1) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 310.00 Td (Charts: each result from Apr 1, 2026 to Oct 1, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 298.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-10-01",
+    "charts": [
+     "ALT",
+     "Potassium",
+     "Triglycerides",
+     "Triglycerides (U/L)"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-10-01",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "20",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201356",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "25",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201356",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Potassium",
+      "label": "Potassium",
+      "value": "4.1",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "value": "100",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data file"
+     },
+     {
+      "name": "Triglycerides (U/L)",
+      "label": "Triglycerides (U/L)",
+      "value": "30",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data file"
+     }
+    ],
+    "charts": [
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-01",
+        20,
+        null,
+        7,
+        56,
+        null,
+        "20",
+        ""
+       ],
+       [
+        "2026-10-01",
+        25,
+        null,
+        7,
+        56,
+        null,
+        "25",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Potassium",
+      "label": "Potassium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-01",
+        4.1,
+        null,
+        3.5,
+        5.1,
+        null,
+        "4.1",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-01",
+        100,
+        null,
+        null,
+        null,
+        null,
+        "100",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Triglycerides (U/L)",
+      "label": "Triglycerides (U/L)",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-01",
+        30,
+        null,
+        null,
+        null,
+        null,
+        "30",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Oct 1, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-10-01.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-10-01 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Oct 1, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Oct 1, 2026 \\(5\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 661.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (20 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (7\\22656) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 650.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 650.00 Td (25 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 650.00 Td (7\\22656) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 650.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 631.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 635.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 635.00 Td (4.1 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 635.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 635.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 620.00 Td (Triglycerides) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 620.00 Td (100 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 620.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 620.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 601.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 605.00 Td (Triglycerides \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 605.00 Td (30 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 605.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 605.00 Td (Sanguity data file) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 590.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 570.00 Td (History, everything to Oct 1, 2026 \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 565.00 m 566.00 565.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 546.00 Td (ALT \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 477.20 m 300.00 477.20 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 475.00 Td (20) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 508.16 m 300.00 508.16 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 505.96 Td (40) Tj ET\n0.950 0.950 0.950 rg 56.23 457.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 457.07 m 300.00 457.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 532.93 m 300.00 532.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 451.00 m 300.00 451.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 451.00 m 178.11 539.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 178.11 477.20 m 178.11 484.94 l S\n0.165 0.471 0.839 rg 179.51 477.20 m 179.51 477.97 178.89 478.60 178.11 478.60 c 177.34 478.60 176.71 477.97 176.71 477.20 c 176.71 476.42 177.34 475.80 178.11 475.80 c 178.89 475.80 179.51 476.42 179.51 477.20 c f\n0.165 0.471 0.839 rg 179.51 484.94 m 179.51 485.71 178.89 486.34 178.11 486.34 c 177.34 486.34 176.71 485.71 176.71 484.94 c 176.71 484.16 177.34 483.54 178.11 483.54 c 178.89 483.54 179.51 484.16 179.51 484.94 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.84 526.75 Td (7\\22656 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.46 442.00 Td (Oct 1) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 546.00 Td (Potassium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 457.07 m 566.00 457.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 454.87 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 480.78 m 566.00 480.78 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 478.58 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 504.48 m 566.00 504.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 502.28 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 528.19 m 566.00 528.19 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 525.99 Td (5) Tj ET\n0.950 0.950 0.950 rg 324.04 457.07 241.96 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 457.07 m 566.00 457.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 532.93 m 566.00 532.93 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 451.00 m 566.00 451.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 451.00 m 445.02 539.00 l S [] 0 d\n0.165 0.471 0.839 rg 446.42 485.52 m 446.42 486.29 445.79 486.92 445.02 486.92 c 444.24 486.92 443.62 486.29 443.62 485.52 c 443.62 484.74 444.24 484.12 445.02 484.12 c 445.79 484.12 446.42 484.74 446.42 485.52 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 526.75 Td (3.5\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.47 442.00 Td (Oct 1) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 427.00 Td (Triglycerides \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 338.07 m 300.00 338.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 335.87 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 357.03 m 300.00 357.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 354.83 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 376.00 m 300.00 376.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 373.80 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 394.97 m 300.00 394.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 392.77 Td (105) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 413.93 m 300.00 413.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 411.73 Td (110) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 332.00 m 300.00 332.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 332.00 m 179.92 420.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 376.00 m 181.32 376.77 180.69 377.40 179.92 377.40 c 179.15 377.40 178.52 376.77 178.52 376.00 c 178.52 375.23 179.15 374.60 179.92 374.60 c 180.69 374.60 181.32 375.23 181.32 376.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.46 323.00 Td (Oct 1) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 427.00 Td (Triglycerides \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 350.71 m 566.00 350.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 348.51 Td (28) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 376.00 m 566.00 376.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 373.80 Td (30) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 401.29 m 566.00 401.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 399.09 Td (32) Tj ET\n0.420 0.420 0.420 RG 0.5 w 322.23 332.00 m 566.00 332.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 332.00 m 444.11 420.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 376.00 m 445.51 376.77 444.89 377.40 444.11 377.40 c 443.34 377.40 442.71 376.77 442.71 376.00 c 442.71 375.23 443.34 374.60 444.11 374.60 c 444.89 374.60 445.51 375.23 445.51 376.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.47 323.00 Td (Oct 1) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 310.00 Td (Charts: each result from the first to Oct 1, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 298.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

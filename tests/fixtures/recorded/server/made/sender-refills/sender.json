@@ -1,0 +1,3207 @@
+{
+ "steps": [
+  {
+   "step": "before nine",
+   "at": 1793800740.0,
+   "given": [],
+   "returned": 0,
+   "rows": [],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "at nine",
+   "at": 1793800800.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1793800800,
+     "created": 1793800800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "refused once",
+   "at": 1793800800.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "queued",
+     "tries": 1,
+     "next_at": 1793800860,
+     "created": 1793800800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "refused twice",
+   "at": 1793800860.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "queued",
+     "tries": 2,
+     "next_at": 1793801160,
+     "created": 1793800800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "refused three times",
+   "at": 1793801160.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "queued",
+     "tries": 3,
+     "next_at": 1793802960,
+     "created": 1793800800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "refused four times",
+   "at": 1793802960.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "failed",
+     "tries": 4,
+     "next_at": 1793803260,
+     "created": 1793800800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": [
+    {
+     "action": "notify.fail",
+     "actor": "notifications",
+     "detail": {
+      "kind": "refills",
+      "tries": 4,
+      "why": "The notification server answered 500."
+     }
+    }
+   ]
+  },
+  {
+   "step": "failed: the same day",
+   "at": 1793851200.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "failed",
+     "tries": 4,
+     "next_at": 1793803260,
+     "created": 1793800800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "failed: next day before nine",
+   "at": 1793887140.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "failed",
+     "tries": 4,
+     "next_at": 1793803260,
+     "created": 1793800800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "failed: next day at nine",
+   "at": 1793887200.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1793887200,
+     "created": 1793887200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "sent",
+   "at": 1793887200.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "sent: the day after",
+   "at": 1793973600.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "off: made",
+   "at": 1793977200.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1793977200,
+     "created": 1793977200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "off: dropped",
+   "at": 1793977230.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "dropped",
+     "tries": 0,
+     "next_at": 1793977530,
+     "created": 1793977200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {},
+   "activity": []
+  },
+  {
+   "step": "on again: counted at once",
+   "at": 1793977260.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1793977260,
+     "created": 1793977260,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "on again: sent",
+   "at": 1793977260.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "late: made",
+   "at": 1794063600.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794063600,
+     "created": 1794063600,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "late: a day and a second",
+   "at": 1794150001.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "dropped",
+     "tries": 0,
+     "next_at": 1794150301,
+     "created": 1794063600,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "late: counted at the next look",
+   "at": 1794150001.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794150001,
+     "created": 1794150001,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "late: a day",
+   "at": 1794236401.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "named: made",
+   "at": 1794322800.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794322800,
+     "created": 1794322800,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "named: sent",
+   "at": 1794322800.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": "Namedol",
+     "words": "Sanguity: Namedol is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "another person: counted at once",
+   "at": 1794322860.0,
+   "given": [],
+   "returned": 4,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794322860,
+     "created": 1794322860,
+     "sent": null,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794322860,
+     "created": 1794322860,
+     "sent": null,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794322860,
+     "created": 1794322860,
+     "sent": null,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794322860,
+     "created": 1794322860,
+     "sent": null,
+     "who": "helper"
+    }
+   ],
+   "optins": {
+    "recorder": 2,
+    "helper": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "another person: sent",
+   "at": 1794322860.0,
+   "given": [
+    {
+     "to": "helper",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    },
+    {
+     "to": "helper",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    },
+    {
+     "to": "helper",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    },
+    {
+     "to": "helper",
+     "kind": "refills",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 4,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    }
+   ],
+   "optins": {
+    "recorder": 2,
+    "helper": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "named: made for one to stop",
+   "at": 1794409200.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794409200,
+     "created": 1794409200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "named: stopped before it went",
+   "at": 1794409230.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a supply is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "evening: made",
+   "at": 1794535200.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794535200,
+     "created": 1794535200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "evening: refused 0s on",
+   "at": 1794535200.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": "Evedol",
+     "words": "Sanguity: Evedol is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "queued",
+     "tries": 1,
+     "next_at": 1794535260,
+     "created": 1794535200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "evening: refused 60s on",
+   "at": 1794535260.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": "Evedol",
+     "words": "Sanguity: Evedol is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "queued",
+     "tries": 2,
+     "next_at": 1794535560,
+     "created": 1794535200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "evening: refused 360s on",
+   "at": 1794535560.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": "Evedol",
+     "words": "Sanguity: Evedol is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "queued",
+     "tries": 3,
+     "next_at": 1794537360,
+     "created": 1794535200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "evening: refused 2160s on",
+   "at": 1794537360.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": "Evedol",
+     "words": "Sanguity: Evedol is running low for Fictional",
+     "answer": "refused"
+    }
+   ],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "failed",
+     "tries": 4,
+     "next_at": 1794537660,
+     "created": 1794535200,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": [
+    {
+     "action": "notify.fail",
+     "actor": "notifications",
+     "detail": {
+      "kind": "refills",
+      "tries": 4,
+      "why": "The notification server answered 500."
+     }
+    }
+   ]
+  },
+  {
+   "step": "evening: failed, the next day",
+   "at": 1794578400.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794578400,
+     "created": 1794578400,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "evening: sent",
+   "at": 1794578400.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": "Evedol",
+     "words": "Sanguity: Evedol is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794578700,
+     "created": 1794578400,
+     "sent": 1794578400,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "no server: made",
+   "at": 1794668400.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794578700,
+     "created": 1794578400,
+     "sent": 1794578400,
+     "who": "recorder"
+    },
+    {
+     "id": 47,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:eeb135ae850cfd8c:2026-12-04:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794668400,
+     "created": 1794668400,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "no server: dropped",
+   "at": 1794668420.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794578700,
+     "created": 1794578400,
+     "sent": 1794578400,
+     "who": "recorder"
+    },
+    {
+     "id": 47,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:eeb135ae850cfd8c:2026-12-04:1",
+     "state": "dropped",
+     "tries": 0,
+     "next_at": 1794668400,
+     "created": 1794668400,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "no server: set again, counted at once",
+   "at": 1794668460.0,
+   "given": [],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794578700,
+     "created": 1794578400,
+     "sent": 1794578400,
+     "who": "recorder"
+    },
+    {
+     "id": 47,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:eeb135ae850cfd8c:2026-12-04:1",
+     "state": "queued",
+     "tries": 0,
+     "next_at": 1794668460,
+     "created": 1794668460,
+     "sent": null,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "no server: sent",
+   "at": 1794668460.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "refills_named",
+     "name": "Fictional",
+     "med": "Nourl",
+     "words": "Sanguity: Nourl is running low for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794578700,
+     "created": 1794578400,
+     "sent": 1794578400,
+     "who": "recorder"
+    },
+    {
+     "id": 47,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:eeb135ae850cfd8c:2026-12-04:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794668760,
+     "created": 1794668460,
+     "sent": 1794668460,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "clean: a supply's row 8 days on",
+   "at": 1795359660,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793887500,
+     "created": 1793887200,
+     "sent": 1793887200,
+     "who": "recorder"
+    },
+    {
+     "id": 6,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793977560,
+     "created": 1793977260,
+     "sent": 1793977260,
+     "who": "recorder"
+    },
+    {
+     "id": 11,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794236701,
+     "created": 1794150001,
+     "sent": 1794236401,
+     "who": "recorder"
+    },
+    {
+     "id": 18,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323100,
+     "created": 1794322800,
+     "sent": 1794322800,
+     "who": "recorder"
+    },
+    {
+     "id": 20,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0a2e4da1c502d83d:2026-11-21:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 22,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:199eaf157b86fb32:2026-11-26:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 24,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:344587a16ce1585a:2026-11-27:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 26,
+     "user_id": 2,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:f231818dae4c89e6:2026-11-30:2",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794323160,
+     "created": 1794322860,
+     "sent": 1794322860,
+     "who": "helper"
+    },
+    {
+     "id": 31,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:0da345aea89a31f4:2026-12-01:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794409530,
+     "created": 1794409200,
+     "sent": 1794409230,
+     "who": "recorder"
+    },
+    {
+     "id": 36,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:7818e80b776f228f:2026-12-02:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794578700,
+     "created": 1794578400,
+     "sent": 1794578400,
+     "who": "recorder"
+    },
+    {
+     "id": 47,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "refills",
+     "key": "refills:1:eeb135ae850cfd8c:2026-12-04:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794668760,
+     "created": 1794668460,
+     "sent": 1794668460,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  },
+  {
+   "step": "clean: 62 days and a second",
+   "at": 1800025261,
+   "given": [],
+   "returned": 0,
+   "rows": [],
+   "optins": {
+    "recorder": 2
+   },
+   "activity": []
+  }
+ ]
+}

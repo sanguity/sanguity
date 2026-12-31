@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "Jan 1st 2000",
+    "08:30",
+    "Kalium",
+    "1O.2",
+    "mmol/L",
+    "10",
+    "5.1",
+    "Critical High",
+    "Lipid panel",
+    "",
+    "2823-3"
+   ],
+   [
+    "2001-10-11",
+    "12:00 a.m.",
+    "Zorb",
+    ">200",
+    "mIU/L",
+    "",
+    "100",
+    "normal",
+    "Lipid panel",
+    "",
+    ""
+   ],
+   [
+    "01.04.2002 14h30",
+    "14h30",
+    "Hemoglobin",
+    "9 or 90",
+    "mmol/L",
+    "10",
+    "5.1",
+    "low",
+    "CMP + UA",
+    "",
+    ""
+   ],
+   [
+    "",
+    "8:30 PM",
+    "Zorb",
+    "140",
+    "mL/min/1.73 m2",
+    "3.5",
+    "5.1",
+    "L",
+    "",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "Jul 4th 2004",
+    "14h30",
+    "HGB",
+    "",
+    "mIU/L",
+    "10",
+    "5.1",
+    "L",
+    "CBC",
+    "Northfield Lab (made up)",
+    "718-7"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,140 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "8d145e128adaed39aeceb3706665",
+    "name": "Sodium",
+    "panel": "Basic chemistry",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1786746900000,
+      "day": "2026-08-14",
+      "value": 128.0,
+      "said": "128",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": "low",
+      "place": 0.0,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": true,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8d145e128adaed39aeceb3706665"
+    ],
+    "recorded": "Sodium, Blood",
+    "code": "2951-2",
+    "labs": [
+     0
+    ],
+    "test": "Sodium, Blood"
+   },
+   {
+    "key": "149adfe6f112d153ffd9b3706665",
+    "name": "SpO2 (clinic)",
+    "panel": "Other",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1786745700000,
+      "day": "2026-08-14",
+      "value": 96.0,
+      "said": "96",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "149adfe6f112d153ffd9b3706665"
+    ],
+    "recorded": "SpO2 (clinic)",
+    "code": "59408-5",
+    "labs": [
+     1
+    ],
+    "test": "SpO2 (clinic)"
+   },
+   {
+    "key": "90a956d1bb213a8f2839b3706665",
+    "name": "Troponin I",
+    "panel": "Basic chemistry",
+    "unit": "",
+    "points": [
+     {
+      "t": 1786746900000,
+      "day": "2026-08-14",
+      "value": 0.01,
+      "said": "<0.01",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "90a956d1bb213a8f2839b3706665"
+    ],
+    "recorded": "TROPONIN I",
+    "code": "10839-9",
+    "labs": [
+     2
+    ],
+    "test": "TROPONIN I"
+   }
+  ]
+ }
+]

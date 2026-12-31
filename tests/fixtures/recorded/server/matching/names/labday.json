@@ -1,0 +1,411 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-01-05"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-01-05",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-01-05"
+    },
+    "results": [
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "value": "40",
+      "unit": "ng/mL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "value": "40.0",
+      "unit": "ng/mL",
+      "reported": "40 \u00b5g/L",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "13",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report. Reported: the value as its report gave it, where it's shown here in another unit (yours, or its test's other results')."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-01-05.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-01-05 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Jan 5, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Jan 5, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Ferritin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (40 ng/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Ferritin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (40.0 ng/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (\\(reported 40 \\265g/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (13 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 587.00 Td (High or Low \\(in red\\): outside the range on that result's own report. Reported: the value as its report gave it, where it's shown here in another unit \\(yours, or) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 575.00 Td (its test's other results'\\).) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-01-05",
+    "charts": [
+     "Ferritin",
+     "Hemoglobin"
+    ],
+    "more": [
+     "Alpha made thing",
+     "Beta made thing"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-01-05",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2025-07-05"
+    },
+    "results": [
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "value": "40",
+      "unit": "ng/mL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "value": "40.0",
+      "unit": "ng/mL",
+      "reported": "40 \u00b5g/L",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "13",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "unit": "ng/mL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        40.0,
+        null,
+        null,
+        null,
+        null,
+        "40",
+        ""
+       ],
+       [
+        "2026-01-05",
+        40.0,
+        null,
+        null,
+        null,
+        null,
+        "40.0",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        13.0,
+        null,
+        null,
+        null,
+        null,
+        "13",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [
+     "Alpha made thing",
+     "Beta made thing"
+    ],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report. Reported: the value as its report gave it, where it's shown here in another unit (yours, or its test's other results').",
+     "charts": "Charts: each result from Jul 5, 2025 to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-01-05.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-01-05 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Jan 5, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Jan 5, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Ferritin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (40 ng/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Ferritin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (40.0 ng/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (\\(reported 40 \\265g/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (13 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 587.00 Td (High or Low \\(in red\\): outside the range on that result's own report. Reported: the value as its report gave it, where it's shown here in another unit \\(yours, or) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 575.00 Td (its test's other results'\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 555.00 Td (History, 6 months to Jan 5, 2026 \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 550.00 m 566.00 550.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 531.00 Td (Ferritin \\(ng/mL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 442.07 m 300.00 442.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 439.87 Td (36) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 461.03 m 300.00 461.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 458.83 Td (38) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 480.00 m 300.00 480.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 477.80 Td (40) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 498.97 m 300.00 498.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 496.77 Td (42) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 517.93 m 300.00 517.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 515.73 Td (44) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 436.00 m 300.00 436.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 436.00 m 178.11 524.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 178.11 480.00 m 178.11 480.00 l S\n0.165 0.471 0.839 rg 179.51 480.00 m 179.51 480.77 178.89 481.40 178.11 481.40 c 177.34 481.40 176.71 480.77 176.71 480.00 c 176.71 479.23 177.34 478.60 178.11 478.60 c 178.89 478.60 179.51 479.23 179.51 480.00 c f\n0.165 0.471 0.839 rg 179.51 480.00 m 179.51 480.77 178.89 481.40 178.11 481.40 c 177.34 481.40 176.71 480.77 176.71 480.00 c 176.71 479.23 177.34 478.60 178.11 478.60 c 178.89 478.60 179.51 479.23 179.51 480.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 427.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 531.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 450.82 m 566.00 450.82 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 448.62 Td (12) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 480.00 m 566.00 480.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 477.80 Td (13) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 509.18 m 566.00 509.18 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 506.98 Td (14) Tj ET\n0.420 0.420 0.420 RG 0.5 w 322.23 436.00 m 566.00 436.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 436.00 m 444.11 524.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 480.00 m 445.51 480.77 444.89 481.40 444.11 481.40 c 443.34 481.40 442.71 480.77 442.71 480.00 c 442.71 479.23 443.34 478.60 444.11 478.60 c 444.89 478.60 445.51 479.23 445.51 480.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.10 427.00 Td (Jan 5) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 414.00 Td (Charts: each result from Jul 5, 2025 to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 402.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 390.00 Td (No results of Alpha made thing in this span.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 378.00 Td (No results of Beta made thing in this span.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-01-05",
+    "charts": [
+     "Ferritin",
+     "Hemoglobin"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-01-05",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "value": "40",
+      "unit": "ng/mL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "value": "40.0",
+      "unit": "ng/mL",
+      "reported": "40 \u00b5g/L",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "13",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Ferritin",
+      "label": "Ferritin",
+      "unit": "ng/mL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        40.0,
+        null,
+        null,
+        null,
+        null,
+        "40",
+        ""
+       ],
+       [
+        "2026-01-05",
+        40.0,
+        null,
+        null,
+        null,
+        null,
+        "40.0",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        13.0,
+        null,
+        null,
+        null,
+        null,
+        "13",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report. Reported: the value as its report gave it, where it's shown here in another unit (yours, or its test's other results').",
+     "charts": "Charts: each result from the first to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-01-05.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-01-05 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Jan 5, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Jan 5, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Ferritin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (40 ng/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Ferritin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (40.0 ng/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (\\(reported 40 \\265g/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (13 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 587.00 Td (High or Low \\(in red\\): outside the range on that result's own report. Reported: the value as its report gave it, where it's shown here in another unit \\(yours, or) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 575.00 Td (its test's other results'\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 555.00 Td (History, everything to Jan 5, 2026 \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 550.00 m 566.00 550.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 531.00 Td (Ferritin \\(ng/mL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 442.07 m 300.00 442.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 439.87 Td (36) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 461.03 m 300.00 461.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 458.83 Td (38) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 480.00 m 300.00 480.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 477.80 Td (40) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 498.97 m 300.00 498.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 496.77 Td (42) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 517.93 m 300.00 517.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 515.73 Td (44) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 436.00 m 300.00 436.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 436.00 m 178.11 524.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 178.11 480.00 m 178.11 480.00 l S\n0.165 0.471 0.839 rg 179.51 480.00 m 179.51 480.77 178.89 481.40 178.11 481.40 c 177.34 481.40 176.71 480.77 176.71 480.00 c 176.71 479.23 177.34 478.60 178.11 478.60 c 178.89 478.60 179.51 479.23 179.51 480.00 c f\n0.165 0.471 0.839 rg 179.51 480.00 m 179.51 480.77 178.89 481.40 178.11 481.40 c 177.34 481.40 176.71 480.77 176.71 480.00 c 176.71 479.23 177.34 478.60 178.11 478.60 c 178.89 478.60 179.51 479.23 179.51 480.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 427.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 531.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 450.82 m 566.00 450.82 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 448.62 Td (12) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 480.00 m 566.00 480.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 477.80 Td (13) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 509.18 m 566.00 509.18 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 506.98 Td (14) Tj ET\n0.420 0.420 0.420 RG 0.5 w 322.23 436.00 m 566.00 436.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 436.00 m 444.11 524.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 480.00 m 445.51 480.77 444.89 481.40 444.11 481.40 c 443.34 481.40 442.71 480.77 442.71 480.00 c 442.71 479.23 443.34 478.60 444.11 478.60 c 444.89 478.60 445.51 479.23 445.51 480.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.10 427.00 Td (Jan 5) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 414.00 Td (Charts: each result from the first to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 402.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

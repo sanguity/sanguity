@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "11-Feb-00 8:15 PM",
+    "Sodium",
+    "140",
+    "min",
+    "a, b; c"
+   ],
+   [
+    "7-4-2001",
+    "Creatinine",
+    "9 or 90",
+    "abnormal",
+    "a, b; c"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "18,1 g/dL H",
+    "ok",
+    ""
+   ],
+   [
+    "01.06.2003 08:30",
+    "Platelet Count",
+    "9 or 90",
+    "abnormal",
+    "xxxxx"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ]
+  ],
+  "guess": {}
+ }
+}

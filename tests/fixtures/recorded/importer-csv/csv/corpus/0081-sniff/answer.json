@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-04-13 12:00 a.m.",
+    "Zorb",
+    "5.2 mg/dL",
+    "min",
+    "a, b; c"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "04.12.2002 7:05 AM",
+    "CRP",
+    ">200",
+    "",
+    "normal"
+   ],
+   [
+    "2003-12-28T08:30:00Z",
+    "Platelet Count",
+    "1O.2",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2004-10-12 14:05+01:00",
+    "Zorb",
+    "140",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

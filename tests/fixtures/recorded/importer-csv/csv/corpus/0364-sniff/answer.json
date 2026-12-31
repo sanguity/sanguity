@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200005110830",
+    "Hemoglobin",
+    "4.1",
+    "",
+    "two lines"
+   ],
+   [
+    "200104120830",
+    "",
+    "4",
+    "ok",
+    ""
+   ],
+   [
+    "2002-02-28 14:05+01:00",
+    "",
+    "1,250",
+    "low",
+    "two lines"
+   ],
+   [
+    "04-08-2003",
+    "HGB",
+    "140",
+    "abnormal",
+    "two lines"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

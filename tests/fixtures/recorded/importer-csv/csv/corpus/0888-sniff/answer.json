@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "14.09.2000 8.15",
+    "Glucose",
+    "140",
+    "mmol/L",
+    "a, b; c"
+   ],
+   [
+    "2001-07-28",
+    "Zorb",
+    "7.0",
+    "%",
+    ""
+   ],
+   [
+    "200201040830",
+    "HGB",
+    "5.2 mg/dL",
+    "U/L",
+    ""
+   ],
+   [
+    "2003-10-23 14:05+01:00",
+    "",
+    "0,500",
+    "U/L",
+    "a, b; c"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

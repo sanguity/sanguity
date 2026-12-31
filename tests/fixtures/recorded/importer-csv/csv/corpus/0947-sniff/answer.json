@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28.07.00",
+    "Sodium",
+    "<5",
+    "normal",
+    "normal"
+   ],
+   [
+    "2001-09-04",
+    "Creatinine",
+    "4.1",
+    "",
+    "two lines"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "2003-12-28 x",
+    "Platelet Count",
+    "4.1",
+    "abnormal",
+    "xxxxx"
+   ],
+   [
+    "2004/9/12",
+    "Creatinine",
+    "18,1 g/dL H",
+    "abnormal",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

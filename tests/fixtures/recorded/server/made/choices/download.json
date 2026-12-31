@@ -1,0 +1,173 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-03-02 Core biopsy report.pdf",
+    {
+     "~bytes": [
+      329,
+      "c96f0e4cb17b63ac16498f7a3f3efbbfe38242dd6215ced55d1130390c452bfa"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-04-10 Hospital summary.pdf",
+    {
+     "~bytes": [
+      327,
+      "247f22119a85780d246e9716c4c7a5a398a13ee9af059a75e6e8e8a2d741e293"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2025-06-11 XR chest 2 views.pdf",
+    {
+     "~bytes": [
+      102,
+      "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2025-06-13 Discharge summary.pdf",
+    {
+     "~bytes": [
+      102,
+      "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-02-14 Lab Report.pdf",
+    {
+     "~bytes": [
+      35,
+      "2980c13d2c8c8a500489cfe4afd783317562cc3dbccc752911e2ef58f7b2e63e"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-02-14 After Visit Summary.html",
+    {
+     "~bytes": [
+      67,
+      "84ad5978b2986ae55073cce263fa40b9847a3c86cec3be928bd47591f95f818f"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-10-01 Made-up receipt.txt",
+    {
+     "~bytes": [
+      23,
+      "e4046c5141abcbaeb35e189428f14e028b01ce37b740136c451f9f546063d5f6"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-10-02 A made-up letter/2026-10-02 A made-up letter.html",
+    {
+     "~bytes": [
+      63,
+      "acfbf142d87e4e20e84eb0002268164c274aaf28f2a55fd0fbbe101b6369d467"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-10-02 A made-up letter/picture.png",
+    {
+     "~bytes": [
+      69,
+      "c9b27a65dd17d8157b51d36d36b54305ec13cea89152ba0e24b5465eb3cbb0c7"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-10-01 made-up RECEIPT (2).txt",
+    {
+     "~bytes": [
+      25,
+      "b15272ef4c7714e87f710a1d28224f9817580924a604de8756fa420b69570798"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ],
+   [
+    "2026-10-04 A made-up notice.html",
+    {
+     "~bytes": [
+      59,
+      "b25925dd0b8c3f77ee160daacf406f39fd4ecf24213328c91e597b6325dedf9b"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:08:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "_B5tWr5UA4yabqNpHI7AiQ",
+   "usSKap6Ca9bwqJDqR8pzjg",
+   "6ucWN9el_shhlyiel70lxw"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-10-04 A made-up notice.html",
+     {
+      "~bytes": [
+       59,
+       "b25925dd0b8c3f77ee160daacf406f39fd4ecf24213328c91e597b6325dedf9b"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:08:00"
+    ],
+    [
+     "2026-03-02 Core biopsy report.pdf",
+     {
+      "~bytes": [
+       329,
+       "c96f0e4cb17b63ac16498f7a3f3efbbfe38242dd6215ced55d1130390c452bfa"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:08:00"
+    ],
+    [
+     "2026-02-14 After Visit Summary.html",
+     {
+      "~bytes": [
+       67,
+       "84ad5978b2986ae55073cce263fa40b9847a3c86cec3be928bd47591f95f818f"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:08:00"
+    ]
+   ]
+  }
+ }
+}

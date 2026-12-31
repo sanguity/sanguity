@@ -1,0 +1,105 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797052020,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "med_doses": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "shortol",
+     "name": "Shortol 5 mg",
+     "t": "2026-12-11T08:00",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797052020,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797052020"
+   },
+   {
+    "k": "phone.zone",
+    "sealed": false,
+    "v": "{\"year\": 2026, \"offsets\": [-18000000, -18000000, -18000000, -18000000, -18000000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -18000000, -18000000, -18000000]}"
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 23,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 22,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "med_doses",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "med_doses",
+    "seq": 0
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

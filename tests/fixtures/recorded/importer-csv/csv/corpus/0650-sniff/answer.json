@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-05-28",
+    "Sodium",
+    "4",
+    "",
+    "5.1"
+   ],
+   [
+    "04/07/2001",
+    "Hemoglobin",
+    "0,500",
+    "10",
+    "5.1"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "1",
+    "250",
+    "3.5"
+   ],
+   [
+    "2003-10-01 14:05+01:00",
+    "",
+    ">200",
+    "3",
+    "5"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

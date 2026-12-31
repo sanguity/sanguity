@@ -1,0 +1,511 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [
+   {
+    "date": "2036-12-05",
+    "title": "Nurse visit",
+    "who": "Jordan Pike, RN",
+    "where": "Lakeshore Oncology - Main",
+    "ident": "upcoming|carespace:h:0cfd61315ac274da"
+   }
+  ],
+  "visits": [
+   {
+    "date": "2026-04-10",
+    "title": "Hospital visit",
+    "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates"
+   },
+   {
+    "date": "2026-03-16",
+    "title": "Infusion, chemo 1st hr",
+    "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+   },
+   {
+    "date": "2026-03-02",
+    "title": "Doctor visit",
+    "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+   }
+  ],
+  "labs": [
+   {
+    "name": "ALT",
+    "label": "ALT"
+   },
+   {
+    "name": "Blood pressure, diastolic",
+    "label": "Blood pressure, diastolic"
+   },
+   {
+    "name": "Blood pressure, systolic",
+    "label": "Blood pressure, systolic"
+   },
+   {
+    "name": "BMI",
+    "label": "BMI"
+   },
+   {
+    "name": "Creatinine",
+    "label": "Creatinine"
+   },
+   {
+    "name": "CRP",
+    "label": "CRP"
+   },
+   {
+    "name": "Glucose, Blood",
+    "label": "Glucose"
+   },
+   {
+    "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+    "label": "Glucose (Lakeshore Oncology Associates)"
+   },
+   {
+    "name": "Heart rate (clinic)",
+    "label": "Heart rate (clinic)"
+   },
+   {
+    "name": "Height",
+    "label": "Height"
+   },
+   {
+    "name": "Hematocrit",
+    "label": "Hematocrit"
+   },
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin"
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets"
+   },
+   {
+    "name": "Potassium, Blood",
+    "label": "Potassium"
+   },
+   {
+    "name": "Temperature",
+    "label": "Temperature"
+   },
+   {
+    "name": "WBC",
+    "label": "WBC"
+   }
+  ],
+  "keyLabs": [
+   "Hemoglobin",
+   "Platelet Count",
+   "WBC",
+   "Creatinine",
+   "ALT",
+   "Potassium, Blood"
+  ],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [
+   {
+    "name": "Iron deficiency anemia",
+    "status": "Active"
+   },
+   {
+    "name": "Malignant neoplasm of breast",
+    "status": "Active"
+   }
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-04-10",
+   "label": "Hospital visit"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 1,
+   "all": 19
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [
+    {
+     "name": "Iron deficiency anemia",
+     "status": "Active",
+     "since": "2026-03-02",
+     "source": "Lakeshore Oncology Associates",
+     "active": true
+    },
+    {
+     "name": "Malignant neoplasm of breast",
+     "status": "Active",
+     "since": "2026-02-20",
+     "source": "Lakeshore Oncology Associates",
+     "active": true
+    }
+   ],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [
+   {
+    "name": "ALT",
+    "label": "ALT",
+    "value": "88",
+    "unit": "U/L",
+    "flag": "High",
+    "range": "7\u201335",
+    "date": "2026-04-12",
+    "source": "CareSpace / OncoEMR portal export",
+    "out": 1,
+    "of": 1,
+    "key": true
+   }
+  ],
+  "trends": [
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin",
+    "unit": "g/dL",
+    "then": {
+     "value": "12.4",
+     "date": "2026-04-01",
+     "flag": null,
+     "own": [
+      "report range",
+      "12\u201316"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      11.2,
+      "Low",
+      12,
+      16,
+      null,
+      "11.2",
+      ""
+     ],
+     [
+      "2026-04-01",
+      12.4,
+      null,
+      12,
+      16,
+      null,
+      "12.4",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets",
+    "unit": "x10E3/uL",
+    "then": {
+     "value": "210",
+     "date": "2026-03-02",
+     "flag": null,
+     "own": [
+      "report range",
+      "150\u2013400"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      210,
+      null,
+      150,
+      400,
+      null,
+      "210",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "WBC",
+    "label": "WBC",
+    "unit": "x10E3/uL",
+    "then": {
+     "value": "5.2",
+     "date": "2026-04-01",
+     "flag": null,
+     "own": [
+      "report range",
+      "4\u201311"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      6.1,
+      null,
+      4,
+      11,
+      null,
+      "6.1",
+      ""
+     ],
+     [
+      "2026-04-01",
+      5.2,
+      null,
+      4,
+      11,
+      null,
+      "5.2",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Creatinine",
+    "label": "Creatinine",
+    "unit": "mg/dL",
+    "then": {
+     "value": "0.9",
+     "date": "2026-03-02",
+     "flag": null,
+     "own": [
+      "report range",
+      "0.6\u20131.1"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      0.9,
+      null,
+      0.6,
+      1.1,
+      null,
+      "0.9",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "ALT",
+    "label": "ALT",
+    "unit": "U/L",
+    "then": null,
+    "now": {
+     "value": "88",
+     "date": "2026-04-12",
+     "flag": "High",
+     "range": "7\u201335"
+    },
+    "change": null,
+    "since": 1,
+    "spark": [
+     [
+      "2026-04-12",
+      88,
+      "High",
+      7,
+      35,
+      null,
+      "88",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood",
+    "label": "Potassium",
+    "unit": "mmol/L",
+    "then": {
+     "value": "4.1",
+     "date": "2026-03-02",
+     "flag": null,
+     "own": [
+      "report range",
+      "3.5\u20135.1"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      4.1,
+      null,
+      3.5,
+      5.1,
+      null,
+      "4.1",
+      ""
+     ]
+    ]
+   }
+  ],
+  "medications": [
+   {
+    "name": "Ondansetron 8 mg tablet",
+    "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+    "since": "2026-03-02",
+    "source": "Lakeshore Oncology Associates"
+   }
+  ],
+  "family": [],
+  "appointments": [
+   {
+    "date": "2036-12-05",
+    "title": "Nurse visit",
+    "who": "Jordan Pike, RN",
+    "where": "Lakeshore Oncology - Main",
+    "this": false
+   }
+  ],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none.",
+   "out_of_range": "(2 of 3): how many of the results since then were out of range. Each is judged against the range printed on its own report.",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers).",
+   "charts": "Charts: the last result on or before that day and each since (with none since, the last few), the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+  }
+ },
+ "fit": {
+  "pages": 2,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Apr 10, 2026 \\(Hospital visit\\)) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 664.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 652.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 632.00 Td (Conditions \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 627.00 m 566.00 627.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 614.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 614.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 614.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 614.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 602.00 Td (Iron deficiency anemia) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 602.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 602.00 Td (Mar 2, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 602.00 Td (Lakeshore Oncology Associates) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (Malignant neoplasm of breast) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 587.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 587.00 Td (Feb 20, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 587.00 Td (Lakeshore Oncology Associates) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 572.00 Td (As the records list them, with the status each gives.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 552.00 Td (Out of range since Apr 10, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 547.00 m 566.00 547.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 534.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 534.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 260.00 534.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 302.00 534.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 534.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 464.00 534.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 507.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 522.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 522.00 Td (88 U/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 522.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 522.00 Td (7\\22635) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 522.00 Td (Apr 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 522.00 Td (CareSpace / OncoEMR) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 511.00 Td (portal export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 496.00 Td (\\(2 of 3\\): how many of the results since then were out of range. Each is judged against the range printed on its own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 476.00 Td (Trends since Apr 10, 2026 \\(6\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 471.00 m 566.00 471.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 458.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 162.00 458.00 Td (THEN) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 250.00 458.00 Td (NOW) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 362.00 458.00 Td (CHANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 400.00 458.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 480.00 458.00 Td (NOW'S RANGE) Tj ET\n0.950 0.950 0.950 rg 46.00 420.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 446.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 446.00 Td (12.4  Apr 1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 435.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 424.00 Td (12\\22616\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 446.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 446.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 446.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 446.60 m 473.50 447.43 472.83 448.10 472.00 448.10 c 471.17 448.10 470.50 447.43 470.50 446.60 c 470.50 445.77 471.17 445.10 472.00 445.10 c 472.83 445.10 473.50 445.77 473.50 446.60 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 409.00 Td (Platelets \\(10\\263/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 409.00 Td (210  Mar 2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 398.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 387.00 Td (150\\226400\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 409.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 409.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 409.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 410.44 m 473.50 411.27 472.83 411.94 472.00 411.94 c 471.17 411.94 470.50 411.27 470.50 410.44 c 470.50 409.61 471.17 408.94 472.00 408.94 c 472.83 408.94 473.50 409.61 473.50 410.44 c f\n0.950 0.950 0.950 rg 46.00 357.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 372.00 Td (WBC \\(10\\263/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 372.00 Td (5.2  Apr 1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 361.00 Td (\\(report range 4\\22611\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 372.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 372.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 372.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 373.03 m 473.50 373.86 472.83 374.53 472.00 374.53 c 471.17 374.53 470.50 373.86 470.50 373.03 c 470.50 372.20 471.17 371.53 472.00 371.53 c 472.83 371.53 473.50 372.20 473.50 373.03 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 346.00 Td (Creatinine \\(mg/dL\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 346.00 Td (0.9  Mar 2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 335.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 324.00 Td (0.6\\2261.1\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 346.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 346.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 346.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 349.60 m 473.50 350.43 472.83 351.10 472.00 351.10 c 471.17 351.10 470.50 350.43 470.50 349.60 c 470.50 348.77 471.17 348.10 472.00 348.10 c 472.83 348.10 473.50 348.77 473.50 349.60 c f\n0.950 0.950 0.950 rg 46.00 305.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 309.00 Td (ALT \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 309.00 Td (none before) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 250.00 309.00 Td (88 High  Apr 12) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 309.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 308.01 46.00 3.02 re f\n0.660 0.110 0.180 rg 473.50 316.75 m 473.50 317.58 472.83 318.25 472.00 318.25 c 471.17 318.25 470.50 317.58 470.50 316.75 c 470.50 315.92 471.17 315.25 472.00 315.25 c 472.83 315.25 473.50 315.92 473.50 316.75 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 309.00 Td (7\\22635) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 294.00 Td (Potassium \\(mmol/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 294.00 Td (4.1  Mar 2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 283.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 272.00 Td (3.5\\2265.1\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 294.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 294.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 294.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 296.25 m 473.50 297.08 472.83 297.75 472.00 297.75 c 471.17 297.75 470.50 297.08 470.50 296.25 c 470.50 295.42 471.17 294.75 472.00 294.75 c 472.83 294.75 473.50 295.42 473.50 296.25 c f\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 257.00 Td (Then: the last result on or before that day. Since: how many results since. High or Low \\(in red\\): outside the range on that result's own report. A Then judged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 245.00 Td (against a range other than its row's \\(its Now's\\) gives it in its cell \\(\\223report range\\224 or \\223settings range\\224 and its numbers\\).) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 227.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 193.23 m 167.00 193.23 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 191.03 Td (12) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 205.44 m 167.00 205.44 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 203.24 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 217.66 m 167.00 217.66 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 215.46 Td (16) Tj ET\n0.950 0.950 0.950 rg 56.23 193.23 110.77 24.43 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 193.23 m 167.00 193.23 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 217.66 m 167.00 217.66 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 186.00 m 167.00 186.00 l S\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 59.69 188.34 m 163.54 195.67 l S\n0.660 0.110 0.180 rg 59.69 185.26 m 62.49 190.30 l 56.89 190.30 l h f\n0.165 0.471 0.839 rg 164.94 195.67 m 164.94 196.45 164.31 197.07 163.54 197.07 c 162.77 197.07 162.14 196.45 162.14 195.67 c 162.14 194.90 162.77 194.27 163.54 194.27 c 164.31 194.27 164.94 194.90 164.94 195.67 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 119.11 211.48 Td (12\\22616 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 56.23 177.00 Td (Mar 2) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 151.47 177.00 Td (Apr 1) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 179.00 227.00 Td (WBC \\(10\\263/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 189.23 192.53 m 300.00 192.53 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 183.61 190.33 Td (5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 189.23 213.47 m 300.00 213.47 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 180.00 211.27 Td (10) Tj ET\n0.950 0.950 0.950 rg 189.23 188.34 110.77 29.31 re f\n0.420 0.420 0.420 RG 0.4 w 189.23 188.34 m 300.00 188.34 l S\n0.420 0.420 0.420 RG 0.4 w 189.23 217.66 m 300.00 217.66 l S\n0.420 0.420 0.420 RG 0.5 w 189.23 186.00 m 300.00 186.00 l S\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 192.69 197.14 m 296.54 193.37 l S\n0.165 0.471 0.839 rg 194.09 197.14 m 194.09 197.91 193.46 198.54 192.69 198.54 c 191.92 198.54 191.29 197.91 191.29 197.14 c 191.29 196.36 191.92 195.74 192.69 195.74 c 193.46 195.74 194.09 196.36 194.09 197.14 c f\n0.165 0.471 0.839 rg 297.94 193.37 m 297.94 194.14 297.31 194.77 296.54 194.77 c 295.77 194.77 295.14 194.14 295.14 193.37 c 295.14 192.60 295.77 191.97 296.54 191.97 c 297.31 191.97 297.94 192.60 297.94 193.37 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 255.72 211.48 Td (4\\22611 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 189.23 177.00 Td (Mar 2) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.46 177.00 Td (Apr 1) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 164.00 Td (Charts: the last result on or before that day and each since \\(with none since, the last few\\), the shaded band each result's own reference range, each step) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 152.00 Td (marked \\223on report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 132.00 Td (Current medications \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 127.00 m 566.00 127.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 114.00 Td (MEDICATION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 228.00 114.00 Td (INSTRUCTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 378.00 114.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 444.00 114.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 87.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 102.00 Td (Ondansetron 8 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 102.00 Td (Take 1 tablet by mouth every 8) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 91.00 Td (hours as needed for nausea) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 102.00 Td (Mar 2, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 102.00 Td (Lakeshore Oncology) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 91.00 Td (Associates) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   },
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Visit summary \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 716.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 711.00 m 566.00 711.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 698.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 678.00 Td (Upcoming appointments \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 673.00 m 566.00 673.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 660.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 120.00 660.00 Td (APPOINTMENT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 290.00 660.00 Td (WITH) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 420.00 660.00 Td (WHERE) Tj ET\n0.950 0.950 0.950 rg 46.00 644.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 648.00 Td (Dec 5, 2036) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 120.00 648.00 Td (Nurse visit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 290.00 648.00 Td (Jordan Pike, RN) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 420.00 648.00 Td (Lakeshore Oncology - Main) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 625.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 620.00 m 566.00 620.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 607.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 587.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 582.00 m 566.00 582.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 563.00 m 566.00 563.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 541.00 m 566.00 541.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 519.00 m 566.00 519.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 497.00 m 566.00 497.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 475.00 m 566.00 475.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 453.00 m 566.00 453.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 431.00 m 566.00 431.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 409.00 m 566.00 409.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 387.00 m 566.00 387.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 365.00 m 566.00 365.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 343.00 m 566.00 343.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 321.00 m 566.00 321.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 299.00 m 566.00 299.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 277.00 m 566.00 277.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 255.00 m 566.00 255.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 233.00 m 566.00 233.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 211.00 m 566.00 211.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 189.00 m 566.00 189.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 167.00 m 566.00 167.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 145.00 m 566.00 145.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 123.00 m 566.00 123.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 101.00 m 566.00 101.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

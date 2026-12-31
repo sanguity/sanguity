@@ -1,0 +1,96 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-10-06 Made-up scan.png",
+    {
+     "~bytes": [
+      69,
+      "c9b27a65dd17d8157b51d36d36b54305ec13cea89152ba0e24b5465eb3cbb0c7"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:01:00"
+   ],
+   [
+    "2026-10-07 Made-up letter.png",
+    {
+     "~bytes": [
+      69,
+      "c9b27a65dd17d8157b51d36d36b54305ec13cea89152ba0e24b5465eb3cbb0c7"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:01:00"
+   ],
+   [
+    "2025-06-11 XR chest 2 views.pdf",
+    {
+     "~bytes": [
+      102,
+      "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:01:00"
+   ],
+   [
+    "2025-06-13 Discharge summary.pdf",
+    {
+     "~bytes": [
+      102,
+      "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:01:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "qw5JeT-ZOx1j6gwGGo7fTw",
+   "8P4oK9S0koDHkBg6-19p-w",
+   "Y57wpf7BKrbv4GNLelNndA"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2025-06-13 Discharge summary.pdf",
+     {
+      "~bytes": [
+       102,
+       "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:01:00"
+    ],
+    [
+     "2026-10-06 Made-up scan.png",
+     {
+      "~bytes": [
+       69,
+       "c9b27a65dd17d8157b51d36d36b54305ec13cea89152ba0e24b5465eb3cbb0c7"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:01:00"
+    ],
+    [
+     "2025-06-11 XR chest 2 views.pdf",
+     {
+      "~bytes": [
+       102,
+       "13da34c9889dd03cad0ccf2a9d6417b478a50e3a41ebfd0ecc4b64380c3dc796"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:01:00"
+    ]
+   ]
+  }
+ }
+}

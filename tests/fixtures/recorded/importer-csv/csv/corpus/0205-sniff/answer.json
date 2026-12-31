@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-09-28 14:05+01:00",
+    "Sodium",
+    "4",
+    "min",
+    ""
+   ],
+   [
+    "2001-08-12 12:00 a.m.",
+    "Kalium",
+    "<5",
+    "abnormal",
+    ""
+   ],
+   [
+    "2002-07-01",
+    "Creatinine",
+    "<5",
+    "",
+    "a, b; c"
+   ],
+   [
+    "20030728",
+    "Kalium",
+    "12 H",
+    "low",
+    "normal"
+   ],
+   [
+    "25.03.2004",
+    "Hemoglobin",
+    "negativ",
+    "H",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "10 March 2000",
+    "CRP",
+    ">200",
+    "3.5",
+    ""
+   ],
+   [
+    "2001-03-08T08:30:00Z",
+    "Zorb",
+    "1,250",
+    "",
+    "100"
+   ],
+   [
+    "What",
+    "When",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "2025-03-14",
+    "Kalium",
+    "4",
+    "mmol/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "l.csv": {
+  "headers": [
+   "",
+   "Analyse",
+   "Ergebnis",
+   ""
+  ],
+  "lookup_headers": [
+   "",
+   "Analyse",
+   "Ergebnis",
+   ""
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Kalium",
+    "4,1",
+    ""
+   ],
+   [
+    "",
+    "Ferritin",
+    "negativ",
+    "low"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

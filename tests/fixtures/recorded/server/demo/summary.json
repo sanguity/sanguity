@@ -1,0 +1,1480 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [
+   {
+    "date": "2026-11-27",
+    "title": "Follow-up visit",
+    "who": "Dr. Avery Lin",
+    "where": "Riverbend Cancer Center",
+    "ident": "upcoming|2026-11-27|Follow-up visit|Riverbend Cancer Center"
+   },
+   {
+    "date": "2026-11-27",
+    "title": "Lab draw",
+    "who": "Dr. Avery Lin",
+    "where": "Riverbend Cancer Center",
+    "ident": "upcoming|2026-11-27|Lab draw|Riverbend Cancer Center"
+   },
+   {
+    "date": "2027-02-18",
+    "title": "CT chest abdomen pelvis",
+    "who": "Dr. Avery Lin",
+    "where": "Northfield General Hospital",
+    "ident": "upcoming|2027-02-18|CT chest abdomen pelvis|Northfield General Hospital"
+   }
+  ],
+  "visits": [
+   {
+    "date": "2026-10-06",
+    "title": "Office visit",
+    "sub": "Dr. Sam Okafor \u00b7 Lakeside Family Medicine"
+   },
+   {
+    "date": "2026-10-01",
+    "title": "Follow-up visit",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2026-08-07",
+    "title": "Office visit",
+    "sub": "Dr. Sam Okafor \u00b7 Lakeside Family Medicine"
+   },
+   {
+    "date": "2026-07-03",
+    "title": "Follow-up visit",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2026-04-04",
+    "title": "Follow-up visit",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2026-01-04",
+    "title": "Follow-up visit",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-12-04",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-12-01",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-27",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-24",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-20",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-17",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-13",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-10",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-06",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-11-03",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-10-30",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-10-27",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-10-23",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-10-20",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-10-16",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-10-13",
+    "title": "Physical therapy session",
+    "sub": "Jordan Reyes, PT \u00b7 Stride Physical Therapy"
+   },
+   {
+    "date": "2025-10-06",
+    "title": "Follow-up visit",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-08-18",
+    "title": "Treatment visit, cycle 6",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-07-28",
+    "title": "Treatment visit, cycle 5",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-07-07",
+    "title": "Treatment visit, cycle 4",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-06-16",
+    "title": "Treatment visit, cycle 3",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-05-26",
+    "title": "Treatment visit, cycle 2",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-05-05",
+    "title": "Treatment visit, cycle 1",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-04-02",
+    "title": "New patient consultation",
+    "sub": "Dr. Avery Lin \u00b7 Riverbend Cancer Center"
+   },
+   {
+    "date": "2025-03-24",
+    "title": "Office visit",
+    "sub": "Dr. Sam Okafor \u00b7 Lakeside Family Medicine"
+   },
+   {
+    "date": "2024-11-25",
+    "title": "Office visit",
+    "sub": "Dr. Sam Okafor \u00b7 Lakeside Family Medicine"
+   }
+  ],
+  "labs": [
+   {
+    "name": "ALT",
+    "label": "ALT"
+   },
+   {
+    "name": "AST",
+    "label": "AST"
+   },
+   {
+    "name": "Total Bilirubin",
+    "label": "Bilirubin (total)"
+   },
+   {
+    "name": "Total Bilirubin (umol/L)",
+    "label": "Bilirubin (total) (umol/L)"
+   },
+   {
+    "name": "Creatinine",
+    "label": "Creatinine"
+   },
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin"
+   },
+   {
+    "name": "Lymphocytes Absolute",
+    "label": "Lymphocytes (absolute)"
+   },
+   {
+    "name": "Magnesium",
+    "label": "Magnesium"
+   },
+   {
+    "name": "Automated Abs Neutrophil Cnt",
+    "label": "Neutrophils (absolute)"
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets"
+   },
+   {
+    "name": "Potassium, Blood",
+    "label": "Potassium"
+   },
+   {
+    "name": "Sodium, Blood",
+    "label": "Sodium"
+   },
+   {
+    "name": "WBC",
+    "label": "WBC"
+   }
+  ],
+  "keyLabs": [
+   "Hemoglobin",
+   "Platelet Count",
+   "WBC",
+   "Automated Abs Neutrophil Cnt",
+   "Lymphocytes Absolute",
+   "Creatinine",
+   "ALT",
+   "AST",
+   "Total Bilirubin",
+   "Total Bilirubin (umol/L)",
+   "Potassium, Blood",
+   "Sodium, Blood",
+   "Magnesium"
+  ],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   },
+   {
+    "id": "home_bp",
+    "label": "Blood pressure at home",
+    "off": true
+   },
+   {
+    "id": "temperature",
+    "label": "Body temperature at home",
+    "off": true
+   },
+   {
+    "id": "bmi",
+    "label": "BMI and growth",
+    "off": true
+   },
+   {
+    "id": "medlog",
+    "label": "Medication log",
+    "off": true
+   }
+  ],
+  "conditions": [
+   {
+    "name": "Hodgkin lymphoma, in remission",
+    "status": "Active"
+   },
+   {
+    "name": "Anemia",
+    "status": "Resolved"
+   }
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Demo (fictional)",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-10-06",
+   "label": "Office visit"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep",
+   "home_bp",
+   "temperature",
+   "bmi",
+   "medlog"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 11,
+   "all": 443
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [
+    {
+     "name": "Penicillin",
+     "reactions": [
+      "Rash"
+     ],
+     "severity": "Mild",
+     "criticality": "",
+     "date": "2022-10-27",
+     "src": "Lakeside Family Medicine",
+     "level": "Mild"
+    }
+   ],
+   "nka": "",
+   "nka_src": "",
+   "empty": ""
+  },
+  "conditions": {
+   "current": [
+    {
+     "name": "Hodgkin lymphoma, in remission",
+     "status": "Active",
+     "since": "2025-04-14",
+     "source": "Riverbend Cancer Center",
+     "active": true
+    }
+   ],
+   "other": [
+    {
+     "name": "Anemia",
+     "status": "Resolved",
+     "since": "2025-03-24",
+     "source": "Lakeside Family Medicine",
+     "active": false
+    }
+   ],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin",
+    "unit": "g/dL",
+    "then": {
+     "value": "14.3",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "14.4",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "13.5\u201317.5"
+    },
+    "change": "+0.1",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      14.3,
+      null,
+      13.5,
+      17.5,
+      null,
+      "14.3",
+      ""
+     ],
+     [
+      "2026-10-17",
+      14.4,
+      null,
+      13.5,
+      17.5,
+      null,
+      "14.4",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets",
+    "unit": "K/uL",
+    "then": {
+     "value": "278",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "263",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "150\u2013400"
+    },
+    "change": "-15",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      278,
+      null,
+      150,
+      400,
+      null,
+      "278",
+      ""
+     ],
+     [
+      "2026-10-17",
+      263,
+      null,
+      150,
+      400,
+      null,
+      "263",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "WBC",
+    "label": "WBC",
+    "unit": "K/uL",
+    "then": {
+     "value": "6.6",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "6.3",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "4\u201311"
+    },
+    "change": "-0.3",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      6.6,
+      null,
+      4.0,
+      11.0,
+      null,
+      "6.6",
+      ""
+     ],
+     [
+      "2026-10-17",
+      6.3,
+      null,
+      4.0,
+      11.0,
+      null,
+      "6.3",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Automated Abs Neutrophil Cnt",
+    "label": "Neutrophils (absolute)",
+    "unit": "K/uL",
+    "then": {
+     "value": "4.33",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "4.3",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "1.8\u20137.7"
+    },
+    "change": "-0.03",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      4.33,
+      null,
+      1.8,
+      7.7,
+      null,
+      "4.33",
+      ""
+     ],
+     [
+      "2026-10-17",
+      4.3,
+      null,
+      1.8,
+      7.7,
+      null,
+      "4.3",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Lymphocytes Absolute",
+    "label": "Lymphocytes (absolute)",
+    "unit": "K/uL",
+    "then": {
+     "value": "1.52",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "1.51",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "1\u20134.8"
+    },
+    "change": "-0.01",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      1.52,
+      null,
+      1.0,
+      4.8,
+      null,
+      "1.52",
+      ""
+     ],
+     [
+      "2026-10-17",
+      1.51,
+      null,
+      1.0,
+      4.8,
+      null,
+      "1.51",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Creatinine",
+    "label": "Creatinine",
+    "unit": "mg/dL",
+    "then": {
+     "value": "0.92",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "0.89",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "0.7\u20131.3"
+    },
+    "change": "-0.03",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      0.92,
+      null,
+      0.7,
+      1.3,
+      null,
+      "0.92",
+      ""
+     ],
+     [
+      "2026-10-17",
+      0.89,
+      null,
+      0.7,
+      1.3,
+      null,
+      "0.89",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "ALT",
+    "label": "ALT",
+    "unit": "U/L",
+    "then": {
+     "value": "25",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "25",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "7\u201356"
+    },
+    "change": "0",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      25,
+      null,
+      7,
+      56,
+      null,
+      "25",
+      ""
+     ],
+     [
+      "2026-10-17",
+      25,
+      null,
+      7,
+      56,
+      null,
+      "25",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "AST",
+    "label": "AST",
+    "unit": "U/L",
+    "then": {
+     "value": "21",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "22",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "10\u201340"
+    },
+    "change": "+1",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      21,
+      null,
+      10,
+      40,
+      null,
+      "21",
+      ""
+     ],
+     [
+      "2026-10-17",
+      22,
+      null,
+      10,
+      40,
+      null,
+      "22",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Total Bilirubin",
+    "label": "Bilirubin (total)",
+    "unit": "mg/dL",
+    "then": {
+     "value": "0.6",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "0.6",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "0.1\u20131.2"
+    },
+    "change": "0",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      0.6,
+      null,
+      0.1,
+      1.2,
+      null,
+      "0.6",
+      ""
+     ],
+     [
+      "2026-10-17",
+      0.6,
+      null,
+      0.1,
+      1.2,
+      null,
+      "0.6",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Total Bilirubin (umol/L)",
+    "label": "Bilirubin (total) (umol/L)",
+    "unit": "umol/L",
+    "then": {
+     "value": "10.3",
+     "date": "2026-08-23",
+     "flag": null,
+     "own": [
+      "report range",
+      "2\u201321"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-08-23",
+      10.3,
+      null,
+      2,
+      21,
+      null,
+      "10.3",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood",
+    "label": "Potassium",
+    "unit": "mmol/L",
+    "then": {
+     "value": "4.2",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "4.1",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "3.5\u20135.1"
+    },
+    "change": "-0.1",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      4.2,
+      null,
+      3.5,
+      5.1,
+      null,
+      "4.2",
+      ""
+     ],
+     [
+      "2026-10-17",
+      4.1,
+      null,
+      3.5,
+      5.1,
+      null,
+      "4.1",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Sodium, Blood",
+    "label": "Sodium",
+    "unit": "mmol/L",
+    "then": {
+     "value": "139",
+     "date": "2026-08-18",
+     "flag": null
+    },
+    "now": {
+     "value": "139",
+     "date": "2026-10-17",
+     "flag": null,
+     "range": "136\u2013145"
+    },
+    "change": "0",
+    "since": 1,
+    "spark": [
+     [
+      "2026-08-18",
+      139,
+      null,
+      136,
+      145,
+      null,
+      "139",
+      ""
+     ],
+     [
+      "2026-10-17",
+      139,
+      null,
+      136,
+      145,
+      null,
+      "139",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Magnesium",
+    "label": "Magnesium",
+    "unit": "mg/dL",
+    "then": {
+     "value": "2.3",
+     "date": "2026-04-20",
+     "flag": "High",
+     "own": [
+      "report range",
+      "1.7\u20132.2"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2025-08-18",
+      1.8,
+      null,
+      1.7,
+      2.2,
+      null,
+      "1.8",
+      ""
+     ],
+     [
+      "2025-09-22",
+      1.7,
+      null,
+      1.7,
+      2.2,
+      null,
+      "1.7",
+      ""
+     ],
+     [
+      "2025-11-21",
+      2.0,
+      null,
+      1.7,
+      2.2,
+      null,
+      "2.0",
+      ""
+     ],
+     [
+      "2026-02-19",
+      2.0,
+      null,
+      1.7,
+      2.2,
+      null,
+      "2.0",
+      ""
+     ],
+     [
+      "2026-03-21",
+      1.9,
+      null,
+      1.7,
+      2.2,
+      null,
+      "1.9",
+      ""
+     ],
+     [
+      "2026-04-20",
+      2.3,
+      "High",
+      1.7,
+      2.2,
+      null,
+      "2.3",
+      ""
+     ]
+    ]
+   }
+  ],
+  "medications": [
+   {
+    "name": "Acyclovir 400 mg tablet",
+    "instructions": "Take 1 tablet twice daily",
+    "since": "2025-05-05",
+    "source": "Riverbend Cancer Center"
+   },
+   {
+    "name": "Allopurinol 300 mg tablet",
+    "instructions": "Take 1 tablet daily",
+    "since": "2025-05-03",
+    "source": "Riverbend Cancer Center"
+   },
+   {
+    "name": "Ondansetron 8 mg tablet",
+    "instructions": "Take 1 tablet every 8 hours as needed for nausea",
+    "since": "2025-05-05",
+    "source": "Riverbend Cancer Center"
+   },
+   {
+    "name": "Vitamin D3 1,000 IU capsule",
+    "instructions": "1 capsule daily",
+    "since": "2025-11-07",
+    "source": "Your own entry"
+   }
+  ],
+  "family": [
+   {
+    "relative": "Mother",
+    "conditions": "Hypothyroidism (onset age 45)",
+    "status": "Living",
+    "source": "Lakeside Family Medicine"
+   },
+   {
+    "relative": "Maternal grandfather",
+    "conditions": "Non-Hodgkin lymphoma (onset age 68) (contributed to death)",
+    "status": "Deceased, age 71",
+    "source": "Lakeside Family Medicine"
+   },
+   {
+    "relative": "Sister",
+    "conditions": "Asthma (onset age 12)",
+    "status": "Living",
+    "source": "Typed in"
+   }
+  ],
+  "appointments": [
+   {
+    "date": "2026-11-27",
+    "title": "Follow-up visit",
+    "who": "Dr. Avery Lin",
+    "where": "Riverbend Cancer Center",
+    "this": false
+   },
+   {
+    "date": "2026-11-27",
+    "title": "Lab draw",
+    "who": "Dr. Avery Lin",
+    "where": "Riverbend Cancer Center",
+    "this": false
+   },
+   {
+    "date": "2027-02-18",
+    "title": "CT chest abdomen pelvis",
+    "who": "Dr. Avery Lin",
+    "where": "Northfield General Hospital",
+    "this": false
+   }
+  ],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "measures": {
+   "home_bp": {
+    "lead": [
+     "13 readings \u00b7 average 124/80 mmHg \u00b7 highest systolic 133, highest diastolic 85"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-12T21:13",
+      "130/85",
+      "70",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-11-06T07:38",
+      "119/80",
+      "",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-11-03T07:00",
+      "133/81",
+      "64",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-11-01T07:51",
+      "124/76",
+      "70",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-29T07:03",
+      "125/81",
+      "",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-26T21:13",
+      "116/77",
+      "73",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-24T07:03",
+      "128/68",
+      "68",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-23T21:12",
+      "120/84",
+      "69",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-14T07:57",
+      "123/80",
+      "",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-12T07:25",
+      "125/82",
+      "63",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-11T21:46",
+      "128/80",
+      "62",
+      "Fictional Cuff (Health Connect)"
+     ],
+     [
+      "2026-10-09T07:16",
+      "123/82",
+      "65",
+      "Fictional Cuff (Health Connect)"
+     ]
+    ],
+    "total": 13,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "bmi": {
+    "lead": [
+     "21 BMIs from the weights and heights \u00b7 latest 25.4 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-12",
+      "BMI",
+      "25.4 kg/m\u00b2",
+      "",
+      "weight 177.4 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-09",
+      "BMI",
+      "25.4 kg/m\u00b2",
+      "",
+      "weight 177.3 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-08",
+      "BMI",
+      "25.3 kg/m\u00b2",
+      "",
+      "weight 176.8 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-07",
+      "BMI",
+      "25.4 kg/m\u00b2",
+      "",
+      "weight 177.4 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-06",
+      "BMI",
+      "25.4 kg/m\u00b2",
+      "",
+      "weight 177.2 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-05",
+      "BMI",
+      "25.3 kg/m\u00b2",
+      "",
+      "weight 177 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-04",
+      "BMI",
+      "25.3 kg/m\u00b2",
+      "",
+      "weight 176.8 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-03",
+      "BMI",
+      "25.2 kg/m\u00b2",
+      "",
+      "weight 175.9 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-11-02",
+      "BMI",
+      "25.2 kg/m\u00b2",
+      "",
+      "weight 176.3 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-10-28",
+      "BMI",
+      "25.4 kg/m\u00b2",
+      "",
+      "weight 177.4 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-10-26",
+      "BMI",
+      "25.4 kg/m\u00b2",
+      "",
+      "weight 177.4 lb (smart scale), height 178 cm"
+     ],
+     [
+      "2026-10-25",
+      "BMI",
+      "25.3 kg/m\u00b2",
+      "",
+      "weight 176.8 lb (smart scale), height 178 cm"
+     ]
+    ],
+    "total": 21,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "medlog": {
+    "lead": [
+     "Acyclovir 400 mg tablet: 54 of 57 scheduled doses taken (2 late), 2 skipped",
+     "Allopurinol 300 mg tablet: 28 of 29 scheduled doses taken (1 late)",
+     "Ondansetron 8 mg tablet: No scheduled doses in this period; 7 other doses logged"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-14T20:10",
+      "Acyclovir 400 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-14T19:20",
+      "Ondansetron 8 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-14T08:22",
+      "Acyclovir 400 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-14T08:13",
+      "Allopurinol 300 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-13T20:25",
+      "Acyclovir 400 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-13T08:07",
+      "Allopurinol 300 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-13T08:03",
+      "Acyclovir 400 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-12T20:04",
+      "Acyclovir 400 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-12T08:14",
+      "Acyclovir 400 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-12T08:03",
+      "Allopurinol 300 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-11T20:24",
+      "Acyclovir 400 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-11T08:25",
+      "Allopurinol 300 mg tablet",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ]
+    ],
+    "total": 91,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   }
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers).",
+   "charts": "Charts: the last result on or before that day and each since (with none since, the last few), the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 2,
+  "fits": false,
+  "left_out": {
+   "bmi": 7,
+   "medlog": 12
+  },
+  "charts": false,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Demo-fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Demo (fictional)",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Demo \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Oct 6, 2026 \\(Office visit\\)) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Allergies \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (SUBSTANCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 664.00 Td (REACTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 338.00 664.00 Td (SEVERITY) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 448.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 648.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Penicillin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 652.00 Td (Rash) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 338.00 652.00 Td (Mild) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 448.00 652.00 Td (Lakeside Family Medicine) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 629.00 Td (Conditions \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 624.00 m 566.00 624.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 611.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 611.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 611.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 611.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 595.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 599.00 Td (Hodgkin lymphoma, in remission) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 599.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 599.00 Td (Apr 14, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 599.00 Td (Riverbend Cancer Center) Tj ET\nBT /F2 10 Tf 0.100 0.100 0.100 rg 46.00 584.00 Td (Not active, as recorded) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 570.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 570.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 570.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 570.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 554.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 558.00 Td (Anemia) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 558.00 Td (Resolved) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 558.00 Td (Mar 24, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 558.00 Td (Lakeside Family Medicine) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 543.00 Td (As the records list them, with the status each gives.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 523.00 Td (Out of range since Oct 6, 2026 \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 518.00 m 566.00 518.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 505.00 Td (No results since then are outside the reference range on their own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 485.00 Td (Trends since Oct 6, 2026 \\(13\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 480.00 m 566.00 480.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 467.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 162.00 467.00 Td (THEN) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 250.00 467.00 Td (NOW) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 362.00 467.00 Td (CHANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 400.00 467.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 480.00 467.00 Td (NOW'S RANGE) Tj ET\n0.950 0.950 0.950 rg 46.00 451.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 455.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 455.00 Td (14.3  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 455.00 Td (14.4  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 455.00 Td (+0.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 455.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 455.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 456.35 m 473.50 457.18 472.83 457.85 472.00 457.85 c 471.17 457.85 470.50 457.18 470.50 456.35 c 470.50 455.52 471.17 454.85 472.00 454.85 c 472.83 454.85 473.50 455.52 473.50 456.35 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 455.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 440.00 Td (Platelets \\(K/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 440.00 Td (278  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 440.00 Td (263  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 440.00 Td (-15) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 440.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 440.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 442.71 m 473.50 443.54 472.83 444.21 472.00 444.21 c 471.17 444.21 470.50 443.54 470.50 442.71 c 470.50 441.88 471.17 441.21 472.00 441.21 c 472.83 441.21 473.50 441.88 473.50 442.71 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 440.00 Td (150\\226400) Tj ET\n0.950 0.950 0.950 rg 46.00 421.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 425.00 Td (WBC \\(K/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 425.00 Td (6.6  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 425.00 Td (6.3  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 425.00 Td (-0.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 425.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 425.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 426.97 m 473.50 427.80 472.83 428.47 472.00 428.47 c 471.17 428.47 470.50 427.80 470.50 426.97 c 470.50 426.14 471.17 425.47 472.00 425.47 c 472.83 425.47 473.50 426.14 473.50 426.97 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 425.00 Td (4\\22611) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 410.00 Td (Neutrophils \\(absolute\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 399.00 Td (\\(K/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 410.00 Td (4.33  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 410.00 Td (4.3  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 410.00 Td (-0.03) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 410.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 410.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 412.54 m 473.50 413.37 472.83 414.04 472.00 414.04 c 471.17 414.04 470.50 413.37 470.50 412.54 c 470.50 411.71 471.17 411.04 472.00 411.04 c 472.83 411.04 473.50 411.71 473.50 412.54 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 410.00 Td (1.8\\2267.7) Tj ET\n0.950 0.950 0.950 rg 46.00 369.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 384.00 Td (Lymphocytes \\(absolute\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 373.00 Td (\\(K/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 384.00 Td (1.52  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 384.00 Td (1.51  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 384.00 Td (-0.01) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 384.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 384.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 384.81 m 473.50 385.63 472.83 386.31 472.00 386.31 c 471.17 386.31 470.50 385.63 470.50 384.81 c 470.50 383.98 471.17 383.31 472.00 383.31 c 472.83 383.31 473.50 383.98 473.50 384.81 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 384.00 Td (1\\2264.8) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 358.00 Td (Creatinine \\(mg/dL\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 358.00 Td (0.92  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 358.00 Td (0.89  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 358.00 Td (-0.03) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 358.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 358.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 359.90 m 473.50 360.73 472.83 361.40 472.00 361.40 c 471.17 361.40 470.50 360.73 470.50 359.90 c 470.50 359.07 471.17 358.40 472.00 358.40 c 472.83 358.40 473.50 359.07 473.50 359.90 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 358.00 Td (0.7\\2261.3) Tj ET\n0.950 0.950 0.950 rg 46.00 339.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 343.00 Td (ALT \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 343.00 Td (25  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 343.00 Td (25  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 343.00 Td (0) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 343.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 343.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 345.20 m 473.50 346.03 472.83 346.70 472.00 346.70 c 471.17 346.70 470.50 346.03 470.50 345.20 c 470.50 344.38 471.17 343.70 472.00 343.70 c 472.83 343.70 473.50 344.38 473.50 345.20 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 343.00 Td (7\\22656) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 328.00 Td (AST \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 328.00 Td (21  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 328.00 Td (22  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 328.00 Td (+1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 328.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 328.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 330.40 m 473.50 331.23 472.83 331.90 472.00 331.90 c 471.17 331.90 470.50 331.23 470.50 330.40 c 470.50 329.57 471.17 328.90 472.00 328.90 c 472.83 328.90 473.50 329.57 473.50 330.40 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 328.00 Td (10\\22640) Tj ET\n0.950 0.950 0.950 rg 46.00 309.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 313.00 Td (Bilirubin \\(total\\) \\(mg/dL\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 313.00 Td (0.6  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 313.00 Td (0.6  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 313.00 Td (0) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 313.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 313.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 315.73 m 473.50 316.56 472.83 317.23 472.00 317.23 c 471.17 317.23 470.50 316.56 470.50 315.73 c 470.50 314.90 471.17 314.23 472.00 314.23 c 472.83 314.23 473.50 314.90 473.50 315.73 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 313.00 Td (0.1\\2261.2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 298.00 Td (Bilirubin \\(total\\) \\(umol/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 298.00 Td (10.3  Aug 23) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 287.00 Td (\\(report range 2\\22621\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 298.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 298.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 298.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 300.62 m 473.50 301.45 472.83 302.12 472.00 302.12 c 471.17 302.12 470.50 301.45 470.50 300.62 c 470.50 299.79 471.17 299.12 472.00 299.12 c 472.83 299.12 473.50 299.79 473.50 300.62 c f\n0.950 0.950 0.950 rg 46.00 268.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 272.00 Td (Potassium \\(mmol/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 272.00 Td (4.2  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 272.00 Td (4.1  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 272.00 Td (-0.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 272.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 272.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 274.25 m 473.50 275.08 472.83 275.75 472.00 275.75 c 471.17 275.75 470.50 275.08 470.50 274.25 c 470.50 273.42 471.17 272.75 472.00 272.75 c 472.83 272.75 473.50 273.42 473.50 274.25 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 272.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 257.00 Td (Sodium \\(mmol/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 257.00 Td (139  Aug 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 257.00 Td (139  Oct 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 362.00 257.00 Td (0) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 257.00 Td (1) Tj ET\n0.860 0.860 0.860 rg 428.00 257.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 259.00 m 473.50 259.83 472.83 260.50 472.00 260.50 c 471.17 260.50 470.50 259.83 470.50 259.00 c 470.50 258.17 471.17 257.50 472.00 257.50 c 472.83 257.50 473.50 258.17 473.50 259.00 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 480.00 257.00 Td (136\\226145) Tj ET\n0.950 0.950 0.950 rg 46.00 216.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 242.00 Td (Magnesium \\(mg/dL\\)) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 242.00 Td (2.3 High  Apr 20) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 231.00 Td (\\(report range) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 220.00 Td (1.7\\2262.2\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 242.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 242.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 242.00 46.00 6.00 re f\n1 J 1 j 0.420 0.420 0.420 RG 0.8 w 430.00 243.20 m 436.00 242.00 l 446.29 245.60 l 461.71 245.60 l 466.86 244.40 l 472.00 249.20 l S\n0.660 0.110 0.180 rg 473.50 249.20 m 473.50 250.03 472.83 250.70 472.00 250.70 c 471.17 250.70 470.50 250.03 470.50 249.20 c 470.50 248.37 471.17 247.70 472.00 247.70 c 472.83 247.70 473.50 248.37 473.50 249.20 c f\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 205.00 Td (Then: the last result on or before that day. Since: how many results since. High or Low \\(in red\\): outside the range on that result's own report. A Then judged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 193.00 Td (against a range other than its row's \\(its Now's\\) gives it in its cell \\(\\223report range\\224 or \\223settings range\\224 and its numbers\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 173.00 Td (Current medications \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 168.00 m 566.00 168.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 155.00 Td (MEDICATION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 228.00 155.00 Td (INSTRUCTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 378.00 155.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 444.00 155.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 139.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 143.00 Td (Acyclovir 400 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 143.00 Td (Take 1 tablet twice daily) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 143.00 Td (May 5, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 143.00 Td (Riverbend Cancer Center) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 128.00 Td (Allopurinol 300 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 128.00 Td (Take 1 tablet daily) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 128.00 Td (May 3, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 128.00 Td (Riverbend Cancer Center) Tj ET\n0.950 0.950 0.950 rg 46.00 98.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 113.00 Td (Ondansetron 8 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 113.00 Td (Take 1 tablet every 8 hours as) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 102.00 Td (needed for nausea) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 113.00 Td (May 5, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 113.00 Td (Riverbend Cancer Center) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 87.00 Td (Vitamin D3 1,000 IU capsule) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 87.00 Td (1 capsule daily) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 87.00 Td (Nov 7, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 87.00 Td (Your own entry) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   },
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Visit summary \\267 Demo \\(fictional\\)) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 716.00 Td (Family history \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 711.00 m 566.00 711.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 698.00 Td (RELATIVE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 168.00 698.00 Td (CONDITIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 698.00 Td (LIVING OR DECEASED) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 494.00 698.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 671.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 686.00 Td (Mother) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 686.00 Td (Hypothyroidism \\(onset age 45\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 686.00 Td (Living) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 494.00 686.00 Td (Lakeside Family) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 494.00 675.00 Td (Medicine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 660.00 Td (Maternal grandfather) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 660.00 Td (Non-Hodgkin lymphoma \\(onset age 68\\) \\(contributed to) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 649.00 Td (death\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 660.00 Td (Deceased, age 71) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 494.00 660.00 Td (Lakeside Family) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 494.00 649.00 Td (Medicine) Tj ET\n0.950 0.950 0.950 rg 46.00 630.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 634.00 Td (Sister) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 634.00 Td (Asthma \\(onset age 12\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 634.00 Td (Living) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 494.00 634.00 Td (Typed in) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 611.00 Td (Upcoming appointments \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 606.00 m 566.00 606.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 593.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 120.00 593.00 Td (APPOINTMENT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 290.00 593.00 Td (WITH) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 420.00 593.00 Td (WHERE) Tj ET\n0.950 0.950 0.950 rg 46.00 577.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 581.00 Td (Nov 27, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 120.00 581.00 Td (Follow-up visit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 290.00 581.00 Td (Dr. Avery Lin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 420.00 581.00 Td (Riverbend Cancer Center) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 566.00 Td (Nov 27, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 120.00 566.00 Td (Lab draw) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 290.00 566.00 Td (Dr. Avery Lin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 420.00 566.00 Td (Riverbend Cancer Center) Tj ET\n0.950 0.950 0.950 rg 46.00 547.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 551.00 Td (Feb 18, 2027) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 120.00 551.00 Td (CT chest abdomen pelvis) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 290.00 551.00 Td (Dr. Avery Lin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 420.00 551.00 Td (Northfield General Hospital) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 528.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 523.00 m 566.00 523.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 510.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 490.00 Td (Blood pressure at home since Oct 6, 2026 \\(13\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 485.00 m 566.00 485.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 472.00 Td (13 readings \\267 average 124/80 mmHg \\267 highest systolic 133, highest diastolic 85) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 460.00 Td (DATE AND TIME) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 158.00 460.00 Td (SYSTOLIC/DIASTOLIC \\(MMHG\\)) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 288.00 460.00 Td (PULSE \\(BPM\\)) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 358.00 460.00 Td (DEVICE) Tj ET\n0.950 0.950 0.950 rg 46.00 444.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 448.00 Td (Nov 12, 9:13 PM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 448.00 Td (130/85) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 448.00 Td (70) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 448.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 433.00 Td (Nov 6, 7:38 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 433.00 Td (119/80) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 433.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 414.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 418.00 Td (Nov 3, 7:00 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 418.00 Td (133/81) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 418.00 Td (64) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 418.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 403.00 Td (Nov 1, 7:51 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 403.00 Td (124/76) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 403.00 Td (70) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 403.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 384.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 388.00 Td (Oct 29, 7:03 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 388.00 Td (125/81) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 388.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 373.00 Td (Oct 26, 9:13 PM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 373.00 Td (116/77) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 373.00 Td (73) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 373.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 354.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 358.00 Td (Oct 24, 7:03 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 358.00 Td (128/68) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 358.00 Td (68) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 358.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 343.00 Td (Oct 23, 9:12 PM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 343.00 Td (120/84) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 343.00 Td (69) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 343.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 324.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 328.00 Td (Oct 14, 7:57 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 328.00 Td (123/80) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 328.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 313.00 Td (Oct 12, 7:25 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 313.00 Td (125/82) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 313.00 Td (63) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 313.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 294.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 298.00 Td (Oct 11, 9:46 PM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 298.00 Td (128/80) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 298.00 Td (62) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 298.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 283.00 Td (Oct 9, 7:16 AM) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 158.00 283.00 Td (123/82) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 288.00 283.00 Td (65) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 358.00 283.00 Td (Fictional Cuff \\(Health Connect\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 268.00 Td (The latest 12 of 13; Sanguity has them all.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 256.00 Td (Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 236.00 Td (Body temperature at home since Oct 6, 2026 \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 231.00 m 566.00 231.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 218.00 Td (No readings at home in this period.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 198.00 Td (BMI and growth since Oct 6, 2026 \\(21\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 193.00 m 566.00 193.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 180.00 Td (21 BMIs from the weights and heights \\267 latest 25.4 kg/m\\262) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 168.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 118.00 168.00 Td (MEASURE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 168.00 168.00 Td (VALUE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 168.00 Td (PERCENTILE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 308.00 168.00 Td (FROM) Tj ET\n0.950 0.950 0.950 rg 46.00 152.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 156.00 Td (Nov 12) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 156.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 156.00 Td (25.4 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 156.00 Td (weight 177.4 lb \\(smart scale\\), height 178 cm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 141.00 Td (Nov 9) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 141.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 141.00 Td (25.4 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 141.00 Td (weight 177.3 lb \\(smart scale\\), height 178 cm) Tj ET\n0.950 0.950 0.950 rg 46.00 122.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 126.00 Td (Nov 8) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 126.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 126.00 Td (25.3 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 126.00 Td (weight 176.8 lb \\(smart scale\\), height 178 cm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 111.00 Td (Nov 7) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 111.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 111.00 Td (25.4 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 111.00 Td (weight 177.4 lb \\(smart scale\\), height 178 cm) Tj ET\n0.950 0.950 0.950 rg 46.00 92.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 96.00 Td (Nov 6) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 96.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 96.00 Td (25.4 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 96.00 Td (weight 177.2 lb \\(smart scale\\), height 178 cm) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "importer": "csv",
+ "files": [
+  "tab_iso.tsv"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

@@ -1,0 +1,34 @@
+{
+ "summarised": {
+  "watch": {
+   "count": 7,
+   "sha256": "9a503466df582f709e2517cb65818543de53a6be768bfba314553fd73dfc04fc"
+  },
+  "left": {
+   "count": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "page": {
+   "count": 8,
+   "sha256": "328f1504d3919b4ec8b055445b41f939ee3e1b25e2a1f42cfb16a9cbe4663924"
+  },
+  "cycle": {
+   "count": 3,
+   "sha256": "3cb5c18de9927d884ab2a1ebe8d10dbf3498112a956965d488f6edfabc4d89e7"
+  },
+  "tables": {
+   "count": null,
+   "sha256": "ee608359610eaf8f2f13b217e8a53c24f1ac12ec663c197b2c99e05ef2a2d233"
+  },
+  "growth": {
+   "count": 2,
+   "sha256": "bf07db0fc271ad68ff95c699918c185b7e29ff79972688b68820d30e4ec4fc97"
+  },
+  "without tables": {
+   "count": 2,
+   "sha256": "bf07db0fc271ad68ff95c699918c185b7e29ff79972688b68820d30e4ec4fc97"
+  }
+ },
+ "sha256": "27bfa19c1aaffe895bf36a1fda99e021da30176b672605e1bf2903ab859b4281",
+ "random": []
+}

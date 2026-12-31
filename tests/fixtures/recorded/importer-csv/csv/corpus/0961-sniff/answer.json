@@ -1,0 +1,75 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28-March-00 8:15 PM",
+    "CRP",
+    "5.2 mg/dL",
+    "mL/min/1.73 m2",
+    "3.5 - 5.1",
+    "?"
+   ],
+   [
+    "2001-01-11",
+    "Hemoglobin",
+    "1,250",
+    "%",
+    "",
+    "normal"
+   ],
+   [
+    "2002-8-11",
+    "",
+    ">200",
+    "mEq/L",
+    ">= 60",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

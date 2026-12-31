@@ -1,0 +1,374 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [],
+  "visits": [
+   {
+    "date": "2007-09-01",
+    "title": "Made-up well-child visit",
+    "sub": ""
+   }
+  ],
+  "labs": [],
+  "keyLabs": [],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   },
+   {
+    "id": "glucose",
+    "label": "Blood glucose at home",
+    "off": true
+   },
+   {
+    "id": "bmi",
+    "label": "BMI and growth",
+    "off": true
+   },
+   {
+    "id": "targets",
+    "label": "Your targets for home readings",
+    "off": true
+   }
+  ],
+  "conditions": [],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2007-09-01",
+   "label": "Made-up well-child visit"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep",
+   "glucose",
+   "bmi",
+   "targets"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 0
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [],
+  "medications": [],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "measures": {
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      100
+     ],
+     [
+      "Average (mg/dL)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "bmi": {
+    "lead": [
+     "3 BMIs from the weights and heights \u00b7 latest 22.3 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-03-01",
+      "BMI",
+      "22.3 kg/m\u00b2",
+      "",
+      "weight 138.9 lb (smart scale), height 168 cm"
+     ],
+     [
+      "2026-02-28",
+      "Weight",
+      "138.9 lb",
+      "23rd",
+      "smart scale; CDC chart"
+     ],
+     [
+      "2026-02-28",
+      "Height",
+      "168 cm",
+      "11th",
+      "About this person; CDC chart"
+     ],
+     [
+      "2026-02-28",
+      "BMI",
+      "22.3 kg/m\u00b2",
+      "41st",
+      "weight 138.9 lb (smart scale), height 168 cm"
+     ],
+     [
+      "2008-03-01",
+      "Weight",
+      "25.8 lb",
+      "23rd",
+      "smart scale; CDC chart"
+     ],
+     [
+      "2008-03-01",
+      "Height",
+      "85.5 cm",
+      "39th",
+      "About this person; CDC chart"
+     ],
+     [
+      "2008-03-01",
+      "BMI",
+      "16 kg/m\u00b2",
+      "33rd",
+      "weight 25.8 lb (smart scale), height 85.5 cm"
+     ],
+     [
+      "2008-02-29",
+      "Weight",
+      "25.6 lb",
+      "47th",
+      "smart scale; WHO chart"
+     ],
+     [
+      "2008-02-29",
+      "Length",
+      "85 cm",
+      "40th",
+      "About this person; WHO chart"
+     ]
+    ],
+    "total": 9,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only. Percentiles: where a child's measurement falls, for age and sex, on the WHO Child Growth Standards (to 2 years) or the CDC growth charts (2 to 20); not what that means.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [
+     "Each target as the person's care team gave it, typed in by them or their family: Sanguity doesn't suggest targets. The readings taken at home in this period are compared with each, as they're shown here.",
+     "CGM time in your own range (70\u2013160 mg/dL, your target): 61% of readings over 7 CGM days, 3.7% below it and 35% above it."
+    ],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "CGM time in range",
+      "70\u2013160 mg/dL",
+      "",
+      "",
+      "61% in it, 7 CGM days"
+     ]
+    ],
+    "total": 1,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   }
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 2,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Sep 1, 2007 \\(Made-up well-child visit\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results in the records yet.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 668.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 663.00 m 566.00 663.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 650.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 638.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 618.00 Td (Conditions \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 613.00 m 566.00 613.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 600.00 Td (No conditions in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 580.00 Td (Current medications \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 575.00 m 566.00 575.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 562.00 Td (No current medications in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 542.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 537.00 m 566.00 537.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 524.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 504.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 499.00 m 566.00 499.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 486.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 466.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 461.00 m 566.00 461.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 448.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 428.00 Td (Blood glucose at home since Sep 1, 2007 \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 423.00 m 566.00 423.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 410.00 Td (No glucose in this period.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 390.00 Td (BMI and growth since Sep 1, 2007 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 385.00 m 566.00 385.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 372.00 Td (3 BMIs from the weights and heights \\267 latest 22.3 kg/m\\262) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 360.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 118.00 360.00 Td (MEASURE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 168.00 360.00 Td (VALUE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 360.00 Td (PERCENTILE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 308.00 360.00 Td (FROM) Tj ET\n0.950 0.950 0.950 rg 46.00 344.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 348.00 Td (Mar 1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 348.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 348.00 Td (22.3 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 348.00 Td (weight 138.9 lb \\(smart scale\\), height 168 cm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 333.00 Td (Feb 28) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 333.00 Td (Weight) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 333.00 Td (138.9 lb) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 333.00 Td (23rd) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 333.00 Td (smart scale; CDC chart) Tj ET\n0.950 0.950 0.950 rg 46.00 314.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 318.00 Td (Feb 28) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 318.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 318.00 Td (168 cm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 318.00 Td (11th) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 318.00 Td (About this person; CDC chart) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 303.00 Td (Feb 28) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 303.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 303.00 Td (22.3 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 303.00 Td (41st) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 303.00 Td (weight 138.9 lb \\(smart scale\\), height 168 cm) Tj ET\n0.950 0.950 0.950 rg 46.00 284.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 288.00 Td (Mar 1, 2008) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 288.00 Td (Weight) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 288.00 Td (25.8 lb) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 288.00 Td (23rd) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 288.00 Td (smart scale; CDC chart) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 273.00 Td (Mar 1, 2008) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 273.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 273.00 Td (85.5 cm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 273.00 Td (39th) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 273.00 Td (About this person; CDC chart) Tj ET\n0.950 0.950 0.950 rg 46.00 254.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 258.00 Td (Mar 1, 2008) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 258.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 258.00 Td (16 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 258.00 Td (33rd) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 258.00 Td (weight 25.8 lb \\(smart scale\\), height 85.5 cm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 243.00 Td (Feb 29, 2008) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 243.00 Td (Weight) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 243.00 Td (25.6 lb) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 243.00 Td (47th) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 243.00 Td (smart scale; WHO chart) Tj ET\n0.950 0.950 0.950 rg 46.00 224.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 228.00 Td (Feb 29, 2008) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 118.00 228.00 Td (Length) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 168.00 228.00 Td (85 cm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 228.00 Td (40th) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 308.00 228.00 Td (About this person; WHO chart) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 213.00 Td (BMI: each weight with the height in effect on its day \\(About this person\\); the number only. Percentiles: where a child's measurement falls, for age and sex,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 201.00 Td (on the WHO Child Growth Standards \\(to 2 years\\) or the CDC growth charts \\(2 to 20\\); not what that means.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 181.00 Td (Your targets for home readings since Sep 1, 2007 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 176.00 m 566.00 176.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 163.00 Td (Each target as the person's care team gave it, typed in by them or their family: Sanguity doesn't suggest targets. The readings) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 151.00 Td (taken at home in this period are compared with each, as they're shown here.) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 139.00 Td (CGM time in your own range \\(70\\226160 mg/dL, your target\\): 61% of readings over 7 CGM days, 3.7% below it and 35% above it.) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 127.00 Td (MEASURE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 140.00 127.00 Td (YOUR TARGET) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 240.00 127.00 Td (SET BY) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 344.00 127.00 Td (SET ON) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 127.00 Td (IN THIS PERIOD) Tj ET\n0.950 0.950 0.950 rg 46.00 111.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 115.00 Td (CGM time in range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 140.00 115.00 Td (70\\226160 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 115.00 Td (61% in it, 7 CGM days) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 100.00 Td (A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in;) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 88.00 Td (weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   },
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Visit summary \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 724.00 Td (stay labelled as their publisher's. Not medical advice.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 704.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 699.00 m 566.00 699.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 680.00 m 566.00 680.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 658.00 m 566.00 658.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 636.00 m 566.00 636.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 614.00 m 566.00 614.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 592.00 m 566.00 592.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 570.00 m 566.00 570.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 548.00 m 566.00 548.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 526.00 m 566.00 526.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 504.00 m 566.00 504.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 482.00 m 566.00 482.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 460.00 m 566.00 460.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 438.00 m 566.00 438.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 416.00 m 566.00 416.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 394.00 m 566.00 394.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 372.00 m 566.00 372.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 350.00 m 566.00 350.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 328.00 m 566.00 328.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 306.00 m 566.00 306.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 284.00 m 566.00 284.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 262.00 m 566.00 262.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 240.00 m 566.00 240.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 218.00 m 566.00 218.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 196.00 m 566.00 196.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 174.00 m 566.00 174.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 152.00 m 566.00 152.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 130.00 m 566.00 130.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 108.00 m 566.00 108.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 86.00 m 566.00 86.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

@@ -1,0 +1,656 @@
+{
+ "fhir": {
+  "score": 0.95,
+  "cycle off": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r0"
+     },
+     {
+      "id": 2,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r1"
+     },
+     {
+      "id": 3,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r2"
+     },
+     {
+      "id": 4,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r3"
+     },
+     {
+      "id": 5,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d1"
+     },
+     {
+      "id": 7,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d3"
+     },
+     {
+      "id": 9,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 90-day supply",
+      "key": "fhir:MedicationDispense/d5"
+     },
+     {
+      "id": 11,
+      "t": "2026-10-10T12:00:00+00:00",
+      "k": "rx",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d7"
+     },
+     {
+      "id": 12,
+      "t": "2026-10-12T12:00:00+00:00",
+      "k": "rx",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d8"
+     },
+     {
+      "id": 10,
+      "t": "2026-10-20T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d6"
+     },
+     {
+      "id": 6,
+      "t": "2026-10-25T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d2"
+     },
+     {
+      "id": 8,
+      "t": "2026-10-28T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d4"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "2": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "3": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "4": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "5": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "6": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "7": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "60 tablet"
+     },
+     "8": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "60 tablet"
+     },
+     "9": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 90,
+      "quantity": "90 tablet"
+     },
+     "10": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "11": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "12": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     }
+    },
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r0"
+     },
+     {
+      "id": 2,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r1"
+     },
+     {
+      "id": 3,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r2"
+     },
+     {
+      "id": 4,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r3"
+     },
+     {
+      "id": 5,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d1"
+     },
+     {
+      "id": 7,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d3"
+     },
+     {
+      "id": 9,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 90-day supply",
+      "key": "fhir:MedicationDispense/d5"
+     },
+     {
+      "id": 11,
+      "t": "2026-10-10T12:00:00+00:00",
+      "k": "rx",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d7"
+     },
+     {
+      "id": 12,
+      "t": "2026-10-12T12:00:00+00:00",
+      "k": "rx",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d8"
+     },
+     {
+      "id": 10,
+      "t": "2026-10-20T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d6"
+     },
+     {
+      "id": 6,
+      "t": "2026-10-25T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d2"
+     },
+     {
+      "id": 8,
+      "t": "2026-10-28T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d4"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "2": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "3": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "4": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "5": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "6": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "7": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "60 tablet"
+     },
+     "8": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "60 tablet"
+     },
+     "9": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 90,
+      "quantity": "90 tablet"
+     },
+     "10": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "11": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "12": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     }
+    },
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

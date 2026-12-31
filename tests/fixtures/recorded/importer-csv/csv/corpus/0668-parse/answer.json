@@ -1,0 +1,164 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-12-10T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "CMP + UA \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:5679a1941a152a2d",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-12-10T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP + UA",
+    "key": "csv:labday:2001-12-10",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2002-08-28T20:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "CMP",
+    "key": "csv:h:dd14fff3631f27ab",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2002-08-28T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2002-08-28",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CMP + UA",
+    "name": "Sodium",
+    "collected": "2001-12-10",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "12 H",
+      "x10^3/uL",
+      "3.5 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Zorb",
+    "collected": "2002-08-28 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4",
+      "U/L",
+      "<=100",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "x10^3/uL",
+    "panel": "CMP + UA",
+    "n": 1,
+    "pts": [
+     [
+      "2001-12-10T12:00:00",
+      12,
+      3.5,
+      100,
+      "",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|U/L",
+    "unit": "U/L",
+    "panel": "CMP",
+    "n": 1,
+    "pts": [
+     [
+      "2002-08-28T20:30:00",
+      4,
+      null,
+      100,
+      "A",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 3 ('31/31/2025'), l.csv line 6 ('Sep 28').",
+  "Skipped 1 row with no date: l.csv line 7."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "10.12.2001",
+    "items": [
+     "12 October 2001, month first",
+     "10 December 2001, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,584 @@
+{
+ "payments-csv": {
+  "score": 0.85,
+  "cycle off": {
+   "importer": "payments-csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-01",
+       "payee": "Maple Court Rentals (fictional)",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "Checking (fictional)",
+       "memo": "March rent",
+       "est": false,
+       "key": "payments-csv:h:5770ffb34b136410"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "Checking (fictional)",
+       "memo": "Copay",
+       "est": false,
+       "key": "payments-csv:h:c9b24fe9cedf3224"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "HSA card \u20260921",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-csv:h:523d5e1e847a8262",
+       "before": "payments-csv:h:348b682db648f62a"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "Harbor Market (fictional)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "Checking (fictional)",
+       "memo": "Weekly shop",
+       "est": false,
+       "key": "payments-csv:h:55c3044726ed8ac1"
+      },
+      {
+       "d": "2026-03-15",
+       "payee": "Example Co payroll (fictional)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "Checking (fictional)",
+       "memo": "Salary",
+       "est": false,
+       "key": "payments-csv:h:0d495893dcea03b6"
+      },
+      {
+       "d": "2026-03-20",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "Checking (fictional)",
+       "memo": "Refund of overpayment",
+       "est": false,
+       "key": "payments-csv:h:fb351818938afead"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer from Checking (fictional)",
+       "group": "Medical bills",
+       "amount": -200.0,
+       "account": "Savings (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:8f6bdadf22cd98ec"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer to Savings (fictional)",
+       "group": "Medical bills",
+       "amount": 200.0,
+       "account": "Checking (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:c95733944d487e4d"
+      }
+     ]
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds."
+   ],
+   "signs": {
+    "transactions.csv": {
+     "out": "negative",
+     "payments": 5,
+     "refunds": 3,
+     "chosen": false
+    }
+   },
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": {
+    "total": 8,
+    "from": "2026-03-01",
+    "to": "2026-03-22",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Medical",
+        "n": 2
+       },
+       {
+        "name": "Groceries",
+        "n": 1
+       },
+       {
+        "name": "Income",
+        "n": 1
+       },
+       {
+        "name": "Pharmacy",
+        "n": 1
+       },
+       {
+        "name": "Rent",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 8,
+     "suggested": [
+      {
+       "word": "clinic",
+       "n": 2
+      },
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "all": true
+    },
+    "read": 8,
+    "kept": 8,
+    "left_out": []
+   }
+  },
+  "cycle on": {
+   "importer": "payments-csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-01",
+       "payee": "Maple Court Rentals (fictional)",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "Checking (fictional)",
+       "memo": "March rent",
+       "est": false,
+       "key": "payments-csv:h:5770ffb34b136410"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "Checking (fictional)",
+       "memo": "Copay",
+       "est": false,
+       "key": "payments-csv:h:c9b24fe9cedf3224"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "HSA card \u20260921",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-csv:h:523d5e1e847a8262",
+       "before": "payments-csv:h:348b682db648f62a"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "Harbor Market (fictional)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "Checking (fictional)",
+       "memo": "Weekly shop",
+       "est": false,
+       "key": "payments-csv:h:55c3044726ed8ac1"
+      },
+      {
+       "d": "2026-03-15",
+       "payee": "Example Co payroll (fictional)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "Checking (fictional)",
+       "memo": "Salary",
+       "est": false,
+       "key": "payments-csv:h:0d495893dcea03b6"
+      },
+      {
+       "d": "2026-03-20",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "Checking (fictional)",
+       "memo": "Refund of overpayment",
+       "est": false,
+       "key": "payments-csv:h:fb351818938afead"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer from Checking (fictional)",
+       "group": "Medical bills",
+       "amount": -200.0,
+       "account": "Savings (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:8f6bdadf22cd98ec"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer to Savings (fictional)",
+       "group": "Medical bills",
+       "amount": 200.0,
+       "account": "Checking (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:c95733944d487e4d"
+      }
+     ]
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds."
+   ],
+   "signs": {
+    "transactions.csv": {
+     "out": "negative",
+     "payments": 5,
+     "refunds": 3,
+     "chosen": false
+    }
+   },
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": {
+    "total": 8,
+    "from": "2026-03-01",
+    "to": "2026-03-22",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Medical",
+        "n": 2
+       },
+       {
+        "name": "Groceries",
+        "n": 1
+       },
+       {
+        "name": "Income",
+        "n": 1
+       },
+       {
+        "name": "Pharmacy",
+        "n": 1
+       },
+       {
+        "name": "Rent",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 8,
+     "suggested": [
+      {
+       "word": "clinic",
+       "n": 2
+      },
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "all": true
+    },
+    "read": 8,
+    "kept": 8,
+    "left_out": []
+   }
+  }
+ },
+ "csv": {
+  "score": 0.1,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "transactions.csv has no column for the test name. Name the column with a header such as the test name: 'Test', 'Test Name', 'Tests', or upload it on its own to choose its columns by hand. Columns found: Account, Date, Payee, Notes, Category, Amount, Cleared, Reconciled."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "transactions.csv has no column for the test name. Name the column with a header such as the test name: 'Test', 'Test Name', 'Tests', or upload it on its own to choose its columns by hand. Columns found: Account, Date, Payee, Notes, Category, Amount, Cleared, Reconciled."
+   ]
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "transactions.csv has no column for the amount billed, what the plan paid and what you owe. Name the columns with a header such as the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: Account, Date, Payee, Notes, Category, Amount, Cleared, Reconciled."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "transactions.csv has no column for the amount billed, what the plan paid and what you owe. Name the columns with a header such as the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: Account, Date, Payee, Notes, Category, Amount, Cleared, Reconciled."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

@@ -1,0 +1,637 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 14656,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "bundle.json",
+       "n": 14656
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "ewogInJlc291cmNlVHlwZSI6ICJCdW5kbGUiLAogInR5cGUiOiAiY29sbGVjdGlvbiIsCiAiZW50cnkiOiBbCiAgewogICAiZnVsbFVybCI6ICJodHRwczovL2ZoaXIuaGFyYm9ydmlldy5leGFtcGxlL3I0L1BhdGllbnQvaHYtcDEiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIlBhdGllbnQiLAogICAgImlkIjogImh2LXAxIiwKICAgICJuYW1lIjogWwogICAgIHsKICAgICAgImZhbWlseSI6ICJFeGFtcGxlIiwKICAgICAgImdpdmVuIjogWwogICAgICAgIlJvYmluIgogICAgICBdCiAgICAgfQogICAgXSwKICAgICJiaXJ0aERhdGUiOiAiMTk4MC0wMS0wMSIKICAgfQogIH0sCiAgewogICAiZnVsbFVybCI6ICJodHRwczovL2ZoaXIuaGFyYm9ydmlldy5leGFtcGxlL3I0L1ByYWN0aXRpb25lci9odi1udXJzZSIsCiAgICJyZXNvdXJjZSI6IHsKICAgICJyZXNvdXJjZVR5cGUiOiAiUHJhY3RpdGlvbmVyIiwKICAgICJpZCI6ICJodi1udXJzZSIsCiAgICAibmFtZSI6IFsKICAgICB7CiAgICAgICJmYW1pbHkiOiAiT3J0ZWdhIiwKICAgICAgImdpdmVuIjogWwogICAgICAgIlNhbSIKICAgICAgXSwKICAgICAgInN1ZmZpeCI6IFsKICAgICAgICJSTiIKICAgICAgXSwKICAgICAgInRleHQiOiAiU2FtIE9ydGVnYSwgUk4iCiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvUHJhY3RpdGlvbmVyL2h2LWRvYyIsCiAgICJyZXNvdXJjZSI6IHsKICAgICJyZXNvdXJjZVR5cGUiOiAiUHJhY3RpdGlvbmVyIiwKICAgICJpZCI6ICJodi1kb2MiLAogICAgIm5hbWUiOiBbCiAgICAgewogICAgICAiZmFtaWx5IjogIkxpbmRxdmlzdCIsCiAgICAgICJnaXZlbiI6IFsKICAgICAgICJQcml5YSIKICAgICAgXSwKICAgICAgInByZWZpeCI6IFsKICAgICAgICJEci4iCiAgICAgIF0KICAgICB9CiAgICBdCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9Pcmdhbml6YXRpb24vaHYtb3JnIiwKICAgInJlc291cmNlIjogewogICAgInJlc291cmNlVHlwZSI6ICJPcmdhbml6YXRpb24iLAogICAgImlkIjogImh2LW9yZyIsCiAgICAibmFtZSI6ICJIYXJib3IgVmlldyBDbGluaWMiCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9Pcmdhbml6YXRpb24vaHYtcGhhcm0iLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIk9yZ2FuaXphdGlvbiIsCiAgICAiaWQiOiAiaHYtcGhhcm0iLAogICAgIm5hbWUiOiAiSGFyYm9yIFZpZXcgUGhhcm1hY3kiCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9Pcmdhbml6YXRpb24vaHYtbWFrZXIiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIk9yZ2FuaXphdGlvbiIsCiAgICAiaWQiOiAiaHYtbWFrZXIiLAogICAgIm5hbWUiOiAiRmljdGlvbmFsIFZhY2NpbmVzIEluYy4iCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9Mb2NhdGlvbi9odi1sb2MiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIkxvY2F0aW9uIiwKICAgICJpZCI6ICJodi1sb2MiLAogICAgIm5hbWUiOiAiSGFyYm9yIFZpZXcgQ2xpbmljLCBCdWlsZGluZyBCIgogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvSW1tdW5pemF0aW9uL2h2LWltbS1mbHUiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIkltbXVuaXphdGlvbiIsCiAgICAiaWQiOiAiaHYtaW1tLWZsdSIsCiAgICAic3RhdHVzIjogImNvbXBsZXRlZCIsCiAgICAidmFjY2luZUNvZGUiOiB7CiAgICAgImNvZGluZyI6IFsKICAgICAgewogICAgICAgInN5c3RlbSI6ICJodHRwOi8vaGw3Lm9yZy9maGlyL3NpZC9jdngiLAogICAgICAgImNvZGUiOiAiMTUwIiwKICAgICAgICJkaXNwbGF5IjogIkluZmx1ZW56YSwgaW5qZWN0YWJsZSwgcXVhZHJpdmFsZW50LCBwcmVzZXJ2YXRpdmUgZnJlZSIKICAgICAgfQogICAgIF0sCiAgICAgInRleHQiOiAiSW5mbHVlbnphIHZhY2NpbmUiCiAgICB9LAogICAgInBhdGllbnQiOiB7CiAgICAgInJlZmVyZW5jZSI6ICJQYXRpZW50L2h2LXAxIgogICAgfSwKICAgICJvY2N1cnJlbmNlRGF0ZVRpbWUiOiAiMjAyNS0xMC0wMlQxMDoxNTowMC0wNTowMCIsCiAgICAicHJpbWFyeVNvdXJjZSI6IHRydWUsCiAgICAibG9jYXRpb24iOiB7CiAgICAgInJlZmVyZW5jZSI6ICJMb2NhdGlvbi9odi1sb2MiCiAgICB9LAogICAgIm1hbnVmYWN0dXJlciI6IHsKICAgICAicmVmZXJlbmNlIjogIk9yZ2FuaXphdGlvbi9odi1tYWtlciIKICAgIH0sCiAgICAibG90TnVtYmVyIjogIkZJQ1QtRkxVLTExIiwKICAgICJzaXRlIjogewogICAgICJjb2RpbmciOiBbCiAgICAgIHsKICAgICAgICJzeXN0ZW0iOiAiaHR0cDovL3Rlcm1pbm9sb2d5LmhsNy5vcmcvQ29kZVN5c3RlbS92My1BY3RTaXRlIiwKICAgICAgICJjb2RlIjogIkxEIiwKICAgICAgICJkaXNwbGF5IjogIkxlZnQgZGVsdG9pZCIKICAgICAgfQogICAgIF0KICAgIH0sCiAgICAicm91dGUiOiB7CiAgICAgImNvZGluZyI6IFsKICAgICAgewogICAgICAgInN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLVJvdXRlT2ZBZG1pbmlzdHJhdGlvbiIsCiAgICAgICAiY29kZSI6ICJJTSIsCiAgICAgICAiZGlzcGxheSI6ICJJbnRyYW11c2N1bGFyIgogICAgICB9CiAgICAgXQogICAgfSwKICAgICJkb3NlUXVhbnRpdHkiOiB7CiAgICAgInZhbHVlIjogMC41LAogICAgICJ1bml0IjogIm1MIiwKICAgICAic3lzdGVtIjogImh0dHA6Ly91bml0c29mbWVhc3VyZS5vcmciLAogICAgICJjb2RlIjogIm1MIgogICAgfSwKICAgICJwZXJmb3JtZXIiOiBbCiAgICAgewogICAgICAiZnVuY3Rpb24iOiB7CiAgICAgICAiY29kaW5nIjogWwogICAgICAgIHsKICAgICAgICAgImNvZGUiOiAiQVAiCiAgICAgICAgfQogICAgICAgXQogICAgICB9LAogICAgICAiYWN0b3IiOiB7CiAgICAgICAicmVmZXJlbmNlIjogIlByYWN0aXRpb25lci9odi1udXJzZSIKICAgICAgfQogICAgIH0sCiAgICAgewogICAgICAiYWN0b3IiOiB7CiAgICAgICAicmVmZXJlbmNlIjogIk9yZ2FuaXphdGlvbi9odi1vcmciCiAgICAgIH0KICAgICB9CiAgICBdLAogICAgInByb3RvY29sQXBwbGllZCI6IFsKICAgICB7CiAgICAgICJkb3NlTnVtYmVyUG9zaXRpdmVJbnQiOiAxCiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvSW1tdW5pemF0aW9uL2h2LWltbS1oZXBiMiIsCiAgICJyZXNvdXJjZSI6IHsKICAgICJyZXNvdXJjZVR5cGUiOiAiSW1tdW5pemF0aW9uIiwKICAgICJpZCI6ICJodi1pbW0taGVwYjIiLAogICAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICAgInZhY2NpbmVDb2RlIjogewogICAgICJjb2RpbmciOiBbCiAgICAgIHsKICAgICAgICJzeXN0ZW0iOiAiaHR0cDovL2hsNy5vcmcvZmhpci9zaWQvY3Z4IiwKICAgICAgICJjb2RlIjogIjQzIiwKICAgICAgICJkaXNwbGF5IjogIkhlcGF0aXRpcyBCIHZhY2NpbmUsIGFkdWx0IGRvc2FnZSIKICAgICAgfQogICAgIF0sCiAgICAgInRleHQiOiAiSGVwYXRpdGlzIEIgdmFjY2luZSIKICAgIH0sCiAgICAicGF0aWVudCI6IHsKICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICB9LAogICAgIm9jY3VycmVuY2VEYXRlVGltZSI6ICIyMDI1LTA0LTEwIiwKICAgICJsb3ROdW1iZXIiOiAiRklDVC1IRVBCLTA3IiwKICAgICJwZXJmb3JtZXIiOiBbCiAgICAgewogICAgICAiYWN0b3IiOiB7CiAgICAgICAicmVmZXJlbmNlIjogIk9yZ2FuaXphdGlvbi9odi1vcmciCiAgICAgIH0KICAgICB9CiAgICBdLAogICAgInByb3RvY29sQXBwbGllZCI6IFsKICAgICB7CiAgICAgICJzZXJpZXMiOiAiSGVwYXRpdGlzIEIsIDMgZG9zZXMiLAogICAgICAiZG9zZU51bWJlclBvc2l0aXZlSW50IjogMiwKICAgICAgInNlcmllc0Rvc2VzUG9zaXRpdmVJbnQiOiAzCiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvSW1tdW5pemF0aW9uL2h2LWltbS16b3N0ZXIiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIkltbXVuaXphdGlvbiIsCiAgICAiaWQiOiAiaHYtaW1tLXpvc3RlciIsCiAgICAic3RhdHVzIjogIm5vdC1kb25lIiwKICAgICJ2YWNjaW5lQ29kZSI6IHsKICAgICAiY29kaW5nIjogWwogICAgICB7CiAgICAgICAic3lzdGVtIjogImh0dHA6Ly9obDcub3JnL2ZoaXIvc2lkL2N2eCIsCiAgICAgICAiY29kZSI6ICIxODciLAogICAgICAgImRpc3BsYXkiOiAiWm9zdGVyIHZhY2NpbmUgcmVjb21iaW5hbnQiCiAgICAgIH0KICAgICBdCiAgICB9LAogICAgInBhdGllbnQiOiB7CiAgICAgInJlZmVyZW5jZSI6ICJQYXRpZW50L2h2LXAxIgogICAgfSwKICAgICJvY2N1cnJlbmNlRGF0ZVRpbWUiOiAiMjAyNS0xMC0wMiIsCiAgICAic3RhdHVzUmVhc29uIjogewogICAgICJ0ZXh0IjogIlBhdGllbnQgZGVjbGluZWQiCiAgICB9CiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9BbGxlcmd5SW50b2xlcmFuY2UvaHYtYWwtcGNuIiwKICAgInJlc291cmNlIjogewogICAgInJlc291cmNlVHlwZSI6ICJBbGxlcmd5SW50b2xlcmFuY2UiLAogICAgImlkIjogImh2LWFsLXBjbiIsCiAgICAiY2xpbmljYWxTdGF0dXMiOiB7CiAgICAgImNvZGluZyI6IFsKICAgICAgewogICAgICAgInN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL2FsbGVyZ3lpbnRvbGVyYW5jZS1jbGluaWNhbCIsCiAgICAgICAiY29kZSI6ICJhY3RpdmUiLAogICAgICAgImRpc3BsYXkiOiAiQWN0aXZlIgogICAgICB9CiAgICAgXQogICAgfSwKICAgICJ2ZXJpZmljYXRpb25TdGF0dXMiOiB7CiAgICAgImNvZGluZyI6IFsKICAgICAgewogICAgICAgInN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL2FsbGVyZ3lpbnRvbGVyYW5jZS12ZXJpZmljYXRpb24iLAogICAgICAgImNvZGUiOiAiY29uZmlybWVkIiwKICAgICAgICJkaXNwbGF5IjogIkNvbmZpcm1lZCIKICAgICAgfQogICAgIF0KICAgIH0sCiAgICAidHlwZSI6ICJhbGxlcmd5IiwKICAgICJjYXRlZ29yeSI6IFsKICAgICAibWVkaWNhdGlvbiIKICAgIF0sCiAgICAiY3JpdGljYWxpdHkiOiAiaGlnaCIsCiAgICAiY29kZSI6IHsKICAgICAiY29kaW5nIjogWwogICAgICB7CiAgICAgICAic3lzdGVtIjogImh0dHA6Ly93d3cubmxtLm5paC5nb3YvcmVzZWFyY2gvdW1scy9yeG5vcm0iLAogICAgICAgImNvZGUiOiAiNzk4MCIsCiAgICAgICAiZGlzcGxheSI6ICJQZW5pY2lsbGluIEciCiAgICAgIH0KICAgICBdCiAgICB9LAogICAgInBhdGllbnQiOiB7CiAgICAgInJlZmVyZW5jZSI6ICJQYXRpZW50L2h2LXAxIgogICAgfSwKICAgICJvbnNldERhdGVUaW1lIjogIjIwMTAiLAogICAgInJlY29yZGVyIjogewogICAgICJyZWZlcmVuY2UiOiAiUHJhY3RpdGlvbmVyL2h2LWRvYyIKICAgIH0sCiAgICAicmVhY3Rpb24iOiBbCiAgICAgewogICAgICAibWFuaWZlc3RhdGlvbiI6IFsKICAgICAgIHsKICAgICAgICAiY29kaW5nIjogWwogICAgICAgICB7CiAgICAgICAgICAic3lzdGVtIjogImh0dHA6Ly9zbm9tZWQuaW5mby9zY3QiLAogICAgICAgICAgImNvZGUiOiAiMjQ3NDcyMDA0IiwKICAgICAgICAgICJkaXNwbGF5IjogIkhpdmVzIgogICAgICAgICB9CiAgICAgICAgXQogICAgICAgfQogICAgICBdLAogICAgICAic2V2ZXJpdHkiOiAibW9kZXJhdGUiCiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvQWxsZXJneUludG9sZXJhbmNlL2h2LWFsLXBlYW51dCIsCiAgICJyZXNvdXJjZSI6IHsKICAgICJyZXNvdXJjZVR5cGUiOiAiQWxsZXJneUludG9sZXJhbmNlIiwKICAgICJpZCI6ICJodi1hbC1wZWFudXQiLAogICAgImNsaW5pY2FsU3RhdHVzIjogewogICAgICJjb2RpbmciOiBbCiAgICAgIHsKICAgICAgICJzeXN0ZW0iOiAiaHR0cDovL3Rlcm1pbm9sb2d5LmhsNy5vcmcvQ29kZVN5c3RlbS9hbGxlcmd5aW50b2xlcmFuY2UtY2xpbmljYWwiLAogICAgICAgImNvZGUiOiAiYWN0aXZlIiwKICAgICAgICJkaXNwbGF5IjogIkFjdGl2ZSIKICAgICAgfQogICAgIF0KICAgIH0sCiAgICAidHlwZSI6ICJhbGxlcmd5IiwKICAgICJjYXRlZ29yeSI6IFsKICAgICAiZm9vZCIKICAgIF0sCiAgICAiY29kZSI6IHsKICAgICAiY29kaW5nIjogWwogICAgICB7CiAgICAgICAic3lzdGVtIjogImh0dHA6Ly9zbm9tZWQuaW5mby9zY3QiLAogICAgICAgImNvZGUiOiAiNzYyOTUyMDA4IiwKICAgICAgICJkaXNwbGF5IjogIlBlYW51dCIKICAgICAgfQogICAgIF0sCiAgICAgInRleHQiOiAiUGVhbnV0cyIKICAgIH0sCiAgICAicGF0aWVudCI6IHsKICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICB9LAogICAgInJlY29yZGVkRGF0ZSI6ICIyMDE5LTAzLTA4IiwKICAgICJyZWFjdGlvbiI6IFsKICAgICB7CiAgICAgICJtYW5pZmVzdGF0aW9uIjogWwogICAgICAgewogICAgICAgICJjb2RpbmciOiBbCiAgICAgICAgIHsKICAgICAgICAgICJzeXN0ZW0iOiAiaHR0cDovL3Nub21lZC5pbmZvL3NjdCIsCiAgICAgICAgICAiY29kZSI6ICIzOTU3OTAwMSIsCiAgICAgICAgICAiZGlzcGxheSI6ICJBbmFwaHlsYXhpcyIKICAgICAgICAgfQogICAgICAgIF0KICAgICAgIH0KICAgICAgXSwKICAgICAgInNldmVyaXR5IjogInNldmVyZSIKICAgICB9LAogICAgIHsKICAgICAgIm1hbmlmZXN0YXRpb24iOiBbCiAgICAgICB7CiAgICAgICAgImNvZGluZyI6IFsKICAgICAgICAgewogICAgICAgICAgInN5c3RlbSI6ICJodHRwOi8vc25vbWVkLmluZm8vc2N0IiwKICAgICAgICAgICJjb2RlIjogIjI3MTgwNzAwMyIsCiAgICAgICAgICAiZGlzcGxheSI6ICJSYXNoIgogICAgICAgICB9CiAgICAgICAgXQogICAgICAgfQogICAgICBdLAogICAgICAic2V2ZXJpdHkiOiAibWlsZCIKICAgICB9CiAgICBdCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9BbGxlcmd5SW50b2xlcmFuY2UvaHYtYWwtbGF0ZXgiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIkFsbGVyZ3lJbnRvbGVyYW5jZSIsCiAgICAiaWQiOiAiaHYtYWwtbGF0ZXgiLAogICAgInZlcmlmaWNhdGlvblN0YXR1cyI6IHsKICAgICAiY29kaW5nIjogWwogICAgICB7CiAgICAgICAic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vYWxsZXJneWludG9sZXJhbmNlLXZlcmlmaWNhdGlvbiIsCiAgICAgICAiY29kZSI6ICJyZWZ1dGVkIiwKICAgICAgICJkaXNwbGF5IjogIlJlZnV0ZWQiCiAgICAgIH0KICAgICBdCiAgICB9LAogICAgImNvZGUiOiB7CiAgICAgImNvZGluZyI6IFsKICAgICAgewogICAgICAgInN5c3RlbSI6ICJodHRwOi8vc25vbWVkLmluZm8vc2N0IiwKICAgICAgICJjb2RlIjogIjExMTA4ODAwNyIsCiAgICAgICAiZGlzcGxheSI6ICJMYXRleCIKICAgICAgfQogICAgIF0KICAgIH0sCiAgICAicGF0aWVudCI6IHsKICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICB9LAogICAgInJlY29yZGVkRGF0ZSI6ICIyMDIxLTAxLTAxIgogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvUHJvY2VkdXJlL2h2LXByb2MtY29sbyIsCiAgICJyZXNvdXJjZSI6IHsKICAgICJyZXNvdXJjZVR5cGUiOiAiUHJvY2VkdXJlIiwKICAgICJpZCI6ICJodi1wcm9jLWNvbG8iLAogICAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICAgImNvZGUiOiB7CiAgICAgImNvZGluZyI6IFsKICAgICAgewogICAgICAgInN5c3RlbSI6ICJodHRwOi8vc25vbWVkLmluZm8vc2N0IiwKICAgICAgICJjb2RlIjogIjczNzYxMDAxIiwKICAgICAgICJkaXNwbGF5IjogIkNvbG9ub3Njb3B5IgogICAgICB9CiAgICAgXQogICAgfSwKICAgICJzdWJqZWN0IjogewogICAgICJyZWZlcmVuY2UiOiAiUGF0aWVudC9odi1wMSIKICAgIH0sCiAgICAicGVyZm9ybWVkRGF0ZVRpbWUiOiAiMjAyNS0wNi0yMFQwODowMDowMC0wNTowMCIsCiAgICAicGVyZm9ybWVyIjogWwogICAgIHsKICAgICAgImFjdG9yIjogewogICAgICAgInJlZmVyZW5jZSI6ICJQcmFjdGl0aW9uZXIvaHYtZG9jIgogICAgICB9CiAgICAgfQogICAgXSwKICAgICJsb2NhdGlvbiI6IHsKICAgICAicmVmZXJlbmNlIjogIkxvY2F0aW9uL2h2LWxvYyIKICAgIH0sCiAgICAicmVhc29uQ29kZSI6IFsKICAgICB7CiAgICAgICJ0ZXh0IjogIlNjcmVlbmluZyIKICAgICB9CiAgICBdCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9NZWRpY2F0aW9uUmVxdWVzdC9odi1tci1zdGF0aW4iLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwKICAgICJpZCI6ICJodi1tci1zdGF0aW4iLAogICAgInN0YXR1cyI6ICJhY3RpdmUiLAogICAgImludGVudCI6ICJvcmRlciIsCiAgICAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsKICAgICAiY29kaW5nIjogWwogICAgICB7CiAgICAgICAic3lzdGVtIjogImh0dHA6Ly93d3cubmxtLm5paC5nb3YvcmVzZWFyY2gvdW1scy9yeG5vcm0iLAogICAgICAgImNvZGUiOiAiNjE3MzExIiwKICAgICAgICJkaXNwbGF5IjogIkF0b3J2YXN0YXRpbiAyMCBtZyBvcmFsIHRhYmxldCIKICAgICAgfQogICAgIF0sCiAgICAgInRleHQiOiAiQXRvcnZhc3RhdGluIDIwIG1nIHRhYmxldCIKICAgIH0sCiAgICAic3ViamVjdCI6IHsKICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICB9LAogICAgImF1dGhvcmVkT24iOiAiMjAyNS0wOC0yOCIsCiAgICAicmVxdWVzdGVyIjogewogICAgICJyZWZlcmVuY2UiOiAiUHJhY3RpdGlvbmVyL2h2LWRvYyIKICAgIH0sCiAgICAiZG9zYWdlSW5zdHJ1Y3Rpb24iOiBbCiAgICAgewogICAgICAidGV4dCI6ICJUYWtlIDEgdGFibGV0IGJ5IG1vdXRoIGRhaWx5IgogICAgIH0KICAgIF0KICAgfQogIH0sCiAgewogICAiZnVsbFVybCI6ICJodHRwczovL2ZoaXIuaGFyYm9ydmlldy5leGFtcGxlL3I0L01lZGljYXRpb25EaXNwZW5zZS9odi1tZC0xIiwKICAgInJlc291cmNlIjogewogICAgInJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uRGlzcGVuc2UiLAogICAgImlkIjogImh2LW1kLTEiLAogICAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICAgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7CiAgICAgImNvZGluZyI6IFsKICAgICAgewogICAgICAgInN5c3RlbSI6ICJodHRwOi8vd3d3Lm5sbS5uaWguZ292L3Jlc2VhcmNoL3VtbHMvcnhub3JtIiwKICAgICAgICJjb2RlIjogIjYxNzMxMSIsCiAgICAgICAiZGlzcGxheSI6ICJBdG9ydmFzdGF0aW4gMjAgbWcgb3JhbCB0YWJsZXQiCiAgICAgIH0KICAgICBdLAogICAgICJ0ZXh0IjogIkF0b3J2YXN0YXRpbiAyMCBtZyB0YWJsZXQiCiAgICB9LAogICAgInN1YmplY3QiOiB7CiAgICAgInJlZmVyZW5jZSI6ICJQYXRpZW50L2h2LXAxIgogICAgfSwKICAgICJwZXJmb3JtZXIiOiBbCiAgICAgewogICAgICAiYWN0b3IiOiB7CiAgICAgICAicmVmZXJlbmNlIjogIk9yZ2FuaXphdGlvbi9odi1waGFybSIKICAgICAgfQogICAgIH0KICAgIF0sCiAgICAiYXV0aG9yaXppbmdQcmVzY3JpcHRpb24iOiBbCiAgICAgewogICAgICAicmVmZXJlbmNlIjogIk1lZGljYXRpb25SZXF1ZXN0L2h2LW1yLXN0YXRpbiIKICAgICB9CiAgICBdLAogICAgInF1YW50aXR5IjogewogICAgICJ2YWx1ZSI6IDMwLAogICAgICJ1bml0IjogInRhYmxldCIKICAgIH0sCiAgICAiZGF5c1N1cHBseSI6IHsKICAgICAidmFsdWUiOiAzMCwKICAgICAidW5pdCI6ICJkYXlzIgogICAgfSwKICAgICJ3aGVuSGFuZGVkT3ZlciI6ICIyMDI1LTA5LTAxVDE2OjMwOjAwLTA1OjAwIiwKICAgICJkb3NhZ2VJbnN0cnVjdGlvbiI6IFsKICAgICB7CiAgICAgICJ0ZXh0IjogIlRha2UgMSB0YWJsZXQgYnkgbW91dGggZGFpbHkiCiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvTWVkaWNhdGlvbkRpc3BlbnNlL2h2LW1kLTIiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25EaXNwZW5zZSIsCiAgICAiaWQiOiAiaHYtbWQtMiIsCiAgICAic3RhdHVzIjogImNhbmNlbGxlZCIsCiAgICAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsKICAgICAiY29kaW5nIjogWwogICAgICB7CiAgICAgICAic3lzdGVtIjogImh0dHA6Ly93d3cubmxtLm5paC5nb3YvcmVzZWFyY2gvdW1scy9yeG5vcm0iLAogICAgICAgImNvZGUiOiAiNjE3MzExIiwKICAgICAgICJkaXNwbGF5IjogIkF0b3J2YXN0YXRpbiAyMCBtZyBvcmFsIHRhYmxldCIKICAgICAgfQogICAgIF0KICAgIH0sCiAgICAic3ViamVjdCI6IHsKICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICB9LAogICAgIndoZW5IYW5kZWRPdmVyIjogIjIwMjUtMTAtMDFUMTY6MzA6MDAtMDU6MDAiCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9BcHBvaW50bWVudC9odi1hcC0xIiwKICAgInJlc291cmNlIjogewogICAgInJlc291cmNlVHlwZSI6ICJBcHBvaW50bWVudCIsCiAgICAiaWQiOiAiaHYtYXAtMSIsCiAgICAic3RhdHVzIjogImJvb2tlZCIsCiAgICAiZGVzY3JpcHRpb24iOiAiQW5udWFsIHBoeXNpY2FsIiwKICAgICJzZXJ2aWNlVHlwZSI6IFsKICAgICB7CiAgICAgICJ0ZXh0IjogIlByaW1hcnkgY2FyZSIKICAgICB9CiAgICBdLAogICAgInJlYXNvbkNvZGUiOiBbCiAgICAgewogICAgICAidGV4dCI6ICJZZWFybHkgY2hlY2stdXAiCiAgICAgfQogICAgXSwKICAgICJzdGFydCI6ICIyMDI3LTAyLTEyVDA5OjMwOjAwLTA2OjAwIiwKICAgICJlbmQiOiAiMjAyNy0wMi0xMlQxMDowMDowMC0wNjowMCIsCiAgICAicGFydGljaXBhbnQiOiBbCiAgICAgewogICAgICAiYWN0b3IiOiB7CiAgICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICAgIH0sCiAgICAgICJzdGF0dXMiOiAiYWNjZXB0ZWQiCiAgICAgfSwKICAgICB7CiAgICAgICJhY3RvciI6IHsKICAgICAgICJyZWZlcmVuY2UiOiAiUHJhY3RpdGlvbmVyL2h2LWRvYyIKICAgICAgfSwKICAgICAgInN0YXR1cyI6ICJhY2NlcHRlZCIKICAgICB9LAogICAgIHsKICAgICAgImFjdG9yIjogewogICAgICAgInJlZmVyZW5jZSI6ICJMb2NhdGlvbi9odi1sb2MiCiAgICAgIH0sCiAgICAgICJzdGF0dXMiOiAiYWNjZXB0ZWQiCiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvQXBwb2ludG1lbnQvaHYtYXAtMiIsCiAgICJyZXNvdXJjZSI6IHsKICAgICJyZXNvdXJjZVR5cGUiOiAiQXBwb2ludG1lbnQiLAogICAgImlkIjogImh2LWFwLTIiLAogICAgInN0YXR1cyI6ICJmdWxmaWxsZWQiLAogICAgImRlc2NyaXB0aW9uIjogIkZsdSBzaG90IiwKICAgICJzdGFydCI6ICIyMDI1LTEwLTAyVDEwOjAwOjAwLTA1OjAwIiwKICAgICJwYXJ0aWNpcGFudCI6IFsKICAgICB7CiAgICAgICJhY3RvciI6IHsKICAgICAgICJyZWZlcmVuY2UiOiAiUGF0aWVudC9odi1wMSIKICAgICAgfSwKICAgICAgInN0YXR1cyI6ICJhY2NlcHRlZCIKICAgICB9CiAgICBdCiAgIH0KICB9LAogIHsKICAgImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmhhcmJvcnZpZXcuZXhhbXBsZS9yNC9BcHBvaW50bWVudC9odi1hcC0zIiwKICAgInJlc291cmNlIjogewogICAgInJlc291cmNlVHlwZSI6ICJBcHBvaW50bWVudCIsCiAgICAiaWQiOiAiaHYtYXAtMyIsCiAgICAic3RhdHVzIjogImNhbmNlbGxlZCIsCiAgICAiZGVzY3JpcHRpb24iOiAiRGVybWF0b2xvZ3kgY29uc3VsdCIsCiAgICAic3RhcnQiOiAiMjAyNy0wMy0wMVQxMzowMDowMC0wNjowMCIsCiAgICAicGFydGljaXBhbnQiOiBbCiAgICAgewogICAgICAiYWN0b3IiOiB7CiAgICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICAgIH0sCiAgICAgICJzdGF0dXMiOiAiZGVjbGluZWQiCiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvSW1hZ2luZ1N0dWR5L2h2LWlzLWtuZWUiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIkltYWdpbmdTdHVkeSIsCiAgICAiaWQiOiAiaHYtaXMta25lZSIsCiAgICAic3RhdHVzIjogImF2YWlsYWJsZSIsCiAgICAic3ViamVjdCI6IHsKICAgICAicmVmZXJlbmNlIjogIlBhdGllbnQvaHYtcDEiCiAgICB9LAogICAgInN0YXJ0ZWQiOiAiMjAyNS0wNS0wM1QxNDoyMDowMC0wNTowMCIsCiAgICAiZGVzY3JpcHRpb24iOiAiS25lZSBYLXJheSwgMyB2aWV3cyIsCiAgICAibnVtYmVyT2ZTZXJpZXMiOiAxLAogICAgIm51bWJlck9mSW5zdGFuY2VzIjogMywKICAgICJsb2NhdGlvbiI6IHsKICAgICAicmVmZXJlbmNlIjogIkxvY2F0aW9uL2h2LWxvYyIKICAgIH0sCiAgICAicmVmZXJyZXIiOiB7CiAgICAgInJlZmVyZW5jZSI6ICJQcmFjdGl0aW9uZXIvaHYtZG9jIgogICAgfSwKICAgICJzZXJpZXMiOiBbCiAgICAgewogICAgICAidWlkIjogIjIuMjUuMTAwMSIsCiAgICAgICJtb2RhbGl0eSI6IHsKICAgICAgICJzeXN0ZW0iOiAiaHR0cDovL2RpY29tLm5lbWEub3JnL3Jlc291cmNlcy9vbnRvbG9neS9EQ00iLAogICAgICAgImNvZGUiOiAiRFgiCiAgICAgIH0sCiAgICAgICJib2R5U2l0ZSI6IHsKICAgICAgICJzeXN0ZW0iOiAiaHR0cDovL3Nub21lZC5pbmZvL3NjdCIsCiAgICAgICAiY29kZSI6ICI3MjY5NjAwMiIsCiAgICAgICAiZGlzcGxheSI6ICJLbmVlIgogICAgICB9CiAgICAgfQogICAgXQogICB9CiAgfSwKICB7CiAgICJmdWxsVXJsIjogImh0dHBzOi8vZmhpci5oYXJib3J2aWV3LmV4YW1wbGUvcjQvSW1hZ2luZ1N0dWR5L2h2LWlzLWNoZXN0IiwKICAgInJlc291cmNlIjogewogICAgInJlc291cmNlVHlwZSI6ICJJbWFnaW5nU3R1ZHkiLAogICAgImlkIjogImh2LWlzLWNoZXN0IiwKICAgICJzdGF0dXMiOiAiYXZhaWxhYmxlIiwKICAgICJzdWJqZWN0IjogewogICAgICJyZWZlcmVuY2UiOiAiUGF0aWVudC9odi1wMSIKICAgIH0sCiAgICAic3RhcnRlZCI6ICIyMDI1LTA3LTA5VDExOjAwOjAwLTA1OjAwIiwKICAgICJkZXNjcmlwdGlvbiI6ICJDaGVzdCBYLXJheSIsCiAgICAic2VyaWVzIjogWwogICAgIHsKICAgICAgInVpZCI6ICIyLjI1LjEwMDIiLAogICAgICAibW9kYWxpdHkiOiB7CiAgICAgICAiY29kZSI6ICJEWCIKICAgICAgfQogICAgIH0KICAgIF0KICAgfQogIH0sCiAgewogICAiZnVsbFVybCI6ICJodHRwczovL2ZoaXIuaGFyYm9ydmlldy5leGFtcGxlL3I0L0RpYWdub3N0aWNSZXBvcnQvaHYtZHItY2hlc3QiLAogICAicmVzb3VyY2UiOiB7CiAgICAicmVzb3VyY2VUeXBlIjogIkRpYWdub3N0aWNSZXBvcnQiLAogICAgImlkIjogImh2LWRyLWNoZXN0IiwKICAgICJzdGF0dXMiOiAiZmluYWwiLAogICAgImNhdGVnb3J5IjogWwogICAgIHsKICAgICAgImNvZGluZyI6IFsKICAgICAgIHsKICAgICAgICAic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vdjItMDA3NCIsCiAgICAgICAgImNvZGUiOiAiUkFEIgogICAgICAgfQogICAgICBdCiAgICAgfQogICAgXSwKICAgICJjb2RlIjogewogICAgICJjb2RpbmciOiBbCiAgICAgIHsKICAgICAgICJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsCiAgICAgICAiY29kZSI6ICIzNjY0My01IiwKICAgICAgICJkaXNwbGF5IjogIlhSIENoZXN0IDIgVmlld3MiCiAgICAgIH0KICAgICBdLAogICAgICJ0ZXh0IjogIkNoZXN0IFgtcmF5LCAyIHZpZXdzIgogICAgfSwKICAgICJzdWJqZWN0IjogewogICAgICJyZWZlcmVuY2UiOiAiUGF0aWVudC9odi1wMSIKICAgIH0sCiAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wNy0wOVQxMTowMDowMC0wNTowMCIsCiAgICAiaXNzdWVkIjogIjIwMjUtMDctMDlUMTU6MDA6MDAtMDU6MDAiLAogICAgImltYWdpbmdTdHVkeSI6IFsKICAgICB7CiAgICAgICJyZWZlcmVuY2UiOiAiSW1hZ2luZ1N0dWR5L2h2LWlzLWNoZXN0IgogICAgIH0KICAgIF0sCiAgICAiY29uY2x1c2lvbiI6ICJDbGVhciBsdW5ncy4gTm8gYWN1dGUgZmluZGluZ3MuIgogICB9CiAgfQogXQp9Cg=="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 3,
+      "t": "2025-04-10T12:00:00",
+      "k": "immunization",
+      "title": "Hepatitis B vaccine",
+      "sub": "Dose 2 of 3 \u00b7 Harbor View Clinic",
+      "key": "fhir:Immunization/hv-imm-hepb2",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 7,
+      "t": "2025-05-03T14:20:00-05:00",
+      "k": "imaging",
+      "title": "Knee X-ray, 3 views",
+      "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+      "key": "fhir:ImagingStudy/hv-is-knee",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 4,
+      "t": "2025-06-20T08:00:00-05:00",
+      "k": "procedure",
+      "title": "Colonoscopy",
+      "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+      "key": "fhir:Procedure/hv-proc-colo",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 1,
+      "t": "2025-07-09T11:00:00-05:00",
+      "k": "imaging",
+      "title": "Chest X-ray, 2 views",
+      "sub": "Final",
+      "key": "fhir:DiagnosticReport/hv-dr-chest",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 5,
+      "t": "2025-08-28T12:00:00",
+      "k": "med",
+      "title": "Atorvastatin 20 mg tablet",
+      "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+      "key": "fhir:MedicationRequest/hv-mr-statin",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 6,
+      "t": "2025-09-01T16:30:00-05:00",
+      "k": "rx",
+      "title": "Atorvastatin 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 Harbor View Pharmacy \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/hv-md-1",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 2,
+      "t": "2025-10-02T10:15:00-05:00",
+      "k": "immunization",
+      "title": "Influenza vaccine",
+      "sub": "Dose 1 \u00b7 Sam Ortega, RN \u00b7 Harbor View Clinic",
+      "key": "fhir:Immunization/hv-imm-flu",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Chest X-ray, 2 views",
+      "name": "Chest X-ray, 2 views",
+      "collected": "2025-07-09 11:00",
+      "resulted": "2025-07-09",
+      "provider": "",
+      "status": "Final",
+      "lab": "",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Clear lungs. No acute findings.",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "2": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine",
+      "code": "150",
+      "system": "CVX",
+      "dose": "1",
+      "amount": "0.5 mL",
+      "route": "Intramuscular",
+      "site": "Left deltoid",
+      "lot": "FICT-FLU-11",
+      "manufacturer": "Fictional Vaccines Inc.",
+      "performer": "Sam Ortega, RN",
+      "where": "Harbor View Clinic",
+      "status": "Completed",
+      "src": "Harbor View Clinic"
+     },
+     "3": {
+      "type": "immunization",
+      "vaccine": "Hepatitis B vaccine",
+      "code": "43",
+      "system": "CVX",
+      "dose": "2 of 3",
+      "lot": "FICT-HEPB-07",
+      "where": "Harbor View Clinic",
+      "status": "Completed",
+      "src": "Harbor View Clinic"
+     },
+     "4": {
+      "type": "result",
+      "order": "Colonoscopy",
+      "name": "Colonoscopy",
+      "collected": "2025-06-20 08:00",
+      "resulted": "2025-06-20",
+      "provider": "Dr. Priya Lindqvist",
+      "status": "Completed",
+      "lab": "Harbor View Clinic, Building B",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Reason",
+        "Screening",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth daily",
+      "status": "Active",
+      "src": "Dr. Priya Lindqvist",
+      "prescriber": "Dr. Priya Lindqvist",
+      "rxnorm": "617311"
+     },
+     "6": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth daily",
+      "status": "Completed",
+      "src": "Harbor View Pharmacy",
+      "pharmacy": "Harbor View Pharmacy",
+      "daysSupply": 30,
+      "quantity": "30 tablet",
+      "prescriber": "Dr. Priya Lindqvist",
+      "rxnorm": "617311"
+     },
+     "7": {
+      "type": "result",
+      "order": "Knee X-ray, 3 views",
+      "name": "Knee X-ray, 3 views",
+      "collected": "2025-05-03 14:20",
+      "resulted": "2025-05-03",
+      "provider": "Dr. Priya Lindqvist",
+      "status": "Available",
+      "lab": "Harbor View Clinic, Building B",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Modality",
+        "X-ray",
+        0
+       ],
+       [
+        "Body site",
+        "Knee",
+        0
+       ],
+       [
+        "Series",
+        "1",
+        0
+       ],
+       [
+        "Images",
+        "3",
+        0
+       ]
+      ],
+      "comments": []
+     }
+    },
+    "labs": [],
+    "upcoming": [
+     {
+      "t": "2027-02-12T09:30:00-06:00",
+      "title": "Annual physical",
+      "who": "Dr. Priya Lindqvist",
+      "where": "Harbor View Clinic, Building B",
+      "dx": "Yearly check-up",
+      "procs": [],
+      "key": "fhir:Appointment/hv-ap-1",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "problems": [
+     {
+      "name": "Allergy: Penicillin G (Hives)",
+      "type": "Allergy",
+      "date": "2010-07-01",
+      "status": "Active",
+      "src": "Dr. Priya Lindqvist",
+      "substance": "Penicillin G",
+      "reactions": [
+       "Hives"
+      ],
+      "severity": "Moderate",
+      "criticality": "High",
+      "code": "7980",
+      "system": "RxNorm",
+      "key": "fhir:AllergyIntolerance/hv-al-pcn",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "name": "Allergy: Peanuts (Anaphylaxis, Rash)",
+      "type": "Allergy",
+      "date": "2019-03-08",
+      "status": "Active",
+      "src": "",
+      "substance": "Peanuts",
+      "reactions": [
+       "Anaphylaxis",
+       "Rash"
+      ],
+      "severity": "Severe",
+      "code": "762952008",
+      "system": "SNOMED CT",
+      "key": "fhir:AllergyIntolerance/hv-al-peanut",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "watch": null,
+   "paths": [
+    "bundle.json"
+   ],
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 7,
+     "kinds": {
+      "imaging": 2,
+      "immunization": 2,
+      "med": 1,
+      "procedure": 1,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0,
+     "allergies": 2,
+     "upcoming": 1,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-04-10",
+     "to": "2025-10-02"
+    },
+    "samples": {
+     "events": {
+      "imaging": [
+       {
+        "t": "2025-07-09T11:00:00-05:00",
+        "title": "Chest X-ray, 2 views"
+       },
+       {
+        "t": "2025-05-03T14:20:00-05:00",
+        "title": "Knee X-ray, 3 views"
+       }
+      ],
+      "immunization": [
+       {
+        "t": "2025-10-02T10:15:00-05:00",
+        "title": "Influenza vaccine"
+       },
+       {
+        "t": "2025-04-10T12:00:00",
+        "title": "Hepatitis B vaccine"
+       }
+      ],
+      "med": [
+       {
+        "t": "2025-08-28T12:00:00",
+        "title": "Atorvastatin 20 mg tablet"
+       }
+      ],
+      "procedure": [
+       {
+        "t": "2025-06-20T08:00:00-05:00",
+        "title": "Colonoscopy"
+       }
+      ],
+      "rx": [
+       {
+        "t": "2025-09-01T16:30:00-05:00",
+        "title": "Atorvastatin 20 mg tablet"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [
+      {
+       "t": "2019-03-08",
+       "title": "Allergy: Peanuts (Anaphylaxis, Rash)"
+      },
+      {
+       "t": "2010-07-01",
+       "title": "Allergy: Penicillin G (Hives)"
+      }
+     ],
+     "problems": [],
+     "upcoming": [
+      {
+       "t": "2027-02-12T09:30:00-06:00",
+       "title": "Annual physical"
+      }
+     ],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 7,
+     "kinds": {
+      "imaging": 2,
+      "immunization": 2,
+      "med": 1,
+      "procedure": 1,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0,
+     "allergies": 2,
+     "upcoming": 1
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "people": {
+     "text": [
+      "This upload says its records are of Robin Example, born Jan 1, 1980.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

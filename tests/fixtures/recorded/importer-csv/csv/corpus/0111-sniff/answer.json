@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "200005120830",
+    "Sodium",
+    "1,250",
+    "H",
+    ""
+   ],
+   [
+    "13-09-01",
+    "",
+    "4.1",
+    "ok",
+    "two lines"
+   ],
+   [
+    "4 March 2002",
+    "Platelet Count",
+    "140",
+    "",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "11-Oct-04 8:15 PM",
+    "Sodium",
+    ">200",
+    "abnormal",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

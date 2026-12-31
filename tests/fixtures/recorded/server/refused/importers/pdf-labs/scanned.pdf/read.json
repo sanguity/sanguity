@@ -1,0 +1,242 @@
+{
+ "pdf-labs": {
+  "score": 0.3,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "scanned.pdf has no text in it: it looks like a scan or a photo of a report. Upload files can't read scanned reports yet: add it as a document and choose \u201cRead lab results from this\u2026\u201d in it, download the report from the lab's patient portal as a PDF, or type the results in."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "scanned.pdf has no text in it: it looks like a scan or a photo of a report. Upload files can't read scanned reports yet: add it as a document and choose \u201cRead lab results from this\u2026\u201d in it, download the report from the lab's patient portal as a PDF, or type the results in."
+   ]
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No words were read from it, so it has no results to show."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No words were read from it, so it has no results to show."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

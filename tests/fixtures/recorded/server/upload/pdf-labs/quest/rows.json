@@ -1,0 +1,1472 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "pdf-labs",
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "document": 1,
+      "lab": 1
+     },
+     "series": 27,
+     "results": 27,
+     "documents": 1
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [
+  {
+   "id": "pgWKAFgaIrIt5QRyQz0uRA",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "document",
+    "title": "Quest Diagnostics lab report",
+    "sub": "LIN, AVERY",
+    "key": "pdf-labs:file:9c7a4a530308b708",
+    "src": "Quest",
+    "ver": {
+     "of": "2026-03-14"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/pgWKAFgaIrIt5QRyQz0uRA",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "7e0f267d59f8b11f78358ef8e71b1d7b"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "labitem",
+    "title": "CBC (INCLUDES DIFF/PLT)",
+    "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+    "key": "pdf-labs:quest:ZX918273A|cbc (includes diff/plt)",
+    "abn": 1,
+    "hidden": 1,
+    "src": "Quest"
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC (INCLUDES DIFF/PLT)",
+    "name": "CBC (INCLUDES DIFF/PLT)",
+    "collected": "2026-03-14 08:32",
+    "provider": "LIN, AVERY",
+    "lab": "Quest Diagnostics",
+    "specimen": "ZX918273A",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "WHITE BLOOD CELL COUNT",
+      "6.1",
+      "Thousand/uL",
+      "3.8-10.8",
+      ""
+     ],
+     [
+      "RED BLOOD CELL COUNT",
+      "4.02",
+      "Million/uL",
+      "3.80-5.10",
+      ""
+     ],
+     [
+      "HEMOGLOBIN",
+      "11.4",
+      "g/dL",
+      "11.7-15.5",
+      "L"
+     ],
+     [
+      "HEMATOCRIT",
+      "35.2",
+      "%",
+      "35.0-45.0",
+      ""
+     ],
+     [
+      "MCV",
+      "87.6",
+      "fL",
+      "80.0-100.0",
+      ""
+     ],
+     [
+      "PLATELET COUNT",
+      "245",
+      "Thousand/uL",
+      "140-400",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Quest"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "6a062141d9debfe372e72873f4181120"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "labitem",
+    "title": "COMPREHENSIVE METABOLIC PANEL",
+    "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+    "key": "pdf-labs:quest:ZX918273A|comprehensive metabolic panel",
+    "abn": 2,
+    "hidden": 1,
+    "src": "Quest"
+   },
+   "detail": {
+    "type": "result",
+    "order": "COMPREHENSIVE METABOLIC PANEL",
+    "name": "COMPREHENSIVE METABOLIC PANEL",
+    "collected": "2026-03-14 08:32",
+    "provider": "LIN, AVERY",
+    "lab": "Quest Diagnostics",
+    "specimen": "ZX918273A",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "GLUCOSE",
+      "88",
+      "mg/dL",
+      "65-99",
+      ""
+     ],
+     [
+      "UREA NITROGEN (BUN)",
+      "14",
+      "mg/dL",
+      "7-25",
+      ""
+     ],
+     [
+      "CREATININE",
+      "1.32",
+      "mg/dL",
+      "0.50-1.05",
+      "H"
+     ],
+     [
+      "EGFR",
+      "47",
+      "mL/min/1.73m2",
+      "> OR = 60",
+      "L"
+     ],
+     [
+      "SODIUM",
+      "140",
+      "mmol/L",
+      "135-146",
+      ""
+     ],
+     [
+      "POTASSIUM",
+      "4.3",
+      "mmol/L",
+      "3.5-5.3",
+      ""
+     ],
+     [
+      "CHLORIDE",
+      "103",
+      "mmol/L",
+      "98-110",
+      ""
+     ],
+     [
+      "CARBON DIOXIDE",
+      "26",
+      "mmol/L",
+      "20-32",
+      ""
+     ],
+     [
+      "CALCIUM",
+      "9.4",
+      "mg/dL",
+      "8.6-10.4",
+      ""
+     ],
+     [
+      "PROTEIN, TOTAL",
+      "7.0",
+      "g/dL",
+      "6.1-8.1",
+      ""
+     ],
+     [
+      "ALBUMIN",
+      "4.3",
+      "g/dL",
+      "3.6-5.1",
+      ""
+     ],
+     [
+      "ALKALINE PHOSPHATASE",
+      "71",
+      "U/L",
+      "37-153",
+      ""
+     ],
+     [
+      "AST",
+      "22",
+      "U/L",
+      "10-35",
+      ""
+     ],
+     [
+      "ALT",
+      "19",
+      "U/L",
+      "6-29",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Quest"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "15ab2d08295bad941015d19fe83dc9fd"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "labitem",
+    "title": "HEMOGLOBIN A1c",
+    "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+    "key": "pdf-labs:quest:ZX918273A|hemoglobin a1c",
+    "hidden": 1,
+    "src": "Quest"
+   },
+   "detail": {
+    "type": "result",
+    "order": "HEMOGLOBIN A1c",
+    "name": "HEMOGLOBIN A1c",
+    "collected": "2026-03-14 08:32",
+    "provider": "LIN, AVERY",
+    "lab": "Quest Diagnostics",
+    "specimen": "ZX918273A",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "HEMOGLOBIN A1c",
+      "5.4",
+      "% of total Hgb",
+      "<5.7",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Quest"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1ee3deef7b7f5a622878554ee4553d9e"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "labitem",
+    "title": "HEPATITIS C ANTIBODY",
+    "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+    "key": "pdf-labs:quest:ZX918273A|hepatitis c antibody",
+    "hidden": 1,
+    "src": "Quest"
+   },
+   "detail": {
+    "type": "result",
+    "order": "HEPATITIS C ANTIBODY",
+    "name": "HEPATITIS C ANTIBODY",
+    "collected": "2026-03-14 08:32",
+    "provider": "LIN, AVERY",
+    "lab": "Quest Diagnostics",
+    "specimen": "ZX918273A",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "HEPATITIS C ANTIBODY",
+      "NON-REACTIVE",
+      "",
+      "NON-REACTIVE",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Quest"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "42d5c641faf96c847c4765cd326d0160"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "labitem",
+    "title": "LIPID PANEL",
+    "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+    "key": "pdf-labs:quest:ZX918273A|lipid panel",
+    "abn": 2,
+    "hidden": 1,
+    "src": "Quest"
+   },
+   "detail": {
+    "type": "result",
+    "order": "LIPID PANEL",
+    "name": "LIPID PANEL",
+    "collected": "2026-03-14 08:32",
+    "provider": "LIN, AVERY",
+    "lab": "Quest Diagnostics",
+    "specimen": "ZX918273A",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "CHOLESTEROL, TOTAL",
+      "212",
+      "mg/dL",
+      "<200",
+      "H"
+     ],
+     [
+      "HDL CHOLESTEROL",
+      "58",
+      "mg/dL",
+      "> OR = 50",
+      ""
+     ],
+     [
+      "TRIGLYCERIDES",
+      "96",
+      "mg/dL",
+      "<150",
+      ""
+     ],
+     [
+      "LDL-CHOLESTEROL",
+      "134",
+      "mg/dL",
+      "<100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Quest"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "5254f461cc120b54174b8d71769b45c9"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "labitem",
+    "title": "TSH",
+    "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+    "key": "pdf-labs:quest:ZX918273A|tsh",
+    "abn": 1,
+    "hidden": 1,
+    "src": "Quest"
+   },
+   "detail": {
+    "type": "result",
+    "order": "TSH",
+    "name": "TSH",
+    "collected": "2026-03-14 08:32",
+    "provider": "LIN, AVERY",
+    "lab": "Quest Diagnostics",
+    "specimen": "ZX918273A",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "TSH",
+      "<0.01",
+      "mIU/L",
+      "0.40-4.50",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Quest"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "d255be627811155cf9ed45fc10b46f9c"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-14T08:32:00-04:00",
+    "k": "lab",
+    "title": "27 lab results",
+    "sub": "CBC (INCLUDES DIFF/PLT), COMPREHENSIVE METABOLIC PANEL, HEMOGLOBIN A1c, HEPATITIS C ANTIBODY, LIPID PANEL, TSH",
+    "key": "pdf-labs:labday:2026-03-14",
+    "abn": 6,
+    "src": "Quest"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "2376ccf8d8f0f15ca3e7b9d9da1dc8ca"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "pdf-labs",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "pdf-labs",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "document": 1,
+      "lab": 1
+     },
+     "series": 27,
+     "results": 27,
+     "documents": 1
+    },
+    "range": {
+     "from": "2026-03-14",
+     "to": "2026-03-14"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    19,
+    6,
+    29,
+    "",
+    "19",
+    "Quest"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    22,
+    10,
+    35,
+    "",
+    "22",
+    "Quest"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    4.3,
+    3.6,
+    5.1,
+    "",
+    "4.3",
+    "Quest"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    71,
+    37,
+    153,
+    "",
+    "71",
+    "Quest"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    14,
+    7,
+    25,
+    "",
+    "14",
+    "Quest"
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 6,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    26,
+    20,
+    32,
+    "",
+    "26",
+    "Quest"
+   ]
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 7,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    9.4,
+    8.6,
+    10.4,
+    "",
+    "9.4",
+    "Quest"
+   ]
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 8,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    103,
+    98,
+    110,
+    "",
+    "103",
+    "Quest"
+   ]
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 9,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    1.32,
+    0.5,
+    1.05,
+    "H",
+    "1.32",
+    "Quest"
+   ]
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 10,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    47,
+    60,
+    null,
+    "L",
+    "47",
+    "Quest"
+   ]
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 11,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    88,
+    65,
+    99,
+    "",
+    "88",
+    "Quest"
+   ]
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 12,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    58,
+    50,
+    null,
+    "",
+    "58",
+    "Quest"
+   ]
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 13,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    35.2,
+    35.0,
+    45.0,
+    "",
+    "35.2",
+    "Quest"
+   ]
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 14,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    11.4,
+    11.7,
+    15.5,
+    "L",
+    "11.4",
+    "Quest"
+   ]
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 15,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    5.4,
+    null,
+    5.7,
+    "",
+    "5.4",
+    "Quest",
+    "<"
+   ]
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 16,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    134,
+    null,
+    100,
+    "H",
+    "134",
+    "Quest",
+    "<"
+   ]
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 17,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    87.6,
+    80.0,
+    100.0,
+    "",
+    "87.6",
+    "Quest"
+   ]
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 18,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    245,
+    140,
+    400,
+    "",
+    "245",
+    "Quest"
+   ]
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 19,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    4.3,
+    3.5,
+    5.3,
+    "",
+    "4.3",
+    "Quest"
+   ]
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 20,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    4.02,
+    3.8,
+    5.1,
+    "",
+    "4.02",
+    "Quest"
+   ]
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 21,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    140,
+    135,
+    146,
+    "",
+    "140",
+    "Quest"
+   ]
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 22,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    0.01,
+    0.4,
+    4.5,
+    "L",
+    "<0.01",
+    "Quest"
+   ]
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 23,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    212,
+    null,
+    200,
+    "H",
+    "212",
+    "Quest",
+    "<"
+   ]
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 24,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    7.0,
+    6.1,
+    8.1,
+    "",
+    "7.0",
+    "Quest"
+   ]
+  },
+  {
+   "id": 25,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 25,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    96,
+    null,
+    150,
+    "",
+    "96",
+    "Quest",
+    "<"
+   ]
+  },
+  {
+   "id": 26,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 26,
+   "body": [
+    "2026-03-14T08:32:00-04:00",
+    6.1,
+    3.8,
+    10.8,
+    "",
+    "6.1",
+    "Quest"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "ALT",
+    "key": "loinc:1742-6",
+    "unit": "U/L",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "1742-6"
+   },
+   "key_hash": "0605d6c0f087e7c401ec9f9e0640ce58"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "AST",
+    "key": "loinc:1920-8",
+    "unit": "U/L",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "1920-8"
+   },
+   "key_hash": "a50d9d1ef8c0c04d6aace960d847a07f"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Albumin",
+    "key": "loinc:1751-7",
+    "unit": "g/dL",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "1751-7"
+   },
+   "key_hash": "740497a5aa3b47e9a40403aa66892b58"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Alkaline Phosphatase",
+    "key": "loinc:6768-6",
+    "unit": "U/L",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "6768-6"
+   },
+   "key_hash": "f35f8f6c885e211178c64f1aa19a2eba"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "BUN",
+    "key": "loinc:3094-0",
+    "unit": "mg/dL",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "3094-0"
+   },
+   "key_hash": "a48627f66fcfe7f602c408c9bd73cbef"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "CO2",
+    "key": "loinc:2028-9",
+    "unit": "mmol/L",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2028-9"
+   },
+   "key_hash": "7a01eb69f8c6d20e1dcac708a9911548"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Calcium",
+    "key": "loinc:17861-6",
+    "unit": "mg/dL",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "17861-6"
+   },
+   "key_hash": "896e75423e436488dad2ba3da2beb254"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Chloride, Blood",
+    "key": "loinc:2075-0",
+    "unit": "mmol/L",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2075-0"
+   },
+   "key_hash": "9e1b6a9ea12f1a8fbec5e1bd6731204b"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "mg/dL",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2160-0"
+   },
+   "key_hash": "9ffa1bc54437932e0ebe3f7e31af6b01"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "EGFR",
+    "key": "pdf-labs:egfr|mL/min/1.73m2",
+    "unit": "mL/min/1.73m2",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "917be40162e0dca4decc558f27f6555f"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "mg/dL",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2345-7"
+   },
+   "key_hash": "2db64def999510da4ac80b4ce0b9b36e"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "HDL Cholesterol",
+    "key": "loinc:2085-9",
+    "unit": "mg/dL",
+    "panel": "LIPID PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2085-9"
+   },
+   "key_hash": "6dbbd93439a81b3aabfcb035220b8cbc"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hematocrit",
+    "key": "loinc:4544-3",
+    "unit": "%",
+    "panel": "CBC (INCLUDES DIFF/PLT)",
+    "n": 1,
+    "txt": [],
+    "loinc": "4544-3"
+   },
+   "key_hash": "39e6c8e1ce3f76a1a2b038654e5b8539"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "g/dL",
+    "panel": "CBC (INCLUDES DIFF/PLT)",
+    "n": 1,
+    "txt": [],
+    "loinc": "718-7"
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin A1c",
+    "key": "loinc:4548-4",
+    "unit": "% of total Hgb",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "loinc": "4548-4"
+   },
+   "key_hash": "8e47be45fcdf347a270d76fff58ce16f"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "LDL Cholesterol",
+    "key": "loinc:13457-7",
+    "unit": "mg/dL",
+    "panel": "LIPID PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "13457-7"
+   },
+   "key_hash": "3fc40bb978adbcac25c6c3b2ed66edcf"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "MCV",
+    "key": "loinc:787-2",
+    "unit": "fL",
+    "panel": "CBC (INCLUDES DIFF/PLT)",
+    "n": 1,
+    "txt": [],
+    "loinc": "787-2"
+   },
+   "key_hash": "1e3dcd241ace9ce2d83fed3ba6935863"
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "Thousand/uL",
+    "panel": "CBC (INCLUDES DIFF/PLT)",
+    "n": 1,
+    "txt": [],
+    "loinc": "777-3"
+   },
+   "key_hash": "66e58ab3b69ed9cfb77449202cf69a00"
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "mmol/L",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2823-3"
+   },
+   "key_hash": "99da12ab6cede3dfd40c7a432fd1ccfd"
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "RBC",
+    "key": "loinc:789-8",
+    "unit": "Million/uL",
+    "panel": "CBC (INCLUDES DIFF/PLT)",
+    "n": 1,
+    "txt": [],
+    "loinc": "789-8"
+   },
+   "key_hash": "0211f31ddd697f296333b45f58c1b0a6"
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "mmol/L",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2951-2"
+   },
+   "key_hash": "5450e8160cd2043a22f1a1838204e3b4"
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "TSH",
+    "key": "loinc:3016-3",
+    "unit": "mIU/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "loinc": "3016-3"
+   },
+   "key_hash": "e3a895c8800d46198bb369600f0e4011"
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Total Cholesterol",
+    "key": "loinc:2093-3",
+    "unit": "mg/dL",
+    "panel": "LIPID PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2093-3"
+   },
+   "key_hash": "7319c779862985550e29f92a959a5dd5"
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Total Protein",
+    "key": "loinc:2885-2",
+    "unit": "g/dL",
+    "panel": "COMPREHENSIVE METABOLIC PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2885-2"
+   },
+   "key_hash": "1990d50fd90dd0b694dc124d880baf4d"
+  },
+  {
+   "id": 25,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Triglycerides",
+    "key": "loinc:2571-8",
+    "unit": "mg/dL",
+    "panel": "LIPID PANEL",
+    "n": 1,
+    "txt": [],
+    "loinc": "2571-8"
+   },
+   "key_hash": "c355a9dfa891971a2d9fc36d3df1c317"
+  },
+  {
+   "id": 26,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "WBC",
+    "key": "loinc:6690-2",
+    "unit": "Thousand/uL",
+    "panel": "CBC (INCLUDES DIFF/PLT)",
+    "n": 1,
+    "txt": [],
+    "loinc": "6690-2"
+   },
+   "key_hash": "f3666c98076fb4614b542f6e235c4268"
+  },
+  {
+   "id": 27,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "HEPATITIS C ANTIBODY",
+    "key": "pdf-labs:hepatitis c antibody|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "txt": [
+     [
+      "2026-03-14T08:32:00-04:00",
+      "NON-REACTIVE"
+     ]
+    ]
+   },
+   "key_hash": "a7e79cb087f79d0654a19be6df43e70d"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 2907,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "quest-report.pdf",
+     "n": 2907
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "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63R3zDaL4y3IP1UE/RPpFRm7zERJtlFpBkLtd4dMBxAMPr6ih0v8LpjKgIeEgaSxBEEjLiS0YZssVfu0h71eLkmX8Jq85EJvSw4/LmkN3huMyhUjKmIetmBOxIxLyB+PT0Zg2V2Eu2jYR8Vf8V4tNluVjuDxfogGuN8jb5V+fIs7qOqURWvCZKsuk9g5o0EKIknXDWSvdyb5KQO+MtE2PtNCrdRBpQtlCjiu+xZgyXNzXW7VPRZEgQcRCSm73OmiML3XU5+zvMdUcNYCySVpiJQl6gxGGPyGPcRnbIwtC7br7rLJoihLs2TuNava1Sj7HoN3upd5/C7gDAySmvkOXMC34jXXTHXAaIrdarBEMGMPUyoCj8YGT40PXYOnZsboE4qaNSqi6tAyj7WvNrPcdB1APdu46Robo3rT4elmkbwsnm4NwjrUKJz33BlWQ+3TOZ8xPglCIGjR3NSadzp2s20NjZ1OH77CbgXZLktewF8/N9vWIaOtPqY+jYgMZBDDFEgogwn3HgzOOhXysC0oyT+nv6hB/tN0aT2wr1v3q9mWsd88CDU0tjoWAmbw06DVsa223SnmNvjZNcxtHTgr/v9tc/Txi9RhtTtsN+ka4k2mRs01nQ8DAL0n84jR/G6aVTcVIxMuiOTioZXj5b0VMfJIWhDy3z4VtAX5X1bxXL7/cO5cKyVrBbgYIlyyVP4FxTC1ugplbmRzdHJlYW0KZW5kb2JqCjcgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago4IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYS1Cb2xkIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago5IDAgb2JqCjw8IC9UaXRsZSAoRmljdGlvbmFsIHRlc3QgZml4dHVyZSkgL1Byb2R1Y2VyIChTYW5ndWl0eSB0ZXN0cykgPj4KZW5kb2JqCnhyZWYKMCAxMAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMTUgMDAwMDAgbiAKMDAwMDAwMDA2NCAwMDAwMCBuIAowMDAwMDAwMTI3IDAwMDAwIG4gCjAwMDAwMDAyNjMgMDAwMDAgbiAKMDAwMDAwMTUyMiAwMDAwMCBuIAowMDAwMDAxNjU4IDAwMDAwIG4gCjAwMDAwMDIzNTAgMDAwMDAgbiAKMDAwMDAwMjQ0NyAwMDAwMCBuIAowMDAwMDAyNTQ5IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgMTAgL1Jvb3QgMSAwIFIgL0luZm8gOSAwIFIgPj4Kc3RhcnR4cmVmCjI2MjkKJSVFT0YK"
+   }
+  }
+ ]
+}

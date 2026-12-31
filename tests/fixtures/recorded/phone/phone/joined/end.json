@@ -1,0 +1,930 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 2,
+     "bytes": 287
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008640,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Alphol 5 mg",
+     "to": "Betol 5 mg"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008760,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Alphol 5 mg",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008820,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797008880,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 2,
+     "bytes": 188
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797008940,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 2,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009000,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Gammol 5 mg",
+     "to": "Delol 5 mg"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009120,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 2,
+     "bytes": 187
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009180,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 3,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797009240,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Gammol 5 mg",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-10-01T10:00:00",
+     "k": "med",
+     "title": "Alphol 5 mg",
+     "key": "fict:visit:32",
+     "ver": {
+      "of": "2026-10-01"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6a3e65227a383f0be5767f1c9911363f"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2025-01-08T10:00:00",
+     "k": "med",
+     "title": "Betol 5 mg",
+     "key": "fict:visit:31",
+     "ver": {
+      "of": "2026-10-01"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "79bbfec3eabdd67e7f4c4073afd23780"
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "import_id": 2,
+    "body": {
+     "t": "2026-10-01T10:00:00",
+     "k": "med",
+     "title": "Gammol 5 mg",
+     "key": "fict:visit:32",
+     "ver": {
+      "of": "2026-10-01"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6a3e65227a383f0be5767f1c9911363f"
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "import_id": 3,
+    "body": {
+     "t": "2025-01-08T10:00:00",
+     "k": "med",
+     "title": "Delol 5 mg",
+     "key": "fict:visit:31",
+     "ver": {
+      "of": "2025-01-08"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "79bbfec3eabdd67e7f4c4073afd23780"
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {
+       "med_doses": {
+        "1": 0,
+        "2": 0
+       },
+       "med_reminders": {
+        "1": 0
+       }
+      },
+      "sets": [
+       [
+        "betol",
+        "Betol 5 mg",
+        2,
+        1
+       ]
+      ]
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "at": 1797008940,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "at": 1797009180,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {
+       "med_doses": {
+        "3": 0
+       },
+       "med_reminders": {
+        "2": 0
+       }
+      },
+      "sets": [
+       [
+        "delol",
+        "Delol 5 mg",
+        3
+       ]
+      ]
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-08",
+      "to": "2026-10-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 1,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 2,
+    "created": 1797008880,
+    "started": 1797008880,
+    "finished": 1797008940,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-08",
+      "to": "2025-01-08"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 3,
+    "created": 1797009120,
+    "started": 1797009120,
+    "finished": 1797009180,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "med_doses": {
+  "new": [
+   {
+    "id": 3,
+    "profile_id": 2,
+    "body": {
+     "med": "gammol",
+     "name": "Delol 5 mg",
+     "t": "2026-12-10T08:05",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ],
+  "gone": [
+   {
+    "id": 3,
+    "profile_id": 2,
+    "body": {
+     "med": "delol",
+     "name": "Delol 5 mg",
+     "t": "2026-12-10T08:05",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "med_reminders": {
+  "new": [
+   {
+    "id": 2,
+    "profile_id": 2,
+    "body": {
+     "med": "gammol",
+     "name": "Delol 5 mg",
+     "times": [
+      "08:00",
+      "20:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   }
+  ],
+  "gone": [
+   {
+    "id": 2,
+    "profile_id": 2,
+    "body": {
+     "med": "delol",
+     "name": "Delol 5 mg",
+     "times": [
+      "08:00",
+      "20:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "import_id": 0,
+    "at": 1797008820
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 2,
+    "name": "Later",
+    "created": 1797008820,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 7,
+    "settings_seeded": 0,
+    "uid": "e2c9985a6577e43a57c1b1b1d7fd8e2a"
+   }
+  ],
+  "gone": [
+   {
+    "id": 2,
+    "name": "Later",
+    "created": 1797008820,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 4,
+    "settings_seeded": 0,
+    "uid": "e2c9985a6577e43a57c1b1b1d7fd8e2a"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 3
+   },
+   {
+    "name": "uploads",
+    "seq": 3
+   },
+   {
+    "name": "jobs",
+    "seq": 3
+   },
+   {
+    "name": "events",
+    "seq": 4
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 2
+   },
+   {
+    "name": "uploads",
+    "seq": 2
+   },
+   {
+    "name": "jobs",
+    "seq": 2
+   },
+   {
+    "name": "events",
+    "seq": 3
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 287,
+    "manifest": [
+     {
+      "f": "7ca465b79939510b971ca3d5d6daaf27",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "137b53a78e0ec9b33c98e24b3aea574d",
+      "p": "data.json",
+      "n": 270,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "created": 1797008880,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 188,
+    "manifest": [
+     {
+      "f": "4520db54094bdb417c70942044a9f111",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "5fa3fc9616aa55495c90e5d7c63203b2",
+      "p": "data.json",
+      "n": 171,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "created": 1797009120,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 187,
+    "manifest": [
+     {
+      "f": "e1d52ea092e6de87a5409822d5f6cf39",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "3d64c6bcb0aa96f29f57b56c4745d2c3",
+      "p": "data.json",
+      "n": 170,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/1/7ca465b79939510b971ca3d5d6daaf27",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/1/uploads/1/137b53a78e0ec9b33c98e24b3aea574d",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 32, \"t\": \"2026-10-01T10:00:00\", \"k\": \"med\", \"title\": \"Alphol 5 mg\", \"key\": \"fict:visit:32\"}, {\"id\": 31, \"t\": \"2025-01-08T10:00:00\", \"k\": \"med\", \"title\": \"Betol 5 mg\", \"key\": \"fict:visit:31\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/2/uploads/2/4520db54094bdb417c70942044a9f111",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/2/uploads/2/5fa3fc9616aa55495c90e5d7c63203b2",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 32, \"t\": \"2026-10-01T10:00:00\", \"k\": \"med\", \"title\": \"Gammol 5 mg\", \"key\": \"fict:visit:32\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/2/uploads/3/e1d52ea092e6de87a5409822d5f6cf39",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/2/uploads/3/3d64c6bcb0aa96f29f57b56c4745d2c3",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 31, \"t\": \"2025-01-08T10:00:00\", \"k\": \"med\", \"title\": \"Delol 5 mg\", \"key\": \"fict:visit:31\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

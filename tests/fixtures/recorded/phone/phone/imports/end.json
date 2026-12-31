@@ -1,0 +1,956 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 9,
+     "bytes": 8913
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008640,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "epic-mychart",
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 5,
+      "results": 7,
+      "documents": 2
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008760,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 9,
+     "bytes": 8913
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 1,
+     "bytes": 98
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "discard",
+    "detail": {
+     "importer": "csv",
+     "job": 3,
+     "upload": 3
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 1,
+     "origin": "upload",
+     "importer": "epic-mychart",
+     "label": "MyChart export",
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 5,
+      "results": 7,
+      "documents": 2
+     },
+     "uploads": [
+      1
+     ]
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009120,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 4,
+     "files": 1,
+     "bytes": 19
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009240,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 6,
+     "files": 9,
+     "bytes": 8913
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009300,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "discard",
+    "detail": {
+     "importer": null,
+     "job": 5,
+     "upload": 6
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "at": 1797009000,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 1,
+     "name": null,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "epic-mychart",
+     "label": "MyChart export",
+     "removal": false,
+     "by": "phone",
+     "job": 1,
+     "upload": 1,
+     "files": [
+      "admissions.json",
+      "documents/2026-02-14_Lab_Report.pdf",
+      "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+      "letters/willowbrook_letters.json",
+      "messages/willowbrook_messages.json",
+      "messages/willowbrook_messages_long_conversations_full.json",
+      "test-results/willowbrook_test_results_raw.json",
+      "visit-records/willowbrook_visit_records.zip"
+     ],
+     "file_count": 8,
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 5,
+      "results": 7,
+      "documents": 2
+     },
+     "range": {
+      "from": "2026-02-14",
+      "to": "2026-03-12"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": null
+    }
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "epic-mychart",
+    "message": null,
+    "warnings": [
+     "\u201cUndated order\u201d has no date, so it can't be added.",
+     "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+     "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d"
+    ],
+    "summary": {
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 5,
+      "results": 7,
+      "documents": 2
+     },
+     "range": {
+      "from": "2026-02-14",
+      "to": "2026-03-12"
+     },
+     "title": "MyChart.zip",
+     "phone": {
+      "weights": 2
+     },
+     "unread_files": [
+      "documents/README.txt"
+     ],
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": null,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008640,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "epic-mychart",
+    "message": null,
+    "warnings": [
+     "\u201cUndated order\u201d has no date, so it can't be added.",
+     "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+     "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d"
+    ],
+    "summary": {
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-02-14",
+      "to": "2026-03-12"
+     },
+     "samples": {
+      "events": {},
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "duplicates": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "results": 7,
+      "other": 2,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [
+       {
+        "ref": "e:14",
+        "kind": "visit",
+        "t": "2026-02-14T07:30:00-06:00",
+        "title": "Outpatient visit"
+       },
+       {
+        "ref": "e:5",
+        "kind": "lab",
+        "t": "2026-02-14T07:45:00-06:00",
+        "title": "3 lab results \u00b7 Willowbrook Health System"
+       },
+       {
+        "ref": "s:2",
+        "kind": "results",
+        "t": "2026-02-14T07:45:00-06:00",
+        "title": "Hemoglobin",
+        "n": 1
+       },
+       {
+        "ref": "s:1",
+        "kind": "results",
+        "t": "2026-02-14T07:45:00-06:00",
+        "title": "Sodium, Blood",
+        "n": 2,
+        "to": "2026-03-09T05:30:00-05:00"
+       },
+       {
+        "ref": "s:3",
+        "kind": "results",
+        "t": "2026-02-14T07:45:00-06:00",
+        "title": "WBC",
+        "n": 1
+       },
+       {
+        "ref": "e:2",
+        "kind": "imaging",
+        "t": "2026-02-14T10:20:00-06:00",
+        "title": "XR Chest 2 Views"
+       },
+       {
+        "ref": "e:13",
+        "kind": "document",
+        "t": "2026-02-14T12:00:00",
+        "title": "After_Visit_Summary"
+       },
+       {
+        "ref": "e:12",
+        "kind": "document",
+        "t": "2026-02-14T12:00:00",
+        "title": "Lab_Report"
+       },
+       {
+        "ref": "e:8",
+        "kind": "message",
+        "t": "2026-02-15T08:00:00-06:00",
+        "title": "Question about my white count"
+       },
+       {
+        "ref": "e:11",
+        "kind": "letter",
+        "t": "2026-02-20T12:00:00",
+        "title": "Insurance authorization: Bone marrow biopsy (AUTH-55120)"
+       },
+       {
+        "ref": "e:9",
+        "kind": "appt_msg",
+        "t": "2026-03-01T09:00:00-06:00",
+        "title": "Appointment reminder"
+       },
+       {
+        "ref": "e:7",
+        "kind": "stay",
+        "t": "2026-03-08T00:00:00",
+        "title": "Hospital stay \u00b7 Willowbrook Health System"
+       },
+       {
+        "ref": "e:15",
+        "kind": "visit",
+        "t": "2026-03-08T20:15:00-05:00",
+        "title": "Hospital admission"
+       },
+       {
+        "ref": "e:6",
+        "kind": "lab",
+        "t": "2026-03-09T05:30:00-05:00",
+        "title": "3 lab results \u00b7 Willowbrook Health System"
+       },
+       {
+        "ref": "s:0",
+        "kind": "results",
+        "t": "2026-03-09T05:30:00-05:00",
+        "title": "Potassium, Blood",
+        "n": 2
+       },
+       {
+        "ref": "e:4",
+        "kind": "procedure",
+        "t": "2026-03-10T13:00:00-05:00",
+        "title": "Bone marrow biopsy"
+       },
+       {
+        "ref": "s:4",
+        "kind": "results",
+        "t": "2026-03-10T13:00:00-05:00",
+        "title": "Cellularity",
+        "n": 1
+       },
+       {
+        "ref": "e:10",
+        "kind": "auto_msg",
+        "t": "2026-03-12T07:00:00-05:00",
+        "title": "(no subject)"
+       }
+      ],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 5,
+      "results": 7
+     },
+     "new": false,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {},
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-02-14",
+      "to": "2026-03-12",
+      "chosen": [],
+      "back": null,
+      "meds": [],
+      "until": "2026-12-11T11:06",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": null,
+       "may": false
+      }
+     },
+     "stamp": "1.1;15.15;5.5;0.0;0.0;0.0;0.0;0.0;about.00.<hash>;1;America/Chicago;0.0;0.0;0.0;labmaps.0.1;units.0.0.0;rule.6",
+     "stamp_rev": 1,
+     "title": "MyChart.zip",
+     "unread_files": [
+      "documents/README.txt"
+     ]
+    },
+    "import_id": null,
+    "created": 1797008760,
+    "started": 1797008760,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "discarded",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 2,
+      "results": 2,
+      "documents": 0
+     }
+    },
+    "import_id": null,
+    "created": 1797008820,
+    "started": 1797008820,
+    "finished": 1797008880,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "upload_id": 4,
+    "created_by": 1,
+    "state": "failed",
+    "stage": "parsing",
+    "importer": "csv",
+    "message": "\u201choliday.txt\u201d has no column for the date, the test name or the result value, so it can't be read as a lab spreadsheet. Columns found: \u201cnothing of the sort\u201d. A lab spreadsheet needs a column for the date, the test name and the result value (headers such as \u201cDate\u201d, \u201cTest\u201d and \u201cValue\u201d), and can have the unit and the reference range too. Nothing was saved.",
+    "warnings": null,
+    "summary": {
+     "title": "holiday.txt"
+    },
+    "import_id": null,
+    "created": 1797009120,
+    "started": 1797009120,
+    "finished": 1797009120,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "upload_id": 6,
+    "created_by": 1,
+    "state": "discarded",
+    "stage": null,
+    "importer": null,
+    "message": "You stopped it. Nothing was saved.",
+    "warnings": null,
+    "summary": null,
+    "import_id": null,
+    "created": 1797009240,
+    "started": null,
+    "finished": 1797009300,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 2,
+    "settings_seeded": 0,
+    "uid": "9bf6cdab1a888a7368cea40320df88a1"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 1
+   },
+   {
+    "name": "profiles",
+    "seq": 1
+   },
+   {
+    "name": "uploads",
+    "seq": 6
+   },
+   {
+    "name": "jobs",
+    "seq": 5
+   },
+   {
+    "name": "events",
+    "seq": 15
+   },
+   {
+    "name": "series",
+    "seq": 5
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   },
+   {
+    "name": "series",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 9,
+    "bytes": 8913,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797008760,
+    "created_by": 1,
+    "state": "ready",
+    "files": 9,
+    "bytes": 8913,
+    "manifest": [
+     {
+      "f": "28eb6ade6c1c3839572696c86c3975ee",
+      "p": "admissions.json",
+      "n": 129,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "289647ddecb7e2bd99c19b31af3f967c",
+      "p": "documents/2026-02-14_Lab_Report.pdf",
+      "n": 35,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "e4991cd9a8e56ba237462a126b5f2866",
+      "p": "documents/README.txt",
+      "n": 56,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "4e92b151f4899e3fea01d14b47ba2f67",
+      "p": "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+      "n": 67,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "4d17c435822e2f6329c01f1badedee74",
+      "p": "letters/willowbrook_letters.json",
+      "n": 464,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "accf7feac411e811555eb9e200379730",
+      "p": "messages/willowbrook_messages.json",
+      "n": 1059,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "e5486e7c70fa6a4bc301d37ea401aecf",
+      "p": "messages/willowbrook_messages_long_conversations_full.json",
+      "n": 406,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "b136807bcf3dd629ade4efe2c392bf0f",
+      "p": "test-results/willowbrook_test_results_raw.json",
+      "n": 4714,
+      "z": "MyChart.zip"
+     },
+     {
+      "f": "2bcac431d58db73d714ef29d22e50642",
+      "p": "visit-records/willowbrook_visit_records.zip",
+      "n": 1983,
+      "z": "MyChart.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "created": 1797008820,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 98,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "created": 1797009120,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 19,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "created": 1797009180,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 0,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "created": 1797009240,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 9,
+    "bytes": 8913,
+    "manifest": null,
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/2/28eb6ade6c1c3839572696c86c3975ee",
+   "sealed": true,
+   "text": "{\n \"admissions\": [\n  {\n   \"admit\": \"2026-03-08\",\n   \"discharge\": \"2026-03-11\",\n   \"where\": \"Willowbrook Medical Center\"\n  }\n ]\n}\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/289647ddecb7e2bd99c19b31af3f967c",
+   "sealed": true,
+   "text": "%PDF-1.4\n% fictional fixture\n%%EOF\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/e4991cd9a8e56ba237462a126b5f2866",
+   "sealed": true,
+   "text": "Documents saved by the export tool (fictional fixture).\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/4e92b151f4899e3fea01d14b47ba2f67",
+   "sealed": true,
+   "text": "<!doctype html><title>After visit summary</title><p>Fictional.</p>\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/4d17c435822e2f6329c01f1badedee74",
+   "sealed": true,
+   "text": "{\n \"departments\": {\n  \"d7\": {\n   \"name\": \"Willowbrook Hematology\"\n  }\n },\n \"letters\": [\n  {\n   \"dateISO\": \"2026-02-20\",\n   \"depId\": \"d7\",\n   \"detail\": {\n    \"bodyHTML\": \"<p>February 20, 2026</p>\\n<p>Dear Patient,</p>\\n<p>Your insurer has approved the following.</p>\\n<p>Procedures: 38221 (Custom) - Bone marrow biopsy</p>\\n<p>Authorization: AUTH-55120</p>\"\n   }\n  },\n  {\n   \"depId\": \"d7\",\n   \"detail\": {\n    \"bodyHTML\": \"<p>No date on this one.</p>\"\n   }\n  }\n ]\n}\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/accf7feac411e811555eb9e200379730",
+   "sealed": true,
+   "text": "{\n \"users\": {\n  \"e1\": {\n   \"name\": \"Dr. Rowan Ellis\"\n  },\n  \"e2\": {\n   \"name\": \"Jordan Pike, RN\"\n  }\n },\n \"list\": {\n  \"c1\": {\n   \"folders\": [\n    1\n   ]\n  },\n  \"c2\": {\n   \"folders\": [\n    7\n   ]\n  },\n  \"c3\": {\n   \"folders\": [\n    6\n   ]\n  }\n },\n \"details\": {\n  \"c1\": {\n   \"subject\": \"  Question about my white count \",\n   \"messages\": [\n    {\n     \"deliveryInstantISO\": \"2026-02-15T08:00:00-06:00\",\n     \"author\": {\n      \"displayName\": \"\"\n     },\n     \"body\": \"Should I worry about the WBC?\"\n    }\n   ]\n  },\n  \"c2\": {\n   \"subject\": \"Appointment reminder\",\n   \"messages\": [\n    {\n     \"deliveryInstantISO\": \"2026-03-01T09:00:00-06:00\",\n     \"author\": {\n      \"empKey\": \"e2\"\n     },\n     \"body\": \"See you on March 9.\",\n     \"attachments\": [\n      {\n       \"name\": \"directions.pdf\"\n      }\n     ]\n    }\n   ]\n  },\n  \"c3\": {\n   \"subject\": \"\",\n   \"messages\": [\n    {\n     \"deliveryInstantISO\": \"2026-03-12T07:00:00-05:00\",\n     \"author\": {\n      \"displayName\": \"Willowbrook MyChart\"\n     },\n     \"body\": \"<p>A new test result is available.</p>\"\n    }\n   ]\n  }\n }\n}\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/e5486e7c70fa6a4bc301d37ea401aecf",
+   "sealed": true,
+   "text": "{\n \"c1\": {\n  \"users\": {\n   \"e9\": {\n    \"name\": \"Dr. Rowan Ellis\"\n   }\n  },\n  \"messages\": [\n   {\n    \"deliveryInstantISO\": \"2026-02-15T13:30:00-06:00\",\n    \"author\": {\n     \"wprKey\": \"e9\"\n    },\n    \"body\": \"Mildly high; we'll recheck.\"\n   },\n   {\n    \"deliveryInstantISO\": \"2026-02-15T08:00:00-06:00\",\n    \"author\": {\n     \"displayName\": \"\"\n    },\n    \"body\": \"Should I worry about the WBC?\"\n   }\n  ]\n }\n}\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/b136807bcf3dd629ade4efe2c392bf0f",
+   "sealed": true,
+   "text": "{\n \"groups\": [\n  {\n   \"resultList\": [\n    \"a1\",\n    \"a2\",\n    \"a3\"\n   ],\n   \"contactType\": \"Office Visit\"\n  },\n  {\n   \"resultList\": [\n    \"a4\",\n    \"a5\"\n   ],\n   \"isInpatient\": true\n  }\n ],\n \"details\": {\n  \"a1\": {\n   \"orderName\": \"CBC w/ diff\",\n   \"results\": [\n    {\n     \"name\": \"CBC\",\n     \"orderMetadata\": {\n      \"prioritizedInstantISO\": \"2026-02-14T07:45:00-06:00\",\n      \"resultType\": \"LAB\",\n      \"orderProviderName\": \"Dr. Rowan Ellis\",\n      \"resultStatus\": \"Final\",\n      \"collectionTimestampsDisplay\": \"Feb 14, 2026 7:40 AM\",\n      \"resultTimestampDisplay\": \"Feb 14, 2026 9:02 AM\",\n      \"specimensDisplay\": \"Blood\",\n      \"resultingLab\": {\n       \"name\": \"Willowbrook Central Lab\"\n      },\n      \"associatedDiagnoses\": [\n       \"Fatigue\"\n      ]\n     },\n     \"resultComponents\": [\n      {\n       \"componentInfo\": {\n        \"name\": \"HGB\",\n        \"units\": \"g/dL\"\n       },\n       \"componentResultInfo\": {\n        \"value\": \"13.1\",\n        \"numericValue\": 13.1,\n        \"referenceRange\": {\n         \"low\": 12,\n         \"high\": 16,\n         \"formattedReferenceRange\": \"12.0 - 16.0\"\n        }\n       }\n      },\n      {\n       \"componentInfo\": {\n        \"name\": \"WBC\",\n        \"units\": \"x10E3/uL\"\n       },\n       \"componentResultInfo\": {\n        \"value\": \"11.8\",\n        \"numericValue\": 11.8,\n        \"referenceRange\": {\n         \"low\": 4,\n         \"high\": 11,\n         \"formattedReferenceRange\": \"4.0 - 11.0\"\n        }\n       }\n      },\n      {\n       \"componentInfo\": {\n        \"name\": \"Sodium\",\n        \"units\": \"mmol/L\"\n       },\n       \"componentResultInfo\": {\n        \"value\": \"141\",\n        \"numericValue\": 141,\n        \"referenceRange\": {\n         \"low\": 135,\n         \"high\": 145,\n         \"formattedReferenceRange\": \"135 - 145\"\n        }\n       }\n      }\n     ],\n     \"providerComments\": [\n      {\n       \"text\": \"<p>White count a little high; recheck in a month.</p>\"\n      }\n     ]\n    }\n   ]\n  },\n  \"a2\": {\n   \"orderName\": \"XR Chest 2 Views\",\n   \"results\": [\n    {\n     \"name\": \"XR Chest\",\n     \"orderMetadata\": {\n      \"prioritizedInstantISO\": \"2026-02-14T10:20:00-06:00\",\n      \"resultType\": \"IMAGING\",\n      \"orderProviderName\": \"Dr. Rowan Ellis\",\n      \"resultStatus\": \"Final\"\n     },\n     \"resultComponents\": [],\n     \"studyResult\": {\n      \"impression\": {\n       \"hasContent\": true,\n       \"contentAsHtml\": \"<p>No acute <b>cardiopulmonary</b> process.</p>\"\n      },\n      \"narrative\": {\n       \"hasContent\": true,\n       \"contentAsString\": \"Two views of the chest. Lungs are clear.\",\n       \"contentAsHtml\": \"Two views of the chest. Lungs are clear.\"\n      },\n      \"addenda\": [\n       {\n        \"text\": \"Compared with no prior study.\"\n       }\n      ]\n     }\n    }\n   ]\n  },\n  \"a3\": {\n   \"orderName\": \"Undated order\",\n   \"results\": [\n    {\n     \"name\": \"Lost\",\n     \"orderMetadata\": {\n      \"resultType\": \"LAB\"\n     },\n     \"resultComponents\": []\n    }\n   ]\n  },\n  \"a4\": {\n   \"orderName\": \"Basic metabolic panel\",\n   \"results\": [\n    {\n     \"name\": \"BMP\",\n     \"orderMetadata\": {\n      \"prioritizedInstantISO\": \"2026-03-09T05:30:00-05:00\",\n      \"resultType\": \"LAB\",\n      \"orderProviderName\": \"Dr. Rowan Ellis\",\n      \"resultStatus\": \"Final\"\n     },\n     \"resultComponents\": [\n      {\n       \"componentInfo\": {\n        \"name\": \"Sodium\",\n        \"units\": \"mmol/L\"\n       },\n       \"componentResultInfo\": {\n        \"value\": \"132\",\n        \"numericValue\": 132,\n        \"referenceRange\": {\n         \"low\": 135,\n         \"high\": 145,\n         \"formattedReferenceRange\": \"135 - 145\"\n        }\n       }\n      },\n      {\n       \"componentInfo\": {\n        \"name\": \"Potassium (External)\",\n        \"units\": \"mmol/L\"\n       },\n       \"componentResultInfo\": {\n        \"value\": \"3.4\",\n        \"numericValue\": 3.4,\n        \"referenceRange\": {\n         \"low\": 3.5,\n         \"high\": 5.1,\n         \"formattedReferenceRange\": \"3.5 - 5.1\"\n        }\n       }\n      },\n      {\n       \"componentInfo\": {\n        \"name\": \"Potassium\",\n        \"units\": \"mmol/L\"\n       },\n       \"componentResultInfo\": {\n        \"value\": \"3.6\",\n        \"numericValue\": 3.6,\n        \"referenceRange\": {\n         \"low\": 3.5,\n         \"high\": 5.1,\n         \"formattedReferenceRange\": \"3.5 - 5.1\"\n        }\n       }\n      }\n     ]\n    }\n   ]\n  },\n  \"a5\": {\n   \"orderName\": \"Bone marrow biopsy\",\n   \"results\": [\n    {\n     \"name\": \"Procedure\",\n     \"orderMetadata\": {\n      \"prioritizedInstantISO\": \"2026-03-10T13:00:00-05:00\",\n      \"resultType\": 4,\n      \"orderProviderName\": \"Dr. Rowan Ellis\",\n      \"resultStatus\": \"Final\"\n     },\n     \"resultComponents\": [\n      {\n       \"componentInfo\": {\n        \"name\": \"Cellularity\"\n       },\n       \"componentResultInfo\": {\n        \"value\": \"40%\"\n       }\n      }\n     ]\n    }\n   ]\n  }\n }\n}\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/2bcac431d58db73d714ef29d22e50642",
+   "sealed": true,
+   "bytes": 1983,
+   "sha256": "7a7ffabff05378db9c13ab0e20fc40f7863f636a9465b84f7064776800f3ed53"
+  },
+  {
+   "path": "profiles/1/previews/2",
+   "sealed": true,
+   "text": "{\"importer\":\"epic-mychart\",\"data\":{\"events\":[{\"id\":14,\"t\":\"2026-02-14T07:30:00-06:00\",\"k\":\"visit\",\"title\":\"Outpatient visit\",\"sub\":\"Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400123\",\"end\":\"2026-02-14T08:15:00-06:00\"},{\"id\":1,\"t\":\"2026-02-14T07:45:00-06:00\",\"k\":\"labitem\",\"title\":\"CBC w/ diff\",\"sub\":\"Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:3ba9cbddd712ecce\",\"abn\":1,\"hidden\":1},{\"id\":5,\"t\":\"2026-02-14T07:45:00-06:00\",\"k\":\"lab\",\"title\":\"3 lab results \u00b7 Willowbrook Health System\",\"sub\":\"CBC w/ diff\",\"key\":\"epic-mychart:labday:2026-02-14|Willowbrook Health System\",\"abn\":1,\"src\":\"Willowbrook Health System\"},{\"id\":2,\"t\":\"2026-02-14T10:20:00-06:00\",\"k\":\"imaging\",\"title\":\"XR Chest 2 Views\",\"sub\":\"Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:c679c018af788686\"},{\"id\":12,\"t\":\"2026-02-14T12:00:00\",\"k\":\"document\",\"title\":\"Lab_Report\",\"sub\":\"PDF \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:document:documents/2026-02-14_Lab_Report.pdf\"},{\"id\":13,\"t\":\"2026-02-14T12:00:00\",\"k\":\"document\",\"title\":\"After_Visit_Summary\",\"sub\":\"HTML \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:document:documents/visit2/2026-02-14_After_Visit_Summary_2.html\"},{\"id\":8,\"t\":\"2026-02-15T08:00:00-06:00\",\"k\":\"message\",\"title\":\"Question about my white count\",\"sub\":\"2 messages \u00b7 Dr. Rowan Ellis \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:d269ce01826fdf7c\",\"end\":\"2026-02-15T13:30:00-06:00\"},{\"id\":11,\"t\":\"2026-02-20T12:00:00\",\"k\":\"letter\",\"title\":\"Insurance authorization: Bone marrow biopsy (AUTH-55120)\",\"sub\":\"Willowbrook Hematology\",\"key\":\"epic-mychart:h:ca6143a5e5dbd7a8\"},{\"id\":9,\"t\":\"2026-03-01T09:00:00-06:00\",\"k\":\"appt_msg\",\"title\":\"Appointment reminder\",\"sub\":\"1 message \u00b7 Jordan Pike, RN \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:650153fc75b00f93\"},{\"id\":7,\"t\":\"2026-03-08T00:00:00\",\"k\":\"stay\",\"title\":\"Hospital stay \u00b7 Willowbrook Health System\",\"sub\":\"Willowbrook Medical Center \u00b7 3 nights\",\"key\":\"epic-mychart:h:d7f4d091efefa79c\",\"end\":\"2026-03-11T23:59:00\"},{\"id\":15,\"t\":\"2026-03-08T20:15:00-05:00\",\"k\":\"visit\",\"title\":\"Hospital admission\",\"sub\":\"Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400188\",\"end\":\"2026-03-11T11:00:00-05:00\"},{\"id\":3,\"t\":\"2026-03-09T05:30:00-05:00\",\"k\":\"labitem\",\"title\":\"Basic metabolic panel\",\"sub\":\"Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:d2bef630b5b38ab5\",\"abn\":2,\"hidden\":1},{\"id\":6,\"t\":\"2026-03-09T05:30:00-05:00\",\"k\":\"lab\",\"title\":\"3 lab results \u00b7 Willowbrook Health System\",\"sub\":\"Basic metabolic panel\",\"key\":\"epic-mychart:labday:2026-03-09|Willowbrook Health System\",\"abn\":2,\"src\":\"Willowbrook Health System\"},{\"id\":4,\"t\":\"2026-03-10T13:00:00-05:00\",\"k\":\"procedure\",\"title\":\"Bone marrow biopsy\",\"sub\":\"Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:46e698bde35ada9c\"},{\"id\":10,\"t\":\"2026-03-12T07:00:00-05:00\",\"k\":\"auto_msg\",\"title\":\"(no subject)\",\"sub\":\"1 message \u00b7 Willowbrook MyChart \u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:73c6823374a0876a\"}],\"details\":{\"1\":{\"type\":\"result\",\"order\":\"CBC w/ diff\",\"name\":\"CBC\",\"collected\":\"Feb 14, 2026 7:40 AM\",\"resulted\":\"Feb 14, 2026 9:02 AM\",\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":\"Blood\",\"lab\":\"Willowbrook Central Lab\",\"dx\":[\"Fatigue\"],\"rows\":[[\"HGB\",\"13.1\",\"g/dL\",\"12.0 - 16.0\",\"\"],[\"WBC\",\"11.8\",\"x10E3/uL\",\"4.0 - 11.0\",\"H\"],[\"Sodium\",\"141\",\"mmol/L\",\"135 - 145\",\"\"]],\"report\":[],\"comments\":[\"White count a little high; recheck in a month.\"]},\"2\":{\"type\":\"result\",\"order\":\"XR Chest 2 Views\",\"name\":\"XR Chest\",\"collected\":null,\"resulted\":null,\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":null,\"lab\":null,\"dx\":[],\"rows\":[],\"report\":[[\"impression\",\"<p>No acute <b>cardiopulmonary</b> process.</p>\",1],[\"narrative\",\"Two views of the chest. Lungs are clear.\",0],[\"addendum\",\"{\\n \\\"text\\\": \\\"Compared with no prior study.\\\"\\n}\",0]],\"comments\":[]},\"3\":{\"type\":\"result\",\"order\":\"Basic metabolic panel\",\"name\":\"BMP\",\"collected\":null,\"resulted\":null,\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":null,\"lab\":null,\"dx\":[],\"rows\":[[\"Sodium\",\"132\",\"mmol/L\",\"135 - 145\",\"L\"],[\"Potassium (External)\",\"3.4\",\"mmol/L\",\"3.5 - 5.1\",\"L\"],[\"Potassium\",\"3.6\",\"mmol/L\",\"3.5 - 5.1\",\"\"]],\"report\":[],\"comments\":[]},\"4\":{\"type\":\"result\",\"order\":\"Bone marrow biopsy\",\"name\":\"Procedure\",\"collected\":null,\"resulted\":null,\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":null,\"lab\":null,\"dx\":[],\"rows\":[[\"Cellularity\",\"40%\",\"\",\"\",\"\"]],\"report\":[],\"comments\":[]},\"5\":{\"type\":\"labday\",\"ids\":[1]},\"6\":{\"type\":\"labday\",\"ids\":[3]},\"7\":{\"type\":\"stay\",\"admit\":\"2026-03-08\",\"discharge\":\"2026-03-11\",\"where\":\"Willowbrook Medical Center\",\"how\":\"Visit list\"},\"8\":{\"type\":\"conversation\",\"subject\":\"  Question about my white count \",\"messages\":[{\"t\":\"2026-02-15T08:00:00-06:00\",\"from\":\"You\",\"body\":\"Should I worry about the WBC?\",\"att\":[]},{\"t\":\"2026-02-15T13:30:00-06:00\",\"from\":\"Dr. Rowan Ellis\",\"body\":\"Mildly high; we'll recheck.\",\"att\":[]}]},\"9\":{\"type\":\"conversation\",\"subject\":\"Appointment reminder\",\"messages\":[{\"t\":\"2026-03-01T09:00:00-06:00\",\"from\":\"Jordan Pike, RN\",\"body\":\"See you on March 9.\",\"att\":[\"directions.pdf\"]}]},\"10\":{\"type\":\"conversation\",\"subject\":\"\",\"messages\":[{\"t\":\"2026-03-12T07:00:00-05:00\",\"from\":\"Willowbrook MyChart\",\"body\":\"<p>A new test result is available.</p>\",\"att\":[]}]},\"11\":{\"type\":\"letter\",\"html\":\"<p>February 20, 2026</p>\\n<p>Dear Patient,</p>\\n<p>Your insurer has approved the following.</p>\\n<p>Procedures: 38221 (Custom) - Bone marrow biopsy</p>\\n<p>Authorization: AUTH-55120</p>\"},\"12\":{\"type\":\"file\",\"url\":\"documents/2026-02-14_Lab_Report.pdf\",\"ext\":\"pdf\"},\"13\":{\"type\":\"file\",\"url\":\"documents/visit2/2026-02-14_After_Visit_Summary_2.html\",\"ext\":\"html\"},\"14\":{\"type\":\"visit\",\"who\":\"Dr. Rowan Ellis\",\"where\":\"Willowbrook Hematology Clinic\",\"dx\":\"\",\"src\":\"Willowbrook Health System\",\"procs\":[],\"note\":\"Recorded as: Office Visit\"},\"15\":{\"type\":\"visit\",\"who\":\"Dr. Rowan Ellis\",\"where\":\"Willowbrook Medical Center\",\"dx\":\"\",\"src\":\"Willowbrook Health System\",\"procs\":[]}},\"labs\":[{\"name\":\"Potassium, Blood\",\"unit\":\"mmol/L\",\"panel\":\"Basic metabolic panel\",\"n\":2,\"loinc\":\"2823-3\",\"key\":\"loinc:2823-3\",\"pts\":[[\"2026-03-09T05:30:00-05:00\",3.4,3.5,5.1,\"L\",\"3.4\",\"EXT\"],[\"2026-03-09T05:30:00-05:00\",3.6,3.5,5.1,\"\",\"3.6\",\"Willowbrook Health System\"]],\"txt\":[]},{\"name\":\"Sodium, Blood\",\"unit\":\"mmol/L\",\"panel\":\"CBC w/ diff\",\"n\":2,\"loinc\":\"2951-2\",\"key\":\"loinc:2951-2\",\"pts\":[[\"2026-02-14T07:45:00-06:00\",141,135,145,\"\",\"141\",\"Willowbrook Health System\"],[\"2026-03-09T05:30:00-05:00\",132,135,145,\"L\",\"132\",\"Willowbrook Health System\"]],\"txt\":[]},{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"CBC w/ diff\",\"n\":1,\"loinc\":\"718-7\",\"key\":\"loinc:718-7\",\"pts\":[[\"2026-02-14T07:45:00-06:00\",13.1,12,16,\"\",\"13.1\",\"Willowbrook Health System\"]],\"txt\":[]},{\"name\":\"WBC\",\"unit\":\"x10E3/uL\",\"panel\":\"CBC w/ diff\",\"n\":1,\"loinc\":\"6690-2\",\"key\":\"loinc:6690-2\",\"pts\":[[\"2026-02-14T07:45:00-06:00\",11.8,4,11,\"H\",\"11.8\",\"Willowbrook Health System\"]],\"txt\":[]},{\"name\":\"Cellularity\",\"unit\":\"\",\"panel\":\"Bone marrow biopsy\",\"n\":0,\"key\":\"epic-mychart:name|cellularity\",\"pts\":[],\"txt\":[[\"2026-03-10T13:00:00-05:00\",\"40%\"]]}],\"costs\":[],\"upcoming\":[],\"problems\":[],\"clinicWeights\":[[\"2026-02-14T07:40:00-06:00\",162.5,\"Willowbrook Health System\"],[\"2026-03-08T20:30:00-05:00\",160.1,\"Willowbrook Health System\"]]},\"watch\":null,\"paths\":[\"admissions.json\",\"documents/2026-02-14_Lab_Report.pdf\",\"documents/README.txt\",\"documents/visit2/2026-02-14_After_Visit_Summary_2.html\",\"letters/willowbrook_letters.json\",\"messages/willowbrook_messages.json\",\"messages/willowbrook_messages_long_conversations_full.json\",\"test-results/willowbrook_test_results_raw.json\",\"visit-records/willowbrook_visit_records.zip\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":null,\"unread_files\":[\"documents/README.txt\"]}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

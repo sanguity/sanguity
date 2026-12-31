@@ -1,0 +1,98 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-04T12:00:00",
+    "k": "labitem",
+    "title": "Probe 1",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:f432b5e716609711",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Probe 1",
+    "key": "csv:labday:2025-03-04",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Probe 1",
+    "name": "Probe 1",
+    "collected": "2025-03-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 1",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Probe 1",
+    "key": "csv:probe 1|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-04T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with a date that couldn't be read: l.csv line 2 ('0/5/2026')."
+ ],
+ "dates": {
+  "l.csv": {
+   "/": {
+    "sample": "03/04/2025",
+    "items": [
+     "4 March 2025, month first",
+     "3 April 2025, day first"
+    ],
+    "n": 1,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

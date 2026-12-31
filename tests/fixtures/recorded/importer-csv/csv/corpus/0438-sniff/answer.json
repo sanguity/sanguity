@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-13",
+    "Sodium",
+    "5.2 mg/dL",
+    "fL",
+    ""
+   ],
+   [
+    "200111110830",
+    "HGB",
+    "18,1 g/dL H",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "2002-06-22",
+    "Zorb",
+    "12 H",
+    "mIU/L",
+    ""
+   ],
+   [
+    "2002-06-22",
+    "Zorb",
+    "12 H",
+    "mIU/L",
+    ""
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

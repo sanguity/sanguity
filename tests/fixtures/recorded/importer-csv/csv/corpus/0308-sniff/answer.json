@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-12-04T08:30:00Z",
+    "HGB",
+    "4",
+    "normal",
+    "xxxxx"
+   ],
+   [
+    "2001-02-11 x",
+    "Glucose",
+    "18,1 g/dL H",
+    "ok",
+    "xxxxx"
+   ],
+   [
+    "2002-07-11 8:30 PM",
+    "CRP",
+    "12 H",
+    "normal",
+    ""
+   ],
+   [
+    "Oct 28th 2004",
+    "",
+    "12 H",
+    "abnormal",
+    "xxxxx"
+   ],
+   [
+    "",
+    "HGB",
+    "18,1 g/dL H",
+    "min",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

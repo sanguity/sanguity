@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "13.11.2000 14h30",
+    "Hemoglobin",
+    "9 or 90",
+    "",
+    ""
+   ],
+   [
+    "June 28th 2002",
+    "Glucose",
+    "5.2 mg/dL",
+    "10",
+    "5.1"
+   ],
+   [
+    "",
+    "Zorb",
+    "Positive",
+    "10",
+    "17"
+   ],
+   [
+    "2004-08-28T08:30:00Z",
+    "",
+    ">200",
+    "3.5",
+    ""
+   ],
+   [
+    "2005-03-01",
+    "Glucose",
+    "negativ",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

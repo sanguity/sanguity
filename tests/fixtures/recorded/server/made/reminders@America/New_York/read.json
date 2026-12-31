@@ -1,0 +1,1276 @@
+{
+ "ccda": {
+  "score": 0.95,
+  "cycle off": {
+   "importer": "ccda",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 9,
+      "t": "2025-01-15T12:00:00",
+      "k": "med",
+      "title": "Lisinopril 10 MG Oral Tablet",
+      "sub": "Take 1 tablet by mouth once daily \u00b7 Active",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.30^MED-3001",
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "id": 4,
+      "t": "2026-03-02T08:10:00-05:00",
+      "k": "labitem",
+      "title": "CBC panel - Blood by Automated count",
+      "sub": "Final \u00b7 Maple Grove Clinic",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001",
+      "abn": 2,
+      "hidden": 1,
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "id": 5,
+      "t": "2026-03-02T08:10:00-05:00",
+      "k": "labitem",
+      "title": "Basic metabolic panel",
+      "sub": "Final \u00b7 Maple Grove Clinic",
+      "key": "ccda:h:c2766a599fc4c901",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 7,
+      "t": "2026-03-02T08:10:00-05:00",
+      "k": "lab",
+      "title": "5 lab results \u00b7 Maple Grove Clinic",
+      "sub": "Basic metabolic panel, CBC panel - Blood by Automated count",
+      "key": "ccda:h:64b9f108e2de4371",
+      "abn": 3,
+      "src": "Maple Grove Clinic"
+     },
+     {
+      "id": 1,
+      "t": "2026-03-02T09:15:00-05:00",
+      "k": "visit",
+      "title": "Outpatient visit",
+      "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001",
+      "end": "2026-03-02T09:45:00-05:00",
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "id": 10,
+      "t": "2026-04-10T12:00:00",
+      "k": "med",
+      "title": "Amoxicillin 500 MG Oral Capsule",
+      "sub": "Completed",
+      "key": "ccda:h:1213dab449c50c41"
+     },
+     {
+      "id": 2,
+      "t": "2026-04-10T14:30:00-05:00",
+      "k": "stay",
+      "title": "Hospital stay \u00b7 Maple Grove Clinic",
+      "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights",
+      "key": "ccda:h:14a87887f17aef63:stay",
+      "end": "2026-04-13T11:00:00-05:00"
+     },
+     {
+      "id": 3,
+      "t": "2026-04-10T14:30:00-05:00",
+      "k": "visit",
+      "title": "Hospital admission",
+      "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic",
+      "key": "ccda:h:14a87887f17aef63",
+      "end": "2026-04-13T11:00:00-05:00"
+     },
+     {
+      "id": 6,
+      "t": "2026-06-10T07:45:00-05:00",
+      "k": "labitem",
+      "title": "CBC panel - Blood by Automated count",
+      "sub": "Final \u00b7 Maple Grove Clinic",
+      "key": "ccda:h:2015a81304bd1a5e",
+      "hidden": 1
+     },
+     {
+      "id": 8,
+      "t": "2026-06-10T07:45:00-05:00",
+      "k": "lab",
+      "title": "1 lab result \u00b7 Maple Grove Clinic",
+      "sub": "CBC panel - Blood by Automated count",
+      "key": "ccda:h:5fdc5dcc9a739046",
+      "src": "Maple Grove Clinic"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "visit",
+      "who": "Dr. Casey Fairweather",
+      "where": "Maple Grove Family Practice",
+      "dx": "Essential hypertension",
+      "src": "Maple Grove Clinic",
+      "procs": []
+     },
+     "2": {
+      "type": "stay",
+      "admit": "2026-04-10T14:30:00-05:00",
+      "discharge": "2026-04-13T11:00:00-05:00",
+      "where": "Maple Grove Hospital, 4 West",
+      "how": "C-CDA encounter"
+     },
+     "3": {
+      "type": "visit",
+      "who": "",
+      "where": "Maple Grove Hospital, 4 West",
+      "dx": "",
+      "src": "Maple Grove Clinic",
+      "procs": []
+     },
+     "4": {
+      "type": "result",
+      "order": "CBC panel - Blood by Automated count",
+      "name": "CBC panel - Blood by Automated count",
+      "collected": "2026-03-02 08:10",
+      "resulted": null,
+      "provider": null,
+      "status": "Final",
+      "specimen": null,
+      "lab": "Maple Grove Clinic",
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "11.2",
+        "g/dL",
+        "13.5 - 17.5 g/dL",
+        "L"
+       ],
+       [
+        "WBC",
+        "7.1",
+        "10*3/uL",
+        "4.0 - 11.0",
+        ""
+       ],
+       [
+        "Platelets",
+        "455",
+        "10*3/uL",
+        "150 - 400",
+        "H"
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "5": {
+      "type": "result",
+      "order": "Basic metabolic panel",
+      "name": "Basic metabolic panel",
+      "collected": "2026-03-02 08:10",
+      "resulted": null,
+      "provider": null,
+      "status": "Final",
+      "specimen": null,
+      "lab": "Maple Grove Clinic",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "104",
+        "mg/dL",
+        "70 - 99",
+        "H"
+       ],
+       [
+        "Color of Urine",
+        "Yellow",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "6": {
+      "type": "result",
+      "order": "CBC panel - Blood by Automated count",
+      "name": "CBC panel - Blood by Automated count",
+      "collected": "2026-06-10 07:45",
+      "resulted": null,
+      "provider": null,
+      "status": "Final",
+      "specimen": null,
+      "lab": "Maple Grove Clinic",
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "13.9",
+        "g/dL",
+        "13.5 - 17.5",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "7": {
+      "type": "labday",
+      "ids": [
+       4,
+       5
+      ]
+     },
+     "8": {
+      "type": "labday",
+      "ids": [
+       6
+      ]
+     },
+     "9": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth once daily",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "rxnorm": "314076"
+     },
+     "10": {
+      "type": "med",
+      "instructions": null,
+      "status": "Completed",
+      "src": "Maple Grove Clinic",
+      "end": "2026-04-20T12:00:00",
+      "rxnorm": "308191"
+     }
+    },
+    "labs": [
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC panel - Blood by Automated count",
+      "loinc": "718-7",
+      "key": "loinc:718-7",
+      "n": 2,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        11.2,
+        13.5,
+        17.5,
+        "L",
+        "11.2",
+        "Maple Grove Clinic"
+       ],
+       [
+        "2026-06-10T07:45:00-05:00",
+        13.9,
+        13.5,
+        17.5,
+        "",
+        "13.9",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "loinc": "8462-4",
+      "key": "loinc:8462-4",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        82,
+        null,
+        null,
+        "",
+        "82 mm[Hg]",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "loinc": "8480-6",
+      "key": "loinc:8480-6",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        128,
+        null,
+        null,
+        "",
+        "128 mm[Hg]",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": "mg/dL",
+      "panel": "Basic metabolic panel",
+      "loinc": "2345-7",
+      "key": "loinc:2345-7",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        104,
+        70,
+        99,
+        "H",
+        "104",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "unit": "bpm",
+      "panel": "Vitals",
+      "loinc": "8867-4",
+      "key": "loinc:8867-4",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        72,
+        null,
+        null,
+        "",
+        "72 /min",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Height",
+      "unit": "in",
+      "panel": "Vitals",
+      "loinc": "8302-2",
+      "key": "loinc:8302-2",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        68.9,
+        null,
+        null,
+        "",
+        "175 cm",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Platelet Count",
+      "unit": "10*3/uL",
+      "panel": "CBC panel - Blood by Automated count",
+      "loinc": "777-3",
+      "key": "loinc:777-3",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        455,
+        150,
+        400,
+        "H",
+        "455",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Temperature",
+      "unit": "\u00b0F",
+      "panel": "Vitals",
+      "loinc": "8310-5",
+      "key": "loinc:8310-5",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        98.6,
+        null,
+        null,
+        "",
+        "37 Cel",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "WBC",
+      "unit": "10*3/uL",
+      "panel": "CBC panel - Blood by Automated count",
+      "loinc": "6690-2",
+      "key": "loinc:6690-2",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        7.1,
+        4,
+        11,
+        "",
+        "7.1",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Color of Urine",
+      "unit": "",
+      "panel": "Basic metabolic panel",
+      "loinc": "5778-6",
+      "key": "loinc:5778-6",
+      "n": 0,
+      "pts": [],
+      "txt": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        "Yellow"
+       ]
+      ]
+     }
+    ],
+    "costs": [],
+    "problems": [
+     {
+      "name": "Essential hypertension",
+      "type": "Problem",
+      "date": "2025-01-15",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "code": "38341003",
+      "system": "SNOMED CT",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001",
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "name": "Iron deficiency anemia, unspecified",
+      "type": "Diagnosis",
+      "date": "2026-03-02",
+      "status": "Resolved",
+      "src": "Maple Grove Clinic",
+      "code": "D50.9",
+      "system": "ICD-10-CM",
+      "key": "ccda:h:bcaf5271ef856cf0"
+     },
+     {
+      "name": "Allergy: Penicillin G (Hives)",
+      "type": "Allergy",
+      "date": "2010-01-01",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "substance": "Penicillin G",
+      "reactions": [
+       "Hives"
+      ],
+      "code": "7980",
+      "system": "RxNorm",
+      "key": "ccda:h:289d80756076a7f4"
+     }
+    ],
+    "clinicWeights": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      176.4,
+      "Maple Grove Clinic"
+     ]
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": ""
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "ccda",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 9,
+      "t": "2025-01-15T12:00:00",
+      "k": "med",
+      "title": "Lisinopril 10 MG Oral Tablet",
+      "sub": "Take 1 tablet by mouth once daily \u00b7 Active",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.30^MED-3001",
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "id": 4,
+      "t": "2026-03-02T08:10:00-05:00",
+      "k": "labitem",
+      "title": "CBC panel - Blood by Automated count",
+      "sub": "Final \u00b7 Maple Grove Clinic",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001",
+      "abn": 2,
+      "hidden": 1,
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "id": 5,
+      "t": "2026-03-02T08:10:00-05:00",
+      "k": "labitem",
+      "title": "Basic metabolic panel",
+      "sub": "Final \u00b7 Maple Grove Clinic",
+      "key": "ccda:h:c2766a599fc4c901",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 7,
+      "t": "2026-03-02T08:10:00-05:00",
+      "k": "lab",
+      "title": "5 lab results \u00b7 Maple Grove Clinic",
+      "sub": "Basic metabolic panel, CBC panel - Blood by Automated count",
+      "key": "ccda:h:64b9f108e2de4371",
+      "abn": 3,
+      "src": "Maple Grove Clinic"
+     },
+     {
+      "id": 1,
+      "t": "2026-03-02T09:15:00-05:00",
+      "k": "visit",
+      "title": "Outpatient visit",
+      "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001",
+      "end": "2026-03-02T09:45:00-05:00",
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "id": 10,
+      "t": "2026-04-10T12:00:00",
+      "k": "med",
+      "title": "Amoxicillin 500 MG Oral Capsule",
+      "sub": "Completed",
+      "key": "ccda:h:1213dab449c50c41"
+     },
+     {
+      "id": 2,
+      "t": "2026-04-10T14:30:00-05:00",
+      "k": "stay",
+      "title": "Hospital stay \u00b7 Maple Grove Clinic",
+      "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights",
+      "key": "ccda:h:14a87887f17aef63:stay",
+      "end": "2026-04-13T11:00:00-05:00"
+     },
+     {
+      "id": 3,
+      "t": "2026-04-10T14:30:00-05:00",
+      "k": "visit",
+      "title": "Hospital admission",
+      "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic",
+      "key": "ccda:h:14a87887f17aef63",
+      "end": "2026-04-13T11:00:00-05:00"
+     },
+     {
+      "id": 6,
+      "t": "2026-06-10T07:45:00-05:00",
+      "k": "labitem",
+      "title": "CBC panel - Blood by Automated count",
+      "sub": "Final \u00b7 Maple Grove Clinic",
+      "key": "ccda:h:2015a81304bd1a5e",
+      "hidden": 1
+     },
+     {
+      "id": 8,
+      "t": "2026-06-10T07:45:00-05:00",
+      "k": "lab",
+      "title": "1 lab result \u00b7 Maple Grove Clinic",
+      "sub": "CBC panel - Blood by Automated count",
+      "key": "ccda:h:5fdc5dcc9a739046",
+      "src": "Maple Grove Clinic"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "visit",
+      "who": "Dr. Casey Fairweather",
+      "where": "Maple Grove Family Practice",
+      "dx": "Essential hypertension",
+      "src": "Maple Grove Clinic",
+      "procs": []
+     },
+     "2": {
+      "type": "stay",
+      "admit": "2026-04-10T14:30:00-05:00",
+      "discharge": "2026-04-13T11:00:00-05:00",
+      "where": "Maple Grove Hospital, 4 West",
+      "how": "C-CDA encounter"
+     },
+     "3": {
+      "type": "visit",
+      "who": "",
+      "where": "Maple Grove Hospital, 4 West",
+      "dx": "",
+      "src": "Maple Grove Clinic",
+      "procs": []
+     },
+     "4": {
+      "type": "result",
+      "order": "CBC panel - Blood by Automated count",
+      "name": "CBC panel - Blood by Automated count",
+      "collected": "2026-03-02 08:10",
+      "resulted": null,
+      "provider": null,
+      "status": "Final",
+      "specimen": null,
+      "lab": "Maple Grove Clinic",
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "11.2",
+        "g/dL",
+        "13.5 - 17.5 g/dL",
+        "L"
+       ],
+       [
+        "WBC",
+        "7.1",
+        "10*3/uL",
+        "4.0 - 11.0",
+        ""
+       ],
+       [
+        "Platelets",
+        "455",
+        "10*3/uL",
+        "150 - 400",
+        "H"
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "5": {
+      "type": "result",
+      "order": "Basic metabolic panel",
+      "name": "Basic metabolic panel",
+      "collected": "2026-03-02 08:10",
+      "resulted": null,
+      "provider": null,
+      "status": "Final",
+      "specimen": null,
+      "lab": "Maple Grove Clinic",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "104",
+        "mg/dL",
+        "70 - 99",
+        "H"
+       ],
+       [
+        "Color of Urine",
+        "Yellow",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "6": {
+      "type": "result",
+      "order": "CBC panel - Blood by Automated count",
+      "name": "CBC panel - Blood by Automated count",
+      "collected": "2026-06-10 07:45",
+      "resulted": null,
+      "provider": null,
+      "status": "Final",
+      "specimen": null,
+      "lab": "Maple Grove Clinic",
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "13.9",
+        "g/dL",
+        "13.5 - 17.5",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "7": {
+      "type": "labday",
+      "ids": [
+       4,
+       5
+      ]
+     },
+     "8": {
+      "type": "labday",
+      "ids": [
+       6
+      ]
+     },
+     "9": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth once daily",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "rxnorm": "314076"
+     },
+     "10": {
+      "type": "med",
+      "instructions": null,
+      "status": "Completed",
+      "src": "Maple Grove Clinic",
+      "end": "2026-04-20T12:00:00",
+      "rxnorm": "308191"
+     }
+    },
+    "labs": [
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC panel - Blood by Automated count",
+      "loinc": "718-7",
+      "key": "loinc:718-7",
+      "n": 2,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        11.2,
+        13.5,
+        17.5,
+        "L",
+        "11.2",
+        "Maple Grove Clinic"
+       ],
+       [
+        "2026-06-10T07:45:00-05:00",
+        13.9,
+        13.5,
+        17.5,
+        "",
+        "13.9",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "loinc": "8462-4",
+      "key": "loinc:8462-4",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        82,
+        null,
+        null,
+        "",
+        "82 mm[Hg]",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "loinc": "8480-6",
+      "key": "loinc:8480-6",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        128,
+        null,
+        null,
+        "",
+        "128 mm[Hg]",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": "mg/dL",
+      "panel": "Basic metabolic panel",
+      "loinc": "2345-7",
+      "key": "loinc:2345-7",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        104,
+        70,
+        99,
+        "H",
+        "104",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "unit": "bpm",
+      "panel": "Vitals",
+      "loinc": "8867-4",
+      "key": "loinc:8867-4",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        72,
+        null,
+        null,
+        "",
+        "72 /min",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Height",
+      "unit": "in",
+      "panel": "Vitals",
+      "loinc": "8302-2",
+      "key": "loinc:8302-2",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        68.9,
+        null,
+        null,
+        "",
+        "175 cm",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Platelet Count",
+      "unit": "10*3/uL",
+      "panel": "CBC panel - Blood by Automated count",
+      "loinc": "777-3",
+      "key": "loinc:777-3",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        455,
+        150,
+        400,
+        "H",
+        "455",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Temperature",
+      "unit": "\u00b0F",
+      "panel": "Vitals",
+      "loinc": "8310-5",
+      "key": "loinc:8310-5",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T09:18:00-05:00",
+        98.6,
+        null,
+        null,
+        "",
+        "37 Cel",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "WBC",
+      "unit": "10*3/uL",
+      "panel": "CBC panel - Blood by Automated count",
+      "loinc": "6690-2",
+      "key": "loinc:6690-2",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        7.1,
+        4,
+        11,
+        "",
+        "7.1",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Color of Urine",
+      "unit": "",
+      "panel": "Basic metabolic panel",
+      "loinc": "5778-6",
+      "key": "loinc:5778-6",
+      "n": 0,
+      "pts": [],
+      "txt": [
+       [
+        "2026-03-02T08:10:00-05:00",
+        "Yellow"
+       ]
+      ]
+     }
+    ],
+    "costs": [],
+    "problems": [
+     {
+      "name": "Essential hypertension",
+      "type": "Problem",
+      "date": "2025-01-15",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "code": "38341003",
+      "system": "SNOMED CT",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001",
+      "ver": {
+       "source": "Maple Grove Clinic"
+      }
+     },
+     {
+      "name": "Iron deficiency anemia, unspecified",
+      "type": "Diagnosis",
+      "date": "2026-03-02",
+      "status": "Resolved",
+      "src": "Maple Grove Clinic",
+      "code": "D50.9",
+      "system": "ICD-10-CM",
+      "key": "ccda:h:bcaf5271ef856cf0"
+     },
+     {
+      "name": "Allergy: Penicillin G (Hives)",
+      "type": "Allergy",
+      "date": "2010-01-01",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "substance": "Penicillin G",
+      "reactions": [
+       "Hives"
+      ],
+      "code": "7980",
+      "system": "RxNorm",
+      "key": "ccda:h:289d80756076a7f4"
+     }
+    ],
+    "clinicWeights": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      176.4,
+      "Maple Grove Clinic"
+     ]
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": ""
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

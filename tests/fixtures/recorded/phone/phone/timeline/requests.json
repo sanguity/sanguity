@@ -1,0 +1,4815 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "CBC W/O DIFF",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "CBC W/O DIFF",
+      "provider": "Dr. Avery Lin",
+      "status": "Final",
+      "rows": [
+       [
+        "Hemoglobin",
+        "11.4",
+        "g/dL",
+        "12.0 - 15.5",
+        "L"
+       ],
+       [
+        "Platelet Count",
+        "250",
+        "10*3/uL",
+        "150-400",
+        ""
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "VITAMIN D, 25-HYDROXY",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "VITAMIN D, 25-HYDROXY",
+      "provider": "Dr. Avery Lin",
+      "status": "Preliminary",
+      "rows": [
+       [
+        "Vitamin D",
+        "20",
+        "ng/mL",
+        "30 - 100",
+        "A"
+       ],
+       [
+        "Color of Urine",
+        "Yellow",
+        "",
+        "Yellow",
+        ""
+       ]
+      ],
+      "specimen": "Blood",
+      "lab": "Riverbend Lab",
+      "dx": [
+       "Anemia",
+       "Fatigue"
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "lab",
+      "t": "2026-03-02T08:30:00",
+      "title": "4 lab results",
+      "sub": "CBC W/O DIFF, VITAMIN D",
+      "abn": 2
+     },
+     "detail": {
+      "type": "labday",
+      "ids": [
+       1,
+       2
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-02T09:00:00",
+      "title": "Office visit",
+      "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+     },
+     "detail": {
+      "type": "visit",
+      "who": "Dr. Ana P\u00e9rez",
+      "where": "Riverbend Clinic",
+      "dx": "Anemia",
+      "procs": [
+       "Blood draw"
+      ],
+      "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "claim",
+      "t": "2026-03-02T12:00:00",
+      "title": "Office visit",
+      "sub": "Example Health Plan"
+     },
+     "detail": {
+      "type": "claim",
+      "insurer": "Example Health Plan"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "letter",
+      "t": "2026-04-22",
+      "title": "After-visit letter",
+      "sub": "Riverbend Clinic"
+     },
+     "detail": {
+      "type": "letter",
+      "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "message",
+      "t": "2026-04-23T19:05:00Z",
+      "title": "Iron",
+      "sub": "2 messages"
+     },
+     "detail": {
+      "type": "conversation",
+      "messages": [
+       {
+        "from": "You",
+        "t": "2026-04-23T19:05:00Z",
+        "body": "With food?",
+        "att": []
+       },
+       {
+        "from": "Dr. Ana P\u00e9rez",
+        "t": "2026-04-24T02:05:00Z",
+        "body": "<div>Yes.</div>",
+        "att": [
+         "Leaflet.pdf"
+        ]
+       }
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "immunization",
+      "t": "2026-02-01",
+      "title": "Influenza vaccine",
+      "sub": ""
+     },
+     "detail": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "stay",
+      "t": "2026-01-28T21:40:00",
+      "title": "Hospital stay \u00b7 Northfield General",
+      "sub": "Fever",
+      "end": "2026-02-01T14:10:00"
+     },
+     "detail": {
+      "type": "stay",
+      "discharge": true,
+      "where": "Northfield General"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "med",
+      "t": "2026-03-05",
+      "title": "Iron 65 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "1 daily",
+      "end": "2026-06-01"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "imaging",
+      "t": "2026-02-20",
+      "title": "Chest X-ray",
+      "sub": "Riverside Imaging"
+     },
+     "detail": {
+      "type": "result",
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Clear lungs."
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Made up",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-03-02T08:30:00",
+      11.4,
+      12.0,
+      15.5,
+      "L",
+      "11.4",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-03-02T08:30:00",
+      250,
+      150,
+      400,
+      "",
+      "250",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-03-02T08:30:00",
+      20,
+      null,
+      null,
+      "A",
+      "20",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC W/O DIFF",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Platelet Count",
+      "unit": "10*3/uL",
+      "panel": "CBC W/O DIFF",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Vitamin D",
+      "unit": "ng/mL",
+      "panel": "VITAMIN D, 25-HYDROXY",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Color of Urine",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-03-02T08:30:00",
+        "Yellow"
+       ]
+      ]
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 11
+    },
+    {
+     "name": "series",
+     "seq": 4
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "CBC W/O DIFF",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "CBC W/O DIFF",
+      "provider": "Dr. Avery Lin",
+      "status": "Final",
+      "rows": [
+       [
+        "Hemoglobin",
+        "11.4",
+        "g/dL",
+        "12.0 - 15.5",
+        "L"
+       ],
+       [
+        "Platelet Count",
+        "250",
+        "10*3/uL",
+        "150-400",
+        ""
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "VITAMIN D, 25-HYDROXY",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "VITAMIN D, 25-HYDROXY",
+      "provider": "Dr. Avery Lin",
+      "status": "Preliminary",
+      "rows": [
+       [
+        "Vitamin D",
+        "20",
+        "ng/mL",
+        "30 - 100",
+        "A"
+       ],
+       [
+        "Color of Urine",
+        "Yellow",
+        "",
+        "Yellow",
+        ""
+       ]
+      ],
+      "specimen": "Blood",
+      "lab": "Riverbend Lab",
+      "dx": [
+       "Anemia",
+       "Fatigue"
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "lab",
+      "t": "2026-03-02T08:30:00",
+      "title": "4 lab results",
+      "sub": "CBC W/O DIFF, VITAMIN D",
+      "abn": 2
+     },
+     "detail": {
+      "type": "labday",
+      "ids": [
+       1,
+       2
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-02T09:00:00",
+      "title": "Office visit",
+      "sub": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic"
+     },
+     "detail": {
+      "type": "visit",
+      "who": "Dr. Ana P\u00e9rez",
+      "where": "Riverbend Clinic",
+      "dx": "Anemia",
+      "procs": [
+       "Blood draw"
+      ],
+      "note": "See <a href=\"https://example.org/x\">the plan</a>.<br>TSH <a lot below 5"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "claim",
+      "t": "2026-03-02T12:00:00",
+      "title": "Office visit",
+      "sub": "Example Health Plan"
+     },
+     "detail": {
+      "type": "claim",
+      "insurer": "Example Health Plan"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "letter",
+      "t": "2026-04-22",
+      "title": "After-visit letter",
+      "sub": "Riverbend Clinic"
+     },
+     "detail": {
+      "type": "letter",
+      "html": "<h3>Plan</h3><p>Iron,&nbsp;daily.</p><script>alert(1)</script>"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "message",
+      "t": "2026-04-23T19:05:00Z",
+      "title": "Iron",
+      "sub": "2 messages"
+     },
+     "detail": {
+      "type": "conversation",
+      "messages": [
+       {
+        "from": "You",
+        "t": "2026-04-23T19:05:00Z",
+        "body": "With food?",
+        "att": []
+       },
+       {
+        "from": "Dr. Ana P\u00e9rez",
+        "t": "2026-04-24T02:05:00Z",
+        "body": "<div>Yes.</div>",
+        "att": [
+         "Leaflet.pdf"
+        ]
+       }
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "immunization",
+      "t": "2026-02-01",
+      "title": "Influenza vaccine",
+      "sub": ""
+     },
+     "detail": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "stay",
+      "t": "2026-01-28T21:40:00",
+      "title": "Hospital stay \u00b7 Northfield General",
+      "sub": "Fever",
+      "end": "2026-02-01T14:10:00"
+     },
+     "detail": {
+      "type": "stay",
+      "discharge": true,
+      "where": "Northfield General"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "med",
+      "t": "2026-03-05",
+      "title": "Iron 65 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "1 daily",
+      "end": "2026-06-01"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "imaging",
+      "t": "2026-02-20",
+      "title": "Chest X-ray",
+      "sub": "Riverside Imaging"
+     },
+     "detail": {
+      "type": "result",
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Clear lungs."
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "labitem",
+      "t": "2026-03-02T08:30:00",
+      "title": "Outside panel",
+      "sub": "Dr. Avery Lin \u00b7 Final",
+      "hidden": 1
+     },
+     "detail": {
+      "type": "result",
+      "order": "Outside panel",
+      "provider": "Dr. Avery Lin",
+      "status": "Final",
+      "rows": [
+       [
+        "Hemoglobin",
+        "114",
+        "g/L",
+        "120-155",
+        "L"
+       ]
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "lab",
+      "t": "2026-03-02T08:30:00",
+      "title": "1 lab result",
+      "sub": "Outside panel"
+     },
+     "detail": {
+      "type": "labday",
+      "ids": [
+       12
+      ]
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Made up",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 2,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-03-02T08:30:00",
+      11.4,
+      12.0,
+      15.5,
+      "L",
+      "11.4",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-03-02T08:30:00",
+      250,
+      150,
+      400,
+      "",
+      "250",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-03-02T08:30:00",
+      20,
+      null,
+      null,
+      "A",
+      "20",
+      ""
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 2,
+     "series_id": 5,
+     "body": [
+      "2026-03-02T08:30:00",
+      114,
+      120,
+      155,
+      "L",
+      "114",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC W/O DIFF",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Platelet Count",
+      "unit": "10*3/uL",
+      "panel": "CBC W/O DIFF",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Vitamin D",
+      "unit": "ng/mL",
+      "panel": "VITAMIN D, 25-HYDROXY",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Color of Urine",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-03-02T08:30:00",
+        "Yellow"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/L",
+      "panel": "Outside panel",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "settings": [
+    {
+     "id": 1,
+     "key": "dates.timeZone",
+     "profile_id": null,
+     "user_id": 1,
+     "value": "America/New_York",
+     "sealed": null,
+     "changed": 1797008400,
+     "changed_by": null
+    },
+    {
+     "id": 2,
+     "key": "dates.format",
+     "profile_id": null,
+     "user_id": 1,
+     "value": "mdy",
+     "sealed": null,
+     "changed": 1797008400,
+     "changed_by": null
+    },
+    {
+     "id": 3,
+     "key": "units",
+     "profile_id": null,
+     "user_id": 1,
+     "value": {
+      "lab": "reported",
+      "weight": "reported",
+      "temperature": "reported",
+      "height": "reported"
+     },
+     "sealed": null,
+     "changed": 1797008400,
+     "changed_by": null
+    },
+    {
+     "id": 4,
+     "key": "labNicknames",
+     "profile_id": 1,
+     "user_id": null,
+     "value": null,
+     "sealed": {
+      "Hemoglobin": "Hb"
+     },
+     "changed": 1797008520,
+     "changed_by": null
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 13
+    },
+    {
+     "name": "series",
+     "seq": 5
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      },
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Office visit",
+       "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=stay",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=visit",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Office visit",
+       "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=lab",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=imaging",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=immunization",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=message",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=letter",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?kind=med",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=iron",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 3,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 0
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 0
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=ir",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 2,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 0
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 0
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 0
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=nothing+has+this",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 0
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 0
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 0
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 0
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 0
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": "Nothing has this as you typed it. Searched: the names of records, tests, allergies, conditions, medications and appointments, messages, comments, reports, letters, notes, and the documents Sanguity can read.",
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=iron&kind=visit",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 3,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 0
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 0
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": "Nothing of this kind has it. 3 other records do.",
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/7",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 7,
+   "kind": "message",
+   "kind_said": "Messages",
+   "title": "Iron",
+   "under": "2 messages",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-04-23",
+   "at": "2026-04-23T15:05",
+   "end": null,
+   "lines": [
+    {
+     "label": "You",
+     "said": "With food?",
+     "at": "2026-04-23T15:05"
+    },
+    {
+     "label": "Dr. Ana P\u00e9rez",
+     "said": "Yes.",
+     "at": "2026-04-23T22:05"
+    },
+    {
+     "label": "Attachments",
+     "said": "Leaflet.pdf"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/6",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 6,
+   "kind": "letter",
+   "kind_said": "Letter",
+   "title": "After-visit letter",
+   "under": "Riverbend Clinic",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-04-22",
+   "at": null,
+   "end": null,
+   "lines": [
+    {
+     "label": "Letter",
+     "said": "Plan\nIron, daily."
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/10",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 10,
+   "kind": "med",
+   "kind_said": "Medication",
+   "title": "Iron 65 mg",
+   "under": "Medication",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-03-05",
+   "at": null,
+   "end": null,
+   "lines": [
+    {
+     "label": "Instructions",
+     "said": "1 daily"
+    },
+    {
+     "label": "Listed since",
+     "said": "2026-03-05",
+     "date": true
+    },
+    {
+     "label": "Stopped",
+     "said": "2026-06-01",
+     "date": true
+    },
+    {
+     "label": "Note",
+     "said": "From the clinic's medication list. The date is when it was recorded there, not necessarily when you started it."
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 4,
+   "kind": "visit",
+   "kind_said": "Visit",
+   "title": "Office visit",
+   "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-03-02",
+   "at": "2026-03-02T09:00",
+   "end": null,
+   "lines": [
+    {
+     "label": "Provider",
+     "said": "Dr. Ana P\u00e9rez"
+    },
+    {
+     "label": "Location",
+     "said": "Riverbend Clinic"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia"
+    },
+    {
+     "label": "Recorded that day",
+     "said": "Blood draw"
+    },
+    {
+     "label": "Note",
+     "said": "See the plan.\nTSH <a lot below 5"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 3,
+   "kind": "lab",
+   "kind_said": "Lab results",
+   "title": "4 lab results",
+   "under": "CBC w/o diff, Vitamin D",
+   "flag": "flagged",
+   "flag_said": "2 outside range or flagged",
+   "day": "2026-03-02",
+   "at": "2026-03-02T08:30",
+   "end": null,
+   "lines": [
+    {
+     "label": "Results",
+     "said": "4"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Status",
+     "said": "Final",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Hb",
+     "said": "11.4 g/dL",
+     "flag": "low",
+     "flag_said": "Low",
+     "range_said": "Range 12\u201315.5",
+     "place": 0.16428571428571434,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Platelets",
+     "said": "250 10\u00b3/\u00b5L",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range 150\u2013400",
+     "place": 0.45,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Status",
+     "said": "Preliminary",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Specimen",
+     "said": "Blood",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia; Fatigue",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Vitamin D",
+     "said": "20 ng/mL",
+     "flag": "flagged",
+     "flag_said": "Flagged",
+     "range_said": "Range 30\u2013100",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Color of Urine",
+     "said": "Yellow",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range: Yellow",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide",
+    "same"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": [
+    {
+     "ref": "144aa0cf0861066bf2583c1a943d94e5",
+     "said": "Hemoglobin 11.4 g/dL. Possibly the same result as Hemoglobin 114 g/L, in: Health records file",
+     "day": "2026-03-02"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/13",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 13,
+   "kind": "lab",
+   "kind_said": "Lab results",
+   "title": "1 lab result",
+   "under": "Outside panel",
+   "flag": "flagged",
+   "flag_said": "1 outside range",
+   "day": "2026-03-02",
+   "at": "2026-03-02T08:30",
+   "end": null,
+   "lines": [
+    {
+     "label": "Results",
+     "said": "1"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "Outside panel"
+    },
+    {
+     "label": "Status",
+     "said": "Final",
+     "group": "Outside panel"
+    },
+    {
+     "label": "Hb",
+     "said": "11.4 g/dL",
+     "flag": "low",
+     "flag_said": "Low",
+     "range_said": "Range 12\u201315.5",
+     "place": 0.16428571428571434,
+     "group": "Outside panel"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide",
+    "same"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": [
+    {
+     "ref": "144aa0cf0861066bf2583c1a943d94e5",
+     "said": "Hemoglobin 114 g/L. Possibly the same result as Hemoglobin 11.4 g/dL, in: Health records file",
+     "day": "2026-03-02"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/11",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 11,
+   "kind": "imaging",
+   "kind_said": "Imaging",
+   "title": "Chest X-ray",
+   "under": "Riverside Imaging",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-02-20",
+   "at": null,
+   "end": null,
+   "lines": [
+    {
+     "label": "Impression",
+     "said": "Clear lungs."
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/8",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 8,
+   "kind": "immunization",
+   "kind_said": "Immunization",
+   "title": "Influenza vaccine",
+   "under": "Immunization",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-02-01",
+   "at": null,
+   "end": null,
+   "lines": [
+    {
+     "label": "Vaccine",
+     "said": "Influenza vaccine"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/9",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 9,
+   "kind": "stay",
+   "kind_said": "Hospital stay",
+   "title": "Hospital stay \u00b7 Northfield General",
+   "under": "Fever",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-01-28",
+   "at": "2026-01-28T21:40",
+   "end": "2026-02-01",
+   "lines": [
+    {
+     "label": "Where",
+     "said": "Northfield General"
+    },
+    {
+     "label": "Admitted",
+     "said": "2026-01-28T21:40",
+     "date": true
+    },
+    {
+     "label": "Discharged",
+     "said": "2026-02-01T14:10",
+     "date": true
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/999999",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "That record isn't here any more."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 4,
+   "action": "rename",
+   "title": "Yearly check-up"
+  },
+  "status": 201,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 4,
+   "kind": "visit",
+   "kind_said": "Visit",
+   "title": "Yearly check-up",
+   "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-03-02",
+   "at": "2026-03-02T09:00",
+   "end": null,
+   "lines": [
+    {
+     "label": "Provider",
+     "said": "Dr. Ana P\u00e9rez"
+    },
+    {
+     "label": "Location",
+     "said": "Riverbend Clinic"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia"
+    },
+    {
+     "label": "Recorded that day",
+     "said": "Blood draw"
+    },
+    {
+     "label": "Note",
+     "said": "See the plan.\nTSH <a lot below 5"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [
+    {
+     "id": 1,
+     "said": "Renamed \u201cOffice visit\u201d to \u201cYearly check-up\u201d",
+     "n": 1
+    }
+   ],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      },
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Yearly check-up",
+       "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 4,
+   "action": "rename",
+   "title": " "
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Type a title."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 4,
+   "action": "rename",
+   "title": "Check-up with Dr. P\u00e9rez"
+  },
+  "status": 201,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 4,
+   "kind": "visit",
+   "kind_said": "Visit",
+   "title": "Check-up with Dr. P\u00e9rez",
+   "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-03-02",
+   "at": "2026-03-02T09:00",
+   "end": null,
+   "lines": [
+    {
+     "label": "Provider",
+     "said": "Dr. Ana P\u00e9rez"
+    },
+    {
+     "label": "Location",
+     "said": "Riverbend Clinic"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia"
+    },
+    {
+     "label": "Recorded that day",
+     "said": "Blood draw"
+    },
+    {
+     "label": "Note",
+     "said": "See the plan.\nTSH <a lot below 5"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [
+    {
+     "id": 2,
+     "said": "Renamed \u201cOffice visit\u201d to \u201cCheck-up with Dr. P\u00e9rez\u201d",
+     "n": 1
+    }
+   ],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      },
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Check-up with Dr. P\u00e9rez",
+       "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/edits/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such edit."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/edits/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "n": 1
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 4,
+   "action": "date",
+   "t": "2026-06-05"
+  },
+  "status": 201,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 4,
+   "kind": "visit",
+   "kind_said": "Visit",
+   "title": "Office visit",
+   "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-06-05",
+   "at": "2026-06-05T09:00",
+   "end": null,
+   "lines": [
+    {
+     "label": "Provider",
+     "said": "Dr. Ana P\u00e9rez"
+    },
+    {
+     "label": "Location",
+     "said": "Riverbend Clinic"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia"
+    },
+    {
+     "label": "Recorded that day",
+     "said": "Blood draw"
+    },
+    {
+     "label": "Note",
+     "said": "See the plan.\nTSH <a lot below 5"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [
+    {
+     "id": 3,
+     "said": "Date of \u201cOffice visit\u201d changed",
+     "n": 1,
+     "from": "2026-03-02T09:00",
+     "to": "2026-06-05T09:00"
+    }
+   ],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-06",
+     "rows": [
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Office visit",
+       "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-05",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/edits/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "n": 1
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 4,
+   "action": "date",
+   "t": "2026-06-05T07:45"
+  },
+  "status": 201,
+  "answer": {
+   "id": 4
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 4,
+   "kind": "visit",
+   "kind_said": "Visit",
+   "title": "Office visit",
+   "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-06-05",
+   "at": "2026-06-05T07:45",
+   "end": null,
+   "lines": [
+    {
+     "label": "Provider",
+     "said": "Dr. Ana P\u00e9rez"
+    },
+    {
+     "label": "Location",
+     "said": "Riverbend Clinic"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia"
+    },
+    {
+     "label": "Recorded that day",
+     "said": "Blood draw"
+    },
+    {
+     "label": "Note",
+     "said": "See the plan.\nTSH <a lot below 5"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [
+    {
+     "id": 4,
+     "said": "Date of \u201cOffice visit\u201d changed",
+     "n": 1,
+     "from": "2026-03-02T09:00",
+     "to": "2026-06-05T07:45"
+    }
+   ],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-06",
+     "rows": [
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Office visit",
+       "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-05",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/edits/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "n": 1
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 6,
+   "action": "date",
+   "t": "2026-04-20"
+  },
+  "status": 201,
+  "answer": {
+   "id": 5
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 4,
+   "kind": "visit",
+   "kind_said": "Visit",
+   "title": "Office visit",
+   "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-03-02",
+   "at": "2026-03-02T09:00",
+   "end": null,
+   "lines": [
+    {
+     "label": "Provider",
+     "said": "Dr. Ana P\u00e9rez"
+    },
+    {
+     "label": "Location",
+     "said": "Riverbend Clinic"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia"
+    },
+    {
+     "label": "Recorded that day",
+     "said": "Blood draw"
+    },
+    {
+     "label": "Note",
+     "said": "See the plan.\nTSH <a lot below 5"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-20",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      },
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Office visit",
+       "under": "Dr. Ana P\u00e9rez \u00b7 Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 9,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/edits/5",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "n": 1
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 4,
+   "action": "hide"
+  },
+  "status": 201,
+  "answer": {
+   "id": 6
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/4",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "That record isn't here any more."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "message",
+       "title": "Iron",
+       "under": "2 messages",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-23",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "After-visit letter",
+       "under": "Riverbend Clinic",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-22",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "med",
+       "title": "Iron 65 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-05",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "lab",
+       "title": "4 lab results",
+       "under": "CBC w/o diff, Vitamin D",
+       "flag": "flagged",
+       "flag_said": "2 outside range or flagged",
+       "day": "2026-03-02",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "lab",
+       "title": "1 lab result",
+       "under": "Outside panel",
+       "flag": "flagged",
+       "flag_said": "1 outside range",
+       "day": "2026-03-02",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 11,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Riverside Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "immunization",
+       "title": "Influenza vaccine",
+       "under": "Immunization",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "stay",
+       "title": "Hospital stay \u00b7 Northfield General",
+       "under": "Fever",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 8,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "lab",
+      "label": "Labs",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "immunization",
+      "label": "Immunizations",
+      "n": 1
+     },
+     {
+      "kind": "message",
+      "label": "Messages",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 1
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:15:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/edits/6",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "n": 1
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:16:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/edits",
+  "body": {
+   "event": 999999,
+   "action": "rename",
+   "title": "X"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "There's no such event in this profile's records."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 3,
+   "kind": "lab",
+   "kind_said": "Lab results",
+   "title": "4 lab results",
+   "under": "CBC w/o diff, Vitamin D",
+   "flag": "flagged",
+   "flag_said": "2 outside range or flagged",
+   "day": "2026-03-02",
+   "at": "2026-03-02T08:30",
+   "end": null,
+   "lines": [
+    {
+     "label": "Results",
+     "said": "4"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Status",
+     "said": "Final",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Hb",
+     "said": "11.4 g/dL",
+     "flag": "low",
+     "flag_said": "Low",
+     "range_said": "Range 12\u201315.5",
+     "place": 0.16428571428571434,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Platelets",
+     "said": "250 10\u00b3/\u00b5L",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range 150\u2013400",
+     "place": 0.45,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Status",
+     "said": "Preliminary",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Specimen",
+     "said": "Blood",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia; Fatigue",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Vitamin D",
+     "said": "20 ng/mL",
+     "flag": "flagged",
+     "flag_said": "Flagged",
+     "range_said": "Range 30\u2013100",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Color of Urine",
+     "said": "Yellow",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range: Yellow",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide",
+    "same"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": [
+    {
+     "ref": "144aa0cf0861066bf2583c1a943d94e5",
+     "said": "Hemoglobin 11.4 g/dL. Possibly the same result as Hemoglobin 114 g/L, in: Health records file",
+     "day": "2026-03-02"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:17:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/same",
+  "body": {
+   "ref": "144aa0cf0861066bf2583c1a943d94e5",
+   "same": true
+  },
+  "status": 201,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 3,
+   "kind": "lab",
+   "kind_said": "Lab results",
+   "title": "4 lab results",
+   "under": "CBC w/o diff, Vitamin D",
+   "flag": "flagged",
+   "flag_said": "2 outside range or flagged",
+   "day": "2026-03-02",
+   "at": "2026-03-02T08:30",
+   "end": null,
+   "lines": [
+    {
+     "label": "Results",
+     "said": "4"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Status",
+     "said": "Final",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Hb",
+     "said": "11.4 g/dL",
+     "flag": "low",
+     "flag_said": "Low",
+     "range_said": "Range 12\u201315.5",
+     "place": 0.16428571428571434,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Platelets",
+     "said": "250 10\u00b3/\u00b5L",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range 150\u2013400",
+     "place": 0.45,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Status",
+     "said": "Preliminary",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Specimen",
+     "said": "Blood",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia; Fatigue",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Vitamin D",
+     "said": "20 ng/mL",
+     "flag": "flagged",
+     "flag_said": "Flagged",
+     "range_said": "Range 30\u2013100",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Color of Urine",
+     "said": "Yellow",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range: Yellow",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [
+    {
+     "id": 1,
+     "said": "Hemoglobin. Also in: Health records file"
+    }
+   ],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:18:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/same",
+  "body": {
+   "ref": "144aa0cf0861066bf2583c1a943d94e5",
+   "same": true
+  },
+  "status": 409,
+  "answer": {
+   "detail": "These two results aren't flagged as possibly the same any more. Reload the page."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:19:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/same/1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:20:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/same/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such link."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:21:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/same",
+  "body": {
+   "ref": "144aa0cf0861066bf2583c1a943d94e5",
+   "same": false
+  },
+  "status": 201,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 3,
+   "kind": "lab",
+   "kind_said": "Lab results",
+   "title": "4 lab results",
+   "under": "CBC w/o diff, Vitamin D",
+   "flag": "flagged",
+   "flag_said": "2 outside range or flagged",
+   "day": "2026-03-02",
+   "at": "2026-03-02T08:30",
+   "end": null,
+   "lines": [
+    {
+     "label": "Results",
+     "said": "4"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Status",
+     "said": "Final",
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Hb",
+     "said": "11.4 g/dL",
+     "flag": "low",
+     "flag_said": "Low",
+     "range_said": "Range 12\u201315.5",
+     "place": 0.16428571428571434,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Platelets",
+     "said": "250 10\u00b3/\u00b5L",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range 150\u2013400",
+     "place": 0.45,
+     "group": "CBC w/o diff"
+    },
+    {
+     "label": "Ordered by",
+     "said": "Dr. Avery Lin",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Status",
+     "said": "Preliminary",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Lab",
+     "said": "Riverbend Lab",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Specimen",
+     "said": "Blood",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Diagnosis",
+     "said": "Anemia; Fatigue",
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Vitamin D",
+     "said": "20 ng/mL",
+     "flag": "flagged",
+     "flag_said": "Flagged",
+     "range_said": "Range 30\u2013100",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Color of Urine",
+     "said": "Yellow",
+     "flag": null,
+     "flag_said": null,
+     "range_said": "Range: Yellow",
+     "place": null,
+     "group": "Vitamin D, 25-hydroxy"
+    },
+    {
+     "label": "Source",
+     "said": "Health records file"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:22:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/same",
+  "body": {
+   "ref": "144aa0cf0861066bf2583c1a943d94e5",
+   "same": false
+  },
+  "status": 409,
+  "answer": {
+   "detail": "These two results aren't flagged as possibly the same any more. Reload the page."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:23:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/same/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:24:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/same/2",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such link."
+  },
+  "reminders": null
+ }
+]

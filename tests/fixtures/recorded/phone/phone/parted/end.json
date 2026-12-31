@@ -1,0 +1,1485 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 2,
+     "bytes": 189
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 2,
+     "bytes": 189
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008760,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 2,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "to": "Otherol 5 mg"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "to": "Otherol 5 mg"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797008940,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009060,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009120,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 2,
+     "bytes": 189
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797009180,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 3,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 13,
+    "at": 1797009300,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 4,
+     "files": 2,
+     "bytes": 189
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 14,
+    "at": 1797009360,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 4,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 15,
+    "at": 1797009420,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 16,
+    "at": 1797009480,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 5,
+     "files": 2,
+     "bytes": 290
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 17,
+    "at": 1797009540,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 5,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 18,
+    "at": 1797009660,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "to": "Otherol 5 mg"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 19,
+    "at": 1797009720,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 20,
+    "at": 1797009780,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "to": "Otherol 5 mg"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 21,
+    "at": 1797009840,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Splitol 5 mg",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 22,
+    "at": 1797009900,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 6,
+     "files": 2,
+     "bytes": 384
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 23,
+    "at": 1797009960,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 6,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "restored": {
+      "corrections": 1
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 24,
+    "at": 1797010020,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 6,
+     "origin": "upload",
+     "importer": "sanguity",
+     "label": "Sanguity export",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "uploads": [
+      6
+     ]
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-10-01T10:00:00",
+     "k": "med",
+     "title": "Splitol 5 mg",
+     "key": "fict:visit:32",
+     "ver": {
+      "of": "2026-10-01"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6a3e65227a383f0be5767f1c9911363f"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 2,
+    "body": {
+     "t": "2025-01-08T10:00:00",
+     "k": "med",
+     "title": "Splitol 5 mg",
+     "key": "fict:visit:31",
+     "ver": {
+      "of": "2025-01-08"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "79bbfec3eabdd67e7f4c4073afd23780"
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "import_id": 3,
+    "body": {
+     "t": "2026-10-01T10:00:00",
+     "k": "med",
+     "title": "Splitol 5 mg",
+     "key": "fict:visit:32",
+     "ver": {
+      "of": "2026-10-01"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6a3e65227a383f0be5767f1c9911363f"
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "import_id": 4,
+    "body": {
+     "t": "2025-01-08T10:00:00",
+     "k": "med",
+     "title": "Splitol 5 mg",
+     "key": "fict:visit:31",
+     "ver": {
+      "of": "2025-01-08"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "79bbfec3eabdd67e7f4c4073afd23780"
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "import_id": 5,
+    "body": {
+     "t": "2026-10-01T10:00:00",
+     "k": "med",
+     "title": "Splitol 5 mg",
+     "key": "fict:visit:32",
+     "ver": {
+      "of": "2026-10-01"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6a3e65227a383f0be5767f1c9911363f"
+   },
+   {
+    "id": 6,
+    "profile_id": 3,
+    "import_id": 5,
+    "body": {
+     "t": "2025-01-08T10:00:00",
+     "k": "med",
+     "title": "Splitol 5 mg",
+     "key": "fict:visit:31",
+     "ver": {
+      "of": "2026-10-01"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "79bbfec3eabdd67e7f4c4073afd23780"
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 2,
+    "import_id": 6,
+    "at": 1797010020,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 6,
+     "name": null,
+     "at": 1797009960,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 6,
+     "upload": 6,
+     "files": [
+      "README.txt",
+      "data.json"
+     ],
+     "file_count": 2,
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-05-01",
+      "to": "2026-05-01"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": "What was set for \u201cOtherol 5 mg\u201d is now under \u201cSplitol 5 mg\u201d, which you already had: 1 tablet at 8:00 AM and 1 tablet at 8:00 PM every day; 2 logged doses.",
+     "notes": [
+      {
+       "open": true,
+       "said": "What was set for \u201cOtherol 5 mg\u201d is now under \u201cSplitol 5 mg\u201d, which you already had: 1 tablet at 8:00 AM and 1 tablet at 8:00 PM every day; 2 logged doses.",
+       "read": false
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "at": 1797008760,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {
+       "med_doses": {
+        "1": 0,
+        "2": 0
+       },
+       "med_reminders": {
+        "1": 0
+       }
+      },
+      "sets": [
+       [
+        "splitol",
+        "Splitol 5 mg",
+        1
+       ]
+      ]
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "at": 1797009180,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {
+       "med_doses": {},
+       "med_reminders": {}
+      },
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "at": 1797009360,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {
+       "med_doses": {
+        "3": 0,
+        "4": 0
+       },
+       "med_reminders": {
+        "2": 0
+       }
+      },
+      "sets": [
+       [
+        "splitol",
+        "Splitol 5 mg",
+        3
+       ]
+      ]
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "at": 1797009540,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {
+       "med_doses": {
+        "5": 0,
+        "6": 0
+       },
+       "med_reminders": {
+        "3": 0
+       }
+      },
+      "sets": [
+       [
+        "splitol",
+        "Splitol 5 mg",
+        6,
+        5
+       ]
+      ]
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 1,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-08",
+      "to": "2025-01-08"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 2,
+    "created": 1797008700,
+    "started": 1797008700,
+    "finished": 1797008760,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 3,
+    "created": 1797009120,
+    "started": 1797009120,
+    "finished": 1797009180,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "upload_id": 4,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-08",
+      "to": "2025-01-08"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 4,
+    "created": 1797009300,
+    "started": 1797009300,
+    "finished": 1797009360,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "upload_id": 5,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-08",
+      "to": "2026-10-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 5,
+    "created": 1797009480,
+    "started": 1797009480,
+    "finished": 1797009540,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 6,
+    "profile_id": 2,
+    "upload_id": 6,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-05-01",
+      "to": "2026-05-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "restored": {
+      "corrections": 1
+     },
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": null,
+    "created": 1797009900,
+    "started": 1797009900,
+    "finished": 1797009960,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   },
+   {
+    "k": "labmaps_rev",
+    "sealed": false,
+    "v": "2"
+   }
+  ],
+  "gone": [
+   {
+    "k": "labmaps_rev",
+    "sealed": false,
+    "v": "1"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "import_id": 0,
+    "at": 1797009060
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "import_id": 0,
+    "at": 1797009420
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 2,
+    "name": "File",
+    "created": 1797009060,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 11,
+    "settings_seeded": 0,
+    "uid": "292e0d64f10ad3e3b79254db87e84af6"
+   },
+   {
+    "id": 3,
+    "name": "Both",
+    "created": 1797009420,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 10,
+    "settings_seeded": 0,
+    "uid": "5ea54ca42ea3e5c5afb67bff39f5c150"
+   }
+  ],
+  "gone": [
+   {
+    "id": 2,
+    "name": "File",
+    "created": 1797009060,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 5,
+    "settings_seeded": 0,
+    "uid": "292e0d64f10ad3e3b79254db87e84af6"
+   },
+   {
+    "id": 3,
+    "name": "Both",
+    "created": 1797009420,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 4,
+    "settings_seeded": 0,
+    "uid": "5ea54ca42ea3e5c5afb67bff39f5c150"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 6
+   },
+   {
+    "name": "uploads",
+    "seq": 6
+   },
+   {
+    "name": "jobs",
+    "seq": 6
+   },
+   {
+    "name": "events",
+    "seq": 7
+   },
+   {
+    "name": "edits",
+    "seq": 5
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 5
+   },
+   {
+    "name": "uploads",
+    "seq": 5
+   },
+   {
+    "name": "jobs",
+    "seq": 5
+   },
+   {
+    "name": "events",
+    "seq": 6
+   },
+   {
+    "name": "edits",
+    "seq": 2
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 189,
+    "manifest": [
+     {
+      "f": "e189a9c75db7a650e439718e9fbccd35",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "6725ad53bcf7d24607c47ae2209944bd",
+      "p": "data.json",
+      "n": 172,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797008700,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 189,
+    "manifest": [
+     {
+      "f": "042824963fd585db1093d398d183a3b8",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "1a92f77a1b6330cfa7d1f44c53d9240e",
+      "p": "data.json",
+      "n": 172,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "created": 1797009120,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 189,
+    "manifest": [
+     {
+      "f": "95c489da52c75539b03b22adf4355024",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "74a8f986da32caf28351168975c28a76",
+      "p": "data.json",
+      "n": 172,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "created": 1797009300,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 189,
+    "manifest": [
+     {
+      "f": "ccd3a737174c14fc71c7fa7f36585e77",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "2e0c906f5b2dc4a5679cd05417a50327",
+      "p": "data.json",
+      "n": 172,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "created": 1797009480,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 290,
+    "manifest": [
+     {
+      "f": "204a853dfd113ce2a88b6d5fbba43101",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "aa6af1e3e7cbb6506eb43ee3c9a4cde5",
+      "p": "data.json",
+      "n": 273,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 6,
+    "profile_id": 2,
+    "created": 1797009900,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 2,
+    "bytes": 384,
+    "manifest": null,
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/1/e189a9c75db7a650e439718e9fbccd35",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/1/uploads/1/6725ad53bcf7d24607c47ae2209944bd",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 32, \"t\": \"2026-10-01T10:00:00\", \"k\": \"med\", \"title\": \"Splitol 5 mg\", \"key\": \"fict:visit:32\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/1/uploads/2/042824963fd585db1093d398d183a3b8",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/1a92f77a1b6330cfa7d1f44c53d9240e",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 31, \"t\": \"2025-01-08T10:00:00\", \"k\": \"med\", \"title\": \"Splitol 5 mg\", \"key\": \"fict:visit:31\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/2/uploads/3/95c489da52c75539b03b22adf4355024",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/2/uploads/3/74a8f986da32caf28351168975c28a76",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 32, \"t\": \"2026-10-01T10:00:00\", \"k\": \"med\", \"title\": \"Splitol 5 mg\", \"key\": \"fict:visit:32\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/2/uploads/4/ccd3a737174c14fc71c7fa7f36585e77",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/2/uploads/4/2e0c906f5b2dc4a5679cd05417a50327",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 31, \"t\": \"2025-01-08T10:00:00\", \"k\": \"med\", \"title\": \"Splitol 5 mg\", \"key\": \"fict:visit:31\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/3/uploads/5/204a853dfd113ce2a88b6d5fbba43101",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/3/uploads/5/aa6af1e3e7cbb6506eb43ee3c9a4cde5",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 32, \"t\": \"2026-10-01T10:00:00\", \"k\": \"med\", \"title\": \"Splitol 5 mg\", \"key\": \"fict:visit:32\"}, {\"id\": 31, \"t\": \"2025-01-08T10:00:00\", \"k\": \"med\", \"title\": \"Splitol 5 mg\", \"key\": \"fict:visit:31\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

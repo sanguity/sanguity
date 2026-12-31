@@ -1,0 +1,199 @@
+{
+ "day": "2026-11-09",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [
+    {
+     "med": "fillsched",
+     "name": "Fillsched 5 mg tablet",
+     "at": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null,
+     "tz": "UTC"
+    },
+    {
+     "med": "fillninety",
+     "name": "Fillninety 10 mg tablet",
+     "at": "09:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null,
+     "tz": "UTC"
+    },
+    {
+     "med": "fillsched",
+     "name": "Fillsched 5 mg tablet",
+     "at": "14:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null,
+     "tz": "UTC"
+    },
+    {
+     "med": "fillsched",
+     "name": "Fillsched 5 mg tablet",
+     "at": "20:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null,
+     "tz": "UTC"
+    }
+   ],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [
+  {
+   "med": "filltwice",
+   "name": "Filltwice 20 mg tablet",
+   "days_left": 0,
+   "end": "2026-11-09"
+  },
+  {
+   "med": "fillsched",
+   "name": "Fillsched 5 mg tablet",
+   "days_left": 8,
+   "end": "2026-11-17"
+  },
+  {
+   "med": "fillonly",
+   "name": "Fillonly 10 mg tablet",
+   "days_left": 21,
+   "end": "2026-11-30"
+  }
+ ],
+ "opens_first": false,
+ "look": {
+  "rev": "8.1794195000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794195000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794195000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "med": 4,
+        "rx": 8
+       }
+      },
+      "range": {
+       "from": "2026-09-01",
+       "to": "2026-10-28"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "med": 4,
+      "rx": 8
+     }
+    },
+    "range": {
+     "from": "2026-09-01",
+     "to": "2026-10-28"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794195000,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "fills.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 12,
+    "kinds": {
+     "med": 4,
+     "rx": 8
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-09-01",
+    "to": "2026-10-28"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

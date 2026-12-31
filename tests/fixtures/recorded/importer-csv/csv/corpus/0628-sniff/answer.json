@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-09-13",
+    "Platelet Count",
+    "negativ",
+    "U/L",
+    "two lines"
+   ],
+   [
+    "8-1-2001",
+    "Sodium",
+    "",
+    "mm/hr",
+    "two lines"
+   ],
+   [
+    "2002-10-04 14h30",
+    "Sodium",
+    "negativ",
+    "x10^3/uL",
+    ""
+   ],
+   [
+    "2004-09-12 8:30 PM",
+    "Platelet Count",
+    "1,250",
+    "mmol/L",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2005-06-01T08:30:00Z",
+    "Sodium",
+    "4",
+    "pg",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

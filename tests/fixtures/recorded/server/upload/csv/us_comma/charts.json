@@ -1,0 +1,279 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d710837180",
+    "name": "Hemoglobin",
+    "panel": "CBC",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 12.9,
+      "said": "12.9",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.17500000000000004,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1743595200000,
+      "day": "2025-04-02",
+      "value": 13.8,
+      "said": "13.8",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": null,
+      "place": 0.2875000000000001,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d710837180"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "06974346d90b0deca4b210837180",
+    "name": "CRP",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1743595200000,
+      "day": "2025-04-02",
+      "value": 5.0,
+      "said": "<5",
+      "low": null,
+      "high": 10.0,
+      "range_said": "< 10",
+      "flag": null,
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "06974346d90b0deca4b210837180"
+    ],
+    "recorded": "CRP",
+    "code": "1988-5",
+    "labs": [
+     1
+    ],
+    "test": "CRP"
+   },
+   {
+    "key": "d1fff14ea7c80f94ab7b10837180",
+    "name": "HDL cholesterol",
+    "panel": "Lipid Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 72.0,
+      "said": "72",
+      "low": 40.0,
+      "high": null,
+      "range_said": "> 40",
+      "flag": null,
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d1fff14ea7c80f94ab7b10837180"
+    ],
+    "recorded": "HDL Cholesterol",
+    "code": "2085-9",
+    "labs": [
+     2
+    ],
+    "test": "HDL Cholesterol"
+   },
+   {
+    "key": "dfb3231bcb29ca463d8510837180",
+    "name": "LDL cholesterol",
+    "panel": "Lipid Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 131.0,
+      "said": "131",
+      "low": null,
+      "high": 100.0,
+      "range_said": "< 100",
+      "flag": "high",
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb3231bcb29ca463d8510837180"
+    ],
+    "recorded": "LDL Cholesterol",
+    "code": "13457-7",
+    "labs": [
+     3
+    ],
+    "test": "LDL Cholesterol"
+   },
+   {
+    "key": "536f1a52ca901681c00110837180",
+    "name": "Platelets",
+    "panel": "CBC",
+    "unit": "K/\u00b5L",
+    "points": [
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 1200.0,
+      "said": "1,200",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 1.0,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "536f1a52ca901681c00110837180"
+    ],
+    "recorded": "Platelet Count",
+    "code": "777-3",
+    "labs": [
+     4
+    ],
+    "test": "Platelet Count"
+   },
+   {
+    "key": "8e87f1556225cd4ae3f510837180",
+    "name": "Urine Protein",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "said": "Negative",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "8e87f1556225cd4ae3f510837180"
+    ],
+    "recorded": "Urine Protein",
+    "code": "",
+    "labs": [
+     5
+    ],
+    "test": "Urine Protein"
+   }
+  ]
+ }
+]

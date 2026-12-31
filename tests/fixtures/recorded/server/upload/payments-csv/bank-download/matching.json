@@ -1,0 +1,868 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 452,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "transactions.csv",
+       "n": 452
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "RGF0ZSxEZXNjcmlwdGlvbixBbW91bnQKMDMvMDIvMjAyNixMQUtFU0lERSBDTElOSUMgKEZJQ1RJT05BTCkgQ09QQVksLTQwLjAwCjAzLzAzLzIwMjYsSEFSQk9SIE1BUktFVCAoRklDVElPTkFMKSwtODYuMjAKMDMvMDQvMjAyNixDT1JORVIgUEhBUk1BQ1kgKEZJQ1RJT05BTCkgQ0FSRCA0MTExMTExMTExMTExMTExLC0xMi41MAowMy8wNS8yMDI2LE1BUExFIENPVVJUIFJFTlRBTFMgKEZJQ1RJT05BTCkgQUNIIDAwMDEyMzQ1NDQ3MSwtMTQ1MC4wMAowMy8wNi8yMDI2LFBBWVJPTEwgRVhBTVBMRSBDTyAoRklDVElPTkFMKSwyNTAwLjAwCjAzLzA5LzIwMjYsTEFLRVNJREUgQ0xJTklDIChGSUNUSU9OQUwpIFJFRlVORCwxNS4wMAowMy8xMC8yMDI2LE5PUlRIRklFTEQgREVOVEFMIChGSUNUSU9OQUwpLC05NS4wMAowMy8xMy8yMDI2LFJJVkVSU0lERSBGVUVMIChGSUNUSU9OQUwpLC0zOC40MAo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:831e7c406345391d"
+      },
+      {
+       "d": "2026-03-03",
+       "payee": "HARBOR MARKET (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:9816e7ed2aec1e3d"
+      },
+      {
+       "d": "2026-03-04",
+       "payee": "CORNER PHARMACY (FICTIONAL) CARD \u20261111",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:04bb19918072a614",
+       "before": "payments-csv:h:b06dc43de9e15b2e"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "MAPLE COURT RENTALS (FICTIONAL) ACH \u20264471",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:4f63ba9577cae055",
+       "before": "payments-csv:h:21d6d413f430c000"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "PAYROLL EXAMPLE CO (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:2b4f0731e4220c75"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:59cc8e04d02012a5"
+      },
+      {
+       "d": "2026-03-10",
+       "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+       "group": "Dental",
+       "amount": 95.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:f6100a792b6be7c1"
+      },
+      {
+       "d": "2026-03-13",
+       "payee": "RIVERSIDE FUEL (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 38.4,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:19c31ca1b8ac42c6"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "transactions.csv"
+   ],
+   "people": null
+  },
+  "answers": {
+   "choose": {
+    "all": true,
+    "words": [
+     "clinic",
+     "dental",
+     "pharmacy"
+    ]
+   }
+  },
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-03-13"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-03-13",
+       "title": "RIVERSIDE FUEL (FICTIONAL) \u00b7 $38.40"
+      },
+      {
+       "t": "2026-03-10",
+       "title": "NORTHFIELD DENTAL (FICTIONAL) \u00b7 $95.00"
+      },
+      {
+       "t": "2026-03-09",
+       "title": "LAKESIDE CLINIC (FICTIONAL) REFUND \u00b7 $15.00 refund"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": [
+      "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 2 positive as refunds."
+     ],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 8,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-03-02",
+       "to": "2026-03-13"
+      },
+      "samples": {
+       "events": {},
+       "results": [],
+       "allergies": [],
+       "problems": [],
+       "upcoming": [],
+       "payments": [
+        {
+         "t": "2026-03-13",
+         "title": "RIVERSIDE FUEL (FICTIONAL) \u00b7 $38.40"
+        },
+        {
+         "t": "2026-03-10",
+         "title": "NORTHFIELD DENTAL (FICTIONAL) \u00b7 $95.00"
+        },
+        {
+         "t": "2026-03-09",
+         "title": "LAKESIDE CLINIC (FICTIONAL) REFUND \u00b7 $15.00 refund"
+        }
+       ],
+       "family": []
+      },
+      "duplicates": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0,
+       "changed": {
+        "n": 0,
+        "kinds": {},
+        "items": []
+       },
+       "items": [],
+       "more": 0,
+       "copies": 0,
+       "brings": {},
+       "updates": 0,
+       "updated": [],
+       "older": []
+      },
+      "total": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 8
+      },
+      "new": true,
+      "possible": [],
+      "labs": [],
+      "lab_targets": [],
+      "units": [],
+      "labs_first": false,
+      "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;schedules.0.0.0;labmaps.0.0;units.0.0.0;rule.6",
+      "signs": {
+       "transactions.csv": {
+        "out": "negative",
+        "payments": 6,
+        "refunds": 2,
+        "chosen": false
+       }
+      },
+      "choices": {
+       "total": 8,
+       "from": "2026-03-02",
+       "to": "2026-03-13",
+       "lists": [],
+       "flags": [
+        {
+         "key": "all",
+         "label": "Every row is care",
+         "on": true
+        }
+       ],
+       "words": {
+        "label": "Payees with these words",
+        "of": 8,
+        "suggested": [
+         {
+          "word": "clinic",
+          "n": 2
+         },
+         {
+          "word": "dental",
+          "n": 1
+         },
+         {
+          "word": "pharmacy",
+          "n": 1
+         }
+        ]
+       }
+      },
+      "choice": {
+       "applied": {
+        "all": true
+       },
+       "read": 8,
+       "kept": 8,
+       "left_out": []
+      }
+     },
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 452,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "transactions.csv",
+       "n": 452
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "RGF0ZSxEZXNjcmlwdGlvbixBbW91bnQKMDMvMDIvMjAyNixMQUtFU0lERSBDTElOSUMgKEZJQ1RJT05BTCkgQ09QQVksLTQwLjAwCjAzLzAzLzIwMjYsSEFSQk9SIE1BUktFVCAoRklDVElPTkFMKSwtODYuMjAKMDMvMDQvMjAyNixDT1JORVIgUEhBUk1BQ1kgKEZJQ1RJT05BTCkgQ0FSRCA0MTExMTExMTExMTExMTExLC0xMi41MAowMy8wNS8yMDI2LE1BUExFIENPVVJUIFJFTlRBTFMgKEZJQ1RJT05BTCkgQUNIIDAwMDEyMzQ1NDQ3MSwtMTQ1MC4wMAowMy8wNi8yMDI2LFBBWVJPTEwgRVhBTVBMRSBDTyAoRklDVElPTkFMKSwyNTAwLjAwCjAzLzA5LzIwMjYsTEFLRVNJREUgQ0xJTklDIChGSUNUSU9OQUwpIFJFRlVORCwxNS4wMAowMy8xMC8yMDI2LE5PUlRIRklFTEQgREVOVEFMIChGSUNUSU9OQUwpLC05NS4wMAowMy8xMy8yMDI2LFJJVkVSU0lERSBGVUVMIChGSUNUSU9OQUwpLC0zOC40MAo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:831e7c406345391d"
+      },
+      {
+       "d": "2026-03-03",
+       "payee": "HARBOR MARKET (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:9816e7ed2aec1e3d"
+      },
+      {
+       "d": "2026-03-04",
+       "payee": "CORNER PHARMACY (FICTIONAL) CARD \u20261111",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:04bb19918072a614",
+       "before": "payments-csv:h:b06dc43de9e15b2e"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "MAPLE COURT RENTALS (FICTIONAL) ACH \u20264471",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:4f63ba9577cae055",
+       "before": "payments-csv:h:21d6d413f430c000"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "PAYROLL EXAMPLE CO (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:2b4f0731e4220c75"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:59cc8e04d02012a5"
+      },
+      {
+       "d": "2026-03-10",
+       "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+       "group": "Dental",
+       "amount": 95.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:f6100a792b6be7c1"
+      },
+      {
+       "d": "2026-03-13",
+       "payee": "RIVERSIDE FUEL (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 38.4,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:19c31ca1b8ac42c6"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "transactions.csv"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-03-13"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-03-13",
+       "title": "RIVERSIDE FUEL (FICTIONAL) \u00b7 $38.40"
+      },
+      {
+       "t": "2026-03-10",
+       "title": "NORTHFIELD DENTAL (FICTIONAL) \u00b7 $95.00"
+      },
+      {
+       "t": "2026-03-09",
+       "title": "LAKESIDE CLINIC (FICTIONAL) REFUND \u00b7 $15.00 refund"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "outOfPocket.payments": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

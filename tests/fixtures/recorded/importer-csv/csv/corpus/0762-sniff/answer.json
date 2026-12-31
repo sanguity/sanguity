@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-03-08",
+    "Sodium",
+    "Positive",
+    "10",
+    "100"
+   ],
+   [
+    "20010604",
+    "CRP",
+    "0,500",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "2002-10-12",
+    "Sodium",
+    "Positive",
+    "10",
+    "100"
+   ],
+   [
+    "2002-10-12",
+    "Sodium",
+    "Positive",
+    "10",
+    "100"
+   ],
+   [
+    "04.02.2003",
+    "Platelet Count",
+    "4",
+    "3.5",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

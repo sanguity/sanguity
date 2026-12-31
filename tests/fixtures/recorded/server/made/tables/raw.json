@@ -1,0 +1,702 @@
+{
+ "problems": [
+  {
+   "name": "Essential hypertension",
+   "type": "Problem",
+   "date": "2025-01-15",
+   "status": "Active",
+   "src": "Maple Grove Clinic",
+   "code": "38341003",
+   "system": "SNOMED CT",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001",
+   "ver": {
+    "source": "Maple Grove Clinic",
+    "of": "2026-06-10"
+   }
+  },
+  {
+   "name": "Iron deficiency anemia, unspecified",
+   "type": "Diagnosis",
+   "date": "2026-03-02",
+   "status": "Resolved",
+   "src": "Maple Grove Clinic",
+   "code": "D50.9",
+   "system": "ICD-10-CM",
+   "key": "ccda:h:bcaf5271ef856cf0"
+  },
+  {
+   "name": "Allergy: Penicillin G (Hives)",
+   "type": "Allergy",
+   "date": "2010-01-01",
+   "status": "Active",
+   "src": "Maple Grove Clinic",
+   "substance": "Penicillin G",
+   "reactions": [
+    "Hives"
+   ],
+   "code": "7980",
+   "system": "RxNorm",
+   "key": "ccda:h:289d80756076a7f4"
+  }
+ ],
+ "clinicWeights": [
+  [
+   "2026-03-02T09:18:00-05:00",
+   176.4,
+   "Maple Grove Clinic"
+  ]
+ ],
+ "source": "FHIR import",
+ "upcoming": [],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "imports": {
+  "1": {
+   "label": "C-CDA health summary (XML)",
+   "origin": "upload",
+   "format": "ccda",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": 1794744000
+  },
+  "3": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "sync",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": 1794744000
+  },
+  "4": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "sync",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-01-15T12:00:00",
+   "k": "med",
+   "title": "Lisinopril 10 MG Oral Tablet",
+   "sub": "Take 1 tablet by mouth once daily \u00b7 Active",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.30^MED-3001",
+   "ver": {
+    "source": "Maple Grove Clinic",
+    "of": "2026-06-10"
+   },
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2026-03-02T08:10:00-05:00",
+   "k": "labitem",
+   "title": "CBC panel - Blood by Automated count",
+   "sub": "Final \u00b7 Maple Grove Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001",
+   "abn": 2,
+   "hidden": 1,
+   "ver": {
+    "source": "Maple Grove Clinic"
+   },
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2026-03-02T08:10:00-05:00",
+   "k": "labitem",
+   "title": "Basic metabolic panel",
+   "sub": "Final \u00b7 Maple Grove Clinic",
+   "key": "ccda:h:c2766a599fc4c901",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2026-03-02T08:10:00-05:00",
+   "k": "lab",
+   "title": "5 lab results \u00b7 Maple Grove Clinic",
+   "sub": "Basic metabolic panel, CBC panel - Blood by Automated count",
+   "key": "ccda:h:64b9f108e2de4371",
+   "abn": 3,
+   "src": "Maple Grove Clinic",
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2026-03-02T09:15:00-05:00",
+   "k": "visit",
+   "title": "Outpatient visit",
+   "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001",
+   "end": "2026-03-02T09:45:00-05:00",
+   "ver": {
+    "source": "Maple Grove Clinic",
+    "of": "2026-06-10"
+   },
+   "imp": 1
+  },
+  {
+   "id": 6,
+   "t": "2026-04-10T12:00:00",
+   "k": "med",
+   "title": "Amoxicillin 500 MG Oral Capsule",
+   "sub": "Completed",
+   "key": "ccda:h:1213dab449c50c41",
+   "imp": 1
+  },
+  {
+   "id": 7,
+   "t": "2026-04-10T14:30:00-05:00",
+   "k": "stay",
+   "title": "Hospital stay \u00b7 Maple Grove Clinic",
+   "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights",
+   "key": "ccda:h:14a87887f17aef63:stay",
+   "end": "2026-04-13T11:00:00-05:00",
+   "imp": 1
+  },
+  {
+   "id": 8,
+   "t": "2026-04-10T14:30:00-05:00",
+   "k": "visit",
+   "title": "Hospital admission",
+   "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic",
+   "key": "ccda:h:14a87887f17aef63",
+   "end": "2026-04-13T11:00:00-05:00",
+   "imp": 1
+  },
+  {
+   "id": 9,
+   "t": "2026-06-10T07:45:00-05:00",
+   "k": "labitem",
+   "title": "CBC panel - Blood by Automated count",
+   "sub": "Final \u00b7 Maple Grove Clinic",
+   "key": "ccda:h:2015a81304bd1a5e",
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 10,
+   "t": "2026-06-10T07:45:00-05:00",
+   "k": "lab",
+   "title": "1 lab result \u00b7 Maple Grove Clinic",
+   "sub": "CBC panel - Blood by Automated count",
+   "key": "ccda:h:5fdc5dcc9a739046",
+   "src": "Maple Grove Clinic",
+   "imp": 1
+  },
+  {
+   "id": 11,
+   "t": "2026-09-01T10:00:00+00:00",
+   "k": "document",
+   "title": "Made-up visit note",
+   "sub": "PDF",
+   "key": "fhir:DocumentReference/doc-1",
+   "ver": {
+    "server": "https://fhir.example.test/r4"
+   },
+   "imp": 2
+  },
+  {
+   "id": 12,
+   "t": "2026-09-02T10:00:00+00:00",
+   "k": "document",
+   "title": "Made-up scan archive",
+   "sub": "",
+   "key": "fhir:DocumentReference/doc-2",
+   "ver": {
+    "server": "https://fhir.example.test/r4"
+   },
+   "imp": 2
+  },
+  {
+   "id": 13,
+   "t": "2026-09-03T08:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-09-03",
+   "ver": {
+    "server": "https://fhir.example.test/r4"
+   },
+   "imp": 2
+  },
+  {
+   "id": 14,
+   "t": "2026-09-03T08:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-09-03",
+   "imp": 2
+  },
+  {
+   "id": 15,
+   "t": "2026-09-03T10:00:00+00:00",
+   "k": "document",
+   "title": "Made-up care plan",
+   "sub": "PNG",
+   "key": "fhir:DocumentReference/doc-3",
+   "ver": {
+    "server": "https://fhir.example.test/r4"
+   },
+   "imp": 2
+  },
+  {
+   "id": 16,
+   "t": "2026-09-04T10:00:00+00:00",
+   "k": "document",
+   "title": "Made-up broken picture",
+   "sub": "PNG",
+   "key": "fhir:DocumentReference/doc-4",
+   "ver": {
+    "server": "https://fhir.example.test/r4"
+   },
+   "imp": 2
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth once daily",
+   "status": "Active",
+   "src": "Maple Grove Clinic",
+   "rxnorm": "314076"
+  },
+  "2": {
+   "type": "result",
+   "order": "CBC panel - Blood by Automated count",
+   "name": "CBC panel - Blood by Automated count",
+   "collected": "2026-03-02 08:10",
+   "resulted": null,
+   "provider": null,
+   "status": "Final",
+   "specimen": null,
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "11.2",
+     "g/dL",
+     "13.5 - 17.5 g/dL",
+     "L"
+    ],
+    [
+     "WBC",
+     "7.1",
+     "10*3/uL",
+     "4.0 - 11.0",
+     ""
+    ],
+    [
+     "Platelets",
+     "455",
+     "10*3/uL",
+     "150 - 400",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "3": {
+   "type": "result",
+   "order": "Basic metabolic panel",
+   "name": "Basic metabolic panel",
+   "collected": "2026-03-02 08:10",
+   "resulted": null,
+   "provider": null,
+   "status": "Final",
+   "specimen": null,
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "104",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ],
+    [
+     "Color of Urine",
+     "Yellow",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "4": {
+   "type": "labday",
+   "ids": [
+    2,
+    3
+   ]
+  },
+  "5": {
+   "type": "visit",
+   "who": "Dr. Casey Fairweather",
+   "where": "Maple Grove Family Practice",
+   "dx": "Essential hypertension",
+   "src": "Maple Grove Clinic",
+   "procs": []
+  },
+  "6": {
+   "type": "med",
+   "instructions": null,
+   "status": "Completed",
+   "src": "Maple Grove Clinic",
+   "end": "2026-04-20T12:00:00",
+   "rxnorm": "308191"
+  },
+  "7": {
+   "type": "stay",
+   "admit": "2026-04-10T14:30:00-05:00",
+   "discharge": "2026-04-13T11:00:00-05:00",
+   "where": "Maple Grove Hospital, 4 West",
+   "how": "C-CDA encounter"
+  },
+  "8": {
+   "type": "visit",
+   "who": "",
+   "where": "Maple Grove Hospital, 4 West",
+   "dx": "",
+   "src": "Maple Grove Clinic",
+   "procs": []
+  },
+  "9": {
+   "type": "result",
+   "order": "CBC panel - Blood by Automated count",
+   "name": "CBC panel - Blood by Automated count",
+   "collected": "2026-06-10 07:45",
+   "resulted": null,
+   "provider": null,
+   "status": "Final",
+   "specimen": null,
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "13.9",
+     "g/dL",
+     "13.5 - 17.5",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "10": {
+   "type": "labday",
+   "ids": [
+    9
+   ]
+  },
+  "11": {
+   "type": "file",
+   "url": "api/profiles/1/documents/BET4zSxlxzofrqeim7ddLQ",
+   "ext": "pdf"
+  },
+  "12": {
+   "type": "file",
+   "url": null,
+   "ext": ""
+  },
+  "13": {
+   "rows": [
+    [
+     "Made-up ferritin",
+     "55",
+     "ng/mL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/obs-1"
+   ],
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-09-03 08:00",
+   "resulted": "2026-09-03",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "report": [],
+   "comments": []
+  },
+  "14": {
+   "type": "labday",
+   "ids": [
+    13
+   ]
+  },
+  "15": {
+   "type": "file",
+   "url": "api/profiles/1/documents/qxNr3IwwcxeXfmbM0z4QjQ",
+   "ext": "png"
+  },
+  "16": {
+   "type": "file",
+   "url": "api/profiles/1/documents/tr1S7kHzWkHWPU8IwJZ81w",
+   "ext": "png"
+  }
+ },
+ "labs": [
+  {
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC panel - Blood by Automated count",
+   "loinc": "718-7",
+   "key": "loinc:718-7",
+   "n": 2,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     11.2,
+     13.5,
+     17.5,
+     "L",
+     "11.2",
+     "Maple Grove Clinic"
+    ],
+    [
+     "2026-06-10T07:45:00-05:00",
+     13.9,
+     13.5,
+     17.5,
+     "",
+     "13.9",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, diastolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "loinc": "8462-4",
+   "key": "loinc:8462-4",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     82,
+     null,
+     null,
+     "",
+     "82 mm[Hg]",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, systolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "loinc": "8480-6",
+   "key": "loinc:8480-6",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     128,
+     null,
+     null,
+     "",
+     "128 mm[Hg]",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "Basic metabolic panel",
+   "loinc": "2345-7",
+   "key": "loinc:2345-7",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Heart rate (clinic)",
+   "unit": "bpm",
+   "panel": "Vitals",
+   "loinc": "8867-4",
+   "key": "loinc:8867-4",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     72,
+     null,
+     null,
+     "",
+     "72 /min",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Height",
+   "unit": "in",
+   "panel": "Vitals",
+   "loinc": "8302-2",
+   "key": "loinc:8302-2",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     68.9,
+     null,
+     null,
+     "",
+     "175 cm",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "unit": "10*3/uL",
+   "panel": "CBC panel - Blood by Automated count",
+   "loinc": "777-3",
+   "key": "loinc:777-3",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     455,
+     150,
+     400,
+     "H",
+     "455",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Temperature",
+   "unit": "\u00b0F",
+   "panel": "Vitals",
+   "loinc": "8310-5",
+   "key": "loinc:8310-5",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     98.6,
+     null,
+     null,
+     "",
+     "37 Cel",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "WBC",
+   "unit": "10*3/uL",
+   "panel": "CBC panel - Blood by Automated count",
+   "loinc": "6690-2",
+   "key": "loinc:6690-2",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     7.1,
+     4,
+     11,
+     "",
+     "7.1",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Color of Urine",
+   "unit": "",
+   "panel": "Basic metabolic panel",
+   "loinc": "5778-6",
+   "key": "loinc:5778-6",
+   "n": 0,
+   "txt": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     "Yellow"
+    ]
+   ],
+   "imp": 1,
+   "pts": []
+  },
+  {
+   "name": "Ferritin",
+   "unit": "ng/mL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2276-4",
+   "key": "loinc:2276-4",
+   "txt": [],
+   "imp": 2,
+   "pts": [
+    [
+     "2026-09-03T08:00:00+00:00",
+     55,
+     null,
+     null,
+     "",
+     "55",
+     "FHIR"
+    ]
+   ]
+  }
+ ],
+ "costs": []
+}

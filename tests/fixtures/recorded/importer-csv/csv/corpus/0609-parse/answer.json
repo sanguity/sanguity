@@ -1,0 +1,100 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-04-09T23:59:59",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "CBC \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:a8fdc7c37eeab916",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-04-09T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2000-04-09",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Kalium",
+    "collected": "2000-04-09 23:59",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "0,500",
+      "mL/min/1.73 m2",
+      "10 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "mL/min/1.73 m2",
+    "panel": "CBC",
+    "n": 1,
+    "pts": [
+     [
+      "2000-04-09T23:59:59",
+      0.5,
+      10,
+      5.1,
+      "L",
+      "0,500",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with no test name: l.csv line 4."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "9.4.2000",
+    "items": [
+     "4 September 2000, month first",
+     "9 April 2000, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,214 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-10-12T08:30:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ac6ee44002da3cc9",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-10-12T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2000-10-12",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2004-08-01T14:05:00+01:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:9763401644a1e448",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2004-08-01T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2004-08-01",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2006-12-06T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d3feccb10d2bbe3c",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2006-12-06T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2006-12-06",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2000-10-12 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2004-08-01 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2006-12-06",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "1O.2",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2004-08-01T14:05:00+01:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2006-12-06T12:00:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-10-12T08:30:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 1 row with no value: l.csv line 5.",
+  "Skipped 2 rows with no test name: l.csv line 6, l.csv line 10.",
+  "Skipped 1 row repeating the column names: l.csv line 7.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 11 ('1O.2')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "6.12.2006",
+    "items": [
+     "12 June 2006, month first",
+     "6 December 2006, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

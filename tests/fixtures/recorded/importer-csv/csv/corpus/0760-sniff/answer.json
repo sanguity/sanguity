@@ -1,0 +1,50 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "Oct 28th 2000",
+    "Glucose",
+    ">200",
+    "low",
+    ""
+   ],
+   [
+    "1 Oct 2001",
+    "Platelet Count",
+    "<5",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "Dec 11th 2002",
+    "HGB",
+    "negativ",
+    "",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20000611",
+    "Zorb",
+    "1O.2",
+    "abnormal",
+    "two lines"
+   ],
+   [
+    "28 Apr 2001",
+    "Platelet Count",
+    "1O.2",
+    "",
+    "a, b; c"
+   ],
+   [
+    "28 Apr 2001",
+    "Platelet Count",
+    "1O.2",
+    "",
+    "a, b; c"
+   ],
+   [
+    "2003-02-18 14:05+01:00",
+    "Zorb",
+    "7.0",
+    "H",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2003-02-18 14:05+01:00",
+    "Zorb",
+    "7.0",
+    "H",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

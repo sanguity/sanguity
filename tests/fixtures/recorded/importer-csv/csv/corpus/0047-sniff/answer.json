@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "28-07-00",
+    "7:05 AM",
+    "Kalium",
+    "1O.2",
+    "pg",
+    "10",
+    "17,5",
+    "low",
+    "Thyroid",
+    "",
+    "718-7"
+   ],
+   [
+    "2001-09-13",
+    "14h30",
+    "Hemoglobin",
+    "9 or 90",
+    "mg/dL",
+    "10",
+    "5.1",
+    "normal",
+    "Urinalysis",
+    "",
+    ""
+   ],
+   [
+    "12-March-02 8:15 PM",
+    "12:00 a.m.",
+    "Creatinine",
+    "12 H",
+    "g/dL",
+    "3,5",
+    "5.1",
+    "normal",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "Collected",
+    "Time",
+    "Analyte",
+    "Result",
+    "Units",
+    "Low",
+    "High",
+    "Flag",
+    "Panel",
+    "Lab",
+    "LOINC"
+   ],
+   [
+    "2004-05-12T08:30:00Z",
+    "8:30 PM",
+    "Zorb",
+    "18,1 g/dL H",
+    "\u00b5mol/L",
+    "3.5",
+    "17,5",
+    "L",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

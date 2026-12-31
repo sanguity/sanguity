@@ -1,0 +1,500 @@
+{
+ "activity": [],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "key_hash": "dd649af93187a64b1edf6977fdb36c9f",
+   "key": "build:h:8d705d3382e0a5af",
+   "body": {
+    "kind": "referral",
+    "from": "Riverbend Clinic",
+    "note": "Ask about it",
+    "filed": true
+   },
+   "created_by": 1,
+   "created": 1797008400,
+   "changed_by": null,
+   "changed": null
+  }
+ ],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [
+  {
+   "doc_id": "hCTMTUAYm9DCk7-K0HFMlg",
+   "state": "found",
+   "source": "ocr",
+   "why": null,
+   "pages": 3,
+   "read": 3,
+   "capped": null,
+   "langs": null,
+   "tries": 1,
+   "at": 1770000000,
+   "body": "The word gravel and a caf\u00e9, read from the scan"
+  }
+ ],
+ "documents": [
+  {
+   "id": "SMTfrLLr_x3YRyY2i4aIYQ",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/imported/1/stored-0-letter.pdf",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "hCTMTUAYm9DCk7-K0HFMlg",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/imported/1/stored-1-scan.png",
+   "ext": "png",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "S28kdO3NMxT-Q-fGa16Icw",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/imported/1/stored-2-notes.txt",
+   "ext": "txt",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "FOL6ob8CUb4cYNCjoVj6WA",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/imported/1/stored-3-page.html",
+   "ext": "html",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "eqUyqiRDmKk4pVvDPNZSMw",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/imported/1/stored-4-x.docx",
+   "ext": "docx",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "letter",
+    "t": "2026-03-02T23:30:00-05:00",
+    "title": "Letter from Dr. Ana P\u00e9rez",
+    "sub": ""
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/SMTfrLLr_x3YRyY2i4aIYQ"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "visit",
+    "t": "2026-03-02T09:00:00",
+    "title": "Office visit",
+    "sub": ""
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/SMTfrLLr_x3YRyY2i4aIYQ#page=2"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "document",
+    "t": "2026-04-01",
+    "title": "Consent form",
+    "sub": ""
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/hCTMTUAYm9DCk7-K0HFMlg"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "document",
+    "t": "2026-03-31",
+    "title": "Document",
+    "sub": ""
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/S28kdO3NMxT-Q-fGa16Icw"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "contact",
+    "t": "2025-12-31T23:59:00",
+    "title": "After-visit page",
+    "sub": ""
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/FOL6ob8CUb4cYNCjoVj6WA/stored-3-page.html"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "document",
+    "t": "2024-02-29",
+    "title": "A form to fill in",
+    "sub": ""
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/eqUyqiRDmKk4pVvDPNZSMw"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1797008400,
+   "origin": "upload",
+   "format": "fhir",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "meta": [
+  {
+   "k": "connected_sources.kept",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "labNicknames.kept",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "lab_edges_kept",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "labmaps_rev",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "med_keys_1191",
+   "sealed": false,
+   "v": "done"
+  },
+  {
+   "k": "milestones_migrated",
+   "sealed": false,
+   "v": "1797008400"
+  },
+  {
+   "k": "pepper",
+   "sealed": true,
+   "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+  },
+  {
+   "k": "phone.sealed",
+   "sealed": false,
+   "v": "78"
+  },
+  {
+   "k": "phone_folder",
+   "sealed": false,
+   "v": "[\"<data>\"]"
+  },
+  {
+   "k": "phone_person",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "settings.taken_from_environment",
+   "sealed": false,
+   "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+  },
+  {
+   "k": "uploads_health_stripped_3",
+   "sealed": false,
+   "v": "0:0"
+  },
+  {
+   "k": "watch.typed",
+   "sealed": false,
+   "v": "1"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1797008400
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Made up",
+   "created": 1797008400,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 2,
+   "settings_seeded": 0,
+   "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [
+  {
+   "id": 1,
+   "key": "dates.timeZone",
+   "profile_id": null,
+   "user_id": 1,
+   "value": "America/New_York",
+   "sealed": null,
+   "changed": 1797008400,
+   "changed_by": null
+  },
+  {
+   "id": 2,
+   "key": "dates.format",
+   "profile_id": null,
+   "user_id": 1,
+   "value": "mdy",
+   "sealed": null,
+   "changed": 1797008400,
+   "changed_by": null
+  }
+ ],
+ "share_links": [],
+ "sqlite_sequence": [
+  {
+   "name": "imports",
+   "seq": 1
+  },
+  {
+   "name": "users",
+   "seq": 1
+  },
+  {
+   "name": "profiles",
+   "seq": 1
+  },
+  {
+   "name": "sessions",
+   "seq": 0
+  },
+  {
+   "name": "passkeys",
+   "seq": 0
+  },
+  {
+   "name": "uploads",
+   "seq": 0
+  },
+  {
+   "name": "jobs",
+   "seq": 0
+  },
+  {
+   "name": "events",
+   "seq": 6
+  },
+  {
+   "name": "series",
+   "seq": 0
+  },
+  {
+   "name": "labmaps",
+   "seq": 0
+  },
+  {
+   "name": "smart_clients",
+   "seq": 0
+  },
+  {
+   "name": "connections",
+   "seq": 0
+  },
+  {
+   "name": "same_results",
+   "seq": 0
+  },
+  {
+   "name": "calendar_feeds",
+   "seq": 0
+  },
+  {
+   "name": "journal",
+   "seq": 0
+  },
+  {
+   "name": "share_links",
+   "seq": 0
+  },
+  {
+   "name": "journal_photos",
+   "seq": 0
+  },
+  {
+   "name": "med_reminders",
+   "seq": 0
+  },
+  {
+   "name": "med_doses",
+   "seq": 0
+  },
+  {
+   "name": "sync_skipped",
+   "seq": 0
+  },
+  {
+   "name": "visit_prep_items",
+   "seq": 0
+  },
+  {
+   "name": "edits",
+   "seq": 0
+  },
+  {
+   "name": "doc_catalog",
+   "seq": 1
+  }
+ ],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [],
+ "users": [
+  {
+   "id": 1,
+   "username": "phone",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1797008400
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "files": [
+  {
+   "path": "profiles/1/imported/1/stored-0-letter.pdf",
+   "sealed": true,
+   "base64": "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"
+  },
+  {
+   "path": "profiles/1/imported/1/stored-1-scan.png",
+   "sealed": true,
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAMgAAAEECAAAAABIbiQ5AAAAB0lEQVRtYWRlIHVwOtVGLQAAAABJRU5ErkJggg=="
+  },
+  {
+   "path": "profiles/1/imported/1/stored-2-notes.txt",
+   "sealed": true,
+   "base64": "QnJpbmcgeW91ciByZWNvcmRzLg=="
+  },
+  {
+   "path": "profiles/1/imported/1/stored-3-page.html",
+   "sealed": true,
+   "base64": "PHA+SGVsbG88L3A+"
+  },
+  {
+   "path": "profiles/1/imported/1/stored-4-x.docx",
+   "sealed": true,
+   "base64": "UEs="
+  }
+ ]
+}

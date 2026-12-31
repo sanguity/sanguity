@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "1 Dec 2000",
+    "Creatinine",
+    "1,250",
+    "fL",
+    ""
+   ],
+   [
+    "7 Oct 2001",
+    "CRP",
+    "9 or 90",
+    "g/dL",
+    ""
+   ],
+   [
+    "",
+    "HGB",
+    "1O.2",
+    "U/L",
+    "normal"
+   ],
+   [
+    "12.07.2003 8.15",
+    "",
+    "1,250",
+    "x10^3/uL",
+    "two lines"
+   ],
+   [
+    "4-Sep-04 8:15 PM",
+    "Kalium",
+    "5.2 mg/dL",
+    "mmol/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

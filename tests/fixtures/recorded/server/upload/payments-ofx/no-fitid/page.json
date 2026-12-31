@@ -1,0 +1,152 @@
+{
+ "page": {
+  "outOfPocket": {
+   "payments": [
+    {
+     "d": "2026-10-02",
+     "payee": "Lakeside Clinic (fictional)",
+     "group": "Medical bills",
+     "amount": 20.0,
+     "account": "Savings \u20260002",
+     "memo": "Copay",
+     "est": false,
+     "key": "payments-ofx:h:345b1eff2f1e8518"
+    },
+    {
+     "d": "2026-10-02",
+     "payee": "Lakeside Clinic (fictional)",
+     "group": "Medical bills",
+     "amount": 20.0,
+     "account": "Savings \u20260002",
+     "memo": "Copay",
+     "est": false,
+     "key": "payments-ofx:h:345b1eff2f1e8518:2"
+    },
+    {
+     "d": "2026-10-09",
+     "payee": "Harbor Market (fictional)",
+     "group": "Medical bills",
+     "amount": 7.5,
+     "account": "Savings \u20260002",
+     "memo": "Snacks",
+     "est": false,
+     "key": "payments-ofx:h:d6fb866899708796"
+    }
+   ]
+  },
+  "imports": {
+   "1": {
+    "label": "OFX or QFX",
+    "origin": "upload",
+    "format": "payments-ofx",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "oop": {
+   "payments": [
+    {
+     "i": 0,
+     "key": "payments-ofx:h:345b1eff2f1e8518",
+     "src": "ofx",
+     "imp": 1,
+     "hsa": null,
+     "hsaFrom": null,
+     "premium": false,
+     "claim": null,
+     "match": null,
+     "dup": null,
+     "twin": null,
+     "bill": null,
+     "receipt": null,
+     "marked": false,
+     "noClaim": false
+    },
+    {
+     "i": 1,
+     "key": "payments-ofx:h:345b1eff2f1e8518:2",
+     "src": "ofx",
+     "imp": 1,
+     "hsa": null,
+     "hsaFrom": null,
+     "premium": false,
+     "claim": null,
+     "match": null,
+     "dup": null,
+     "twin": null,
+     "bill": null,
+     "receipt": null,
+     "marked": false,
+     "noClaim": false
+    },
+    {
+     "i": 2,
+     "key": "payments-ofx:h:d6fb866899708796",
+     "src": "ofx",
+     "imp": 1,
+     "hsa": null,
+     "hsaFrom": null,
+     "premium": false,
+     "claim": null,
+     "match": null,
+     "dup": null,
+     "twin": null,
+     "bill": null,
+     "receipt": null,
+     "marked": false,
+     "noClaim": false
+    }
+   ],
+   "claims": [],
+   "plans": [],
+   "years": [
+    {
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "plan": null,
+     "deductible": null,
+     "oop": null,
+     "familyDeductible": null,
+     "familyOop": null,
+     "towardDeductible": 0,
+     "share": 0,
+     "claims": [],
+     "noSplit": 0,
+     "insurancePaid": 0,
+     "claimCount": 0,
+     "paid": 47.5,
+     "premiums": 0,
+     "notPaid": 0,
+     "unpaidShares": 0,
+     "unpaidBills": 0,
+     "hsa": 0,
+     "fsa": 0,
+     "outOfPocket": 47.5
+    }
+   ],
+   "bills": []
+  },
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {}
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": null
+}

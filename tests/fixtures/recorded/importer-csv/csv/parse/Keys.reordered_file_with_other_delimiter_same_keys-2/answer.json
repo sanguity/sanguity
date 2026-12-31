@@ -1,0 +1,238 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "HEMOGLOBIN",
+    "sub": "CBC",
+    "key": "csv:h:f65c1b41f6ded00c",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "PLATELET COUNT",
+    "sub": "CBC",
+    "key": "csv:h:786466643e387f24",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "CBC",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 4,
+    "t": "2025-04-02T12:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c5dcc9c1b9b9aded",
+    "hidden": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-04-02T12:00:00",
+    "k": "labitem",
+    "title": "URINE PROTEIN",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:3d9b05de54f3a80a",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-04-02T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "CRP, URINE PROTEIN",
+    "key": "csv:labday:2025-04-02",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC",
+    "name": "HEMOGLOBIN",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HEMOGLOBIN",
+      "12.9",
+      "g/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "CBC",
+    "name": "PLATELET COUNT",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "PLATELET COUNT",
+      "250",
+      "K/uL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   "4": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2025-04-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "<5",
+      "mg/L",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "5": {
+    "type": "result",
+    "order": "URINE PROTEIN",
+    "name": "URINE PROTEIN",
+    "collected": "2025-04-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "URINE PROTEIN",
+      "Negative",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     4,
+     5
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-04-02T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "g/dL",
+    "panel": "CBC",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      12.9,
+      null,
+      null,
+      "",
+      "12.9",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "K/uL",
+    "panel": "CBC",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      250,
+      null,
+      null,
+      "",
+      "250",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "URINE PROTEIN",
+    "key": "csv:urine protein|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2025-04-02T12:00:00",
+      "Negative"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "export/b.csv: the column \u201cNotes\u201d (column 6) wasn't read.",
+  "1 value isn't a number, so it was kept as a text result, not charted: export/b.csv line 2 ('Negative')."
+ ],
+ "took": [
+  "export/b.csv"
+ ],
+ "problem": false
+}

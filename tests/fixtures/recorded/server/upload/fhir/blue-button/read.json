@@ -1,0 +1,1054 @@
+{
+ "fhir": {
+  "score": 0.95,
+  "cycle off": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-06T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1001",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 6,
+      "t": "2026-01-09T12:00:00",
+      "k": "rx",
+      "title": "Atorvastatin Calcium 20mg tablet",
+      "sub": "Pharmacy fill \u00b7 Maple Street Pharmacy (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/pde-fict-3001",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 5,
+      "t": "2026-01-14T12:00:00",
+      "k": "claim",
+      "title": "Chest x-ray, 2 views",
+      "sub": "Lakeshore Community Hospital (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/outpatient-fict-2001",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 2,
+      "t": "2026-01-21T12:00:00",
+      "k": "claim",
+      "title": "MRI lumbar spine without contrast",
+      "sub": "Northside Imaging Associates (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 denied",
+      "abn": 1,
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1002",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 3,
+      "t": "2026-01-28T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 replaced",
+      "hidden": 1,
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1003",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 4,
+      "t": "2026-01-28T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1003a",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Harbor View Internal Medicine (fictional)",
+      "claimId": "FICT-1001",
+      "billed": 255.0,
+      "paid": 126.5,
+      "owe": 28.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "network": "In network",
+      "lines": [
+       {
+        "date": "2026-01-06",
+        "desc": "Office visit, established patient",
+        "code": "99214",
+        "billed": 210.0,
+        "denied": []
+       },
+       {
+        "date": "2026-01-06",
+        "desc": "Comprehensive metabolic panel",
+        "code": "80053",
+        "billed": 45.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-06",
+       "provider": "Harbor View Internal Medicine (fictional)"
+      }
+     },
+     "2": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Northside Imaging Associates (fictional)",
+      "claimId": "FICT-1002",
+      "billed": 1250.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Denied",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "denied": [
+       "Prior authorization absent (fictional)"
+      ],
+      "lines": [
+       {
+        "date": "2026-01-21",
+        "desc": "MRI lumbar spine without contrast",
+        "code": "72148",
+        "billed": 1250.0,
+        "denied": [
+         "Prior authorization absent (fictional)"
+        ]
+       }
+      ],
+      "visit": {
+       "date": "2026-01-21",
+       "provider": "Northside Imaging Associates (fictional)"
+      }
+     },
+     "3": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Harbor View Internal Medicine (fictional)",
+      "claimId": "FICT-1003",
+      "billed": 0.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Replaced",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "replacedBy": "FICT-1003-A1",
+      "original": {
+       "billed": 160.0,
+       "paid": 96.0,
+       "owe": 24.0
+      },
+      "lines": [
+       {
+        "date": "2026-01-28",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 160.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-28",
+       "provider": "Harbor View Internal Medicine (fictional)"
+      }
+     },
+     "4": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Harbor View Internal Medicine (fictional)",
+      "claimId": "FICT-1003-A1",
+      "billed": 160.0,
+      "paid": 104.0,
+      "owe": 16.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "lines": [
+       {
+        "date": "2026-01-28",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 160.0,
+        "denied": []
+       },
+       {
+        "date": "2026-01-28",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 0.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-28",
+       "provider": "Harbor View Internal Medicine (fictional)"
+      }
+     },
+     "5": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Lakeshore Community Hospital (fictional)",
+      "claimId": "FICT-2001",
+      "billed": 540.0,
+      "paid": 175.0,
+      "owe": 65.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "deductible": 60.0,
+      "lines": [
+       {
+        "date": "2026-01-14",
+        "desc": "Chest x-ray, 2 views",
+        "code": "00324",
+        "billed": 380.0,
+        "denied": []
+       },
+       {
+        "date": "2026-01-14",
+        "desc": "Electrocardiogram, tracing",
+        "code": "00730",
+        "billed": 120.0,
+        "denied": [
+         "Not medically necessary (fictional)"
+        ]
+       },
+       {
+        "date": "2026-01-14",
+        "desc": "Dexamethasone injection",
+        "code": "00636",
+        "billed": 40.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-14",
+       "provider": "Lakeshore Community Hospital (fictional)",
+       "facility": true
+      }
+     },
+     "6": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Pharmacy",
+      "provider": "Maple Street Pharmacy (fictional)",
+      "claimId": "FICT-3001",
+      "billed": 32.4,
+      "paid": 27.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "drug": "ATORVASTATIN CALCIUM TAB 20MG",
+      "ndc": "00000-0000-01",
+      "daysSupply": 30,
+      "visit": {
+       "date": "2026-01-09",
+       "provider": "Maple Street Pharmacy (fictional)"
+      }
+     }
+    },
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [
+     {
+      "id": 1,
+      "d": "2026-01-06",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 255.0,
+      "paid": 126.5,
+      "owe": 28.0,
+      "status": "Paid",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Harbor View Internal Medicine (fictional)",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 2,
+      "d": "2026-01-21",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 1250.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Denied",
+      "kind": "medical",
+      "cat": "Imaging & tests",
+      "prov": "Northside Imaging Associates (fictional)",
+      "title": "MRI lumbar spine without contrast"
+     },
+     {
+      "id": 3,
+      "d": "2026-01-28",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 0.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Replaced",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Harbor View Internal Medicine (fictional)",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 4,
+      "d": "2026-01-28",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 160.0,
+      "paid": 104.0,
+      "owe": 16.0,
+      "status": "Paid",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Harbor View Internal Medicine (fictional)",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 5,
+      "d": "2026-01-14",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 540.0,
+      "paid": 175.0,
+      "owe": 65.0,
+      "status": "Paid",
+      "kind": "medical",
+      "cat": "Hospital outpatient (facility)",
+      "prov": "Lakeshore Community Hospital (fictional)",
+      "title": "Chest x-ray, 2 views",
+      "ded": 60.0
+     },
+     {
+      "id": 6,
+      "d": "2026-01-09",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 32.4,
+      "paid": 27.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "kind": "pharmacy",
+      "cat": "Pharmacy",
+      "prov": "Maple Street Pharmacy (fictional)",
+      "title": "Atorvastatin Calcium 20mg tablet"
+     }
+    ],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "Skipped 1 claim the insurer marked cancelled or entered in error.",
+    "1 claim was replaced by an adjusted claim: it is kept as \"Replaced\", with no amounts, so the Costs tab counts only the adjusted one."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Jordan Example (fictional)",
+     "born": "1950-01-01"
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-06T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1001",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 6,
+      "t": "2026-01-09T12:00:00",
+      "k": "rx",
+      "title": "Atorvastatin Calcium 20mg tablet",
+      "sub": "Pharmacy fill \u00b7 Maple Street Pharmacy (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/pde-fict-3001",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 5,
+      "t": "2026-01-14T12:00:00",
+      "k": "claim",
+      "title": "Chest x-ray, 2 views",
+      "sub": "Lakeshore Community Hospital (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/outpatient-fict-2001",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 2,
+      "t": "2026-01-21T12:00:00",
+      "k": "claim",
+      "title": "MRI lumbar spine without contrast",
+      "sub": "Northside Imaging Associates (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 denied",
+      "abn": 1,
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1002",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 3,
+      "t": "2026-01-28T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 replaced",
+      "hidden": 1,
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1003",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     },
+     {
+      "id": 4,
+      "t": "2026-01-28T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+      "key": "fhir:ExplanationOfBenefit/carrier-fict-1003a",
+      "ver": {
+       "at": "2026-02-01T00:00:00Z"
+      }
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Harbor View Internal Medicine (fictional)",
+      "claimId": "FICT-1001",
+      "billed": 255.0,
+      "paid": 126.5,
+      "owe": 28.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "network": "In network",
+      "lines": [
+       {
+        "date": "2026-01-06",
+        "desc": "Office visit, established patient",
+        "code": "99214",
+        "billed": 210.0,
+        "denied": []
+       },
+       {
+        "date": "2026-01-06",
+        "desc": "Comprehensive metabolic panel",
+        "code": "80053",
+        "billed": 45.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-06",
+       "provider": "Harbor View Internal Medicine (fictional)"
+      }
+     },
+     "2": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Northside Imaging Associates (fictional)",
+      "claimId": "FICT-1002",
+      "billed": 1250.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Denied",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "denied": [
+       "Prior authorization absent (fictional)"
+      ],
+      "lines": [
+       {
+        "date": "2026-01-21",
+        "desc": "MRI lumbar spine without contrast",
+        "code": "72148",
+        "billed": 1250.0,
+        "denied": [
+         "Prior authorization absent (fictional)"
+        ]
+       }
+      ],
+      "visit": {
+       "date": "2026-01-21",
+       "provider": "Northside Imaging Associates (fictional)"
+      }
+     },
+     "3": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Harbor View Internal Medicine (fictional)",
+      "claimId": "FICT-1003",
+      "billed": 0.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Replaced",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "replacedBy": "FICT-1003-A1",
+      "original": {
+       "billed": 160.0,
+       "paid": 96.0,
+       "owe": 24.0
+      },
+      "lines": [
+       {
+        "date": "2026-01-28",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 160.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-28",
+       "provider": "Harbor View Internal Medicine (fictional)"
+      }
+     },
+     "4": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Harbor View Internal Medicine (fictional)",
+      "claimId": "FICT-1003-A1",
+      "billed": 160.0,
+      "paid": 104.0,
+      "owe": 16.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "lines": [
+       {
+        "date": "2026-01-28",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 160.0,
+        "denied": []
+       },
+       {
+        "date": "2026-01-28",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 0.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-28",
+       "provider": "Harbor View Internal Medicine (fictional)"
+      }
+     },
+     "5": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Medical",
+      "provider": "Lakeshore Community Hospital (fictional)",
+      "claimId": "FICT-2001",
+      "billed": 540.0,
+      "paid": 175.0,
+      "owe": 65.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "deductible": 60.0,
+      "lines": [
+       {
+        "date": "2026-01-14",
+        "desc": "Chest x-ray, 2 views",
+        "code": "00324",
+        "billed": 380.0,
+        "denied": []
+       },
+       {
+        "date": "2026-01-14",
+        "desc": "Electrocardiogram, tracing",
+        "code": "00730",
+        "billed": 120.0,
+        "denied": [
+         "Not medically necessary (fictional)"
+        ]
+       },
+       {
+        "date": "2026-01-14",
+        "desc": "Dexamethasone injection",
+        "code": "00636",
+        "billed": 40.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-01-14",
+       "provider": "Lakeshore Community Hospital (fictional)",
+       "facility": true
+      }
+     },
+     "6": {
+      "type": "claim",
+      "insurer": "Medicare (fictional sandbox)",
+      "kind": "Pharmacy",
+      "provider": "Maple Street Pharmacy (fictional)",
+      "claimId": "FICT-3001",
+      "billed": 32.4,
+      "paid": 27.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "plan": "Medicare Part B (fictional)",
+      "coverage": {
+       "payor": "Medicare (fictional sandbox)",
+       "plan": "Medicare Part B (fictional)",
+       "member": "FICTIONAL-MBI-0001",
+       "relationship": "self"
+      },
+      "drug": "ATORVASTATIN CALCIUM TAB 20MG",
+      "ndc": "00000-0000-01",
+      "daysSupply": 30,
+      "visit": {
+       "date": "2026-01-09",
+       "provider": "Maple Street Pharmacy (fictional)"
+      }
+     }
+    },
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [
+     {
+      "id": 1,
+      "d": "2026-01-06",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 255.0,
+      "paid": 126.5,
+      "owe": 28.0,
+      "status": "Paid",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Harbor View Internal Medicine (fictional)",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 2,
+      "d": "2026-01-21",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 1250.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Denied",
+      "kind": "medical",
+      "cat": "Imaging & tests",
+      "prov": "Northside Imaging Associates (fictional)",
+      "title": "MRI lumbar spine without contrast"
+     },
+     {
+      "id": 3,
+      "d": "2026-01-28",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 0.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "Replaced",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Harbor View Internal Medicine (fictional)",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 4,
+      "d": "2026-01-28",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 160.0,
+      "paid": 104.0,
+      "owe": 16.0,
+      "status": "Paid",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Harbor View Internal Medicine (fictional)",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 5,
+      "d": "2026-01-14",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 540.0,
+      "paid": 175.0,
+      "owe": 65.0,
+      "status": "Paid",
+      "kind": "medical",
+      "cat": "Hospital outpatient (facility)",
+      "prov": "Lakeshore Community Hospital (fictional)",
+      "title": "Chest x-ray, 2 views",
+      "ded": 60.0
+     },
+     {
+      "id": 6,
+      "d": "2026-01-09",
+      "ins": "Medicare (fictional sandbox)",
+      "billed": 32.4,
+      "paid": 27.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "kind": "pharmacy",
+      "cat": "Pharmacy",
+      "prov": "Maple Street Pharmacy (fictional)",
+      "title": "Atorvastatin Calcium 20mg tablet"
+     }
+    ],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "Skipped 1 claim the insurer marked cancelled or entered in error.",
+    "1 claim was replaced by an adjusted claim: it is kept as \"Replaced\", with no amounts, so the Costs tab counts only the adjusted one."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Jordan Example (fictional)",
+     "born": "1950-01-01"
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: Coverage.ndjson, ExplanationOfBenefit.ndjson, Patient.ndjson. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ }
+}

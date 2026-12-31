@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-04-15",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "mIU/L",
+    "adult 0-4",
+    ""
+   ],
+   [
+    "",
+    "HGB",
+    "1,250",
+    "fL",
+    ">= 60",
+    "H"
+   ],
+   [
+    "20020711",
+    "CRP",
+    "<5",
+    "",
+    "<100",
+    "H"
+   ],
+   [
+    "",
+    "HGB",
+    "<5",
+    "mm/hr",
+    ">= 60",
+    "normal"
+   ],
+   [
+    "Dec 18, 2004",
+    "Sodium",
+    "Positive",
+    "mL/min/1.73 m2",
+    "3,5 - 5,1",
+    "Critical High"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

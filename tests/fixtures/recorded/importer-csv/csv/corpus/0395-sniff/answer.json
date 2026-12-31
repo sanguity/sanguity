@@ -1,0 +1,54 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Feb 1st 2000",
+    "Glucose",
+    "1",
+    "250",
+    "3"
+   ],
+   [
+    "2001-02-12",
+    "Platelet Count",
+    "0,500",
+    "",
+    "17"
+   ],
+   [
+    "",
+    "CRP",
+    "Positive",
+    "3",
+    "5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

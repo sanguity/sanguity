@@ -1,0 +1,299 @@
+{
+ "watch": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC+0000",
+  "last_payload": "2026-11-14T09:00:00+00:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-11-10",
+      4200
+     ]
+    ]
+   }
+  ],
+  "exercise": []
+ },
+ "left": [],
+ "page": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC+0000",
+  "last_payload": "2026-11-14T09:00:00+00:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-11-10",
+      4200
+     ]
+    ]
+   }
+  ],
+  "exercise": [],
+  "hrZones": {
+   "basis": null,
+   "maxHr": null,
+   "workouts": false
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": true,
+   "can_change": true,
+   "since": 1794744000,
+   "ready": false,
+   "deletion": null,
+   "spans": [
+    {
+     "from": "2026-09-03",
+     "to": "2026-09-05",
+     "logged": false,
+     "flow": [
+      [
+       "2026-09-03",
+       "medium"
+      ],
+      [
+       "2026-09-04",
+       "medium"
+      ],
+      [
+       "2026-09-05",
+       "medium"
+      ]
+     ],
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Flow recorded on 3 days",
+     "text": "From Apple Health \u00b7 flow medium"
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-04",
+     "logged": false,
+     "flow": [
+      [
+       "2026-10-01",
+       "medium"
+      ],
+      [
+       "2026-10-02",
+       "medium"
+      ],
+      [
+       "2026-10-03",
+       "medium"
+      ],
+      [
+       "2026-10-04",
+       "medium"
+      ]
+     ],
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Flow recorded on 4 days",
+     "text": "From Apple Health \u00b7 flow medium"
+    },
+    {
+     "from": "2026-10-29",
+     "to": "2026-10-31",
+     "logged": false,
+     "flow": [
+      [
+       "2026-10-29",
+       "medium"
+      ],
+      [
+       "2026-10-30",
+       "medium"
+      ],
+      [
+       "2026-10-31",
+       "medium"
+      ]
+     ],
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Flow recorded on 3 days",
+     "text": "From Apple Health \u00b7 flow medium"
+    }
+   ],
+   "marks": [
+    {
+     "kind": "ovulation",
+     "day": "2026-11-11",
+     "value": "positive",
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Ovulation test: positive"
+    },
+    {
+     "kind": "mucus",
+     "day": "2026-11-12",
+     "value": "egg white",
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Cervical mucus: egg white"
+    },
+    {
+     "kind": "spotting",
+     "day": "2026-11-13",
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Spotting"
+    }
+   ],
+   "count": 13,
+   "updated": null
+  },
+  "summary": [
+   {
+    "when": "2026-11-13",
+    "title": "Spotting",
+    "text": "Apple Health"
+   },
+   {
+    "when": "2026-11-12",
+    "title": "Cervical mucus: egg white",
+    "text": "Apple Health"
+   },
+   {
+    "when": "2026-11-11",
+    "title": "Ovulation test: positive",
+    "text": "Apple Health"
+   },
+   {
+    "when": "2026-10-29",
+    "title": "Flow recorded on 3 days",
+    "text": "From Apple Health \u00b7 flow medium"
+   },
+   {
+    "when": "2026-10-01",
+    "title": "Flow recorded on 4 days",
+    "text": "From Apple Health \u00b7 flow medium"
+   },
+   {
+    "when": "2026-09-03",
+    "title": "Flow recorded on 3 days",
+    "text": "From Apple Health \u00b7 flow medium"
+   }
+  ],
+  "export": {
+   "note": "Menstrual cycle records from the phone apps, as recorded: Sanguity doesn't predict or interpret them.",
+   "spans": [
+    {
+     "from": "2026-09-03",
+     "to": "2026-09-05",
+     "logged": false,
+     "flow": [
+      [
+       "2026-09-03",
+       "medium"
+      ],
+      [
+       "2026-09-04",
+       "medium"
+      ],
+      [
+       "2026-09-05",
+       "medium"
+      ]
+     ],
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Flow recorded on 3 days",
+     "text": "From Apple Health \u00b7 flow medium"
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-04",
+     "logged": false,
+     "flow": [
+      [
+       "2026-10-01",
+       "medium"
+      ],
+      [
+       "2026-10-02",
+       "medium"
+      ],
+      [
+       "2026-10-03",
+       "medium"
+      ],
+      [
+       "2026-10-04",
+       "medium"
+      ]
+     ],
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Flow recorded on 4 days",
+     "text": "From Apple Health \u00b7 flow medium"
+    },
+    {
+     "from": "2026-10-29",
+     "to": "2026-10-31",
+     "logged": false,
+     "flow": [
+      [
+       "2026-10-29",
+       "medium"
+      ],
+      [
+       "2026-10-30",
+       "medium"
+      ],
+      [
+       "2026-10-31",
+       "medium"
+      ]
+     ],
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Flow recorded on 3 days",
+     "text": "From Apple Health \u00b7 flow medium"
+    }
+   ],
+   "marks": [
+    {
+     "kind": "ovulation",
+     "day": "2026-11-11",
+     "value": "positive",
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Ovulation test: positive"
+    },
+    {
+     "kind": "mucus",
+     "day": "2026-11-12",
+     "value": "egg white",
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Cervical mucus: egg white"
+    },
+    {
+     "kind": "spotting",
+     "day": "2026-11-13",
+     "app": "Apple Health",
+     "source": "Made Phone",
+     "title": "Spotting"
+    }
+   ]
+  }
+ },
+ "tables": null,
+ "growth": null,
+ "without tables": null
+}

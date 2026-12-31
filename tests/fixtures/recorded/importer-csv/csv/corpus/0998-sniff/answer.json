@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200005130830",
+    "Zorb",
+    "<5",
+    "low",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "04.02.2001 7:05 AM",
+    "Kalium",
+    "5.2 mg/dL",
+    "min",
+    "normal"
+   ],
+   [
+    "2002-08-11",
+    "Zorb",
+    "",
+    "normal",
+    ""
+   ],
+   [
+    "Aug 4, 2004",
+    "Creatinine",
+    "negativ",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "Aug 11, 2005",
+    "Kalium",
+    "",
+    "low",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

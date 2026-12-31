@@ -1,0 +1,43 @@
+{
+ "plans": [
+  {
+   "id": 1,
+   "start": "2026-01-01",
+   "deductible": 500.0,
+   "oop": 3000.0,
+   "by": "recorder",
+   "at": 1794744000,
+   "changed": null,
+   "changed_by": null,
+   "rev": "8f27e453d9b0ce8b801f",
+   "end": "2026-12-31"
+  }
+ ],
+ "years": [
+  {
+   "start": "2026-01-01",
+   "end": "2026-12-31",
+   "plan": 1,
+   "deductible": 500.0,
+   "oop": 3000.0,
+   "familyDeductible": null,
+   "familyOop": null,
+   "towardDeductible": 50.0,
+   "share": 50.0,
+   "claims": [
+    15
+   ],
+   "noSplit": 0,
+   "insurancePaid": 150.0,
+   "claimCount": 1,
+   "paid": 0,
+   "premiums": 0,
+   "notPaid": 0,
+   "unpaidShares": 0,
+   "unpaidBills": 0,
+   "hsa": 0,
+   "fsa": 0,
+   "outOfPocket": 0
+  }
+ ]
+}

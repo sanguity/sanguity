@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Jan 28th 2000",
+    "Platelet Count",
+    "140",
+    "mg/dL",
+    "two lines"
+   ],
+   [
+    "2001-08-13 23:59:59.5",
+    "Glucose",
+    ">200",
+    "ng/mL",
+    "two lines"
+   ],
+   [
+    "Feb 18, 2002",
+    "CRP",
+    "12 H",
+    "g/dL",
+    "normal"
+   ],
+   [
+    "5.12.2003",
+    "CRP",
+    "0,500",
+    "mL/min/1.73 m2",
+    "a, b; c"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

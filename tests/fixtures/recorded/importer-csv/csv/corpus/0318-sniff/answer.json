@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "13 June 2000",
+    "HGB",
+    "<5",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "2001-02-09 8.15",
+    "Creatinine",
+    "negativ",
+    "mmol/L",
+    ""
+   ],
+   [
+    "2002-09-12 23:59:59.5",
+    "CRP",
+    "4.1",
+    "U/L",
+    "normal"
+   ],
+   [
+    "",
+    "Sodium",
+    "140",
+    "mL/min/1.73 m2",
+    "normal"
+   ],
+   [
+    "2004-12-01",
+    "Platelet Count",
+    "1O.2",
+    "ng/mL",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

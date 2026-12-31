@@ -4,6 +4,8 @@
 .github
 # no image is built from the Rust yet
 crates/
+# the recordings of 0.4.2 (tests/fixtures/recorded/), thousands of files that no image copies
+tests/fixtures/recorded/
 .env
 auth/
 data/

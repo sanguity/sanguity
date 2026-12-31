@@ -1,0 +1,25 @@
+{
+ "meta": {
+  "new": [
+   {
+    "k": "phone.saved",
+    "sealed": false,
+    "v": "{\"at\": 1797008700, \"revs\": {\"1\": 1}, \"held\": {\"\": \"<digest>\", \"1\": \"<digest>\"}, \"lacks\": \"Missing on this phone, so not in this backup: 1 document. Damaged on this phone, and as damaged in this backup: 1 document.\"}"
+   },
+   {
+    "k": "phone.zone",
+    "sealed": false,
+    "v": "{\"year\": 2026, \"offsets\": [-18000000, -18000000, -18000000, -18000000, -18000000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -18000000, -18000000, -18000000]}"
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/imported/1/stored-1-b.txt",
+   "sealed": false,
+   "same": true
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

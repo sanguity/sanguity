@@ -1,0 +1,517 @@
+{
+ "built": "2026-11-01T00:00:00+00:00",
+ "source": "made up",
+ "imports": {
+  "1": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744060,
+   "synced": null
+  },
+  "3": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744120,
+   "synced": null
+  },
+  "4": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744180,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [
+  {
+   "key": "made:hgb",
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     13.0,
+     null,
+     null,
+     "",
+     "13"
+    ]
+   ]
+  },
+  {
+   "key": "made:ferritin",
+   "name": "Ferritin",
+   "unit": "ng/mL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     40.0,
+     null,
+     null,
+     "",
+     "40"
+    ]
+   ]
+  },
+  {
+   "key": "made:glucose",
+   "name": "Glucose",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-06T09:00:00",
+     100.0,
+     null,
+     null,
+     "",
+     "100"
+    ]
+   ]
+  },
+  {
+   "key": "made:urine",
+   "name": "Glucose (urine)",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-07T09:00:00",
+     50.0,
+     null,
+     null,
+     "",
+     "50"
+    ]
+   ]
+  },
+  {
+   "key": "made:titer",
+   "name": "Made titer",
+   "unit": "",
+   "panel": "Made panel",
+   "txt": [
+    [
+     "2026-01-08T09:00:00",
+     "7,5"
+    ],
+    [
+     "2026-01-09T09:00:00",
+     "8,0"
+    ]
+   ],
+   "n": 0,
+   "imp": 1,
+   "pts": []
+  },
+  {
+   "key": "made:hdl",
+   "name": "HDL",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "2085-9",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-10T09:00:00",
+     55.0,
+     null,
+     null,
+     "",
+     "55"
+    ]
+   ]
+  },
+  {
+   "key": "made:alpha",
+   "name": "Alpha made thing",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "9999-1",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-11T09:00:00",
+     3.0,
+     null,
+     null,
+     "",
+     "3"
+    ]
+   ]
+  },
+  {
+   "key": "made:zorbin",
+   "name": "Zorbin level",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-12T09:00:00",
+     4.0,
+     null,
+     null,
+     "",
+     "4"
+    ]
+   ]
+  },
+  {
+   "key": "made:vex",
+   "name": "Vexin",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-13T09:00:00",
+     6.0,
+     null,
+     null,
+     "",
+     "6"
+    ]
+   ]
+  },
+  {
+   "key": "made:zolone",
+   "name": "Madeupazolone",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-14T09:00:00",
+     7.0,
+     null,
+     null,
+     "",
+     "7"
+    ]
+   ]
+  },
+  {
+   "key": "loinc:2276-4",
+   "name": "Ferritin",
+   "unit": "ug/L",
+   "panel": "Made panel",
+   "loinc": "2276-4",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     40.0,
+     null,
+     null,
+     "",
+     "40"
+    ]
+   ]
+  },
+  {
+   "key": "made:urine",
+   "name": "Glucose (urine)",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-06T09:00:00",
+     100.0,
+     null,
+     null,
+     "",
+     "100"
+    ]
+   ]
+  },
+  {
+   "key": "made:titer",
+   "name": "Made titer",
+   "unit": "",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-09T09:00:00",
+     8.1,
+     null,
+     null,
+     "",
+     "8.1"
+    ]
+   ]
+  },
+  {
+   "key": "new:hdl",
+   "name": "HDL",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "reported": "HDL Cholesterol",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     56.0,
+     null,
+     null,
+     "",
+     "56"
+    ]
+   ]
+  },
+  {
+   "key": "new:hdl-molar",
+   "name": "HDL Cholesterol",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-02T09:00:00",
+     1.4,
+     null,
+     null,
+     "",
+     "1.4"
+    ]
+   ]
+  },
+  {
+   "key": "new:code",
+   "name": "Beta made thing",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "9999-1",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-03T09:00:00",
+     3.1,
+     null,
+     null,
+     "",
+     "3.1"
+    ]
+   ]
+  },
+  {
+   "key": "new:other-code",
+   "name": "Gamma made thing",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "9999-2",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-04T09:00:00",
+     3.2,
+     null,
+     null,
+     "",
+     "3.2"
+    ]
+   ]
+  },
+  {
+   "key": "new:written",
+   "name": "Zorbin, level",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-05T09:00:00",
+     4.1,
+     null,
+     null,
+     "",
+     "4.1"
+    ]
+   ]
+  },
+  {
+   "key": "new:told",
+   "name": "Free Madeupazolone",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-06T09:00:00",
+     7.2,
+     null,
+     null,
+     "",
+     "7.2"
+    ]
+   ]
+  },
+  {
+   "key": "new:quux",
+   "name": "Vexin",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "reported": "Quux A",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-07T09:00:00",
+     6.1,
+     null,
+     null,
+     "",
+     "6.1"
+    ]
+   ]
+  },
+  {
+   "key": "new:checked",
+   "name": "Vexin",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "reported": "Quux C",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-08T09:00:00",
+     6.2,
+     null,
+     null,
+     "",
+     "6.2"
+    ]
+   ]
+  },
+  {
+   "key": "new:once",
+   "name": "Quux B",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-09T09:00:00",
+     6.3,
+     null,
+     null,
+     "",
+     "6.3"
+    ]
+   ]
+  },
+  {
+   "key": "new:similar",
+   "name": "Zorbinn level",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-10T09:00:00",
+     4.3,
+     null,
+     null,
+     "",
+     "4.3"
+    ]
+   ]
+  },
+  {
+   "key": "later:quux",
+   "name": "Vexin",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "reported": "Quux A",
+   "n": 1,
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-07T09:00:00",
+     6.4,
+     null,
+     null,
+     "",
+     "6.4"
+    ]
+   ]
+  },
+  {
+   "key": "later:checked",
+   "name": "Quux C",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-08T09:00:00",
+     6.5,
+     null,
+     null,
+     "",
+     "6.5"
+    ]
+   ]
+  },
+  {
+   "key": "later:once",
+   "name": "Quux B",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-09T09:00:00",
+     6.6,
+     null,
+     null,
+     "",
+     "6.6"
+    ]
+   ]
+  }
+ ],
+ "costs": []
+}

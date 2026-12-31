@@ -1,0 +1,8018 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": [
+      {
+       "id": 13,
+       "kind": "note",
+       "text": "A made-up general note",
+       "ref": null,
+       "state": "open",
+       "answer": "",
+       "followup": null,
+       "carried_from": null,
+       "private": false,
+       "mine": true,
+       "position": 0,
+       "by": "recorder",
+       "at": 1794744060,
+       "changed": null,
+       "changed_by": null,
+       "rev": "afa9585768083ee1a167"
+      }
+     ]
+    },
+    "preps": [
+     {
+      "id": 1,
+      "appt": {
+       "ident": "upcoming|readers:appt-1",
+       "t": "2026-11-10T09:00:00",
+       "title": "Made-up eye visit",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "past",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744060,
+      "changed": null,
+      "changed_by": null,
+      "rev": "a9a366382a14fbbdde25",
+      "items": [
+       {
+        "id": 12,
+        "kind": "question",
+        "text": "A made-up question for the past visit",
+        "ref": null,
+        "state": "not_asked",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 0,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "3a39f0302ac064c42a0d"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "appt": {
+       "ident": "upcoming|readers:appt-2",
+       "t": "2026-12-01T09:30:00",
+       "title": "Made-up check-up",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "upcoming",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744060,
+      "changed": null,
+      "changed_by": null,
+      "rev": "0331f54db3ff42d11ccc",
+      "items": [
+       {
+        "id": 1,
+        "kind": "question",
+        "text": "A made-up question for both",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 0,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "6c370be401209f029df7"
+       },
+       {
+        "id": 2,
+        "kind": "question",
+        "text": "A made-up question for the owner alone",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": true,
+        "mine": true,
+        "position": 1,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "7cf77c70df063d80815e"
+       },
+       {
+        "id": 4,
+        "kind": "note",
+        "text": "A made-up note",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 2,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "d904ac1bcf0991c747cc"
+       },
+       {
+        "id": 5,
+        "kind": "journal",
+        "text": "",
+        "ref": {
+         "id": 1
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 3,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "23cdfa3c346459c44938",
+        "target": {
+         "kind": "symptom",
+         "t": "2026-11-12T09:00",
+         "title": "Made-up headache",
+         "severity": 2
+        }
+       },
+       {
+        "id": 6,
+        "kind": "journal",
+        "text": "",
+        "ref": {
+         "id": 57
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 4,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "bbcf626b8880d28e3f36",
+        "target": null,
+        "gone": "No longer in the journal"
+       },
+       {
+        "id": 7,
+        "kind": "followup",
+        "text": "",
+        "ref": {
+         "id": 1
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 5,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "7c272ff5d07d4062347c",
+        "target": {
+         "text": "Ask about the made-up result",
+         "due": "2026-11-20",
+         "done": false
+        }
+       },
+       {
+        "id": 8,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up culture",
+         "unit": "",
+         "d": "2026-11-14",
+         "words": true
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 6,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "2e867ea8084dcc5288c8",
+        "target": {
+         "name": "Made-up culture",
+         "unit": "",
+         "d": "2026-11-14",
+         "value": "Growth",
+         "range": "No growth",
+         "flag": "Flagged"
+        }
+       },
+       {
+        "id": 9,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up test 1",
+         "unit": "mg/L",
+         "d": "2026-11-12"
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 7,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "c27f156250864463d0ac",
+        "target": {
+         "name": "Made-up test 1",
+         "unit": "mg/L",
+         "d": "2026-11-12",
+         "value": "9",
+         "range": "1\u20132",
+         "flag": "High"
+        }
+       },
+       {
+        "id": 10,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up passing test",
+         "unit": "mg/L",
+         "d": "2026-11-13"
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 8,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "c1ea65c9bbe39c237616",
+        "gone": "No longer in the records",
+        "target": null
+       },
+       {
+        "id": 11,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up test 2",
+         "unit": "mg/L",
+         "d": "2026-11-01",
+         "was": "2026-11-12"
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 9,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "be80480d4b22f45825f9",
+        "gone": "Its date was changed; add it again",
+        "target": null
+       },
+       {
+        "id": 14,
+        "kind": "question",
+        "text": "A made-up question for the past visit",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": 12,
+        "private": false,
+        "mine": true,
+        "position": 10,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "98f4b0b7c1add880d439"
+       }
+      ]
+     },
+     {
+      "id": 3,
+      "appt": {
+       "ident": "upcoming|readers:appt-4",
+       "t": "2026-12-20T10:00:00",
+       "title": "Made-up cancelled visit",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "missing",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744060,
+      "changed": null,
+      "changed_by": null,
+      "rev": "a862084c19316ba01a65",
+      "items": []
+     }
+    ]
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-11-10",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": false
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": false
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": false
+      }
+     ]
+    },
+    "prep 1": {
+     "since": {
+      "date": "2026-06-20",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": false
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": false
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": false
+      }
+     ]
+    },
+    "prep 2": {
+     "since": {
+      "date": "2026-11-10",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": true
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": true
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": true
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": true
+      }
+     ]
+    },
+    "prep 3": {
+     "since": {
+      "date": "2026-11-10",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": false
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": false
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": false
+      }
+     ]
+    }
+   },
+   "offers": {
+    "prep 1": [
+     {
+      "id": 11,
+      "t": "2026-11-10",
+      "title": "Made-up eye visit",
+      "who": "Dr. Made",
+      "where": "Made Eye Clinic"
+     }
+    ],
+    "prep 2": [],
+    "prep 3": []
+   },
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [
+       {
+        "text": "A made-up general note"
+       }
+      ],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-1",
+     "rows": {
+      "questions": [
+       {
+        "text": "A made-up question for the past visit"
+       }
+      ],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-2",
+     "rows": {
+      "questions": [
+       {
+        "text": "A made-up question for both"
+       },
+       {
+        "text": "A made-up question for the owner alone"
+       },
+       {
+        "text": "A made-up question for the past visit"
+       }
+      ],
+      "notes": [
+       {
+        "text": "A made-up note"
+       }
+      ],
+      "mention": [
+       {
+        "kind": "journal",
+        "target": {
+         "kind": "symptom",
+         "t": "2026-11-12T09:00",
+         "title": "Made-up headache",
+         "severity": 2
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "journal",
+        "target": null,
+        "gone": "No longer in the journal",
+        "text": ""
+       },
+       {
+        "kind": "followup",
+        "target": {
+         "text": "Ask about the made-up result",
+         "due": "2026-11-20",
+         "done": false
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": {
+         "name": "Made-up culture",
+         "unit": "",
+         "d": "2026-11-14",
+         "value": "Growth",
+         "range": "No growth",
+         "flag": "Flagged"
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": {
+         "name": "Made-up test 1",
+         "unit": "mg/L",
+         "d": "2026-11-12",
+         "value": "9",
+         "range": "1\u20132",
+         "flag": "High"
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": null,
+        "gone": "No longer in the records",
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": null,
+        "gone": "Its date was changed; add it again",
+        "text": ""
+       }
+      ]
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-4",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-3",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|fhir:Encounter/enc-3",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "editor",
+   "today": "2026-11-16",
+   "view": {
+    "role": "editor",
+    "only_me": true,
+    "general": {
+     "items": [
+      {
+       "id": 13,
+       "kind": "note",
+       "text": "A made-up general note",
+       "ref": null,
+       "state": "open",
+       "answer": "",
+       "followup": null,
+       "carried_from": null,
+       "private": false,
+       "mine": false,
+       "position": 0,
+       "by": "recorder",
+       "at": 1794744060,
+       "changed": null,
+       "changed_by": null,
+       "rev": "afa9585768083ee1a167"
+      }
+     ]
+    },
+    "preps": [
+     {
+      "id": 1,
+      "appt": {
+       "ident": "upcoming|readers:appt-1",
+       "t": "2026-11-10T09:00:00",
+       "title": "Made-up eye visit",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "past",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744060,
+      "changed": null,
+      "changed_by": null,
+      "rev": "a9a366382a14fbbdde25",
+      "items": [
+       {
+        "id": 12,
+        "kind": "question",
+        "text": "A made-up question for the past visit",
+        "ref": null,
+        "state": "not_asked",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 0,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "3a39f0302ac064c42a0d"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "appt": {
+       "ident": "upcoming|readers:appt-2",
+       "t": "2026-12-01T09:30:00",
+       "title": "Made-up check-up",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "upcoming",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744060,
+      "changed": null,
+      "changed_by": null,
+      "rev": "0331f54db3ff42d11ccc",
+      "items": [
+       {
+        "id": 1,
+        "kind": "question",
+        "text": "A made-up question for both",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 0,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "6c370be401209f029df7"
+       },
+       {
+        "id": 3,
+        "kind": "question",
+        "text": "A made-up question for the editor alone",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": true,
+        "mine": true,
+        "position": 1,
+        "by": "editor",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "76c25078d785f6a4d11f"
+       },
+       {
+        "id": 4,
+        "kind": "note",
+        "text": "A made-up note",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 2,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "d904ac1bcf0991c747cc"
+       },
+       {
+        "id": 5,
+        "kind": "journal",
+        "text": "",
+        "ref": {
+         "id": 1
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 3,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "23cdfa3c346459c44938",
+        "target": {
+         "kind": "symptom",
+         "t": "2026-11-12T09:00",
+         "title": "Made-up headache",
+         "severity": 2
+        }
+       },
+       {
+        "id": 6,
+        "kind": "journal",
+        "text": "",
+        "ref": {
+         "id": 57
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 4,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "bbcf626b8880d28e3f36",
+        "target": null,
+        "gone": "No longer in the journal"
+       },
+       {
+        "id": 7,
+        "kind": "followup",
+        "text": "",
+        "ref": {
+         "id": 1
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 5,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "7c272ff5d07d4062347c",
+        "target": {
+         "text": "Ask about the made-up result",
+         "due": "2026-11-20",
+         "done": false
+        }
+       },
+       {
+        "id": 8,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up culture",
+         "unit": "",
+         "d": "2026-11-14",
+         "words": true
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 6,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "2e867ea8084dcc5288c8",
+        "target": {
+         "name": "Made-up culture",
+         "unit": "",
+         "d": "2026-11-14",
+         "value": "Growth",
+         "range": "No growth",
+         "flag": "Flagged"
+        }
+       },
+       {
+        "id": 9,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up test 1",
+         "unit": "mg/L",
+         "d": "2026-11-12"
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 7,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "c27f156250864463d0ac",
+        "target": {
+         "name": "Made-up test 1",
+         "unit": "mg/L",
+         "d": "2026-11-12",
+         "value": "9",
+         "range": "1\u20132",
+         "flag": "High",
+         "on": "2026-11-13"
+        }
+       },
+       {
+        "id": 10,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up passing test",
+         "unit": "mg/L",
+         "d": "2026-11-13"
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 8,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "c1ea65c9bbe39c237616",
+        "gone": "No longer in the records",
+        "target": null
+       },
+       {
+        "id": 11,
+        "kind": "result",
+        "text": "",
+        "ref": {
+         "name": "Made-up test 2",
+         "unit": "mg/L",
+         "d": "2026-11-01",
+         "was": "2026-11-12"
+        },
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 9,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "be80480d4b22f45825f9",
+        "gone": "Its date was changed; add it again",
+        "target": null
+       },
+       {
+        "id": 14,
+        "kind": "question",
+        "text": "A made-up question for the past visit",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": 12,
+        "private": false,
+        "mine": false,
+        "position": 10,
+        "by": "recorder",
+        "at": 1794744060,
+        "changed": null,
+        "changed_by": null,
+        "rev": "98f4b0b7c1add880d439"
+       }
+      ]
+     },
+     {
+      "id": 3,
+      "appt": {
+       "ident": "upcoming|readers:appt-4",
+       "t": "2026-12-20T10:00:00",
+       "title": "Made-up cancelled visit",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "missing",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744060,
+      "changed": null,
+      "changed_by": null,
+      "rev": "a862084c19316ba01a65",
+      "items": []
+     }
+    ]
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-11-10",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": false
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": false
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "on": "2026-11-13",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": false
+      }
+     ]
+    },
+    "prep 1": {
+     "since": {
+      "date": "2026-06-20",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": false
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": false
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "on": "2026-11-13",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": false
+      }
+     ]
+    },
+    "prep 2": {
+     "since": {
+      "date": "2026-11-10",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": true
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": true
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "on": "2026-11-13",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": true
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": true
+      }
+     ]
+    },
+    "prep 3": {
+     "since": {
+      "date": "2026-11-10",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 53,
+       "kind": "note",
+       "t": "2026-11-14T08:51",
+       "title": "Made-up note 51",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 49,
+       "kind": "note",
+       "t": "2026-11-14T08:47",
+       "title": "Made-up note 47",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 45,
+       "kind": "note",
+       "t": "2026-11-14T08:43",
+       "title": "Made-up note 43",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 41,
+       "kind": "note",
+       "t": "2026-11-14T08:39",
+       "title": "Made-up note 39",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 37,
+       "kind": "note",
+       "t": "2026-11-14T08:35",
+       "title": "Made-up note 35",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 33,
+       "kind": "note",
+       "t": "2026-11-14T08:31",
+       "title": "Made-up note 31",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 29,
+       "kind": "note",
+       "t": "2026-11-14T08:27",
+       "title": "Made-up note 27",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 25,
+       "kind": "note",
+       "t": "2026-11-14T08:23",
+       "title": "Made-up note 23",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 21,
+       "kind": "note",
+       "t": "2026-11-14T08:19",
+       "title": "Made-up note 19",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 17,
+       "kind": "note",
+       "t": "2026-11-14T08:15",
+       "title": "Made-up note 15",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 13,
+       "kind": "note",
+       "t": "2026-11-14T08:11",
+       "title": "Made-up note 11",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 9,
+       "kind": "note",
+       "t": "2026-11-14T08:07",
+       "title": "Made-up note 7",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 5,
+       "kind": "note",
+       "t": "2026-11-14T08:03",
+       "title": "Made-up note 3",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 56,
+       "kind": "note",
+       "t": "2026-11-13T08:54",
+       "title": "Made-up note 54",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 52,
+       "kind": "note",
+       "t": "2026-11-13T08:50",
+       "title": "Made-up note 50",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 48,
+       "kind": "note",
+       "t": "2026-11-13T08:46",
+       "title": "Made-up note 46",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 44,
+       "kind": "note",
+       "t": "2026-11-13T08:42",
+       "title": "Made-up note 42",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 40,
+       "kind": "note",
+       "t": "2026-11-13T08:38",
+       "title": "Made-up note 38",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 36,
+       "kind": "note",
+       "t": "2026-11-13T08:34",
+       "title": "Made-up note 34",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 32,
+       "kind": "note",
+       "t": "2026-11-13T08:30",
+       "title": "Made-up note 30",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 28,
+       "kind": "note",
+       "t": "2026-11-13T08:26",
+       "title": "Made-up note 26",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 24,
+       "kind": "note",
+       "t": "2026-11-13T08:22",
+       "title": "Made-up note 22",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 20,
+       "kind": "note",
+       "t": "2026-11-13T08:18",
+       "title": "Made-up note 18",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 16,
+       "kind": "note",
+       "t": "2026-11-13T08:14",
+       "title": "Made-up note 14",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 12,
+       "kind": "note",
+       "t": "2026-11-13T08:10",
+       "title": "Made-up note 10",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 8,
+       "kind": "note",
+       "t": "2026-11-13T08:06",
+       "title": "Made-up note 6",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 4,
+       "kind": "note",
+       "t": "2026-11-13T08:02",
+       "title": "Made-up note 2",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-12T09:00",
+       "title": "Made-up headache",
+       "severity": 2,
+       "in": false
+      },
+      {
+       "id": 55,
+       "kind": "note",
+       "t": "2026-11-12T08:53",
+       "title": "Made-up note 53",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 51,
+       "kind": "note",
+       "t": "2026-11-12T08:49",
+       "title": "Made-up note 49",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 47,
+       "kind": "note",
+       "t": "2026-11-12T08:45",
+       "title": "Made-up note 45",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 43,
+       "kind": "note",
+       "t": "2026-11-12T08:41",
+       "title": "Made-up note 41",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 39,
+       "kind": "note",
+       "t": "2026-11-12T08:37",
+       "title": "Made-up note 37",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 35,
+       "kind": "note",
+       "t": "2026-11-12T08:33",
+       "title": "Made-up note 33",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 31,
+       "kind": "note",
+       "t": "2026-11-12T08:29",
+       "title": "Made-up note 29",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 27,
+       "kind": "note",
+       "t": "2026-11-12T08:25",
+       "title": "Made-up note 25",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 23,
+       "kind": "note",
+       "t": "2026-11-12T08:21",
+       "title": "Made-up note 21",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 19,
+       "kind": "note",
+       "t": "2026-11-12T08:17",
+       "title": "Made-up note 17",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 15,
+       "kind": "note",
+       "t": "2026-11-12T08:13",
+       "title": "Made-up note 13",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 11,
+       "kind": "note",
+       "t": "2026-11-12T08:09",
+       "title": "Made-up note 9",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 7,
+       "kind": "note",
+       "t": "2026-11-12T08:05",
+       "title": "Made-up note 5",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 3,
+       "kind": "note",
+       "t": "2026-11-12T08:01",
+       "title": "Made-up note 1",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 54,
+       "kind": "note",
+       "t": "2026-11-11T08:52",
+       "title": "Made-up note 52",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 50,
+       "kind": "note",
+       "t": "2026-11-11T08:48",
+       "title": "Made-up note 48",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 46,
+       "kind": "note",
+       "t": "2026-11-11T08:44",
+       "title": "Made-up note 44",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 42,
+       "kind": "note",
+       "t": "2026-11-11T08:40",
+       "title": "Made-up note 40",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 38,
+       "kind": "note",
+       "t": "2026-11-11T08:36",
+       "title": "Made-up note 36",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 34,
+       "kind": "note",
+       "t": "2026-11-11T08:32",
+       "title": "Made-up note 32",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 30,
+       "kind": "note",
+       "t": "2026-11-11T08:28",
+       "title": "Made-up note 28",
+       "severity": null,
+       "in": false
+      },
+      {
+       "id": 26,
+       "kind": "note",
+       "t": "2026-11-11T08:24",
+       "title": "Made-up note 24",
+       "severity": null,
+       "in": false
+      }
+     ],
+     "journal_more": 6,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-11-14",
+       "value": "Growth",
+       "range": "No growth",
+       "flag": "Flagged",
+       "words": true,
+       "in": false
+      },
+      {
+       "name": "Made-up settings test",
+       "unit": "mg/L",
+       "d": "2026-11-14",
+       "value": "9",
+       "range": "\u2264 5 (settings)",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "on": "2026-11-13",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL",
+       "d": "2026-11-12",
+       "value": "101",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 41",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 42",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 43",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 44",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 45",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 46",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 47",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 48",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 49",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 50",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up test 51",
+       "unit": "mg/L",
+       "d": "2026-11-12",
+       "value": "9",
+       "range": "1\u20132",
+       "flag": "High",
+       "in": false
+      }
+     ],
+     "results_more": 14,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-11-20",
+       "in": false
+      }
+     ]
+    }
+   },
+   "offers": {
+    "prep 1": [
+     {
+      "id": 11,
+      "t": "2026-11-10",
+      "title": "Made-up eye visit",
+      "who": "Dr. Made",
+      "where": "Made Eye Clinic"
+     }
+    ],
+    "prep 2": [],
+    "prep 3": []
+   },
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [
+       {
+        "text": "A made-up general note"
+       }
+      ],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-1",
+     "rows": {
+      "questions": [
+       {
+        "text": "A made-up question for the past visit"
+       }
+      ],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-2",
+     "rows": {
+      "questions": [
+       {
+        "text": "A made-up question for both"
+       },
+       {
+        "text": "A made-up question for the editor alone"
+       },
+       {
+        "text": "A made-up question for the past visit"
+       }
+      ],
+      "notes": [
+       {
+        "text": "A made-up note"
+       }
+      ],
+      "mention": [
+       {
+        "kind": "journal",
+        "target": {
+         "kind": "symptom",
+         "t": "2026-11-12T09:00",
+         "title": "Made-up headache",
+         "severity": 2
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "journal",
+        "target": null,
+        "gone": "No longer in the journal",
+        "text": ""
+       },
+       {
+        "kind": "followup",
+        "target": {
+         "text": "Ask about the made-up result",
+         "due": "2026-11-20",
+         "done": false
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": {
+         "name": "Made-up culture",
+         "unit": "",
+         "d": "2026-11-14",
+         "value": "Growth",
+         "range": "No growth",
+         "flag": "Flagged"
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": {
+         "name": "Made-up test 1",
+         "unit": "mg/L",
+         "d": "2026-11-12",
+         "value": "9",
+         "range": "1\u20132",
+         "flag": "High",
+         "on": "2026-11-13"
+        },
+        "gone": null,
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": null,
+        "gone": "No longer in the records",
+        "text": ""
+       },
+       {
+        "kind": "result",
+        "target": null,
+        "gone": "Its date was changed; add it again",
+        "text": ""
+       }
+      ]
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-4",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|readers:appt-3",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|fhir:Encounter/enc-3",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,433 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "csv",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 106,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "ambiguous_dates.csv",
+       "n": 106
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "RGF0ZSxUZXN0IE5hbWUsVmFsdWUsVW5pdCxSYW5nZQowMy8wNC8yMDI1LFNvZGl1bSwxNDAsbW1vbC9MLDEzNi0xNDUKMDUvMDYvMjAyNSxTb2RpdW0sMTQ3LG1tb2wvTCwxMzYtMTQ1Cg=="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "csv",
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2025-03-04T12:00:00",
+      "k": "labitem",
+      "title": "Sodium",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:9836396594944b2e",
+      "hidden": 1
+     },
+     {
+      "id": 2,
+      "t": "2025-03-04T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Sodium",
+      "key": "csv:labday:2025-03-04",
+      "src": "CSV"
+     },
+     {
+      "id": 3,
+      "t": "2025-05-06T12:00:00",
+      "k": "labitem",
+      "title": "Sodium",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:8fa05797b2198d81",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 4,
+      "t": "2025-05-06T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Sodium",
+      "key": "csv:labday:2025-05-06",
+      "abn": 1,
+      "src": "CSV"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Sodium",
+      "name": "Sodium",
+      "collected": "2025-03-04",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Sodium",
+        "140",
+        "mmol/L",
+        "136-145",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "result",
+      "order": "Sodium",
+      "name": "Sodium",
+      "collected": "2025-05-06",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Sodium",
+        "147",
+        "mmol/L",
+        "136-145",
+        "H"
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       3
+      ]
+     }
+    },
+    "labs": [
+     {
+      "name": "Sodium, Blood",
+      "key": "loinc:2951-2",
+      "unit": "mmol/L",
+      "panel": "",
+      "n": 2,
+      "pts": [
+       [
+        "2025-03-04T12:00:00",
+        140,
+        136,
+        145,
+        "",
+        "140",
+        "CSV"
+       ],
+       [
+        "2025-05-06T12:00:00",
+        147,
+        136,
+        145,
+        "H",
+        "147",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "costs": []
+   },
+   "watch": null,
+   "paths": [
+    "ambiguous_dates.csv"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "lab": 2
+     },
+     "series": 1,
+     "results": 2,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-05-06"
+    },
+    "samples": {
+     "events": {
+      "lab": [
+       {
+        "t": "2025-05-06T12:00:00",
+        "title": "1 lab result"
+       },
+       {
+        "t": "2025-03-04T12:00:00",
+        "title": "1 lab result"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2025-05-06T12:00:00",
+       "name": "Sodium, Blood",
+       "value": "147",
+       "unit": "mmol/L"
+      },
+      {
+       "t": "2025-03-04T12:00:00",
+       "name": "Sodium, Blood",
+       "value": "140",
+       "unit": "mmol/L"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 2,
+     "kinds": {
+      "lab": 2
+     },
+     "series": 1,
+     "results": 2
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

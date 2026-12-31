@@ -1,0 +1,85 @@
+{
+ "watch": {
+  "updated": "2026-11-15T00:00:00+00:00",
+  "tz": "UTC",
+  "last_payload": null,
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-11-14",
+      4000
+     ]
+    ]
+   }
+  ],
+  "exercise": [],
+  "ecg": [
+   {
+    "key": "ecg:0123456789abcdef",
+    "type": "ecg",
+    "start": "2026-11-14T09:00:00+00:00"
+   }
+  ]
+ },
+ "left": [],
+ "page": {
+  "updated": "2026-11-15T00:00:00+00:00",
+  "tz": "UTC",
+  "last_payload": null,
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-11-14",
+      4000
+     ]
+    ]
+   }
+  ],
+  "exercise": [],
+  "ecg": [
+   {
+    "key": "ecg:0123456789abcdef",
+    "type": "ecg",
+    "start": "2026-11-14T09:00:00+00:00"
+   }
+  ],
+  "hrZones": {
+   "basis": null,
+   "maxHr": null,
+   "workouts": false
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": true,
+   "can_change": true,
+   "since": 1794744000,
+   "ready": false,
+   "deletion": {
+    "asked": 1794744000,
+    "done": null,
+    "uploads_left": true,
+    "unlisted": false
+   },
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": null,
+ "growth": null,
+ "without tables": null
+}

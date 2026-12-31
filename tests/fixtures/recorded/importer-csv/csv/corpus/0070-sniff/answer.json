@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20000511",
+    "Kalium",
+    "1O.2",
+    "mg/dL",
+    "<100",
+    "?"
+   ],
+   [
+    "2001-05-01",
+    "Platelet Count",
+    "7.0",
+    "\u03bcg/L",
+    "3,5 - 5,1",
+    "L"
+   ],
+   [
+    "May 13th 2002",
+    "Sodium",
+    "",
+    "mIU/L",
+    "(0-4)",
+    "A"
+   ],
+   [
+    "12 Nov 2003",
+    "Zorb",
+    "4.1",
+    "mmol/L",
+    "<100",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

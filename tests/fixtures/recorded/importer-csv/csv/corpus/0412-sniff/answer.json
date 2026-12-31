@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28 Aug 2000",
+    "Creatinine",
+    "4.1",
+    "mmol/L",
+    ""
+   ],
+   [
+    "2001-09-13T08:30:00Z",
+    "Glucose",
+    "4.1",
+    "fL",
+    "two lines"
+   ],
+   [
+    "12-May-02 8:15 PM",
+    "Platelet Count",
+    "7.0",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "15-Dec-06 8:15 PM",
+    "Zorb",
+    "4",
+    "U/L",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

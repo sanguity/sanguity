@@ -1,0 +1,51 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": []
+    },
+    "preps": []
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-03-09",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "Cellularity",
+       "unit": "",
+       "d": "2026-03-10",
+       "value": "40%",
+       "range": "",
+       "flag": null,
+       "words": true,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {},
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

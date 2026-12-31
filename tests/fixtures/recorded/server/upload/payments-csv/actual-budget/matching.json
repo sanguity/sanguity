@@ -1,0 +1,896 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 804,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "transactions.csv",
+       "n": 804
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "QWNjb3VudCxEYXRlLFBheWVlLE5vdGVzLENhdGVnb3J5LEFtb3VudCxDbGVhcmVkLFJlY29uY2lsZWQKQ2hlY2tpbmcgKGZpY3Rpb25hbCksMjAyNi0wMy0wMSxNYXBsZSBDb3VydCBSZW50YWxzIChmaWN0aW9uYWwpLE1hcmNoIHJlbnQsUmVudCwtMTQ1MCx0cnVlLHRydWUKQ2hlY2tpbmcgKGZpY3Rpb25hbCksMjAyNi0wMy0wMixMYWtlc2lkZSBDbGluaWMgKGZpY3Rpb25hbCksQ29wYXksTWVkaWNhbCwtNDAsdHJ1ZSxmYWxzZQpIU0EgY2FyZCAwMDAwOTk5OTA5MjEsMjAyNi0wMy0wNSxDb3JuZXIgUGhhcm1hY3kgKGZpY3Rpb25hbCksUHJlc2NyaXB0aW9uLFBoYXJtYWN5LC0xMi41LHRydWUsZmFsc2UKQ2hlY2tpbmcgKGZpY3Rpb25hbCksMjAyNi0wMy0wNixIYXJib3IgTWFya2V0IChmaWN0aW9uYWwpLFdlZWtseSBzaG9wLEdyb2NlcmllcywtODYuMix0cnVlLGZhbHNlCkNoZWNraW5nIChmaWN0aW9uYWwpLDIwMjYtMDMtMTUsRXhhbXBsZSBDbyBwYXlyb2xsIChmaWN0aW9uYWwpLFNhbGFyeSxJbmNvbWUsMjUwMCx0cnVlLGZhbHNlCkNoZWNraW5nIChmaWN0aW9uYWwpLDIwMjYtMDMtMjAsTGFrZXNpZGUgQ2xpbmljIChmaWN0aW9uYWwpLFJlZnVuZCBvZiBvdmVycGF5bWVudCxNZWRpY2FsLDE1LHRydWUsZmFsc2UKU2F2aW5ncyAoZmljdGlvbmFsKSwyMDI2LTAzLTIyLFRyYW5zZmVyIGZyb20gQ2hlY2tpbmcgKGZpY3Rpb25hbCksLCwyMDAsdHJ1ZSxmYWxzZQpDaGVja2luZyAoZmljdGlvbmFsKSwyMDI2LTAzLTIyLFRyYW5zZmVyIHRvIFNhdmluZ3MgKGZpY3Rpb25hbCksLCwtMjAwLHRydWUsZmFsc2UK"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-01",
+       "payee": "Maple Court Rentals (fictional)",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "Checking (fictional)",
+       "memo": "March rent",
+       "est": false,
+       "key": "payments-csv:h:5770ffb34b136410"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "Checking (fictional)",
+       "memo": "Copay",
+       "est": false,
+       "key": "payments-csv:h:c9b24fe9cedf3224"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "HSA card \u20260921",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-csv:h:523d5e1e847a8262",
+       "before": "payments-csv:h:348b682db648f62a"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "Harbor Market (fictional)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "Checking (fictional)",
+       "memo": "Weekly shop",
+       "est": false,
+       "key": "payments-csv:h:55c3044726ed8ac1"
+      },
+      {
+       "d": "2026-03-15",
+       "payee": "Example Co payroll (fictional)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "Checking (fictional)",
+       "memo": "Salary",
+       "est": false,
+       "key": "payments-csv:h:0d495893dcea03b6"
+      },
+      {
+       "d": "2026-03-20",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "Checking (fictional)",
+       "memo": "Refund of overpayment",
+       "est": false,
+       "key": "payments-csv:h:fb351818938afead"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer from Checking (fictional)",
+       "group": "Medical bills",
+       "amount": -200.0,
+       "account": "Savings (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:8f6bdadf22cd98ec"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer to Savings (fictional)",
+       "group": "Medical bills",
+       "amount": 200.0,
+       "account": "Checking (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:c95733944d487e4d"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "transactions.csv"
+   ],
+   "people": null
+  },
+  "answers": {
+   "choose": {
+    "categories": [
+     "Medical",
+     "Groceries",
+     "Income",
+     "Pharmacy",
+     "Rent"
+    ],
+    "all": true,
+    "words": [
+     "clinic",
+     "pharmacy"
+    ]
+   }
+  },
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-01",
+     "to": "2026-03-22"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-03-22",
+       "title": "Transfer from Checking (fictional) \u00b7 $200.00 refund"
+      },
+      {
+       "t": "2026-03-22",
+       "title": "Transfer to Savings (fictional) \u00b7 $200.00"
+      },
+      {
+       "t": "2026-03-20",
+       "title": "Lakeside Clinic (fictional) \u00b7 $15.00 refund"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": [
+      "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds."
+     ],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 8,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-03-01",
+       "to": "2026-03-22"
+      },
+      "samples": {
+       "events": {},
+       "results": [],
+       "allergies": [],
+       "problems": [],
+       "upcoming": [],
+       "payments": [
+        {
+         "t": "2026-03-22",
+         "title": "Transfer from Checking (fictional) \u00b7 $200.00 refund"
+        },
+        {
+         "t": "2026-03-22",
+         "title": "Transfer to Savings (fictional) \u00b7 $200.00"
+        },
+        {
+         "t": "2026-03-20",
+         "title": "Lakeside Clinic (fictional) \u00b7 $15.00 refund"
+        }
+       ],
+       "family": []
+      },
+      "duplicates": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0,
+       "changed": {
+        "n": 0,
+        "kinds": {},
+        "items": []
+       },
+       "items": [],
+       "more": 0,
+       "copies": 0,
+       "brings": {},
+       "updates": 0,
+       "updated": [],
+       "older": []
+      },
+      "total": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 8
+      },
+      "new": true,
+      "possible": [],
+      "labs": [],
+      "lab_targets": [],
+      "units": [],
+      "labs_first": false,
+      "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;schedules.0.0.0;labmaps.0.0;units.0.0.0;rule.6",
+      "signs": {
+       "transactions.csv": {
+        "out": "negative",
+        "payments": 5,
+        "refunds": 3,
+        "chosen": false
+       }
+      },
+      "choices": {
+       "total": 8,
+       "from": "2026-03-01",
+       "to": "2026-03-22",
+       "lists": [
+        {
+         "key": "categories",
+         "label": "Categories",
+         "items": [
+          {
+           "name": "Medical",
+           "n": 2
+          },
+          {
+           "name": "Groceries",
+           "n": 1
+          },
+          {
+           "name": "Income",
+           "n": 1
+          },
+          {
+           "name": "Pharmacy",
+           "n": 1
+          },
+          {
+           "name": "Rent",
+           "n": 1
+          }
+         ],
+         "more": 0
+        }
+       ],
+       "flags": [
+        {
+         "key": "all",
+         "label": "Every row is care",
+         "on": true
+        }
+       ],
+       "words": {
+        "label": "Payees with these words",
+        "of": 8,
+        "suggested": [
+         {
+          "word": "clinic",
+          "n": 2
+         },
+         {
+          "word": "pharmacy",
+          "n": 1
+         }
+        ]
+       }
+      },
+      "choice": {
+       "applied": {
+        "all": true
+       },
+       "read": 8,
+       "kept": 8,
+       "left_out": []
+      }
+     },
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 804,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "transactions.csv",
+       "n": 804
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "QWNjb3VudCxEYXRlLFBheWVlLE5vdGVzLENhdGVnb3J5LEFtb3VudCxDbGVhcmVkLFJlY29uY2lsZWQKQ2hlY2tpbmcgKGZpY3Rpb25hbCksMjAyNi0wMy0wMSxNYXBsZSBDb3VydCBSZW50YWxzIChmaWN0aW9uYWwpLE1hcmNoIHJlbnQsUmVudCwtMTQ1MCx0cnVlLHRydWUKQ2hlY2tpbmcgKGZpY3Rpb25hbCksMjAyNi0wMy0wMixMYWtlc2lkZSBDbGluaWMgKGZpY3Rpb25hbCksQ29wYXksTWVkaWNhbCwtNDAsdHJ1ZSxmYWxzZQpIU0EgY2FyZCAwMDAwOTk5OTA5MjEsMjAyNi0wMy0wNSxDb3JuZXIgUGhhcm1hY3kgKGZpY3Rpb25hbCksUHJlc2NyaXB0aW9uLFBoYXJtYWN5LC0xMi41LHRydWUsZmFsc2UKQ2hlY2tpbmcgKGZpY3Rpb25hbCksMjAyNi0wMy0wNixIYXJib3IgTWFya2V0IChmaWN0aW9uYWwpLFdlZWtseSBzaG9wLEdyb2NlcmllcywtODYuMix0cnVlLGZhbHNlCkNoZWNraW5nIChmaWN0aW9uYWwpLDIwMjYtMDMtMTUsRXhhbXBsZSBDbyBwYXlyb2xsIChmaWN0aW9uYWwpLFNhbGFyeSxJbmNvbWUsMjUwMCx0cnVlLGZhbHNlCkNoZWNraW5nIChmaWN0aW9uYWwpLDIwMjYtMDMtMjAsTGFrZXNpZGUgQ2xpbmljIChmaWN0aW9uYWwpLFJlZnVuZCBvZiBvdmVycGF5bWVudCxNZWRpY2FsLDE1LHRydWUsZmFsc2UKU2F2aW5ncyAoZmljdGlvbmFsKSwyMDI2LTAzLTIyLFRyYW5zZmVyIGZyb20gQ2hlY2tpbmcgKGZpY3Rpb25hbCksLCwyMDAsdHJ1ZSxmYWxzZQpDaGVja2luZyAoZmljdGlvbmFsKSwyMDI2LTAzLTIyLFRyYW5zZmVyIHRvIFNhdmluZ3MgKGZpY3Rpb25hbCksLCwtMjAwLHRydWUsZmFsc2UK"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-01",
+       "payee": "Maple Court Rentals (fictional)",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "Checking (fictional)",
+       "memo": "March rent",
+       "est": false,
+       "key": "payments-csv:h:5770ffb34b136410"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "Checking (fictional)",
+       "memo": "Copay",
+       "est": false,
+       "key": "payments-csv:h:c9b24fe9cedf3224"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "HSA card \u20260921",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-csv:h:523d5e1e847a8262",
+       "before": "payments-csv:h:348b682db648f62a"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "Harbor Market (fictional)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "Checking (fictional)",
+       "memo": "Weekly shop",
+       "est": false,
+       "key": "payments-csv:h:55c3044726ed8ac1"
+      },
+      {
+       "d": "2026-03-15",
+       "payee": "Example Co payroll (fictional)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "Checking (fictional)",
+       "memo": "Salary",
+       "est": false,
+       "key": "payments-csv:h:0d495893dcea03b6"
+      },
+      {
+       "d": "2026-03-20",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "Checking (fictional)",
+       "memo": "Refund of overpayment",
+       "est": false,
+       "key": "payments-csv:h:fb351818938afead"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer from Checking (fictional)",
+       "group": "Medical bills",
+       "amount": -200.0,
+       "account": "Savings (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:8f6bdadf22cd98ec"
+      },
+      {
+       "d": "2026-03-22",
+       "payee": "Transfer to Savings (fictional)",
+       "group": "Medical bills",
+       "amount": 200.0,
+       "account": "Checking (fictional)",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:c95733944d487e4d"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "transactions.csv"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-01",
+     "to": "2026-03-22"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-03-22",
+       "title": "Transfer from Checking (fictional) \u00b7 $200.00 refund"
+      },
+      {
+       "t": "2026-03-22",
+       "title": "Transfer to Savings (fictional) \u00b7 $200.00"
+      },
+      {
+       "t": "2026-03-20",
+       "title": "Lakeside Clinic (fictional) \u00b7 $15.00 refund"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "outOfPocket.payments": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,82 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-03-13T14:05:00+01:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:70c0c9213157a503",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-03-13T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2001-03-13",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2001-03-13 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2001-03-13T14:05:00+01:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 3 ('<5,3')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

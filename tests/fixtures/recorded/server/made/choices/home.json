@@ -1,0 +1,1200 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [
+    {
+     "day": "2027-01-12",
+     "at": "15:30",
+     "title": "Made-up eye exam",
+     "where": "Made Eye Clinic",
+     "who": "Dr. Made",
+     "source": "Sanguity data file"
+    }
+   ],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "15.1794744000",
+  "units": [],
+  "same": [
+   {
+    "ref": "568e9dc04d5712fdc9e9c566e539889c",
+    "kind": "payment",
+    "key": "payments-csv:made-3",
+    "amount": 62.5,
+    "payee": "=Made Pharmacy",
+    "d": "2026-10-08",
+    "counted_once": true,
+    "a": {
+     "label": "Sanguity data file",
+     "src": "From a payments file you uploaded"
+    },
+    "b": {
+     "label": "Sanguity data file",
+     "src": "Typed in by you",
+     "d": "2026-10-08"
+    }
+   }
+  ],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 1,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": [
+   {
+    "id": 1,
+    "kind": "unit",
+    "test": "Made-up enzyme",
+    "unit": "Units/L",
+    "choice": "alias",
+    "to_unit": "U/L",
+    "by": "recorder",
+    "at": 1794744480
+   }
+  ]
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [
+     {
+      "id": 10,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744480,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "document": 4
+       },
+       "documents": 4
+      },
+      "range": {
+       "from": "2026-10-01",
+       "to": "2026-10-04"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "documents": 4,
+     "kinds": {
+      "document": 4
+     }
+    },
+    "range": {
+     "from": "2026-10-01",
+     "to": "2026-10-04"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 1,
+    "results_flagged": 0
+   }
+  },
+  {
+   "role": "editor",
+   "news": {
+    "since": {
+     "import": 11,
+     "at": 1794744480
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "CareSpace / OncoEMR portal export",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 19,
+       "kinds": {
+        "contact": 1,
+        "document": 2,
+        "med": 2,
+        "visit": 3
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2026-03-02",
+       "to": "2026-04-12"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 19,
+     "documents": 2,
+     "kinds": {
+      "contact": 1,
+      "document": 2,
+      "med": 2,
+      "visit": 3
+     }
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-12"
+    },
+    "flagged": [
+     {
+      "series": "ALT",
+      "unit": "U/L",
+      "t": "2026-04-12T12:00:00",
+      "day": "2026-04-12",
+      "value": "88",
+      "v": 88,
+      "flag": "H",
+      "lo": 7,
+      "hi": 35,
+      "edge": "",
+      "range": "7\u201335",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Glucose, Blood (Lakeshore Oncology Associates)",
+      "unit": "mmol/L",
+      "t": "2026-04-01T07:45:00-05:00",
+      "day": "2026-04-01",
+      "value": "5.8",
+      "v": 5.8,
+      "flag": "H",
+      "lo": 3.9,
+      "hi": 5.5,
+      "edge": "",
+      "range": "3.9\u20135.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-03-02T08:31:00-06:00",
+      "day": "2026-03-02",
+      "value": "105",
+      "v": 105,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hematocrit",
+      "unit": "%",
+      "t": "2026-03-02T08:30:00-06:00",
+      "day": "2026-03-02",
+      "value": "34.0",
+      "v": 34.0,
+      "flag": "L",
+      "lo": 36,
+      "hi": 46,
+      "edge": "",
+      "range": "36\u201346",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:30:00-06:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 12,
+      "hi": 16,
+      "edge": "",
+      "range": "12\u201316",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 6,
+       "kinds": {
+        "document": 2,
+        "imaging": 1,
+        "immunization": 1,
+        "med": 1,
+        "stay": 1,
+        "visit": 1
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2025-03-04",
+       "to": "2025-10-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 6,
+     "documents": 2,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-10-01"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "12.1",
+      "v": 12.1,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 2
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "162",
+      "v": 162,
+      "flag": "H",
+      "lo": null,
+      "hi": 130,
+      "edge": "<",
+      "range": "< 130",
+      "source": "report",
+      "imp": 2
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 2
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 3,
+   "brought": {
+    "imports": [
+     {
+      "id": 3,
+      "label": "Epic MyChart export",
+      "name": null,
+      "at": 1794744120,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 7,
+       "kinds": {
+        "appt_msg": 1,
+        "auto_msg": 1,
+        "document": 2,
+        "imaging": 1,
+        "letter": 1,
+        "message": 1,
+        "procedure": 1,
+        "stay": 1,
+        "visit": 2
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2026-02-14",
+       "to": "2026-03-12"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 7,
+     "documents": 2,
+     "kinds": {
+      "appt_msg": 1,
+      "auto_msg": 1,
+      "document": 2,
+      "imaging": 1,
+      "letter": 1,
+      "message": 1,
+      "procedure": 1,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2026-02-14",
+     "to": "2026-03-12"
+    },
+    "flagged": [
+     {
+      "series": "Potassium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-03-09T05:30:00-05:00",
+      "day": "2026-03-09",
+      "value": "3.4",
+      "v": 3.4,
+      "flag": "L",
+      "lo": 3.5,
+      "hi": 5.1,
+      "edge": "",
+      "range": "3.5\u20135.1",
+      "source": "report",
+      "imp": 3
+     },
+     {
+      "series": "Sodium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-03-09T05:30:00-05:00",
+      "day": "2026-03-09",
+      "value": "132",
+      "v": 132,
+      "flag": "L",
+      "lo": 135,
+      "hi": 145,
+      "edge": "",
+      "range": "135\u2013145",
+      "source": "report",
+      "imp": 3
+     },
+     {
+      "series": "WBC",
+      "unit": "x10E3/uL",
+      "t": "2026-02-14T07:45:00-06:00",
+      "day": "2026-02-14",
+      "value": "11.8",
+      "v": 11.8,
+      "flag": "H",
+      "lo": 4,
+      "hi": 11,
+      "edge": "",
+      "range": "4\u201311",
+      "source": "report",
+      "imp": 3
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 4,
+   "brought": {
+    "imports": [
+     {
+      "id": 4,
+      "label": "Blue Cross Blue Shield claims (claims.json)",
+      "name": null,
+      "at": 1794744180,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "claim": 4,
+        "rx": 1
+       }
+      },
+      "range": {
+       "from": "2026-04-11",
+       "to": "2026-08-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     }
+    },
+    "range": {
+     "from": "2026-04-11",
+     "to": "2026-08-20"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 5,
+   "brought": {
+    "imports": [
+     {
+      "id": 5,
+      "label": "Apple Health (export.xml)",
+      "name": null,
+      "at": 1794744240,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {},
+       "watch_days": 1
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "watch_days": 1,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 6,
+   "brought": {
+    "imports": [
+     {
+      "id": 6,
+      "label": "Apple Health (export.xml)",
+      "name": null,
+      "at": 1794744300,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {},
+       "watch_days": 4,
+       "workouts": 2,
+       "readings": 5
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "watch_days": 4,
+     "workouts": 2,
+     "readings": 5,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 7,
+   "brought": {
+    "imports": [
+     {
+      "id": 7,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744360,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 42,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-08-20",
+       "to": "2026-08-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 42,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-08-20",
+     "to": "2026-08-20"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 8,
+   "brought": {
+    "imports": [
+     {
+      "id": 8,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744420,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 1,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-09-20",
+       "to": "2026-09-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 1,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-09-20",
+     "to": "2026-09-20"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 9,
+   "brought": {
+    "imports": [
+     {
+      "id": 9,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744480,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 1,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-08-20",
+       "to": "2026-08-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 1,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-08-20",
+     "to": "2026-08-20"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 10,
+   "brought": {
+    "imports": [
+     {
+      "id": 10,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744480,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "document": 4
+       },
+       "documents": 4
+      },
+      "range": {
+       "from": "2026-10-01",
+       "to": "2026-10-04"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "documents": 4,
+     "kinds": {
+      "document": 4
+     }
+    },
+    "range": {
+     "from": "2026-10-01",
+     "to": "2026-10-04"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 11,
+   "brought": {
+    "imports": [
+     {
+      "id": 11,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744480,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 11,
+   "name": null,
+   "at": 1794744480,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 0,
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 10,
+   "name": null,
+   "at": 1794744480,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 4,
+    "series": 0,
+    "results": 0,
+    "documents": 4
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 9,
+   "name": null,
+   "at": 1794744480,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 9,
+   "upload": 9,
+   "files": [
+    "bundle.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "lab": 1
+    },
+    "series": 1,
+    "results": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-08-20",
+    "to": "2026-08-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 8,
+   "name": null,
+   "at": 1794744420,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 8,
+   "upload": 8,
+   "files": [
+    "bundle.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "lab": 1
+    },
+    "series": 1,
+    "results": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-09-20",
+    "to": "2026-09-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 7,
+   "name": null,
+   "at": 1794744360,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 7,
+   "upload": 7,
+   "files": [
+    "bundle.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "lab": 1
+    },
+    "series": 42,
+    "results": 42,
+    "problems": 3,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-08-20",
+    "to": "2026-08-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 6,
+   "name": null,
+   "at": 1794744300,
+   "origin": "upload",
+   "format": "apple-health",
+   "label": "Apple Health (export.xml)",
+   "removal": false,
+   "by": "recorder",
+   "job": 6,
+   "upload": 6,
+   "files": [
+    "apple_health_export/export.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0,
+    "watch_days": 4,
+    "workouts": 2,
+    "bp_readings": 3,
+    "temp_readings": 2,
+    "glucose_readings": 2,
+    "cgm_days": 1,
+    "heights": 2
+   },
+   "range": {
+    "from": "2024-03-09",
+    "to": "2024-03-13"
+   },
+   "watch": true,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 5,
+   "name": null,
+   "at": 1794744240,
+   "origin": "upload",
+   "format": "apple-health",
+   "label": "Apple Health (export.xml)",
+   "removal": false,
+   "by": "recorder",
+   "job": 5,
+   "upload": 5,
+   "files": [
+    "apple_health_export/electrocardiograms/ecg_2026-09-12.csv",
+    "apple_health_export/electrocardiograms/ecg_2026-10-03.csv",
+    "apple_health_export/electrocardiograms/ecg_2026-10-20.csv",
+    "apple_health_export/export.xml"
+   ],
+   "file_count": 4,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0,
+    "watch_days": 1,
+    "workouts": 0,
+    "ecgs": 3,
+    "rhythm": 2
+   },
+   "range": {
+    "from": "2026-10-03",
+    "to": "2026-10-03"
+   },
+   "watch": true,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 4,
+   "name": null,
+   "at": 1794744180,
+   "origin": "upload",
+   "format": "bcbs",
+   "label": "Blue Cross Blue Shield claims (claims.json)",
+   "removal": false,
+   "by": "recorder",
+   "job": 4,
+   "upload": 4,
+   "files": [
+    "claims.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "claim": 4,
+     "rx": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-04-11",
+    "to": "2026-08-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 3,
+   "name": null,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "epic-mychart",
+   "label": "Epic MyChart export",
+   "removal": false,
+   "by": "recorder",
+   "job": 3,
+   "upload": 3,
+   "files": [
+    "admissions.json",
+    "documents/2026-02-14_Lab_Report.pdf",
+    "documents/README.txt",
+    "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+    "letters/willowbrook_letters.json",
+    "messages/willowbrook_messages.json",
+    "messages/willowbrook_messages_long_conversations_full.json",
+    "test-results/willowbrook_test_results_raw.json",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0001.XML",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0002.XML",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/METADATA.XML",
+    "visit-records/willowbrook_visit_records/README.TXT"
+   ],
+   "file_count": 12,
+   "counts": {
+    "events": 13,
+    "kinds": {
+     "appt_msg": 1,
+     "auto_msg": 1,
+     "document": 2,
+     "imaging": 1,
+     "lab": 2,
+     "letter": 1,
+     "message": 1,
+     "procedure": 1,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 5,
+    "results": 7,
+    "documents": 2
+   },
+   "range": {
+    "from": "2026-02-14",
+    "to": "2026-03-12"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "attachments/chest-xr.pdf",
+    "attachments/discharge-summary.pdf",
+    "patient-everything.json"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "document": 2,
+     "imaging": 1,
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "stay": 1,
+     "visit": 1
+    },
+    "series": 6,
+    "results": 6,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 2
+   },
+   "range": {
+    "from": "2025-03-04",
+    "to": "2025-10-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "carespace",
+   "label": "CareSpace / OncoEMR portal export",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "api/lab_panels.json",
+    "api/lab_results.json",
+    "carespace_ccd_full.xml",
+    "documents/2026-03-02_Pathology_Core biopsy report.pdf",
+    "documents/2026-04-10_Discharge_Hospital summary_2.pdf",
+    "documents/notes.txt"
+   ],
+   "file_count": 6,
+   "counts": {
+    "events": 11,
+    "kinds": {
+     "document": 2,
+     "lab": 3,
+     "med": 2,
+     "visit": 4
+    },
+    "series": 17,
+    "results": 19,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 2
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-04-12"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

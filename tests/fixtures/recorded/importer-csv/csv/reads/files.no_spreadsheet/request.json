@@ -1,0 +1,14 @@
+{
+ "importer": "csv",
+ "files": [
+  "notes.pdf"
+ ],
+ "call": "reads",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

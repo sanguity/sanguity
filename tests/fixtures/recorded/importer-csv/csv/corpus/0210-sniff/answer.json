@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Platelet Count",
+    "12 H",
+    "ng/mL",
+    "a, b; c"
+   ],
+   [
+    "2001-03-04T08:30:00Z",
+    "Zorb",
+    "4.1",
+    "fL",
+    "xxxxx"
+   ],
+   [
+    "March 13",
+    "2002",
+    "Kalium",
+    "18,1 g/dL H",
+    "\u03bcg/L"
+   ],
+   [
+    "13/09/03",
+    "CRP",
+    "Positive",
+    "K/uL",
+    ""
+   ],
+   [
+    "Nov 28th 2005",
+    "Hemoglobin",
+    "4.1",
+    "\u00b5mol/L",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

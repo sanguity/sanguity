@@ -1,0 +1,806 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 629,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "transactions.csv",
+       "n": 629
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "77u/QWNjb3VudCxEYXRlLFBheWVlLE5vdGVzLENhdGVnb3J5X0dyb3VwLENhdGVnb3J5LEFtb3VudCxTcGxpdF9BbW91bnQsQ2xlYXJlZApIU0EgY2FyZCAoZmljdGlvbmFsKSwyMDI2LTAzLTEyLExha2VzaWRlIEhvc3BpdGFsIChmaWN0aW9uYWwpLChTUExJVCBJTlRPIDIpIEhvc3BpdGFsIHZpc2l0LCwsMCwtMTgwLENsZWFyZWQKSFNBIGNhcmQgKGZpY3Rpb25hbCksMjAyNi0wMy0xMixMYWtlc2lkZSBIb3NwaXRhbCAoZmljdGlvbmFsKSwoU1BMSVQgMSBPRiAyKSBWaXNpdCxIZWFsdGgsTWVkaWNhbCwtMTUwLDAsQ2xlYXJlZApIU0EgY2FyZCAoZmljdGlvbmFsKSwyMDI2LTAzLTEyLExha2VzaWRlIEhvc3BpdGFsIChmaWN0aW9uYWwpLChTUExJVCAyIE9GIDIpIFBhcmtpbmcsVHJhbnNwb3J0LFBhcmtpbmcsLTMwLDAsQ2xlYXJlZApIU0EgY2FyZCAoZmljdGlvbmFsKSwyMDI2LTAzLTE0LENvcm5lciBQaGFybWFjeSAoZmljdGlvbmFsKSxQcmVzY3JpcHRpb24sSGVhbHRoLFBoYXJtYWN5LC0xMi41LDAsQ2xlYXJlZApDaGVja2luZyAoZmljdGlvbmFsKSwyMDI2LTAzLTE2LEhhcmJvciBNYXJrZXQgKGZpY3Rpb25hbCksV2Vla2x5IHNob3AsRm9vZCxHcm9jZXJpZXMsLTg2LjIsMCxOb3QgY2xlYXJlZAo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-12",
+       "payee": "Lakeside Hospital (fictional)",
+       "group": "Medical bills",
+       "amount": 30.0,
+       "account": "HSA card (fictional)",
+       "memo": "(SPLIT 2 OF 2) Parking",
+       "est": false,
+       "key": "payments-csv:h:ab81d1b97f55982b"
+      },
+      {
+       "d": "2026-03-12",
+       "payee": "Lakeside Hospital (fictional)",
+       "group": "Medical bills",
+       "amount": 150.0,
+       "account": "HSA card (fictional)",
+       "memo": "(SPLIT 1 OF 2) Visit",
+       "est": false,
+       "key": "payments-csv:h:d4d3e7768c8c0c75"
+      },
+      {
+       "d": "2026-03-14",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "HSA card (fictional)",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-csv:h:24d0f074af86cddb"
+      },
+      {
+       "d": "2026-03-16",
+       "payee": "Harbor Market (fictional)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "Checking (fictional)",
+       "memo": "Weekly shop",
+       "est": false,
+       "key": "payments-csv:h:00ad4e29452fb101"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "transactions.csv"
+   ],
+   "people": null
+  },
+  "answers": {
+   "choose": {
+    "categories": [
+     "Groceries",
+     "Medical",
+     "Parking",
+     "Pharmacy"
+    ],
+    "all": true,
+    "words": [
+     "hospital",
+     "pharmacy"
+    ]
+   }
+  },
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 4,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-12",
+     "to": "2026-03-16"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-03-16",
+       "title": "Harbor Market (fictional) \u00b7 $86.20"
+      },
+      {
+       "t": "2026-03-14",
+       "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+      },
+      {
+       "t": "2026-03-12",
+       "title": "Lakeside Hospital (fictional) \u00b7 $30.00"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 4
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-csv",
+     "message": null,
+     "warnings": [
+      "transactions.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments."
+     ],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 4,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-03-12",
+       "to": "2026-03-16"
+      },
+      "samples": {
+       "events": {},
+       "results": [],
+       "allergies": [],
+       "problems": [],
+       "upcoming": [],
+       "payments": [
+        {
+         "t": "2026-03-16",
+         "title": "Harbor Market (fictional) \u00b7 $86.20"
+        },
+        {
+         "t": "2026-03-14",
+         "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+        },
+        {
+         "t": "2026-03-12",
+         "title": "Lakeside Hospital (fictional) \u00b7 $30.00"
+        }
+       ],
+       "family": []
+      },
+      "duplicates": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0,
+       "changed": {
+        "n": 0,
+        "kinds": {},
+        "items": []
+       },
+       "items": [],
+       "more": 0,
+       "copies": 0,
+       "brings": {},
+       "updates": 0,
+       "updated": [],
+       "older": []
+      },
+      "total": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "payments": 4
+      },
+      "new": true,
+      "possible": [],
+      "labs": [],
+      "lab_targets": [],
+      "units": [],
+      "labs_first": false,
+      "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;schedules.0.0.0;labmaps.0.0;units.0.0.0;rule.6",
+      "choices": {
+       "total": 5,
+       "from": "2026-03-12",
+       "to": "2026-03-16",
+       "lists": [
+        {
+         "key": "categories",
+         "label": "Categories",
+         "items": [
+          {
+           "name": "Groceries",
+           "n": 1
+          },
+          {
+           "name": "Medical",
+           "n": 1
+          },
+          {
+           "name": "Parking",
+           "n": 1
+          },
+          {
+           "name": "Pharmacy",
+           "n": 1
+          }
+         ],
+         "more": 0
+        }
+       ],
+       "flags": [
+        {
+         "key": "all",
+         "label": "Every row is care",
+         "on": true
+        }
+       ],
+       "words": {
+        "label": "Payees with these words",
+        "of": 4,
+        "suggested": [
+         {
+          "word": "hospital",
+          "n": 2
+         },
+         {
+          "word": "pharmacy",
+          "n": 1
+         }
+        ]
+       }
+      },
+      "choice": {
+       "applied": {
+        "all": true
+       },
+       "read": 5,
+       "kept": 4,
+       "left_out": [
+        {
+         "n": 1,
+         "what": "with an amount of zero"
+        }
+       ]
+      }
+     },
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 629,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "transactions.csv",
+       "n": 629
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "77u/QWNjb3VudCxEYXRlLFBheWVlLE5vdGVzLENhdGVnb3J5X0dyb3VwLENhdGVnb3J5LEFtb3VudCxTcGxpdF9BbW91bnQsQ2xlYXJlZApIU0EgY2FyZCAoZmljdGlvbmFsKSwyMDI2LTAzLTEyLExha2VzaWRlIEhvc3BpdGFsIChmaWN0aW9uYWwpLChTUExJVCBJTlRPIDIpIEhvc3BpdGFsIHZpc2l0LCwsMCwtMTgwLENsZWFyZWQKSFNBIGNhcmQgKGZpY3Rpb25hbCksMjAyNi0wMy0xMixMYWtlc2lkZSBIb3NwaXRhbCAoZmljdGlvbmFsKSwoU1BMSVQgMSBPRiAyKSBWaXNpdCxIZWFsdGgsTWVkaWNhbCwtMTUwLDAsQ2xlYXJlZApIU0EgY2FyZCAoZmljdGlvbmFsKSwyMDI2LTAzLTEyLExha2VzaWRlIEhvc3BpdGFsIChmaWN0aW9uYWwpLChTUExJVCAyIE9GIDIpIFBhcmtpbmcsVHJhbnNwb3J0LFBhcmtpbmcsLTMwLDAsQ2xlYXJlZApIU0EgY2FyZCAoZmljdGlvbmFsKSwyMDI2LTAzLTE0LENvcm5lciBQaGFybWFjeSAoZmljdGlvbmFsKSxQcmVzY3JpcHRpb24sSGVhbHRoLFBoYXJtYWN5LC0xMi41LDAsQ2xlYXJlZApDaGVja2luZyAoZmljdGlvbmFsKSwyMDI2LTAzLTE2LEhhcmJvciBNYXJrZXQgKGZpY3Rpb25hbCksV2Vla2x5IHNob3AsRm9vZCxHcm9jZXJpZXMsLTg2LjIsMCxOb3QgY2xlYXJlZAo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-csv",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-12",
+       "payee": "Lakeside Hospital (fictional)",
+       "group": "Medical bills",
+       "amount": 30.0,
+       "account": "HSA card (fictional)",
+       "memo": "(SPLIT 2 OF 2) Parking",
+       "est": false,
+       "key": "payments-csv:h:ab81d1b97f55982b"
+      },
+      {
+       "d": "2026-03-12",
+       "payee": "Lakeside Hospital (fictional)",
+       "group": "Medical bills",
+       "amount": 150.0,
+       "account": "HSA card (fictional)",
+       "memo": "(SPLIT 1 OF 2) Visit",
+       "est": false,
+       "key": "payments-csv:h:d4d3e7768c8c0c75"
+      },
+      {
+       "d": "2026-03-14",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "HSA card (fictional)",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-csv:h:24d0f074af86cddb"
+      },
+      {
+       "d": "2026-03-16",
+       "payee": "Harbor Market (fictional)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "Checking (fictional)",
+       "memo": "Weekly shop",
+       "est": false,
+       "key": "payments-csv:h:00ad4e29452fb101"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "transactions.csv"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 4,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-12",
+     "to": "2026-03-16"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-03-16",
+       "title": "Harbor Market (fictional) \u00b7 $86.20"
+      },
+      {
+       "t": "2026-03-14",
+       "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+      },
+      {
+       "t": "2026-03-12",
+       "title": "Lakeside Hospital (fictional) \u00b7 $30.00"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 4
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "outOfPocket.payments": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

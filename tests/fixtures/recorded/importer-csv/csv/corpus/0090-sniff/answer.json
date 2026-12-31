@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-08-01 14:05+01:00",
+    "8:30 PM",
+    "Creatinine",
+    "4,1",
+    "g/dL",
+    "",
+    "100",
+    "L",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "2001-06-12 14:05+01:00",
+    "7:05 AM",
+    "Zorb",
+    "12 H",
+    "mIU/L",
+    "3,5",
+    "100",
+    "N",
+    "Urine",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "11.12.02",
+    "08:30",
+    "Kalium",
+    "18,1 g/dL H",
+    "mL/min/1.73 m2",
+    "10",
+    "",
+    "low",
+    "Urine",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "8.15",
+    "",
+    ">200",
+    "10^9/L",
+    "10",
+    "",
+    "A",
+    "Urinalysis",
+    "",
+    "718-7"
+   ],
+   [
+    "2005-10-13T08:30:00Z",
+    "",
+    "Glucose",
+    "12 H",
+    "fL",
+    "10",
+    "17,5",
+    "A",
+    "Urine",
+    "Northfield Lab (made up)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

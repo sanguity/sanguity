@@ -1,0 +1,240 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [
+   {
+    "date": "2027-02-12",
+    "title": "Annual physical",
+    "who": "Dr. Priya Lindqvist",
+    "where": "Harbor View Clinic, Building B",
+    "ident": "upcoming|fhir:Appointment/hv-ap-1"
+   }
+  ],
+  "visits": [],
+  "labs": [],
+  "keyLabs": [],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   },
+   {
+    "id": "immunizations",
+    "label": "Immunizations",
+    "off": true
+   }
+  ],
+  "conditions": [],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-17",
+   "label": "the last 90 days"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep",
+   "immunizations"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 0
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [
+    {
+     "name": "Peanuts",
+     "reactions": [
+      "Anaphylaxis",
+      "Rash"
+     ],
+     "severity": "Severe",
+     "criticality": "",
+     "date": "2019-03-08",
+     "src": "",
+     "level": "Severe"
+    },
+    {
+     "name": "Penicillin G",
+     "reactions": [
+      "Hives"
+     ],
+     "severity": "Moderate",
+     "criticality": "High",
+     "date": "2010-07-01",
+     "src": "Dr. Priya Lindqvist",
+     "level": "Moderate \u00b7 Criticality: High"
+    }
+   ],
+   "nka": "",
+   "nka_src": "",
+   "empty": ""
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [],
+  "medications": [
+   {
+    "name": "Atorvastatin 20 mg tablet",
+    "instructions": "Take 1 tablet by mouth daily",
+    "since": "2025-08-28",
+    "source": "Dr. Priya Lindqvist"
+   }
+  ],
+  "family": [],
+  "appointments": [
+   {
+    "date": "2027-02-12",
+    "title": "Annual physical",
+    "who": "Dr. Priya Lindqvist",
+    "where": "Harbor View Clinic, Building B",
+    "this": false
+   }
+  ],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "measures": {
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-02",
+      "Influenza vaccine",
+      "1",
+      "Harbor View Clinic"
+     ],
+     [
+      "2025-04-10",
+      "Hepatitis B vaccine",
+      "2 of 3",
+      "Harbor View Clinic"
+     ]
+    ],
+    "total": 2,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   }
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Aug 17, 2026 \\(the last 90 days\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results in the records yet.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 668.00 Td (Allergies \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 663.00 m 566.00 663.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 650.00 Td (SUBSTANCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 650.00 Td (REACTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 338.00 650.00 Td (SEVERITY) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 448.00 650.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 634.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 638.00 Td (Peanuts) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 638.00 Td (Anaphylaxis, Rash) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 338.00 638.00 Td (Severe) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 623.00 Td (Penicillin G) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 623.00 Td (Hives) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 338.00 623.00 Td (Moderate \\267 Criticality:) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 338.00 612.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 448.00 623.00 Td (Dr. Priya Lindqvist) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 589.00 Td (Conditions \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 584.00 m 566.00 584.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 571.00 Td (No conditions in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 551.00 Td (Current medications \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 546.00 m 566.00 546.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 533.00 Td (MEDICATION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 228.00 533.00 Td (INSTRUCTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 378.00 533.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 444.00 533.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 517.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 521.00 Td (Atorvastatin 20 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 228.00 521.00 Td (Take 1 tablet by mouth daily) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 521.00 Td (Aug 28, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 444.00 521.00 Td (Dr. Priya Lindqvist) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 498.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 493.00 m 566.00 493.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 480.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 460.00 Td (Upcoming appointments \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 455.00 m 566.00 455.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 442.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 120.00 442.00 Td (APPOINTMENT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 290.00 442.00 Td (WITH) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 420.00 442.00 Td (WHERE) Tj ET\n0.950 0.950 0.950 rg 46.00 426.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 430.00 Td (Feb 12, 2027) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 120.00 430.00 Td (Annual physical) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 290.00 430.00 Td (Dr. Priya Lindqvist) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 420.00 430.00 Td (Harbor View Clinic, Building B) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 407.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 402.00 m 566.00 402.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 389.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 369.00 Td (Immunizations \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 364.00 m 566.00 364.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 351.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 128.00 351.00 Td (VACCINE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 348.00 351.00 Td (DOSE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 408.00 351.00 Td (WHERE OR BY WHOM) Tj ET\n0.950 0.950 0.950 rg 46.00 335.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 339.00 Td (Oct 2, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 128.00 339.00 Td (Influenza vaccine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 348.00 339.00 Td (1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 408.00 339.00 Td (Harbor View Clinic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 324.00 Td (Apr 10, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 128.00 324.00 Td (Hepatitis B vaccine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 348.00 324.00 Td (2 of 3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 408.00 324.00 Td (Harbor View Clinic) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 309.00 Td (As the records say them.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 289.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 284.00 m 566.00 284.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 265.00 m 566.00 265.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 243.00 m 566.00 243.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 221.00 m 566.00 221.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 199.00 m 566.00 199.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 177.00 m 566.00 177.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 155.00 m 566.00 155.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 133.00 m 566.00 133.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 111.00 m 566.00 111.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 89.00 m 566.00 89.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

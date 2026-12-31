@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20000724",
+    "Hemoglobin",
+    "4.1",
+    "K/uL",
+    ""
+   ],
+   [
+    "Oct 11th 2001",
+    "Glucose",
+    "1,250",
+    "pg",
+    "normal"
+   ],
+   [
+    "31/31/2025",
+    "Sodium",
+    "4.1",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "May 19th 2003",
+    "Platelet Count",
+    "negativ",
+    "fL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "20041101",
+    "Platelet Count",
+    "9 or 90",
+    "x10E3/uL",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

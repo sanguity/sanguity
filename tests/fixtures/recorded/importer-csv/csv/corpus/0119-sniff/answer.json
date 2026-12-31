@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000/5/12",
+    "Glucose",
+    "1,250",
+    "10",
+    ""
+   ],
+   [
+    "",
+    "Glucose",
+    "<5",
+    "",
+    "5.1"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "2003-12-12",
+    "HGB",
+    "4.1",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "1,250",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

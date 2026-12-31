@@ -1,0 +1,30 @@
+{
+ "explanations": null,
+ "pages": null,
+ "first names": null,
+ "offer": {
+  "sha256": "031cfa0003320738c1154f42c9de1383baa06efce7dfb6a0a46dbea2bb1d51bd"
+ },
+ "suggestions": [
+  {
+   "id": "prediabetes",
+   "problem": "Prediabetes"
+  },
+  {
+   "id": "hypertension",
+   "problem": "Essential hypertension"
+  },
+  {
+   "id": "high-cholesterol",
+   "problem": "Hyperlipidemia"
+  },
+  {
+   "id": "anemia",
+   "problem": "Iron deficiency anemia"
+  },
+  {
+   "id": "cancer-treatment",
+   "problem": "Malignant neoplasm of breast"
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "listing": [],
+ "moments": [],
+ "open": [],
+ "sent": [],
+ "scheduled": {},
+ "counts": {},
+ "supply": [
+  {
+   "key": "atorvastatin",
+   "name": "Atorvastatin 20 mg tablet",
+   "basis": "days",
+   "end": "2025-10-01",
+   "days_left": -410,
+   "left": null,
+   "unit": null,
+   "fill": {
+    "t": "2025-09-01",
+    "supply": 30,
+    "quantity": "30 tablet",
+    "ids": [
+     6
+    ],
+    "pharmacies": [
+     "Harbor View Pharmacy"
+    ]
+   },
+   "low": false,
+   "ended": true,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": null,
+   "remind": false,
+   "off": false
+  }
+ ],
+ "remind_due": [],
+ "feed": {
+  "address": "api/profiles/1/calendar.ics?token=y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:84b85706deef1b6524b79dc950013754@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART:20270212T153000Z\r\nDTEND:20270212T163000Z\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Fictional\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:84b85706deef1b6524b79dc950013754@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART:20270212T153000Z\r\nDTEND:20270212T163000Z\r\nSUMMARY:Annual physical\r\nDESCRIPTION:With Dr. Priya Lindqvist\\nFrom FHIR records (Apple Health\\, Blu\r\n e Button\\, patient portals)\\nOpen Sanguity: http://sanguity.example/?profi\r\n le=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nLOCATION:Harbor View Clinic\\, Building B\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ }
+}

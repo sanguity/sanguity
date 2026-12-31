@@ -1,0 +1,578 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "csv",
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "lab": 2
+     },
+     "series": 4,
+     "results": 5,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-14T08:15:00",
+    "k": "labitem",
+    "title": "H\u00e4moglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:90ebfc596fc97e17",
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "H\u00e4moglobin",
+    "name": "H\u00e4moglobin",
+    "collected": "2025-03-14 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "H\u00e4moglobin",
+      "14,2",
+      "g/dL",
+      "13.5 - 17.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "409bb4a35a394b7cc28558bc50e1e811"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-14T08:15:00",
+    "k": "labitem",
+    "title": "Kreatinin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1f66e6bbb996e70c",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "Kreatinin",
+    "name": "Kreatinin",
+    "collected": "2025-03-14 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kreatinin",
+      "1,42",
+      "mg/dL",
+      "0.7 - 1.3",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "142bf5d3d17f76ce0a885e303c35dd1e"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-14T08:15:00",
+    "k": "labitem",
+    "title": "TSH; basal",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:91632bb2b89430cb",
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "TSH; basal",
+    "name": "TSH; basal",
+    "collected": "2025-03-14 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "TSH; basal",
+      "2,1",
+      "mU/L",
+      "0.4 - 4.0",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e0ed5975e03af1129079aed2c7ff60e7"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-14T08:15:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "H\u00e4moglobin, Kreatinin, TSH; basal",
+    "key": "csv:labday:2025-03-14",
+    "abn": 1,
+    "src": "CSV"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "cfb11436fa5032f478fb3b7f8503f09a"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-04-02T07:50:00",
+    "k": "labitem",
+    "title": "Ferritin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:f1a94e4369e88d94",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "Ferritin",
+    "name": "Ferritin",
+    "collected": "2025-04-02 07:50",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Ferritin",
+      ">1000",
+      "ng/mL",
+      "30 - 400",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "7e426a86d3d7d189c159cd5ce1492a2f"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-04-02T07:50:00",
+    "k": "labitem",
+    "title": "H\u00e4moglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:eb534fd537615e89",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "H\u00e4moglobin",
+    "name": "H\u00e4moglobin",
+    "collected": "2025-04-02 07:50",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "H\u00e4moglobin",
+      "13,1",
+      "g/dL",
+      "13.5 - 17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "60e704c17fa97e8146ffc6a14e8b6ff4"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-04-02T07:50:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "Ferritin, H\u00e4moglobin",
+    "key": "csv:labday:2025-04-02",
+    "abn": 2,
+    "src": "CSV"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     5,
+     6
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "3cc13bfc206f64b383ad510c0b7a27c0"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "csv",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "csv",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "lab": 2
+     },
+     "series": 4,
+     "results": 5,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-03-14",
+     "to": "2025-04-02"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2025-03-14T08:15:00",
+    14.2,
+    13.5,
+    17.5,
+    "",
+    "14,2",
+    "CSV"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2025-04-02T07:50:00",
+    13.1,
+    13.5,
+    17.5,
+    "L",
+    "13,1",
+    "CSV"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2025-04-02T07:50:00",
+    1000,
+    30,
+    400,
+    "H",
+    ">1000",
+    "CSV"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2025-03-14T08:15:00",
+    1.42,
+    0.7,
+    1.3,
+    "H",
+    "1,42",
+    "CSV"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2025-03-14T08:15:00",
+    2.1,
+    0.4,
+    4.0,
+    "",
+    "2,1",
+    "CSV"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "H\u00e4moglobin",
+    "key": "csv:h\u00e4moglobin|g/dL",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 2,
+    "txt": []
+   },
+   "key_hash": "3b7df9eea098b1941d18b215158678af"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Ferritin",
+    "key": "loinc:2276-4",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "2faeca4748dfa35a3c0032a410d2f293"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Kreatinin",
+    "key": "csv:kreatinin|mg/dL",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "25918627caffbd3da035e96f873234b2"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "TSH; basal",
+    "key": "csv:tsh; basal|mU/L",
+    "unit": "mU/L",
+    "panel": "",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "f8226b467e8341b5c04fa8f6bdec7dad"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 344,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "european_semicolon.csv",
+     "n": 344
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "77u/RGF0dW0gZXhwb3J0OiBmaWN0aW9uYWwgbGFiIHBvcnRhbApDb2xsZWN0aW9uIGRhdGU7VGltZTtBbmFseXRlO1ZhbHVlO1VuaXQ7TG93O0hpZ2g7QWJub3JtYWwgZmxhZwoxNC4wMy4yMDI1OzA4OjE1O0jDpG1vZ2xvYmluOzE0LDI7Zy9kTDsxMyw1OzE3LDU7CjE0LjAzLjIwMjU7MDg6MTU7S3JlYXRpbmluOzEsNDI7bWcvZEw7MCw3OzEsMzsKMTQuMDMuMjAyNTswODoxNTsiVFNIOyBiYXNhbCI7MiwxO21VL0w7MCw0OzQsMDtOCjAyLjA0LjIwMjU7MDc6NTA7SMOkbW9nbG9iaW47MTMsMTtnL2RMOzEzLDU7MTcsNTtMCjAyLjA0LjIwMjU7MDc6NTA7RmVycml0aW47PjEwMDA7bmcvbUw7MzA7NDAwOwo="
+   }
+  }
+ ]
+}

@@ -1,0 +1,479 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2025-03-14"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-03-14",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2023-03-14"
+    },
+    "results": [
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "value": "72",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "> 40",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "12.9",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "value": "131",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 100",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "1,200",
+      "unit": "K/uL",
+      "reported": "",
+      "flag": "High",
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Mar 14, 2025 \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (HDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (72 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (> 40) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (12.9 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 639.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (spreadsheet \\(CSV\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (LDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (131 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 613.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (< 100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (1,200 K/\\265L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 587.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 561.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2025-03-14",
+    "charts": [
+     "HDL Cholesterol",
+     "Hemoglobin",
+     "LDL Cholesterol"
+    ],
+    "more": [
+     "CRP"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-03-14",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2024-09-14"
+    },
+    "results": [
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "value": "72",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "> 40",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "12.9",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "value": "131",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 100",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "1,200",
+      "unit": "K/uL",
+      "reported": "",
+      "flag": "High",
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        72,
+        null,
+        40,
+        null,
+        null,
+        "72",
+        ">"
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        12.9,
+        "Low",
+        13.5,
+        17.5,
+        null,
+        "12.9",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        131,
+        "High",
+        null,
+        100,
+        null,
+        "131",
+        "<"
+       ]
+      ]
+     }
+    ],
+    "missing": [
+     "CRP"
+    ],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Sep 14, 2024 to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Mar 14, 2025 \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (HDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (72 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (> 40) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (12.9 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 639.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (spreadsheet \\(CSV\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (LDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (131 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 613.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (< 100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (1,200 K/\\265L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 587.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 561.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 541.00 Td (History, 6 months to Mar 14, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 536.00 m 566.00 536.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 517.00 Td (HDL cholesterol \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 428.07 m 300.00 428.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 425.87 Td (40) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 451.78 m 300.00 451.78 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 449.58 Td (50) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 475.48 m 300.00 475.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 473.28 Td (60) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 499.19 m 300.00 499.19 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 496.99 Td (70) Tj ET\n0.950 0.950 0.950 rg 56.23 428.07 243.77 81.93 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 428.07 m 300.00 428.07 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 422.00 m 300.00 422.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 422.00 m 178.11 510.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 503.93 m 179.51 504.70 178.89 505.33 178.11 505.33 c 177.34 505.33 176.71 504.70 176.71 503.93 c 176.71 503.16 177.34 502.53 178.11 502.53 c 178.89 502.53 179.51 503.16 179.51 503.93 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 132.46 503.82 Td (> 40 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 413.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 517.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 446.21 m 566.00 446.21 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 444.01 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 479.19 m 566.00 479.19 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 476.99 Td (16) Tj ET\n0.950 0.950 0.950 rg 322.23 437.96 243.77 65.97 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 437.96 m 566.00 437.96 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 503.93 m 566.00 503.93 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 422.00 m 566.00 422.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 422.00 m 444.11 510.00 l S [] 0 d\n0.660 0.110 0.180 rg 444.11 424.99 m 446.91 430.03 l 441.31 430.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 382.38 497.75 Td (13.5\\22617.5 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 527.70 413.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 398.00 Td (LDL cholesterol \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 309.07 m 300.00 309.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 306.87 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 333.54 m 300.00 333.54 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 331.34 Td (110) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 358.01 m 300.00 358.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 355.81 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 382.48 m 300.00 382.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 380.28 Td (130) Tj ET\n0.950 0.950 0.950 rg 59.84 303.00 240.16 6.07 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 309.07 m 300.00 309.07 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 303.00 m 300.00 303.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 303.00 m 179.92 391.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 388.01 m 182.72 382.97 l 177.12 382.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.66 310.57 Td (< 100 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 294.00 Td (Mar 14, 2025) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 281.00 Td (Charts: each result from Sep 14, 2024 to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 269.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 257.00 Td (No results of CRP in this span.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2025-03-14",
+    "charts": [
+     "HDL Cholesterol",
+     "Hemoglobin",
+     "LDL Cholesterol",
+     "Platelet Count"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-03-14",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "value": "72",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "> 40",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "12.9",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "value": "131",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 100",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "1,200",
+      "unit": "K/uL",
+      "reported": "",
+      "flag": "High",
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        72,
+        null,
+        40,
+        null,
+        null,
+        "72",
+        ">"
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        12.9,
+        "Low",
+        13.5,
+        17.5,
+        null,
+        "12.9",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        131,
+        "High",
+        null,
+        100,
+        null,
+        "131",
+        "<"
+       ]
+      ]
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "unit": "K/uL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        1200,
+        "High",
+        150,
+        400,
+        null,
+        "1,200",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Mar 14, 2025 \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (HDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (72 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (> 40) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (12.9 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 639.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (spreadsheet \\(CSV\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (LDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (131 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 613.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (< 100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (1,200 K/\\265L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 587.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 561.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 541.00 Td (History, everything to Mar 14, 2025 \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 536.00 m 566.00 536.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 517.00 Td (HDL cholesterol \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 428.07 m 300.00 428.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 425.87 Td (40) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 451.78 m 300.00 451.78 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 449.58 Td (50) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 475.48 m 300.00 475.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 473.28 Td (60) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 499.19 m 300.00 499.19 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 496.99 Td (70) Tj ET\n0.950 0.950 0.950 rg 56.23 428.07 243.77 81.93 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 428.07 m 300.00 428.07 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 422.00 m 300.00 422.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 422.00 m 178.11 510.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 503.93 m 179.51 504.70 178.89 505.33 178.11 505.33 c 177.34 505.33 176.71 504.70 176.71 503.93 c 176.71 503.16 177.34 502.53 178.11 502.53 c 178.89 502.53 179.51 503.16 179.51 503.93 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 132.46 503.82 Td (> 40 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 413.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 517.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 446.21 m 566.00 446.21 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 444.01 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 479.19 m 566.00 479.19 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 476.99 Td (16) Tj ET\n0.950 0.950 0.950 rg 322.23 437.96 243.77 65.97 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 437.96 m 566.00 437.96 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 503.93 m 566.00 503.93 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 422.00 m 566.00 422.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 422.00 m 444.11 510.00 l S [] 0 d\n0.660 0.110 0.180 rg 444.11 424.99 m 446.91 430.03 l 441.31 430.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 382.38 497.75 Td (13.5\\22617.5 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 527.70 413.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 398.00 Td (LDL cholesterol \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 309.07 m 300.00 309.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 306.87 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 333.54 m 300.00 333.54 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 331.34 Td (110) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 358.01 m 300.00 358.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 355.81 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 382.48 m 300.00 382.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 380.28 Td (130) Tj ET\n0.950 0.950 0.950 rg 59.84 303.00 240.16 6.07 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 309.07 m 300.00 309.07 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 303.00 m 300.00 303.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 303.00 m 179.92 391.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 388.01 m 182.72 382.97 l 177.12 382.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.66 310.57 Td (< 100 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 294.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 398.00 Td (Platelets \\(K/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 329.46 316.29 m 566.00 316.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 314.09 Td (250) Tj ET\n0.750 0.750 0.750 RG 0.3 w 329.46 334.36 m 566.00 334.36 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 332.16 Td (500) Tj ET\n0.750 0.750 0.750 RG 0.3 w 329.46 352.42 m 566.00 352.42 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 350.22 Td (750) Tj ET\n0.750 0.750 0.750 RG 0.3 w 329.46 370.48 m 566.00 370.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 368.28 Td (1000) Tj ET\n0.750 0.750 0.750 RG 0.3 w 329.46 388.54 m 566.00 388.54 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 386.34 Td (1250) Tj ET\n0.950 0.950 0.950 rg 329.46 309.07 236.54 18.06 re f\n0.420 0.420 0.420 RG 0.4 w 329.46 309.07 m 566.00 309.07 l S\n0.420 0.420 0.420 RG 0.4 w 329.46 327.13 m 566.00 327.13 l S\n0.420 0.420 0.420 RG 0.5 w 329.46 303.00 m 566.00 303.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 447.73 303.00 m 447.73 391.00 l S [] 0 d\n0.660 0.110 0.180 rg 447.73 388.01 m 450.53 382.97 l 444.93 382.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 389.61 320.95 Td (150\\226400 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 527.70 294.00 Td (Mar 14, 2025) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 281.00 Td (Charts: each result from the first to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 269.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

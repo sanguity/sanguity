@@ -1,0 +1,52 @@
+{
+ "suggestions": [
+  {
+   "key": "459f2b061f813281",
+   "section": "medications",
+   "text": "Loggedbetween",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "abba58e1a0a4cba3",
+   "section": "medications",
+   "text": "Loggedfirst",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "1d9f754f7a0f6916",
+   "section": "medications",
+   "text": "Nothingleft",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "b7d2de98291d9fc2",
+   "section": "medications",
+   "text": "Takenout",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

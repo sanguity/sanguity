@@ -1,0 +1,285 @@
+{
+ "activity": [],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [],
+ "insurance_plans": [],
+ "jobs": [],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "meta": [
+  {
+   "k": "connected_sources.kept",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "labNicknames.kept",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "lab_edges_kept",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "labmaps_rev",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "med_keys_1191",
+   "sealed": false,
+   "v": "done"
+  },
+  {
+   "k": "milestones_migrated",
+   "sealed": false,
+   "v": "1797008400"
+  },
+  {
+   "k": "pepper",
+   "sealed": true,
+   "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+  },
+  {
+   "k": "phone.sealed",
+   "sealed": false,
+   "v": "78"
+  },
+  {
+   "k": "phone_folder",
+   "sealed": false,
+   "v": "[\"<data>\"]"
+  },
+  {
+   "k": "phone_person",
+   "sealed": false,
+   "v": "1"
+  },
+  {
+   "k": "settings.taken_from_environment",
+   "sealed": false,
+   "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+  },
+  {
+   "k": "uploads_health_stripped_3",
+   "sealed": false,
+   "v": "0:0"
+  },
+  {
+   "k": "watch.typed",
+   "sealed": false,
+   "v": "1"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1797008400
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Made up",
+   "created": 1797008400,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 0,
+   "settings_seeded": 0,
+   "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [
+  {
+   "id": 1,
+   "key": "dates.timeZone",
+   "profile_id": null,
+   "user_id": 1,
+   "value": "America/New_York",
+   "sealed": null,
+   "changed": 1797008400,
+   "changed_by": null
+  },
+  {
+   "id": 2,
+   "key": "dates.format",
+   "profile_id": null,
+   "user_id": 1,
+   "value": "mdy",
+   "sealed": null,
+   "changed": 1797008400,
+   "changed_by": null
+  },
+  {
+   "id": 3,
+   "key": "units",
+   "profile_id": null,
+   "user_id": 1,
+   "value": {
+    "lab": "reported",
+    "weight": "reported",
+    "temperature": "reported",
+    "height": "reported"
+   },
+   "sealed": null,
+   "changed": 1797008400,
+   "changed_by": null
+  }
+ ],
+ "share_links": [],
+ "sqlite_sequence": [
+  {
+   "name": "imports",
+   "seq": 0
+  },
+  {
+   "name": "users",
+   "seq": 1
+  },
+  {
+   "name": "profiles",
+   "seq": 1
+  },
+  {
+   "name": "sessions",
+   "seq": 0
+  },
+  {
+   "name": "passkeys",
+   "seq": 0
+  },
+  {
+   "name": "uploads",
+   "seq": 0
+  },
+  {
+   "name": "jobs",
+   "seq": 0
+  },
+  {
+   "name": "events",
+   "seq": 0
+  },
+  {
+   "name": "series",
+   "seq": 0
+  },
+  {
+   "name": "labmaps",
+   "seq": 0
+  },
+  {
+   "name": "smart_clients",
+   "seq": 0
+  },
+  {
+   "name": "connections",
+   "seq": 0
+  },
+  {
+   "name": "same_results",
+   "seq": 0
+  },
+  {
+   "name": "calendar_feeds",
+   "seq": 0
+  },
+  {
+   "name": "journal",
+   "seq": 0
+  },
+  {
+   "name": "share_links",
+   "seq": 0
+  },
+  {
+   "name": "journal_photos",
+   "seq": 0
+  },
+  {
+   "name": "med_reminders",
+   "seq": 0
+  },
+  {
+   "name": "med_doses",
+   "seq": 0
+  },
+  {
+   "name": "sync_skipped",
+   "seq": 0
+  },
+  {
+   "name": "visit_prep_items",
+   "seq": 0
+  },
+  {
+   "name": "edits",
+   "seq": 0
+  }
+ ],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [],
+ "users": [
+  {
+   "id": 1,
+   "username": "phone",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1797008400
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "files": []
+}

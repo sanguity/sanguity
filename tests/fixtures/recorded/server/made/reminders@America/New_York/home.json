@@ -1,0 +1,420 @@
+{
+ "day": "2026-11-08",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [
+    {
+     "med": "own:7a536774a444dfb3",
+     "name": "Examplol",
+     "at": "00:05",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:7a536774a444dfb3",
+     "name": "Examplol",
+     "at": "01:30",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:a7fc8635b82b2ff7",
+     "name": "Quietol",
+     "at": "07:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:7a536774a444dfb3",
+     "name": "Examplol",
+     "at": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:832b8b8fefa7f3e0",
+     "name": "Laterin",
+     "at": "08:04",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:ef541772cc0861b4",
+     "name": "Latera",
+     "at": "11:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:4c999e9a45ec8fc7",
+     "name": "Latestart",
+     "at": "12:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:40437aa106553dcc",
+     "name": "Comebackin",
+     "at": "13:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:8ecc85a1cdf4216d",
+     "name": "Restol",
+     "at": "15:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:576ac6ac0ca46a93",
+     "name": "Shiftol",
+     "at": "16:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:cd99718b97000ed5",
+     "name": "Todayin",
+     "at": "17:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:7a536774a444dfb3",
+     "name": "Examplol",
+     "at": "20:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "lisinopril",
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "at": "22:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:ef438a6a97f49f90",
+     "name": "Nightin",
+     "at": "23:30",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:7a536774a444dfb3",
+     "name": "Examplol",
+     "at": "23:55",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:7a536774a444dfb3",
+     "name": "Examplol",
+     "at": "23:55",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    }
+   ],
+   "doses_more": 0,
+   "asneeded": [
+    {
+     "med": "own:0aa2e24049815ae6",
+     "name": "Relievex",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": []
+    }
+   ],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [
+  {
+   "med": "own:ef541772cc0861b4",
+   "name": "Latera",
+   "days_left": 1,
+   "end": "2026-11-09"
+  }
+ ],
+ "opens_first": false,
+ "look": {
+  "rev": "76.1794195000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794195000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794195000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "claim": 4,
+        "rx": 1
+       }
+      },
+      "range": {
+       "from": "2026-01-06",
+       "to": "2026-01-28"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     }
+    },
+    "range": {
+     "from": "2026-01-06",
+     "to": "2026-01-28"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1794195060,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 11,
+       "kinds": {
+        "med": 2,
+        "stay": 1,
+        "visit": 2
+       }
+      },
+      "range": {
+       "from": "2025-01-15",
+       "to": "2026-06-10"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 11,
+     "kinds": {
+      "med": 2,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2025-01-15",
+     "to": "2026-06-10"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 2
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 2
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 2
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794195060,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "maple-grove-ccd.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 7,
+    "kinds": {
+     "lab": 2,
+     "med": 2,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 10,
+    "results": 11,
+    "allergies": 1,
+    "problems": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-01-15",
+    "to": "2026-06-10"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794195000,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "Coverage.ndjson",
+    "ExplanationOfBenefit.ndjson",
+    "Patient.ndjson"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "claim": 4,
+     "rx": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-06",
+    "to": "2026-01-28"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

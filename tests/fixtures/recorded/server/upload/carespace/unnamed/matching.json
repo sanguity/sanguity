@@ -1,0 +1,887 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "carespace",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 3,
+     "bytes": 6507,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "api/lab_panels.json",
+       "n": 151
+      },
+      {
+       "f": "1bcccea696762e6116c6e9c92d99bf35",
+       "p": "api/lab_results.json",
+       "n": 2164
+      },
+      {
+       "f": "8d82ca6386d2c96e760e819b85c924c3",
+       "p": "carespace_ccd.xml",
+       "n": 4192
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "ewogImRhdGEiOiBbCiAgewogICAiaWQiOiAicG4tMTAxIiwKICAgInRlc3ROYW1lIjogIkNCQyB3aXRoIERpZmZlcmVudGlhbCIKICB9LAogIHsKICAgImlkIjogInBuLTEwMyIsCiAgICJ0ZXN0TmFtZSI6ICJDQkMgd2l0aCBEaWZmZXJlbnRpYWwiCiAgfQogXQp9Cg=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+     "content": {
+      "base64": "ewogImRhdGEiOiBbCiAgewogICAiaWQiOiAibHItMDAxIiwKICAgIm5hbWUiOiAiSEdCIiwKICAgInZhbHVlIjogewogICAgInZhbHVlIjogIjExLjIiLAogICAgInVuaXQiOiAiZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiAxMiwKICAgICJ1cHBlckxpbWl0IjogMTYsCiAgICAidW5pdCI6ICJnL2RMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIjEyLjAtMTYuMCIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiAiTCIsCiAgICJvYnNlcnZhdGlvbkRhdGVUeiI6ICIyMDI2LTAzLTAyVDA4OjMwOjAwLTA2OjAwIiwKICAgImxhYlBhbmVsUmVjb3JkSWQiOiAicG4tMTAxIgogIH0sCiAgewogICAiaWQiOiAibHItMDAyIiwKICAgIm5hbWUiOiAiV0JDIiwKICAgInZhbHVlIjogewogICAgInZhbHVlIjogIjYuMSIsCiAgICAidW5pdCI6ICJ4MTBFMy91TCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiA0LAogICAgInVwcGVyTGltaXQiOiAxMSwKICAgICJ1bml0IjogIngxMEUzL3VMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIjQuMC0xMS4wIiwKICAgImludGVycHJldGF0aW9uQ29kZSI6IG51bGwsCiAgICJvYnNlcnZhdGlvbkRhdGVUeiI6ICIyMDI2LTAzLTAyVDA4OjMwOjAwLTA2OjAwIiwKICAgImxhYlBhbmVsUmVjb3JkSWQiOiAicG4tMTAxIgogIH0sCiAgewogICAiaWQiOiAibHItMDAzIiwKICAgIm5hbWUiOiAiUGxhdGVsZXQgY291bnQiLAogICAidmFsdWUiOiB7CiAgICAidmFsdWUiOiAiMjEwIiwKICAgICJ1bml0IjogIngxMEUzL3VMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAibG93ZXJMaW1pdCI6IDE1MCwKICAgICJ1cHBlckxpbWl0IjogNDAwLAogICAgInVuaXQiOiAieDEwRTMvdUwiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZURpc3BsYXkiOiAiMTUwLTQwMCIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiBudWxsLAogICAib2JzZXJ2YXRpb25EYXRlVHoiOiAiMjAyNi0wMy0wMlQwODozMDowMC0wNjowMCIsCiAgICJsYWJQYW5lbFJlY29yZElkIjogInBuLTEwMSIKICB9LAogIHsKICAgImlkIjogImxyLTAwNCIsCiAgICJuYW1lIjogIkhDVCIsCiAgICJ2YWx1ZSI6IHsKICAgICJ2YWx1ZSI6ICIzNC4wIiwKICAgICJ1bml0IjogIiUiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICJsb3dlckxpbWl0IjogMzYsCiAgICAidXBwZXJMaW1pdCI6IDQ2LAogICAgInVuaXQiOiAiJSIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlRGlzcGxheSI6ICIzNi00NiIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiBudWxsLAogICAib2JzZXJ2YXRpb25EYXRlVHoiOiAiMjAyNi0wMy0wMlQwODozMDowMC0wNjowMCIsCiAgICJsYWJQYW5lbFJlY29yZElkIjogInBuLTEwMSIKICB9LAogIHsKICAgImlkIjogImxyLTAxMCIsCiAgICJuYW1lIjogIkhHQiIsCiAgICJ2YWx1ZSI6IHsKICAgICJ2YWx1ZSI6ICIxMi40IiwKICAgICJ1bml0IjogImcvZEwiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICJsb3dlckxpbWl0IjogMTIsCiAgICAidXBwZXJMaW1pdCI6IDE2LAogICAgInVuaXQiOiAiZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlRGlzcGxheSI6ICIxMi4wLTE2LjAiLAogICAiaW50ZXJwcmV0YXRpb25Db2RlIjogbnVsbCwKICAgIm9ic2VydmF0aW9uRGF0ZVR6IjogIjIwMjYtMDQtMDFUMDc6NDU6MDAtMDU6MDAiLAogICAibGFiUGFuZWxSZWNvcmRJZCI6ICJwbi0xMDMiCiAgfSwKICB7CiAgICJpZCI6ICJsci0wMTEiLAogICAibmFtZSI6ICJXQkMiLAogICAidmFsdWUiOiB7CiAgICAidmFsdWUiOiAiNS4yIiwKICAgICJ1bml0IjogIngxMEUzL3VMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAibG93ZXJMaW1pdCI6IDQsCiAgICAidXBwZXJMaW1pdCI6IDExLAogICAgInVuaXQiOiAieDEwRTMvdUwiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZURpc3BsYXkiOiAiNC4wLTExLjAiLAogICAiaW50ZXJwcmV0YXRpb25Db2RlIjogbnVsbCwKICAgIm9ic2VydmF0aW9uRGF0ZVR6IjogIjIwMjYtMDQtMDFUMDc6NDU6MDAtMDU6MDAiLAogICAibGFiUGFuZWxSZWNvcmRJZCI6ICJwbi0xMDMiCiAgfQogXQp9Cg=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+     "content": {
+      "base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPENsaW5pY2FsRG9jdW1lbnQgeG1sbnM9InVybjpobDctb3JnOnYzIiB4bWxuczp4c2k9Imh0dHA6Ly93d3cudzMub3JnLzIwMDEvWE1MU2NoZW1hLWluc3RhbmNlIj4KPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuMS4xIi8+PHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuMS4yIi8+CjxpZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xOS41Ljk5OTk5IiBleHRlbnNpb249ImNzLWZpeHR1cmUiLz48dGl0bGU+Q29udGludWl0eSBvZiBDYXJlIERvY3VtZW50PC90aXRsZT48ZWZmZWN0aXZlVGltZSB2YWx1ZT0iMjAyNjExMDEwOTAwMDAtMDUwMCIvPgo8cmVjb3JkVGFyZ2V0PjxwYXRpZW50Um9sZT48cGF0aWVudD48bmFtZT48Z2l2ZW4+Um9iaW48L2dpdmVuPjxmYW1pbHk+RXhhbXBsZTwvZmFtaWx5PjwvbmFtZT48L3BhdGllbnQ+PC9wYXRpZW50Um9sZT48L3JlY29yZFRhcmdldD4KCjxjb21wb25lbnQ+PHN0cnVjdHVyZWRCb2R5Pjxjb21wb25lbnQ+PHNlY3Rpb24+PHRpdGxlPkVOQ09VTlRFUlM8L3RpdGxlPjx0ZXh0Pjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5FbmNvdW50ZXI8L3RoPjx0aD5QZXJmb3JtZXI8L3RoPjx0aD5Mb2NhdGlvbjwvdGg+PHRoPkVuY291bnRlciBkYXRlPC90aD48dGg+RGlhZ25vc2lzPC90aD48L3RyPjwvdGhlYWQ+PHRib2R5Pjx0cj48dGQ+OTkyMTQgT2ZmaWNlIHZpc2l0PC90ZD48dGQ+RHIuIEF2ZXJ5IFF1aWxsPC90ZD48dGQ+TGFrZXNob3JlIE9uY29sb2d5IC0gTWFpbjwvdGQ+PHRkPjIwMjYtMDMtMDIgMDg6MTU8L3RkPjx0ZD5DNTAuOTExIE1hbGlnbmFudCBuZW9wbGFzbSBvZiBicmVhc3Q7IEM1MC45MTEgTWFsaWduYW50IG5lb3BsYXNtIG9mIGJyZWFzdDwvdGQ+PC90cj48dHI+PHRkPkNoYXJ0IGFjdGl2aXR5PC90ZD48dGQ+Sm9yZGFuIFBpa2UsIFJOPC90ZD48dGQ+PC90ZD48dGQ+MjAyNi0wMy0wNTwvdGQ+PHRkPjwvdGQ+PC90cj48dHI+PHRkPjk2NDEzIENoZW1vIGluZnVzaW9uPC90ZD48dGQ+RHIuIEF2ZXJ5IFF1aWxsPC90ZD48dGQ+TGFrZXNob3JlIE9uY29sb2d5IC0gSW5mdXNpb248L3RkPjx0ZD4yMDI2LTAzLTE2IDEwOjAwPC90ZD48dGQ+WjUxLjExIEVuY291bnRlciBmb3IgY2hlbW90aGVyYXB5PC90ZD48L3RyPjx0cj48dGQ+OTkyMjMgSW5pdGlhbCBob3NwaXRhbCBjYXJlPC90ZD48dGQ+RHIuIE1vcmdhbiBWYWxlPC90ZD48dGQ+SGFyYm9yIFBvaW50IEhvc3BpdGFsPC90ZD48dGQ+MjAyNi0wNC0xMDwvdGQ+PHRkPlI1MC45IEZldmVyPC90ZD48L3RyPjx0cj48dGQ+OTkyMTMgT2ZmaWNlIHZpc2l0PC90ZD48dGQ+Sm9yZGFuIFBpa2UsIFJOPC90ZD48dGQ+TGFrZXNob3JlIE9uY29sb2d5IC0gTWFpbjwvdGQ+PHRkPjIwMzYtMTItMDUgMDk6MDA8L3RkPjx0ZD5aMDkgRm9sbG93LXVwPC90ZD48L3RyPjwvdGJvZHk+PC90YWJsZT48L3RleHQ+PC9zZWN0aW9uPjwvY29tcG9uZW50Pjxjb21wb25lbnQ+PHNlY3Rpb24+PHRpdGxlPlBST0NFRFVSRVM8L3RpdGxlPjx0ZXh0Pjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5EZXNjcmlwdGlvbjwvdGg+PHRoPkRhdGUgYW5kIFRpbWUgKFJhbmdlKTwvdGg+PC90cj48L3RoZWFkPjx0Ym9keT48dHI+PHRkPkxhYiBkcmF3LCB2ZW5vdXM8L3RkPjx0ZD4yMDI2LTAzLTAyIDA4OjIwPC90ZD48L3RyPjx0cj48dGQ+TUQgVmlzaXQgRXN0IDI1bWluPC90ZD48dGQ+MjAyNi0wMy0wMiAwODoxNTwvdGQ+PC90cj48dHI+PHRkPkNoYXJ0IENoZWNrLCBwYXRpZW50IHJlc3VsdHM8L3RkPjx0ZD4yMDI2LTAzLTA1PC90ZD48L3RyPjx0cj48dGQ+SW5mdXNpb24sIGNoZW1vIDFzdCBocjwvdGQ+PHRkPjIwMjYtMDMtMTYgMTA6MDA8L3RkPjwvdHI+PHRyPjx0ZD5JbmZ1c2lvbiwgY2hlbW8gMXN0IGhyPC90ZD48dGQ+MjAyNi0wMy0xNiAxMTowMDwvdGQ+PC90cj48dHI+PHRkPlJOIFZpc2l0IGZvbGxvdy11cDwvdGQ+PHRkPjIwMzYtMTItMDU8L3RkPjwvdHI+PC90Ym9keT48L3RhYmxlPjwvdGV4dD48L3NlY3Rpb24+PC9jb21wb25lbnQ+PGNvbXBvbmVudD48c2VjdGlvbj48dGl0bGU+TUVESUNBVElPTlM8L3RpdGxlPjx0ZXh0Pjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5NZWRpY2F0aW9uczwvdGg+PHRoPkluc3RydWN0aW9uczwvdGg+PHRoPkRhdGU8L3RoPjx0aD5TdGF0dXM8L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+PHRyPjx0ZD5PbmRhbnNldHJvbiA4IG1nIHRhYmxldDwvdGQ+PHRkPlRha2UgMSB0YWJsZXQgYnkgbW91dGggZXZlcnkgOCBob3VycyBhcyBuZWVkZWQgZm9yIG5hdXNlYTwvdGQ+PHRkPjIwMjYtMDMtMDI8L3RkPjx0ZD5BY3RpdmU8L3RkPjwvdHI+PHRyPjx0ZD5EZXhhbWV0aGFzb25lIDQgbWcgdGFibGV0PC90ZD48dGQ+VGFrZSAyIHRhYmxldHMgYnkgbW91dGggdGhlIGRheSBhZnRlciBpbmZ1c2lvbjwvdGQ+PHRkPjIwMjYtMDMtMTY8L3RkPjx0ZD5Db21wbGV0ZWQ8L3RkPjwvdHI+PHRyPjx0ZD5GaWN0aW9uYWwgdW5kYXRlZCBjcmVhbTwvdGQ+PHRkPkFwcGx5IHR3aWNlIGRhaWx5PC90ZD48dGQ+PC90ZD48dGQ+QWN0aXZlPC90ZD48L3RyPjwvdGJvZHk+PC90YWJsZT48L3RleHQ+PC9zZWN0aW9uPjwvY29tcG9uZW50Pjxjb21wb25lbnQ+PHNlY3Rpb24+PHRpdGxlPlBST0JMRU1TPC90aXRsZT48dGV4dD48dGFibGU+PHRoZWFkPjx0cj48dGg+UHJvYmxlbTwvdGg+PHRoPlByb2JsZW0gVHlwZTwvdGg+PHRoPkRhdGUgT2JzZXJ2ZWQ8L3RoPjx0aD5TdGF0dXM8L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+PHRyPjx0ZD5NYWxpZ25hbnQgbmVvcGxhc20gb2YgYnJlYXN0PC90ZD48dGQ+RGlhZ25vc2lzPC90ZD48dGQ+MjAyNi0wMi0yMDwvdGQ+PHRkPkFjdGl2ZTwvdGQ+PC90cj48dHI+PHRkPklyb24gZGVmaWNpZW5jeSBhbmVtaWE8L3RkPjx0ZD5EaWFnbm9zaXM8L3RkPjx0ZD4yMDI2LTAzLTAyPC90ZD48dGQ+QWN0aXZlPC90ZD48L3RyPjwvdGJvZHk+PC90YWJsZT48L3RleHQ+PC9zZWN0aW9uPjwvY29tcG9uZW50Pjxjb21wb25lbnQ+PHNlY3Rpb24+PHRpdGxlPlZJVEFMIFNJR05TPC90aXRsZT48dGV4dD48dGFibGU+PHRoZWFkPjx0cj48dGg+T2JzZXJ2YXRpb248L3RoPjx0aD5WYWx1ZTwvdGg+PHRoPkRhdGUgUmVjb3JkZWQ8L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+PHRyPjx0ZD5Cb2R5IHdlaWdodDwvdGQ+PHRkPjE1MCBsYjwvdGQ+PHRkPjIwMjYtMDMtMDI8L3RkPjwvdHI+PHRyPjx0ZD5Cb2R5IHdlaWdodDwvdGQ+PHRkPjY3LjUga2c8L3RkPjx0ZD4yMDI2LTA0LTAxPC90ZD48L3RyPjx0cj48dGQ+Qm9keSBoZWlnaHQ8L3RkPjx0ZD4xNjUgY208L3RkPjx0ZD4yMDI2LTAzLTAyPC90ZD48L3RyPjx0cj48dGQ+SGVhcnQgcmF0ZTwvdGQ+PHRkPjcyIGJwbTwvdGQ+PHRkPjIwMjYtMDMtMDI8L3RkPjwvdHI+PHRyPjx0ZD5TeXN0b2xpYyBibG9vZCBwcmVzc3VyZTwvdGQ+PHRkPjExOCBtbUhnPC90ZD48dGQ+MjAyNi0wMy0wMjwvdGQ+PC90cj48dHI+PHRkPkRpYXN0b2xpYyBibG9vZCBwcmVzc3VyZTwvdGQ+PHRkPjc2IG1tSGc8L3RkPjx0ZD4yMDI2LTAzLTAyPC90ZD48L3RyPjx0cj48dGQ+Qm9keSB0ZW1wZXJhdHVyZTwvdGQ+PHRkPjk4LjYgRjwvdGQ+PHRkPjIwMjYtMDMtMDI8L3RkPjwvdHI+PHRyPjx0ZD5Cb2R5IG1hc3MgaW5kZXg8L3RkPjx0ZD4yNC44IGtnL20yPC90ZD48dGQ+MjAyNi0wMy0wMjwvdGQ+PC90cj48dHI+PHRkPlBhaW4gc2NvcmU8L3RkPjx0ZD4yPC90ZD48dGQ+MjAyNi0wMy0wMjwvdGQ+PC90cj48L3Rib2R5PjwvdGFibGU+PC90ZXh0Pjwvc2VjdGlvbj48L2NvbXBvbmVudD48Y29tcG9uZW50PjxzZWN0aW9uPjx0aXRsZT5XZWlnaHQgZW50cmllczwvdGl0bGU+PGVudHJ5PjxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+PGNvZGUgY29kZT0iMjk0NjMtNyIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi4xIiBkaXNwbGF5TmFtZT0iQm9keSB3ZWlnaHQiLz48ZWZmZWN0aXZlVGltZSB2YWx1ZT0iMjAyNjAzMDIwODQ1Ii8+PHZhbHVlIHhzaTp0eXBlPSJQUSIgdmFsdWU9IjY4LjEiIHVuaXQ9ImtnIi8+PC9vYnNlcnZhdGlvbj48L2VudHJ5Pjwvc2VjdGlvbj48L2NvbXBvbmVudD48L3N0cnVjdHVyZWRCb2R5PjwvY29tcG9uZW50Pgo8L0NsaW5pY2FsRG9jdW1lbnQ+Cg=="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "carespace",
+   "data": {
+    "source": "CareSpace export \u00b7 CareSpace clinic",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-03-02T08:30:00-06:00",
+      "k": "labitem",
+      "title": "CBC with Differential",
+      "sub": "CareSpace clinic",
+      "abn": 2,
+      "hidden": 1,
+      "key": "carespace:labitem:2026-03-02|cbc with differential"
+     },
+     {
+      "id": 2,
+      "t": "2026-03-02T08:30:00-06:00",
+      "k": "lab",
+      "title": "4 lab results \u00b7 CareSpace clinic",
+      "sub": "CBC with Differential",
+      "abn": 2,
+      "src": "CareSpace clinic",
+      "key": "carespace:labday:2026-03-02"
+     },
+     {
+      "id": 5,
+      "t": "2026-03-02T12:00:00",
+      "k": "visit",
+      "title": "Doctor visit",
+      "sub": "Dr. Avery Quill \u00b7 CareSpace clinic",
+      "key": "carespace:h:ec46af63a0f49391"
+     },
+     {
+      "id": 9,
+      "t": "2026-03-02T12:00:00",
+      "k": "med",
+      "title": "Ondansetron 8 mg tablet",
+      "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+      "key": "carespace:h:f16bfa0aac2cee77"
+     },
+     {
+      "id": 6,
+      "t": "2026-03-05T12:00:00",
+      "k": "visit",
+      "title": "Chart review",
+      "sub": "Jordan Pike, RN \u00b7 CareSpace clinic",
+      "key": "carespace:h:a1ce1276f895f715"
+     },
+     {
+      "id": 7,
+      "t": "2026-03-16T12:00:00",
+      "k": "visit",
+      "title": "Infusion, chemo 1st hr",
+      "sub": "Dr. Avery Quill \u00b7 CareSpace clinic",
+      "key": "carespace:h:f74209ebe0b85f66"
+     },
+     {
+      "id": 10,
+      "t": "2026-03-16T12:00:00",
+      "k": "med",
+      "title": "Dexamethasone 4 mg tablet",
+      "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+      "key": "carespace:h:20b8b87c8974d39c"
+     },
+     {
+      "id": 3,
+      "t": "2026-04-01T07:45:00-05:00",
+      "k": "labitem",
+      "title": "CBC with Differential",
+      "sub": "CareSpace clinic",
+      "hidden": 1,
+      "key": "carespace:labitem:2026-04-01|cbc with differential"
+     },
+     {
+      "id": 4,
+      "t": "2026-04-01T07:45:00-05:00",
+      "k": "lab",
+      "title": "2 lab results \u00b7 CareSpace clinic",
+      "sub": "CBC with Differential",
+      "src": "CareSpace clinic",
+      "key": "carespace:labday:2026-04-01"
+     },
+     {
+      "id": 8,
+      "t": "2026-04-10T12:00:00",
+      "k": "visit",
+      "title": "Hospital visit",
+      "sub": "Dr. Morgan Vale \u00b7 CareSpace clinic",
+      "key": "carespace:h:bb80da9fb66f5577"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "CBC with Differential",
+      "name": "CBC with Differential",
+      "lab": "CareSpace clinic",
+      "rows": [
+       [
+        "HGB",
+        "11.2",
+        "g/dL",
+        "12.0-16.0",
+        "L"
+       ],
+       [
+        "WBC",
+        "6.1",
+        "x10E3/uL",
+        "4.0-11.0",
+        ""
+       ],
+       [
+        "Platelet count",
+        "210",
+        "x10E3/uL",
+        "150-400",
+        ""
+       ],
+       [
+        "HCT",
+        "34.0",
+        "%",
+        "36-46",
+        "L"
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "result",
+      "order": "CBC with Differential",
+      "name": "CBC with Differential",
+      "lab": "CareSpace clinic",
+      "rows": [
+       [
+        "HGB",
+        "12.4",
+        "g/dL",
+        "12.0-16.0",
+        ""
+       ],
+       [
+        "WBC",
+        "5.2",
+        "x10E3/uL",
+        "4.0-11.0",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       3
+      ]
+     },
+     "5": {
+      "type": "visit",
+      "where": "Lakeshore Oncology - Main",
+      "who": "Dr. Avery Quill",
+      "dx": "C50.911 Malignant neoplasm of breast",
+      "procs": [
+       "Lab draw, venous",
+       "MD Visit Est 25min"
+      ],
+      "src": "CareSpace clinic",
+      "note": ""
+     },
+     "6": {
+      "type": "visit",
+      "where": "",
+      "who": "Jordan Pike, RN",
+      "dx": "",
+      "procs": [
+       "Chart Check, patient results"
+      ],
+      "src": "CareSpace clinic",
+      "note": "No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other hospitals, as an encounter. Most of these fall within a few days after a lab draw."
+     },
+     "7": {
+      "type": "visit",
+      "where": "Lakeshore Oncology - Infusion",
+      "who": "Dr. Avery Quill",
+      "dx": "Z51.11 Encounter for chemotherapy",
+      "procs": [
+       "Infusion, chemo 1st hr"
+      ],
+      "src": "CareSpace clinic",
+      "note": ""
+     },
+     "8": {
+      "type": "visit",
+      "where": "Harbor Point Hospital",
+      "who": "Dr. Morgan Vale",
+      "dx": "R50.9 Fever",
+      "procs": [],
+      "src": "CareSpace clinic",
+      "note": ""
+     },
+     "9": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+      "status": "Active",
+      "src": "CareSpace clinic"
+     },
+     "10": {
+      "type": "med",
+      "instructions": "Take 2 tablets by mouth the day after infusion",
+      "status": "Completed",
+      "src": "CareSpace clinic"
+     }
+    },
+    "labs": [
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC with Differential",
+      "n": 2,
+      "loinc": "718-7",
+      "key": "loinc:718-7",
+      "pts": [
+       [
+        "2026-03-02T08:30:00-06:00",
+        11.2,
+        12,
+        16,
+        "L",
+        "11.2",
+        "CareSpace clinic"
+       ],
+       [
+        "2026-04-01T07:45:00-05:00",
+        12.4,
+        12,
+        16,
+        "",
+        "12.4",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "WBC",
+      "unit": "x10E3/uL",
+      "panel": "CBC with Differential",
+      "n": 2,
+      "loinc": "6690-2",
+      "key": "loinc:6690-2",
+      "pts": [
+       [
+        "2026-03-02T08:30:00-06:00",
+        6.1,
+        4,
+        11,
+        "",
+        "6.1",
+        "CareSpace clinic"
+       ],
+       [
+        "2026-04-01T07:45:00-05:00",
+        5.2,
+        4,
+        11,
+        "",
+        "5.2",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "BMI",
+      "unit": "kg/m\u00b2",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|bmi",
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        24.8,
+        null,
+        null,
+        "",
+        "24.8 kg/m2",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|blood pressure, diastolic",
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        76,
+        null,
+        null,
+        "",
+        "76 mmHg",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|blood pressure, systolic",
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        118,
+        null,
+        null,
+        "",
+        "118 mmHg",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "unit": "bpm",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|heart rate (clinic)",
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        72,
+        null,
+        null,
+        "",
+        "72 bpm",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Height",
+      "unit": "in",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|height",
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        65.0,
+        null,
+        null,
+        "",
+        "165 cm",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Hematocrit",
+      "unit": "%",
+      "panel": "CBC with Differential",
+      "n": 1,
+      "loinc": "4544-3",
+      "key": "loinc:4544-3",
+      "pts": [
+       [
+        "2026-03-02T08:30:00-06:00",
+        34.0,
+        36,
+        46,
+        "L",
+        "34.0",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Platelet Count",
+      "unit": "x10E3/uL",
+      "panel": "CBC with Differential",
+      "n": 1,
+      "loinc": "777-3",
+      "key": "loinc:777-3",
+      "pts": [
+       [
+        "2026-03-02T08:30:00-06:00",
+        210,
+        150,
+        400,
+        "",
+        "210",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Temperature",
+      "unit": "\u00b0F",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|temperature",
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        98.6,
+        null,
+        null,
+        "",
+        "98.6 F",
+        "CareSpace clinic"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "upcoming": [
+     {
+      "t": "2036-12-05",
+      "title": "Nurse visit",
+      "who": "Jordan Pike, RN",
+      "where": "Lakeshore Oncology - Main",
+      "dx": "Z09 Follow-up",
+      "procs": [
+       "RN Visit follow-up"
+      ],
+      "key": "carespace:h:0cfd61315ac274da"
+     }
+    ],
+    "problems": [
+     {
+      "name": "Malignant neoplasm of breast",
+      "type": "Diagnosis",
+      "date": "2026-02-20",
+      "status": "Active",
+      "src": "CareSpace clinic",
+      "key": "carespace:h:fcbbcfe1ec4083dc"
+     },
+     {
+      "name": "Iron deficiency anemia",
+      "type": "Diagnosis",
+      "date": "2026-03-02",
+      "status": "Active",
+      "src": "CareSpace clinic",
+      "key": "carespace:h:3f306faa51786b2a"
+     }
+    ],
+    "costs": [],
+    "clinicWeights": [
+     [
+      "2026-03-02T08:45:00",
+      150.1,
+      "CareSpace clinic"
+     ],
+     [
+      "2026-03-02T12:00:00",
+      150,
+      "CareSpace clinic"
+     ],
+     [
+      "2026-04-01T12:00:00",
+      148.8,
+      "CareSpace clinic"
+     ]
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "api/lab_panels.json",
+    "api/lab_results.json",
+    "carespace_ccd.xml"
+   ],
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": ""
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "lab": 2,
+      "med": 2,
+      "visit": 4
+     },
+     "series": 10,
+     "results": 12,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-10"
+    },
+    "samples": {
+     "events": {
+      "lab": [
+       {
+        "t": "2026-04-01T07:45:00-05:00",
+        "title": "2 lab results \u00b7 CareSpace clinic"
+       },
+       {
+        "t": "2026-03-02T08:30:00-06:00",
+        "title": "4 lab results \u00b7 CareSpace clinic"
+       }
+      ],
+      "med": [
+       {
+        "t": "2026-03-16T12:00:00",
+        "title": "Dexamethasone 4 mg tablet"
+       },
+       {
+        "t": "2026-03-02T12:00:00",
+        "title": "Ondansetron 8 mg tablet"
+       }
+      ],
+      "visit": [
+       {
+        "t": "2026-04-10T12:00:00",
+        "title": "Hospital visit"
+       },
+       {
+        "t": "2026-03-16T12:00:00",
+        "title": "Infusion, chemo 1st hr"
+       },
+       {
+        "t": "2026-03-05T12:00:00",
+        "title": "Chart review"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2026-04-01T07:45:00-05:00",
+       "name": "Hemoglobin",
+       "value": "12.4",
+       "unit": "g/dL"
+      },
+      {
+       "t": "2026-04-01T07:45:00-05:00",
+       "name": "WBC",
+       "value": "5.2",
+       "unit": "x10E3/uL"
+      },
+      {
+       "t": "2026-03-02T12:00:00",
+       "name": "BMI",
+       "value": "24.8",
+       "unit": "kg/m\u00b2"
+      }
+     ],
+     "allergies": [],
+     "problems": [
+      {
+       "t": "2026-03-02",
+       "title": "Iron deficiency anemia"
+      },
+      {
+       "t": "2026-02-20",
+       "title": "Malignant neoplasm of breast"
+      }
+     ],
+     "upcoming": [
+      {
+       "t": "2036-12-05",
+       "title": "Nurse visit"
+      }
+     ],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 8,
+     "kinds": {
+      "lab": 2,
+      "med": 2,
+      "visit": 4
+     },
+     "series": 10,
+     "results": 12,
+     "problems": 2,
+     "upcoming": 1
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "people": {
+     "text": [
+      "This upload says its records are of Robin Example.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

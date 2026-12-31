@@ -1,0 +1,130 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Potassium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ecd73fde6dea9f48",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Vitamin B12",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:18225a9809dfeb06",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "Potassium, Vitamin B12",
+    "key": "csv:labday:2025-01-01",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Potassium",
+    "name": "Potassium",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Potassium",
+      "4",
+      "mmol/L",
+      "3.5 - 5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Vitamin B12",
+    "name": "Vitamin B12",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Vitamin B12",
+      "1,250",
+      "pg/mL",
+      "200 - 1,100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "mmol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      4,
+      3.5,
+      5.1,
+      "",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Vitamin B12",
+    "key": "csv:vitamin b12|pg/mL",
+    "unit": "pg/mL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      1250,
+      200,
+      1100,
+      "H",
+      "1,250",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "n.tsv"
+ ],
+ "problem": false
+}

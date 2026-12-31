@@ -1,0 +1,125 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d79d940df8",
+    "name": "Hemoglobin",
+    "panel": "CBC",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1743498000000,
+      "day": "2025-04-01",
+      "value": 13.5,
+      "said": "13.5",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.4375,
+      "source": "Sanguity data or export; Sanguity data or export (same result)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d79d940df8",
+     "e9294b16ea419da0ee459d940df8"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "0b8a7dbd300d77deef8f9d940df8",
+    "name": "Fictional titer",
+    "panel": "CBC",
+    "unit": "AU/mL",
+    "points": [
+     {
+      "t": 1743498000000,
+      "day": "2025-04-01",
+      "value": 13.5,
+      "said": "13.5",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.4375,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1743584400000,
+      "day": "2025-04-02",
+      "value": 13.5,
+      "said": "13.5",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.4375,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": "13.5 BAU/mL, ref 12\u201316; you said it's the same unit as AU/mL",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "0b8a7dbd300d77deef8f9d940df8",
+     "4f201715cd32c5eed2259d940df8"
+    ],
+    "recorded": "Fictional titer",
+    "code": "",
+    "labs": [
+     1,
+     2
+    ],
+    "test": "Fictional titer"
+   }
+  ]
+ }
+]

@@ -1,0 +1,120 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {}
+   ]
+  },
+  "out": {}
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "Apple Health (export.xml)",
+     "origin": "upload",
+     "format": "apple-health",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [],
+   "details": {},
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {},
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "imports": {
+    "1": {
+     "label": "Apple Health (export.xml)",
+     "origin": "upload",
+     "format": "apple-health",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [],
+   "details": {},
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "_docKeys": {},
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

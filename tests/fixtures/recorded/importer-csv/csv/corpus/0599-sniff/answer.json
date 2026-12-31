@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Nov 11th 2000",
+    "Creatinine",
+    "4,1",
+    "high",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "",
+    "18,1 g/dL H",
+    "",
+    ""
+   ],
+   [
+    "Oct 4, 2002",
+    "HGB",
+    "4.1",
+    "abnormal",
+    "a, b; c"
+   ],
+   [
+    "28-Apr-03 8:15 PM",
+    "",
+    "4",
+    "ok",
+    ""
+   ],
+   [
+    "2004.10.1",
+    "Zorb",
+    "4,1",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

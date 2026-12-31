@@ -1,0 +1,164 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "5c6e3405eb316ed646e99464dde2",
+    "name": "Glucose",
+    "panel": "Metabolic",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1736342100000,
+      "day": "2025-01-08",
+      "value": 104.0,
+      "said": "104",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.8362068965517241,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1744201200000,
+      "day": "2025-04-09",
+      "value": 92.0,
+      "said": "92",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": null,
+      "place": 0.6293103448275862,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c6e3405eb316ed646e99464dde2"
+    ],
+    "recorded": "Glucose, Blood",
+    "code": "2345-7",
+    "labs": [
+     0
+    ],
+    "test": "Glucose, Blood"
+   },
+   {
+    "key": "b15d48eed2962ab491c89464dde2",
+    "name": "Creatinine",
+    "panel": "Metabolic",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1744201200000,
+      "day": "2025-04-09",
+      "value": 0.9,
+      "said": "0.9",
+      "low": 0.7,
+      "high": 1.3,
+      "range_said": "0.7\u20131.3",
+      "flag": null,
+      "place": 0.4166666666666667,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b15d48eed2962ab491c89464dde2"
+    ],
+    "recorded": "Creatinine",
+    "code": "2160-0",
+    "labs": [
+     1
+    ],
+    "test": "Creatinine"
+   },
+   {
+    "key": "4a5350bccf30ef8fcbdd9464dde2",
+    "name": "eGFR",
+    "panel": "Other",
+    "unit": "mL/min/1.73 m\u00b2",
+    "points": [
+     {
+      "t": 1744201200000,
+      "day": "2025-04-09",
+      "value": 60.0,
+      "said": ">60",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "4a5350bccf30ef8fcbdd9464dde2"
+    ],
+    "recorded": "eGFR",
+    "code": "33914-3",
+    "labs": [
+     2
+    ],
+    "test": "eGFR"
+   }
+  ]
+ }
+]

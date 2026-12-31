@@ -1,0 +1,281 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2024-09-12"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2024-09-12",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2022-09-12"
+    },
+    "results": [
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "value": "212",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "\u2264 199",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2024-09-12.pdf",
+   "pdf": {
+    "title": "Lab results of 2024-09-12 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Sep 12, 2024) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Sep 12, 2024 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Cholesterol \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (212 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 665.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (<= 199) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 628.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2024-09-12",
+    "charts": [
+     "Total Cholesterol"
+    ],
+    "more": [],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2024-09-12",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2024-03-12"
+    },
+    "results": [
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "value": "212",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "\u2264 199",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2024-09-12",
+        212,
+        "High",
+        null,
+        199,
+        null,
+        "212",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Mar 12, 2024 to Sep 12, 2024, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2024-09-12.pdf",
+   "pdf": {
+    "title": "Lab results of 2024-09-12 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Sep 12, 2024) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Sep 12, 2024 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Cholesterol \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (212 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 665.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (<= 199) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 628.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 608.00 Td (History, 6 months to Sep 12, 2024 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 603.00 m 566.00 603.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 584.00 Td (Cholesterol \\(total\\) \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 500.90 m 300.00 500.90 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 498.70 Td (200) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 530.08 m 300.00 530.08 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 527.88 Td (205) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 559.26 m 300.00 559.26 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 557.06 Td (210) Tj ET\n0.950 0.950 0.950 rg 59.84 489.00 240.16 6.07 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 495.07 m 300.00 495.07 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 489.00 m 300.00 489.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 489.00 m 179.92 577.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 574.01 m 182.72 568.97 l 177.12 568.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 126.86 496.57 Td (<= 199 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.33 480.00 Td (Sep 12, 2024) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 467.00 Td (Charts: each result from Mar 12, 2024 to Sep 12, 2024, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 455.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2024-09-12",
+    "charts": [
+     "Total Cholesterol"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2024-09-12",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "value": "212",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "\u2264 199",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2024-09-12",
+        212,
+        "High",
+        null,
+        199,
+        null,
+        "212",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Sep 12, 2024, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2024-09-12.pdf",
+   "pdf": {
+    "title": "Lab results of 2024-09-12 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Sep 12, 2024) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Sep 12, 2024 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Cholesterol \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (212 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 665.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (<= 199) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 628.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 608.00 Td (History, everything to Sep 12, 2024 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 603.00 m 566.00 603.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 584.00 Td (Cholesterol \\(total\\) \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 500.90 m 300.00 500.90 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 498.70 Td (200) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 530.08 m 300.00 530.08 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 527.88 Td (205) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 559.26 m 300.00 559.26 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 557.06 Td (210) Tj ET\n0.950 0.950 0.950 rg 59.84 489.00 240.16 6.07 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 495.07 m 300.00 495.07 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 489.00 m 300.00 489.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 489.00 m 179.92 577.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 574.01 m 182.72 568.97 l 177.12 568.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 126.86 496.57 Td (<= 199 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.33 480.00 Td (Sep 12, 2024) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 467.00 Td (Charts: each result from the first to Sep 12, 2024, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 455.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

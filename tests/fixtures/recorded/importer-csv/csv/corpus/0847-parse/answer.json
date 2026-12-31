@@ -1,0 +1,955 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-08-04T23:59:59",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Lipid panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:d8dc1447dab6ef96",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-08-04T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2000-08-04",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-10-28T08:30:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "CMP",
+    "key": "csv:h:f986699b8c49b9bd",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-10-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2001-10-28",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2004-09-16T20:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:08fef4b7f41fe5e3",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2004-09-16T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2004-09-16",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2005-03-11T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Urinalysis \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:b688a5a4d454dfd7",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2005-03-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2005-03-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2007-08-11T08:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "CMP + UA \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:5867ccf02922b530",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2007-08-11T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP + UA",
+    "key": "csv:labday:2007-08-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2008-05-28T08:15:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Thyroid",
+    "key": "csv:h:323c4934fc956dbd",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2008-05-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2008-05-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2010-08-07T08:15:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:a0425f7832fd8a01",
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2010-08-07T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2010-08-07",
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2011-02-12T08:15:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:a084e62b7524e597",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2011-02-12T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2011-02-12",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2013-09-11T08:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "CMP + UA \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:ea87ec81ad04cd21",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2013-09-11T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP + UA",
+    "key": "csv:labday:2013-09-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2017-05-28T08:30:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Thyroid",
+    "key": "csv:h:2476e7a9a0a0b1fc",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2017-05-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2017-05-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2018-08-13T08:30:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:562e25c0673b8085",
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2018-08-13T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2018-08-13",
+    "src": "CSV"
+   },
+   {
+    "id": 23,
+    "t": "2019-06-07T20:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Lipid panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:9b2dae513de4e3c6",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 24,
+    "t": "2019-06-07T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2019-06-07",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 25,
+    "t": "2022-05-28T08:30:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Urine \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:9b73e6991710f959",
+    "hidden": 1
+   },
+   {
+    "id": 26,
+    "t": "2022-05-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urine",
+    "key": "csv:labday:2022-05-28",
+    "src": "CSV"
+   },
+   {
+    "id": 27,
+    "t": "2024-10-06T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CSF panel",
+    "key": "csv:h:8be77f2da768bb81",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 28,
+    "t": "2024-10-06T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2024-10-06",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 29,
+    "t": "2025-10-01T20:15:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:d7eb1ffe9b521441",
+    "hidden": 1
+   },
+   {
+    "id": 30,
+    "t": "2025-10-01T20:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2025-10-01",
+    "src": "CSV"
+   },
+   {
+    "id": 31,
+    "t": "2026-06-13T23:59:59",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c9c36d0697441ad9",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 32,
+    "t": "2026-06-13T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2026-06-13",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Sodium",
+    "collected": "2000-08-04 23:59",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "Positive",
+      "x10^3/uL",
+      "3.5 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CMP",
+    "name": "HGB",
+    "collected": "2001-10-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4.1",
+      "pg",
+      "3.5 - 5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2004-09-16 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "1,250",
+      "K/uL",
+      "3.5 - 5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Hemoglobin",
+    "collected": "2005-03-11",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      ">200",
+      "U/L",
+      "<=17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "CMP + UA",
+    "name": "Glucose",
+    "collected": "2007-08-11 08:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "1,250",
+      "U/L",
+      "<=17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Hemoglobin",
+    "collected": "2008-05-28 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "7.0",
+      "mmol/L",
+      "10 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Kalium",
+    "collected": "2010-08-07 08:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "1,250",
+      "mEq/L",
+      ">=3.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Glucose",
+    "collected": "2011-02-12 08:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "1O.2",
+      "%",
+      "3.5 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "CMP + UA",
+    "name": "Glucose",
+    "collected": "2013-09-11 08:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "negativ",
+      "x10E3/uL",
+      "3.5 - 5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Kalium",
+    "collected": "2017-05-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "0,500",
+      "mEq/L",
+      "10 - 100",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Creatinine",
+    "collected": "2018-08-13 08:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      ">200",
+      "x10E3/uL",
+      ">=10",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   },
+   "23": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Glucose",
+    "collected": "2019-06-07 20:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "7.0",
+      "mg/dL",
+      "<=5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "24": {
+    "type": "labday",
+    "ids": [
+     23
+    ]
+   },
+   "25": {
+    "type": "result",
+    "order": "Urine",
+    "name": "Kalium",
+    "collected": "2022-05-28 08:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "Positive",
+      "\u03bcg/L",
+      "10 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "26": {
+    "type": "labday",
+    "ids": [
+     25
+    ]
+   },
+   "27": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Hemoglobin",
+    "collected": "2024-10-06",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "1,250",
+      "fL",
+      "10 - 17.5",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "28": {
+    "type": "labday",
+    "ids": [
+     27
+    ]
+   },
+   "29": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "HGB",
+    "collected": "2025-10-01 20:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "9 or 90",
+      "x10E3/uL",
+      "3.5 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "30": {
+    "type": "labday",
+    "ids": [
+     29
+    ]
+   },
+   "31": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2026-06-13 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "1,250",
+      "mEq/L",
+      "10 - 100",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "32": {
+    "type": "labday",
+    "ids": [
+     31
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "mg/dL",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2019-06-07T20:30:00",
+      7.0,
+      null,
+      5.1,
+      "H",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2007-08-11T08:30:00",
+      "1,250"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7|U/L",
+    "unit": "U/L",
+    "panel": "Urinalysis",
+    "n": 1,
+    "pts": [
+     [
+      "2005-03-11T12:00:00",
+      200,
+      null,
+      17.5,
+      "L",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2000-08-04T23:59:59",
+      "Positive"
+     ],
+     [
+      "2004-09-16T20:30:00",
+      "1,250"
+     ],
+     [
+      "2024-10-06T12:00:00",
+      "1,250"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (meq/l)",
+    "key": "loinc:718-7|mEq/L",
+    "unit": "mEq/L",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2017-05-28T08:30:00",
+      0.5,
+      10,
+      100,
+      "HH",
+      "0,500",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2026-06-13T23:59:59",
+      "1,250"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (mmol/l)",
+    "key": "loinc:718-7|mmol/L",
+    "unit": "mmol/L",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2008-05-28T08:15:00",
+      7.0,
+      10,
+      5.1,
+      "L",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (x10e3/ul)",
+    "key": "loinc:718-7|x10E3/uL",
+    "unit": "x10E3/uL",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2018-08-13T08:30:00",
+      200,
+      10,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2013-09-11T08:30:00",
+      "negativ"
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "pg",
+    "panel": "CMP",
+    "n": 1,
+    "pts": [
+     [
+      "2001-10-28T08:30:00",
+      4.1,
+      3.5,
+      5.1,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Glucose (CSF)",
+    "key": "csv:glucose (csf)|%",
+    "unit": "%",
+    "panel": "CSF panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2011-02-12T08:15:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (CSF)",
+    "key": "csv:hemoglobin (csf)|x10E3/uL",
+    "unit": "x10E3/uL",
+    "panel": "CSF panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2025-10-01T20:15:00",
+      "9 or 90"
+     ]
+    ]
+   },
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|mEq/L",
+    "unit": "mEq/L",
+    "panel": "CSF panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2010-08-07T08:15:00",
+      "1,250"
+     ],
+     [
+      "2022-05-28T08:30:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03-04-2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."
+  },
+  "Left out 2 results that appeared twice (same test, date and value).",
+  "Skipped 3 rows repeating the column names: l.csv line 6, l.csv line 25, l.csv line 26.",
+  "Skipped 3 rows with no test name: l.csv line 7, l.csv line 11, l.csv line 33.",
+  "Skipped 2 rows with no value: l.csv line 14, l.csv line 19.",
+  "Skipped 3 rows with a date that couldn't be read: l.csv line 17 ('31/31/2025'), l.csv line 20 ('2015-03-28'), l.csv line 21 ('Jan 28, 2016').",
+  "Skipped 1 row with no date: l.csv line 28.",
+  "5 values aren't a number, so they were kept as a text result, not charted: l.csv line 4 ('Positive'), l.csv line 16 ('1O.2'), l.csv line 18 ('negativ'), l.csv line 27 ('Positive'), l.csv line 31 ('9 or 90').",
+  "7 values couldn't be read as a number, so they were kept as text, not charted: l.csv line 8 ('1,250'), l.csv line 9 ('1,250'), l.csv line 12 ('1,250'), l.csv line 15 ('1,250'), l.csv line 29 ('1,250') and 2 more."
+ ],
+ "dates": {
+  "l.csv": {
+   "-": {
+    "sample": "07-06-19",
+    "items": [
+     "6 July 2019, month first",
+     "7 June 2019, day first"
+    ],
+    "n": 3,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

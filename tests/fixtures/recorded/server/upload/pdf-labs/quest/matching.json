@@ -1,0 +1,2227 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "pdf-labs",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 2907,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "quest-report.pdf",
+       "n": 2907
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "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63R3zDaL4y3IP1UE/RPpFRm7zERJtlFpBkLtd4dMBxAMPr6ih0v8LpjKgIeEgaSxBEEjLiS0YZssVfu0h71eLkmX8Jq85EJvSw4/LmkN3huMyhUjKmIetmBOxIxLyB+PT0Zg2V2Eu2jYR8Vf8V4tNluVjuDxfogGuN8jb5V+fIs7qOqURWvCZKsuk9g5o0EKIknXDWSvdyb5KQO+MtE2PtNCrdRBpQtlCjiu+xZgyXNzXW7VPRZEgQcRCSm73OmiML3XU5+zvMdUcNYCySVpiJQl6gxGGPyGPcRnbIwtC7br7rLJoihLs2TuNava1Sj7HoN3upd5/C7gDAySmvkOXMC34jXXTHXAaIrdarBEMGMPUyoCj8YGT40PXYOnZsboE4qaNSqi6tAyj7WvNrPcdB1APdu46Robo3rT4elmkbwsnm4NwjrUKJz33BlWQ+3TOZ8xPglCIGjR3NSadzp2s20NjZ1OH77CbgXZLktewF8/N9vWIaOtPqY+jYgMZBDDFEgogwn3HgzOOhXysC0oyT+nv6hB/tN0aT2wr1v3q9mWsd88CDU0tjoWAmbw06DVsa223SnmNvjZNcxtHTgr/v9tc/Txi9RhtTtsN+ka4k2mRs01nQ8DAL0n84jR/G6aVTcVIxMuiOTioZXj5b0VMfJIWhDy3z4VtAX5X1bxXL7/cO5cKyVrBbgYIlyyVP4FxTC1ugplbmRzdHJlYW0KZW5kb2JqCjcgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago4IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYS1Cb2xkIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago5IDAgb2JqCjw8IC9UaXRsZSAoRmljdGlvbmFsIHRlc3QgZml4dHVyZSkgL1Byb2R1Y2VyIChTYW5ndWl0eSB0ZXN0cykgPj4KZW5kb2JqCnhyZWYKMCAxMAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMTUgMDAwMDAgbiAKMDAwMDAwMDA2NCAwMDAwMCBuIAowMDAwMDAwMTI3IDAwMDAwIG4gCjAwMDAwMDAyNjMgMDAwMDAgbiAKMDAwMDAwMTUyMiAwMDAwMCBuIAowMDAwMDAxNjU4IDAwMDAwIG4gCjAwMDAwMDIzNTAgMDAwMDAgbiAKMDAwMDAwMjQ0NyAwMDAwMCBuIAowMDAwMDAyNTQ5IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgMTAgL1Jvb3QgMSAwIFIgL0luZm8gOSAwIFIgPj4Kc3RhcnR4cmVmCjI2MjkKJSVFT0YK"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "pdf-labs",
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "document",
+      "title": "Quest Diagnostics lab report",
+      "sub": "LIN, AVERY",
+      "key": "pdf-labs:file:9c7a4a530308b708",
+      "src": "Quest"
+     },
+     {
+      "id": 2,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "labitem",
+      "title": "CBC (INCLUDES DIFF/PLT)",
+      "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+      "key": "pdf-labs:quest:ZX918273A|cbc (includes diff/plt)",
+      "abn": 1,
+      "hidden": 1,
+      "src": "Quest"
+     },
+     {
+      "id": 3,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "labitem",
+      "title": "COMPREHENSIVE METABOLIC PANEL",
+      "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+      "key": "pdf-labs:quest:ZX918273A|comprehensive metabolic panel",
+      "abn": 2,
+      "hidden": 1,
+      "src": "Quest"
+     },
+     {
+      "id": 4,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "labitem",
+      "title": "HEMOGLOBIN A1c",
+      "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+      "key": "pdf-labs:quest:ZX918273A|hemoglobin a1c",
+      "hidden": 1,
+      "src": "Quest"
+     },
+     {
+      "id": 5,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "labitem",
+      "title": "HEPATITIS C ANTIBODY",
+      "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+      "key": "pdf-labs:quest:ZX918273A|hepatitis c antibody",
+      "hidden": 1,
+      "src": "Quest"
+     },
+     {
+      "id": 6,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "labitem",
+      "title": "LIPID PANEL",
+      "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+      "key": "pdf-labs:quest:ZX918273A|lipid panel",
+      "abn": 2,
+      "hidden": 1,
+      "src": "Quest"
+     },
+     {
+      "id": 7,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "labitem",
+      "title": "TSH",
+      "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+      "key": "pdf-labs:quest:ZX918273A|tsh",
+      "abn": 1,
+      "hidden": 1,
+      "src": "Quest"
+     },
+     {
+      "id": 8,
+      "t": "2026-03-14T08:32:00-04:00",
+      "k": "lab",
+      "title": "27 lab results",
+      "sub": "CBC (INCLUDES DIFF/PLT), COMPREHENSIVE METABOLIC PANEL, HEMOGLOBIN A1c, HEPATITIS C ANTIBODY, LIPID PANEL, TSH",
+      "key": "pdf-labs:labday:2026-03-14",
+      "abn": 6,
+      "src": "Quest"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "file",
+      "url": "quest-report.pdf",
+      "ext": "pdf"
+     },
+     "2": {
+      "type": "result",
+      "order": "CBC (INCLUDES DIFF/PLT)",
+      "name": "CBC (INCLUDES DIFF/PLT)",
+      "collected": "2026-03-14 08:32",
+      "provider": "LIN, AVERY",
+      "lab": "Quest Diagnostics",
+      "specimen": "ZX918273A",
+      "status": "Final",
+      "dx": [],
+      "rows": [
+       [
+        "WHITE BLOOD CELL COUNT",
+        "6.1",
+        "Thousand/uL",
+        "3.8-10.8",
+        ""
+       ],
+       [
+        "RED BLOOD CELL COUNT",
+        "4.02",
+        "Million/uL",
+        "3.80-5.10",
+        ""
+       ],
+       [
+        "HEMOGLOBIN",
+        "11.4",
+        "g/dL",
+        "11.7-15.5",
+        "L"
+       ],
+       [
+        "HEMATOCRIT",
+        "35.2",
+        "%",
+        "35.0-45.0",
+        ""
+       ],
+       [
+        "MCV",
+        "87.6",
+        "fL",
+        "80.0-100.0",
+        ""
+       ],
+       [
+        "PLATELET COUNT",
+        "245",
+        "Thousand/uL",
+        "140-400",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "Quest"
+     },
+     "3": {
+      "type": "result",
+      "order": "COMPREHENSIVE METABOLIC PANEL",
+      "name": "COMPREHENSIVE METABOLIC PANEL",
+      "collected": "2026-03-14 08:32",
+      "provider": "LIN, AVERY",
+      "lab": "Quest Diagnostics",
+      "specimen": "ZX918273A",
+      "status": "Final",
+      "dx": [],
+      "rows": [
+       [
+        "GLUCOSE",
+        "88",
+        "mg/dL",
+        "65-99",
+        ""
+       ],
+       [
+        "UREA NITROGEN (BUN)",
+        "14",
+        "mg/dL",
+        "7-25",
+        ""
+       ],
+       [
+        "CREATININE",
+        "1.32",
+        "mg/dL",
+        "0.50-1.05",
+        "H"
+       ],
+       [
+        "EGFR",
+        "47",
+        "mL/min/1.73m2",
+        "> OR = 60",
+        "L"
+       ],
+       [
+        "SODIUM",
+        "140",
+        "mmol/L",
+        "135-146",
+        ""
+       ],
+       [
+        "POTASSIUM",
+        "4.3",
+        "mmol/L",
+        "3.5-5.3",
+        ""
+       ],
+       [
+        "CHLORIDE",
+        "103",
+        "mmol/L",
+        "98-110",
+        ""
+       ],
+       [
+        "CARBON DIOXIDE",
+        "26",
+        "mmol/L",
+        "20-32",
+        ""
+       ],
+       [
+        "CALCIUM",
+        "9.4",
+        "mg/dL",
+        "8.6-10.4",
+        ""
+       ],
+       [
+        "PROTEIN, TOTAL",
+        "7.0",
+        "g/dL",
+        "6.1-8.1",
+        ""
+       ],
+       [
+        "ALBUMIN",
+        "4.3",
+        "g/dL",
+        "3.6-5.1",
+        ""
+       ],
+       [
+        "ALKALINE PHOSPHATASE",
+        "71",
+        "U/L",
+        "37-153",
+        ""
+       ],
+       [
+        "AST",
+        "22",
+        "U/L",
+        "10-35",
+        ""
+       ],
+       [
+        "ALT",
+        "19",
+        "U/L",
+        "6-29",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "Quest"
+     },
+     "4": {
+      "type": "result",
+      "order": "HEMOGLOBIN A1c",
+      "name": "HEMOGLOBIN A1c",
+      "collected": "2026-03-14 08:32",
+      "provider": "LIN, AVERY",
+      "lab": "Quest Diagnostics",
+      "specimen": "ZX918273A",
+      "status": "Final",
+      "dx": [],
+      "rows": [
+       [
+        "HEMOGLOBIN A1c",
+        "5.4",
+        "% of total Hgb",
+        "<5.7",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "Quest"
+     },
+     "5": {
+      "type": "result",
+      "order": "HEPATITIS C ANTIBODY",
+      "name": "HEPATITIS C ANTIBODY",
+      "collected": "2026-03-14 08:32",
+      "provider": "LIN, AVERY",
+      "lab": "Quest Diagnostics",
+      "specimen": "ZX918273A",
+      "status": "Final",
+      "dx": [],
+      "rows": [
+       [
+        "HEPATITIS C ANTIBODY",
+        "NON-REACTIVE",
+        "",
+        "NON-REACTIVE",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "Quest"
+     },
+     "6": {
+      "type": "result",
+      "order": "LIPID PANEL",
+      "name": "LIPID PANEL",
+      "collected": "2026-03-14 08:32",
+      "provider": "LIN, AVERY",
+      "lab": "Quest Diagnostics",
+      "specimen": "ZX918273A",
+      "status": "Final",
+      "dx": [],
+      "rows": [
+       [
+        "CHOLESTEROL, TOTAL",
+        "212",
+        "mg/dL",
+        "<200",
+        "H"
+       ],
+       [
+        "HDL CHOLESTEROL",
+        "58",
+        "mg/dL",
+        "> OR = 50",
+        ""
+       ],
+       [
+        "TRIGLYCERIDES",
+        "96",
+        "mg/dL",
+        "<150",
+        ""
+       ],
+       [
+        "LDL-CHOLESTEROL",
+        "134",
+        "mg/dL",
+        "<100",
+        "H"
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "Quest"
+     },
+     "7": {
+      "type": "result",
+      "order": "TSH",
+      "name": "TSH",
+      "collected": "2026-03-14 08:32",
+      "provider": "LIN, AVERY",
+      "lab": "Quest Diagnostics",
+      "specimen": "ZX918273A",
+      "status": "Final",
+      "dx": [],
+      "rows": [
+       [
+        "TSH",
+        "<0.01",
+        "mIU/L",
+        "0.40-4.50",
+        "L"
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "Quest"
+     },
+     "8": {
+      "type": "labday",
+      "ids": [
+       2,
+       3,
+       4,
+       5,
+       6,
+       7
+      ]
+     }
+    },
+    "labs": [
+     {
+      "name": "ALT",
+      "key": "loinc:1742-6",
+      "unit": "U/L",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        19,
+        6,
+        29,
+        "",
+        "19",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "1742-6"
+     },
+     {
+      "name": "AST",
+      "key": "loinc:1920-8",
+      "unit": "U/L",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        22,
+        10,
+        35,
+        "",
+        "22",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "1920-8"
+     },
+     {
+      "name": "Albumin",
+      "key": "loinc:1751-7",
+      "unit": "g/dL",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        4.3,
+        3.6,
+        5.1,
+        "",
+        "4.3",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "1751-7"
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "key": "loinc:6768-6",
+      "unit": "U/L",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        71,
+        37,
+        153,
+        "",
+        "71",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "6768-6"
+     },
+     {
+      "name": "BUN",
+      "key": "loinc:3094-0",
+      "unit": "mg/dL",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        14,
+        7,
+        25,
+        "",
+        "14",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "3094-0"
+     },
+     {
+      "name": "CO2",
+      "key": "loinc:2028-9",
+      "unit": "mmol/L",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        26,
+        20,
+        32,
+        "",
+        "26",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2028-9"
+     },
+     {
+      "name": "Calcium",
+      "key": "loinc:17861-6",
+      "unit": "mg/dL",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        9.4,
+        8.6,
+        10.4,
+        "",
+        "9.4",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "17861-6"
+     },
+     {
+      "name": "Chloride, Blood",
+      "key": "loinc:2075-0",
+      "unit": "mmol/L",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        103,
+        98,
+        110,
+        "",
+        "103",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2075-0"
+     },
+     {
+      "name": "Creatinine",
+      "key": "loinc:2160-0",
+      "unit": "mg/dL",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        1.32,
+        0.5,
+        1.05,
+        "H",
+        "1.32",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2160-0"
+     },
+     {
+      "name": "EGFR",
+      "key": "pdf-labs:egfr|mL/min/1.73m2",
+      "unit": "mL/min/1.73m2",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        47,
+        60,
+        null,
+        "L",
+        "47",
+        "Quest"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Glucose, Blood",
+      "key": "loinc:2345-7",
+      "unit": "mg/dL",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        88,
+        65,
+        99,
+        "",
+        "88",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2345-7"
+     },
+     {
+      "name": "HDL Cholesterol",
+      "key": "loinc:2085-9",
+      "unit": "mg/dL",
+      "panel": "LIPID PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        58,
+        50,
+        null,
+        "",
+        "58",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2085-9"
+     },
+     {
+      "name": "Hematocrit",
+      "key": "loinc:4544-3",
+      "unit": "%",
+      "panel": "CBC (INCLUDES DIFF/PLT)",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        35.2,
+        35.0,
+        45.0,
+        "",
+        "35.2",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "4544-3"
+     },
+     {
+      "name": "Hemoglobin",
+      "key": "loinc:718-7",
+      "unit": "g/dL",
+      "panel": "CBC (INCLUDES DIFF/PLT)",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        11.4,
+        11.7,
+        15.5,
+        "L",
+        "11.4",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "718-7"
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "key": "loinc:4548-4",
+      "unit": "% of total Hgb",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        5.4,
+        null,
+        5.7,
+        "",
+        "5.4",
+        "Quest",
+        "<"
+       ]
+      ],
+      "txt": [],
+      "loinc": "4548-4"
+     },
+     {
+      "name": "LDL Cholesterol",
+      "key": "loinc:13457-7",
+      "unit": "mg/dL",
+      "panel": "LIPID PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        134,
+        null,
+        100,
+        "H",
+        "134",
+        "Quest",
+        "<"
+       ]
+      ],
+      "txt": [],
+      "loinc": "13457-7"
+     },
+     {
+      "name": "MCV",
+      "key": "loinc:787-2",
+      "unit": "fL",
+      "panel": "CBC (INCLUDES DIFF/PLT)",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        87.6,
+        80.0,
+        100.0,
+        "",
+        "87.6",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "787-2"
+     },
+     {
+      "name": "Platelet Count",
+      "key": "loinc:777-3",
+      "unit": "Thousand/uL",
+      "panel": "CBC (INCLUDES DIFF/PLT)",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        245,
+        140,
+        400,
+        "",
+        "245",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "777-3"
+     },
+     {
+      "name": "Potassium, Blood",
+      "key": "loinc:2823-3",
+      "unit": "mmol/L",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        4.3,
+        3.5,
+        5.3,
+        "",
+        "4.3",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2823-3"
+     },
+     {
+      "name": "RBC",
+      "key": "loinc:789-8",
+      "unit": "Million/uL",
+      "panel": "CBC (INCLUDES DIFF/PLT)",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        4.02,
+        3.8,
+        5.1,
+        "",
+        "4.02",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "789-8"
+     },
+     {
+      "name": "Sodium, Blood",
+      "key": "loinc:2951-2",
+      "unit": "mmol/L",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        140,
+        135,
+        146,
+        "",
+        "140",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2951-2"
+     },
+     {
+      "name": "TSH",
+      "key": "loinc:3016-3",
+      "unit": "mIU/L",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        0.01,
+        0.4,
+        4.5,
+        "L",
+        "<0.01",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "3016-3"
+     },
+     {
+      "name": "Total Cholesterol",
+      "key": "loinc:2093-3",
+      "unit": "mg/dL",
+      "panel": "LIPID PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        212,
+        null,
+        200,
+        "H",
+        "212",
+        "Quest",
+        "<"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2093-3"
+     },
+     {
+      "name": "Total Protein",
+      "key": "loinc:2885-2",
+      "unit": "g/dL",
+      "panel": "COMPREHENSIVE METABOLIC PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        7.0,
+        6.1,
+        8.1,
+        "",
+        "7.0",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2885-2"
+     },
+     {
+      "name": "Triglycerides",
+      "key": "loinc:2571-8",
+      "unit": "mg/dL",
+      "panel": "LIPID PANEL",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        96,
+        null,
+        150,
+        "",
+        "96",
+        "Quest",
+        "<"
+       ]
+      ],
+      "txt": [],
+      "loinc": "2571-8"
+     },
+     {
+      "name": "WBC",
+      "key": "loinc:6690-2",
+      "unit": "Thousand/uL",
+      "panel": "CBC (INCLUDES DIFF/PLT)",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        6.1,
+        3.8,
+        10.8,
+        "",
+        "6.1",
+        "Quest"
+       ]
+      ],
+      "txt": [],
+      "loinc": "6690-2"
+     },
+     {
+      "name": "HEPATITIS C ANTIBODY",
+      "key": "pdf-labs:hepatitis c antibody|",
+      "unit": "",
+      "panel": "",
+      "n": 0,
+      "pts": [],
+      "txt": [
+       [
+        "2026-03-14T08:32:00-04:00",
+        "NON-REACTIVE"
+       ]
+      ]
+     }
+    ],
+    "costs": []
+   },
+   "watch": null,
+   "paths": [
+    "quest-report.pdf"
+   ],
+   "people": [
+    {
+     "name": "TESTPERSON, MARGOT",
+     "born": "1971-04-12"
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:9",
+      "name": "EGFR",
+      "unit": "mL/min/1.73m2",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:26",
+      "name": "HEPATITIS C ANTIBODY",
+      "unit": "",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Hepatitis C Virus Antibody",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [
+     {
+      "ref": "s:9",
+      "name": "EGFR",
+      "unit": "mL/min/1.73m2",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:26",
+      "name": "HEPATITIS C ANTIBODY",
+      "unit": "",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Hepatitis C Virus Antibody",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "document": 1,
+      "lab": 1
+     },
+     "series": 27,
+     "results": 27,
+     "documents": 1
+    },
+    "range": {
+     "from": "2026-03-14",
+     "to": "2026-03-14"
+    },
+    "samples": {
+     "events": {
+      "document": [
+       {
+        "t": "2026-03-14T08:32:00-04:00",
+        "title": "Quest Diagnostics lab report"
+       }
+      ],
+      "lab": [
+       {
+        "t": "2026-03-14T08:32:00-04:00",
+        "title": "27 lab results"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2026-03-14T08:32:00-04:00",
+       "name": "ALT",
+       "value": "19",
+       "unit": "U/L"
+      },
+      {
+       "t": "2026-03-14T08:32:00-04:00",
+       "name": "AST",
+       "value": "22",
+       "unit": "U/L"
+      },
+      {
+       "t": "2026-03-14T08:32:00-04:00",
+       "name": "Albumin",
+       "value": "4.3",
+       "unit": "g/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 2,
+     "kinds": {
+      "document": 1,
+      "lab": 1
+     },
+     "series": 27,
+     "results": 27
+    },
+    "new": true,
+    "possible": [],
+    "labs": [
+     {
+      "ref": "s:9",
+      "name": "EGFR",
+      "unit": "mL/min/1.73m2",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:26",
+      "name": "HEPATITIS C ANTIBODY",
+      "unit": "",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Hepatitis C Virus Antibody",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "units": [],
+    "labs_first": true,
+    "people": {
+     "text": [
+      "This upload says its records are of TESTPERSON, MARGOT, born Apr 12, 1971.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,83 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Ann Roe",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:86a069b5296b8d53",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Ann Roe",
+    "key": "csv:labday:2025-01-01",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Ann Roe",
+    "name": "Ann Roe",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Ann Roe",
+      "4.4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Ann Roe",
+    "key": "csv:ann roe|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      4.4,
+      null,
+      null,
+      "",
+      "4.4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "n.csv: more than one column could be the test name: \u201cName\u201d (column 1) was read, and \u201cTest\u201d (column 3) was left out. If that's the wrong one, take it out of the file and upload it again."
+  }
+ ],
+ "took": [
+  "n.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,646 @@
+{
+ "fhir": {
+  "score": 0.9,
+  "cycle off": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 3,
+      "t": "2024-02-03T18:00:00+00:00",
+      "k": "stay",
+      "title": "Hospital stay \u00b7 Harbor View Hospital",
+      "sub": "Harbor View Hospital \u00b7 same day",
+      "end": "2024-02-03T23:59:00",
+      "key": "fhir:Encounter/G7H8"
+     },
+     {
+      "id": 6,
+      "t": "2024-06-14T10:30:00+00:00",
+      "k": "procedure",
+      "title": "Removal of skin lesion",
+      "sub": "Dr. Jamie Patel \u00b7 Harbor View Hospital",
+      "key": "fhir:Procedure/N5P6"
+     },
+     {
+      "id": 1,
+      "t": "2024-09-12T08:05:00+00:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "abn": 1,
+      "hidden": 1,
+      "key": "fhir:labitem:2024-09-12"
+     },
+     {
+      "id": 2,
+      "t": "2024-09-12T08:05:00+00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Lab results",
+      "abn": 1,
+      "key": "fhir:labday:2024-09-12"
+     },
+     {
+      "id": 5,
+      "t": "2024-09-12T12:00:00",
+      "k": "med",
+      "title": "Amoxicillin 500 mg capsule",
+      "sub": "Take 1 capsule three times daily for 10 days \u00b7 Completed",
+      "key": "fhir:MedicationOrder/C3D4"
+     },
+     {
+      "id": 4,
+      "t": "2024-10-01T12:00:00",
+      "k": "immunization",
+      "title": "Influenza, seasonal, injectable",
+      "sub": "Avery Lin, RN",
+      "key": "fhir:Immunization/L3M4"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2024-09-12 08:05",
+      "resulted": "2024-09-12",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "CHOLESTEROL, TOTAL",
+        "212",
+        "mg/dL",
+        "<= 199",
+        "H"
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/A1B2"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "stay",
+      "admit": "2024-02-03T18:00:00+00:00",
+      "discharge": "",
+      "where": "Harbor View Hospital",
+      "how": "FHIR encounter"
+     },
+     "4": {
+      "type": "immunization",
+      "vaccine": "Influenza, seasonal, injectable",
+      "site": "Left arm",
+      "lot": "FICT-0042",
+      "performer": "Avery Lin, RN",
+      "status": "Completed",
+      "src": "Avery Lin, RN"
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 capsule three times daily for 10 days",
+      "status": "Completed",
+      "src": "Dr. Jamie Patel",
+      "prescriber": "Dr. Jamie Patel"
+     },
+     "6": {
+      "type": "result",
+      "order": "Removal of skin lesion",
+      "name": "Removal of skin lesion",
+      "collected": "2024-06-14 10:30",
+      "resulted": "2024-06-14",
+      "provider": "Dr. Jamie Patel",
+      "status": "Completed",
+      "lab": "Harbor View Hospital",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Body site",
+        "Left forearm",
+        0
+       ],
+       [
+        "Notes",
+        "Healed well",
+        0
+       ]
+      ],
+      "comments": []
+     }
+    },
+    "labs": [
+     {
+      "name": "Total Cholesterol",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "2093-3",
+      "key": "loinc:2093-3",
+      "pts": [
+       [
+        "2024-09-12T08:05:00+00:00",
+        212,
+        null,
+        199,
+        "H",
+        "212",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Seasonal allergic rhinitis",
+      "type": "Diagnosis",
+      "date": "2023-04-02",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/E5F6"
+     },
+     {
+      "name": "Allergy: Penicillin (Hives, Itching)",
+      "type": "Allergy",
+      "date": "2024-05-20",
+      "status": "Active",
+      "src": "",
+      "substance": "Penicillin",
+      "reactions": [
+       "Hives",
+       "Itching"
+      ],
+      "criticality": "Low",
+      "key": "fhir:AllergyIntolerance/J1K2"
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 3,
+      "t": "2024-02-03T18:00:00+00:00",
+      "k": "stay",
+      "title": "Hospital stay \u00b7 Harbor View Hospital",
+      "sub": "Harbor View Hospital \u00b7 same day",
+      "end": "2024-02-03T23:59:00",
+      "key": "fhir:Encounter/G7H8"
+     },
+     {
+      "id": 6,
+      "t": "2024-06-14T10:30:00+00:00",
+      "k": "procedure",
+      "title": "Removal of skin lesion",
+      "sub": "Dr. Jamie Patel \u00b7 Harbor View Hospital",
+      "key": "fhir:Procedure/N5P6"
+     },
+     {
+      "id": 1,
+      "t": "2024-09-12T08:05:00+00:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "abn": 1,
+      "hidden": 1,
+      "key": "fhir:labitem:2024-09-12"
+     },
+     {
+      "id": 2,
+      "t": "2024-09-12T08:05:00+00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Lab results",
+      "abn": 1,
+      "key": "fhir:labday:2024-09-12"
+     },
+     {
+      "id": 5,
+      "t": "2024-09-12T12:00:00",
+      "k": "med",
+      "title": "Amoxicillin 500 mg capsule",
+      "sub": "Take 1 capsule three times daily for 10 days \u00b7 Completed",
+      "key": "fhir:MedicationOrder/C3D4"
+     },
+     {
+      "id": 4,
+      "t": "2024-10-01T12:00:00",
+      "k": "immunization",
+      "title": "Influenza, seasonal, injectable",
+      "sub": "Avery Lin, RN",
+      "key": "fhir:Immunization/L3M4"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2024-09-12 08:05",
+      "resulted": "2024-09-12",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "CHOLESTEROL, TOTAL",
+        "212",
+        "mg/dL",
+        "<= 199",
+        "H"
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/A1B2"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "stay",
+      "admit": "2024-02-03T18:00:00+00:00",
+      "discharge": "",
+      "where": "Harbor View Hospital",
+      "how": "FHIR encounter"
+     },
+     "4": {
+      "type": "immunization",
+      "vaccine": "Influenza, seasonal, injectable",
+      "site": "Left arm",
+      "lot": "FICT-0042",
+      "performer": "Avery Lin, RN",
+      "status": "Completed",
+      "src": "Avery Lin, RN"
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 capsule three times daily for 10 days",
+      "status": "Completed",
+      "src": "Dr. Jamie Patel",
+      "prescriber": "Dr. Jamie Patel"
+     },
+     "6": {
+      "type": "result",
+      "order": "Removal of skin lesion",
+      "name": "Removal of skin lesion",
+      "collected": "2024-06-14 10:30",
+      "resulted": "2024-06-14",
+      "provider": "Dr. Jamie Patel",
+      "status": "Completed",
+      "lab": "Harbor View Hospital",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Body site",
+        "Left forearm",
+        0
+       ],
+       [
+        "Notes",
+        "Healed well",
+        0
+       ]
+      ],
+      "comments": []
+     }
+    },
+    "labs": [
+     {
+      "name": "Total Cholesterol",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "2093-3",
+      "key": "loinc:2093-3",
+      "pts": [
+       [
+        "2024-09-12T08:05:00+00:00",
+        212,
+        null,
+        199,
+        "H",
+        "212",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Seasonal allergic rhinitis",
+      "type": "Diagnosis",
+      "date": "2023-04-02",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/E5F6"
+     },
+     {
+      "name": "Allergy: Penicillin (Hives, Itching)",
+      "type": "Allergy",
+      "date": "2024-05-20",
+      "status": "Active",
+      "src": "",
+      "substance": "Penicillin",
+      "reactions": [
+       "Hives",
+       "Itching"
+      ],
+      "criticality": "Low",
+      "key": "fhir:AllergyIntolerance/J1K2"
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: clinical-records/AllergyIntolerance-J1K2.json, clinical-records/Condition-E5F6.json, clinical-records/Encounter-G7H8.json, clinical-records/Immunization-L3M4.json, clinical-records/Immunization-Q7R8.json and 3 more. Sanguity reads one kind of file at a time: add them again by themselves."
+   ]
+  }
+ }
+}

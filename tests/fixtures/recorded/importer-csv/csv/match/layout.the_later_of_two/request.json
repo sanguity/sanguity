@@ -1,0 +1,43 @@
+{
+ "importer": "csv",
+ "files": [
+  "l.csv"
+ ],
+ "call": "match",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": [
+  {
+   "id": 1,
+   "headers": [
+    "Datum",
+    "Analyse",
+    "Ergebnis #",
+    "Ergebnis %"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 2,
+   "headers": [
+    "Datum",
+    "Analyse",
+    "Ergebnis #",
+    "Ergebnis %"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  }
+ ],
+ "reported": null,
+ "edition": "server"
+}

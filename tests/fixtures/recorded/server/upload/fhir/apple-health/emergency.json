@@ -1,0 +1,38 @@
+{
+ "suggestions": [
+  {
+   "key": "96adf65739a71e3f",
+   "section": "allergies",
+   "text": "Penicillin (Hives, Itching)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e1e3a78bf7bcaa69",
+   "section": "conditions",
+   "text": "Seasonal allergic rhinitis",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

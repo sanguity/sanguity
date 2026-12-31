@@ -1,0 +1,15 @@
+{
+ "imports": {
+  "1": {
+   "label": "Apple Health (export.xml)",
+   "origin": "upload",
+   "format": "apple-health",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

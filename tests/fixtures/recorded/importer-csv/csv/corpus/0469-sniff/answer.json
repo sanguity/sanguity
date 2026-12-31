@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Platelet Count",
+    ">200",
+    "normal",
+    ""
+   ],
+   [
+    "2001.10.4",
+    "HGB",
+    "Positive",
+    "",
+    "a, b; c"
+   ],
+   [
+    "11-Sep-02 8:15 PM",
+    "Sodium",
+    "9 or 90",
+    "",
+    "normal"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "13-Nov-04 8:15 PM",
+    "HGB",
+    "4.1",
+    "high",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {}
+ }
+}

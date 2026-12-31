@@ -1,0 +1,270 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-12T14:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Urinalysis",
+    "key": "csv:h:62a5e5db85633f09",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-12T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2000-11-12",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-10-28T08:15:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Urine \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:e12dbb9af544a2e7",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-10-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urine",
+    "key": "csv:labday:2001-10-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-07-13T23:59:59",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:f534a41cf5807a01",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-07-13T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2002-07-13",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2004-05-12T23:59:59",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Northfield Lab (made up)",
+    "key": "csv:h:f0f6d1ae0e1d90ff",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2004-05-12T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2004-05-12",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Hemoglobin",
+    "collected": "2000-11-12 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "1O.2",
+      "10^9/L",
+      "<=5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Urine",
+    "name": "Sodium",
+    "collected": "2001-10-28 08:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "0,500",
+      "U/L",
+      ">=3.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2002-07-13 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "7.0",
+      "\u00b5mol/L",
+      ">=3.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2004-05-12 23:59",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "140",
+      "%",
+      "3.5 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|%",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2004-05-12T23:59:59",
+      140,
+      3.5,
+      100,
+      "L",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "\u00b5mol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2002-07-13T23:59:59",
+      7.0,
+      3.5,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium (urine)",
+    "key": "csv:sodium (urine)|U/L",
+    "unit": "U/L",
+    "panel": "Urine",
+    "n": 1,
+    "pts": [
+     [
+      "2001-10-28T08:15:00",
+      0.5,
+      3.5,
+      null,
+      "L",
+      "0,500",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (urine)",
+    "key": "csv:hemoglobin (urine)|10^9/L",
+    "unit": "10^9/L",
+    "panel": "Urinalysis",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-11-12T14:30:00",
+      "1O.2"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row with no value: l.csv line 5.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 2 ('1O.2')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

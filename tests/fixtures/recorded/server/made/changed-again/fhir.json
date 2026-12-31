@@ -1,0 +1,20 @@
+{
+ "filename": "sanguity-fictional-20261108-fhir.zip",
+ "documents": "by id",
+ "zip": {
+  "entries": [
+   [
+    "bundle.json",
+    "{\"resourceType\": \"Bundle\", \"id\": \"bb4317fd-5f13-54c5-89df-4683d699a271\", \"meta\": {\"lastUpdated\": \"2026-11-08T22:30:00-05:00\"}, \"type\": \"collection\", \"timestamp\": \"2026-11-08T22:30:00-05:00\", \"entry\": [\n{\"fullUrl\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"d4b5c531-3f8e-5656-ac55-d02a9068e919\",\"name\":[{\"text\":\"Fictional\"}]}},\n{\"fullUrl\":\"urn:uuid:1d508d23-91b7-5fcd-a6cf-3d59c0c7a9e3\",\"resource\":{\"resourceType\":\"MedicationStatement\",\"id\":\"1d508d23-91b7-5fcd-a6cf-3d59c0c7a9e3\",\"status\":\"active\",\"medicationCodeableConcept\":{\"text\":\"Loggedbetween\"},\"subject\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"informationSource\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"effectivePeriod\":{\"start\":\"2026-09-01\"}}},\n{\"fullUrl\":\"urn:uuid:e8891155-b689-5b59-aa53-4fd7d2a4d4ba\",\"resource\":{\"resourceType\":\"MedicationStatement\",\"id\":\"e8891155-b689-5b59-aa53-4fd7d2a4d4ba\",\"status\":\"active\",\"medicationCodeableConcept\":{\"text\":\"Loggedfirst\"},\"subject\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"informationSource\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"effectivePeriod\":{\"start\":\"2026-09-01\"}}},\n{\"fullUrl\":\"urn:uuid:5398d71d-0302-59b4-ab5d-162aa8af03cf\",\"resource\":{\"resourceType\":\"MedicationStatement\",\"id\":\"5398d71d-0302-59b4-ab5d-162aa8af03cf\",\"status\":\"active\",\"medicationCodeableConcept\":{\"text\":\"Nothingleft\"},\"subject\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"informationSource\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"effectivePeriod\":{\"start\":\"2026-09-01\"}}},\n{\"fullUrl\":\"urn:uuid:59497d8d-74f9-5f52-ad6e-1c63c5984727\",\"resource\":{\"resourceType\":\"MedicationStatement\",\"id\":\"59497d8d-74f9-5f52-ad6e-1c63c5984727\",\"status\":\"active\",\"medicationCodeableConcept\":{\"text\":\"Takenout\"},\"subject\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"informationSource\":{\"reference\":\"urn:uuid:d4b5c531-3f8e-5656-ac55-d02a9068e919\"},\"effectivePeriod\":{\"start\":\"2026-09-01\"}}}\n]}\n",
+    "0600",
+    "2026-11-08T22:30:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity FHIR export: Fictional\nExported 2026-11-08 22:30 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\nbundle.json is a FHIR R4 Bundle (type \"collection\") that other health apps can read; the documents' files are\nbeside it, in documents/ and letters/, where each DocumentReference points. docs/fhir-export.md in Sanguity's\nsource says what each record became. Another Sanguity reads it too, through its FHIR importer (upload this zip).\n\nWhat it holds:\n  MedicationStatement       4\n  Patient                   1\n\nNot in it, as Sanguity's FHIR export has no place for them: the journal, settings (other than About this person), workouts, out-of-pocket payments, logged doses, dose schedules, medications' supply settings, visit questions and notes (Only me ones aren't counted), follow-ups, records requests, appeals of claims and disputes of bills, bills and plan years typed in, insurance plans and cards, documents' tags, notes, links and rules, the activity log, the original uploads.\nHow many were left out:\n  dose schedules: 9\n  logged doses: 2\n\nTo keep everything, settings and the journal included, use Export everything's Sanguity zip instead.\n",
+    "0600",
+    "2026-11-08T22:30:00"
+   ]
+  ]
+ }
+}

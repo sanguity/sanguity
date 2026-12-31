@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-09-19",
+    "CRP",
+    "9 or 90",
+    "10",
+    "5.1"
+   ],
+   [
+    "2001-09-12",
+    "HGB",
+    "Positive",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "2001-09-12",
+    "HGB",
+    "Positive",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "2003-05-12 7:05 AM",
+    "Sodium",
+    "1,250",
+    "3.5",
+    "17,5"
+   ],
+   [
+    "2003-05-12 7:05 AM",
+    "Sodium",
+    "1,250",
+    "3.5",
+    "17,5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

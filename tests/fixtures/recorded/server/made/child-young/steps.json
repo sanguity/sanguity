@@ -1,0 +1,175 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {
+     "clinicWeights": [
+      [
+       "2021-09-01",
+       20.5,
+       "Made Clinic"
+      ]
+     ]
+    }
+   ]
+  },
+  "out": {
+   "clinicWeights": [
+    [
+     "2021-09-01",
+     20.5,
+     "Made Clinic"
+    ]
+   ]
+  }
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "Sanguity data file",
+     "origin": "upload",
+     "format": "sanguity-data",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "k": "visit",
+     "t": "2021-09-01T09:00:00",
+     "title": "Made-up well-child visit",
+     "key": "child:1",
+     "imp": 1,
+     "_keys": [
+      "child:1"
+     ]
+    }
+   ],
+   "details": {},
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "k": "visit",
+     "t": "2021-09-01T09:00:00",
+     "title": "Made-up well-child visit",
+     "key": "child:1",
+     "imp": 1
+    }
+   ]
+  },
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "clinicWeights": [
+    [
+     "2021-09-01",
+     20.5,
+     "Made Clinic"
+    ]
+   ],
+   "imports": {
+    "1": {
+     "label": "Sanguity data file",
+     "origin": "upload",
+     "format": "sanguity-data",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "k": "visit",
+     "t": "2021-09-01T09:00:00",
+     "title": "Made-up well-child visit",
+     "key": "child:1",
+     "imp": 1
+    }
+   ],
+   "details": {},
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "_docKeys": {},
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

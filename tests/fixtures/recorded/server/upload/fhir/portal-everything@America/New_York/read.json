@@ -1,0 +1,820 @@
+{
+ "fhir": {
+  "score": 0.95,
+  "cycle off": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 3,
+      "t": "2025-04-10T12:00:00",
+      "k": "immunization",
+      "title": "Hepatitis B vaccine",
+      "sub": "Dose 2 of 3 \u00b7 Harbor View Clinic",
+      "key": "fhir:Immunization/hv-imm-hepb2",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 7,
+      "t": "2025-05-03T14:20:00-05:00",
+      "k": "imaging",
+      "title": "Knee X-ray, 3 views",
+      "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+      "key": "fhir:ImagingStudy/hv-is-knee",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 4,
+      "t": "2025-06-20T08:00:00-05:00",
+      "k": "procedure",
+      "title": "Colonoscopy",
+      "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+      "key": "fhir:Procedure/hv-proc-colo",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 1,
+      "t": "2025-07-09T11:00:00-05:00",
+      "k": "imaging",
+      "title": "Chest X-ray, 2 views",
+      "sub": "Final",
+      "key": "fhir:DiagnosticReport/hv-dr-chest",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 5,
+      "t": "2025-08-28T12:00:00",
+      "k": "med",
+      "title": "Atorvastatin 20 mg tablet",
+      "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+      "key": "fhir:MedicationRequest/hv-mr-statin",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 6,
+      "t": "2025-09-01T16:30:00-05:00",
+      "k": "rx",
+      "title": "Atorvastatin 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 Harbor View Pharmacy \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/hv-md-1",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 2,
+      "t": "2025-10-02T10:15:00-05:00",
+      "k": "immunization",
+      "title": "Influenza vaccine",
+      "sub": "Dose 1 \u00b7 Sam Ortega, RN \u00b7 Harbor View Clinic",
+      "key": "fhir:Immunization/hv-imm-flu",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Chest X-ray, 2 views",
+      "name": "Chest X-ray, 2 views",
+      "collected": "2025-07-09 11:00",
+      "resulted": "2025-07-09",
+      "provider": "",
+      "status": "Final",
+      "lab": "",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Clear lungs. No acute findings.",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "2": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine",
+      "code": "150",
+      "system": "CVX",
+      "dose": "1",
+      "amount": "0.5 mL",
+      "route": "Intramuscular",
+      "site": "Left deltoid",
+      "lot": "FICT-FLU-11",
+      "manufacturer": "Fictional Vaccines Inc.",
+      "performer": "Sam Ortega, RN",
+      "where": "Harbor View Clinic",
+      "status": "Completed",
+      "src": "Harbor View Clinic"
+     },
+     "3": {
+      "type": "immunization",
+      "vaccine": "Hepatitis B vaccine",
+      "code": "43",
+      "system": "CVX",
+      "dose": "2 of 3",
+      "lot": "FICT-HEPB-07",
+      "where": "Harbor View Clinic",
+      "status": "Completed",
+      "src": "Harbor View Clinic"
+     },
+     "4": {
+      "type": "result",
+      "order": "Colonoscopy",
+      "name": "Colonoscopy",
+      "collected": "2025-06-20 08:00",
+      "resulted": "2025-06-20",
+      "provider": "Dr. Priya Lindqvist",
+      "status": "Completed",
+      "lab": "Harbor View Clinic, Building B",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Reason",
+        "Screening",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth daily",
+      "status": "Active",
+      "src": "Dr. Priya Lindqvist",
+      "prescriber": "Dr. Priya Lindqvist",
+      "rxnorm": "617311"
+     },
+     "6": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth daily",
+      "status": "Completed",
+      "src": "Harbor View Pharmacy",
+      "pharmacy": "Harbor View Pharmacy",
+      "daysSupply": 30,
+      "quantity": "30 tablet",
+      "prescriber": "Dr. Priya Lindqvist",
+      "rxnorm": "617311"
+     },
+     "7": {
+      "type": "result",
+      "order": "Knee X-ray, 3 views",
+      "name": "Knee X-ray, 3 views",
+      "collected": "2025-05-03 14:20",
+      "resulted": "2025-05-03",
+      "provider": "Dr. Priya Lindqvist",
+      "status": "Available",
+      "lab": "Harbor View Clinic, Building B",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Modality",
+        "X-ray",
+        0
+       ],
+       [
+        "Body site",
+        "Knee",
+        0
+       ],
+       [
+        "Series",
+        "1",
+        0
+       ],
+       [
+        "Images",
+        "3",
+        0
+       ]
+      ],
+      "comments": []
+     }
+    },
+    "labs": [],
+    "upcoming": [
+     {
+      "t": "2027-02-12T09:30:00-06:00",
+      "title": "Annual physical",
+      "who": "Dr. Priya Lindqvist",
+      "where": "Harbor View Clinic, Building B",
+      "dx": "Yearly check-up",
+      "procs": [],
+      "key": "fhir:Appointment/hv-ap-1",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "problems": [
+     {
+      "name": "Allergy: Penicillin G (Hives)",
+      "type": "Allergy",
+      "date": "2010-07-01",
+      "status": "Active",
+      "src": "Dr. Priya Lindqvist",
+      "substance": "Penicillin G",
+      "reactions": [
+       "Hives"
+      ],
+      "severity": "Moderate",
+      "criticality": "High",
+      "code": "7980",
+      "system": "RxNorm",
+      "key": "fhir:AllergyIntolerance/hv-al-pcn",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "name": "Allergy: Peanuts (Anaphylaxis, Rash)",
+      "type": "Allergy",
+      "date": "2019-03-08",
+      "status": "Active",
+      "src": "",
+      "substance": "Peanuts",
+      "reactions": [
+       "Anaphylaxis",
+       "Rash"
+      ],
+      "severity": "Severe",
+      "code": "762952008",
+      "system": "SNOMED CT",
+      "key": "fhir:AllergyIntolerance/hv-al-peanut",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [
+    {
+     "key": "fhir:Appointment/hv-ap-3",
+     "what": [
+      "Dermatology consult"
+     ],
+     "server": "https://fhir.harborview.example/r4"
+    }
+   ],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "fhir",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 3,
+      "t": "2025-04-10T12:00:00",
+      "k": "immunization",
+      "title": "Hepatitis B vaccine",
+      "sub": "Dose 2 of 3 \u00b7 Harbor View Clinic",
+      "key": "fhir:Immunization/hv-imm-hepb2",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 7,
+      "t": "2025-05-03T14:20:00-05:00",
+      "k": "imaging",
+      "title": "Knee X-ray, 3 views",
+      "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+      "key": "fhir:ImagingStudy/hv-is-knee",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 4,
+      "t": "2025-06-20T08:00:00-05:00",
+      "k": "procedure",
+      "title": "Colonoscopy",
+      "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+      "key": "fhir:Procedure/hv-proc-colo",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 1,
+      "t": "2025-07-09T11:00:00-05:00",
+      "k": "imaging",
+      "title": "Chest X-ray, 2 views",
+      "sub": "Final",
+      "key": "fhir:DiagnosticReport/hv-dr-chest",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 5,
+      "t": "2025-08-28T12:00:00",
+      "k": "med",
+      "title": "Atorvastatin 20 mg tablet",
+      "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+      "key": "fhir:MedicationRequest/hv-mr-statin",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 6,
+      "t": "2025-09-01T16:30:00-05:00",
+      "k": "rx",
+      "title": "Atorvastatin 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 Harbor View Pharmacy \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/hv-md-1",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "id": 2,
+      "t": "2025-10-02T10:15:00-05:00",
+      "k": "immunization",
+      "title": "Influenza vaccine",
+      "sub": "Dose 1 \u00b7 Sam Ortega, RN \u00b7 Harbor View Clinic",
+      "key": "fhir:Immunization/hv-imm-flu",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Chest X-ray, 2 views",
+      "name": "Chest X-ray, 2 views",
+      "collected": "2025-07-09 11:00",
+      "resulted": "2025-07-09",
+      "provider": "",
+      "status": "Final",
+      "lab": "",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Clear lungs. No acute findings.",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "2": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine",
+      "code": "150",
+      "system": "CVX",
+      "dose": "1",
+      "amount": "0.5 mL",
+      "route": "Intramuscular",
+      "site": "Left deltoid",
+      "lot": "FICT-FLU-11",
+      "manufacturer": "Fictional Vaccines Inc.",
+      "performer": "Sam Ortega, RN",
+      "where": "Harbor View Clinic",
+      "status": "Completed",
+      "src": "Harbor View Clinic"
+     },
+     "3": {
+      "type": "immunization",
+      "vaccine": "Hepatitis B vaccine",
+      "code": "43",
+      "system": "CVX",
+      "dose": "2 of 3",
+      "lot": "FICT-HEPB-07",
+      "where": "Harbor View Clinic",
+      "status": "Completed",
+      "src": "Harbor View Clinic"
+     },
+     "4": {
+      "type": "result",
+      "order": "Colonoscopy",
+      "name": "Colonoscopy",
+      "collected": "2025-06-20 08:00",
+      "resulted": "2025-06-20",
+      "provider": "Dr. Priya Lindqvist",
+      "status": "Completed",
+      "lab": "Harbor View Clinic, Building B",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Reason",
+        "Screening",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "5": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth daily",
+      "status": "Active",
+      "src": "Dr. Priya Lindqvist",
+      "prescriber": "Dr. Priya Lindqvist",
+      "rxnorm": "617311"
+     },
+     "6": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth daily",
+      "status": "Completed",
+      "src": "Harbor View Pharmacy",
+      "pharmacy": "Harbor View Pharmacy",
+      "daysSupply": 30,
+      "quantity": "30 tablet",
+      "prescriber": "Dr. Priya Lindqvist",
+      "rxnorm": "617311"
+     },
+     "7": {
+      "type": "result",
+      "order": "Knee X-ray, 3 views",
+      "name": "Knee X-ray, 3 views",
+      "collected": "2025-05-03 14:20",
+      "resulted": "2025-05-03",
+      "provider": "Dr. Priya Lindqvist",
+      "status": "Available",
+      "lab": "Harbor View Clinic, Building B",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "Modality",
+        "X-ray",
+        0
+       ],
+       [
+        "Body site",
+        "Knee",
+        0
+       ],
+       [
+        "Series",
+        "1",
+        0
+       ],
+       [
+        "Images",
+        "3",
+        0
+       ]
+      ],
+      "comments": []
+     }
+    },
+    "labs": [],
+    "upcoming": [
+     {
+      "t": "2027-02-12T09:30:00-06:00",
+      "title": "Annual physical",
+      "who": "Dr. Priya Lindqvist",
+      "where": "Harbor View Clinic, Building B",
+      "dx": "Yearly check-up",
+      "procs": [],
+      "key": "fhir:Appointment/hv-ap-1",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "problems": [
+     {
+      "name": "Allergy: Penicillin G (Hives)",
+      "type": "Allergy",
+      "date": "2010-07-01",
+      "status": "Active",
+      "src": "Dr. Priya Lindqvist",
+      "substance": "Penicillin G",
+      "reactions": [
+       "Hives"
+      ],
+      "severity": "Moderate",
+      "criticality": "High",
+      "code": "7980",
+      "system": "RxNorm",
+      "key": "fhir:AllergyIntolerance/hv-al-pcn",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     },
+     {
+      "name": "Allergy: Peanuts (Anaphylaxis, Rash)",
+      "type": "Allergy",
+      "date": "2019-03-08",
+      "status": "Active",
+      "src": "",
+      "substance": "Peanuts",
+      "reactions": [
+       "Anaphylaxis",
+       "Rash"
+      ],
+      "severity": "Severe",
+      "code": "762952008",
+      "system": "SNOMED CT",
+      "key": "fhir:AllergyIntolerance/hv-al-peanut",
+      "ver": {
+       "server": "https://fhir.harborview.example/r4"
+      }
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "withdrawn": [
+    {
+     "key": "fhir:Appointment/hv-ap-3",
+     "what": [
+      "Dermatology consult"
+     ],
+     "server": "https://fhir.harborview.example/r4"
+    }
+   ],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

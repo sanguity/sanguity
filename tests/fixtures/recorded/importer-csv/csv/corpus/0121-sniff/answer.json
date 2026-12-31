@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2-12-2000",
+    "Kalium",
+    "9 or 90",
+    "H",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "5.2 mg/dL",
+    "low",
+    "normal"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "5.2 mg/dL",
+    "low",
+    "normal"
+   ],
+   [
+    "2002-08-12",
+    "Kalium",
+    "negativ",
+    "high",
+    "two lines"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ]
+  ],
+  "guess": {}
+ }
+}

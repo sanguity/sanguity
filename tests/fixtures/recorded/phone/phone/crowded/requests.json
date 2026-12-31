@@ -1,0 +1,4563 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-11-19T08:30:00",
+      5.0,
+      null,
+      null,
+      "",
+      "5",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Marker a",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Urine colour",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Cloudy"
+       ]
+      ]
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 2
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No number is outside its reference range; 1 of 2 came with no reference range; 1 result is in words",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [
+    "No latest result here has a reference range to be outside of."
+   ],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "2 lab results",
+    "import": 1
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008460
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 2
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 2,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Marker a",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Urine colour",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Cloudy"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 0",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 1",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 2",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 3",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 4",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 5",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 6",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 7",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 8",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 9",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 10",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 11",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 15,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 12",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 16,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 13",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 17,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 14",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 18,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 15",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 19,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 16",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 20,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 17",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 20
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No number is outside its reference range; 18 results are in words",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "18 lab results",
+    "import": 2
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008460
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797008520
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    },
+    {
+     "id": 3,
+     "name": "Old words",
+     "created": 1797008520,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "4e1617c7089f7894c61c8553765025ca"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 3
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 20
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 2,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 3,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    },
+    {
+     "id": 3,
+     "name": "Old words",
+     "created": 1797008520,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "4e1617c7089f7894c61c8553765025ca"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-11-19T08:30:00",
+      5.0,
+      null,
+      null,
+      "",
+      "5",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 3,
+     "import_id": 3,
+     "series_id": 21,
+     "body": [
+      "2026-05-05T08:30:00",
+      12.0,
+      1,
+      9,
+      "",
+      "12",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Marker a",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Urine colour",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Cloudy"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 0",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 1",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 2",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 3",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 4",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 5",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 6",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 7",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 8",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 9",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 10",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 11",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 15,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 12",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 16,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 13",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 17,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 14",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 18,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 15",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 19,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 16",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 20,
+     "profile_id": 2,
+     "import_id": 2,
+     "body": {
+      "name": "Antibody 17",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Positive",
+        "A"
+       ]
+      ]
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 21,
+     "profile_id": 3,
+     "import_id": 3,
+     "body": {
+      "name": "Marker a",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 22,
+     "profile_id": 3,
+     "import_id": 3,
+     "body": {
+      "name": "Urine colour",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-06-05T08:30:00",
+        "Cloudy"
+       ]
+      ]
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 3
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 22
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "1 of 2 labs is outside its reference range at its latest result; 1 result is in words",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "9281e8eb7ed17ffb1a309464dde2",
+     "key": "9281e8eb7ed17ffb1a309464dde2",
+     "name": "Marker a",
+     "value": {
+      "said": "12",
+      "unit": "mg/L",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 1\u20139",
+      "place": 0.9375,
+      "day": "2026-05-05",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on May 5, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (1)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "2 lab results",
+    "import": 3
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008460
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797008520
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "import_id": 0,
+     "at": 1797008580
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    },
+    {
+     "id": 3,
+     "name": "Old words",
+     "created": 1797008520,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "4e1617c7089f7894c61c8553765025ca"
+    },
+    {
+     "id": 4,
+     "name": "Many doses",
+     "created": 1797008580,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "654058b0c23e690f073450db91e56641"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 4
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 22
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameaa extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameab extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameac extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnamead extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameae extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameaf extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameag extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameah extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameai extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameaj extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameak extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 4,
+     "import_id": 4,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Longnameal extended release 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 2,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 3,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 4,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameaa extended release",
+      "name": "Longnameaa extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameab extended release",
+      "name": "Longnameab extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameac extended release",
+      "name": "Longnameac extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 4,
+     "profile_id": 4,
+     "body": {
+      "med": "longnamead extended release",
+      "name": "Longnamead extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 5,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameae extended release",
+      "name": "Longnameae extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameaf extended release",
+      "name": "Longnameaf extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 7,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameag extended release",
+      "name": "Longnameag extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 8,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameah extended release",
+      "name": "Longnameah extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 9,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameai extended release",
+      "name": "Longnameai extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 10,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameaj extended release",
+      "name": "Longnameaj extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 11,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameak extended release",
+      "name": "Longnameak extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 12,
+     "profile_id": 4,
+     "body": {
+      "med": "longnameal extended release",
+      "name": "Longnameal extended release 5 mg",
+      "times": [
+       "08:00",
+       "13:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    },
+    {
+     "id": 3,
+     "name": "Old words",
+     "created": 1797008520,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "4e1617c7089f7894c61c8553765025ca"
+    },
+    {
+     "id": 4,
+     "name": "Many doses",
+     "created": 1797008580,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "654058b0c23e690f073450db91e56641"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 4
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 12
+    },
+    {
+     "name": "series",
+     "seq": 22
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 12
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No lab results yet",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.bec52728.ce5d931566199c5a",
+      "key": "ce5d931566199c5a",
+      "name": "Longnameaa extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaa extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.055656f2.1bc67bbcac89a8f0",
+      "key": "1bc67bbcac89a8f0",
+      "name": "Longnameab extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameab extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.5b9a32bc.888c247b2b98b0ff",
+      "key": "888c247b2b98b0ff",
+      "name": "Longnameac extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameac extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.a57dd7d7.fe63a35f9bb0fda7",
+      "key": "fe63a35f9bb0fda7",
+      "name": "Longnamead extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnamead extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.5447ab60.8efb0c8753271cb5",
+      "key": "8efb0c8753271cb5",
+      "name": "Longnameae extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameae extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.4c14c089.16962b186d7f09f9",
+      "key": "16962b186d7f09f9",
+      "name": "Longnameaf extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaf extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.fee46c0f.a7ba8c860ad427f2",
+      "key": "a7ba8c860ad427f2",
+      "name": "Longnameag extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameag extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.7656effa.df50dfc5cc7a1c6a",
+      "key": "df50dfc5cc7a1c6a",
+      "name": "Longnameah extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameah extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.ee3d12f8.349d0bc2180fcb7c",
+      "key": "349d0bc2180fcb7c",
+      "name": "Longnameai extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameai extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.e5634460.de15d94f39acc04c",
+      "key": "de15d94f39acc04c",
+      "name": "Longnameaj extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaj extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.942b6ab3.dd3fbd5c6aba4eaf",
+      "key": "dd3fbd5c6aba4eaf",
+      "name": "Longnameak extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameak extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.82112c5e.547c3d77e3b000e9",
+      "key": "547c3d77e3b000e9",
+      "name": "Longnameal extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameal extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.f0110c13.ce5d931566199c5a",
+      "key": "ce5d931566199c5a",
+      "name": "Longnameaa extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaa extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.f26575ec.1bc67bbcac89a8f0",
+      "key": "1bc67bbcac89a8f0",
+      "name": "Longnameab extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameab extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.f047e984.888c247b2b98b0ff",
+      "key": "888c247b2b98b0ff",
+      "name": "Longnameac extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameac extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.7222a773.fe63a35f9bb0fda7",
+      "key": "fe63a35f9bb0fda7",
+      "name": "Longnamead extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnamead extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.e21c930e.8efb0c8753271cb5",
+      "key": "8efb0c8753271cb5",
+      "name": "Longnameae extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameae extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.25c7def2.16962b186d7f09f9",
+      "key": "16962b186d7f09f9",
+      "name": "Longnameaf extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaf extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.a7fa47bd.a7ba8c860ad427f2",
+      "key": "a7ba8c860ad427f2",
+      "name": "Longnameag extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameag extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.d9c69ab3.df50dfc5cc7a1c6a",
+      "key": "df50dfc5cc7a1c6a",
+      "name": "Longnameah extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameah extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.1fe86037.349d0bc2180fcb7c",
+      "key": "349d0bc2180fcb7c",
+      "name": "Longnameai extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameai extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.df966b1f.de15d94f39acc04c",
+      "key": "de15d94f39acc04c",
+      "name": "Longnameaj extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaj extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.0aed587c.dd3fbd5c6aba4eaf",
+      "key": "dd3fbd5c6aba4eaf",
+      "name": "Longnameak extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameak extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T13:00.1.c9f4f48f.547c3d77e3b000e9",
+      "key": "547c3d77e3b000e9",
+      "name": "Longnameal extended release 5 mg",
+      "at": "13:00",
+      "at_said": "1:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameal extended release 5 mg, 1 tablet at 1:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.de07078b.ce5d931566199c5a",
+      "key": "ce5d931566199c5a",
+      "name": "Longnameaa extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaa extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.c5a3603b.1bc67bbcac89a8f0",
+      "key": "1bc67bbcac89a8f0",
+      "name": "Longnameab extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameab extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.ccea5b5e.888c247b2b98b0ff",
+      "key": "888c247b2b98b0ff",
+      "name": "Longnameac extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameac extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.239e9dd0.fe63a35f9bb0fda7",
+      "key": "fe63a35f9bb0fda7",
+      "name": "Longnamead extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnamead extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.2b6b3162.8efb0c8753271cb5",
+      "key": "8efb0c8753271cb5",
+      "name": "Longnameae extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameae extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.ec21ceb4.16962b186d7f09f9",
+      "key": "16962b186d7f09f9",
+      "name": "Longnameaf extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaf extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.88807726.a7ba8c860ad427f2",
+      "key": "a7ba8c860ad427f2",
+      "name": "Longnameag extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameag extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.5437afed.df50dfc5cc7a1c6a",
+      "key": "df50dfc5cc7a1c6a",
+      "name": "Longnameah extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameah extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.89fed80c.349d0bc2180fcb7c",
+      "key": "349d0bc2180fcb7c",
+      "name": "Longnameai extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameai extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.aac0311f.de15d94f39acc04c",
+      "key": "de15d94f39acc04c",
+      "name": "Longnameaj extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaj extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.87885ad6.dd3fbd5c6aba4eaf",
+      "key": "dd3fbd5c6aba4eaf",
+      "name": "Longnameak extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameak extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.2962c0b6.547c3d77e3b000e9",
+      "key": "547c3d77e3b000e9",
+      "name": "Longnameal extended release 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameal extended release 5 mg, 1 tablet at 8:00\u00a0PM",
+      "seen": []
+     }
+    ],
+    "any_time": [],
+    "week_said": "This week: 0 of 156 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: csv-labs",
+    "under": "12 medications",
+    "import": 4
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "fdeea148a283f04f",
+     "at": "2026-12-11T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "b9ce861cb4b62685",
+     "at": "2026-12-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "59b1f66ab358e216",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "392a95b81fe42597",
+     "at": "2026-12-12T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "fef647c8d3e24e4c",
+     "at": "2026-12-13T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "83f0e8118414b7e3",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "2cce85be087dc56c",
+     "at": "2026-12-13T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "a5005d90f157fa4f",
+     "at": "2026-12-14T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "0bfc35e77384c4b5",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "d31f7070da3e5b1d",
+     "at": "2026-12-14T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "ce606e18906110dc",
+     "at": "2026-12-15T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "e63b3b51eddaa6f6",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "5da9e94d4986ebeb",
+     "at": "2026-12-15T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "928d2b6e5b13b6f5",
+     "at": "2026-12-16T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "092a0f4f3b53802e",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "5b20875d2ae6e458",
+     "at": "2026-12-16T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "7008cb6f5d4908d4",
+     "at": "2026-12-17T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "60e3eab365fd8309",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "15a571fdc3a60d31",
+     "at": "2026-12-17T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "0119f6dd23e01013",
+     "at": "2026-12-18T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "9c6890f07ada0711",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "de0cb732e2b717b6",
+     "at": "2026-12-18T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "def019df455fbfa4",
+     "at": "2026-12-19T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "d9bb2714da30e728",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "2ced6b8936cd70b5",
+     "at": "2026-12-19T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "3a7c9380a7775679",
+     "at": "2026-12-20T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "209833b91afa0499",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "bf7dc0bdde1e466c",
+     "at": "2026-12-20T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "4f77c83646b26a5e",
+     "at": "2026-12-21T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "1a257f97eef7eac9",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "92cf173271e96fdd",
+     "at": "2026-12-21T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "3cf066e538dd70bb",
+     "at": "2026-12-22T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "b94212ecfb03ed5e",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "ebd3d5773c32b605",
+     "at": "2026-12-22T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "46c862d5691f0257",
+     "at": "2026-12-23T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "5a7d7c6209d15fb5",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "3b36ff56681c284b",
+     "at": "2026-12-23T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "38b61ea44d30a888",
+     "at": "2026-12-24T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "f31f6e10b576bceb",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "86363de732d43924",
+     "at": "2026-12-24T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "322e10b4ec49c28a",
+     "at": "2026-12-25T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "a3f350ad43075242",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "e936ad81cb53ef0f",
+     "at": "2026-12-25T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "6bcf8f7dafb00204",
+     "at": "2026-12-26T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "4e73786b755d56c2",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "aa23d40d808c0a9b",
+     "at": "2026-12-26T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "704a9d4d1c0ebcd6",
+     "at": "2026-12-27T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "8acf0a998ec0323c",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "5ed90a8d21c4714d",
+     "at": "2026-12-27T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "bb669c4073f3ae03",
+     "at": "2026-12-28T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "b7e92b87a53e6f40",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "e09ba673bb881502",
+     "at": "2026-12-28T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "4d6bb3a565414049",
+     "at": "2026-12-29T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "c9c1bbb39d651c12",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "f9e9ba46b155f418",
+     "at": "2026-12-29T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "7db2fe668c1ae734",
+     "at": "2026-12-30T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "ab37ca1d56b6c161",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "e317e9e575383069",
+     "at": "2026-12-30T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "c71b6570858ccf7a",
+     "at": "2026-12-31T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "d506ab2735d87f31",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "2097430cec8d319b",
+     "at": "2026-12-31T18:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "7ad03d3ea104780e",
+     "at": "2027-01-01T01:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "287ff4f950018152",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses. Open Sanguity to keep reminders coming.",
+     "profile": 4
+    }
+   ],
+   "due": [
+    {
+     "id": "98ed2ed38d93de48",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Many doses",
+     "profile": 4
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "fault": "little-room",
+  "on": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No lab results yet",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.bec52728.ce5d931566199c5a",
+      "key": "ce5d931566199c5a",
+      "name": "Longnameaa extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaa extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.055656f2.1bc67bbcac89a8f0",
+      "key": "1bc67bbcac89a8f0",
+      "name": "Longnameab extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameab extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.5b9a32bc.888c247b2b98b0ff",
+      "key": "888c247b2b98b0ff",
+      "name": "Longnameac extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameac extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.a57dd7d7.fe63a35f9bb0fda7",
+      "key": "fe63a35f9bb0fda7",
+      "name": "Longnamead extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnamead extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.5447ab60.8efb0c8753271cb5",
+      "key": "8efb0c8753271cb5",
+      "name": "Longnameae extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameae extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.4c14c089.16962b186d7f09f9",
+      "key": "16962b186d7f09f9",
+      "name": "Longnameaf extended release 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Longnameaf extended release 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     }
+    ],
+    "any_time": [],
+    "week_said": "This week: 0 of 156 scheduled doses taken",
+    "more": 30,
+    "more_said": "30 more on Medications",
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: csv-labs",
+    "under": "12 medications",
+    "import": 4
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "fault": "little-room",
+  "on": false
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008460
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797008520
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "import_id": 0,
+     "at": 1797008580
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "import_id": 0,
+     "at": 1797008640
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    },
+    {
+     "id": 3,
+     "name": "Old words",
+     "created": 1797008520,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "4e1617c7089f7894c61c8553765025ca"
+    },
+    {
+     "id": 4,
+     "name": "Many doses",
+     "created": 1797008580,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "654058b0c23e690f073450db91e56641"
+    },
+    {
+     "id": 5,
+     "name": "Imported",
+     "created": 1797008640,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "45f12fdd07c31cf15603d0fa7501e796"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 5
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 12
+    },
+    {
+     "name": "series",
+     "seq": 22
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 12
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 2,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 3,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 4,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 5,
+     "profile_id": 5,
+     "at": 1797008700,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Unranged",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many words",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "7935c9abbfffdc6bfd94d3d958987534"
+    },
+    {
+     "id": 3,
+     "name": "Old words",
+     "created": 1797008520,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "4e1617c7089f7894c61c8553765025ca"
+    },
+    {
+     "id": 4,
+     "name": "Many doses",
+     "created": 1797008580,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "654058b0c23e690f073450db91e56641"
+    },
+    {
+     "id": 5,
+     "name": "Imported",
+     "created": 1797008640,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "45f12fdd07c31cf15603d0fa7501e796"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 5
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 5
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 12
+    },
+    {
+     "name": "series",
+     "seq": 22
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 12
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/5/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No lab results yet",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": null,
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ }
+]

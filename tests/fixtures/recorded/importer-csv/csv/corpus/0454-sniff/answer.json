@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Apr 21",
+    "2000",
+    "Zorb",
+    "5.2 mg/dL",
+    ""
+   ],
+   [
+    "200104260830",
+    "Glucose",
+    "4.1",
+    "high",
+    "xxxxx"
+   ],
+   [
+    "2002-03-13",
+    "Creatinine",
+    "9 or 90",
+    "high",
+    ""
+   ],
+   [
+    "28-11-03",
+    "Kalium",
+    "9 or 90",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ]
+  ],
+  "guess": {}
+ }
+}

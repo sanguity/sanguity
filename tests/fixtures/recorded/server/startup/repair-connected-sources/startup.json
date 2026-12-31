@@ -1,0 +1,2753 @@
+{
+ "before": {
+  "input": {
+   "sha256": "521e4a6bb1cf27105642ac36c2e8d504487c05be449df7dd40680934adf9a8ce",
+   "env": {}
+  },
+  "ready": null,
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: not known: start this version once\n"
+  },
+  "schema": 78,
+  "sql": [
+   [
+    "index",
+    "activity_profile",
+    "activity",
+    "CREATE INDEX activity_profile ON activity(profile_id, id)"
+   ],
+   [
+    "index",
+    "activity_seen",
+    "activity",
+    "CREATE INDEX activity_seen ON activity(session_id, profile_id, action, item)"
+   ],
+   [
+    "index",
+    "calendar_feeds_user",
+    "calendar_feeds",
+    "CREATE INDEX calendar_feeds_user ON calendar_feeds(user_id)"
+   ],
+   [
+    "index",
+    "claim_appeals_profile",
+    "claim_appeals",
+    "CREATE INDEX claim_appeals_profile ON claim_appeals(profile_id)"
+   ],
+   [
+    "index",
+    "connections_due",
+    "connections",
+    "CREATE INDEX connections_due ON connections(state, next_sync)"
+   ],
+   [
+    "index",
+    "connections_profile",
+    "connections",
+    "CREATE INDEX connections_profile ON connections(profile_id)"
+   ],
+   [
+    "index",
+    "cost_bills_profile",
+    "cost_bills",
+    "CREATE INDEX cost_bills_profile ON cost_bills(profile_id)"
+   ],
+   [
+    "index",
+    "cost_plans_profile",
+    "cost_plans",
+    "CREATE INDEX cost_plans_profile ON cost_plans(profile_id)"
+   ],
+   [
+    "index",
+    "csv_maps_lookup",
+    "csv_maps",
+    "CREATE UNIQUE INDEX csv_maps_lookup ON csv_maps(profile_id, lookup)"
+   ],
+   [
+    "index",
+    "devices_user",
+    "devices",
+    "CREATE INDEX devices_user ON devices(user_id)"
+   ],
+   [
+    "index",
+    "doc_links_rec",
+    "doc_links",
+    "CREATE INDEX doc_links_rec ON doc_links(profile_id, rec_hash)"
+   ],
+   [
+    "index",
+    "doc_rules_profile",
+    "doc_rules",
+    "CREATE INDEX doc_rules_profile ON doc_rules(profile_id, position)"
+   ],
+   [
+    "index",
+    "doc_tags_profile",
+    "doc_tags",
+    "CREATE INDEX doc_tags_profile ON doc_tags(profile_id)"
+   ],
+   [
+    "index",
+    "document_text_state",
+    "document_text",
+    "CREATE INDEX document_text_state ON document_text(state)"
+   ],
+   [
+    "index",
+    "documents_profile",
+    "documents",
+    "CREATE INDEX documents_profile ON documents(profile_id)"
+   ],
+   [
+    "index",
+    "documents_rules_due",
+    "documents",
+    "CREATE INDEX documents_rules_due ON documents(rules_run) WHERE rules_run < 2"
+   ],
+   [
+    "index",
+    "documents_sha",
+    "documents",
+    "CREATE INDEX documents_sha ON documents(profile_id, sha)"
+   ],
+   [
+    "index",
+    "edits_target",
+    "edits",
+    "CREATE INDEX edits_target ON edits(profile_id, target)"
+   ],
+   [
+    "index",
+    "events_import",
+    "events",
+    "CREATE INDEX events_import ON events(import_id)"
+   ],
+   [
+    "index",
+    "events_key",
+    "events",
+    "CREATE INDEX events_key ON events(profile_id, key_hash)"
+   ],
+   [
+    "index",
+    "events_profile",
+    "events",
+    "CREATE INDEX events_profile ON events(profile_id)"
+   ],
+   [
+    "index",
+    "family_entries_profile",
+    "family_entries",
+    "CREATE INDEX family_entries_profile ON family_entries(profile_id)"
+   ],
+   [
+    "index",
+    "followups_profile",
+    "followups",
+    "CREATE INDEX followups_profile ON followups(profile_id)"
+   ],
+   [
+    "index",
+    "import_undos_profile",
+    "import_undos",
+    "CREATE INDEX import_undos_profile ON import_undos(profile_id)"
+   ],
+   [
+    "index",
+    "imports_connection",
+    "imports",
+    "CREATE INDEX imports_connection ON imports(connection_id)"
+   ],
+   [
+    "index",
+    "imports_profile",
+    "imports",
+    "CREATE INDEX imports_profile ON imports(profile_id)"
+   ],
+   [
+    "index",
+    "insurance_plans_profile",
+    "insurance_plans",
+    "CREATE INDEX insurance_plans_profile ON insurance_plans(profile_id)"
+   ],
+   [
+    "index",
+    "jobs_profile",
+    "jobs",
+    "CREATE INDEX jobs_profile ON jobs(profile_id, id)"
+   ],
+   [
+    "index",
+    "jobs_state",
+    "jobs",
+    "CREATE INDEX jobs_state ON jobs(state)"
+   ],
+   [
+    "index",
+    "jobs_upload",
+    "jobs",
+    "CREATE INDEX jobs_upload ON jobs(upload_id)"
+   ],
+   [
+    "index",
+    "journal_photos_profile",
+    "journal_photos",
+    "CREATE INDEX journal_photos_profile ON journal_photos(profile_id, entry_id)"
+   ],
+   [
+    "index",
+    "journal_profile",
+    "journal",
+    "CREATE INDEX journal_profile ON journal(profile_id)"
+   ],
+   [
+    "index",
+    "journal_spots_profile",
+    "journal_spots",
+    "CREATE INDEX journal_spots_profile ON journal_spots(profile_id)"
+   ],
+   [
+    "index",
+    "labmap_changes_profile",
+    "labmap_changes",
+    "CREATE INDEX labmap_changes_profile ON labmap_changes(profile_id, series)"
+   ],
+   [
+    "index",
+    "labmaps_import",
+    "labmaps",
+    "CREATE INDEX labmaps_import ON labmaps(import_id)"
+   ],
+   [
+    "index",
+    "labmaps_profile",
+    "labmaps",
+    "CREATE INDEX labmaps_profile ON labmaps(profile_id)"
+   ],
+   [
+    "index",
+    "latest_seen_profile",
+    "latest_seen",
+    "CREATE INDEX latest_seen_profile ON latest_seen(profile_id)"
+   ],
+   [
+    "index",
+    "look_marks_target",
+    "look_marks",
+    "CREATE UNIQUE INDEX look_marks_target ON look_marks(profile_id, kind, target)"
+   ],
+   [
+    "index",
+    "med_doses_profile",
+    "med_doses",
+    "CREATE INDEX med_doses_profile ON med_doses(profile_id)"
+   ],
+   [
+    "index",
+    "med_entries_profile",
+    "med_entries",
+    "CREATE INDEX med_entries_profile ON med_entries(profile_id)"
+   ],
+   [
+    "index",
+    "med_reminders_profile",
+    "med_reminders",
+    "CREATE INDEX med_reminders_profile ON med_reminders(profile_id)"
+   ],
+   [
+    "index",
+    "med_supply_profile",
+    "med_supply",
+    "CREATE INDEX med_supply_profile ON med_supply(profile_id)"
+   ],
+   [
+    "index",
+    "memberships_profile",
+    "memberships",
+    "CREATE INDEX memberships_profile ON memberships(profile_id)"
+   ],
+   [
+    "index",
+    "news_seen_profile",
+    "news_seen",
+    "CREATE INDEX news_seen_profile ON news_seen(profile_id)"
+   ],
+   [
+    "index",
+    "notify_optins_profile",
+    "notify_optins",
+    "CREATE INDEX notify_optins_profile ON notify_optins(profile_id, kind)"
+   ],
+   [
+    "index",
+    "notify_sent_due",
+    "notify_sent",
+    "CREATE INDEX notify_sent_due ON notify_sent(state, next_at)"
+   ],
+   [
+    "index",
+    "oidc_identities_user",
+    "oidc_identities",
+    "CREATE INDEX oidc_identities_user ON oidc_identities(user_id)"
+   ],
+   [
+    "index",
+    "outside_contacts_profile",
+    "outside_contacts",
+    "CREATE INDEX outside_contacts_profile ON outside_contacts(profile_id, purpose)"
+   ],
+   [
+    "index",
+    "passkeys_user",
+    "passkeys",
+    "CREATE INDEX passkeys_user ON passkeys(user_id)"
+   ],
+   [
+    "index",
+    "profiles_uid",
+    "profiles",
+    "CREATE UNIQUE INDEX profiles_uid ON profiles(uid)"
+   ],
+   [
+    "index",
+    "records_requests_profile",
+    "records_requests",
+    "CREATE INDEX records_requests_profile ON records_requests(profile_id)"
+   ],
+   [
+    "index",
+    "results_import",
+    "results",
+    "CREATE INDEX results_import ON results(import_id)"
+   ],
+   [
+    "index",
+    "results_series",
+    "results",
+    "CREATE INDEX results_series ON results(series_id)"
+   ],
+   [
+    "index",
+    "series_import",
+    "series",
+    "CREATE INDEX series_import ON series(import_id)"
+   ],
+   [
+    "index",
+    "series_key",
+    "series",
+    "CREATE INDEX series_key ON series(profile_id, key_hash)"
+   ],
+   [
+    "index",
+    "series_profile",
+    "series",
+    "CREATE INDEX series_profile ON series(profile_id)"
+   ],
+   [
+    "index",
+    "sessions_user",
+    "sessions",
+    "CREATE INDEX sessions_user ON sessions(user_id)"
+   ],
+   [
+    "index",
+    "settings_key",
+    "settings",
+    "CREATE UNIQUE INDEX settings_key ON settings(key, IFNULL(profile_id, 0), IFNULL(user_id, 0))"
+   ],
+   [
+    "index",
+    "settings_profile",
+    "settings",
+    "CREATE INDEX settings_profile ON settings(profile_id)"
+   ],
+   [
+    "index",
+    "settings_user",
+    "settings",
+    "CREATE INDEX settings_user ON settings(user_id)"
+   ],
+   [
+    "index",
+    "share_links_profile",
+    "share_links",
+    "CREATE INDEX share_links_profile ON share_links(profile_id)"
+   ],
+   [
+    "index",
+    "signin_failures_at",
+    "signin_failures",
+    "CREATE INDEX signin_failures_at ON signin_failures(at)"
+   ],
+   [
+    "index",
+    "sqlite_autoindex_calendar_feeds_1",
+    "calendar_feeds",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_calendar_feeds_2",
+    "calendar_feeds",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_connect_pending_1",
+    "connect_pending",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_cost_marks_1",
+    "cost_marks",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_devices_1",
+    "devices",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_doc_catalog_1",
+    "doc_catalog",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_doc_links_1",
+    "doc_links",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_document_text_1",
+    "document_text",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_documents_1",
+    "documents",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_labmaps_1",
+    "labmaps",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_latest_seen_1",
+    "latest_seen",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_memberships_1",
+    "memberships",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_meta_1",
+    "meta",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_news_seen_1",
+    "news_seen",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_notify_optins_1",
+    "notify_optins",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_notify_sent_1",
+    "notify_sent",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_offsite_copies_1",
+    "offsite_copies",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_oidc_identities_1",
+    "oidc_identities",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_passkeys_1",
+    "passkeys",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_recovery_codes_1",
+    "recovery_codes",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_same_results_1",
+    "same_results",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_sessions_1",
+    "sessions",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_share_links_1",
+    "share_links",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_smart_clients_1",
+    "smart_clients",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_update_runs_1",
+    "update_runs",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_upload_files_1",
+    "upload_files",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_users_1",
+    "users",
+    null
+   ],
+   [
+    "index",
+    "sync_changes_event",
+    "sync_changes",
+    "CREATE INDEX sync_changes_event ON sync_changes(event_id)"
+   ],
+   [
+    "index",
+    "sync_changes_import",
+    "sync_changes",
+    "CREATE INDEX sync_changes_import ON sync_changes(import_id)"
+   ],
+   [
+    "index",
+    "sync_changes_meta",
+    "sync_changes",
+    "CREATE INDEX sync_changes_meta ON sync_changes(meta_import)"
+   ],
+   [
+    "index",
+    "sync_removed_import",
+    "sync_removed",
+    "CREATE INDEX sync_removed_import ON sync_removed(import_id)"
+   ],
+   [
+    "index",
+    "sync_skipped_profile",
+    "sync_skipped",
+    "CREATE INDEX sync_skipped_profile ON sync_skipped(profile_id)"
+   ],
+   [
+    "index",
+    "sync_skipped_ref",
+    "sync_skipped",
+    "CREATE UNIQUE INDEX sync_skipped_ref ON sync_skipped(connection_id, ref_hash)"
+   ],
+   [
+    "index",
+    "unit_choices_lookup",
+    "unit_choices",
+    "CREATE UNIQUE INDEX unit_choices_lookup ON unit_choices(profile_id, lookup)"
+   ],
+   [
+    "index",
+    "uploads_profile",
+    "uploads",
+    "CREATE INDEX uploads_profile ON uploads(profile_id)"
+   ],
+   [
+    "index",
+    "visit_prep_items_prep",
+    "visit_prep_items",
+    "CREATE INDEX visit_prep_items_prep ON visit_prep_items(profile_id, prep_id, position)"
+   ],
+   [
+    "index",
+    "visit_prep_items_private",
+    "visit_prep_items",
+    "CREATE INDEX visit_prep_items_private ON visit_prep_items(profile_id, private_to)"
+   ],
+   [
+    "index",
+    "visit_preps_profile",
+    "visit_preps",
+    "CREATE INDEX visit_preps_profile ON visit_preps(profile_id)"
+   ],
+   [
+    "table",
+    "activity",
+    "activity",
+    "CREATE TABLE activity(\n        id INTEGER PRIMARY KEY,\n        at INTEGER NOT NULL,\n        profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE,   -- NULL: an account event\n        actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        actor TEXT NOT NULL,                       -- the username then (or \"command line\", \"setup build\")\n        action TEXT NOT NULL,\n        detail TEXT,                               -- JSON\n        ip TEXT,\n        session_id INTEGER, item TEXT)"
+   ],
+   [
+    "table",
+    "backup_runs",
+    "backup_runs",
+    "CREATE TABLE \"backup_runs\"(\n        id INTEGER PRIMARY KEY,\n        kind TEXT NOT NULL CHECK(kind IN ('backup', 'check')),\n        origin TEXT NOT NULL CHECK(origin IN ('manual', 'schedule', 'update')),\n        state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'done', 'failed')),\n        file TEXT, size INTEGER, stage TEXT, done INTEGER, total INTEGER, ok INTEGER, message TEXT, result TEXT,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,                -- the username then, \"scheduled backup\" or \"updater\"\n        created INTEGER NOT NULL, started INTEGER, finished INTEGER)"
+   ],
+   [
+    "table",
+    "calendar_feeds",
+    "calendar_feeds",
+    "CREATE TABLE \"calendar_feeds\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        token_hash TEXT NOT NULL UNIQUE,\n        details TEXT NOT NULL DEFAULT 'minimal' CHECK(details IN ('minimal', 'full')),\n        labs INTEGER NOT NULL DEFAULT 1,\n        tz TEXT,\n        created INTEGER NOT NULL,\n        rotated INTEGER,\n        last_fetched INTEGER,\n        meds INTEGER NOT NULL DEFAULT 1, internet INTEGER NOT NULL DEFAULT 0,\n        UNIQUE(profile_id, user_id))"
+   ],
+   [
+    "table",
+    "claim_appeals",
+    "claim_appeals",
+    "CREATE TABLE claim_appeals(id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n           body TEXT NOT NULL, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,\n           created INTEGER NOT NULL, changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed_name TEXT, changed INTEGER)"
+   ],
+   [
+    "table",
+    "connect_pending",
+    "connect_pending",
+    "CREATE TABLE connect_pending(\n        state_hash TEXT PRIMARY KEY,               -- SHA-256 of state; state itself is only in the browser's URL\n        session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        client_id INTEGER NOT NULL REFERENCES smart_clients(id) ON DELETE CASCADE,\n        connection_id INTEGER REFERENCES connections(id) ON DELETE CASCADE,   -- set: reconnecting this one\n        verifier TEXT NOT NULL,                    -- the PKCE code_verifier, encrypted\n        redirect_uri TEXT NOT NULL,\n        scopes TEXT NOT NULL,\n        token_url TEXT NOT NULL,                   -- from discovery at the start: the code goes nowhere else\n        expires INTEGER NOT NULL, kinds TEXT, since TEXT)"
+   ],
+   [
+    "table",
+    "connections",
+    "connections",
+    "CREATE TABLE \"connections\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        client_id INTEGER REFERENCES smart_clients(id) ON DELETE SET NULL,\n        source TEXT NOT NULL,\n        issuer TEXT NOT NULL,\n        fhir_base TEXT NOT NULL,\n        patient TEXT,\n        credential TEXT CHECK(credential IN ('refresh', 'jwt', 'access')),\n        secret TEXT,\n        scopes TEXT,\n        expires INTEGER,\n        state TEXT NOT NULL CHECK(state IN ('active', 'needs reconnect', 'disconnected')),\n        cursor TEXT,\n        pending_cursor TEXT,\n        first_job INTEGER REFERENCES jobs(id) ON DELETE SET NULL,\n        last_sync INTEGER,\n        next_sync INTEGER,\n        failures INTEGER NOT NULL DEFAULT 0,\n        error_kind TEXT,\n        last_error TEXT,\n        report TEXT,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        disconnected INTEGER,\n        kinds TEXT,\n        since TEXT,\n        attach TEXT,\n        attach_bytes INTEGER NOT NULL DEFAULT 0,\n        warned INTEGER)"
+   ],
+   [
+    "table",
+    "cost_bills",
+    "cost_bills",
+    "CREATE TABLE cost_bills(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,                        -- JSON, encrypted: {service, provider, amount, due?, claim?, file?}\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "cost_marks",
+    "cost_marks",
+    "CREATE TABLE cost_marks(\n        id INTEGER PRIMARY KEY,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        target TEXT NOT NULL,                      -- keyed hash (security.pepper_mac) of the payment's or claim's key\n        target_key TEXT NOT NULL,                  -- the key, encrypted\n        value TEXT NOT NULL,                       -- JSON, encrypted: {hsa?, claim?, same?}\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        at INTEGER NOT NULL,\n        UNIQUE(profile_id, target))"
+   ],
+   [
+    "table",
+    "cost_plans",
+    "cost_plans",
+    "CREATE TABLE cost_plans(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,                        -- JSON, encrypted: {start, deductible, oop, familyDeductible?, familyOop?}\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "csv_maps",
+    "csv_maps",
+    "CREATE TABLE csv_maps(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        lookup TEXT NOT NULL,\n        mapping TEXT NOT NULL,\n        import_id INTEGER,\n        used INTEGER NOT NULL DEFAULT 0,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL)"
+   ],
+   [
+    "table",
+    "devices",
+    "devices",
+    "CREATE TABLE devices(\n        token_hash TEXT NOT NULL,                  -- SHA-256 of the sg_device cookie; one browser, so a shared\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- tablet has a row per account\n        created INTEGER NOT NULL,\n        last_seen INTEGER NOT NULL,\n        PRIMARY KEY(token_hash, user_id))"
+   ],
+   [
+    "table",
+    "doc_catalog",
+    "doc_catalog",
+    "CREATE TABLE doc_catalog(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        key_hash TEXT NOT NULL,          -- records.key_hashes of the event's key (edits.key_of)\n        key TEXT NOT NULL,               -- the key itself, encrypted (Export everything carries it)\n        body TEXT NOT NULL,              -- encrypted JSON: kind, keyKind, from, tags [tag ids], note, kept, filed, ruled\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed INTEGER,\n        UNIQUE(profile_id, key_hash))"
+   ],
+   [
+    "table",
+    "doc_links",
+    "doc_links",
+    "CREATE TABLE doc_links(            -- (owner 2026-12-12) links between a document and other records, 5.9\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        doc_hash TEXT NOT NULL,          -- records.key_hashes of the document's event key\n        rec_hash TEXT NOT NULL,          -- keyed hash of the record's reference (5.9)\n        body TEXT NOT NULL,              -- encrypted JSON: {doc: key, rec: reference}\n        state TEXT NOT NULL CHECK(state IN ('linked','unlinked')),   -- 'unlinked' only hides a link the import made\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,\n        UNIQUE(profile_id, doc_hash, rec_hash))"
+   ],
+   [
+    "table",
+    "doc_rules",
+    "doc_rules",
+    "CREATE TABLE doc_rules(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        position INTEGER NOT NULL,       -- the order the rules run in, the lowest first\n        body TEXT NOT NULL,              -- encrypted JSON: match, field, words, tags [tag ids], kind, from, on\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed INTEGER)"
+   ],
+   [
+    "table",
+    "doc_tags",
+    "doc_tags",
+    "CREATE TABLE doc_tags(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        name TEXT NOT NULL,              -- encrypted\n        colour INTEGER NOT NULL,         -- an index into the palette's tag set (0-11), plain\n        created INTEGER NOT NULL)"
+   ],
+   [
+    "table",
+    "document_text",
+    "document_text",
+    "CREATE TABLE document_text(\n        doc_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,\n        state TEXT NOT NULL,\n        source TEXT,\n        why TEXT,\n        pages INTEGER,\n        read INTEGER,\n        capped TEXT,\n        langs TEXT,\n        tries INTEGER NOT NULL DEFAULT 0,\n        at INTEGER NOT NULL,\n        body TEXT)"
+   ],
+   [
+    "table",
+    "documents",
+    "documents",
+    "CREATE TABLE documents(\n        id TEXT PRIMARY KEY,                       -- random, so ids can't be guessed or enumerated\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        path TEXT NOT NULL,\n        ext TEXT NOT NULL, import_id INTEGER REFERENCES imports(id) ON DELETE CASCADE, sha TEXT, rules_run INTEGER NOT NULL DEFAULT 0)"
+   ],
+   [
+    "table",
+    "edits",
+    "edits",
+    "CREATE TABLE \"edits\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        target TEXT NOT NULL,\n        target_key TEXT NOT NULL,\n        action TEXT NOT NULL CHECK(action IN ('hide', 'rename', 'date', 'not_stay', 'merge', 'kind', 'kind_rule', 'result_day')),\n        other TEXT,\n        other_key TEXT,\n        value TEXT,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        at INTEGER NOT NULL)"
+   ],
+   [
+    "table",
+    "events",
+    "events",
+    "CREATE TABLE \"events\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        import_id INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        detail TEXT,\n        cost TEXT,\n        cost_seq INTEGER,\n        key_hash TEXT)"
+   ],
+   [
+    "table",
+    "family_entries",
+    "family_entries",
+    "CREATE TABLE family_entries(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,                        -- JSON, encrypted: {key, own, relation, name, conditions, ...} or {key, hidden}\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,                -- the username then\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "followups",
+    "followups",
+    "CREATE TABLE followups(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "import_undos",
+    "import_undos",
+    "CREATE TABLE import_undos(\n        id INTEGER PRIMARY KEY,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        import_id INTEGER NOT NULL,                -- no reference: the import is gone (and its id may come again)\n        at INTEGER NOT NULL,                       -- when it was undone\n        by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        by_name TEXT NOT NULL,                     -- the username then\n        entry TEXT NOT NULL)"
+   ],
+   [
+    "table",
+    "imports",
+    "imports",
+    "CREATE TABLE \"imports\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        at INTEGER NOT NULL,\n        origin TEXT NOT NULL,                      -- build | dataset | upload | manual | sync (version 10 says each)\n        format TEXT NOT NULL,                      -- the reader that produced it (\"sanguity-data\": a data.json)\n        meta TEXT,                                 -- JSON: when it was built, its source, the profile-wide lists\n        synced INTEGER,                            -- (version 17)\n        connection_id INTEGER REFERENCES connections(id) ON DELETE SET NULL,   -- (version 19)\n        note TEXT,                                 -- (version 21)\n        name TEXT,                                 -- (version 25)\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL)"
+   ],
+   [
+    "table",
+    "insurance_plans",
+    "insurance_plans",
+    "CREATE TABLE insurance_plans(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,                        -- JSON, encrypted: {name, member, group, phones: [{label, number}]}\n        front TEXT, front_type TEXT CHECK(front_type IN ('jpeg', 'png', 'webp')),\n        back TEXT, back_type TEXT CHECK(back_type IN ('jpeg', 'png', 'webp')),\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,                -- the username then\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "jobs",
+    "jobs",
+    "CREATE TABLE \"jobs\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        upload_id INTEGER NOT NULL REFERENCES uploads(id) ON DELETE CASCADE,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'preview', 'done', 'failed', 'discarded')),\n        stage TEXT CHECK(stage IN ('detecting', 'parsing', 'saving')),\n        importer TEXT,\n        message TEXT,\n        warnings TEXT,\n        summary TEXT,\n        import_id INTEGER REFERENCES imports(id) ON DELETE SET NULL,\n        created INTEGER NOT NULL,\n        started INTEGER,\n        finished INTEGER,\n        confirmed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        keep TEXT,\n        labs TEXT,\n        same TEXT, aside INTEGER REFERENCES uploads(id) ON DELETE SET NULL, units TEXT)"
+   ],
+   [
+    "table",
+    "journal",
+    "journal",
+    "CREATE TABLE \"journal\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "journal_photos",
+    "journal_photos",
+    "CREATE TABLE \"journal_photos\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        entry_id INTEGER REFERENCES journal(id) ON DELETE CASCADE,\n        file TEXT NOT NULL,\n        type TEXT NOT NULL CHECK(type IN ('jpeg', 'png', 'webp')),\n        bytes INTEGER NOT NULL,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, spot_id INTEGER REFERENCES journal_spots(id) ON DELETE SET NULL)"
+   ],
+   [
+    "table",
+    "journal_spots",
+    "journal_spots",
+    "CREATE TABLE journal_spots(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL)"
+   ],
+   [
+    "table",
+    "labmap_changes",
+    "labmap_changes",
+    "CREATE TABLE labmap_changes(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        series INTEGER NOT NULL DEFAULT 0,\n        value TEXT NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        at INTEGER NOT NULL)"
+   ],
+   [
+    "table",
+    "labmaps",
+    "labmaps",
+    "CREATE TABLE \"labmaps\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        lookup TEXT NOT NULL UNIQUE,\n        importer TEXT NOT NULL,\n        source TEXT NOT NULL,\n        target TEXT,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER,\n        import_id INTEGER REFERENCES imports(id) ON DELETE SET NULL,\n        used INTEGER,\n        checked INTEGER, profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE)"
+   ],
+   [
+    "table",
+    "latest_seen",
+    "latest_seen",
+    "CREATE TABLE latest_seen(\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        import_id INTEGER NOT NULL,                -- no reference: an undone import's id stays the marker\n        at INTEGER NOT NULL,                       -- when the account last left Latest\n        PRIMARY KEY(user_id, profile_id))"
+   ],
+   [
+    "table",
+    "look_marks",
+    "look_marks",
+    "CREATE TABLE look_marks(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        kind TEXT NOT NULL CHECK(kind IN ('date_ok', 'not_same_visit')),\n        target TEXT NOT NULL,\n        value TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL)"
+   ],
+   [
+    "table",
+    "med_doses",
+    "med_doses",
+    "CREATE TABLE \"med_doses\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "med_entries",
+    "med_entries",
+    "CREATE TABLE med_entries(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,                        -- JSON, encrypted: {key, own, name, strength, dose, ..., hidden}\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,                -- the username then\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "med_reminders",
+    "med_reminders",
+    "CREATE TABLE \"med_reminders\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        remind INTEGER NOT NULL DEFAULT 1,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER, paused INTEGER NOT NULL DEFAULT 0)"
+   ],
+   [
+    "table",
+    "med_supply",
+    "med_supply",
+    "CREATE TABLE med_supply(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "memberships",
+    "memberships",
+    "CREATE TABLE memberships(\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        role TEXT NOT NULL CHECK(role IN ('owner', 'editor', 'viewer')),\n        PRIMARY KEY(user_id, profile_id))"
+   ],
+   [
+    "table",
+    "meta",
+    "meta",
+    "CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)"
+   ],
+   [
+    "table",
+    "news_seen",
+    "news_seen",
+    "CREATE TABLE news_seen(\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        import_id INTEGER NOT NULL,                -- no reference: an undone import's id stays the marker\n        at INTEGER NOT NULL,                       -- when it was set\n        PRIMARY KEY(user_id, profile_id))"
+   ],
+   [
+    "table",
+    "notify_optins",
+    "notify_optins",
+    "CREATE TABLE notify_optins(\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        kind TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        PRIMARY KEY(user_id, profile_id, kind))"
+   ],
+   [
+    "table",
+    "notify_sent",
+    "notify_sent",
+    "CREATE TABLE notify_sent(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        key TEXT NOT NULL UNIQUE,\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE,\n        kind TEXT NOT NULL,\n        state TEXT NOT NULL DEFAULT 'queued',      -- queued | sent | failed | dropped\n        tries INTEGER NOT NULL DEFAULT 0,\n        next_at INTEGER NOT NULL,\n        created INTEGER NOT NULL,\n        sent INTEGER)"
+   ],
+   [
+    "table",
+    "notify_topics",
+    "notify_topics",
+    "CREATE TABLE notify_topics(\n        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,\n        topic TEXT NOT NULL,                       -- encrypted\n        created INTEGER NOT NULL, renewed INTEGER)"
+   ],
+   [
+    "table",
+    "offsite_copies",
+    "offsite_copies",
+    "CREATE TABLE offsite_copies(\n        id INTEGER PRIMARY KEY,\n        target TEXT NOT NULL,          -- sha256 hex of kind|endpoint|bucket-or-folder|prefix: a change of target starts afresh\n        name TEXT NOT NULL,            -- the local backup's name (backup.NAME)\n        size INTEGER NOT NULL,         -- bytes of the sealed object\n        sha256 TEXT NOT NULL,          -- of the sealed object\n        key_id TEXT NOT NULL,          -- hex of the 4-byte id of K_out (which data key it needs; an id, not a secret)\n        uploaded INTEGER NOT NULL,\n        checked INTEGER, check_ok INTEGER,\n        state TEXT NOT NULL CHECK(state IN ('present', 'deleted', 'missing', 'expired')),\n        gone INTEGER,                  -- when it was deleted or found missing\n        UNIQUE(target, name))"
+   ],
+   [
+    "table",
+    "offsite_runs",
+    "offsite_runs",
+    "CREATE TABLE offsite_runs(        -- as backup_runs (version 28)\n        id INTEGER PRIMARY KEY,\n        kind TEXT NOT NULL CHECK(kind IN ('upload', 'check', 'fetch', 'prune', 'rekey', 'list')),\n        origin TEXT NOT NULL CHECK(origin IN ('manual', 'schedule')),\n        state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'done', 'failed')),\n        file TEXT, stage TEXT, done INTEGER, total INTEGER, ok INTEGER, message TEXT, result TEXT,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,\n        created INTEGER NOT NULL, started INTEGER, finished INTEGER)"
+   ],
+   [
+    "table",
+    "oidc_identities",
+    "oidc_identities",
+    "CREATE TABLE oidc_identities(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        issuer TEXT NOT NULL,\n        subject TEXT NOT NULL,\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        name TEXT,\n        created INTEGER NOT NULL,\n        last_used INTEGER,\n        linked_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        UNIQUE(issuer, subject))"
+   ],
+   [
+    "table",
+    "outside_contacts",
+    "outside_contacts",
+    "CREATE TABLE outside_contacts(\n        id INTEGER PRIMARY KEY,\n        profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE,\n        purpose TEXT NOT NULL,                     -- \"Connected source: sync\", \"SMART Health Link\", ...\n        host TEXT NOT NULL,                        -- host[:port], encrypted; never a path or query\n        first INTEGER NOT NULL,\n        last INTEGER NOT NULL,\n        count INTEGER NOT NULL DEFAULT 1)"
+   ],
+   [
+    "table",
+    "passkeys",
+    "passkeys",
+    "CREATE TABLE \"passkeys\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        credential_id TEXT NOT NULL UNIQUE,\n        public_key BLOB NOT NULL,\n        sign_count INTEGER NOT NULL DEFAULT 0,\n        rp_id TEXT NOT NULL,\n        name TEXT NOT NULL,\n        transports TEXT,\n        created INTEGER NOT NULL,\n        last_used INTEGER)"
+   ],
+   [
+    "table",
+    "profiles",
+    "profiles",
+    "CREATE TABLE \"profiles\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        linked_build INTEGER NOT NULL DEFAULT 0,\n        build_mtime,\n        watch_file TEXT,\n        records_rev INTEGER NOT NULL DEFAULT 0,\n        settings_seeded INTEGER NOT NULL DEFAULT 0, uid TEXT)"
+   ],
+   [
+    "table",
+    "records_requests",
+    "records_requests",
+    "CREATE TABLE records_requests(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        import_id INTEGER REFERENCES imports(id) ON DELETE SET NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "recovery_codes",
+    "recovery_codes",
+    "CREATE TABLE recovery_codes(\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        code_hash TEXT NOT NULL,                   -- SHA-256 of the code; the code itself is shown once\n        used_at INTEGER,\n        PRIMARY KEY(user_id, code_hash))"
+   ],
+   [
+    "table",
+    "results",
+    "results",
+    "CREATE TABLE results(                          -- one value of a series\n        id INTEGER PRIMARY KEY,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        import_id INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE,\n        series_id INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,\n        body TEXT NOT NULL)"
+   ],
+   [
+    "table",
+    "same_results",
+    "same_results",
+    "CREATE TABLE \"same_results\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        pair TEXT NOT NULL,\n        a_key TEXT NOT NULL,\n        b_key TEXT NOT NULL,\n        same INTEGER NOT NULL CHECK(same IN (0, 1)),\n        value TEXT,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        at INTEGER NOT NULL,\n        UNIQUE(profile_id, pair))"
+   ],
+   [
+    "table",
+    "series",
+    "series",
+    "CREATE TABLE \"series\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        import_id INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        key_hash TEXT)"
+   ],
+   [
+    "table",
+    "sessions",
+    "sessions",
+    "CREATE TABLE \"sessions\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        token_hash TEXT NOT NULL UNIQUE,\n        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n        created INTEGER NOT NULL,\n        last_seen INTEGER NOT NULL,\n        expires INTEGER NOT NULL,\n        ip TEXT,\n        agent TEXT,\n        verified_at INTEGER, idp_mfa INTEGER NOT NULL DEFAULT 0, stepped_at INTEGER, device_hash TEXT)"
+   ],
+   [
+    "table",
+    "settings",
+    "settings",
+    "CREATE TABLE settings(\n        id INTEGER PRIMARY KEY,\n        key TEXT NOT NULL,                         -- the setting's key in the registry (\"overview.keyLabs\")\n        profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE,\n        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,\n        value TEXT,                                -- JSON, for a setting that holds no health information\n        sealed TEXT,                               -- JSON, encrypted, for one that can\n        changed INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,   -- NULL: a migration, import or the setup build\n        CHECK(profile_id IS NULL OR user_id IS NULL),\n        CHECK((value IS NULL) != (sealed IS NULL)))"
+   ],
+   [
+    "table",
+    "share_links",
+    "share_links",
+    "CREATE TABLE \"share_links\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        token_hash TEXT NOT NULL UNIQUE,\n        label TEXT,\n        scope TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        expires INTEGER NOT NULL,\n        revoked INTEGER,\n        revoked_name TEXT,\n        views INTEGER NOT NULL DEFAULT 0,\n        last_viewed INTEGER, internet INTEGER NOT NULL DEFAULT 0)"
+   ],
+   [
+    "table",
+    "signin_failures",
+    "signin_failures",
+    "CREATE TABLE signin_failures(\n        at INTEGER NOT NULL,\n        ip TEXT,\n        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,\n        step TEXT)"
+   ],
+   [
+    "table",
+    "smart_clients",
+    "smart_clients",
+    "CREATE TABLE \"smart_clients\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        name TEXT NOT NULL,\n        vendor TEXT NOT NULL,\n        issuer TEXT NOT NULL UNIQUE,\n        client_id TEXT NOT NULL,\n        secret TEXT,\n        auth TEXT NOT NULL CHECK(auth IN ('public', 'confidential', 'dynamic')),\n        scopes TEXT NOT NULL,\n        discovery TEXT,\n        tested INTEGER,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed INTEGER,\n        waiting INTEGER)"
+   ],
+   [
+    "table",
+    "sqlite_sequence",
+    "sqlite_sequence",
+    "CREATE TABLE sqlite_sequence(name,seq)"
+   ],
+   [
+    "table",
+    "sync_changes",
+    "sync_changes",
+    "CREATE TABLE sync_changes(\n        id INTEGER PRIMARY KEY,\n        import_id INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE,   -- the sync that made the change\n        event_id INTEGER REFERENCES events(id) ON DELETE CASCADE,             -- an event updated in place...\n        meta_import INTEGER REFERENCES imports(id) ON DELETE CASCADE,         -- ...or an entry of this import's meta\n        previous TEXT NOT NULL,                    -- JSON, encrypted: what it was before\n        CHECK((event_id IS NULL) != (meta_import IS NULL)))"
+   ],
+   [
+    "table",
+    "sync_removed",
+    "sync_removed",
+    "CREATE TABLE sync_removed(\n        id INTEGER PRIMARY KEY,\n        import_id INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE,   -- the removal, in the history\n        home_import INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE, -- where the row was\n        what TEXT NOT NULL CHECK(what IN ('event', 'series', 'meta')),\n        row TEXT NOT NULL)"
+   ],
+   [
+    "table",
+    "sync_skipped",
+    "sync_skipped",
+    "CREATE TABLE \"sync_skipped\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        connection_id INTEGER NOT NULL REFERENCES connections(id) ON DELETE CASCADE,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        ref_hash TEXT NOT NULL,\n        detail TEXT NOT NULL,\n        found INTEGER NOT NULL,\n        import_id INTEGER REFERENCES imports(id) ON DELETE SET NULL)"
+   ],
+   [
+    "table",
+    "unit_choices",
+    "unit_choices",
+    "CREATE TABLE unit_choices(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        lookup TEXT NOT NULL,\n        value TEXT NOT NULL,\n        import_id INTEGER,\n        used INTEGER NOT NULL DEFAULT 0,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed INTEGER,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL)"
+   ],
+   [
+    "table",
+    "update_runs",
+    "update_runs",
+    "CREATE TABLE update_runs(\n        id INTEGER PRIMARY KEY,\n        run TEXT NOT NULL UNIQUE,                 -- the mailbox request's id (a UUID)\n        from_version TEXT NOT NULL, to_version TEXT NOT NULL,\n        state TEXT NOT NULL CHECK(state IN ('requested', 'preparing', 'backing_up', 'applying', 'rolling_back',\n                                            'done', 'rolled_back', 'failed', 'cancelled', 'stuck')),\n        stage TEXT,                               -- in words, for the page\n        backup TEXT,                              -- the pre-update backup's file name in BACKUP_DIR\n        message TEXT,                             -- why it failed or rolled back (cleaned: no control characters, no NAME= lines)\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL, finished INTEGER)"
+   ],
+   [
+    "table",
+    "upload_files",
+    "upload_files",
+    "CREATE TABLE upload_files(                     -- the files of an upload still receiving, one row each so a\n        upload_id INTEGER NOT NULL REFERENCES uploads(id) ON DELETE CASCADE,   -- folder of thousands doesn't\n        name TEXT NOT NULL,                        -- rewrite the manifest each time; they become the manifest\n        file TEXT NOT NULL,                        -- its random name on disk\n        path TEXT NOT NULL,                        -- relative path, encrypted\n        bytes INTEGER NOT NULL,\n        PRIMARY KEY(upload_id, name))"
+   ],
+   [
+    "table",
+    "uploads",
+    "uploads",
+    "CREATE TABLE \"uploads\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        created INTEGER NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        state TEXT NOT NULL CHECK(state IN ('receiving', 'ready', 'discarded')),\n        files INTEGER NOT NULL DEFAULT 0,\n        bytes INTEGER NOT NULL DEFAULT 0,\n        manifest TEXT, put_back INTEGER NOT NULL DEFAULT 0)"
+   ],
+   [
+    "table",
+    "users",
+    "users",
+    "CREATE TABLE \"users\"(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        username TEXT NOT NULL UNIQUE COLLATE NOCASE,\n        pw_hash TEXT NOT NULL,\n        is_admin INTEGER NOT NULL DEFAULT 0,\n        disabled INTEGER NOT NULL DEFAULT 0,\n        must_change_pw INTEGER NOT NULL DEFAULT 0,\n        created INTEGER NOT NULL,\n        totp_secret TEXT,\n        totp_pending TEXT,\n        totp_last_step INTEGER NOT NULL DEFAULT 0,\n        pw_short INTEGER NOT NULL DEFAULT 0,\n        webauthn_handle TEXT,\n        temp_pw_expires INTEGER, totp_fails INTEGER NOT NULL DEFAULT 0)"
+   ],
+   [
+    "table",
+    "visit_prep_items",
+    "visit_prep_items",
+    "CREATE TABLE visit_prep_items(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        prep_id INTEGER REFERENCES visit_preps(id) ON DELETE CASCADE,   -- NULL: the general prep\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        private_to INTEGER REFERENCES users(id) ON DELETE CASCADE,\n        position INTEGER NOT NULL,\n        body TEXT NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "table",
+    "visit_preps",
+    "visit_preps",
+    "CREATE TABLE visit_preps(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n        body TEXT NOT NULL,\n        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        created_name TEXT NOT NULL,\n        created INTEGER NOT NULL,\n        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n        changed_name TEXT,\n        changed INTEGER)"
+   ],
+   [
+    "trigger",
+    "profiles_uid_made",
+    "profiles",
+    "CREATE TRIGGER profiles_uid_made AFTER INSERT ON profiles WHEN NEW.uid IS NULL BEGIN\n        UPDATE profiles SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id;\n    END"
+   ],
+   [
+    "trigger",
+    "visit_prep_items_unshared",
+    "memberships",
+    "CREATE TRIGGER visit_prep_items_unshared AFTER DELETE ON memberships BEGIN\n        DELETE FROM visit_prep_items WHERE profile_id=OLD.profile_id AND private_to=OLD.user_id;\n    END"
+   ]
+  ],
+  "tables": {
+   "activity": {
+    "columns": [
+     "id",
+     "at",
+     "profile_id",
+     "actor_id",
+     "actor",
+     "action",
+     "detail",
+     "ip",
+     "session_id",
+     "item"
+    ],
+    "rows": [
+     {
+      "key": "1",
+      "values": {
+       "id": 1,
+       "at": 1794744000,
+       "profile_id": 1,
+       "actor_id": 1,
+       "actor": "recorder",
+       "action": "connect",
+       "detail": {
+        "source": "Made-up Clinic",
+        "host": "fhir.example.test",
+        "kinds": null,
+        "since": null
+       },
+       "ip": "192.0.2.7",
+       "session_id": null,
+       "item": null
+      },
+      "sealed": [
+       "detail"
+      ]
+     }
+    ]
+   },
+   "backup_runs": {
+    "columns": [
+     "id",
+     "kind",
+     "origin",
+     "state",
+     "file",
+     "size",
+     "stage",
+     "done",
+     "total",
+     "ok",
+     "message",
+     "result",
+     "created_by",
+     "created_name",
+     "created",
+     "started",
+     "finished"
+    ],
+    "rows": []
+   },
+   "calendar_feeds": {
+    "columns": [
+     "id",
+     "profile_id",
+     "user_id",
+     "token_hash",
+     "details",
+     "labs",
+     "tz",
+     "created",
+     "rotated",
+     "last_fetched",
+     "meds",
+     "internet"
+    ],
+    "rows": []
+   },
+   "claim_appeals": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "connect_pending": {
+    "columns": [
+     "state_hash",
+     "session_id",
+     "profile_id",
+     "client_id",
+     "connection_id",
+     "verifier",
+     "redirect_uri",
+     "scopes",
+     "token_url",
+     "expires",
+     "kinds",
+     "since"
+    ],
+    "rows": []
+   },
+   "connections": {
+    "columns": [
+     "id",
+     "profile_id",
+     "client_id",
+     "source",
+     "issuer",
+     "fhir_base",
+     "patient",
+     "credential",
+     "secret",
+     "scopes",
+     "expires",
+     "state",
+     "cursor",
+     "pending_cursor",
+     "first_job",
+     "last_sync",
+     "next_sync",
+     "failures",
+     "error_kind",
+     "last_error",
+     "report",
+     "created",
+     "created_by",
+     "disconnected",
+     "kinds",
+     "since",
+     "attach",
+     "attach_bytes",
+     "warned"
+    ],
+    "rows": [
+     {
+      "key": "1",
+      "values": {
+       "id": 1,
+       "profile_id": 1,
+       "client_id": 1,
+       "source": "Made-up Clinic",
+       "issuer": "https://fhir.example.test/r4",
+       "fhir_base": "https://fhir.example.test/r4",
+       "patient": "made-patient",
+       "credential": "refresh",
+       "secret": {
+        "access": "made-up-access",
+        "refresh": "made-up-refresh",
+        "token_url": "https://fhir.example.test/token"
+       },
+       "scopes": "patient/*.read",
+       "expires": 1794744300,
+       "state": "active",
+       "cursor": null,
+       "pending_cursor": null,
+       "first_job": null,
+       "last_sync": null,
+       "next_sync": 1794744000,
+       "failures": 0,
+       "error_kind": null,
+       "last_error": null,
+       "report": null,
+       "created": 1794744000,
+       "created_by": 1,
+       "disconnected": null,
+       "kinds": null,
+       "since": null,
+       "attach": null,
+       "attach_bytes": 0,
+       "warned": null
+      },
+      "sealed": [
+       "patient",
+       "secret"
+      ]
+     }
+    ]
+   },
+   "cost_bills": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "cost_marks": {
+    "columns": [
+     "id",
+     "profile_id",
+     "target",
+     "target_key",
+     "value",
+     "created_by",
+     "at"
+    ],
+    "rows": []
+   },
+   "cost_plans": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "csv_maps": {
+    "columns": [
+     "id",
+     "profile_id",
+     "lookup",
+     "mapping",
+     "import_id",
+     "used",
+     "created",
+     "created_by"
+    ],
+    "rows": []
+   },
+   "devices": {
+    "columns": [
+     "token_hash",
+     "user_id",
+     "created",
+     "last_seen"
+    ],
+    "rows": []
+   },
+   "doc_catalog": {
+    "columns": [
+     "id",
+     "profile_id",
+     "key_hash",
+     "key",
+     "body",
+     "created_by",
+     "created",
+     "changed_by",
+     "changed"
+    ],
+    "rows": []
+   },
+   "doc_links": {
+    "columns": [
+     "id",
+     "profile_id",
+     "doc_hash",
+     "rec_hash",
+     "body",
+     "state",
+     "created_by",
+     "created"
+    ],
+    "rows": []
+   },
+   "doc_rules": {
+    "columns": [
+     "id",
+     "profile_id",
+     "position",
+     "body",
+     "created_by",
+     "created",
+     "changed_by",
+     "changed"
+    ],
+    "rows": []
+   },
+   "doc_tags": {
+    "columns": [
+     "id",
+     "profile_id",
+     "name",
+     "colour",
+     "created"
+    ],
+    "rows": []
+   },
+   "document_text": {
+    "columns": [
+     "doc_id",
+     "state",
+     "source",
+     "why",
+     "pages",
+     "read",
+     "capped",
+     "langs",
+     "tries",
+     "at",
+     "body"
+    ],
+    "rows": []
+   },
+   "documents": {
+    "columns": [
+     "id",
+     "profile_id",
+     "path",
+     "ext",
+     "import_id",
+     "sha",
+     "rules_run"
+    ],
+    "rows": []
+   },
+   "edits": {
+    "columns": [
+     "id",
+     "profile_id",
+     "target",
+     "target_key",
+     "action",
+     "other",
+     "other_key",
+     "value",
+     "created_by",
+     "at"
+    ],
+    "rows": []
+   },
+   "events": {
+    "columns": [
+     "id",
+     "profile_id",
+     "import_id",
+     "body",
+     "detail",
+     "cost",
+     "cost_seq",
+     "key_hash"
+    ],
+    "rows": []
+   },
+   "family_entries": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "followups": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "import_undos": {
+    "columns": [
+     "id",
+     "profile_id",
+     "import_id",
+     "at",
+     "by_id",
+     "by_name",
+     "entry"
+    ],
+    "rows": []
+   },
+   "imports": {
+    "columns": [
+     "id",
+     "profile_id",
+     "at",
+     "origin",
+     "format",
+     "meta",
+     "synced",
+     "connection_id",
+     "note",
+     "name",
+     "created_by"
+    ],
+    "rows": []
+   },
+   "insurance_plans": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "front",
+     "front_type",
+     "back",
+     "back_type",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "jobs": {
+    "columns": [
+     "id",
+     "profile_id",
+     "upload_id",
+     "created_by",
+     "state",
+     "stage",
+     "importer",
+     "message",
+     "warnings",
+     "summary",
+     "import_id",
+     "created",
+     "started",
+     "finished",
+     "confirmed_by",
+     "keep",
+     "labs",
+     "same",
+     "aside",
+     "units"
+    ],
+    "rows": []
+   },
+   "journal": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "journal_photos": {
+    "columns": [
+     "id",
+     "profile_id",
+     "entry_id",
+     "file",
+     "type",
+     "bytes",
+     "created",
+     "created_by",
+     "spot_id"
+    ],
+    "rows": []
+   },
+   "journal_spots": {
+    "columns": [
+     "id",
+     "profile_id",
+     "name",
+     "created",
+     "created_by"
+    ],
+    "rows": []
+   },
+   "labmap_changes": {
+    "columns": [
+     "id",
+     "profile_id",
+     "series",
+     "value",
+     "created_by",
+     "at"
+    ],
+    "rows": []
+   },
+   "labmaps": {
+    "columns": [
+     "id",
+     "lookup",
+     "importer",
+     "source",
+     "target",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed",
+     "import_id",
+     "used",
+     "checked",
+     "profile_id"
+    ],
+    "rows": []
+   },
+   "latest_seen": {
+    "columns": [
+     "user_id",
+     "profile_id",
+     "import_id",
+     "at"
+    ],
+    "rows": []
+   },
+   "look_marks": {
+    "columns": [
+     "id",
+     "profile_id",
+     "kind",
+     "target",
+     "value",
+     "created",
+     "created_by"
+    ],
+    "rows": []
+   },
+   "med_doses": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "med_entries": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "med_reminders": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "remind",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed",
+     "paused"
+    ],
+    "rows": []
+   },
+   "med_supply": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "memberships": {
+    "columns": [
+     "user_id",
+     "profile_id",
+     "role"
+    ],
+    "rows": [
+     {
+      "key": "1|1",
+      "values": {
+       "user_id": 1,
+       "profile_id": 1,
+       "role": "owner"
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "meta": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "rows": [
+     {
+      "key": "activity_pruned",
+      "values": {
+       "k": "activity_pruned",
+       "v": "1794744000"
+      },
+      "sealed": []
+     },
+     {
+      "key": "labNicknames.kept",
+      "values": {
+       "k": "labNicknames.kept",
+       "v": "1"
+      },
+      "sealed": []
+     },
+     {
+      "key": "lab_edges_kept",
+      "values": {
+       "k": "lab_edges_kept",
+       "v": "1"
+      },
+      "sealed": []
+     },
+     {
+      "key": "labmaps_rev",
+      "values": {
+       "k": "labmaps_rev",
+       "v": "1"
+      },
+      "sealed": []
+     },
+     {
+      "key": "med_keys_1191",
+      "values": {
+       "k": "med_keys_1191",
+       "v": "done"
+      },
+      "sealed": []
+     },
+     {
+      "key": "milestones_migrated",
+      "values": {
+       "k": "milestones_migrated",
+       "v": "1794744000"
+      },
+      "sealed": []
+     },
+     {
+      "key": "pepper",
+      "values": {
+       "k": "pepper",
+       "v": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      },
+      "sealed": [
+       "v"
+      ]
+     },
+     {
+      "key": "settings.taken_from_environment",
+      "values": {
+       "k": "settings.taken_from_environment",
+       "v": "{\"at\": 1794744000, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+      },
+      "sealed": []
+     },
+     {
+      "key": "uploads_health_stripped_3",
+      "values": {
+       "k": "uploads_health_stripped_3",
+       "v": "0:0"
+      },
+      "sealed": []
+     },
+     {
+      "key": "watch.typed",
+      "values": {
+       "k": "watch.typed",
+       "v": "1"
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "news_seen": {
+    "columns": [
+     "user_id",
+     "profile_id",
+     "import_id",
+     "at"
+    ],
+    "rows": [
+     {
+      "key": "1|1",
+      "values": {
+       "user_id": 1,
+       "profile_id": 1,
+       "import_id": 0,
+       "at": 1794744000
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "notify_optins": {
+    "columns": [
+     "user_id",
+     "profile_id",
+     "kind",
+     "created"
+    ],
+    "rows": []
+   },
+   "notify_sent": {
+    "columns": [
+     "id",
+     "key",
+     "user_id",
+     "profile_id",
+     "kind",
+     "state",
+     "tries",
+     "next_at",
+     "created",
+     "sent"
+    ],
+    "rows": []
+   },
+   "notify_topics": {
+    "columns": [
+     "user_id",
+     "topic",
+     "created",
+     "renewed"
+    ],
+    "rows": []
+   },
+   "offsite_copies": {
+    "columns": [
+     "id",
+     "target",
+     "name",
+     "size",
+     "sha256",
+     "key_id",
+     "uploaded",
+     "checked",
+     "check_ok",
+     "state",
+     "gone"
+    ],
+    "rows": []
+   },
+   "offsite_runs": {
+    "columns": [
+     "id",
+     "kind",
+     "origin",
+     "state",
+     "file",
+     "stage",
+     "done",
+     "total",
+     "ok",
+     "message",
+     "result",
+     "created_by",
+     "created_name",
+     "created",
+     "started",
+     "finished"
+    ],
+    "rows": []
+   },
+   "oidc_identities": {
+    "columns": [
+     "id",
+     "issuer",
+     "subject",
+     "user_id",
+     "name",
+     "created",
+     "last_used",
+     "linked_by"
+    ],
+    "rows": []
+   },
+   "outside_contacts": {
+    "columns": [
+     "id",
+     "profile_id",
+     "purpose",
+     "host",
+     "first",
+     "last",
+     "count"
+    ],
+    "rows": []
+   },
+   "passkeys": {
+    "columns": [
+     "id",
+     "user_id",
+     "credential_id",
+     "public_key",
+     "sign_count",
+     "rp_id",
+     "name",
+     "transports",
+     "created",
+     "last_used"
+    ],
+    "rows": []
+   },
+   "profiles": {
+    "columns": [
+     "id",
+     "name",
+     "created",
+     "linked_build",
+     "build_mtime",
+     "watch_file",
+     "records_rev",
+     "settings_seeded",
+     "uid"
+    ],
+    "rows": [
+     {
+      "key": "1",
+      "values": {
+       "id": 1,
+       "name": "Fictional",
+       "created": 1794744000,
+       "linked_build": 0,
+       "build_mtime": null,
+       "watch_file": null,
+       "records_rev": 0,
+       "settings_seeded": 0,
+       "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "records_requests": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "import_id",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "recovery_codes": {
+    "columns": [
+     "user_id",
+     "code_hash",
+     "used_at"
+    ],
+    "rows": []
+   },
+   "results": {
+    "columns": [
+     "id",
+     "profile_id",
+     "import_id",
+     "series_id",
+     "body"
+    ],
+    "rows": []
+   },
+   "same_results": {
+    "columns": [
+     "id",
+     "profile_id",
+     "pair",
+     "a_key",
+     "b_key",
+     "same",
+     "value",
+     "created_by",
+     "at"
+    ],
+    "rows": []
+   },
+   "series": {
+    "columns": [
+     "id",
+     "profile_id",
+     "import_id",
+     "body",
+     "key_hash"
+    ],
+    "rows": []
+   },
+   "sessions": {
+    "columns": [
+     "id",
+     "token_hash",
+     "user_id",
+     "created",
+     "last_seen",
+     "expires",
+     "ip",
+     "agent",
+     "verified_at",
+     "idp_mfa",
+     "stepped_at",
+     "device_hash"
+    ],
+    "rows": []
+   },
+   "settings": {
+    "columns": [
+     "id",
+     "key",
+     "profile_id",
+     "user_id",
+     "value",
+     "sealed",
+     "changed",
+     "changed_by"
+    ],
+    "rows": []
+   },
+   "share_links": {
+    "columns": [
+     "id",
+     "profile_id",
+     "created_by",
+     "created_name",
+     "token_hash",
+     "label",
+     "scope",
+     "created",
+     "expires",
+     "revoked",
+     "revoked_name",
+     "views",
+     "last_viewed",
+     "internet"
+    ],
+    "rows": []
+   },
+   "signin_failures": {
+    "columns": [
+     "at",
+     "ip",
+     "user_id",
+     "step"
+    ],
+    "rows": []
+   },
+   "smart_clients": {
+    "columns": [
+     "id",
+     "name",
+     "vendor",
+     "issuer",
+     "client_id",
+     "secret",
+     "auth",
+     "scopes",
+     "discovery",
+     "tested",
+     "created",
+     "created_by",
+     "changed",
+     "waiting"
+    ],
+    "rows": [
+     {
+      "key": "1",
+      "values": {
+       "id": 1,
+       "name": "Made-up Clinic",
+       "vendor": "other",
+       "issuer": "https://fhir.example.test/r4",
+       "client_id": "made-up-app",
+       "secret": null,
+       "auth": "public",
+       "scopes": "patient/*.read",
+       "discovery": null,
+       "tested": null,
+       "created": 1794744000,
+       "created_by": 1,
+       "changed": null,
+       "waiting": null
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "columns": [
+     "name",
+     "seq"
+    ],
+    "rows": [
+     {
+      "key": "1",
+      "values": {
+       "name": "imports",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "2",
+      "values": {
+       "name": "users",
+       "seq": 1
+      },
+      "sealed": []
+     },
+     {
+      "key": "3",
+      "values": {
+       "name": "profiles",
+       "seq": 1
+      },
+      "sealed": []
+     },
+     {
+      "key": "4",
+      "values": {
+       "name": "sessions",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "5",
+      "values": {
+       "name": "passkeys",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "6",
+      "values": {
+       "name": "uploads",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "7",
+      "values": {
+       "name": "jobs",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "8",
+      "values": {
+       "name": "events",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "9",
+      "values": {
+       "name": "series",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "10",
+      "values": {
+       "name": "labmaps",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "11",
+      "values": {
+       "name": "smart_clients",
+       "seq": 1
+      },
+      "sealed": []
+     },
+     {
+      "key": "12",
+      "values": {
+       "name": "connections",
+       "seq": 1
+      },
+      "sealed": []
+     },
+     {
+      "key": "13",
+      "values": {
+       "name": "same_results",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "14",
+      "values": {
+       "name": "calendar_feeds",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "15",
+      "values": {
+       "name": "journal",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "16",
+      "values": {
+       "name": "share_links",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "17",
+      "values": {
+       "name": "journal_photos",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "18",
+      "values": {
+       "name": "med_reminders",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "19",
+      "values": {
+       "name": "med_doses",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "20",
+      "values": {
+       "name": "sync_skipped",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "21",
+      "values": {
+       "name": "visit_prep_items",
+       "seq": 0
+      },
+      "sealed": []
+     },
+     {
+      "key": "22",
+      "values": {
+       "name": "edits",
+       "seq": 0
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "sync_changes": {
+    "columns": [
+     "id",
+     "import_id",
+     "event_id",
+     "meta_import",
+     "previous"
+    ],
+    "rows": []
+   },
+   "sync_removed": {
+    "columns": [
+     "id",
+     "import_id",
+     "home_import",
+     "what",
+     "row"
+    ],
+    "rows": []
+   },
+   "sync_skipped": {
+    "columns": [
+     "id",
+     "connection_id",
+     "profile_id",
+     "ref_hash",
+     "detail",
+     "found",
+     "import_id"
+    ],
+    "rows": []
+   },
+   "unit_choices": {
+    "columns": [
+     "id",
+     "profile_id",
+     "lookup",
+     "value",
+     "import_id",
+     "used",
+     "created",
+     "created_by",
+     "changed",
+     "changed_by"
+    ],
+    "rows": []
+   },
+   "update_runs": {
+    "columns": [
+     "id",
+     "run",
+     "from_version",
+     "to_version",
+     "state",
+     "stage",
+     "backup",
+     "message",
+     "created_by",
+     "created_name",
+     "created",
+     "finished"
+    ],
+    "rows": []
+   },
+   "upload_files": {
+    "columns": [
+     "upload_id",
+     "name",
+     "file",
+     "path",
+     "bytes"
+    ],
+    "rows": []
+   },
+   "uploads": {
+    "columns": [
+     "id",
+     "profile_id",
+     "created",
+     "created_by",
+     "state",
+     "files",
+     "bytes",
+     "manifest",
+     "put_back"
+    ],
+    "rows": []
+   },
+   "users": {
+    "columns": [
+     "id",
+     "username",
+     "pw_hash",
+     "is_admin",
+     "disabled",
+     "must_change_pw",
+     "created",
+     "totp_secret",
+     "totp_pending",
+     "totp_last_step",
+     "pw_short",
+     "webauthn_handle",
+     "temp_pw_expires",
+     "totp_fails"
+    ],
+    "rows": [
+     {
+      "key": "1",
+      "values": {
+       "id": 1,
+       "username": "recorder",
+       "pw_hash": "$argon2id$v=19$m=65536,t=3,p=4$cmVjb3JkZXItc2FsdC0xNg$DgH3eD0Dsm8j146CPeIEhbPZYRVrKIqgFM4GKfp4CpI",
+       "is_admin": 0,
+       "disabled": 0,
+       "must_change_pw": 0,
+       "created": 1794744000,
+       "totp_secret": null,
+       "totp_pending": null,
+       "totp_last_step": 0,
+       "pw_short": 0,
+       "webauthn_handle": null,
+       "temp_pw_expires": null,
+       "totp_fails": 0
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "visit_prep_items": {
+    "columns": [
+     "id",
+     "prep_id",
+     "profile_id",
+     "private_to",
+     "position",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   },
+   "visit_preps": {
+    "columns": [
+     "id",
+     "profile_id",
+     "body",
+     "created_by",
+     "created_name",
+     "created",
+     "changed_by",
+     "changed_name",
+     "changed"
+    ],
+    "rows": []
+   }
+  },
+  "files": [
+   [
+    ".",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "app.lock",
+    {
+     "mode": "600"
+    }
+   ],
+   [
+    "keys/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "keys/data_key",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "7d3a1c8c0fb3f26a4cb1cd78f37751d39dd8d37addb78103d8a346d010eeccdc"
+    }
+   ],
+   [
+    "profiles/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "profiles/1/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "sanguity.db",
+    {
+     "mode": "600"
+    }
+   ],
+   [
+    "server-settings.json",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "99cf0cb7adeb419206518c9a45275b4d96fed332b717ce2b775f9f37b19fcbc5"
+    }
+   ],
+   [
+    "tmp/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ]
+  ]
+ },
+ "first": {
+  "refused": null,
+  "said": [
+   "Connected sources are experimental and off by default now; this install has a connected-source app or a connection, so they stay on (Settings \u2192 Install \u2192 Connected sources)."
+  ],
+  "logged": [],
+  "notes": {
+   "atrest.seal": {
+    "owed": false,
+    "left": []
+   },
+   "cycle.notes": {
+    "owed": false,
+    "left": []
+   },
+   "cycle.strip": {
+    "owed": false,
+    "left": []
+   },
+   "doccat.keydocs": {
+    "owed": false,
+    "left": []
+   },
+   "edits.corrections": {
+    "owed": false,
+    "left": []
+   },
+   "export.strip": {
+    "owed": false,
+    "left": []
+   },
+   "labmap.scope": {
+    "owed": false,
+    "left": []
+   },
+   "medications.rekey": {
+    "owed": false,
+    "left": []
+   },
+   "milestones": {
+    "owed": false,
+    "left": []
+   },
+   "profiles.files": {
+    "owed": false,
+    "left": []
+   },
+   "records.copies": {
+    "owed": false,
+    "left": []
+   },
+   "records.edges": {
+    "owed": false,
+    "left": []
+   },
+   "records.hashes": {
+    "owed": false,
+    "left": []
+   },
+   "records.rekey": {
+    "owed": false,
+    "left": []
+   },
+   "settings.files": {
+    "owed": false,
+    "left": []
+   },
+   "settings.lab_names": {
+    "owed": false,
+    "left": []
+   },
+   "sync.keys": {
+    "owed": false,
+    "left": []
+   },
+   "watch_keys.publish": {
+    "owed": false,
+    "left": []
+   }
+  },
+  "stands": {
+   "schema": 78,
+   "owed": [],
+   "left": {},
+   "background": {
+    "documents": 0
+   }
+  },
+  "repaired": [
+   "connected sources"
+  ],
+  "ready": {
+   "row": {
+    "schema": 78,
+    "owed": [],
+    "left": {},
+    "background": {
+     "documents": 0
+    },
+    "by": "0.4.2"
+   },
+   "words": "Ready for 0.5.0: yes"
+  },
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: yes\n"
+  },
+  "untouched": false,
+  "schema": 78,
+  "sql": {},
+  "tables": {
+   "meta": {
+    "removed": [],
+    "rows": [
+     {
+      "key": "connected_sources.kept",
+      "values": {
+       "k": "connected_sources.kept",
+       "v": "1"
+      },
+      "sealed": []
+     },
+     {
+      "key": "ready_for_0.5.0",
+      "values": {
+       "k": "ready_for_0.5.0",
+       "v": "{\"schema\": 78, \"owed\": [], \"left\": {}, \"background\": {\"documents\": 0}, \"by\": \"0.4.2\"}"
+      },
+      "sealed": []
+     }
+    ]
+   },
+   "settings": {
+    "removed": [],
+    "rows": [
+     {
+      "key": "1",
+      "values": {
+       "id": 1,
+       "key": "experimental.connectedSources",
+       "profile_id": null,
+       "user_id": null,
+       "value": true,
+       "sealed": null,
+       "changed": 1794744000,
+       "changed_by": null
+      },
+      "sealed": []
+     }
+    ]
+   }
+  },
+  "rewritten": [],
+  "files": {
+   "made": [],
+   "removed": [],
+   "moved": [],
+   "changed": [],
+   "rewritten": []
+  }
+ },
+ "second": {
+  "refused": null,
+  "said": [],
+  "logged": [],
+  "notes": {
+   "atrest.seal": {
+    "owed": false,
+    "left": []
+   },
+   "cycle.notes": {
+    "owed": false,
+    "left": []
+   },
+   "cycle.strip": {
+    "owed": false,
+    "left": []
+   },
+   "doccat.keydocs": {
+    "owed": false,
+    "left": []
+   },
+   "edits.corrections": {
+    "owed": false,
+    "left": []
+   },
+   "export.strip": {
+    "owed": false,
+    "left": []
+   },
+   "labmap.scope": {
+    "owed": false,
+    "left": []
+   },
+   "medications.rekey": {
+    "owed": false,
+    "left": []
+   },
+   "milestones": {
+    "owed": false,
+    "left": []
+   },
+   "profiles.files": {
+    "owed": false,
+    "left": []
+   },
+   "records.copies": {
+    "owed": false,
+    "left": []
+   },
+   "records.edges": {
+    "owed": false,
+    "left": []
+   },
+   "records.hashes": {
+    "owed": false,
+    "left": []
+   },
+   "records.rekey": {
+    "owed": false,
+    "left": []
+   },
+   "settings.files": {
+    "owed": false,
+    "left": []
+   },
+   "settings.lab_names": {
+    "owed": false,
+    "left": []
+   },
+   "sync.keys": {
+    "owed": false,
+    "left": []
+   },
+   "watch_keys.publish": {
+    "owed": false,
+    "left": []
+   }
+  },
+  "stands": {
+   "schema": 78,
+   "owed": [],
+   "left": {},
+   "background": {
+    "documents": 0
+   }
+  },
+  "repaired": [],
+  "ready": {
+   "row": {
+    "schema": 78,
+    "owed": [],
+    "left": {},
+    "background": {
+     "documents": 0
+    },
+    "by": "0.4.2"
+   },
+   "words": "Ready for 0.5.0: yes"
+  },
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: yes\n"
+  },
+  "untouched": true,
+  "schema": 78,
+  "sql": {},
+  "tables": {},
+  "rewritten": [],
+  "files": {
+   "made": [],
+   "removed": [],
+   "moved": [],
+   "changed": [],
+   "rewritten": []
+  }
+ }
+}

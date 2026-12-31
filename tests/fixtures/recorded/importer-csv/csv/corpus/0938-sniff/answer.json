@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20000513",
+    "Sodium",
+    "1O.2",
+    "\u00b5mol/L",
+    ""
+   ],
+   [
+    "20 Apr 2001",
+    "Platelet Count",
+    ">200",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "01-06-03",
+    "Zorb",
+    "1O.2",
+    "",
+    "normal"
+   ],
+   [
+    "2/24/2004",
+    "Sodium",
+    "Positive",
+    "\u00b5mol/L",
+    "normal"
+   ],
+   [
+    "2005-03-08",
+    "CRP",
+    "4,1",
+    "x10^3/uL",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

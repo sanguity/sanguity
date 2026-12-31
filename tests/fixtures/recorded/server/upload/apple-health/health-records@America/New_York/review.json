@@ -1,0 +1,215 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "apple-health",
+   "label": "Apple Health (export.xml)",
+   "counts": {
+    "events": 4,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1
+    },
+    "series": 2,
+    "results": 2,
+    "allergies": 1,
+    "problems": 1,
+    "documents": 0,
+    "watch_days": 2,
+    "workouts": 1
+   },
+   "samples": {
+    "events": {
+     "immunization": [
+      {
+       "t": "2024-10-08T14:00:00-07:00",
+       "title": "COVID-19 vaccine, updated formula"
+      }
+     ],
+     "lab": [
+      {
+       "t": "2025-05-20T08:15:00-07:00",
+       "title": "1 lab result"
+      }
+     ],
+     "med": [
+      {
+       "t": "2025-05-21T12:00:00",
+       "title": "Metformin 500 mg tablet"
+      }
+     ],
+     "procedure": [
+      {
+       "t": "2025-03-11T09:00:00-07:00",
+       "title": "Colonoscopy"
+      }
+     ]
+    },
+    "results": [
+     {
+      "t": "2025-05-20T08:15:00-07:00",
+      "name": "Glucose, Blood",
+      "value": "104",
+      "unit": "mg/dL"
+     },
+     {
+      "t": "2025-05-20T08:05:00-07:00",
+      "name": "Heart rate (clinic)",
+      "value": "68",
+      "unit": "bpm"
+     }
+    ],
+    "allergies": [
+     {
+      "t": "2025-05-20",
+      "title": "Allergy: Sulfa drugs (Rash)"
+     }
+    ],
+    "problems": [
+     {
+      "t": "2025-05-20",
+      "title": "Prediabetes"
+     }
+    ],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2024-10-08",
+    "to": "2025-05-31"
+   },
+   "total": {
+    "events": 4,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1
+    },
+    "series": 2,
+    "results": 2,
+    "allergies": 1,
+    "problems": 1
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794796200,
+   "started": 1794796200,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "apple-health",
+  "label": "Apple Health (export.xml)",
+  "counts": {
+   "events": 4,
+   "kinds": {
+    "immunization": 1,
+    "lab": 1,
+    "med": 1,
+    "procedure": 1
+   },
+   "series": 2,
+   "results": 2,
+   "allergies": 1,
+   "problems": 1,
+   "documents": 0,
+   "watch_days": 2,
+   "workouts": 1
+  },
+  "samples": null,
+  "range": {
+   "from": "2024-10-08",
+   "to": "2025-05-31"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794796200,
+  "started": 1794796200,
+  "finished": 1794796200,
+  "aside": null
+ }
+}

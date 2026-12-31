@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-04",
+    "Kalium",
+    "4,1",
+    "",
+    "two lines"
+   ],
+   [
+    "20010312",
+    "Sodium",
+    "5.2 mg/dL",
+    "min",
+    "two lines"
+   ],
+   [
+    "2002/2/13",
+    "",
+    "5.2 mg/dL",
+    "H",
+    ""
+   ],
+   [
+    "26 Feb 2003",
+    "Zorb",
+    "9 or 90",
+    "high",
+    "xxxxx"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

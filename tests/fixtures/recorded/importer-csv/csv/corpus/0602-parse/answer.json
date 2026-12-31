@@ -1,0 +1,81 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-05-15T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:045731e5a5e30e7c",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-05-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2000-05-15",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "HGB",
+    "collected": "2000-05-15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "12 H",
+      "mmol/L",
+      "10 - 17.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin (CSF)",
+    "key": "csv:hemoglobin (csf)|mmol/L",
+    "unit": "mmol/L",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2000-05-15T12:00:00",
+      12,
+      10,
+      17.5,
+      "",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 3 ('28.09.2001 08:30'), l.csv line 4 ('28.09.2001 08:30')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

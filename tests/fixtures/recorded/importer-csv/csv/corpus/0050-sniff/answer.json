@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12-10-2000",
+    "8.15",
+    "Kalium",
+    "1O.2",
+    "fL",
+    "3.5",
+    "17,5",
+    "",
+    "Urinalysis",
+    "",
+    ""
+   ],
+   [
+    "11.05.2001 x",
+    "8:30 PM",
+    "Kalium",
+    "4",
+    "mEq/L",
+    "3.5",
+    "5.1",
+    "A",
+    "CBC",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "28.09.02",
+    "8:30 PM",
+    "Creatinine",
+    "140",
+    "\u03bcg/L",
+    "3,5",
+    "",
+    "H",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "28.09.02",
+    "8:30 PM",
+    "Creatinine",
+    "140",
+    "\u03bcg/L",
+    "3,5",
+    "",
+    "H",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "11-Feb-03 8:15 PM",
+    "8:30 PM",
+    "CRP",
+    ">200",
+    "mL/min/1.73 m2",
+    "10",
+    "5.1",
+    "L",
+    "CSF panel",
+    "Northfield Lab (made up)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

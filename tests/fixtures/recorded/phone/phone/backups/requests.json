@@ -1,0 +1,1259 @@
+[
+ {
+  "method": "GET",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": null,
+   "ask": true,
+   "lacks_said": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "name": "Sanguity-backup-2026-12-11.sanguity"
+  },
+  "handed": {
+   "password": false,
+   "updated": 1797008460,
+   "keys": 1,
+   "files": [
+    {
+     "name": "manifest.json"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-0-a.txt",
+     "text": "Ben's own words"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-1-b.txt",
+     "text": "More of them"
+    },
+    {
+     "name": "server/server-settings.json",
+     "text": "{\n \"good\": {},\n \"taken\": {\n  \"adjusted\": {},\n  \"at\": 1797008400,\n  \"names\": [],\n  \"seen\": {}\n }\n}\n"
+    }
+   ],
+   "database": {
+    "documents": [
+     {
+      "id": "p1WdftIh088OqfmykBHsxw",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+      "ext": "txt",
+      "import_id": 1,
+      "sha": null,
+      "rules_run": 0
+     },
+     {
+      "id": "mKkh01Xzrrp_OvlRTEsPIg",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-1-b.txt",
+      "ext": "txt",
+      "import_id": 1,
+      "sha": null,
+      "rules_run": 0
+     }
+    ],
+    "events": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-08",
+       "title": "A letter",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/p1WdftIh088OqfmykBHsxw"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-07",
+       "title": "Another",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/mKkh01Xzrrp_OvlRTEsPIg"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     }
+    ],
+    "imports": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "at": 1797008400,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     }
+    ],
+    "memberships": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "role": "owner"
+     }
+    ],
+    "meta": [
+     {
+      "k": "connected_sources.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labNicknames.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "lab_edges_kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labmaps_rev",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "med_keys_1191",
+      "sealed": false,
+      "v": "done"
+     },
+     {
+      "k": "milestones_migrated",
+      "sealed": false,
+      "v": "1797008400"
+     },
+     {
+      "k": "pepper",
+      "sealed": true,
+      "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+     },
+     {
+      "k": "phone.sealed",
+      "sealed": false,
+      "v": "78"
+     },
+     {
+      "k": "phone_folder",
+      "sealed": false,
+      "v": "[\"<data>\"]"
+     },
+     {
+      "k": "phone_person",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "settings.taken_from_environment",
+      "sealed": false,
+      "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+     },
+     {
+      "k": "uploads_health_stripped_3",
+      "sealed": false,
+      "v": "0:0"
+     },
+     {
+      "k": "watch.typed",
+      "sealed": false,
+      "v": "1"
+     }
+    ],
+    "news_seen": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "import_id": 0,
+      "at": 1797008400
+     }
+    ],
+    "profiles": [
+     {
+      "id": 1,
+      "name": "Ben",
+      "created": 1797008400,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 1,
+      "settings_seeded": 0,
+      "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+     }
+    ],
+    "settings": [
+     {
+      "id": 1,
+      "key": "dates.timeZone",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "America/New_York",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     },
+     {
+      "id": 2,
+      "key": "dates.format",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "mdy",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     }
+    ],
+    "sqlite_sequence": [
+     {
+      "name": "imports",
+      "seq": 1
+     },
+     {
+      "name": "users",
+      "seq": 1
+     },
+     {
+      "name": "profiles",
+      "seq": 1
+     },
+     {
+      "name": "sessions",
+      "seq": 0
+     },
+     {
+      "name": "passkeys",
+      "seq": 0
+     },
+     {
+      "name": "uploads",
+      "seq": 0
+     },
+     {
+      "name": "jobs",
+      "seq": 0
+     },
+     {
+      "name": "events",
+      "seq": 2
+     },
+     {
+      "name": "series",
+      "seq": 0
+     },
+     {
+      "name": "labmaps",
+      "seq": 0
+     },
+     {
+      "name": "smart_clients",
+      "seq": 0
+     },
+     {
+      "name": "connections",
+      "seq": 0
+     },
+     {
+      "name": "same_results",
+      "seq": 0
+     },
+     {
+      "name": "calendar_feeds",
+      "seq": 0
+     },
+     {
+      "name": "journal",
+      "seq": 0
+     },
+     {
+      "name": "share_links",
+      "seq": 0
+     },
+     {
+      "name": "journal_photos",
+      "seq": 0
+     },
+     {
+      "name": "med_reminders",
+      "seq": 0
+     },
+     {
+      "name": "med_doses",
+      "seq": 0
+     },
+     {
+      "name": "sync_skipped",
+      "seq": 0
+     },
+     {
+      "name": "visit_prep_items",
+      "seq": 0
+     },
+     {
+      "name": "edits",
+      "seq": 0
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "phone",
+      "is_admin": 0,
+      "disabled": 0,
+      "created": 1797008400
+     }
+    ]
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/done",
+  "body": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "saved": true
+  },
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": null
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 letters so far",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "2 letters",
+    "import": 1
+   },
+   "next": null,
+   "backup": {
+    "said": "Last backup today",
+    "asks": false
+   }
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "gone": [
+    "profiles/1/imported/1/stored-0-a.txt"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "said": "Missing on this phone, so not in this backup: 1 document."
+  },
+  "handed": {
+   "password": false,
+   "updated": 1797008580,
+   "keys": 1,
+   "files": [
+    {
+     "name": "manifest.json"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-1-b.txt",
+     "text": "More of them"
+    },
+    {
+     "name": "server/server-settings.json",
+     "text": "{\n \"good\": {},\n \"taken\": {\n  \"adjusted\": {},\n  \"at\": 1797008400,\n  \"names\": [],\n  \"seen\": {}\n }\n}\n"
+    }
+   ],
+   "database": {
+    "documents": [
+     {
+      "id": "p1WdftIh088OqfmykBHsxw",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+      "ext": "txt",
+      "import_id": 1,
+      "sha": null,
+      "rules_run": 0
+     },
+     {
+      "id": "mKkh01Xzrrp_OvlRTEsPIg",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-1-b.txt",
+      "ext": "txt",
+      "import_id": 1,
+      "sha": null,
+      "rules_run": 0
+     }
+    ],
+    "events": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-08",
+       "title": "A letter",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/p1WdftIh088OqfmykBHsxw"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-07",
+       "title": "Another",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/mKkh01Xzrrp_OvlRTEsPIg"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     }
+    ],
+    "imports": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "at": 1797008400,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     }
+    ],
+    "memberships": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "role": "owner"
+     }
+    ],
+    "meta": [
+     {
+      "k": "connected_sources.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labNicknames.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "lab_edges_kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labmaps_rev",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "med_keys_1191",
+      "sealed": false,
+      "v": "done"
+     },
+     {
+      "k": "milestones_migrated",
+      "sealed": false,
+      "v": "1797008400"
+     },
+     {
+      "k": "pepper",
+      "sealed": true,
+      "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+     },
+     {
+      "k": "phone.saved",
+      "sealed": false,
+      "v": "{\"at\": 1797008460, \"revs\": {\"1\": 1}, \"held\": {\"\": \"<digest>\", \"1\": \"<digest>\"}, \"lacks\": null}"
+     },
+     {
+      "k": "phone.sealed",
+      "sealed": false,
+      "v": "78"
+     },
+     {
+      "k": "phone.zone",
+      "sealed": false,
+      "v": "{\"year\": 2026, \"offsets\": [-18000000, -18000000, -18000000, -18000000, -18000000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -18000000, -18000000, -18000000]}"
+     },
+     {
+      "k": "phone_folder",
+      "sealed": false,
+      "v": "[\"<data>\"]"
+     },
+     {
+      "k": "phone_person",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "settings.taken_from_environment",
+      "sealed": false,
+      "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+     },
+     {
+      "k": "uploads_health_stripped_3",
+      "sealed": false,
+      "v": "0:0"
+     },
+     {
+      "k": "watch.typed",
+      "sealed": false,
+      "v": "1"
+     }
+    ],
+    "news_seen": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "import_id": 0,
+      "at": 1797008400
+     }
+    ],
+    "profiles": [
+     {
+      "id": 1,
+      "name": "Ben",
+      "created": 1797008400,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 1,
+      "settings_seeded": 0,
+      "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+     }
+    ],
+    "settings": [
+     {
+      "id": 1,
+      "key": "dates.timeZone",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "America/New_York",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     },
+     {
+      "id": 2,
+      "key": "dates.format",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "mdy",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     }
+    ],
+    "sqlite_sequence": [
+     {
+      "name": "imports",
+      "seq": 1
+     },
+     {
+      "name": "users",
+      "seq": 1
+     },
+     {
+      "name": "profiles",
+      "seq": 1
+     },
+     {
+      "name": "sessions",
+      "seq": 0
+     },
+     {
+      "name": "passkeys",
+      "seq": 0
+     },
+     {
+      "name": "uploads",
+      "seq": 0
+     },
+     {
+      "name": "jobs",
+      "seq": 0
+     },
+     {
+      "name": "events",
+      "seq": 2
+     },
+     {
+      "name": "series",
+      "seq": 0
+     },
+     {
+      "name": "labmaps",
+      "seq": 0
+     },
+     {
+      "name": "smart_clients",
+      "seq": 0
+     },
+     {
+      "name": "connections",
+      "seq": 0
+     },
+     {
+      "name": "same_results",
+      "seq": 0
+     },
+     {
+      "name": "calendar_feeds",
+      "seq": 0
+     },
+     {
+      "name": "journal",
+      "seq": 0
+     },
+     {
+      "name": "share_links",
+      "seq": 0
+     },
+     {
+      "name": "journal_photos",
+      "seq": 0
+     },
+     {
+      "name": "med_reminders",
+      "seq": 0
+     },
+     {
+      "name": "med_doses",
+      "seq": 0
+     },
+     {
+      "name": "sync_skipped",
+      "seq": 0
+     },
+     {
+      "name": "visit_prep_items",
+      "seq": 0
+     },
+     {
+      "name": "edits",
+      "seq": 0
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "phone",
+      "is_admin": 0,
+      "disabled": 0,
+      "created": 1797008400
+     }
+    ]
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/done",
+  "body": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "saved": true
+  },
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": "Missing on this phone, so not in this backup: 1 document."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": "Missing on this phone, so not in this backup: 1 document."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 letters so far",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "2 letters",
+    "import": 1
+   },
+   "next": null,
+   "backup": {
+    "said": "Last backup today",
+    "asks": false
+   }
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "files": [
+    {
+     "path": "profiles/1/imported/1/stored-1-b.txt",
+     "sealed": false,
+     "base64": "AA=="
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "said": "Missing on this phone, so not in this backup: 1 document. Damaged on this phone, and as damaged in this backup: 1 document."
+  },
+  "handed": {
+   "password": false,
+   "updated": 1797008700,
+   "keys": 1,
+   "files": [
+    {
+     "name": "manifest.json"
+    },
+    {
+     "name": "profiles/1/imported/1/stored-1-b.txt",
+     "text": "\u0000"
+    },
+    {
+     "name": "server/server-settings.json",
+     "text": "{\n \"good\": {},\n \"taken\": {\n  \"adjusted\": {},\n  \"at\": 1797008400,\n  \"names\": [],\n  \"seen\": {}\n }\n}\n"
+    }
+   ],
+   "database": {
+    "documents": [
+     {
+      "id": "p1WdftIh088OqfmykBHsxw",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+      "ext": "txt",
+      "import_id": 1,
+      "sha": null,
+      "rules_run": 0
+     },
+     {
+      "id": "mKkh01Xzrrp_OvlRTEsPIg",
+      "profile_id": 1,
+      "path": "<data>/profiles/1/imported/1/stored-1-b.txt",
+      "ext": "txt",
+      "import_id": 1,
+      "sha": null,
+      "rules_run": 0
+     }
+    ],
+    "events": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-08",
+       "title": "A letter",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/p1WdftIh088OqfmykBHsxw"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     },
+     {
+      "id": 2,
+      "profile_id": 1,
+      "import_id": 1,
+      "body": {
+       "k": "letter",
+       "t": "2026-12-07",
+       "title": "Another",
+       "sub": ""
+      },
+      "detail": {
+       "type": "file",
+       "url": "api/profiles/1/documents/mKkh01Xzrrp_OvlRTEsPIg"
+      },
+      "cost": null,
+      "cost_seq": null,
+      "key_hash": ""
+     }
+    ],
+    "imports": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "at": 1797008400,
+      "origin": "upload",
+      "format": "fhir",
+      "meta": {},
+      "synced": null,
+      "connection_id": null,
+      "note": null,
+      "name": null,
+      "created_by": null
+     }
+    ],
+    "memberships": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "role": "owner"
+     }
+    ],
+    "meta": [
+     {
+      "k": "connected_sources.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labNicknames.kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "lab_edges_kept",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "labmaps_rev",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "med_keys_1191",
+      "sealed": false,
+      "v": "done"
+     },
+     {
+      "k": "milestones_migrated",
+      "sealed": false,
+      "v": "1797008400"
+     },
+     {
+      "k": "pepper",
+      "sealed": true,
+      "v": "5m4rjRNJRVk5k92BmQCjmczn5tym0sJopD8SIe4trBo="
+     },
+     {
+      "k": "phone.saved",
+      "sealed": false,
+      "v": "{\"at\": 1797008580, \"revs\": {\"1\": 1}, \"held\": {\"\": \"<digest>\", \"1\": \"<digest>\"}, \"lacks\": \"Missing on this phone, so not in this backup: 1 document.\"}"
+     },
+     {
+      "k": "phone.sealed",
+      "sealed": false,
+      "v": "78"
+     },
+     {
+      "k": "phone.zone",
+      "sealed": false,
+      "v": "{\"year\": 2026, \"offsets\": [-18000000, -18000000, -18000000, -18000000, -18000000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -18000000, -18000000, -18000000]}"
+     },
+     {
+      "k": "phone_folder",
+      "sealed": false,
+      "v": "[\"<data>\"]"
+     },
+     {
+      "k": "phone_person",
+      "sealed": false,
+      "v": "1"
+     },
+     {
+      "k": "settings.taken_from_environment",
+      "sealed": false,
+      "v": "{\"at\": 1797008400, \"names\": [], \"shown\": true, \"adjusted\": {}, \"seen\": {}}"
+     },
+     {
+      "k": "uploads_health_stripped_3",
+      "sealed": false,
+      "v": "0:0"
+     },
+     {
+      "k": "watch.typed",
+      "sealed": false,
+      "v": "1"
+     }
+    ],
+    "news_seen": [
+     {
+      "user_id": 1,
+      "profile_id": 1,
+      "import_id": 0,
+      "at": 1797008400
+     }
+    ],
+    "profiles": [
+     {
+      "id": 1,
+      "name": "Ben",
+      "created": 1797008400,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 1,
+      "settings_seeded": 0,
+      "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+     }
+    ],
+    "settings": [
+     {
+      "id": 1,
+      "key": "dates.timeZone",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "America/New_York",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     },
+     {
+      "id": 2,
+      "key": "dates.format",
+      "profile_id": null,
+      "user_id": 1,
+      "value": "mdy",
+      "sealed": null,
+      "changed": 1797008400,
+      "changed_by": null
+     }
+    ],
+    "sqlite_sequence": [
+     {
+      "name": "imports",
+      "seq": 1
+     },
+     {
+      "name": "users",
+      "seq": 1
+     },
+     {
+      "name": "profiles",
+      "seq": 1
+     },
+     {
+      "name": "sessions",
+      "seq": 0
+     },
+     {
+      "name": "passkeys",
+      "seq": 0
+     },
+     {
+      "name": "uploads",
+      "seq": 0
+     },
+     {
+      "name": "jobs",
+      "seq": 0
+     },
+     {
+      "name": "events",
+      "seq": 2
+     },
+     {
+      "name": "series",
+      "seq": 0
+     },
+     {
+      "name": "labmaps",
+      "seq": 0
+     },
+     {
+      "name": "smart_clients",
+      "seq": 0
+     },
+     {
+      "name": "connections",
+      "seq": 0
+     },
+     {
+      "name": "same_results",
+      "seq": 0
+     },
+     {
+      "name": "calendar_feeds",
+      "seq": 0
+     },
+     {
+      "name": "journal",
+      "seq": 0
+     },
+     {
+      "name": "share_links",
+      "seq": 0
+     },
+     {
+      "name": "journal_photos",
+      "seq": 0
+     },
+     {
+      "name": "med_reminders",
+      "seq": 0
+     },
+     {
+      "name": "med_doses",
+      "seq": 0
+     },
+     {
+      "name": "sync_skipped",
+      "seq": 0
+     },
+     {
+      "name": "visit_prep_items",
+      "seq": 0
+     },
+     {
+      "name": "edits",
+      "seq": 0
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "phone",
+      "is_admin": 0,
+      "disabled": 0,
+      "created": 1797008400
+     }
+    ]
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/backup/done",
+  "body": {
+   "name": "Sanguity-backup-2026-12-11.sanguity",
+   "saved": true
+  },
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": "Missing on this phone, so not in this backup: 1 document. Damaged on this phone, and as damaged in this backup: 1 document."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/backup",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "password": false,
+   "saved": "2026-12-11",
+   "ask": false,
+   "lacks_said": "Missing on this phone, so not in this backup: 1 document. Damaged on this phone, and as damaged in this backup: 1 document."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 letters so far",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "2 letters",
+    "import": 1
+   },
+   "next": null,
+   "backup": {
+    "said": "Last backup today",
+    "asks": false
+   }
+  },
+  "reminders": null
+ }
+]

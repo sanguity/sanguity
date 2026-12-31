@@ -1,0 +1,261 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "952b683b6e7082f25ddc965dfbe3",
+    "name": "Potassium",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.6,
+      "said": "3.6",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.28125000000000006,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.4,
+      "said": "3.4",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": "low",
+      "place": 0.21874999999999997,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "952b683b6e7082f25ddc965dfbe3"
+    ],
+    "recorded": "Potassium, Blood",
+    "code": "2823-3",
+    "labs": [
+     0
+    ],
+    "test": "Potassium, Blood"
+   },
+   {
+    "key": "8d145e128adaed39aece965dfbe3",
+    "name": "Sodium",
+    "panel": "CBC w/ diff",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-15",
+      "value": 141.0,
+      "said": "141",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": null,
+      "place": 0.55,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 132.0,
+      "said": "132",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": "low",
+      "place": 0.1,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8d145e128adaed39aece965dfbe3"
+    ],
+    "recorded": "Sodium, Blood",
+    "code": "2951-2",
+    "labs": [
+     1
+    ],
+    "test": "Sodium, Blood"
+   },
+   {
+    "key": "d034c48e42d4c1a411d7965dfbe3",
+    "name": "Hemoglobin",
+    "panel": "CBC w/ diff",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-15",
+      "value": 13.1,
+      "said": "13.1",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.38749999999999996,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d7965dfbe3"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     2
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "cd667597a48fe5b9dd0a965dfbe3",
+    "name": "WBC",
+    "panel": "CBC w/ diff",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-15",
+      "value": 11.8,
+      "said": "11.8",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": "high",
+      "place": 0.8071428571428572,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd667597a48fe5b9dd0a965dfbe3"
+    ],
+    "recorded": "WBC",
+    "code": "6690-2",
+    "labs": [
+     3
+    ],
+    "test": "WBC"
+   },
+   {
+    "key": "893eb4665294c1a193ad965dfbe3",
+    "name": "Cellularity",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1773165600000,
+      "day": "2026-03-11",
+      "said": "40%",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Epic MyChart export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "893eb4665294c1a193ad965dfbe3"
+    ],
+    "recorded": "Cellularity",
+    "code": "",
+    "labs": [
+     4
+    ],
+    "test": "Cellularity"
+   }
+  ]
+ }
+]

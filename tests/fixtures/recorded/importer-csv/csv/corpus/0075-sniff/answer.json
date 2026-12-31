@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "20000312",
+    "8:30 PM",
+    "Sodium",
+    "0,500",
+    "\u03bcg/L",
+    "10",
+    "17,5",
+    "L",
+    "Urine",
+    "",
+    "2823-3"
+   ],
+   [
+    "12.02.2001 x",
+    "",
+    "HGB",
+    "<5",
+    "mm/hr",
+    "3.5",
+    "17,5",
+    "",
+    "CMP",
+    "Northfield Lab (made up)",
+    "718-7"
+   ],
+   [
+    "2002-11-01T08:30:00Z",
+    "8:30 PM",
+    "Sodium",
+    "",
+    "ng/mL",
+    "3,5",
+    "",
+    "low",
+    "Urinalysis",
+    "",
+    "2823-3"
+   ],
+   [
+    "2003-07-07",
+    "8.15",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "mm/hr",
+    "3.5",
+    "17,5",
+    "normal",
+    "",
+    "",
+    "718-7"
+   ],
+   [
+    "2004-06-13 12:00 a.m.",
+    "12:00 a.m.",
+    "CRP",
+    "4",
+    "10^9/L",
+    "",
+    "17,5",
+    "normal",
+    "",
+    "Northfield Lab (made up)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

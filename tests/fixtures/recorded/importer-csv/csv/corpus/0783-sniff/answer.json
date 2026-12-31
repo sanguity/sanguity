@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "13.07.2000 7:05 AM",
+    "HGB",
+    "negativ",
+    "",
+    "100"
+   ],
+   [
+    "5/11/2001",
+    "Platelet Count",
+    "0,500",
+    "3.5",
+    "17,5"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Aug 12th 2003",
+    "Sodium",
+    "<5",
+    "",
+    "17,5"
+   ],
+   [
+    "",
+    "HGB",
+    "4,1",
+    "10",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

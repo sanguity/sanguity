@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-01-04T08:30:00Z",
+    "x",
+    "Hemoglobin",
+    "9 or 90",
+    "\u00b5mol/L",
+    "",
+    "",
+    "N",
+    "Lipid panel",
+    "",
+    "2823-3"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-06-28",
+    "23:59:59.5",
+    "Creatinine",
+    "",
+    "pg",
+    "",
+    "",
+    "H",
+    "CBC",
+    "",
+    "2823-3"
+   ],
+   [
+    "28 March 2003",
+    "12:00 a.m.",
+    "Hemoglobin",
+    "4.1",
+    "ng/mL",
+    "3,5",
+    "17,5",
+    "A",
+    "CMP",
+    "",
+    ""
+   ],
+   [
+    "2004-10-01",
+    "14h30",
+    "",
+    "12 H",
+    "pg",
+    "10",
+    "",
+    "L",
+    "Urine",
+    "Northfield Lab (made up)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

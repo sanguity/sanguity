@@ -1,0 +1,208 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 6,
+       "kinds": {
+        "document": 2,
+        "imaging": 1,
+        "immunization": 1,
+        "med": 1,
+        "stay": 1,
+        "visit": 1
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2025-03-04",
+       "to": "2025-10-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 6,
+     "documents": 2,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-10-01"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "12.1",
+      "v": 12.1,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "162",
+      "v": 162,
+      "flag": "H",
+      "lo": null,
+      "hi": 130,
+      "edge": "<",
+      "range": "< 130",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "attachments/chest-xr.pdf",
+    "attachments/discharge-summary.pdf",
+    "patient-everything.json"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "document": 2,
+     "imaging": 1,
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "stay": 1,
+     "visit": 1
+    },
+    "series": 6,
+    "results": 6,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 2
+   },
+   "range": {
+    "from": "2025-03-04",
+    "to": "2025-10-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

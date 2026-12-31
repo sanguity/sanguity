@@ -1,0 +1,57 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "12-Aug-00 8:15 PM",
+    "Creatinine",
+    "9 or 90",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "200110010830",
+    "HGB",
+    "9 or 90",
+    "mm/hr",
+    "a, b; c"
+   ],
+   [
+    "March 11",
+    "2002",
+    "Glucose",
+    "140",
+    "g/dL"
+   ],
+   [
+    "04/09/2003",
+    "Hemoglobin",
+    "4",
+    "mmol/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

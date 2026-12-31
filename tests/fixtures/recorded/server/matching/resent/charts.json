@@ -1,0 +1,291 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "7ae8bfe7acf0607ec62e9464dde2",
+    "name": "Made elsewhere",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770627600000,
+      "day": "2026-02-09",
+      "value": 100.0,
+      "said": "100",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1770627600000,
+      "day": "2026-02-09",
+      "value": 105.0,
+      "said": "105",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "7ae8bfe7acf0607ec62e9464dde2"
+    ],
+    "recorded": "Made elsewhere",
+    "code": "1005-5",
+    "labs": [
+     0,
+     5
+    ],
+    "test": "Made elsewhere"
+   },
+   {
+    "key": "b4eca2028c2ea466c40f9464dde2",
+    "name": "Made older",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770109200000,
+      "day": "2026-02-03",
+      "value": 100.0,
+      "said": "100",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b4eca2028c2ea466c40f9464dde2"
+    ],
+    "recorded": "Made older",
+    "code": "1002-2",
+    "labs": [
+     1
+    ],
+    "test": "Made older"
+   },
+   {
+    "key": "22efcc788bb1fe85cae99464dde2",
+    "name": "Made unchanged",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770454800000,
+      "day": "2026-02-07",
+      "value": 100.0,
+      "said": "100",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "22efcc788bb1fe85cae99464dde2"
+    ],
+    "recorded": "Made unchanged",
+    "code": "1004-4",
+    "labs": [
+     2
+    ],
+    "test": "Made unchanged"
+   },
+   {
+    "key": "457b82e624987b9dbecb9464dde2",
+    "name": "Made unsure",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770282000000,
+      "day": "2026-02-05",
+      "value": 105.0,
+      "said": "105",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "457b82e624987b9dbecb9464dde2"
+    ],
+    "recorded": "Made unsure",
+    "code": "1003-3",
+    "labs": [
+     3
+    ],
+    "test": "Made unsure"
+   },
+   {
+    "key": "619c996523b815e84e5b9464dde2",
+    "name": "Made updated",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 105.0,
+      "said": "105",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "619c996523b815e84e5b9464dde2"
+    ],
+    "recorded": "Made updated",
+    "code": "1001-1",
+    "labs": [
+     4
+    ],
+    "test": "Made updated"
+   },
+   {
+    "key": "9e593d5b4472a780737f9464dde2",
+    "name": "Made ranged",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770454800000,
+      "day": "2026-02-07",
+      "value": 100.0,
+      "said": "100",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.7672413793103449,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "9e593d5b4472a780737f9464dde2"
+    ],
+    "recorded": "Made ranged",
+    "code": "1004-4",
+    "labs": [
+     6
+    ],
+    "test": "Made ranged"
+   }
+  ]
+ }
+]

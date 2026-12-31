@@ -1,0 +1,446 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "documents",
+    "detail": {
+     "change": "add",
+     "count": 1
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "documents",
+    "detail": {
+     "change": "add",
+     "count": 1
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797009060,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "Referral letter"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "vmG7S1XqgnKcS-86v2PUbg"
+   },
+   {
+    "id": 5,
+    "at": 1797009060,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "Scan of 5 pages"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "NwwdiCz8mMqY2Ls-MlOX3w"
+   }
+  ]
+ },
+ "doc_catalog": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "key_hash": "f2adcc0ef170d07a50e9b696179a7a71",
+    "key": "documents:0ca8f12c7c10f9a22d5012ad591ae041",
+    "body": {
+     "kind": "other",
+     "filed": false
+    },
+    "created_by": 1,
+    "created": 1797008520,
+    "changed_by": null,
+    "changed": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "key_hash": "95a313496d4f0305e2d7eed4ab4061f8",
+    "key": "documents:8803ebf2e4862b935d35483212adf838",
+    "body": {
+     "kind": "other",
+     "filed": false
+    },
+    "created_by": 1,
+    "created": 1797008580,
+    "changed_by": null,
+    "changed": null
+   }
+  ]
+ },
+ "document_text": {
+  "new": [
+   {
+    "doc_id": "NwwdiCz8mMqY2Ls-MlOX3w",
+    "state": "found",
+    "source": "ocr",
+    "why": null,
+    "pages": 5,
+    "read": 5,
+    "capped": null,
+    "langs": "eng",
+    "tries": 1,
+    "at": 1797009060,
+    "body": "Quorvelin 5 mg\n\nQuorvelin 5 mg\n\nQuorvelin 5 mg\n\nQuorvelin 5 mg\n\nQuorvelin 5 mg"
+   },
+   {
+    "doc_id": "vmG7S1XqgnKcS-86v2PUbg",
+    "state": "none",
+    "source": null,
+    "why": null,
+    "pages": 1,
+    "read": 1,
+    "capped": null,
+    "langs": "eng",
+    "tries": 1,
+    "at": 1797009060,
+    "body": null
+   }
+  ]
+ },
+ "documents": {
+  "new": [
+   {
+    "id": "vmG7S1XqgnKcS-86v2PUbg",
+    "profile_id": 1,
+    "path": "<data>/profiles/1/uploads/2/7fc0f79bdf3e1b5283557d479fd39e51",
+    "ext": "pdf",
+    "import_id": 1,
+    "sha": "0ca8f12c7c10f9a22d5012ad591ae041",
+    "rules_run": 0
+   },
+   {
+    "id": "NwwdiCz8mMqY2Ls-MlOX3w",
+    "profile_id": 1,
+    "path": "<data>/profiles/1/uploads/4/af7ef5885fc429a1ffd53f3da2c089e2",
+    "ext": "pdf",
+    "import_id": 2,
+    "sha": "8803ebf2e4862b935d35483212adf838",
+    "rules_run": 0
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-03-02",
+     "k": "document",
+     "title": "Referral letter",
+     "sub": "Added on Documents",
+     "key": "documents:0ca8f12c7c10f9a22d5012ad591ae041"
+    },
+    "detail": {
+     "type": "file",
+     "url": "api/profiles/1/documents/vmG7S1XqgnKcS-86v2PUbg",
+     "ext": "pdf",
+     "src": "Added on Documents"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "f2adcc0ef170d07a50e9b696179a7a71"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 2,
+    "body": {
+     "t": "2026-12-11T12:03:00",
+     "k": "document",
+     "title": "Scan of 5 pages",
+     "sub": "Added on Documents",
+     "key": "documents:8803ebf2e4862b935d35483212adf838"
+    },
+    "detail": {
+     "type": "file",
+     "url": "api/profiles/1/documents/NwwdiCz8mMqY2Ls-MlOX3w",
+     "ext": "pdf",
+     "src": "Added on Documents"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "95a313496d4f0305e2d7eed4ab4061f8"
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008520,
+    "origin": "manual",
+    "format": "documents",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     }
+    },
+    "name": null,
+    "created_by": 1
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "manual",
+    "format": "documents",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     }
+    },
+    "name": null,
+    "created_by": 1
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Rosalind Fictional",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 4,
+    "settings_seeded": 0,
+    "uid": "a18938dcc8f2c2917bb445dfe9820302"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 2
+   },
+   {
+    "name": "profiles",
+    "seq": 1
+   },
+   {
+    "name": "uploads",
+    "seq": 7
+   },
+   {
+    "name": "events",
+    "seq": 2
+   },
+   {
+    "name": "doc_catalog",
+    "seq": 2
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 5861,
+    "manifest": [
+     {
+      "f": "7fc0f79bdf3e1b5283557d479fd39e51",
+      "p": "Referral letter.pdf",
+      "n": 5861
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "created": 1797008580,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 5,
+    "bytes": 25820,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "created": 1797008580,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 28392,
+    "manifest": [
+     {
+      "f": "af7ef5885fc429a1ffd53f3da2c089e2",
+      "p": "Scan of 5 pages.pdf",
+      "n": 28392
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "created": 1797008640,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "created": 1797008640,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5861,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "created": 1797009060,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 10,
+    "manifest": null,
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/2/7fc0f79bdf3e1b5283557d479fd39e51",
+   "sealed": true,
+   "bytes": 5861,
+   "sha256": "3ba7b839bcfb162c52d4003bda2b391a81bc9043539a242368cbafc6a2e11211"
+  },
+  {
+   "path": "profiles/1/uploads/4/af7ef5885fc429a1ffd53f3da2c089e2",
+   "sealed": true,
+   "bytes": 28392,
+   "sha256": "889e4bd4a251180d8063cb5959d47ea18d8a6272c1d60807310628b6aef8cfd2"
+  }
+ ],
+ "folders": [],
+ "temporary": [
+  "scan/0"
+ ]
+}

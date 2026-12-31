@@ -1,0 +1,446 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-12-13T14:05:00+01:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1a76654ed0fb414a",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-12-13T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2001-12-13",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2004-03-04T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e1a9ed3d359cfbca",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2004-03-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2004-03-04",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2006-07-13T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:8f890a0d705d9029",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2006-07-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2006-07-13",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2009-11-12T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ef338c788f476f6d",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2009-11-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2009-11-12",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2011-04-04T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:f33e522969c70fd3",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2011-04-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2011-04-04",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2014-06-11T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:bcc0a8e8515b29f5",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2014-06-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2014-06-11",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2015-03-13T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6c020cb7d648f831",
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2015-03-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2015-03-13",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2001-12-13 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2004-03-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "140",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2006-07-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4,1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2009-11-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2011-04-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "Positive",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2014-06-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2015-03-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2015-03-13T12:00:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2004-03-04T12:00:00",
+      140,
+      null,
+      null,
+      "",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2009-11-12T12:00:00",
+      "negativ"
+     ],
+     [
+      "2011-04-04T12:00:00",
+      "Positive"
+     ],
+     [
+      "2014-06-11T12:00:00",
+      "negativ"
+     ]
+    ]
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2006-07-13T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4,1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2001-12-13T14:05:00+01:00",
+      "negativ"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 23 names the columns again in another order, so it and the 1 row after it weren't read. Upload them as a file of their own.",
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 4 ('31/31/2025'), l.csv line 14 ('31/31/2025').",
+  "Skipped 1 row with no date: l.csv line 6.",
+  "Skipped 1 row repeating the column names: l.csv line 7.",
+  "Skipped 3 rows with no test name: l.csv line 12, l.csv line 18, l.csv line 21.",
+  "Skipped 1 row with no value: l.csv line 16.",
+  "4 values aren't a number, so they were kept as a text result, not charted: l.csv line 5 ('negativ'), l.csv line 13 ('negativ'), l.csv line 15 ('Positive'), l.csv line 19 ('negativ')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "04.03.2004",
+    "items": [
+     "3 April 2004, month first",
+     "4 March 2004, day first"
+    ],
+    "n": 2,
+    "as": "day first",
+    "chosen": false
+   },
+   "/": {
+    "sample": "11/04/12",
+    "items": [
+     "4 November 2012, month first",
+     "11 April 2012, day first"
+    ],
+    "n": 1,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

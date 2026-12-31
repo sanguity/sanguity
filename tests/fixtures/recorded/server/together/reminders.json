@@ -1,0 +1,98 @@
+{
+ "listing": [],
+ "moments": [],
+ "open": [],
+ "sent": [],
+ "scheduled": {},
+ "counts": {},
+ "supply": [
+  {
+   "key": "atorvastatin",
+   "name": "Atorvastatin 20 mg tablet",
+   "basis": "days",
+   "end": "2026-02-08",
+   "days_left": -280,
+   "left": null,
+   "unit": null,
+   "fill": {
+    "t": "2026-01-09",
+    "supply": 30,
+    "quantity": null,
+    "ids": [
+     101
+    ],
+    "pharmacies": [
+     "Maple Street Pharmacy (fictional)"
+    ]
+   },
+   "low": false,
+   "ended": true,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": null,
+   "remind": false,
+   "off": false
+  },
+  {
+   "key": "lisinopril",
+   "name": "Lisinopril 10 MG Oral Tablet",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "No fill in the records",
+   "remind": false,
+   "off": false
+  },
+  {
+   "key": "metformin",
+   "name": "Metformin 500 mg tablet",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "The fills don't give a days' supply or quantity",
+   "remind": false,
+   "off": false
+  },
+  {
+   "key": "ondansetron",
+   "name": "Ondansetron 8 mg tablet",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "The fills don't give a days' supply or quantity",
+   "remind": false,
+   "off": false
+  }
+ ],
+ "remind_due": [],
+ "feed": {
+  "address": "api/profiles/1/calendar.ics?token=y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:07ed0d118ef228fbe6c70dade7633d2d@sanguity\r\nDTSTAMP:20261115T123900Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:84b85706deef1b6524b79dc950013754@sanguity\r\nDTSTAMP:20261115T123900Z\r\nDTSTART:20270212T153000Z\r\nDTEND:20270212T163000Z\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Fictional\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:07ed0d118ef228fbe6c70dade7633d2d@sanguity\r\nDTSTAMP:20261115T123900Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Doctor visit\r\nDESCRIPTION:With Dr. Avery Lin\\nFrom Sanguity data or export\\nOpen Sanguity\r\n : http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nLOCATION:Riverbend Cancer Center\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:84b85706deef1b6524b79dc950013754@sanguity\r\nDTSTAMP:20261115T123900Z\r\nDTSTART:20270212T153000Z\r\nDTEND:20270212T163000Z\r\nSUMMARY:Annual physical\r\nDESCRIPTION:With Dr. Priya Lindqvist\\nFrom FHIR records (Apple Health\\, Blu\r\n e Button\\, patient portals)\\nOpen Sanguity: http://sanguity.example/?profi\r\n le=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nLOCATION:Harbor View Clinic\\, Building B\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ }
+}

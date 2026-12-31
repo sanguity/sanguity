@@ -1,0 +1,85 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-09-01 Made-up visit note.pdf",
+    {
+     "~bytes": [
+      38,
+      "feed7c5ca74ba34c5ad5acfa8dda38bee493b856e6c446e5958c542f54e991d9"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-09-03 Made-up care plan.png",
+    {
+     "~bytes": [
+      69,
+      "c9b27a65dd17d8157b51d36d36b54305ec13cea89152ba0e24b5465eb3cbb0c7"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-09-04 Made-up broken picture.png",
+    {
+     "~bytes": [
+      30,
+      "bb44c3adfc156a766dc8b6c0a7c3cc0b311965464b4db7a6893e519ea559b59a"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "tr1S7kHzWkHWPU8IwJZ81w",
+   "BET4zSxlxzofrqeim7ddLQ",
+   "qxNr3IwwcxeXfmbM0z4QjQ"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-09-04 Made-up broken picture.png",
+     {
+      "~bytes": [
+       30,
+       "bb44c3adfc156a766dc8b6c0a7c3cc0b311965464b4db7a6893e519ea559b59a"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ],
+    [
+     "2026-09-01 Made-up visit note.pdf",
+     {
+      "~bytes": [
+       38,
+       "feed7c5ca74ba34c5ad5acfa8dda38bee493b856e6c446e5958c542f54e991d9"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ],
+    [
+     "2026-09-03 Made-up care plan.png",
+     {
+      "~bytes": [
+       69,
+       "c9b27a65dd17d8157b51d36d36b54305ec13cea89152ba0e24b5465eb3cbb0c7"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ]
+   ]
+  }
+ }
+}

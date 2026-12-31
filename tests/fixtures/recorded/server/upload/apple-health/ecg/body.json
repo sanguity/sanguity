@@ -1,0 +1,196 @@
+{
+ "watch": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC-0400",
+  "last_payload": "2026-11-01T09:00:00-04:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-10-03",
+      900
+     ]
+    ]
+   }
+  ],
+  "exercise": [],
+  "ecg": [
+   {
+    "key": "ecg:682f8a18a654dde3",
+    "type": "ecg",
+    "start": "2026-09-12T12:15:04+00:00",
+    "end": "2026-09-12T12:15:34+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Sinus Rhythm",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:97ca81145b6acb4a",
+    "type": "irregular_rhythm",
+    "start": "2026-10-03T03:05:00+00:00",
+    "end": "2026-10-03T05:15:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:3e85faa9065d3ef6",
+    "type": "ecg",
+    "start": "2026-10-04T01:40:31+00:00",
+    "end": "2026-10-04T01:41:01+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Atrial Fibrillation",
+    "symptoms": "Rapid, pounding, or fluttering heartbeat",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:1aec89989193118b",
+    "type": "irregular_rhythm",
+    "start": "2026-10-19T07:30:00+00:00",
+    "end": "2026-10-19T09:10:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:aab3d14a0dc433ad",
+    "type": "ecg",
+    "start": "2026-10-20T11:02:50+00:00",
+    "end": "2026-10-20T11:03:20+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Inconclusive",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   }
+  ]
+ },
+ "left": [],
+ "page": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC-0400",
+  "last_payload": "2026-11-01T09:00:00-04:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-10-03",
+      900
+     ]
+    ]
+   }
+  ],
+  "exercise": [],
+  "ecg": [
+   {
+    "key": "ecg:682f8a18a654dde3",
+    "type": "ecg",
+    "start": "2026-09-12T12:15:04+00:00",
+    "end": "2026-09-12T12:15:34+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Sinus Rhythm",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:97ca81145b6acb4a",
+    "type": "irregular_rhythm",
+    "start": "2026-10-03T03:05:00+00:00",
+    "end": "2026-10-03T05:15:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:3e85faa9065d3ef6",
+    "type": "ecg",
+    "start": "2026-10-04T01:40:31+00:00",
+    "end": "2026-10-04T01:41:01+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Atrial Fibrillation",
+    "symptoms": "Rapid, pounding, or fluttering heartbeat",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:1aec89989193118b",
+    "type": "irregular_rhythm",
+    "start": "2026-10-19T07:30:00+00:00",
+    "end": "2026-10-19T09:10:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:aab3d14a0dc433ad",
+    "type": "ecg",
+    "start": "2026-10-20T11:02:50+00:00",
+    "end": "2026-10-20T11:03:20+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Inconclusive",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   }
+  ],
+  "hrZones": {
+   "basis": null,
+   "maxHr": null,
+   "workouts": false
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": false,
+   "can_change": true,
+   "since": null,
+   "ready": false,
+   "deletion": null,
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": null,
+ "growth": null,
+ "without tables": null
+}

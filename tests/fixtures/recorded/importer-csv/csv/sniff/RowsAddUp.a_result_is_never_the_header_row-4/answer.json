@@ -1,0 +1,47 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Low",
+   "Hinweis"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Low",
+   "Hinweis"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Kalium",
+    "negativ",
+    "",
+    "low"
+   ],
+   [
+    "2025-03-15",
+    "Kalium",
+    "4.4",
+    "3.5",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

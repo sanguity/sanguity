@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-03-01",
+    "x",
+    "Glucose",
+    "<5",
+    "x10E3/uL",
+    "10",
+    "5.1",
+    "L",
+    "Urine",
+    "",
+    "718-7"
+   ],
+   [
+    "2001-03-01 14:05+01:00",
+    "7:05 AM",
+    "Kalium",
+    "7.0",
+    "%",
+    "10",
+    "",
+    "?",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "11-Feb-02 8:15 PM",
+    "8.15",
+    "Kalium",
+    "",
+    "\u03bcg/L",
+    "10",
+    "17,5",
+    "",
+    "CMP + UA",
+    "",
+    "2823-3"
+   ],
+   [
+    "2003-08-28",
+    "8.15",
+    "CRP",
+    "7.0",
+    "",
+    "3.5",
+    "17,5",
+    "?",
+    "CMP + UA",
+    "",
+    ""
+   ],
+   [
+    "28-Jul-04 8:15 PM",
+    "",
+    "CRP",
+    "1,250",
+    "mm/hr",
+    "10",
+    "5.1",
+    "Critical High",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

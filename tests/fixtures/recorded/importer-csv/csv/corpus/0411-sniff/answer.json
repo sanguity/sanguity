@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-05-18 14:05+01:00",
+    "CRP",
+    "7.0",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "2002-10-28 14:05+01:00",
+    "HGB",
+    "<5",
+    "",
+    "two lines"
+   ],
+   [
+    "2003-10-09",
+    "Sodium",
+    "4",
+    "H",
+    "xxxxx"
+   ],
+   [
+    "Sep 13, 2004",
+    "Zorb",
+    "Positive",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

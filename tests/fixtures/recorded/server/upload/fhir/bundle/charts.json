@@ -1,0 +1,255 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "c9242a8c76d2adbd6a419464dde2",
+    "name": "Blood pressure, diastolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-04",
+      "value": 82.0,
+      "said": "82",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c9242a8c76d2adbd6a419464dde2"
+    ],
+    "recorded": "Blood pressure, diastolic",
+    "code": "8462-4",
+    "labs": [
+     0
+    ],
+    "test": "Blood pressure, diastolic"
+   },
+   {
+    "key": "75959a818052b705fa7f9464dde2",
+    "name": "Blood pressure, systolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-04",
+      "value": 128.0,
+      "said": "128",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "75959a818052b705fa7f9464dde2"
+    ],
+    "recorded": "Blood pressure, systolic",
+    "code": "8480-6",
+    "labs": [
+     1
+    ],
+    "test": "Blood pressure, systolic"
+   },
+   {
+    "key": "d034c48e42d4c1a411d79464dde2",
+    "name": "Hemoglobin",
+    "panel": "CBC with differential",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 12.1,
+      "said": "12.1",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.07499999999999996,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d79464dde2"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     2
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "dfb3231bcb29ca463d859464dde2",
+    "name": "LDL cholesterol",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 162.0,
+      "said": "162",
+      "low": null,
+      "high": 130.0,
+      "range_said": "< 130",
+      "flag": "high",
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb3231bcb29ca463d859464dde2"
+    ],
+    "recorded": "LDL Cholesterol",
+    "code": "13457-7",
+    "labs": [
+     3
+    ],
+    "test": "LDL Cholesterol"
+   },
+   {
+    "key": "536f1a52ca901681c0019464dde2",
+    "name": "Platelets",
+    "panel": "CBC with differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 455.0,
+      "said": "455",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 0.86,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "536f1a52ca901681c0019464dde2"
+    ],
+    "recorded": "Platelet Count",
+    "code": "777-3",
+    "labs": [
+     4
+    ],
+    "test": "Platelet Count"
+   },
+   {
+    "key": "10edd0471c6debc7abd19464dde2",
+    "name": "Color of Urine",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1741103400000,
+      "day": "2025-03-04",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "10edd0471c6debc7abd19464dde2"
+    ],
+    "recorded": "Color of Urine",
+    "code": "5778-6",
+    "labs": [
+     5
+    ],
+    "test": "Color of Urine"
+   }
+  ]
+ }
+]

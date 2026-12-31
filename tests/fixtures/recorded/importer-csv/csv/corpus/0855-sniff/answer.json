@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "12-Dec-00 8:15 PM",
+    "Zorb",
+    "4",
+    "1",
+    "K/uL",
+    ""
+   ],
+   [
+    "Jan 7th 2001",
+    "CRP",
+    "4.1",
+    "%",
+    "adult 0-4",
+    "N"
+   ],
+   [
+    "Jan 7th 2001",
+    "CRP",
+    "4.1",
+    "%",
+    "adult 0-4",
+    "N"
+   ],
+   [
+    "2002-08-12",
+    "HGB",
+    "18,1 g/dL H",
+    "fL",
+    "adult 0-4",
+    "Critical High"
+   ],
+   [
+    "",
+    "Creatinine",
+    "Positive",
+    "g/dL",
+    "(0-4)",
+    "Critical High"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

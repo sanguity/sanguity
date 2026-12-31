@@ -1,0 +1,244 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "ed9eabe1c6ee960e2f098355828e",
+    "name": "ALT",
+    "panel": "Made panel",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1790845200000,
+      "day": "2026-10-01",
+      "value": 20.0,
+      "said": "20",
+      "low": 7.0,
+      "high": 56.0,
+      "range_said": "7\u201356",
+      "flag": null,
+      "place": 0.38265306122448983,
+      "source": "Sanguity data file",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1790845200000,
+      "day": "2026-10-01",
+      "value": 25.0,
+      "said": "25",
+      "low": 7.0,
+      "high": 56.0,
+      "range_said": "7\u201356",
+      "flag": null,
+      "place": 0.4336734693877551,
+      "source": "Sanguity data file",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ed9eabe1c6ee960e2f098355828e",
+     "f8e2ae6b780702981e7a8355828e"
+    ],
+    "recorded": "ALT",
+    "code": "",
+    "labs": [
+     0,
+     4
+    ],
+    "test": "ALT"
+   },
+   {
+    "key": "1bd4bfd8ff638d9a03ee8355828e",
+    "name": "Potassium",
+    "panel": "Made panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1790845200000,
+      "day": "2026-10-01",
+      "value": 4.1,
+      "said": "4.1",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.4374999999999999,
+      "source": "Sanguity data file",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ],
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1bd4bfd8ff638d9a03ee8355828e"
+    ],
+    "recorded": "Potassium",
+    "code": "",
+    "labs": [
+     1,
+     5
+    ],
+    "test": "Potassium"
+   },
+   {
+    "key": "0cdce586c744cd6b2daf8355828e",
+    "name": "Triglycerides",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1790845200000,
+      "day": "2026-10-01",
+      "value": 100.0,
+      "said": "100",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data file",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "0cdce586c744cd6b2daf8355828e"
+    ],
+    "recorded": "Triglycerides",
+    "code": "",
+    "labs": [
+     2
+    ],
+    "test": "Triglycerides"
+   },
+   {
+    "key": "8ee45c09272f81c1eda88355828e",
+    "name": "Made-up culture",
+    "panel": "Made panel",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1790845200000,
+      "day": "2026-10-01",
+      "said": "Detected",
+      "flag": "flagged",
+      "range_said": "Not detected",
+      "unknown": false,
+      "other": false,
+      "source": "Sanguity data file",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "8ee45c09272f81c1eda88355828e"
+    ],
+    "recorded": "Made-up culture",
+    "code": "",
+    "labs": [
+     3
+    ],
+    "test": "Made-up culture"
+   },
+   {
+    "key": "56a24e325e9921b525398355828e",
+    "name": "Triglycerides (U/L)",
+    "panel": "Made panel",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1790845200000,
+      "day": "2026-10-01",
+      "value": 30.0,
+      "said": "30",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data file",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "56a24e325e9921b525398355828e"
+    ],
+    "recorded": "Triglycerides (U/L)",
+    "code": "",
+    "labs": [
+     6
+    ],
+    "test": "Triglycerides"
+   }
+  ]
+ }
+]

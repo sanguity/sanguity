@@ -1,0 +1,258 @@
+{
+ "page": {
+  "source": "FHIR import",
+  "upcoming": [],
+  "problems": [
+   {
+    "name": "Allergy: Sulfa drugs (Rash)",
+    "type": "Allergy",
+    "date": "2025-05-20",
+    "status": "Active",
+    "src": "",
+    "substance": "Sulfa drugs",
+    "reactions": [
+     "Rash"
+    ],
+    "key": "fhir:AllergyIntolerance/fict-allergy-5"
+   },
+   {
+    "name": "Prediabetes",
+    "type": "Diagnosis",
+    "date": "2025-05-20",
+    "status": "Active",
+    "src": "",
+    "key": "fhir:Condition/fict-cond-3"
+   }
+  ],
+  "outOfPocket": {
+   "payments": []
+  },
+  "milestones": [],
+  "clinicWeights": [],
+  "imports": {
+   "1": {
+    "label": "Apple Health (export.xml)",
+    "origin": "upload",
+    "format": "apple-health",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2024-10-08T14:00:00-07:00",
+    "k": "immunization",
+    "title": "COVID-19 vaccine, updated formula",
+    "sub": "Lakeside Community Pharmacy",
+    "key": "fhir:Immunization/fict-imm-6",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-11T09:00:00-07:00",
+    "k": "procedure",
+    "title": "Colonoscopy",
+    "sub": "",
+    "end": "2025-03-11T09:40:00-07:00",
+    "key": "fhir:Procedure/fict-proc-7",
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-05-20T08:15:00-07:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-05-20",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-05-20T08:15:00-07:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "abn": 1,
+    "key": "fhir:labday:2025-05-20",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-05-21T12:00:00",
+    "k": "med",
+    "title": "Metformin 500 mg tablet",
+    "sub": "Take 1 tablet by mouth daily with breakfast \u00b7 Active",
+    "key": "fhir:MedicationRequest/fict-med-4",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "immunization",
+    "performer": "Lakeside Community Pharmacy",
+    "partial": true
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "Metabolic",
+    "n": 1,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-05-20T08:15:00-07:00",
+      104,
+      70,
+      99,
+      "H",
+      "104",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/dl",
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Heart rate (clinic)",
+    "unit": "bpm",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8867-4",
+    "key": "loinc:8867-4",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-05-20T08:05:00-07:00",
+      68,
+      null,
+      null,
+      "",
+      "68",
+      "FHIR"
+     ]
+    ],
+    "uk": "bpm"
+   }
+  ],
+  "costs": [],
+  "medications": [
+   {
+    "name": "Metformin 500 mg tablet",
+    "key": "metformin",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2025-05-21",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "Take 1 tablet by mouth daily with breakfast",
+      "title": "Metformin 500 mg tablet",
+      "status": "Active",
+      "prescriber": "Dr. Morgan Ellery",
+      "sources": [
+       "Dr. Morgan Ellery"
+      ],
+      "ids": [
+       5
+      ],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2025-05-21",
+    "stop": null
+   }
+  ],
+  "labNames": {
+   "Glucose, Blood": "Glucose"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "2": {
+    "type": "result",
+    "order": "Colonoscopy",
+    "name": "Colonoscopy",
+    "collected": "2025-03-11 09:00",
+    "resulted": "2025-03-11",
+    "provider": null,
+    "status": "Completed",
+    "lab": null,
+    "dx": [],
+    "rows": [],
+    "report": [
+     [
+      "Reason",
+      "Screening",
+      0
+     ],
+     [
+      "Outcome",
+      "Normal",
+      0
+     ],
+     [
+      "Notes",
+      "No polyps found.",
+      0
+     ]
+    ],
+    "comments": []
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": {
+  "imports": {},
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "journal": [],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-03-12",
+    "Creatinine",
+    "5.2 mg/dL",
+    "normal",
+    "two lines"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "31/31/2025",
+    "CRP",
+    "5.2 mg/dL",
+    "min",
+    "two lines"
+   ],
+   [
+    "Dec 12, 2003",
+    "Kalium",
+    "7.0",
+    "H",
+    "two lines"
+   ],
+   [
+    "1 Oct 2004",
+    "Hemoglobin",
+    "<5",
+    "H",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

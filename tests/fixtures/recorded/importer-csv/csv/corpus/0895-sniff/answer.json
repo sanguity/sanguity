@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-03-12",
+    "Creatinine",
+    "12 H",
+    "3,5",
+    "100"
+   ],
+   [
+    "200206280830",
+    "CRP",
+    "4.1",
+    "",
+    "17,5"
+   ],
+   [
+    "200206280830",
+    "CRP",
+    "4.1",
+    "",
+    "17,5"
+   ],
+   [
+    "20031211",
+    "Sodium",
+    "Positive",
+    "3.5",
+    "100"
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    "",
+    "10",
+    "17,5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,447 @@
+[
+ {
+  "role": "owner",
+  "zone": "America/New_York",
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d7b3706665",
+    "name": "Hemoglobin",
+    "panel": "CBC panel - Blood by Automated count",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.0,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1781095500000,
+      "day": "2026-06-10",
+      "value": 13.9,
+      "said": "13.9",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": null,
+      "place": 0.30000000000000004,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d7b3706665"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "c9242a8c76d2adbd6a41b3706665",
+    "name": "Blood pressure, diastolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 82.0,
+      "said": "82",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c9242a8c76d2adbd6a41b3706665"
+    ],
+    "recorded": "Blood pressure, diastolic",
+    "code": "8462-4",
+    "labs": [
+     1
+    ],
+    "test": "Blood pressure, diastolic"
+   },
+   {
+    "key": "75959a818052b705fa7fb3706665",
+    "name": "Blood pressure, systolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 128.0,
+      "said": "128",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "75959a818052b705fa7fb3706665"
+    ],
+    "recorded": "Blood pressure, systolic",
+    "code": "8480-6",
+    "labs": [
+     2
+    ],
+    "test": "Blood pressure, systolic"
+   },
+   {
+    "key": "5c6e3405eb316ed646e9b3706665",
+    "name": "Glucose",
+    "panel": "Basic metabolic panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 104.0,
+      "said": "104",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.8362068965517241,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c6e3405eb316ed646e9b3706665"
+    ],
+    "recorded": "Glucose, Blood",
+    "code": "2345-7",
+    "labs": [
+     3
+    ],
+    "test": "Glucose, Blood"
+   },
+   {
+    "key": "1f87f1613920ba554383b3706665",
+    "name": "Heart rate (clinic)",
+    "panel": "Vitals",
+    "unit": "bpm",
+    "points": [
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 72.0,
+      "said": "72",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1f87f1613920ba554383b3706665"
+    ],
+    "recorded": "Heart rate (clinic)",
+    "code": "8867-4",
+    "labs": [
+     4
+    ],
+    "test": "Heart rate (clinic)"
+   },
+   {
+    "key": "139a3331ad4b859b5e81b3706665",
+    "name": "Height",
+    "panel": "Vitals",
+    "unit": "in",
+    "points": [
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 68.9,
+      "said": "68.9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": "175 cm",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "139a3331ad4b859b5e81b3706665"
+    ],
+    "recorded": "Height",
+    "code": "8302-2",
+    "labs": [
+     5
+    ],
+    "test": "Height"
+   },
+   {
+    "key": "536f1a52ca901681c001b3706665",
+    "name": "Platelets",
+    "panel": "CBC panel - Blood by Automated count",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 455.0,
+      "said": "455",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 0.86,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "536f1a52ca901681c001b3706665"
+    ],
+    "recorded": "Platelet Count",
+    "code": "777-3",
+    "labs": [
+     6
+    ],
+    "test": "Platelet Count"
+   },
+   {
+    "key": "2cc1ff76d41daf4f1601b3706665",
+    "name": "Temperature",
+    "panel": "Vitals",
+    "unit": "\u00b0F",
+    "points": [
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 98.6,
+      "said": "98.6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": "37 \u00b0C",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "2cc1ff76d41daf4f1601b3706665"
+    ],
+    "recorded": "Temperature",
+    "code": "8310-5",
+    "labs": [
+     7
+    ],
+    "test": "Temperature"
+   },
+   {
+    "key": "cd667597a48fe5b9dd0ab3706665",
+    "name": "WBC",
+    "panel": "CBC panel - Blood by Automated count",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 7.1,
+      "said": "7.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.4714285714285714,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd667597a48fe5b9dd0ab3706665"
+    ],
+    "recorded": "WBC",
+    "code": "6690-2",
+    "labs": [
+     8
+    ],
+    "test": "WBC"
+   },
+   {
+    "key": "10edd0471c6debc7abd1b3706665",
+    "name": "Color of Urine",
+    "panel": "Basic metabolic panel",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "10edd0471c6debc7abd1b3706665"
+    ],
+    "recorded": "Color of Urine",
+    "code": "5778-6",
+    "labs": [
+     9
+    ],
+    "test": "Color of Urine"
+   }
+  ]
+ }
+]

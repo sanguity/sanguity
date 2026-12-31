@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Jul 4, 2000",
+    "Glucose",
+    "4.1",
+    "mg/dL",
+    ""
+   ],
+   [
+    "2001-06-12",
+    "Hemoglobin",
+    "12 H",
+    "ng/mL",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Glucose",
+    "Positive",
+    "mEq/L",
+    "two lines"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2004.4.13",
+    "HGB",
+    "4,1",
+    "\u00b5mol/L",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

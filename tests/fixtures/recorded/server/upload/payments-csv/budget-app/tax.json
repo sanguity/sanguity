@@ -1,0 +1,71 @@
+{
+ "years": [
+  {
+   "preview": {
+    "year": 2026,
+    "start": 1,
+    "label": "2026",
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "total": 1518.5,
+    "count": 5,
+    "care": 1332.5,
+    "careCount": 4,
+    "premiums": 186.0,
+    "premiumCount": 1,
+    "receipts": 0,
+    "missing": 5
+   },
+   "filename": "sanguity-tax-year-2026.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2026",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $1,332.50 in 4 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $186.00 in 1 payment) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $1,518.50 in 5 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 5) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 634.00 Td (Paid with an HSA: $80.00 in 2 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 612.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 594.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 594.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 590.00 m 558.00 590.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Dental) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 578.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 578.00 Td ($1,240.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 564.00 Td (Health insurance premiums) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 564.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 564.00 Td ($186.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 550.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 550.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 550.00 Td ($80.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 536.00 Td (Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 536.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 536.00 Td ($12.50) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 514.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 496.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 496.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 492.00 m 558.00 492.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 480.00 Td (Bright Smile Dental \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 480.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 480.00 Td ($1,240.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (Example Health Plan \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 466.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 466.00 Td ($186.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 452.00 Td (Lakeside Clinic \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 452.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 452.00 Td ($80.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 438.00 Td (Corner Pharmacy \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 438.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 438.00 Td ($12.50) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 414.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 402.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 390.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-03-02,Lakeside Clinic (fictional),Medical bills,40.00,HSA,From a payments file you uploaded,\r\n2,2026-03-02,Lakeside Clinic (fictional),Medical bills,40.00,HSA,From a payments file you uploaded,\r\n3,2026-03-09,Corner Pharmacy (fictional),Pharmacy,12.50,,From a payments file you uploaded,\r\n4,2026-04-03,Example Health Plan (fictional),Health insurance premiums,186.00,,From a payments file you uploaded,\r\n5,2026-04-15,Bright Smile Dental (fictional),Dental,1240.00,,From a payments file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  }
+ ]
+}

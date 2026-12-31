@@ -138,7 +138,8 @@ it (not with `--phone`), and a case whose folder can't be kept fails, here as an
 server logged is then compared too.
 
 **The reference** is what the 0.4.2 image records. `.github/workflows/recorder.yml` records it twice, its phone answers
-twice, and a checkout of `v0.4.2` once of each, and compares them; it runs on `rust`, where the recorder, its tests, the
+twice, and a checkout of `v0.4.2` once of each, and compares them, and the image's with the committed copies
+(`tests/fixtures/recorded/`, its README); it runs on `rust`, where the recorder, its tests, the
 fixtures or the server change. The recordings, the start-up folders and the comparison's words are kept as the run's
 `recordings`. Where a start-up case's `before.input.sha256` differs between two of them, `inputs.py A B` names the
 members of the two folders that differ, with size, mode and digest.

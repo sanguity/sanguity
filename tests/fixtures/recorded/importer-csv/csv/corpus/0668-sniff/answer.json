@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "x",
+    "Platelet Count",
+    "1,250",
+    "mg/dL",
+    "3.5",
+    "5.1",
+    "A",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "10.12.2001",
+    "",
+    "Sodium",
+    "12 H",
+    "x10^3/uL",
+    "3.5",
+    "100",
+    "?",
+    "CMP + UA",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2002-8-28",
+    "8:30 PM",
+    "Zorb",
+    "4",
+    "U/L",
+    "",
+    "100",
+    "A",
+    "CMP",
+    "",
+    ""
+   ],
+   [
+    "Sep 28",
+    "2003",
+    "12:00 a.m.",
+    "CRP",
+    "0",
+    "500",
+    "mEq/L",
+    "3",
+    "5",
+    "100",
+    ""
+   ],
+   [
+    "",
+    "7:05 AM",
+    "Zorb",
+    "140",
+    "mg/dL",
+    "10",
+    "17",
+    "5",
+    "A",
+    "Urine",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

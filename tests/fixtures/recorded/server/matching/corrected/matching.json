@@ -1,0 +1,4862 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1578,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1578
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogMSwgImtleSI6ICJmOnYxIiwgInQiOiAiMjAyNS0wNC0wMVQwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkFubnVhbCBwaHlzaWNhbCAoZmljdGlvbmFsKSIsICJzdWIiOiAiIn0sIHsiaWQiOiAyLCAia2V5IjogImY6djIiLCAidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDMsICJrZXkiOiAiZjp2MyIsICJ0IjogIjIwMjUtMDQtMTJUMDk6MDU6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJDbGluaWMgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNCwgImtleSI6ICJmOnY0IiwgInQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNSwgImtleSI6ICJmOnY1IiwgInQiOiAiMjAyNS0wNC0xM1QxMDowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIlNlY29uZCBkZXNrIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDYsICJrZXkiOiAiZjpsMSIsICJ0IjogIjIwMjUtMDQtMTVUMDk6MDA6MDAiLCAiayI6ICJsZXR0ZXIiLCAidGl0bGUiOiAiUmVzdWx0cyBsZXR0ZXIgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNywgImtleSI6ICJmOm0xIiwgInQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0IiwgInN1YiI6ICIifSwgeyJpZCI6IDgsICJrZXkiOiAiZjptMiIsICJ0IjogIjIwMjUtMDQtMjAiLCAiayI6ICJtZWQiLCAidGl0bGUiOiAiU3RlYWR5b2wgNSBtZyB0YWJsZXQiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW3sia2V5IjogImY6aGdiIiwgIm5hbWUiOiAiSGVtb2dsb2JpbiIsICJ1bml0IjogImcvZEwiLCAicGFuZWwiOiAiQ0JDIiwgInB0cyI6IFtbIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAxMy41LCAxMiwgMTYsICIiLCAiMTMuNSJdXSwgImxvaW5jIjogIjcxOC03In0sIHsia2V5IjogImY6aGdieCIsICJuYW1lIjogIkhHQi1YIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNS0wMVQwOTowMDowMCIsIDEzLjEsIDEyLCAxNiwgIiIsICIxMy4xIl1dfSwgeyJrZXkiOiAiZjp0aXRlci1hdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkFVL21MIiwgInBhbmVsIjogIkNCQyIsICJwdHMiOiBbWyIyMDI1LTA0LTAxVDA5OjAwOjAwIiwgMTMuNSwgMTIsIDE2LCAiIiwgIjEzLjUiXV19LCB7ImtleSI6ICJmOnRpdGVyLWJhdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkJBVS9tTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNC0wMlQwOTowMDowMCIsIDEzLjUsIDEyLCAxNiwgIiIsICIxMy41Il1dfV19"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [
+     {
+      "id": 1,
+      "key": "f:v1",
+      "t": "2025-04-01T09:00:00",
+      "k": "visit",
+      "title": "Annual physical (fictional)",
+      "sub": ""
+     },
+     {
+      "id": 2,
+      "key": "f:v2",
+      "t": "2025-04-11T09:00:00",
+      "k": "visit",
+      "title": "Follow-up (fictional)",
+      "sub": ""
+     },
+     {
+      "id": 3,
+      "key": "f:v3",
+      "t": "2025-04-12T09:05:00",
+      "k": "visit",
+      "title": "Clinic visit (fictional)",
+      "sub": ""
+     },
+     {
+      "id": 4,
+      "key": "f:v4",
+      "t": "2025-04-13T09:00:00",
+      "k": "visit",
+      "title": "First desk (fictional)",
+      "sub": ""
+     },
+     {
+      "id": 5,
+      "key": "f:v5",
+      "t": "2025-04-13T10:00:00",
+      "k": "visit",
+      "title": "Second desk (fictional)",
+      "sub": ""
+     },
+     {
+      "id": 6,
+      "key": "f:l1",
+      "t": "2025-04-15T09:00:00",
+      "k": "letter",
+      "title": "Results letter (fictional)",
+      "sub": ""
+     },
+     {
+      "id": 7,
+      "key": "f:m1",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Fictionamide 10 mg tablet",
+      "sub": ""
+     },
+     {
+      "id": 8,
+      "key": "f:m2",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Steadyol 5 mg tablet",
+      "sub": ""
+     }
+    ],
+    "details": {},
+    "costs": [],
+    "labs": [
+     {
+      "key": "f:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "pts": [
+       [
+        "2025-04-01T09:00:00",
+        13.5,
+        12,
+        16,
+        "",
+        "13.5"
+       ]
+      ],
+      "loinc": "718-7"
+     },
+     {
+      "key": "f:hgbx",
+      "name": "HGB-X",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "pts": [
+       [
+        "2025-05-01T09:00:00",
+        13.1,
+        12,
+        16,
+        "",
+        "13.1"
+       ]
+      ]
+     },
+     {
+      "key": "f:titer-au",
+      "name": "Fictional titer",
+      "unit": "AU/mL",
+      "panel": "CBC",
+      "pts": [
+       [
+        "2025-04-01T09:00:00",
+        13.5,
+        12,
+        16,
+        "",
+        "13.5"
+       ]
+      ]
+     },
+     {
+      "key": "f:titer-bau",
+      "name": "Fictional titer",
+      "unit": "BAU/mL",
+      "panel": "CBC",
+      "pts": [
+       [
+        "2025-04-02T09:00:00",
+        13.5,
+        12,
+        16,
+        "",
+        "13.5"
+       ]
+      ]
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:1",
+      "name": "HGB-X",
+      "unit": "g/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Hemoglobin",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       },
+       {
+        "name": "Hemoglobin A1c",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:2",
+      "name": "Fictional titer",
+      "unit": "AU/mL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:3",
+      "name": "Fictional titer",
+      "unit": "BAU/mL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [
+     {
+      "ref": "s:1",
+      "name": "HGB-X",
+      "unit": "g/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Hemoglobin",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       },
+       {
+        "name": "Hemoglobin A1c",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:2",
+      "name": "Fictional titer",
+      "unit": "AU/mL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "units": {
+    "asked": [
+     {
+      "ref": "u:3",
+      "of": [
+       3
+      ],
+      "kind": "split",
+      "test": "Fictional titer",
+      "name": "Fictional titer",
+      "unit": "BAU/mL",
+      "to_unit": "AU/mL",
+      "loinc": null,
+      "n": 1,
+      "exact": false,
+      "sure": false,
+      "may_alias": true,
+      "targets": [],
+      "apart": "Fictional titer",
+      "new_chart": true,
+      "renames": false,
+      "moves": false
+     }
+    ],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "letter": 1,
+      "med": 2,
+      "visit": 5
+     },
+     "series": 4,
+     "results": 4,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-04-01",
+     "to": "2025-05-01"
+    },
+    "samples": {
+     "events": {
+      "letter": [
+       {
+        "t": "2025-04-15T09:00:00",
+        "title": "Results letter (fictional)"
+       }
+      ],
+      "med": [
+       {
+        "t": "2025-04-20",
+        "title": "Fictionamide 10 mg tablet"
+       },
+       {
+        "t": "2025-04-20",
+        "title": "Steadyol 5 mg tablet"
+       }
+      ],
+      "visit": [
+       {
+        "t": "2025-04-13T10:00:00",
+        "title": "Second desk (fictional)"
+       },
+       {
+        "t": "2025-04-13T09:00:00",
+        "title": "First desk (fictional)"
+       },
+       {
+        "t": "2025-04-12T09:05:00",
+        "title": "Clinic visit (fictional)"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2025-05-01T09:00:00",
+       "name": "HGB-X",
+       "value": "13.1",
+       "unit": "g/dL"
+      },
+      {
+       "t": "2025-04-02T09:00:00",
+       "name": "Fictional titer",
+       "value": "13.5",
+       "unit": "BAU/mL"
+      },
+      {
+       "t": "2025-04-01T09:00:00",
+       "name": "Hemoglobin",
+       "value": "13.5",
+       "unit": "g/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 8,
+     "kinds": {
+      "letter": 1,
+      "med": 2,
+      "visit": 5
+     },
+     "series": 4,
+     "results": 4
+    },
+    "new": true,
+    "possible": [],
+    "labs": [
+     {
+      "ref": "s:1",
+      "name": "HGB-X",
+      "unit": "g/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Hemoglobin",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       },
+       {
+        "name": "Hemoglobin A1c",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:2",
+      "name": "Fictional titer",
+      "unit": "AU/mL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "units": [
+     {
+      "ref": "u:3",
+      "kind": "split",
+      "test": "Fictional titer",
+      "name": "Fictional titer",
+      "unit": "BAU/mL",
+      "to_unit": "AU/mL",
+      "loinc": null,
+      "n": 1,
+      "exact": false,
+      "sure": false,
+      "may_alias": true,
+      "targets": [],
+      "apart": "Fictional titer"
+     }
+    ],
+    "labs_first": true
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [
+    {
+     "id": 1,
+     "at": 1794744000,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 8,
+       "kinds": {
+        "letter": 1,
+        "med": 2,
+        "visit": 5
+       },
+       "series": 4,
+       "results": 4,
+       "documents": 0
+      },
+      "job": 1,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    }
+   ],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "target": "81c0788ebc006e413d383c5f36ab1d8a",
+     "target_key": "f:v2",
+     "action": "rename",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "k": "visit",
+       "t": "2025-04-11T09:00:00",
+       "title": "Follow-up (fictional)"
+      },
+      "title": "Our own name"
+     },
+     "created_by": 1,
+     "at": 1794744000
+    }
+   ],
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v1",
+      "t": "2025-04-01T09:00:00",
+      "k": "visit",
+      "title": "Annual physical (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "0d8042b3b142f69b5f9cc356b10e97bd"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v2",
+      "t": "2025-04-11T09:00:00",
+      "k": "visit",
+      "title": "Follow-up (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "603ea0cf2794a711e22aee54d686c9bf"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v3",
+      "t": "2025-04-12T09:05:00",
+      "k": "visit",
+      "title": "Clinic visit (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "7b66a896c04eb5938175fb93f6e0e697"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v4",
+      "t": "2025-04-13T09:00:00",
+      "k": "visit",
+      "title": "First desk (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "3c50fb8a3d0b41566df25acfb25222ad"
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v5",
+      "t": "2025-04-13T10:00:00",
+      "k": "visit",
+      "title": "Second desk (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "90224bfcb89013b37692d9acc7c3f5f2"
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:l1",
+      "t": "2025-04-15T09:00:00",
+      "k": "letter",
+      "title": "Results letter (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "c37bf7ea19ffc8f7a0011d67a86c6fa4"
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:m1",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Fictionamide 10 mg tablet",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "6e8cf01f060ca250d69f05295886a70b"
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:m2",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Steadyol 5 mg tablet",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "5188afd72f14a907f077ed19c13b0a35"
+    }
+   ],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1794744000,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 8,
+       "kinds": {
+        "letter": 1,
+        "med": 2,
+        "visit": 5
+       },
+       "series": 4,
+       "results": 4,
+       "documents": 0
+      },
+      "range": {
+       "from": "2025-04-01",
+       "to": "2025-05-01"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 1,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": 1794744000,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "fictionamide",
+      "name": "Fictionamide 10 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-10-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "UTC",
+      "answered": {
+       "latest": "2025-04-20",
+       "taken": [
+        {
+         "strength": "10mg",
+         "stopped": null,
+         "end": null
+        }
+       ]
+      }
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744000,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "steadyol",
+      "name": "Steadyol 5 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-10-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "UTC",
+      "answered": {
+       "latest": "2025-04-20",
+       "taken": [
+        {
+         "strength": "5mg",
+         "stopped": null,
+         "end": null
+        }
+       ]
+      }
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744000,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-04-01T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2025-05-01T09:00:00",
+      13.1,
+      12,
+      16,
+      "",
+      "13.1"
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2025-04-01T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2025-04-02T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    }
+   ],
+   "same_results": [],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "loinc": "718-7",
+      "n": 1
+     },
+     "key_hash": "01b6e6cce55dd1c7bb393d3d15864ba5"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:hgbx",
+      "name": "HGB-X",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "097fe6cf02c9910627826d6828ed9e99"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:titer-au",
+      "name": "Fictional titer",
+      "unit": "AU/mL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "3b9cc96a6d4eff4d3447d92318f71706"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:titer-bau",
+      "name": "Fictional titer",
+      "unit": "BAU/mL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "bd5f823dcb79138050d7cfa8e996222a"
+    }
+   ],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1578,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1578
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "created": 1794744060,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 597,
+     "manifest": [
+      {
+       "f": "f6c1f9810d387dd45ce301e94a2599ab",
+       "p": "data.json",
+       "n": 597
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogMSwgImtleSI6ICJmOnYxIiwgInQiOiAiMjAyNS0wNC0wMVQwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkFubnVhbCBwaHlzaWNhbCAoZmljdGlvbmFsKSIsICJzdWIiOiAiIn0sIHsiaWQiOiAyLCAia2V5IjogImY6djIiLCAidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDMsICJrZXkiOiAiZjp2MyIsICJ0IjogIjIwMjUtMDQtMTJUMDk6MDU6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJDbGluaWMgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNCwgImtleSI6ICJmOnY0IiwgInQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNSwgImtleSI6ICJmOnY1IiwgInQiOiAiMjAyNS0wNC0xM1QxMDowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIlNlY29uZCBkZXNrIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDYsICJrZXkiOiAiZjpsMSIsICJ0IjogIjIwMjUtMDQtMTVUMDk6MDA6MDAiLCAiayI6ICJsZXR0ZXIiLCAidGl0bGUiOiAiUmVzdWx0cyBsZXR0ZXIgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNywgImtleSI6ICJmOm0xIiwgInQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0IiwgInN1YiI6ICIifSwgeyJpZCI6IDgsICJrZXkiOiAiZjptMiIsICJ0IjogIjIwMjUtMDQtMjAiLCAiayI6ICJtZWQiLCAidGl0bGUiOiAiU3RlYWR5b2wgNSBtZyB0YWJsZXQiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW3sia2V5IjogImY6aGdiIiwgIm5hbWUiOiAiSGVtb2dsb2JpbiIsICJ1bml0IjogImcvZEwiLCAicGFuZWwiOiAiQ0JDIiwgInB0cyI6IFtbIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAxMy41LCAxMiwgMTYsICIiLCAiMTMuNSJdXSwgImxvaW5jIjogIjcxOC03In0sIHsia2V5IjogImY6aGdieCIsICJuYW1lIjogIkhHQi1YIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNS0wMVQwOTowMDowMCIsIDEzLjEsIDEyLCAxNiwgIiIsICIxMy4xIl1dfSwgeyJrZXkiOiAiZjp0aXRlci1hdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkFVL21MIiwgInBhbmVsIjogIkNCQyIsICJwdHMiOiBbWyIyMDI1LTA0LTAxVDA5OjAwOjAwIiwgMTMuNSwgMTIsIDE2LCAiIiwgIjEzLjUiXV19LCB7ImtleSI6ICJmOnRpdGVyLWJhdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkJBVS9tTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNC0wMlQwOTowMDowMCIsIDEzLjUsIDEyLCAxNiwgIiIsICIxMy41Il1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/2/f6c1f9810d387dd45ce301e94a2599ab",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJtZWRFbnRyaWVzIjogW3sia2V5IjogInN0ZWFkeW9sIiwgIm93biI6IGZhbHNlLCAiZG9zZSI6ICIyIHRhYmxldHMgYXQgbmlnaHQiLCAiYXQiOiA2fV0sICJzdXBwbHkiOiBbeyJtZWQiOiAic3RlYWR5b2wiLCAibmFtZSI6ICJTdGVhZHlvbCIsICJvZmYiOiB0cnVlLCAiYXQiOiA3fV0sICJjb3JyZWN0aW9ucyI6IHsiZWRpdHMiOiBbeyJhY3Rpb24iOiAicmVuYW1lIiwgImtleSI6ICJmOm0xIiwgInZhbHVlIjogeyJ3YXMiOiB7InQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0In0sICJ0aXRsZSI6ICJPdGhlcmFtaWRlIDUgbWcgdGFibGV0In0sICJhdCI6IDE3MDAwMDAwMDV9XX19"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [
+     {
+      "id": 90,
+      "key": "f:v9",
+      "t": "2025-07-01T09:00:00",
+      "k": "visit",
+      "title": "New visit (fictional)",
+      "sub": ""
+     }
+    ],
+    "details": {},
+    "costs": [],
+    "labs": [],
+    "medEntries": [
+     {
+      "key": "steadyol",
+      "own": false,
+      "dose": "2 tablets at night",
+      "at": 6
+     }
+    ],
+    "supply": [
+     {
+      "med": "steadyol",
+      "name": "Steadyol",
+      "off": true,
+      "at": 7
+     }
+    ],
+    "corrections": {
+     "edits": [
+      {
+       "action": "rename",
+       "key": "f:m1",
+       "value": {
+        "was": {
+         "t": "2025-04-20",
+         "k": "med",
+         "title": "Fictionamide 10 mg tablet"
+        },
+        "title": "Otheramide 5 mg tablet"
+       },
+       "at": 1700000005
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-07-01",
+     "to": "2025-07-01"
+    },
+    "samples": {
+     "events": {
+      "visit": [
+       {
+        "t": "2025-07-01T09:00:00",
+        "title": "New visit (fictional)"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "schedules": [
+     {
+      "title": "Fictionamide 10 mg tablet",
+      "reminds": true,
+      "to": "Otheramide 5 mg tablet"
+     }
+    ],
+    "restores": {
+     "corrections": 1,
+     "medEntries": 1,
+     "supply": 1
+    },
+    "corrects": {
+     "n": 3,
+     "items": [
+      {
+       "do": "med_change",
+       "title": "Steadyol 5 mg tablet"
+      },
+      {
+       "do": "med_supply",
+       "title": "Steadyol 5 mg tablet"
+      },
+      {
+       "do": "rename",
+       "title": "Fictionamide 10 mg tablet",
+       "t": "2025-04-20",
+       "to": "Otheramide 5 mg tablet"
+      }
+     ]
+    },
+    "med_changes": 2
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [
+    {
+     "id": 1,
+     "at": 1794744000,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 8,
+       "kinds": {
+        "letter": 1,
+        "med": 2,
+        "visit": 5
+       },
+       "series": 4,
+       "results": 4,
+       "documents": 0
+      },
+      "job": 1,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    },
+    {
+     "id": 2,
+     "at": 1794744060,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "visit": 1
+       },
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "job": 2,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0,
+      "restored": {
+       "corrections": 1,
+       "medEntries": 1,
+       "supply": 1
+      }
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    }
+   ],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "target": "81c0788ebc006e413d383c5f36ab1d8a",
+     "target_key": "f:v2",
+     "action": "rename",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "k": "visit",
+       "t": "2025-04-11T09:00:00",
+       "title": "Follow-up (fictional)"
+      },
+      "title": "Our own name"
+     },
+     "created_by": 1,
+     "at": 1794744000
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "target": "65ba781350612a6d014af43a78635f03",
+     "target_key": "f:m1",
+     "action": "rename",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "t": "2025-04-20",
+       "k": "med",
+       "title": "Fictionamide 10 mg tablet"
+      },
+      "title": "Otheramide 5 mg tablet"
+     },
+     "created_by": null,
+     "at": 1700000005
+    }
+   ],
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v1",
+      "t": "2025-04-01T09:00:00",
+      "k": "visit",
+      "title": "Annual physical (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "0d8042b3b142f69b5f9cc356b10e97bd"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v2",
+      "t": "2025-04-11T09:00:00",
+      "k": "visit",
+      "title": "Follow-up (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "603ea0cf2794a711e22aee54d686c9bf"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v3",
+      "t": "2025-04-12T09:05:00",
+      "k": "visit",
+      "title": "Clinic visit (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "7b66a896c04eb5938175fb93f6e0e697"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v4",
+      "t": "2025-04-13T09:00:00",
+      "k": "visit",
+      "title": "First desk (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "3c50fb8a3d0b41566df25acfb25222ad"
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v5",
+      "t": "2025-04-13T10:00:00",
+      "k": "visit",
+      "title": "Second desk (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "90224bfcb89013b37692d9acc7c3f5f2"
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:l1",
+      "t": "2025-04-15T09:00:00",
+      "k": "letter",
+      "title": "Results letter (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "c37bf7ea19ffc8f7a0011d67a86c6fa4"
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:m1",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Fictionamide 10 mg tablet",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "6e8cf01f060ca250d69f05295886a70b"
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:m2",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Steadyol 5 mg tablet",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "5188afd72f14a907f077ed19c13b0a35"
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "f:v9",
+      "t": "2025-07-01T09:00:00",
+      "k": "visit",
+      "title": "New visit (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-07-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "22ba18229091d73a9e2502310203d0cd"
+    }
+   ],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1794744000,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1794744060,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": {
+      "brought": {
+       "edits": {
+        "2": "1c748ea0a1a07ff2f98c7395072c5093dcd7fc0f952157e2df016870d79ad71a"
+       },
+       "med_entries": {
+        "1": "188116b746d5e90c7e5c0a4c611dab1fa325cc44b9fc155bc94c97e68a721318"
+       },
+       "med_supply": {
+        "1": "3fe8ea1a1a0da22338a01a4ba2ae04c8ad5bc8d1d8034c1cd6dffac1a3f0c53d"
+       }
+      },
+      "hung": {}
+     },
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 8,
+       "kinds": {
+        "letter": 1,
+        "med": 2,
+        "visit": 5
+       },
+       "series": 4,
+       "results": 4,
+       "documents": 0
+      },
+      "range": {
+       "from": "2025-04-01",
+       "to": "2025-05-01"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 1,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": 1794744000,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "visit": 1
+       },
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "range": {
+       "from": "2025-07-01",
+       "to": "2025-07-01"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "restored": {
+       "corrections": 1,
+       "medEntries": 1,
+       "supply": 1
+      },
+      "takes_back": 1,
+      "takes_back_meds": 2,
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 2,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": 1794744060,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "upload_id": 3,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744120,
+     "started": 1794744120,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "key": "steadyol",
+      "own": false,
+      "dose": "2 tablets at night"
+     },
+     "created_by": null,
+     "created_name": "",
+     "created": 6,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "fictionamide",
+      "name": "Fictionamide 10 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-10-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "UTC",
+      "answered": {
+       "latest": "2025-04-20",
+       "taken": [
+        {
+         "strength": "10mg",
+         "stopped": null,
+         "end": null
+        }
+       ]
+      }
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744000,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "steadyol",
+      "name": "Steadyol 5 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-10-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "UTC",
+      "answered": {
+       "latest": "2025-04-20",
+       "taken": [
+        {
+         "strength": "5mg",
+         "stopped": null,
+         "end": null
+        }
+       ]
+      }
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744000,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "med_supply": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "steadyol",
+      "name": "Steadyol",
+      "usual_days": null,
+      "usual_qty": null,
+      "counts": [],
+      "lead": null,
+      "remind": false,
+      "off": true
+     },
+     "created_by": null,
+     "created_name": "",
+     "created": 7,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 6,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-04-01T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2025-05-01T09:00:00",
+      13.1,
+      12,
+      16,
+      "",
+      "13.1"
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2025-04-01T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2025-04-02T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    }
+   ],
+   "same_results": [],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "loinc": "718-7",
+      "n": 1
+     },
+     "key_hash": "01b6e6cce55dd1c7bb393d3d15864ba5"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:hgbx",
+      "name": "HGB-X",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "097fe6cf02c9910627826d6828ed9e99"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:titer-au",
+      "name": "Fictional titer",
+      "unit": "AU/mL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "3b9cc96a6d4eff4d3447d92318f71706"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:titer-bau",
+      "name": "Fictional titer",
+      "unit": "BAU/mL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "bd5f823dcb79138050d7cfa8e996222a"
+    }
+   ],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1578,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1578
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "created": 1794744060,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 597,
+     "manifest": [
+      {
+       "f": "f6c1f9810d387dd45ce301e94a2599ab",
+       "p": "data.json",
+       "n": 597
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "created": 1794744120,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1414,
+     "manifest": [
+      {
+       "f": "c790183afb5f69fb4d3226033d0141c5",
+       "p": "data.json",
+       "n": 1414
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogMSwgImtleSI6ICJmOnYxIiwgInQiOiAiMjAyNS0wNC0wMVQwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkFubnVhbCBwaHlzaWNhbCAoZmljdGlvbmFsKSIsICJzdWIiOiAiIn0sIHsiaWQiOiAyLCAia2V5IjogImY6djIiLCAidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDMsICJrZXkiOiAiZjp2MyIsICJ0IjogIjIwMjUtMDQtMTJUMDk6MDU6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJDbGluaWMgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNCwgImtleSI6ICJmOnY0IiwgInQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNSwgImtleSI6ICJmOnY1IiwgInQiOiAiMjAyNS0wNC0xM1QxMDowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIlNlY29uZCBkZXNrIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDYsICJrZXkiOiAiZjpsMSIsICJ0IjogIjIwMjUtMDQtMTVUMDk6MDA6MDAiLCAiayI6ICJsZXR0ZXIiLCAidGl0bGUiOiAiUmVzdWx0cyBsZXR0ZXIgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNywgImtleSI6ICJmOm0xIiwgInQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0IiwgInN1YiI6ICIifSwgeyJpZCI6IDgsICJrZXkiOiAiZjptMiIsICJ0IjogIjIwMjUtMDQtMjAiLCAiayI6ICJtZWQiLCAidGl0bGUiOiAiU3RlYWR5b2wgNSBtZyB0YWJsZXQiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW3sia2V5IjogImY6aGdiIiwgIm5hbWUiOiAiSGVtb2dsb2JpbiIsICJ1bml0IjogImcvZEwiLCAicGFuZWwiOiAiQ0JDIiwgInB0cyI6IFtbIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAxMy41LCAxMiwgMTYsICIiLCAiMTMuNSJdXSwgImxvaW5jIjogIjcxOC03In0sIHsia2V5IjogImY6aGdieCIsICJuYW1lIjogIkhHQi1YIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNS0wMVQwOTowMDowMCIsIDEzLjEsIDEyLCAxNiwgIiIsICIxMy4xIl1dfSwgeyJrZXkiOiAiZjp0aXRlci1hdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkFVL21MIiwgInBhbmVsIjogIkNCQyIsICJwdHMiOiBbWyIyMDI1LTA0LTAxVDA5OjAwOjAwIiwgMTMuNSwgMTIsIDE2LCAiIiwgIjEzLjUiXV19LCB7ImtleSI6ICJmOnRpdGVyLWJhdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkJBVS9tTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNC0wMlQwOTowMDowMCIsIDEzLjUsIDEyLCAxNiwgIiIsICIxMy41Il1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/2/f6c1f9810d387dd45ce301e94a2599ab",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJtZWRFbnRyaWVzIjogW3sia2V5IjogInN0ZWFkeW9sIiwgIm93biI6IGZhbHNlLCAiZG9zZSI6ICIyIHRhYmxldHMgYXQgbmlnaHQiLCAiYXQiOiA2fV0sICJzdXBwbHkiOiBbeyJtZWQiOiAic3RlYWR5b2wiLCAibmFtZSI6ICJTdGVhZHlvbCIsICJvZmYiOiB0cnVlLCAiYXQiOiA3fV0sICJjb3JyZWN0aW9ucyI6IHsiZWRpdHMiOiBbeyJhY3Rpb24iOiAicmVuYW1lIiwgImtleSI6ICJmOm0xIiwgInZhbHVlIjogeyJ3YXMiOiB7InQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0In0sICJ0aXRsZSI6ICJPdGhlcmFtaWRlIDUgbWcgdGFibGV0In0sICJhdCI6IDE3MDAwMDAwMDV9XX19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/3/c790183afb5f69fb4d3226033d0141c5",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJjb3JyZWN0aW9ucyI6IHsiZWRpdHMiOiBbeyJhY3Rpb24iOiAiaGlkZSIsICJrZXkiOiAiZjp2MSIsICJ2YWx1ZSI6IHsid2FzIjogeyJ0IjogIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJBbm51YWwgcGh5c2ljYWwgKGZpY3Rpb25hbCkifX0sICJhdCI6IDE3MDAwMDAwMDB9LCB7ImFjdGlvbiI6ICJyZW5hbWUiLCAia2V5IjogImY6djIiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIn0sICJ0aXRsZSI6ICJOb3QgYSBmb2xsb3ctdXAifSwgImF0IjogMTcwMDAwMDAwMX0sIHsiYWN0aW9uIjogImRhdGUiLCAia2V5IjogImY6djMiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTEyVDA5OjA1OjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiQ2xpbmljIHZpc2l0IChmaWN0aW9uYWwpIn0sICJ0IjogIjIwMjAtMDEtMDFUMDk6MDA6MDAifSwgImF0IjogMTcwMDAwMDAwMn0sIHsiYWN0aW9uIjogIm1lcmdlIiwgImtleSI6ICJmOnY0IiwgInZhbHVlIjogeyJ3YXMiOiB7InQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkifSwgIm90aGVyIjogeyJ0IjogIjIwMjUtMDQtMTNUMTA6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJTZWNvbmQgZGVzayAoZmljdGlvbmFsKSJ9fSwgImF0IjogMTcwMDAwMDAwMywgIm90aGVyIjogImY6djUifSwgeyJhY3Rpb24iOiAia2luZF9ydWxlIiwgImtleSI6ICJydWxlOmZpY3Rpb25hbCIsICJ2YWx1ZSI6IHsiayI6ICJjb250YWN0IiwgImZyb20iOiAibGV0dGVyIiwgInRpdGxlIjogInJlc3VsdHMgbGV0dGVyIChmaWN0aW9uYWwpIiwgInNvdXJjZSI6ICJ1cGxvYWR8c2FuZ3VpdHkiLCAibGFiZWwiOiAiRmljdGlvbmFsIn0sICJhdCI6IDE3MDAwMDAwMDR9LCB7ImFjdGlvbiI6ICJyZW5hbWUiLCAia2V5IjogImY6djQiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTEzVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRmlyc3QgZGVzayAoZmljdGlvbmFsKSJ9LCAidGl0bGUiOiAiRmlyc3QgZGVzayAoZmljdGlvbmFsKSJ9LCAiYXQiOiAxNzAwMDAwMDA4fV19fQ=="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [
+     {
+      "id": 90,
+      "key": "f:v9",
+      "t": "2025-07-01T09:00:00",
+      "k": "visit",
+      "title": "New visit (fictional)",
+      "sub": ""
+     }
+    ],
+    "details": {},
+    "costs": [],
+    "labs": [],
+    "corrections": {
+     "edits": [
+      {
+       "action": "hide",
+       "key": "f:v1",
+       "value": {
+        "was": {
+         "t": "2025-04-01T09:00:00",
+         "k": "visit",
+         "title": "Annual physical (fictional)"
+        }
+       },
+       "at": 1700000000
+      },
+      {
+       "action": "rename",
+       "key": "f:v2",
+       "value": {
+        "was": {
+         "t": "2025-04-11T09:00:00",
+         "k": "visit",
+         "title": "Follow-up (fictional)"
+        },
+        "title": "Not a follow-up"
+       },
+       "at": 1700000001
+      },
+      {
+       "action": "date",
+       "key": "f:v3",
+       "value": {
+        "was": {
+         "t": "2025-04-12T09:05:00",
+         "k": "visit",
+         "title": "Clinic visit (fictional)"
+        },
+        "t": "2020-01-01T09:00:00"
+       },
+       "at": 1700000002
+      },
+      {
+       "action": "merge",
+       "key": "f:v4",
+       "value": {
+        "was": {
+         "t": "2025-04-13T09:00:00",
+         "k": "visit",
+         "title": "First desk (fictional)"
+        },
+        "other": {
+         "t": "2025-04-13T10:00:00",
+         "k": "visit",
+         "title": "Second desk (fictional)"
+        }
+       },
+       "at": 1700000003,
+       "other": "f:v5"
+      },
+      {
+       "action": "kind_rule",
+       "key": "rule:fictional",
+       "value": {
+        "k": "contact",
+        "from": "letter",
+        "title": "results letter (fictional)",
+        "source": "upload|sanguity",
+        "label": "Fictional"
+       },
+       "at": 1700000004
+      },
+      {
+       "action": "rename",
+       "key": "f:v4",
+       "value": {
+        "was": {
+         "t": "2025-04-13T09:00:00",
+         "k": "visit",
+         "title": "First desk (fictional)"
+        },
+        "title": "First desk (fictional)"
+       },
+       "at": 1700000008
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [
+     "90"
+    ],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-07-01",
+     "to": "2025-07-01"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [
+      {
+       "ref": "e:90",
+       "kind": "visit",
+       "t": "2025-07-01T09:00:00",
+       "title": "New visit (fictional)"
+      }
+     ],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "restores": {
+     "corrections": 6
+    },
+    "corrects": {
+     "n": 4,
+     "items": [
+      {
+       "do": "hide",
+       "title": "Annual physical (fictional)",
+       "t": "2025-04-01T09:00:00"
+      },
+      {
+       "do": "merge",
+       "title": "Second desk (fictional)",
+       "t": "2025-04-13T10:00:00",
+       "to": "First desk (fictional)"
+      },
+      {
+       "do": "date",
+       "title": "Clinic visit (fictional)",
+       "t": "2025-04-12T09:05:00",
+       "to": "2020-01-01T09:00:00"
+      },
+      {
+       "do": "kind_rule",
+       "title": "results letter (fictional)",
+       "to": "contact",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [
+      "90"
+     ],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [
+    {
+     "id": 1,
+     "at": 1794744000,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 8,
+       "kinds": {
+        "letter": 1,
+        "med": 2,
+        "visit": 5
+       },
+       "series": 4,
+       "results": 4,
+       "documents": 0
+      },
+      "job": 1,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    },
+    {
+     "id": 2,
+     "at": 1794744060,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "visit": 1
+       },
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "job": 2,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0,
+      "restored": {
+       "corrections": 1,
+       "medEntries": 1,
+       "supply": 1
+      }
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    },
+    {
+     "id": 3,
+     "at": 1794744120,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "job": 3,
+      "skipped": {
+       "events": 1,
+       "kinds": {
+        "visit": 1
+       },
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0,
+      "restored": {
+       "corrections": 5
+      }
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    }
+   ],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "target": "81c0788ebc006e413d383c5f36ab1d8a",
+     "target_key": "f:v2",
+     "action": "rename",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "k": "visit",
+       "t": "2025-04-11T09:00:00",
+       "title": "Follow-up (fictional)"
+      },
+      "title": "Our own name"
+     },
+     "created_by": 1,
+     "at": 1794744000
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "target": "65ba781350612a6d014af43a78635f03",
+     "target_key": "f:m1",
+     "action": "rename",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "t": "2025-04-20",
+       "k": "med",
+       "title": "Fictionamide 10 mg tablet"
+      },
+      "title": "Otheramide 5 mg tablet"
+     },
+     "created_by": null,
+     "at": 1700000005
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "target": "39dabd196cab63b589dea4297b90e570",
+     "target_key": "f:v1",
+     "action": "hide",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "t": "2025-04-01T09:00:00",
+       "k": "visit",
+       "title": "Annual physical (fictional)"
+      }
+     },
+     "created_by": null,
+     "at": 1700000000
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "target": "773d2bb0bce9c81a1cda160d0efa8b86",
+     "target_key": "f:v3",
+     "action": "date",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "t": "2025-04-12T09:05:00",
+       "k": "visit",
+       "title": "Clinic visit (fictional)"
+      },
+      "t": "2020-01-01T09:00:00"
+     },
+     "created_by": null,
+     "at": 1700000002
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "target": "746956339baff884a6109ec283f9a930",
+     "target_key": "f:v4",
+     "action": "merge",
+     "other": "7fa8fbc98dd1dd706afb42cbd2ed62d7",
+     "other_key": "f:v5",
+     "value": {
+      "was": {
+       "t": "2025-04-13T09:00:00",
+       "k": "visit",
+       "title": "First desk (fictional)"
+      },
+      "other": {
+       "t": "2025-04-13T10:00:00",
+       "k": "visit",
+       "title": "Second desk (fictional)"
+      }
+     },
+     "created_by": null,
+     "at": 1700000003
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "target": "8b63f264e381249b40d1844527b3d7b5",
+     "target_key": "rule:fictional",
+     "action": "kind_rule",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "k": "contact",
+      "from": "letter",
+      "title": "results letter (fictional)",
+      "source": "upload|sanguity",
+      "label": "Fictional",
+      "batch": "327fb3f3128c0b2b"
+     },
+     "created_by": null,
+     "at": 1700000004
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "target": "746956339baff884a6109ec283f9a930",
+     "target_key": "f:v4",
+     "action": "rename",
+     "other": null,
+     "other_key": null,
+     "value": {
+      "was": {
+       "t": "2025-04-13T09:00:00",
+       "k": "visit",
+       "title": "First desk (fictional)"
+      },
+      "title": "First desk (fictional)"
+     },
+     "created_by": null,
+     "at": 1700000008
+    }
+   ],
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v1",
+      "t": "2025-04-01T09:00:00",
+      "k": "visit",
+      "title": "Annual physical (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "0d8042b3b142f69b5f9cc356b10e97bd"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v2",
+      "t": "2025-04-11T09:00:00",
+      "k": "visit",
+      "title": "Follow-up (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "603ea0cf2794a711e22aee54d686c9bf"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v3",
+      "t": "2025-04-12T09:05:00",
+      "k": "visit",
+      "title": "Clinic visit (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "7b66a896c04eb5938175fb93f6e0e697"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v4",
+      "t": "2025-04-13T09:00:00",
+      "k": "visit",
+      "title": "First desk (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "3c50fb8a3d0b41566df25acfb25222ad"
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:v5",
+      "t": "2025-04-13T10:00:00",
+      "k": "visit",
+      "title": "Second desk (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "90224bfcb89013b37692d9acc7c3f5f2"
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:l1",
+      "t": "2025-04-15T09:00:00",
+      "k": "letter",
+      "title": "Results letter (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "c37bf7ea19ffc8f7a0011d67a86c6fa4"
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:m1",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Fictionamide 10 mg tablet",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "6e8cf01f060ca250d69f05295886a70b"
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:m2",
+      "t": "2025-04-20",
+      "k": "med",
+      "title": "Steadyol 5 mg tablet",
+      "sub": "",
+      "ver": {
+       "of": "2025-05-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "5188afd72f14a907f077ed19c13b0a35"
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "f:v9",
+      "t": "2025-07-01T09:00:00",
+      "k": "visit",
+      "title": "New visit (fictional)",
+      "sub": "",
+      "ver": {
+       "of": "2025-07-01"
+      }
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "22ba18229091d73a9e2502310203d0cd"
+    }
+   ],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1794744000,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1794744060,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": {
+      "brought": {
+       "edits": {
+        "2": "1c748ea0a1a07ff2f98c7395072c5093dcd7fc0f952157e2df016870d79ad71a"
+       },
+       "med_entries": {
+        "1": "188116b746d5e90c7e5c0a4c611dab1fa325cc44b9fc155bc94c97e68a721318"
+       },
+       "med_supply": {
+        "1": "3fe8ea1a1a0da22338a01a4ba2ae04c8ad5bc8d1d8034c1cd6dffac1a3f0c53d"
+       }
+      },
+      "hung": {}
+     },
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1794744120,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": {
+      "brought": {
+       "edits": {
+        "3": "f3f0a840d7220158e64f3925dd41cc94424f3175115ed20bf33c408104dd62e4",
+        "4": "8ed60ef56ccbe3ac3c24ae55817c579d77715e3a7118664be7e890a18352a09f",
+        "5": "9089fcf0299590a74ad7e9c1fdd566729720b172c16e1ee7794df1a300b0044d",
+        "6": "9fd7f465a6c70a97ca505032ba5687659922e315eb565046a288c616957c07a9",
+        "7": "0da39e041cfe5b12402e84bf0f899ebf7c0edc17e9ebf879a9cdc288a92bdf1d"
+       }
+      },
+      "hung": {}
+     },
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 8,
+       "kinds": {
+        "letter": 1,
+        "med": 2,
+        "visit": 5
+       },
+       "series": 4,
+       "results": 4,
+       "documents": 0
+      },
+      "range": {
+       "from": "2025-04-01",
+       "to": "2025-05-01"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 1,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": 1794744000,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "visit": 1
+       },
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "range": {
+       "from": "2025-07-01",
+       "to": "2025-07-01"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "restored": {
+       "corrections": 1,
+       "medEntries": 1,
+       "supply": 1
+      },
+      "takes_back": 1,
+      "takes_back_meds": 2,
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 2,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": 1794744060,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "upload_id": 3,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "range": null,
+      "skipped": {
+       "events": 1,
+       "kinds": {
+        "visit": 1
+       },
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {
+       "2": {
+        "records": 1
+       }
+      },
+      "restored": {
+       "corrections": 5
+      },
+      "takes_back": 5,
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 3,
+     "created": 1794744120,
+     "started": 1794744120,
+     "finished": 1794744120,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "upload_id": 4,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744180,
+     "started": 1794744180,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "key": "steadyol",
+      "own": false,
+      "dose": "2 tablets at night"
+     },
+     "created_by": null,
+     "created_name": "",
+     "created": 6,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "fictionamide",
+      "name": "Fictionamide 10 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-10-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "UTC",
+      "answered": {
+       "latest": "2025-04-20",
+       "taken": [
+        {
+         "strength": "10mg",
+         "stopped": null,
+         "end": null
+        }
+       ]
+      }
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744000,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "steadyol",
+      "name": "Steadyol 5 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-10-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "UTC",
+      "answered": {
+       "latest": "2025-04-20",
+       "taken": [
+        {
+         "strength": "5mg",
+         "stopped": null,
+         "end": null
+        }
+       ]
+      }
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744000,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "med_supply": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "steadyol",
+      "name": "Steadyol",
+      "usual_days": null,
+      "usual_qty": null,
+      "counts": [],
+      "lead": null,
+      "remind": false,
+      "off": true
+     },
+     "created_by": null,
+     "created_name": "",
+     "created": 7,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 8,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-04-01T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2025-05-01T09:00:00",
+      13.1,
+      12,
+      16,
+      "",
+      "13.1"
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2025-04-01T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2025-04-02T09:00:00",
+      13.5,
+      12,
+      16,
+      "",
+      "13.5"
+     ]
+    }
+   ],
+   "same_results": [],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "loinc": "718-7",
+      "n": 1
+     },
+     "key_hash": "01b6e6cce55dd1c7bb393d3d15864ba5"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:hgbx",
+      "name": "HGB-X",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "097fe6cf02c9910627826d6828ed9e99"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:titer-au",
+      "name": "Fictional titer",
+      "unit": "AU/mL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "3b9cc96a6d4eff4d3447d92318f71706"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "f:titer-bau",
+      "name": "Fictional titer",
+      "unit": "BAU/mL",
+      "panel": "CBC",
+      "n": 1
+     },
+     "key_hash": "bd5f823dcb79138050d7cfa8e996222a"
+    }
+   ],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1578,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1578
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "created": 1794744060,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 597,
+     "manifest": [
+      {
+       "f": "f6c1f9810d387dd45ce301e94a2599ab",
+       "p": "data.json",
+       "n": 597
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "created": 1794744120,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1414,
+     "manifest": [
+      {
+       "f": "c790183afb5f69fb4d3226033d0141c5",
+       "p": "data.json",
+       "n": 1414
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "created": 1794744180,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 707,
+     "manifest": [
+      {
+       "f": "18850bfaa7fc8635b82b2ff716ca0b9b",
+       "p": "data.json",
+       "n": 707
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogMSwgImtleSI6ICJmOnYxIiwgInQiOiAiMjAyNS0wNC0wMVQwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkFubnVhbCBwaHlzaWNhbCAoZmljdGlvbmFsKSIsICJzdWIiOiAiIn0sIHsiaWQiOiAyLCAia2V5IjogImY6djIiLCAidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDMsICJrZXkiOiAiZjp2MyIsICJ0IjogIjIwMjUtMDQtMTJUMDk6MDU6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJDbGluaWMgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNCwgImtleSI6ICJmOnY0IiwgInQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNSwgImtleSI6ICJmOnY1IiwgInQiOiAiMjAyNS0wNC0xM1QxMDowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIlNlY29uZCBkZXNrIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDYsICJrZXkiOiAiZjpsMSIsICJ0IjogIjIwMjUtMDQtMTVUMDk6MDA6MDAiLCAiayI6ICJsZXR0ZXIiLCAidGl0bGUiOiAiUmVzdWx0cyBsZXR0ZXIgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNywgImtleSI6ICJmOm0xIiwgInQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0IiwgInN1YiI6ICIifSwgeyJpZCI6IDgsICJrZXkiOiAiZjptMiIsICJ0IjogIjIwMjUtMDQtMjAiLCAiayI6ICJtZWQiLCAidGl0bGUiOiAiU3RlYWR5b2wgNSBtZyB0YWJsZXQiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW3sia2V5IjogImY6aGdiIiwgIm5hbWUiOiAiSGVtb2dsb2JpbiIsICJ1bml0IjogImcvZEwiLCAicGFuZWwiOiAiQ0JDIiwgInB0cyI6IFtbIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAxMy41LCAxMiwgMTYsICIiLCAiMTMuNSJdXSwgImxvaW5jIjogIjcxOC03In0sIHsia2V5IjogImY6aGdieCIsICJuYW1lIjogIkhHQi1YIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNS0wMVQwOTowMDowMCIsIDEzLjEsIDEyLCAxNiwgIiIsICIxMy4xIl1dfSwgeyJrZXkiOiAiZjp0aXRlci1hdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkFVL21MIiwgInBhbmVsIjogIkNCQyIsICJwdHMiOiBbWyIyMDI1LTA0LTAxVDA5OjAwOjAwIiwgMTMuNSwgMTIsIDE2LCAiIiwgIjEzLjUiXV19LCB7ImtleSI6ICJmOnRpdGVyLWJhdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkJBVS9tTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNC0wMlQwOTowMDowMCIsIDEzLjUsIDEyLCAxNiwgIiIsICIxMy41Il1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/2/f6c1f9810d387dd45ce301e94a2599ab",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJtZWRFbnRyaWVzIjogW3sia2V5IjogInN0ZWFkeW9sIiwgIm93biI6IGZhbHNlLCAiZG9zZSI6ICIyIHRhYmxldHMgYXQgbmlnaHQiLCAiYXQiOiA2fV0sICJzdXBwbHkiOiBbeyJtZWQiOiAic3RlYWR5b2wiLCAibmFtZSI6ICJTdGVhZHlvbCIsICJvZmYiOiB0cnVlLCAiYXQiOiA3fV0sICJjb3JyZWN0aW9ucyI6IHsiZWRpdHMiOiBbeyJhY3Rpb24iOiAicmVuYW1lIiwgImtleSI6ICJmOm0xIiwgInZhbHVlIjogeyJ3YXMiOiB7InQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0In0sICJ0aXRsZSI6ICJPdGhlcmFtaWRlIDUgbWcgdGFibGV0In0sICJhdCI6IDE3MDAwMDAwMDV9XX19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/3/c790183afb5f69fb4d3226033d0141c5",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJjb3JyZWN0aW9ucyI6IHsiZWRpdHMiOiBbeyJhY3Rpb24iOiAiaGlkZSIsICJrZXkiOiAiZjp2MSIsICJ2YWx1ZSI6IHsid2FzIjogeyJ0IjogIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJBbm51YWwgcGh5c2ljYWwgKGZpY3Rpb25hbCkifX0sICJhdCI6IDE3MDAwMDAwMDB9LCB7ImFjdGlvbiI6ICJyZW5hbWUiLCAia2V5IjogImY6djIiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIn0sICJ0aXRsZSI6ICJOb3QgYSBmb2xsb3ctdXAifSwgImF0IjogMTcwMDAwMDAwMX0sIHsiYWN0aW9uIjogImRhdGUiLCAia2V5IjogImY6djMiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTEyVDA5OjA1OjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiQ2xpbmljIHZpc2l0IChmaWN0aW9uYWwpIn0sICJ0IjogIjIwMjAtMDEtMDFUMDk6MDA6MDAifSwgImF0IjogMTcwMDAwMDAwMn0sIHsiYWN0aW9uIjogIm1lcmdlIiwgImtleSI6ICJmOnY0IiwgInZhbHVlIjogeyJ3YXMiOiB7InQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkifSwgIm90aGVyIjogeyJ0IjogIjIwMjUtMDQtMTNUMTA6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJTZWNvbmQgZGVzayAoZmljdGlvbmFsKSJ9fSwgImF0IjogMTcwMDAwMDAwMywgIm90aGVyIjogImY6djUifSwgeyJhY3Rpb24iOiAia2luZF9ydWxlIiwgImtleSI6ICJydWxlOmZpY3Rpb25hbCIsICJ2YWx1ZSI6IHsiayI6ICJjb250YWN0IiwgImZyb20iOiAibGV0dGVyIiwgInRpdGxlIjogInJlc3VsdHMgbGV0dGVyIChmaWN0aW9uYWwpIiwgInNvdXJjZSI6ICJ1cGxvYWR8c2FuZ3VpdHkiLCAibGFiZWwiOiAiRmljdGlvbmFsIn0sICJhdCI6IDE3MDAwMDAwMDR9LCB7ImFjdGlvbiI6ICJyZW5hbWUiLCAia2V5IjogImY6djQiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTEzVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRmlyc3QgZGVzayAoZmljdGlvbmFsKSJ9LCAidGl0bGUiOiAiRmlyc3QgZGVzayAoZmljdGlvbmFsKSJ9LCAiYXQiOiAxNzAwMDAwMDA4fV19fQ=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/4/18850bfaa7fc8635b82b2ff716ca0b9b",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJjb3JyZWN0aW9ucyI6IHsic2FtZSI6IFt7ImEiOiAicHRcdTAwMWZmOmhnYlx1MDAxZmcvZGxcdTAwMWYyMDI1LTA0LTAxVDA5OjAwOjAwXHUwMDFmMTMuNSIsICJiIjogInB0XHUwMDFmZjpoZ2J4XHUwMDFmZy9kbFx1MDAxZjIwMjUtMDUtMDFUMDk6MDA6MDBcdTAwMWYxMy4xIiwgInNhbWUiOiB0cnVlLCAiYXQiOiAxNzAwMDAwMDA2fV0sICJtYXJrcyI6IFt7ImtleSI6ICJmOnYzIiwgInZhbHVlIjogeyJoc2EiOiAiSFNBIn0sICJhdCI6IDE3MDAwMDAwMDd9XSwgInVuaXRzIjogW3sidGVzdCI6ICJGaWN0aW9uYWwgdGl0ZXIiLCAidW5pdCI6ICJCQVUvbUwiLCAibG9pbmMiOiBudWxsLCAiY2hvaWNlIjogImFsaWFzIiwgInRvX3VuaXQiOiAiQVUvbUwiLCAiYXQiOiAxNzAwMDAwMDExfV0sICJyZWZpbGVkIjogW3sia2V5IjogImY6aGdieCIsICJuYW1lIjogIkhHQi1YIiwgInVuaXQiOiAiZy9kTCIsICJhcyI6ICJIZW1vZ2xvYmluIn1dfX0="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [
+     {
+      "id": 90,
+      "key": "f:v9",
+      "t": "2025-07-01T09:00:00",
+      "k": "visit",
+      "title": "New visit (fictional)",
+      "sub": ""
+     }
+    ],
+    "details": {},
+    "costs": [],
+    "labs": [],
+    "corrections": {
+     "same": [
+      {
+       "a": "pt\u001ff:hgb\u001fg/dl\u001f2025-04-01T09:00:00\u001f13.5",
+       "b": "pt\u001ff:hgbx\u001fg/dl\u001f2025-05-01T09:00:00\u001f13.1",
+       "same": true,
+       "at": 1700000006
+      }
+     ],
+     "marks": [
+      {
+       "key": "f:v3",
+       "value": {
+        "hsa": "HSA"
+       },
+       "at": 1700000007
+      }
+     ],
+     "units": [
+      {
+       "test": "Fictional titer",
+       "unit": "BAU/mL",
+       "loinc": null,
+       "choice": "alias",
+       "to_unit": "AU/mL",
+       "at": 1700000011
+      }
+     ],
+     "refiled": [
+      {
+       "key": "f:hgbx",
+       "name": "HGB-X",
+       "unit": "g/dL",
+       "as": "Hemoglobin"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [
+     "90"
+    ],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-07-01",
+     "to": "2025-07-01"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [
+      {
+       "ref": "e:90",
+       "kind": "visit",
+       "t": "2025-07-01T09:00:00",
+       "title": "New visit (fictional)"
+      }
+     ],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "restores": {
+     "corrections": 4
+    },
+    "corrects": {
+     "n": 4,
+     "items": [
+      {
+       "do": "unit_alias",
+       "title": "Fictional titer",
+       "unit": "BAU/mL",
+       "to": "AU/mL"
+      },
+      {
+       "do": "same",
+       "title": "HGB-X",
+       "t": "2025-05-01T09:00:00"
+      },
+      {
+       "do": "refiled",
+       "title": "HGB-X",
+       "to": "Hemoglobin"
+      },
+      {
+       "do": "mark",
+       "title": "Clinic visit (fictional)",
+       "t": "2020-01-01T09:00:00"
+      }
+     ]
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [
+      "90"
+     ],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

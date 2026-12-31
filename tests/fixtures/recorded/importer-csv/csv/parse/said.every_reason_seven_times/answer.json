@@ -1,0 +1,86 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "A",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e7d96d811d007b63",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "A",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "A",
+    "name": "A",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "A",
+      "1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "A",
+    "key": "csv:a|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 7 rows with no test name: l.csv line 3, l.csv line 4, l.csv line 5, l.csv line 6, l.csv line 7 and 2 more.",
+  "Skipped 7 rows with no date: l.csv line 10, l.csv line 11, l.csv line 12, l.csv line 13, l.csv line 14 and 2 more.",
+  "Skipped 7 rows with a date that couldn't be read: l.csv line 17 ('31/31/2025'), l.csv line 18 ('31/31/2025'), l.csv line 19 ('31/31/2025'), l.csv line 20 ('31/31/2025'), l.csv line 21 ('31/31/2025') and 2 more.",
+  "Skipped 7 rows with no value: l.csv line 24, l.csv line 25, l.csv line 26, l.csv line 27, l.csv line 28 and 2 more.",
+  "Skipped 7 rows repeating the column names: l.csv line 31, l.csv line 32, l.csv line 33, l.csv line 34, l.csv line 35 and 2 more.",
+  "Skipped 7 rows with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 38 ('4,1'), l.csv line 39 ('4,1'), l.csv line 40 ('4,1'), l.csv line 41 ('4,1'), l.csv line 42 ('4,1') and 2 more."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,1033 @@
+{
+ "built": "2026-11-01T00:00:00+00:00",
+ "source": "made up",
+ "imports": {
+  "1": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744060,
+   "synced": null
+  },
+  "3": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744120,
+   "synced": null
+  },
+  "4": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744180,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [
+  {
+   "key": "here:0",
+   "name": "Value kept",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "same": {
+    "0": [
+     {
+      "imp": 2,
+      "link": 1
+     }
+    ]
+   },
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:1",
+   "name": "Value other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-06T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:2",
+   "name": "Minutes fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-07T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:3",
+   "name": "Minutes sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-08T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:4",
+   "name": "Offsets fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-09T09:00:00-05:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:5",
+   "name": "Offsets sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-10T09:00:00-05:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:6",
+   "name": "Comparator same",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-11T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "<5"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:7",
+   "name": "Comparator other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-12T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "<5"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:8",
+   "name": "Noon",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-13T12:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:9",
+   "name": "Midnight",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-14T00:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:10",
+   "name": "Noon passed",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-18T12:01:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:11",
+   "name": "Linked",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-15T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "same": {
+    "0": [
+     {
+      "imp": 2,
+      "link": 2
+     }
+    ]
+   },
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:12",
+   "name": "Decided not",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-16T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:13",
+   "name": "Undecided",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-17T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:c0",
+   "name": "Coded one",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "1111-1",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:c1",
+   "name": "Coded two",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "2222-2",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-02T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "here:f0",
+   "name": "Factor exact",
+   "unit": "g/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-01T09:00:00",
+     12.1,
+     null,
+     null,
+     "",
+     "12.1"
+    ]
+   ],
+   "uk": "g/dl"
+  },
+  {
+   "key": "here:f1",
+   "name": "Factor off",
+   "unit": "g/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T09:00:00",
+     12.1,
+     null,
+     null,
+     "",
+     "12.1"
+    ]
+   ],
+   "uk": "g/dl"
+  },
+  {
+   "key": "there:1",
+   "name": "Value other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-06T09:00:00",
+     11.0,
+     null,
+     null,
+     "",
+     "11"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:2",
+   "name": "Minutes fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-07T09:15:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:3",
+   "name": "Minutes sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-08T09:16:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:4",
+   "name": "Offsets fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-09T14:15:00+00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:5",
+   "name": "Offsets sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-10T14:16:00+00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:6",
+   "name": "Comparator same",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-11T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "<5"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:7",
+   "name": "Comparator other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-12T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:8",
+   "name": "Noon",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-13T16:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:9",
+   "name": "Midnight",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-14T16:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:10",
+   "name": "Noon passed",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-18T16:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:12",
+   "name": "Decided not",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-16T09:15:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:13",
+   "name": "Undecided",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-17T09:15:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:c0",
+   "name": "Coded one elsewhere",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "1111-1",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:c1",
+   "name": "Coded two",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "3333-3",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-02T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:f0",
+   "name": "Factor exact",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-03-01T09:00:00",
+     121.0,
+     null,
+     null,
+     "",
+     "121"
+    ]
+   ],
+   "uk": "g/l",
+   "join": [
+    "g/dL",
+    0.1
+   ]
+  },
+  {
+   "key": "there:f1",
+   "name": "Factor off",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-03-02T09:00:00",
+     122.0,
+     null,
+     null,
+     "",
+     "122"
+    ]
+   ],
+   "uk": "g/l",
+   "join": [
+    "g/dL",
+    0.1
+   ]
+  },
+  {
+   "key": "third:0",
+   "name": "Linked",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-01-15T09:30:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "third:1",
+   "name": "Decided not",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-01-16T09:30:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "third:2",
+   "name": "Undecided",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-01-17T09:30:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "key": "there:0",
+   "name": "Value kept",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 4,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ],
+   "uk": "mg/dl"
+  }
+ ],
+ "costs": [],
+ "same": [
+  {
+   "id": 1,
+   "same": true,
+   "found": true,
+   "sides": [
+    {
+     "imp": 1,
+     "name": "Value kept",
+     "t": "2026-01-05T09:00:00",
+     "value": "10",
+     "unit": "mg/dL",
+     "label": "Sanguity data or export",
+     "at": 1794744000
+    },
+    {
+     "name": "Value kept",
+     "t": "2026-01-05T09:00:00",
+     "value": "10",
+     "unit": "mg/dL"
+    }
+   ],
+   "by": "recorder",
+   "at": 1794744060
+  },
+  {
+   "id": 2,
+   "same": true,
+   "found": true,
+   "sides": [],
+   "by": "recorder",
+   "at": 1794744060
+  },
+  {
+   "id": 3,
+   "same": false,
+   "found": true,
+   "sides": [],
+   "by": "recorder",
+   "at": 1794744060
+  }
+ ],
+ "possible": [
+  {
+   "ref": "3ca4f510f13596cf1f2a0145eccf8a1e",
+   "a": {
+    "imp": 1,
+    "name": "Minutes fifteen",
+    "t": "2026-01-07T09:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Minutes fifteen",
+    "t": "2026-01-07T09:15:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "36153edd893a410dea95675d28987921",
+   "a": {
+    "imp": 1,
+    "name": "Offsets fifteen",
+    "t": "2026-01-09T09:00:00-05:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Offsets fifteen",
+    "t": "2026-01-09T14:15:00+00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "0546a6645be9452f74d35b7f0df78517",
+   "a": {
+    "imp": 1,
+    "name": "Comparator same",
+    "t": "2026-01-11T09:00:00",
+    "value": "<5",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Comparator same",
+    "t": "2026-01-11T09:00:00",
+    "value": "<5",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "1f508ddeb23284244e2cecaa37ded390",
+   "a": {
+    "imp": 1,
+    "name": "Noon",
+    "t": "2026-01-13T12:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Noon",
+    "t": "2026-01-13T16:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "6dee692cc5a6c95847d63eead810b51f",
+   "a": {
+    "imp": 1,
+    "name": "Midnight",
+    "t": "2026-01-14T00:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Midnight",
+    "t": "2026-01-14T16:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "c9e63fba8bc383e0b52be3f37a3e008f",
+   "a": {
+    "imp": 1,
+    "name": "Undecided",
+    "t": "2026-01-17T09:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Undecided",
+    "t": "2026-01-17T09:15:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "024af9fd9316d3dd7596ade648b48d04",
+   "a": {
+    "imp": 1,
+    "name": "Coded one",
+    "t": "2026-02-01T09:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Coded one elsewhere",
+    "t": "2026-02-01T09:00:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "2eb66c88502b260d7a33d8df64aa4c4f",
+   "a": {
+    "imp": 1,
+    "name": "Factor exact",
+    "t": "2026-03-01T09:00:00",
+    "value": "12.1",
+    "unit": "g/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Factor exact",
+    "t": "2026-03-01T09:00:00",
+    "value": "121",
+    "unit": "g/L",
+    "row": null
+   }
+  },
+  {
+   "ref": "ecf4a3854f481c0165ba03c7ef03d6a1",
+   "a": {
+    "imp": 2,
+    "name": "Decided not",
+    "t": "2026-01-16T09:15:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 3,
+    "name": "Decided not",
+    "t": "2026-01-16T09:30:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  },
+  {
+   "ref": "755d953c13ba573cb56e435d42932487",
+   "a": {
+    "imp": 2,
+    "name": "Undecided",
+    "t": "2026-01-17T09:15:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   },
+   "b": {
+    "imp": 3,
+    "name": "Undecided",
+    "t": "2026-01-17T09:30:00",
+    "value": "10",
+    "unit": "mg/dL",
+    "row": null
+   }
+  }
+ ],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

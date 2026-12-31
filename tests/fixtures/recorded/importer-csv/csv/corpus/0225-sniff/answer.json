@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12/12/2000",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "U/L",
+    ">= 60",
+    "Critical High"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "2002-10-01",
+    "Platelet Count",
+    "12 H",
+    "10^9/L",
+    "3.5 - 5.1",
+    "H"
+   ],
+   [
+    "2003-07-01T08:30:00Z",
+    "Glucose",
+    "18,1 g/dL H",
+    "10^9/L",
+    "(0-4)",
+    "low"
+   ],
+   [
+    "March 11",
+    "2005",
+    "HGB",
+    "18,1 g/dL H",
+    "mg/dL",
+    "(0-4)"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

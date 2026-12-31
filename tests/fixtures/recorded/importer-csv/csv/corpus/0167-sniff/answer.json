@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-07-21 14:05+01:00",
+    "Creatinine",
+    "9 or 90",
+    "g/dL",
+    ""
+   ],
+   [
+    "March 11, 2001",
+    "",
+    "<5",
+    "x10^3/uL",
+    "a, b; c"
+   ],
+   [
+    "26.10.2002",
+    "Creatinine",
+    "4",
+    "mmol/L",
+    ""
+   ],
+   [
+    "26.10.2002",
+    "Creatinine",
+    "4",
+    "mmol/L",
+    ""
+   ],
+   [
+    "2003/10/28",
+    "Glucose",
+    "1O.2",
+    "\u00b5mol/L",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

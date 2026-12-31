@@ -1,0 +1,16 @@
+{
+ "importer": "csv",
+ "files": [
+  "l.csv"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": [
+  "Hemoglobin"
+ ],
+ "edition": "server"
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "1 March 2000",
+    "CRP",
+    "0,500",
+    "H",
+    "xxxxx"
+   ],
+   [
+    "1 Aug 2001",
+    "CRP",
+    "1,250",
+    "",
+    ""
+   ],
+   [
+    "2002-12-28",
+    "CRP",
+    "5.2 mg/dL",
+    "abnormal",
+    "two lines"
+   ],
+   [
+    "21.05.2003 x",
+    "Platelet Count",
+    "Positive",
+    "high",
+    "two lines"
+   ],
+   [
+    "2004-10-04 x",
+    "Platelet Count",
+    ">200",
+    "",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28-Feb-00 8:15 PM",
+    "Kalium",
+    ">200",
+    "U/L",
+    "normal"
+   ],
+   [
+    "12.07.2001 12:00 a.m.",
+    "Zorb",
+    ">200",
+    "pg",
+    ""
+   ],
+   [
+    "Apr 28",
+    "2002",
+    "",
+    "<5",
+    "\u00b5mol/L"
+   ],
+   [
+    "May 1st 2003",
+    "HGB",
+    "negativ",
+    "x10E3/uL",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Glucose",
+    "1O.2",
+    "x10E3/uL",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

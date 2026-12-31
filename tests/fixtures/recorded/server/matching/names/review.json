@@ -1,0 +1,1838 @@
+{
+ "earlier": [
+  {
+   "reviews": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "state": "preview",
+     "stage": null,
+     "importer": "sanguity",
+     "label": "Sanguity data or export",
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 10,
+      "results": 11,
+      "documents": 0
+     },
+     "samples": {
+      "events": {},
+      "results": [
+       {
+        "t": "2026-01-14T09:00:00",
+        "name": "Madeupazolone",
+        "value": "7",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-01-13T09:00:00",
+        "name": "Vexin",
+        "value": "6",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-01-12T09:00:00",
+        "name": "Zorbin level",
+        "value": "4",
+        "unit": "mg/dL"
+       }
+      ],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2026-01-05",
+      "to": "2026-01-14"
+     },
+     "total": {
+      "events": 0,
+      "kinds": {},
+      "series": 10,
+      "results": 11
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [
+      {
+       "ref": "s:3",
+       "name": "Glucose (urine)",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:4",
+       "name": "Made titer",
+       "unit": "",
+       "loinc": "",
+       "n": 2,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:6",
+       "name": "Alpha made thing",
+       "unit": "mg/dL",
+       "loinc": "9999-1",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:7",
+       "name": "Zorbin level",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:8",
+       "name": "Vexin",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:9",
+       "name": "Madeupazolone",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      }
+     ],
+     "lab_targets": [
+      {
+       "name": "Albumin",
+       "unit": ""
+      },
+      {
+       "name": "Alkaline Phosphatase",
+       "unit": ""
+      },
+      {
+       "name": "ALT",
+       "unit": ""
+      },
+      {
+       "name": "Amylase",
+       "unit": ""
+      },
+      {
+       "name": "Antithrombin Activity",
+       "unit": ""
+      },
+      {
+       "name": "AST",
+       "unit": ""
+      },
+      {
+       "name": "Automated Abs Neutrophil Cnt",
+       "unit": ""
+      },
+      {
+       "name": "Bands Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Bands Relative",
+       "unit": ""
+      },
+      {
+       "name": "Basophils %",
+       "unit": ""
+      },
+      {
+       "name": "Basophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Relative",
+       "unit": ""
+      },
+      {
+       "name": "BUN",
+       "unit": ""
+      },
+      {
+       "name": "Calcium",
+       "unit": ""
+      },
+      {
+       "name": "Chloride, Blood",
+       "unit": ""
+      },
+      {
+       "name": "CKD-EPI eGFR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR (log)",
+       "unit": ""
+      },
+      {
+       "name": "CO2",
+       "unit": ""
+      },
+      {
+       "name": "Creatinine",
+       "unit": ""
+      },
+      {
+       "name": "CRP",
+       "unit": ""
+      },
+      {
+       "name": "D-Dimer",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils %",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Ferritin",
+       "unit": ""
+      },
+      {
+       "name": "Fibrinogen",
+       "unit": ""
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": ""
+      },
+      {
+       "name": "HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Hematocrit",
+       "unit": ""
+      },
+      {
+       "name": "Hemoglobin",
+       "unit": ""
+      },
+      {
+       "name": "Hemoglobin A1c",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis B Surface Antigen",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis C Virus Antibody",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "INR",
+       "unit": ""
+      },
+      {
+       "name": "LD",
+       "unit": ""
+      },
+      {
+       "name": "LDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Lipase",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Magnesium",
+       "unit": ""
+      },
+      {
+       "name": "MCH",
+       "unit": ""
+      },
+      {
+       "name": "MCHC",
+       "unit": ""
+      },
+      {
+       "name": "MCV",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Neutrophils %",
+       "unit": ""
+      },
+      {
+       "name": "Non-HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "NRBC",
+       "unit": ""
+      },
+      {
+       "name": "NRBC Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Platelet Count",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "PTT",
+       "unit": ""
+      },
+      {
+       "name": "RBC",
+       "unit": ""
+      },
+      {
+       "name": "Segs Relative",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Squamous Epithelial Cells, UA",
+       "unit": ""
+      },
+      {
+       "name": "Total Bilirubin",
+       "unit": ""
+      },
+      {
+       "name": "Total Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Total Protein",
+       "unit": ""
+      },
+      {
+       "name": "Triglycerides",
+       "unit": ""
+      },
+      {
+       "name": "TSH",
+       "unit": ""
+      },
+      {
+       "name": "Vitamin D, 25-Hydroxy",
+       "unit": ""
+      },
+      {
+       "name": "WBC",
+       "unit": ""
+      }
+     ],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": true,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": null,
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "label": "Sanguity data or export",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 10,
+     "results": 11,
+     "documents": 0
+    },
+    "samples": null,
+    "range": {
+     "from": "2026-01-05",
+     "to": "2026-01-14"
+    },
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 1,
+    "created": 1794744000,
+    "started": 1794744000,
+    "finished": 1794744000,
+    "aside": null
+   }
+  },
+  {
+   "reviews": [
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "state": "preview",
+     "stage": null,
+     "importer": "sanguity",
+     "label": "Sanguity data or export",
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 3,
+      "results": 3,
+      "documents": 0
+     },
+     "samples": {
+      "events": {},
+      "results": [
+       {
+        "t": "2026-01-09T09:00:00",
+        "name": "Made titer",
+        "value": "8.1",
+        "unit": ""
+       },
+       {
+        "t": "2026-01-06T09:00:00",
+        "name": "Glucose (urine)",
+        "value": "100",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-01-05T09:00:00",
+        "name": "Ferritin",
+        "value": "40",
+        "unit": "ug/L"
+       }
+      ],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2026-01-05",
+      "to": "2026-01-09"
+     },
+     "total": {
+      "events": 0,
+      "kinds": {},
+      "series": 4,
+      "results": 6
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 3,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [
+       {
+        "ref": "s:0",
+        "kind": "results",
+        "t": "2026-01-05T09:00:00",
+        "title": "Hemoglobin",
+        "n": 1
+       },
+       {
+        "ref": "s:2",
+        "kind": "results",
+        "t": "2026-01-07T09:00:00",
+        "title": "Glucose (urine)",
+        "n": 1
+       },
+       {
+        "ref": "s:3",
+        "kind": "results",
+        "t": "2026-01-08T09:00:00",
+        "title": "Made titer",
+        "n": 1
+       }
+      ],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [],
+     "lab_targets": [],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": false,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [
+      {
+       "ref": "m:1:0",
+       "imp": null,
+       "name": "Ferritin",
+       "t": "2026-01-05T09:00:00",
+       "value": "40",
+       "unit": "ug/L",
+       "other": {
+        "imp": 1,
+        "name": "Ferritin",
+        "t": "2026-01-05T09:00:00",
+        "value": "40",
+        "unit": "ng/mL",
+        "label": "Sanguity data or export",
+        "at": 1794744000
+       }
+      }
+     ],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": null,
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 2,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "label": "Sanguity data or export",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 3,
+     "results": 3,
+     "documents": 0
+    },
+    "samples": null,
+    "range": {
+     "from": "2026-01-05",
+     "to": "2026-01-09"
+    },
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 3,
+     "other": 0
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 2,
+    "created": 1794744060,
+    "started": 1794744060,
+    "finished": 1794744060,
+    "aside": null
+   }
+  },
+  {
+   "reviews": [
+    {
+     "id": 3,
+     "profile_id": 1,
+     "upload_id": 3,
+     "state": "preview",
+     "stage": null,
+     "importer": "sanguity",
+     "label": "Sanguity data or export",
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 10,
+      "results": 10,
+      "documents": 0
+     },
+     "samples": {
+      "events": {},
+      "results": [
+       {
+        "t": "2026-02-10T09:00:00",
+        "name": "Zorbinn level",
+        "value": "4.3",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-02-09T09:00:00",
+        "name": "Quux B",
+        "value": "6.3",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-02-08T09:00:00",
+        "name": "Quux C",
+        "value": "6.2",
+        "unit": "mg/dL"
+       }
+      ],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2026-02-01",
+      "to": "2026-02-10"
+     },
+     "total": {
+      "events": 0,
+      "kinds": {},
+      "series": 10,
+      "results": 10
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [
+      {
+       "ref": "s:2",
+       "name": "Beta made thing",
+       "unit": "mg/dL",
+       "loinc": "9999-1",
+       "n": 1,
+       "suggestions": [
+        {
+         "name": "Alpha made thing",
+         "unit": "mg/dL",
+         "reason": "same LOINC code",
+         "sure": true
+        }
+       ],
+       "before": null
+      },
+      {
+       "ref": "s:3",
+       "name": "Gamma made thing",
+       "unit": "mg/dL",
+       "loinc": "9999-2",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:4",
+       "name": "Zorbin, level",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [
+        {
+         "name": "Zorbin level",
+         "unit": "mg/dL",
+         "reason": "same name written another way, same unit",
+         "sure": true
+        }
+       ],
+       "before": null
+      },
+      {
+       "ref": "s:5",
+       "name": "Free Madeupazolone",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:6",
+       "name": "Quux A",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:7",
+       "name": "Quux C",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:8",
+       "name": "Quux B",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:9",
+       "name": "Zorbinn level",
+       "unit": "mg/dL",
+       "loinc": "",
+       "n": 1,
+       "suggestions": [
+        {
+         "name": "Zorbin level",
+         "unit": "mg/dL",
+         "reason": "similar name, same unit",
+         "sure": false
+        }
+       ],
+       "before": null
+      }
+     ],
+     "lab_targets": [
+      {
+       "name": "Alpha made thing",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Ferritin",
+       "unit": "ng/mL"
+      },
+      {
+       "name": "Glucose",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Glucose (urine)",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "HDL",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Hemoglobin",
+       "unit": "g/dL"
+      },
+      {
+       "name": "Made titer",
+       "unit": ""
+      },
+      {
+       "name": "Madeupazolone",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Vexin",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Zorbin level",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Albumin",
+       "unit": ""
+      },
+      {
+       "name": "Alkaline Phosphatase",
+       "unit": ""
+      },
+      {
+       "name": "ALT",
+       "unit": ""
+      },
+      {
+       "name": "Amylase",
+       "unit": ""
+      },
+      {
+       "name": "Antithrombin Activity",
+       "unit": ""
+      },
+      {
+       "name": "AST",
+       "unit": ""
+      },
+      {
+       "name": "Automated Abs Neutrophil Cnt",
+       "unit": ""
+      },
+      {
+       "name": "Bands Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Bands Relative",
+       "unit": ""
+      },
+      {
+       "name": "Basophils %",
+       "unit": ""
+      },
+      {
+       "name": "Basophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Relative",
+       "unit": ""
+      },
+      {
+       "name": "BUN",
+       "unit": ""
+      },
+      {
+       "name": "Calcium",
+       "unit": ""
+      },
+      {
+       "name": "Chloride, Blood",
+       "unit": ""
+      },
+      {
+       "name": "CKD-EPI eGFR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR (log)",
+       "unit": ""
+      },
+      {
+       "name": "CO2",
+       "unit": ""
+      },
+      {
+       "name": "Creatinine",
+       "unit": ""
+      },
+      {
+       "name": "CRP",
+       "unit": ""
+      },
+      {
+       "name": "D-Dimer",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils %",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Fibrinogen",
+       "unit": ""
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": ""
+      },
+      {
+       "name": "HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Hematocrit",
+       "unit": ""
+      },
+      {
+       "name": "Hemoglobin A1c",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis B Surface Antigen",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis C Virus Antibody",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "INR",
+       "unit": ""
+      },
+      {
+       "name": "LD",
+       "unit": ""
+      },
+      {
+       "name": "LDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Lipase",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Magnesium",
+       "unit": ""
+      },
+      {
+       "name": "MCH",
+       "unit": ""
+      },
+      {
+       "name": "MCHC",
+       "unit": ""
+      },
+      {
+       "name": "MCV",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Neutrophils %",
+       "unit": ""
+      },
+      {
+       "name": "Non-HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "NRBC",
+       "unit": ""
+      },
+      {
+       "name": "NRBC Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Platelet Count",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "PTT",
+       "unit": ""
+      },
+      {
+       "name": "RBC",
+       "unit": ""
+      },
+      {
+       "name": "Segs Relative",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Squamous Epithelial Cells, UA",
+       "unit": ""
+      },
+      {
+       "name": "Total Bilirubin",
+       "unit": ""
+      },
+      {
+       "name": "Total Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Total Protein",
+       "unit": ""
+      },
+      {
+       "name": "Triglycerides",
+       "unit": ""
+      },
+      {
+       "name": "TSH",
+       "unit": ""
+      },
+      {
+       "name": "Vitamin D, 25-Hydroxy",
+       "unit": ""
+      },
+      {
+       "name": "WBC",
+       "unit": ""
+      }
+     ],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": false,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": null,
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1794744120,
+     "started": 1794744120,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 3,
+    "profile_id": 1,
+    "upload_id": 3,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "label": "Sanguity data or export",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 10,
+     "results": 10,
+     "documents": 0
+    },
+    "samples": null,
+    "range": {
+     "from": "2026-02-01",
+     "to": "2026-02-10"
+    },
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 3,
+     "remembered": 2
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 3,
+    "created": 1794744120,
+    "started": 1794744120,
+    "finished": 1794744120,
+    "aside": null
+   }
+  }
+ ],
+ "reviews": [
+  {
+   "id": 4,
+   "profile_id": 1,
+   "upload_id": 4,
+   "state": "preview",
+   "stage": null,
+   "importer": "sanguity",
+   "label": "Sanguity data or export",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 3,
+    "results": 3,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [
+     {
+      "t": "2026-03-09T09:00:00",
+      "name": "Quux B",
+      "value": "6.6",
+      "unit": "mg/dL"
+     },
+     {
+      "t": "2026-03-08T09:00:00",
+      "name": "Quux C",
+      "value": "6.5",
+      "unit": "mg/dL"
+     },
+     {
+      "t": "2026-03-07T09:00:00",
+      "name": "Vexin",
+      "value": "6.4",
+      "unit": "mg/dL"
+     }
+    ],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2026-03-07",
+    "to": "2026-03-09"
+   },
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 3,
+    "results": 3
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [
+    {
+     "ref": "s:0",
+     "name": "Quux A",
+     "unit": "mg/dL",
+     "loinc": "",
+     "n": 1,
+     "suggestions": [],
+     "before": {
+      "target": "Vexin"
+     }
+    },
+    {
+     "ref": "s:1",
+     "name": "Quux C",
+     "unit": "mg/dL",
+     "loinc": "",
+     "n": 1,
+     "suggestions": [],
+     "before": null,
+     "check": {
+      "target": "Vexin"
+     }
+    }
+   ],
+   "lab_targets": [
+    {
+     "name": "Alpha made thing",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Beta made thing",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Ferritin",
+     "unit": "ng/mL"
+    },
+    {
+     "name": "Free Madeupazolone",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Gamma made thing",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Glucose",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Glucose (urine)",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "HDL",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "HDL Cholesterol",
+     "unit": "mmol/L"
+    },
+    {
+     "name": "Hemoglobin",
+     "unit": "g/dL"
+    },
+    {
+     "name": "Made titer",
+     "unit": ""
+    },
+    {
+     "name": "Madeupazolone",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Quux B",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Vexin",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Zorbin level",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Zorbin, level",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Zorbinn level",
+     "unit": "mg/dL"
+    },
+    {
+     "name": "Albumin",
+     "unit": ""
+    },
+    {
+     "name": "Alkaline Phosphatase",
+     "unit": ""
+    },
+    {
+     "name": "ALT",
+     "unit": ""
+    },
+    {
+     "name": "Amylase",
+     "unit": ""
+    },
+    {
+     "name": "Antithrombin Activity",
+     "unit": ""
+    },
+    {
+     "name": "AST",
+     "unit": ""
+    },
+    {
+     "name": "Automated Abs Neutrophil Cnt",
+     "unit": ""
+    },
+    {
+     "name": "Bands Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Bands Relative",
+     "unit": ""
+    },
+    {
+     "name": "Basophils %",
+     "unit": ""
+    },
+    {
+     "name": "Basophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Relative",
+     "unit": ""
+    },
+    {
+     "name": "BUN",
+     "unit": ""
+    },
+    {
+     "name": "Calcium",
+     "unit": ""
+    },
+    {
+     "name": "Chloride, Blood",
+     "unit": ""
+    },
+    {
+     "name": "CKD-EPI eGFR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR (log)",
+     "unit": ""
+    },
+    {
+     "name": "CO2",
+     "unit": ""
+    },
+    {
+     "name": "Creatinine",
+     "unit": ""
+    },
+    {
+     "name": "CRP",
+     "unit": ""
+    },
+    {
+     "name": "D-Dimer",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils %",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Fibrinogen",
+     "unit": ""
+    },
+    {
+     "name": "Glucose, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Hematocrit",
+     "unit": ""
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis B Surface Antigen",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis C Virus Antibody",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "INR",
+     "unit": ""
+    },
+    {
+     "name": "LD",
+     "unit": ""
+    },
+    {
+     "name": "LDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Lipase",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Magnesium",
+     "unit": ""
+    },
+    {
+     "name": "MCH",
+     "unit": ""
+    },
+    {
+     "name": "MCHC",
+     "unit": ""
+    },
+    {
+     "name": "MCV",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Neutrophils %",
+     "unit": ""
+    },
+    {
+     "name": "Non-HDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "NRBC",
+     "unit": ""
+    },
+    {
+     "name": "NRBC Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Platelet Count",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "PTT",
+     "unit": ""
+    },
+    {
+     "name": "RBC",
+     "unit": ""
+    },
+    {
+     "name": "Segs Relative",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Squamous Epithelial Cells, UA",
+     "unit": ""
+    },
+    {
+     "name": "Total Bilirubin",
+     "unit": ""
+    },
+    {
+     "name": "Total Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Total Protein",
+     "unit": ""
+    },
+    {
+     "name": "Triglycerides",
+     "unit": ""
+    },
+    {
+     "name": "TSH",
+     "unit": ""
+    },
+    {
+     "name": "Vitamin D, 25-Hydroxy",
+     "unit": ""
+    },
+    {
+     "name": "WBC",
+     "unit": ""
+    }
+   ],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744180,
+   "started": 1794744180,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 4,
+  "profile_id": 1,
+  "upload_id": 4,
+  "state": "done",
+  "stage": null,
+  "importer": "sanguity",
+  "label": "Sanguity data or export",
+  "counts": {
+   "events": 0,
+   "kinds": {},
+   "series": 3,
+   "results": 3,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-03-07",
+   "to": "2026-03-09"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 1,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 4,
+  "created": 1794744180,
+  "started": 1794744180,
+  "finished": 1794744180,
+  "aside": null
+ }
+}

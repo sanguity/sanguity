@@ -1,0 +1,537 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "fhir",
+    "counts": {
+     "events": 3,
+     "kinds": {
+      "lab": 2,
+      "med": 1
+     },
+     "series": 3,
+     "results": 4,
+     "problems": 1,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-01-08T07:15:00-06:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-01-08"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2025-01-08 07:15",
+    "resulted": "2025-01-08",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "104",
+      "mg/dL",
+      "70 - 99",
+      "H"
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/n1"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "4b5cba35c7a7fc27cb43b49523891b21"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-01-08T07:15:00-06:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "abn": 1,
+    "key": "fhir:labday:2025-01-08"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "97585e1cfaea0f4a343d530669180150"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-01-15T12:00:00",
+    "k": "med",
+    "title": "Metformin 500 mg tablet",
+    "sub": "Take 1 tablet twice daily with meals \u00b7 Active",
+    "key": "fhir:MedicationStatement/ms1",
+    "ver": {
+     "of": "2025-04-09"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "Take 1 tablet twice daily with meals",
+    "status": "Active",
+    "src": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "2a6b0755dfa771268d0d82c6af145235"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-04-09T07:20:00-05:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2025-04-09"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2025-04-09 07:20",
+    "resulted": "2025-04-09",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "92",
+      "mg/dL",
+      "70 - 99",
+      ""
+     ],
+     [
+      "Creatinine",
+      "0.9",
+      "mg/dL",
+      "0.7 - 1.3",
+      ""
+     ],
+     [
+      "eGFR",
+      ">60",
+      "mL/min/{1.73_m2}",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/n2",
+     "fhir:Observation/n3",
+     "fhir:Observation/n4"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "337fb95b2746c0c3140ee276097691c6"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-04-09T07:20:00-05:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "Lab results",
+    "key": "fhir:labday:2025-04-09"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     4
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "cccedba2588535b66d832cdd23beeffa"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "fhir",
+   "meta": {
+    "source": "FHIR import",
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Prediabetes",
+      "type": "Diagnosis",
+      "date": "2025-01-08",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/c1",
+      "ver": {
+       "of": "2025-04-09"
+      }
+     }
+    ],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "fhir",
+   "message": null,
+   "warnings": [
+    "Left out 1 result marked as cancelled, withdrawn or entered in error by the source."
+   ],
+   "summary": {
+    "counts": {
+     "events": 3,
+     "kinds": {
+      "lab": 2,
+      "med": 1
+     },
+     "series": 3,
+     "results": 4,
+     "problems": 1,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-01-08",
+     "to": "2025-04-09"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2025-01-08T07:15:00-06:00",
+    104,
+    70,
+    99,
+    "H",
+    "104",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2025-04-09T07:20:00-05:00",
+    92,
+    70,
+    99,
+    "",
+    "92",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2025-04-09T07:20:00-05:00",
+    0.9,
+    0.7,
+    1.3,
+    "",
+    "0.9",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2025-04-09T07:20:00-05:00",
+    60,
+    null,
+    null,
+    "",
+    ">60",
+    "FHIR"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 2,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7",
+    "txt": []
+   },
+   "key_hash": "2db64def999510da4ac80b4ce0b9b36e"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Creatinine",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "2160-0",
+    "key": "loinc:2160-0",
+    "txt": []
+   },
+   "key_hash": "9ffa1bc54437932e0ebe3f7e31af6b01"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "eGFR",
+    "unit": "mL/min/{1.73_m2}",
+    "panel": "",
+    "n": 1,
+    "loinc": "33914-3",
+    "key": "loinc:33914-3",
+    "txt": []
+   },
+   "key_hash": "9dff46629cb50d2188d3f8aeae514cbe"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 3,
+   "bytes": 2026,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "Condition.ndjson",
+     "n": 146
+    },
+    {
+     "f": "1bcccea696762e6116c6e9c92d99bf35",
+     "p": "MedicationStatement.ndjson",
+     "n": 231
+    },
+    {
+     "f": "8d82ca6386d2c96e760e819b85c924c3",
+     "p": "Observation.ndjson",
+     "n": 1649
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "eyJyZXNvdXJjZVR5cGUiOiJDb25kaXRpb24iLCJpZCI6ImMxIiwiY2xpbmljYWxTdGF0dXMiOnsiY29kaW5nIjpbeyJjb2RlIjoiYWN0aXZlIn1dfSwiY29kZSI6eyJ0ZXh0IjoiUHJlZGlhYmV0ZXMifSwib25zZXREYXRlVGltZSI6IjIwMjUtMDEtMDgifQo="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+   "content": {
+    "base64": "eyJyZXNvdXJjZVR5cGUiOiJNZWRpY2F0aW9uU3RhdGVtZW50IiwiaWQiOiJtczEiLCJzdGF0dXMiOiJhY3RpdmUiLCJtZWRpY2F0aW9uQ29kZWFibGVDb25jZXB0Ijp7InRleHQiOiJNZXRmb3JtaW4gNTAwIG1nIHRhYmxldCJ9LCJlZmZlY3RpdmVQZXJpb2QiOnsic3RhcnQiOiIyMDI1LTAxLTE1In0sImRvc2FnZSI6W3sidGV4dCI6IlRha2UgMSB0YWJsZXQgdHdpY2UgZGFpbHkgd2l0aCBtZWFscyJ9XX0K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+   "content": {
+    "base64": "eyJyZXNvdXJjZVR5cGUiOiJPYnNlcnZhdGlvbiIsImlkIjoibjEiLCJzdGF0dXMiOiJmaW5hbCIsImNhdGVnb3J5IjpbeyJjb2RpbmciOlt7ImNvZGUiOiJsYWJvcmF0b3J5In1dfV0sImNvZGUiOnsiY29kaW5nIjpbeyJzeXN0ZW0iOiJodHRwOi8vbG9pbmMub3JnIiwiY29kZSI6IjIzNDUtNyJ9XSwidGV4dCI6IkdsdWNvc2UifSwiZWZmZWN0aXZlRGF0ZVRpbWUiOiIyMDI1LTAxLTA4VDA3OjE1OjAwLTA2OjAwIiwidmFsdWVRdWFudGl0eSI6eyJ2YWx1ZSI6MTA0LCJ1bml0IjoibWcvZEwiLCJjb2RlIjoibWcvZEwifSwicmVmZXJlbmNlUmFuZ2UiOlt7ImxvdyI6eyJ2YWx1ZSI6NzB9LCJoaWdoIjp7InZhbHVlIjo5OX19XX0KeyJyZXNvdXJjZVR5cGUiOiJPYnNlcnZhdGlvbiIsImlkIjoibjIiLCJzdGF0dXMiOiJmaW5hbCIsImNhdGVnb3J5IjpbeyJjb2RpbmciOlt7ImNvZGUiOiJsYWJvcmF0b3J5In1dfV0sImNvZGUiOnsiY29kaW5nIjpbeyJzeXN0ZW0iOiJodHRwOi8vbG9pbmMub3JnIiwiY29kZSI6IjIzNDUtNyJ9XSwidGV4dCI6IkdsdWNvc2UifSwiZWZmZWN0aXZlRGF0ZVRpbWUiOiIyMDI1LTA0LTA5VDA3OjIwOjAwLTA1OjAwIiwidmFsdWVRdWFudGl0eSI6eyJ2YWx1ZSI6OTIsInVuaXQiOiJtZy9kTCIsImNvZGUiOiJtZy9kTCJ9LCJyZWZlcmVuY2VSYW5nZSI6W3sibG93Ijp7InZhbHVlIjo3MH0sImhpZ2giOnsidmFsdWUiOjk5fX1dLCJpbnRlcnByZXRhdGlvbiI6W3siY29kaW5nIjpbeyJjb2RlIjoiTiJ9XX1dfQoKeyJyZXNvdXJjZVR5cGUiOiJPYnNlcnZhdGlvbiIsImlkIjoibjMiLCJzdGF0dXMiOiJmaW5hbCIsImNhdGVnb3J5IjpbeyJjb2RpbmciOlt7ImNvZGUiOiJsYWJvcmF0b3J5In1dfV0sImNvZGUiOnsiY29kaW5nIjpbeyJzeXN0ZW0iOiJodHRwOi8vbG9pbmMub3JnIiwiY29kZSI6IjIxNjAtMCJ9XSwidGV4dCI6IkNyZWF0aW5pbmUifSwiZWZmZWN0aXZlRGF0ZVRpbWUiOiIyMDI1LTA0LTA5VDA3OjIwOjAwLTA1OjAwIiwidmFsdWVRdWFudGl0eSI6eyJ2YWx1ZSI6MC45LCJ1bml0IjoibWcvZEwifSwicmVmZXJlbmNlUmFuZ2UiOlt7ImxvdyI6eyJ2YWx1ZSI6MC43fSwiaGlnaCI6eyJ2YWx1ZSI6MS4zfX1dfQp7InJlc291cmNlVHlwZSI6Ik9ic2VydmF0aW9uIiwiaWQiOiJuNCIsInN0YXR1cyI6ImZpbmFsIiwiY2F0ZWdvcnkiOlt7ImNvZGluZyI6W3siY29kZSI6ImxhYm9yYXRvcnkifV19XSwiY29kZSI6eyJjb2RpbmciOlt7InN5c3RlbSI6Imh0dHA6Ly9sb2luYy5vcmciLCJjb2RlIjoiMzM5MTQtMyJ9XSwidGV4dCI6ImVHRlIifSwiZWZmZWN0aXZlRGF0ZVRpbWUiOiIyMDI1LTA0LTA5VDA3OjIwOjAwLTA1OjAwIiwidmFsdWVRdWFudGl0eSI6eyJ2YWx1ZSI6NjAsImNvbXBhcmF0b3IiOiI+IiwidW5pdCI6Im1ML21pbi97MS43M19tMn0ifX0KeyJyZXNvdXJjZVR5cGUiOiJPYnNlcnZhdGlvbiIsImlkIjoibjUiLCJzdGF0dXMiOiJlbnRlcmVkLWluLWVycm9yIiwiY2F0ZWdvcnkiOlt7ImNvZGluZyI6W3siY29kZSI6ImxhYm9yYXRvcnkifV19XSwiY29kZSI6eyJ0ZXh0IjoiR2x1Y29zZSJ9LCJlZmZlY3RpdmVEYXRlVGltZSI6IjIwMjUtMDQtMTBUMDc6MjA6MDAtMDU6MDAiLCJ2YWx1ZVF1YW50aXR5Ijp7InZhbHVlIjo5OTksInVuaXQiOiJtZy9kTCJ9fQo="
+   }
+  }
+ ]
+}

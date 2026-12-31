@@ -1,0 +1,1868 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": true,
+    "general": {
+     "items": []
+    },
+    "preps": [
+     {
+      "id": 1,
+      "appt": {
+       "ident": "upcoming|made:later",
+       "t": "2027-01-12T15:30:00",
+       "title": "Made-up eye exam",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "upcoming",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744480,
+      "changed": null,
+      "changed_by": null,
+      "rev": "535af8dec4438c8dad07",
+      "items": [
+       {
+        "id": 1,
+        "kind": "question",
+        "text": "A shared question",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 0,
+        "by": "recorder",
+        "at": 1794744480,
+        "changed": null,
+        "changed_by": null,
+        "rev": "627702e6954f1a84e53f"
+       },
+       {
+        "id": 2,
+        "kind": "question",
+        "text": "The owner's own question",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": true,
+        "mine": true,
+        "position": 1,
+        "by": "recorder",
+        "at": 1794744480,
+        "changed": null,
+        "changed_by": null,
+        "rev": "a4bc0887eaf94d0168ad"
+       }
+      ]
+     }
+    ]
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-04-10",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-04-12",
+       "value": "88",
+       "range": "7\u201335",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up enzyme",
+       "unit": "U/L",
+       "d": "2026-09-20",
+       "value": "31.0",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": "mg/dL",
+       "d": "2026-08-20",
+       "value": "99",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up hidden test",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "1",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "10",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "11",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "12",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "13",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "14",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "15",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "16",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "17",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "18",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "19",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "2",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "20",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "21",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "22",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "23",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "24",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "25",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "26",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "27",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "28",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "29",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "3",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "30",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "31",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "32",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "33",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "34",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "35",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "36",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "37",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "38",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "39",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "4",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "40",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "5",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 6",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "6",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 7",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 8",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "8",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 9",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "9",
+       "range": "",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    },
+    "prep 1": {
+     "since": {
+      "date": "2026-04-10",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-04-12",
+       "value": "88",
+       "range": "7\u201335",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up enzyme",
+       "unit": "U/L",
+       "d": "2026-09-20",
+       "value": "31.0",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": "mg/dL",
+       "d": "2026-08-20",
+       "value": "99",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up hidden test",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "1",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "10",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "11",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "12",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "13",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "14",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "15",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "16",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "17",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "18",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "19",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "2",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "20",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "21",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "22",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "23",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "24",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "25",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "26",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "27",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "28",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "29",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "3",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "30",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "31",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "32",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "33",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "34",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "35",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "36",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "37",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "38",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "39",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "4",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "40",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "5",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 6",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "6",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 7",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 8",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "8",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 9",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "9",
+       "range": "",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {
+    "prep 1": []
+   },
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|made:later",
+     "rows": {
+      "questions": [
+       {
+        "text": "A shared question"
+       },
+       {
+        "text": "The owner's own question"
+       }
+      ],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|carespace:h:0cfd61315ac274da",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|fhir:Encounter/enc-3",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  },
+  {
+   "role": "editor",
+   "today": "2026-11-16",
+   "view": {
+    "role": "editor",
+    "only_me": true,
+    "general": {
+     "items": []
+    },
+    "preps": [
+     {
+      "id": 1,
+      "appt": {
+       "ident": "upcoming|made:later",
+       "t": "2027-01-12T15:30:00",
+       "title": "Made-up eye exam",
+       "who": "Dr. Made",
+       "where": "Made Eye Clinic"
+      },
+      "status": "upcoming",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744480,
+      "changed": null,
+      "changed_by": null,
+      "rev": "535af8dec4438c8dad07",
+      "items": [
+       {
+        "id": 1,
+        "kind": "question",
+        "text": "A shared question",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": false,
+        "position": 0,
+        "by": "recorder",
+        "at": 1794744480,
+        "changed": null,
+        "changed_by": null,
+        "rev": "627702e6954f1a84e53f"
+       },
+       {
+        "id": 3,
+        "kind": "question",
+        "text": "The editor's own question",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": true,
+        "mine": true,
+        "position": 1,
+        "by": "editor",
+        "at": 1794744480,
+        "changed": null,
+        "changed_by": null,
+        "rev": "e5f6b585e83fef5f2670"
+       }
+      ]
+     }
+    ]
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-04-10",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-04-12",
+       "value": "88",
+       "range": "7\u201335",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up enzyme",
+       "unit": "U/L",
+       "d": "2026-09-20",
+       "value": "31.0",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": "mg/dL",
+       "d": "2026-08-20",
+       "value": "99",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up hidden test",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "1",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "10",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "11",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "12",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "13",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "14",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "15",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "16",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "17",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "18",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "19",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "2",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "20",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "21",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "22",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "23",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "24",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "25",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "26",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "27",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "28",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "29",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "3",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "30",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "31",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "32",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "33",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "34",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "35",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "36",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "37",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "38",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "39",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "4",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "40",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "5",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 6",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "6",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 7",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 8",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "8",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 9",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "9",
+       "range": "",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    },
+    "prep 1": {
+     "since": {
+      "date": "2026-04-10",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-04-12",
+       "value": "88",
+       "range": "7\u201335",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made-up enzyme",
+       "unit": "U/L",
+       "d": "2026-09-20",
+       "value": "31.0",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": "mg/dL",
+       "d": "2026-08-20",
+       "value": "99",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up hidden test",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 1",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "1",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 10",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "10",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 11",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "11",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 12",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "12",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 13",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "13",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 14",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "14",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 15",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "15",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 16",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "16",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 17",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "17",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 18",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "18",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 19",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "19",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 2",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "2",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 20",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "20",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 21",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "21",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 22",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "22",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 23",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "23",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 24",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "24",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 25",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "25",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 26",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "26",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 27",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "27",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 28",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "28",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 29",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "29",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 3",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "3",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 30",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "30",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 31",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "31",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 32",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "32",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 33",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "33",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 34",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "34",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 35",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "35",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 36",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "36",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 37",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "37",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 38",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "38",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 39",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "39",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 4",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "4",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 40",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "40",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 5",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "5",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 6",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "6",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 7",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "7",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 8",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "8",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made-up test 9",
+       "unit": "mg/L",
+       "d": "2026-08-20",
+       "value": "9",
+       "range": "",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {
+    "prep 1": []
+   },
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|made:later",
+     "rows": {
+      "questions": [
+       {
+        "text": "A shared question"
+       },
+       {
+        "text": "The editor's own question"
+       }
+      ],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|carespace:h:0cfd61315ac274da",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|fhir:Encounter/enc-3",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "suggestions": [
+  {
+   "key": "ca583ed3482de269",
+   "section": "details",
+   "text": "79.8 kg (176 lb) on Aug 14, 2026",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "fb234d6f889e3434",
+   "section": "conditions",
+   "text": "Low sodium (hyponatremia)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "a2e05f78ab8d45f4",
+   "section": "careteam",
+   "text": "Morgan Quill MD, Riverbend Emergency Department",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

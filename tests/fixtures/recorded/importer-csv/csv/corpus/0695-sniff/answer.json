@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Apr 11th 2000",
+    "HGB",
+    "1O.2",
+    "3.5",
+    "17,5"
+   ],
+   [
+    "20010113",
+    "CRP",
+    "12 H",
+    "3,5",
+    "100"
+   ],
+   [
+    "200210040830",
+    "CRP",
+    "",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "2004-06-12 14:05+01:00",
+    "CRP",
+    "4.1",
+    "",
+    "17,5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

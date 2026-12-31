@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-11-04",
+    "Creatinine",
+    "0,500",
+    "3",
+    "5"
+   ],
+   [
+    "2001-07-28",
+    "CRP",
+    "0,500",
+    "3",
+    "5"
+   ],
+   [
+    "12.05.2002",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "3.5",
+    ""
+   ],
+   [
+    "Apr 26",
+    "2003",
+    "HGB",
+    "18,1 g/dL H",
+    "3.5"
+   ],
+   [
+    "01/08/04",
+    "HGB",
+    "0,500",
+    "3.5",
+    "17"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

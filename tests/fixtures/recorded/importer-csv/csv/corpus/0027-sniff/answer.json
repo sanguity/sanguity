@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "04.01.2000 14h30",
+    "Platelet Count",
+    "negativ",
+    "",
+    "a, b; c"
+   ],
+   [
+    "11/1/2001",
+    "Glucose",
+    "5.2 mg/dL",
+    "high",
+    "normal"
+   ],
+   [
+    "13.03.2002 23:59:59.5",
+    "Creatinine",
+    "7.0",
+    "H",
+    "a, b; c"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2004-03-13T08:30:00Z",
+    "HGB",
+    "0,500",
+    "low",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

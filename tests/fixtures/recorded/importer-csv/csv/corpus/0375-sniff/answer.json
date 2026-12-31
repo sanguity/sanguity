@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200007130830",
+    "HGB",
+    "12 H",
+    "U/L",
+    "adult 0-4",
+    "?"
+   ],
+   [
+    "Jan 1st 2001",
+    "Hemoglobin",
+    "4,1",
+    "fL",
+    "(0-4)",
+    "?"
+   ],
+   [
+    "2002-02-28T08:30:00Z",
+    "",
+    "1O.2",
+    "fL",
+    "up to 40",
+    ""
+   ],
+   [
+    "Apr 13th 2003",
+    "",
+    ">200",
+    "K/uL",
+    "",
+    "N"
+   ],
+   [
+    "28/02/2004",
+    "Sodium",
+    "4,1",
+    "mL/min/1.73 m2",
+    "13.5-17.5",
+    "H"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

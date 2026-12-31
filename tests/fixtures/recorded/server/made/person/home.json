@@ -1,0 +1,411 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [
+    {
+     "med": "own:490d247cffcd37d0",
+     "name": "Examplol",
+     "at": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    }
+   ],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [
+    {
+     "day": "2026-12-01",
+     "at": "09:00",
+     "title": "Made-up check-up",
+     "where": "Made Clinic",
+     "who": "Dr. Made",
+     "source": "Sanguity data file"
+    }
+   ],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "25.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": [
+   {
+    "id": 1,
+    "kind": "unit",
+    "test": "Glucose",
+    "unit": "mg/dL",
+    "choice": "apart",
+    "to_unit": "mmol/L",
+    "by": "recorder",
+    "at": 1794744000
+   },
+   {
+    "id": 1,
+    "kind": "date_ok",
+    "of": "event",
+    "title": "Made-up visit",
+    "t": "2026-10-01",
+    "why": "ahead",
+    "label": "Sanguity data file",
+    "n": 1,
+    "by": "helper",
+    "at": 1794744000
+   }
+  ]
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [
+     {
+      "id": 3,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     },
+     {
+      "id": 2,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 2,
+       "kinds": {
+        "claim": 1,
+        "document": 1,
+        "visit": 2
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-10-01",
+       "to": "2026-10-04"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "documents": 1,
+     "kinds": {
+      "claim": 1,
+      "document": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2026-10-01",
+     "to": "2026-10-04"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 2,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 11,
+       "kinds": {
+        "med": 2,
+        "stay": 1,
+        "visit": 2
+       }
+      },
+      "range": {
+       "from": "2025-01-15",
+       "to": "2026-06-10"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 11,
+     "kinds": {
+      "med": 2,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2025-01-15",
+     "to": "2026-06-10"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 2,
+       "kinds": {
+        "claim": 1,
+        "document": 1,
+        "visit": 2
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-10-01",
+       "to": "2026-10-04"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "documents": 1,
+     "kinds": {
+      "claim": 1,
+      "document": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2026-10-01",
+     "to": "2026-10-04"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 3,
+   "brought": {
+    "imports": [
+     {
+      "id": 3,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 3,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 0,
+    "series": 1,
+    "results": 1,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 6,
+    "series": 2,
+    "results": 2,
+    "documents": 1
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "maple-grove-ccd.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 7,
+    "kinds": {
+     "lab": 2,
+     "med": 2,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 10,
+    "results": 11,
+    "allergies": 1,
+    "problems": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-01-15",
+    "to": "2026-06-10"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

@@ -1,0 +1,977 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "c8c29204e164b4f5b4399d940df8",
+    "name": "Hemoglobin",
+    "panel": "Made panel",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 13.0,
+      "said": "13",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c8c29204e164b4f5b4399d940df8"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "",
+    "labs": [
+     0
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "8ddb69cd02f349b7d20d9d940df8",
+    "name": "Ferritin",
+    "panel": "Made panel",
+    "unit": "ng/mL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 40.0,
+      "said": "40",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 40.0,
+      "said": "40.0",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": "40 \u00b5g/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        10,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8ddb69cd02f349b7d20d9d940df8",
+     "bd14f900cc9b035e26089d940df8"
+    ],
+    "recorded": "Ferritin",
+    "code": "",
+    "labs": [
+     1,
+     10
+    ],
+    "test": "Ferritin"
+   },
+   {
+    "key": "6c4e4cac2f50ca19e5a79d940df8",
+    "name": "Glucose",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767690000000,
+      "day": "2026-01-06",
+      "value": 100.0,
+      "said": "100",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6c4e4cac2f50ca19e5a79d940df8"
+    ],
+    "recorded": "Glucose",
+    "code": "",
+    "labs": [
+     2
+    ],
+    "test": "Glucose"
+   },
+   {
+    "key": "1ce2b98ee74c8e3bceb69d940df8",
+    "name": "Glucose (urine)",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767690000000,
+      "day": "2026-01-06",
+      "value": 100.0,
+      "said": "100",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        11,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1767776400000,
+      "day": "2026-01-07",
+      "value": 50.0,
+      "said": "50",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1ce2b98ee74c8e3bceb69d940df8"
+    ],
+    "recorded": "Glucose (urine)",
+    "code": "",
+    "labs": [
+     3,
+     11
+    ],
+    "test": "Glucose (urine)"
+   },
+   {
+    "key": "630b5fa1e8deebffa5839d940df8",
+    "name": "Made titer",
+    "panel": "Made panel",
+    "unit": "",
+    "points": [
+     {
+      "t": 1767949200000,
+      "day": "2026-01-09",
+      "value": 8.1,
+      "said": "8.1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        12,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [
+     {
+      "t": 1767862800000,
+      "day": "2026-01-08",
+      "said": "7,5",
+      "flag": null,
+      "range_said": null,
+      "unknown": true,
+      "other": false,
+      "source": "Sanguity data or export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     },
+     {
+      "t": 1767949200000,
+      "day": "2026-01-09",
+      "said": "8,0",
+      "flag": null,
+      "range_said": null,
+      "unknown": true,
+      "other": false,
+      "source": "Sanguity data or export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "630b5fa1e8deebffa5839d940df8"
+    ],
+    "recorded": "Made titer",
+    "code": "",
+    "labs": [
+     4,
+     12
+    ],
+    "test": "Made titer"
+   },
+   {
+    "key": "655c393136d03b7fd3d69d940df8",
+    "name": "HDL",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768035600000,
+      "day": "2026-01-10",
+      "value": 55.0,
+      "said": "55",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 56.0,
+      "said": "56",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        13,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "655c393136d03b7fd3d69d940df8",
+     "9ace782a780d9e10eb189d940df8"
+    ],
+    "recorded": "HDL",
+    "code": "2085-9",
+    "labs": [
+     5,
+     13
+    ],
+    "test": "HDL"
+   },
+   {
+    "key": "635f19a1cd4bb52609299d940df8",
+    "name": "Alpha made thing",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768122000000,
+      "day": "2026-01-11",
+      "value": 3.0,
+      "said": "3",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "635f19a1cd4bb52609299d940df8"
+    ],
+    "recorded": "Alpha made thing",
+    "code": "9999-1",
+    "labs": [
+     6
+    ],
+    "test": "Alpha made thing"
+   },
+   {
+    "key": "f877f07d6403852f367e9d940df8",
+    "name": "Zorbin level",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768208400000,
+      "day": "2026-01-12",
+      "value": 4.0,
+      "said": "4",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "f877f07d6403852f367e9d940df8"
+    ],
+    "recorded": "Zorbin level",
+    "code": "",
+    "labs": [
+     7
+    ],
+    "test": "Zorbin level"
+   },
+   {
+    "key": "1c43b822fd49b39c42689d940df8",
+    "name": "Vexin",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768294800000,
+      "day": "2026-01-13",
+      "value": 6.0,
+      "said": "6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1770454800000,
+      "day": "2026-02-07",
+      "value": 6.1,
+      "said": "6.1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        19,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1770541200000,
+      "day": "2026-02-08",
+      "value": 6.2,
+      "said": "6.2",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        20,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772874000000,
+      "day": "2026-03-07",
+      "value": 6.4,
+      "said": "6.4",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        23,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1c43b822fd49b39c42689d940df8",
+     "b748d111bafc74e30c829d940df8",
+     "dfb1e6f4c59a67ec19ac9d940df8"
+    ],
+    "recorded": "Vexin",
+    "code": "",
+    "labs": [
+     8,
+     19,
+     20,
+     23
+    ],
+    "test": "Vexin"
+   },
+   {
+    "key": "526ed88afe3843b574c99d940df8",
+    "name": "Madeupazolone",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768381200000,
+      "day": "2026-01-14",
+      "value": 7.0,
+      "said": "7",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        9,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "526ed88afe3843b574c99d940df8"
+    ],
+    "recorded": "Madeupazolone",
+    "code": "",
+    "labs": [
+     9
+    ],
+    "test": "Madeupazolone"
+   },
+   {
+    "key": "a1c1860f4537356386829d940df8",
+    "name": "HDL cholesterol",
+    "panel": "Made panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1770022800000,
+      "day": "2026-02-02",
+      "value": 1.4,
+      "said": "1.4",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        14,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a1c1860f4537356386829d940df8"
+    ],
+    "recorded": "HDL Cholesterol",
+    "code": "",
+    "labs": [
+     14
+    ],
+    "test": "HDL Cholesterol"
+   },
+   {
+    "key": "c665cce4b089287a8d0a9d940df8",
+    "name": "Beta made thing",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770109200000,
+      "day": "2026-02-03",
+      "value": 3.1,
+      "said": "3.1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        15,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c665cce4b089287a8d0a9d940df8"
+    ],
+    "recorded": "Beta made thing",
+    "code": "9999-1",
+    "labs": [
+     15
+    ],
+    "test": "Beta made thing"
+   },
+   {
+    "key": "b34072d9cdeecdde0bc89d940df8",
+    "name": "Gamma made thing",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770195600000,
+      "day": "2026-02-04",
+      "value": 3.2,
+      "said": "3.2",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        16,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b34072d9cdeecdde0bc89d940df8"
+    ],
+    "recorded": "Gamma made thing",
+    "code": "9999-2",
+    "labs": [
+     16
+    ],
+    "test": "Gamma made thing"
+   },
+   {
+    "key": "d08c7f5051865f193cbb9d940df8",
+    "name": "Zorbin, level",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770282000000,
+      "day": "2026-02-05",
+      "value": 4.1,
+      "said": "4.1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        17,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d08c7f5051865f193cbb9d940df8"
+    ],
+    "recorded": "Zorbin, level",
+    "code": "",
+    "labs": [
+     17
+    ],
+    "test": "Zorbin, level"
+   },
+   {
+    "key": "a58e1aeb24a633113e7f9d940df8",
+    "name": "Free Madeupazolone",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770368400000,
+      "day": "2026-02-06",
+      "value": 7.2,
+      "said": "7.2",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        18,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a58e1aeb24a633113e7f9d940df8"
+    ],
+    "recorded": "Free Madeupazolone",
+    "code": "",
+    "labs": [
+     18
+    ],
+    "test": "Free Madeupazolone"
+   },
+   {
+    "key": "1735be8fe8f8bf5870d39d940df8",
+    "name": "Quux B",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770627600000,
+      "day": "2026-02-09",
+      "value": 6.3,
+      "said": "6.3",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        21,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773046800000,
+      "day": "2026-03-09",
+      "value": 6.6,
+      "said": "6.6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        25,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1735be8fe8f8bf5870d39d940df8"
+    ],
+    "recorded": "Quux B",
+    "code": "",
+    "labs": [
+     21,
+     25
+    ],
+    "test": "Quux B"
+   },
+   {
+    "key": "5463ce8ee320fafbedea9d940df8",
+    "name": "Zorbinn level",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770714000000,
+      "day": "2026-02-10",
+      "value": 4.3,
+      "said": "4.3",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        22,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5463ce8ee320fafbedea9d940df8"
+    ],
+    "recorded": "Zorbinn level",
+    "code": "",
+    "labs": [
+     22
+    ],
+    "test": "Zorbinn level"
+   },
+   {
+    "key": "dfb1e6f4c59a67ec19ac9d940df8",
+    "name": "Quux C",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1772960400000,
+      "day": "2026-03-08",
+      "value": 6.5,
+      "said": "6.5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb1e6f4c59a67ec19ac9d940df8"
+    ],
+    "recorded": "Quux C",
+    "code": "",
+    "labs": [
+     24
+    ],
+    "test": "Quux C"
+   }
+  ]
+ }
+]

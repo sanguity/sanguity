@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "June 24th 2000",
+    "Zorb",
+    "12 H",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "2001/8/17",
+    "Kalium",
+    "140",
+    "high",
+    "two lines"
+   ],
+   [
+    "2001/8/17",
+    "Kalium",
+    "140",
+    "high",
+    "two lines"
+   ],
+   [
+    "12-Nov-02 8:15 PM",
+    "Hemoglobin",
+    "0,500",
+    "normal",
+    "xxxxx"
+   ],
+   [
+    "2003-11-16 8.15",
+    "CRP",
+    "5.2 mg/dL",
+    "ok",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {}
+ }
+}

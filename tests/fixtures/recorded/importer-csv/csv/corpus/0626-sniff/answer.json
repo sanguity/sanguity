@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-02-11 8.15",
+    "Kalium",
+    "9 or 90",
+    "mL/min/1.73 m2",
+    "<100",
+    "H"
+   ],
+   [
+    "2001-5-13",
+    "",
+    "1O.2",
+    "10^9/L",
+    "adult 0-4",
+    "normal"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "18,1 g/dL H",
+    "",
+    "13.5-17.5",
+    ""
+   ],
+   [
+    "04.11.2003 12:00 a.m.",
+    "Zorb",
+    "",
+    "mL/min/1.73 m2",
+    "3.5 - 5.1",
+    "Critical High"
+   ],
+   [
+    "March 12, 2004",
+    "Hemoglobin",
+    "12 H",
+    "U/L",
+    "(0-4)",
+    "N"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Jan 1, 2000",
+    "14h30",
+    "Hemoglobin",
+    "4",
+    "pg",
+    "",
+    "",
+    "H",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2001-10-13T08:30:00Z",
+    "x",
+    "Creatinine",
+    "5.2 mg/dL",
+    "K/uL",
+    "10",
+    "",
+    "",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2002-04-01",
+    "08:30",
+    "Platelet Count",
+    "negativ",
+    "\u00b5mol/L",
+    "",
+    "100",
+    "A",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    "718-7"
+   ],
+   [
+    "12/09/2003",
+    "23:59:59.5",
+    "Creatinine",
+    "1,250",
+    "x10^3/uL",
+    "",
+    "100",
+    "",
+    "CSF panel",
+    "",
+    ""
+   ],
+   [
+    "13.09.2004 7:05 AM",
+    "x",
+    "Platelet Count",
+    "140",
+    "ng/mL",
+    "3,5",
+    "",
+    "low",
+    "CMP",
+    "Northfield Lab (made up)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "filename": "sanguity-fictional-20261115.zip",
+ "zip": {
+  "entries": [
+   [
+    "data.json",
+    "{\"imports\":{\"1\":{\"label\":\"Sanguity data or export\",\"origin\":\"upload\",\"format\":\"sanguity\",\"at\":1794744000,\"synced\":null}},\"events\":[{\"id\":1,\"t\":\"2026-10-26T09:00:00\",\"k\":\"letter\",\"title\":\"Letter from Dr. Lin (fictional)\",\"key\":\"f:l1\",\"ver\":{\"of\":\"2026-11-02\"},\"imp\":1},{\"id\":2,\"t\":\"2026-11-02T10:00:00\",\"k\":\"visit\",\"title\":\"Visit note (fictional)\",\"key\":\"f:v1\",\"ver\":{\"of\":\"2026-11-02\"},\"imp\":1}],\"details\":{\"1\":{\"type\":\"file\",\"url\":\"documents/3xEaOz3yRa2pCAI4mnjNwg/2026-10-26 Letter from Dr. Lin (fictional).pdf#page=1\",\"ext\":\"pdf\"},\"2\":{\"type\":\"file\",\"url\":\"documents/2Ykv7XVZgAW6xIpqnoJr1g/fed8b6b8357e44cd3129903ac1d45597\",\"ext\":\"htm\"}},\"labs\":[],\"costs\":[]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "settings.json",
+    "{\n \"_format\": \"sanguity-settings/3\"\n}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/3xEaOz3yRa2pCAI4mnjNwg/2026-10-26 Letter from Dr. Lin (fictional).pdf",
+    {
+     "~bytes": [
+      32,
+      "d0fa5607b032aa8d46efc07f38ab47f9d33f0a12c93151d9358f002f3c59978c"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/2Ykv7XVZgAW6xIpqnoJr1g/fed8b6b8357e44cd3129903ac1d45597",
+    {
+     "~bytes": [
+      55,
+      "0ae5510e8e562a7d4eb7b9154e1685711e492a73a8c187840d1184b9fb7072fd"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/data.json",
+    {
+     "~bytes": [
+      555,
+      "f74ab7af3ac6a7c04e5e1a7344e03db5c2e22723d4e0f18b08d386db982eda9d"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/settings.json",
+    {
+     "~bytes": [
+      37,
+      "67240cfa16832fd8747cc61de5064f96150fe0315a41cfa973b41df96207369a"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/documents/E1AoLeCEKrNyYhlf3jveAQ/letter-lin.pdf",
+    {
+     "~bytes": [
+      32,
+      "d0fa5607b032aa8d46efc07f38ab47f9d33f0a12c93151d9358f002f3c59978c"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/documents/VzYQQNsvt7eatSQRCmruzw/note.htm",
+    {
+     "~bytes": [
+      55,
+      "0ae5510e8e562a7d4eb7b9154e1685711e492a73a8c187840d1184b9fb7072fd"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/documents/VzYQQNsvt7eatSQRCmruzw/note_files/a.png",
+    {
+     "~bytes": [
+      14,
+      "1b618cde06fad79af0b808725bf1955debe5f6ef5d8cee842e33d3553b7abc45"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/README.txt",
+    {
+     "~bytes": [
+      2577,
+      "ee59daf532f09c1f9062d3f11ead77cdaebe283c94d362726e54515a1c70de68"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "activity.json",
+    "[\n {\n  \"at\": 1794744000,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"sanguity\",\n   \"counts\": {\n    \"events\": 2,\n    \"kinds\": {\n     \"letter\": 1,\n     \"visit\": 1\n    },\n    \"series\": 0,\n    \"results\": 0,\n    \"documents\": 2\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n }\n]",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\n  data.json          the records as they were imported (2 documents linked), hidden and merged ones too,\n                     with the corrections made to them in Sanguity (\"corrections\": 0 edits, 0 same-result\n                     decisions, 0 Costs marks, 0 Waiting for you answers, 0 spreadsheet column matches, 0 unit choices), the journal (\"journal\": 0 entries),\n                     the medication log (\"doses\": 0 logged; a phone's are in watch/daily.json) and\n                     the medication reminders (\"reminders\": 0) and the medications of\n                     your own and your changes to those of the records (\"medEntries\": 0),\n                     each medication's supply settings (\"supply\": 0),\n                     and the plan years and bills typed in on Costs (\"costPlans\": 0,\n                     \"costBills\": 0; a bill's file is among the documents),\n                     the family history of your own and the records' you hid (\"familyEntries\": 0),\n                     the insurance plans (\"insurance\": 0),\n                     the follow-ups noted (\"followups\": 0), the records\n                     requests (\"requests\": 0) and the appeals of claims and disputes of bills (\"appeals\":\n                     0); data.json also holds the documents'\n                     catalogue, tags and rules (\"docCatalog\": 0, \"docTags\": 0, \"docRules\": 0)\n                     and the links between documents and records (\"docLinks\": 0),\n                     and the visit preps with their shared questions and notes (\"prep\": 0)\n  prep/only-me.json  your own Only me questions and notes for visits, when you have any (no count here: this file stays\n                     in an upload of it, which other editors' Export everything holds)\n  settings.json     the profile's settings (none set: all at their defaults)\n  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)\n  watch/daily.json   watch and scale summary (none)\n  uploads/           the files uploaded to import, as they were sent (zips unpacked): 1 upload(s)\n                     (an Apple Health export among them without its cycle records: they weren't ticked in)\n  activity.json      who opened, shared or changed this profile, and when\n\nTo load it into a Sanguity install (into an empty profile, or replacing one's records):\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\nIn Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\nIt asks before it replaces the records of a profile that has some.\nThat brings back the records, the corrections made to them (which can still be undone there), the journal and its\nphotos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's\nimport page instead, the records with their documents, corrections, journal, medication log and reminders are added\nto that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home\nreadings. Neither brings back the activity log, who the profile is shared with, share links, calendar\nfeeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they\narrive as one import).\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

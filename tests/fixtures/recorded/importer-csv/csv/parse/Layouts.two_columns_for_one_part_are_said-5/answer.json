@@ -1,0 +1,83 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Potassium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:3492172ea73cc1ba",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Potassium",
+    "key": "csv:labday:2025-01-01",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Potassium",
+    "name": "Potassium",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Potassium",
+      "4.4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      4.4,
+      null,
+      null,
+      "",
+      "4.4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "n.csv: more than one column could be the result value: \u201cValue\u201d (column 3) was read, and \u201cValue\u201d (column 4), \u201cLevel\u201d (column 5) were left out. If that's the wrong one, take it out of the file and upload it again."
+  }
+ ],
+ "took": [
+  "n.csv"
+ ],
+ "problem": false
+}

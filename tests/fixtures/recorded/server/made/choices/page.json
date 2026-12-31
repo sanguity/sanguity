@@ -1,0 +1,3155 @@
+{
+ "page": {
+  "source": "FHIR import",
+  "upcoming": [
+   {
+    "t": "2036-12-05",
+    "title": "Nurse visit",
+    "who": "Jordan Pike, RN",
+    "where": "Lakeshore Oncology - Main",
+    "dx": "Z09 Follow-up",
+    "procs": [
+     "RN Visit follow-up"
+    ],
+    "key": "carespace:h:0cfd61315ac274da"
+   },
+   {
+    "t": "2099-01-15T10:00:00-06:00",
+    "title": "Follow-up visit",
+    "who": "Dr. Casey Rivera",
+    "where": "Maple Grove Clinic",
+    "dx": "",
+    "procs": [],
+    "key": "fhir:Encounter/enc-3"
+   },
+   {
+    "key": "made:later",
+    "t": "2027-01-12T15:30:00",
+    "title": "Made-up eye exam",
+    "who": "Dr. Made",
+    "where": "Made Eye Clinic"
+   }
+  ],
+  "problems": [
+   {
+    "name": "Malignant neoplasm of breast",
+    "type": "Diagnosis",
+    "date": "2026-02-20",
+    "status": "Active",
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:h:fcbbcfe1ec4083dc"
+   },
+   {
+    "name": "Iron deficiency anemia",
+    "type": "Diagnosis",
+    "date": "2026-03-02",
+    "status": "Active",
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:h:3f306faa51786b2a"
+   },
+   {
+    "name": "Hyperlipidemia",
+    "type": "Diagnosis",
+    "date": "2024-11-20",
+    "status": "Active",
+    "src": "Dr. Casey Rivera",
+    "key": "fhir:Condition/cond-1",
+    "code": "55822004",
+    "system": "SNOMED CT"
+   },
+   {
+    "name": "Pneumonia",
+    "type": "Diagnosis",
+    "date": "2025-06-10",
+    "status": "Resolved",
+    "src": "",
+    "key": "fhir:Condition/cond-2"
+   },
+   {
+    "name": "Made-up asthma",
+    "type": "Diagnosis",
+    "date": "2025-01-01",
+    "status": "Active",
+    "src": "",
+    "key": "fhir:Condition/made-c1"
+   },
+   {
+    "name": "Made-up asthma, exercise-induced",
+    "type": "Diagnosis",
+    "date": "2025-02-01",
+    "status": "Active",
+    "src": "",
+    "key": "fhir:Condition/made-c2"
+   },
+   {
+    "name": "Made-up rash",
+    "type": "Diagnosis",
+    "date": "2025-03-01",
+    "status": "Resolved",
+    "src": "",
+    "key": "fhir:Condition/made-c3"
+   }
+  ],
+  "clinicWeights": [
+   [
+    "2026-03-02T08:45:00",
+    150.1,
+    "Lakeshore Oncology Associates"
+   ],
+   [
+    "2026-03-02T12:00:00",
+    150,
+    "Lakeshore Oncology Associates"
+   ],
+   [
+    "2026-04-01T12:00:00",
+    148.8,
+    "Lakeshore Oncology Associates"
+   ],
+   [
+    "2025-03-04T09:35:00-06:00",
+    176.4,
+    "FHIR"
+   ],
+   [
+    "2026-02-14T07:40:00-06:00",
+    162.5,
+    "Willowbrook Health System"
+   ],
+   [
+    "2026-03-08T20:30:00-05:00",
+    160.1,
+    "Willowbrook Health System"
+   ]
+  ],
+  "outOfPocket": {
+   "payments": [
+    {
+     "d": "2026-02-10",
+     "amount": 40,
+     "payee": "Made Dental",
+     "key": "manual:made-2",
+     "receipt": "made:receipt"
+    },
+    {
+     "d": "2026-10-08",
+     "amount": 62.5,
+     "payee": "=Made Pharmacy",
+     "key": "manual:made-3"
+    },
+    {
+     "d": "2026-05-01",
+     "amount": 210,
+     "payee": "Made Health Plan",
+     "group": "Insurance premium",
+     "key": "manual:made-4"
+    },
+    {
+     "d": "2026-10-08",
+     "amount": 62.5,
+     "payee": "=Made Pharmacy",
+     "key": "payments-csv:made-3"
+    }
+   ]
+  },
+  "milestones": [],
+  "imports": {
+   "1": {
+    "label": "CareSpace / OncoEMR portal export",
+    "origin": "upload",
+    "format": "carespace",
+    "at": 1794744000,
+    "synced": null
+   },
+   "2": {
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "origin": "upload",
+    "format": "fhir",
+    "at": 1794744060,
+    "synced": null
+   },
+   "3": {
+    "label": "Epic MyChart export",
+    "origin": "upload",
+    "format": "epic-mychart",
+    "at": 1794744120,
+    "synced": null
+   },
+   "4": {
+    "label": "Blue Cross Blue Shield claims (claims.json)",
+    "origin": "upload",
+    "format": "bcbs",
+    "at": 1794744180,
+    "synced": null
+   },
+   "5": {
+    "label": "Apple Health (export.xml)",
+    "origin": "upload",
+    "format": "apple-health",
+    "at": 1794744240,
+    "synced": null
+   },
+   "6": {
+    "label": "Apple Health (export.xml)",
+    "origin": "upload",
+    "format": "apple-health",
+    "at": 1794744300,
+    "synced": null
+   },
+   "7": {
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "origin": "upload",
+    "format": "fhir",
+    "at": 1794744360,
+    "synced": null
+   },
+   "8": {
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "origin": "upload",
+    "format": "fhir",
+    "at": 1794744420,
+    "synced": null
+   },
+   "9": {
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "origin": "upload",
+    "format": "fhir",
+    "at": 1794744480,
+    "synced": null
+   },
+   "10": {
+    "label": "Sanguity data file",
+    "origin": "upload",
+    "format": "sanguity-data",
+    "at": 1794744480,
+    "synced": null
+   },
+   "11": {
+    "label": "Sanguity data file",
+    "origin": "upload",
+    "format": "sanguity-data",
+    "at": 1794744480,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 18,
+    "t": "2025-03-04T09:30:00-06:00",
+    "k": "visit",
+    "title": "Office visit",
+    "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic",
+    "end": "2025-03-04T10:00:00-06:00",
+    "key": "fhir:Encounter/enc-1",
+    "imp": 2
+   },
+   {
+    "id": 19,
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "CBC WITH DIFFERENTIAL",
+    "sub": "Dr. Casey Rivera \u00b7 Final \u00b7 Maple Grove Clinic",
+    "abn": 2,
+    "hidden": 1,
+    "key": "fhir:DiagnosticReport/dr-cbc",
+    "imp": 2
+   },
+   {
+    "id": 20,
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-03-04",
+    "imp": 2
+   },
+   {
+    "id": 21,
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "lab",
+    "title": "4 lab results",
+    "sub": "CBC WITH DIFFERENTIAL, Lab results",
+    "abn": 3,
+    "key": "fhir:labday:2025-03-04",
+    "imp": 2
+   },
+   {
+    "id": 22,
+    "t": "2025-03-04T10:05:00-06:00",
+    "k": "med",
+    "title": "Atorvastatin 20 mg tablet",
+    "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+    "key": "fhir:MedicationRequest/med-1",
+    "imp": 2
+   },
+   {
+    "id": 23,
+    "t": "2025-06-10T21:40:00-05:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Riverside General Hospital",
+    "sub": "Riverside General Hospital, 4 West \u00b7 3 nights",
+    "end": "2025-06-13T14:10:00-05:00",
+    "key": "fhir:Encounter/enc-2",
+    "imp": 2
+   },
+   {
+    "id": 24,
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "imaging",
+    "title": "XR chest 2 views",
+    "sub": "Final",
+    "key": "fhir:DiagnosticReport/dr-xr",
+    "imp": 2
+   },
+   {
+    "id": 25,
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "document",
+    "title": "XR chest 2 views",
+    "sub": "PDF",
+    "key": "fhir:DiagnosticReport/dr-xr#presentedForm/1",
+    "imp": 2,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 26,
+    "t": "2025-06-13T15:00:00-05:00",
+    "k": "document",
+    "title": "Discharge summary",
+    "sub": "PDF",
+    "key": "fhir:DocumentReference/doc-1",
+    "imp": 2,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 27,
+    "t": "2025-10-01T12:00:00",
+    "k": "immunization",
+    "title": "Influenza vaccine",
+    "sub": "",
+    "key": "fhir:Immunization/imm-1",
+    "imp": 2
+   },
+   {
+    "id": 28,
+    "t": "2026-02-14T07:30:00-06:00",
+    "k": "visit",
+    "title": "Outpatient visit",
+    "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400123",
+    "end": "2026-02-14T08:15:00-06:00",
+    "imp": 3
+   },
+   {
+    "id": 29,
+    "t": "2026-02-14T07:45:00-06:00",
+    "k": "labitem",
+    "title": "CBC w/ diff",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:3ba9cbddd712ecce",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 3
+   },
+   {
+    "id": 30,
+    "t": "2026-02-14T07:45:00-06:00",
+    "k": "lab",
+    "title": "3 lab results \u00b7 Willowbrook Health System",
+    "sub": "CBC w/ diff",
+    "key": "epic-mychart:labday:2026-02-14|Willowbrook Health System",
+    "abn": 1,
+    "src": "Willowbrook Health System",
+    "imp": 3
+   },
+   {
+    "id": 31,
+    "t": "2026-02-14T10:20:00-06:00",
+    "k": "imaging",
+    "title": "XR Chest 2 Views",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:c679c018af788686",
+    "imp": 3
+   },
+   {
+    "id": 32,
+    "t": "2026-02-14T12:00:00",
+    "k": "document",
+    "title": "Lab_Report",
+    "sub": "PDF \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:document:documents/2026-02-14_Lab_Report.pdf",
+    "imp": 3,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 33,
+    "t": "2026-02-14T12:00:00",
+    "k": "document",
+    "title": "After_Visit_Summary",
+    "sub": "HTML \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:document:documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+    "imp": 3,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 34,
+    "t": "2026-02-15T08:00:00-06:00",
+    "k": "message",
+    "title": "Question about my white count",
+    "sub": "2 messages \u00b7 Dr. Rowan Ellis \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:d269ce01826fdf7c",
+    "end": "2026-02-15T13:30:00-06:00",
+    "imp": 3
+   },
+   {
+    "id": 35,
+    "t": "2026-02-20T12:00:00",
+    "k": "letter",
+    "title": "Insurance authorization: Bone marrow biopsy (AUTH-55120)",
+    "sub": "Willowbrook Hematology",
+    "key": "epic-mychart:h:ca6143a5e5dbd7a8",
+    "imp": 3
+   },
+   {
+    "id": 36,
+    "t": "2026-03-01T09:00:00-06:00",
+    "k": "appt_msg",
+    "title": "Appointment reminder",
+    "sub": "1 message \u00b7 Jordan Pike, RN \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:650153fc75b00f93",
+    "imp": 3
+   },
+   {
+    "id": 1,
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "labitem",
+    "title": "CBC with Differential",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 2,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-03-02|cbc with differential",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "labitem",
+    "title": "Comprehensive Metabolic Panel",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 1,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "labitem",
+    "title": "Lab panel",
+    "sub": "Lakeshore Oncology Associates",
+    "hidden": 1,
+    "key": "carespace:labitem:2026-03-02|lab panel",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "lab",
+    "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+    "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+    "abn": 3,
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:labday:2026-03-02",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2026-03-02T12:00:00",
+    "k": "visit",
+    "title": "Doctor visit",
+    "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:ec46af63a0f49391",
+    "imp": 1
+   },
+   {
+    "id": 6,
+    "t": "2026-03-02T12:00:00",
+    "k": "med",
+    "title": "Ondansetron 8 mg tablet",
+    "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+    "key": "carespace:h:f16bfa0aac2cee77",
+    "imp": 1
+   },
+   {
+    "id": 7,
+    "t": "2026-03-02T12:00:00",
+    "k": "document",
+    "title": "Core biopsy report",
+    "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+    "imp": 1,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 8,
+    "t": "2026-03-05T12:00:00",
+    "k": "contact",
+    "title": "Chart review",
+    "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:a1ce1276f895f715",
+    "imp": 1
+   },
+   {
+    "id": 37,
+    "t": "2026-03-08T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Willowbrook Health System",
+    "sub": "Willowbrook Medical Center \u00b7 3 nights",
+    "key": "epic-mychart:h:d7f4d091efefa79c",
+    "end": "2026-03-11T23:59:00",
+    "imp": 3
+   },
+   {
+    "id": 38,
+    "t": "2026-03-08T20:15:00-05:00",
+    "k": "visit",
+    "title": "Hospital admission",
+    "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400188",
+    "end": "2026-03-11T11:00:00-05:00",
+    "imp": 3
+   },
+   {
+    "id": 39,
+    "t": "2026-03-09T05:30:00-05:00",
+    "k": "labitem",
+    "title": "Basic metabolic panel",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:d2bef630b5b38ab5",
+    "abn": 2,
+    "hidden": 1,
+    "imp": 3
+   },
+   {
+    "id": 40,
+    "t": "2026-03-09T05:30:00-05:00",
+    "k": "lab",
+    "title": "3 lab results \u00b7 Willowbrook Health System",
+    "sub": "Basic metabolic panel",
+    "key": "epic-mychart:labday:2026-03-09|Willowbrook Health System",
+    "abn": 2,
+    "src": "Willowbrook Health System",
+    "imp": 3
+   },
+   {
+    "id": 41,
+    "t": "2026-03-10T13:00:00-05:00",
+    "k": "procedure",
+    "title": "Bone marrow biopsy",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:46e698bde35ada9c",
+    "imp": 3
+   },
+   {
+    "id": 42,
+    "t": "2026-03-12T07:00:00-05:00",
+    "k": "auto_msg",
+    "title": "(no subject)",
+    "sub": "1 message \u00b7 Willowbrook MyChart \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:73c6823374a0876a",
+    "imp": 3
+   },
+   {
+    "id": 9,
+    "t": "2026-03-16T12:00:00",
+    "k": "visit",
+    "title": "Infusion, chemo 1st hr",
+    "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:f74209ebe0b85f66",
+    "imp": 1
+   },
+   {
+    "id": 10,
+    "t": "2026-03-16T12:00:00",
+    "k": "med",
+    "title": "Dexamethasone 4 mg tablet",
+    "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+    "key": "carespace:h:20b8b87c8974d39c",
+    "imp": 1
+   },
+   {
+    "id": 11,
+    "t": "2026-04-01T07:45:00-05:00",
+    "k": "labitem",
+    "title": "CBC with Differential",
+    "sub": "Lakeshore Oncology Associates",
+    "hidden": 1,
+    "key": "carespace:labitem:2026-04-01|cbc with differential",
+    "imp": 1
+   },
+   {
+    "id": 12,
+    "t": "2026-04-01T07:45:00-05:00",
+    "k": "labitem",
+    "title": "Manual Differential",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 1,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-04-01|manual differential",
+    "imp": 1
+   },
+   {
+    "id": 13,
+    "t": "2026-04-01T07:45:00-05:00",
+    "k": "lab",
+    "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+    "sub": "CBC with Differential, Manual Differential",
+    "abn": 1,
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:labday:2026-04-01",
+    "imp": 1
+   },
+   {
+    "id": 14,
+    "t": "2026-04-10T12:00:00",
+    "k": "visit",
+    "title": "Hospital visit",
+    "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:bb80da9fb66f5577",
+    "imp": 1
+   },
+   {
+    "id": 15,
+    "t": "2026-04-10T12:00:00",
+    "k": "document",
+    "title": "Hospital summary",
+    "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+    "imp": 1,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 43,
+    "t": "2026-04-11T12:00:00",
+    "k": "claim",
+    "title": "Office visit, established patient",
+    "sub": "Dr. Avery Lin \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026041100071",
+    "imp": 4
+   },
+   {
+    "id": 16,
+    "t": "2026-04-12T12:00:00",
+    "k": "labitem",
+    "title": "Hepatic Function Panel",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 1,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-04-12|hepatic function panel",
+    "imp": 1
+   },
+   {
+    "id": 17,
+    "t": "2026-04-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+    "sub": "Hepatic Function Panel",
+    "abn": 1,
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:labday:2026-04-12",
+    "imp": 1
+   },
+   {
+    "id": 44,
+    "t": "2026-05-19T12:00:00",
+    "k": "claim",
+    "title": "Ct scan",
+    "sub": "Maple Grove Medical Center \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026051900188",
+    "imp": 4
+   },
+   {
+    "id": 45,
+    "t": "2026-06-24T12:00:00",
+    "k": "claim",
+    "title": "Therapeutic exercises",
+    "sub": "Harbor Physical Therapy \u00b7 Blue Cross Blue Shield \u00b7 denied",
+    "abn": 1,
+    "key": "bcbs:BC2026062400302",
+    "imp": 4
+   },
+   {
+    "id": 46,
+    "t": "2026-07-14T12:00:00",
+    "k": "rx",
+    "title": "Metformin Hcl Er 500 Mg Tablet",
+    "sub": "Pharmacy fill \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026071400415",
+    "imp": 4
+   },
+   {
+    "id": 48,
+    "t": "2026-08-20T08:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-08-20",
+    "imp": 7
+   },
+   {
+    "id": 49,
+    "t": "2026-08-20T08:00:00+00:00",
+    "k": "lab",
+    "title": "42 lab results",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-08-20",
+    "imp": 7
+   },
+   {
+    "id": 47,
+    "t": "2026-08-20T12:00:00",
+    "k": "claim",
+    "title": "Biopsy of skin, single lesion",
+    "sub": "Northfield Surgical Group \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026082000529",
+    "imp": 4
+   },
+   {
+    "id": 50,
+    "t": "2026-09-20T08:00:00+00:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2026-09-20",
+    "imp": 8
+   },
+   {
+    "id": 51,
+    "t": "2026-09-20T08:00:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "key": "fhir:labday:2026-09-20",
+    "imp": 8
+   },
+   {
+    "id": 54,
+    "k": "document",
+    "t": "2026-10-01T09:00:00",
+    "title": "Made-up receipt",
+    "key": "made:receipt",
+    "imp": 10,
+    "doc": {
+     "kind": "bill",
+     "tags": []
+    }
+   },
+   {
+    "id": 56,
+    "k": "document",
+    "t": "2026-10-01T10:00:00",
+    "title": "made-up RECEIPT",
+    "key": "made:alike",
+    "imp": 10,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 55,
+    "k": "document",
+    "t": "2026-10-02T09:00:00",
+    "title": "A made-up letter",
+    "key": "made:letter",
+    "imp": 10,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 57,
+    "k": "document",
+    "t": "2026-10-04T09:00:00",
+    "title": "A made-up notice",
+    "key": "made:notice",
+    "imp": 10,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   }
+  ],
+  "details": {
+   "4": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "13": {
+    "type": "labday",
+    "ids": [
+     11,
+     12
+    ]
+   },
+   "17": {
+    "type": "labday",
+    "ids": [
+     16
+    ]
+   },
+   "21": {
+    "type": "labday",
+    "ids": [
+     19,
+     20
+    ]
+   },
+   "27": {
+    "type": "immunization",
+    "partial": true
+   },
+   "30": {
+    "type": "labday",
+    "ids": [
+     29
+    ]
+   },
+   "40": {
+    "type": "labday",
+    "ids": [
+     39
+    ]
+   },
+   "49": {
+    "type": "labday",
+    "ids": [
+     48
+    ]
+   },
+   "51": {
+    "type": "labday",
+    "ids": [
+     50
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC with Differential",
+    "n": 2,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:30:00-06:00",
+      11.2,
+      12,
+      16,
+      "L",
+      "11.2",
+      "Lakeshore Oncology Associates"
+     ],
+     [
+      "2026-04-01T07:45:00-05:00",
+      12.4,
+      12,
+      16,
+      "",
+      "12.4",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "g/dl",
+    "conv": {
+     "si": [
+      "g/L",
+      10.0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "WBC",
+    "unit": "x10E3/uL",
+    "panel": "CBC with Differential",
+    "n": 2,
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:30:00-06:00",
+      6.1,
+      4,
+      11,
+      "",
+      "6.1",
+      "Lakeshore Oncology Associates"
+     ],
+     [
+      "2026-04-01T07:45:00-05:00",
+      5.2,
+      4,
+      11,
+      "",
+      "5.2",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "ALT",
+    "unit": "U/L",
+    "panel": "Hepatic Function Panel",
+    "n": 1,
+    "loinc": "1742-6",
+    "key": "loinc:1742-6",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-04-12T12:00:00",
+      88,
+      7,
+      35,
+      "HH",
+      "88",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "u/l"
+   },
+   {
+    "name": "BMI",
+    "unit": "kg/m\u00b2",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|bmi",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      24.8,
+      null,
+      null,
+      "",
+      "24.8 kg/m2",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "kg/m\u00b2"
+   },
+   {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|blood pressure, diastolic",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      76,
+      null,
+      null,
+      "",
+      "76 mmHg",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|blood pressure, systolic",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      118,
+      null,
+      null,
+      "",
+      "118 mmHg",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "CRP",
+    "unit": "mg/dL",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "1988-5",
+    "key": "loinc:1988-5",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:31:00-06:00",
+      0.5,
+      null,
+      1.0,
+      "",
+      "<0.5",
+      "Lakeshore Oncology Associates",
+      "<"
+     ]
+    ],
+    "uk": "mg/dl"
+   },
+   {
+    "name": "Creatinine",
+    "unit": "mg/dL",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "2160-0",
+    "key": "loinc:2160-0",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:31:00-06:00",
+      0.9,
+      0.6,
+      1.1,
+      "",
+      "0.9",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "mg/dl",
+    "conv": {
+     "si": [
+      "\u00b5mol/L",
+      88.4016973125884,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7|mg/dL",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:31:00-06:00",
+      105,
+      70,
+      99,
+      "H",
+      "105",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "mg/dl",
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+    "unit": "mmol/L",
+    "panel": "Manual Differential",
+    "n": 1,
+    "key": "loinc:2345-7|mmol/L",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-04-01T07:45:00-05:00",
+      5.8,
+      3.9,
+      5.5,
+      "H",
+      "5.8",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "mmol/l",
+    "conv": {
+     "conventional": [
+      "mg/dL",
+      18.0156,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Heart rate (clinic)",
+    "unit": "bpm",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|heart rate (clinic)",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      72,
+      null,
+      null,
+      "",
+      "72 bpm",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "bpm"
+   },
+   {
+    "name": "Height",
+    "unit": "in",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|height",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      65.0,
+      null,
+      null,
+      "",
+      "165 cm",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "in",
+    "conv": {
+     "cm": [
+      "cm",
+      2.54,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Hematocrit",
+    "unit": "%",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "4544-3",
+    "key": "loinc:4544-3",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:30:00-06:00",
+      34.0,
+      36,
+      46,
+      "L",
+      "34.0",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "%"
+   },
+   {
+    "name": "Platelet Count",
+    "unit": "x10E3/uL",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:30:00-06:00",
+      210,
+      150,
+      400,
+      "",
+      "210",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Potassium, Blood",
+    "unit": "mmol/L",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "2823-3",
+    "key": "loinc:2823-3",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:31:00-06:00",
+      4.1,
+      3.5,
+      5.1,
+      "",
+      "4.1",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "Temperature",
+    "unit": "\u00b0F",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|temperature",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      98.6,
+      null,
+      null,
+      "",
+      "98.6 F",
+      "Lakeshore Oncology Associates"
+     ]
+    ],
+    "uk": "\u00b0f",
+    "conv": {
+     "C": [
+      "\u00b0C",
+      0.5555555555555556,
+      -17.77777777777778
+     ]
+    }
+   },
+   {
+    "name": "Urine color",
+    "unit": "",
+    "panel": "Lab panel",
+    "n": 0,
+    "key": "carespace:name|urine color",
+    "txt": [
+     [
+      "2026-03-02T08:40:00-06:00",
+      "Yellow"
+     ]
+    ],
+    "imp": 1,
+    "pts": [],
+    "uk": ""
+   },
+   {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8462-4",
+    "key": "loinc:8462-4",
+    "txt": [],
+    "imp": 2,
+    "pts": [
+     [
+      "2025-03-04T09:35:00-06:00",
+      82,
+      null,
+      null,
+      "",
+      "82",
+      "FHIR"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8480-6",
+    "key": "loinc:8480-6",
+    "txt": [],
+    "imp": 2,
+    "pts": [
+     [
+      "2025-03-04T09:35:00-06:00",
+      128,
+      null,
+      null,
+      "",
+      "128",
+      "FHIR"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": [],
+    "imp": 2,
+    "pts": [
+     [
+      "2025-03-04T09:45:00-06:00",
+      12.1,
+      13.5,
+      17.5,
+      "L",
+      "12.1",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "g/dl",
+    "conv": {
+     "si": [
+      "g/L",
+      10.0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "LDL Cholesterol",
+    "unit": "mg/dL",
+    "panel": "Lipids",
+    "n": 1,
+    "loinc": "13457-7",
+    "key": "loinc:13457-7",
+    "txt": [],
+    "imp": 2,
+    "pts": [
+     [
+      "2025-03-04T09:45:00-06:00",
+      162,
+      null,
+      130,
+      "H",
+      "162",
+      "FHIR",
+      "<"
+     ]
+    ],
+    "uk": "mg/dl"
+   },
+   {
+    "name": "Platelet Count",
+    "unit": "10*3/uL",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "txt": [],
+    "imp": 2,
+    "pts": [
+     [
+      "2025-03-04T09:45:00-06:00",
+      455,
+      150,
+      400,
+      "H",
+      "455",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Color of Urine",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "loinc": "5778-6",
+    "key": "loinc:5778-6",
+    "txt": [
+     [
+      "2025-03-04T09:50:00-06:00",
+      "Yellow"
+     ]
+    ],
+    "imp": 2,
+    "pts": [],
+    "uk": ""
+   },
+   {
+    "name": "Potassium, Blood",
+    "unit": "mmol/L",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 2,
+    "loinc": "2823-3",
+    "key": "loinc:2823-3",
+    "txt": [],
+    "imp": 3,
+    "pts": [
+     [
+      "2026-03-09T05:30:00-05:00",
+      3.4,
+      3.5,
+      5.1,
+      "L",
+      "3.4",
+      "EXT"
+     ],
+     [
+      "2026-03-09T05:30:00-05:00",
+      3.6,
+      3.5,
+      5.1,
+      "",
+      "3.6",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "Sodium, Blood",
+    "unit": "mmol/L",
+    "panel": "CBC w/ diff",
+    "n": 2,
+    "loinc": "2951-2",
+    "key": "loinc:2951-2",
+    "txt": [],
+    "imp": 3,
+    "pts": [
+     [
+      "2026-02-14T07:45:00-06:00",
+      141,
+      135,
+      145,
+      "",
+      "141",
+      "Willowbrook Health System"
+     ],
+     [
+      "2026-03-09T05:30:00-05:00",
+      132,
+      135,
+      145,
+      "L",
+      "132",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": [],
+    "imp": 3,
+    "pts": [
+     [
+      "2026-02-14T07:45:00-06:00",
+      13.1,
+      12,
+      16,
+      "",
+      "13.1",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "g/dl",
+    "conv": {
+     "si": [
+      "g/L",
+      10.0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "WBC",
+    "unit": "x10E3/uL",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "txt": [],
+    "imp": 3,
+    "pts": [
+     [
+      "2026-02-14T07:45:00-06:00",
+      11.8,
+      4,
+      11,
+      "H",
+      "11.8",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Cellularity",
+    "unit": "",
+    "panel": "Bone marrow biopsy",
+    "n": 0,
+    "key": "epic-mychart:name|cellularity",
+    "txt": [
+     [
+      "2026-03-10T13:00:00-05:00",
+      "40%"
+     ]
+    ],
+    "imp": 3,
+    "pts": [],
+    "uk": ""
+   },
+   {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7",
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      99,
+      null,
+      null,
+      "",
+      "99",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/dl",
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Made-up enzyme",
+    "unit": "U/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      30,
+      null,
+      null,
+      "",
+      "30",
+      "FHIR"
+     ]
+    ],
+    "uk": "u/l"
+   },
+   {
+    "name": "Made-up test 1",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 10",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      10,
+      null,
+      null,
+      "",
+      "10",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 11",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      11,
+      null,
+      null,
+      "",
+      "11",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 12",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      12,
+      null,
+      null,
+      "",
+      "12",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 13",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      13,
+      null,
+      null,
+      "",
+      "13",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 14",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      14,
+      null,
+      null,
+      "",
+      "14",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 15",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      15,
+      null,
+      null,
+      "",
+      "15",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 16",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      16,
+      null,
+      null,
+      "",
+      "16",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 17",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      17,
+      null,
+      null,
+      "",
+      "17",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 18",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      18,
+      null,
+      null,
+      "",
+      "18",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 19",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      19,
+      null,
+      null,
+      "",
+      "19",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 2",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      2,
+      null,
+      null,
+      "",
+      "2",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 20",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      20,
+      null,
+      null,
+      "",
+      "20",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 21",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      21,
+      null,
+      null,
+      "",
+      "21",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 22",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      22,
+      null,
+      null,
+      "",
+      "22",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 23",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      23,
+      null,
+      null,
+      "",
+      "23",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 24",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      24,
+      null,
+      null,
+      "",
+      "24",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 25",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      25,
+      null,
+      null,
+      "",
+      "25",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 26",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      26,
+      null,
+      null,
+      "",
+      "26",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 27",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      27,
+      null,
+      null,
+      "",
+      "27",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 28",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      28,
+      null,
+      null,
+      "",
+      "28",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 29",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      29,
+      null,
+      null,
+      "",
+      "29",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 3",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      3,
+      null,
+      null,
+      "",
+      "3",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 30",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      30,
+      null,
+      null,
+      "",
+      "30",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 31",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      31,
+      null,
+      null,
+      "",
+      "31",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 32",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      32,
+      null,
+      null,
+      "",
+      "32",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 33",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      33,
+      null,
+      null,
+      "",
+      "33",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 34",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      34,
+      null,
+      null,
+      "",
+      "34",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 35",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      35,
+      null,
+      null,
+      "",
+      "35",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 36",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      36,
+      null,
+      null,
+      "",
+      "36",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 37",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      37,
+      null,
+      null,
+      "",
+      "37",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 38",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      38,
+      null,
+      null,
+      "",
+      "38",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 39",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      39,
+      null,
+      null,
+      "",
+      "39",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 4",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 40",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      40,
+      null,
+      null,
+      "",
+      "40",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 5",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 6",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      6,
+      null,
+      null,
+      "",
+      "6",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 7",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      7,
+      null,
+      null,
+      "",
+      "7",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 8",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      8,
+      null,
+      null,
+      "",
+      "8",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up test 9",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 7,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      9,
+      null,
+      null,
+      "",
+      "9",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/l"
+   },
+   {
+    "name": "Made-up enzyme",
+    "unit": "Units/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 8,
+    "pts": [
+     [
+      "2026-09-20T08:00:00+00:00",
+      31,
+      null,
+      null,
+      "",
+      "31",
+      "FHIR"
+     ]
+    ],
+    "unitAlias": "U/L",
+    "uk": "units/l",
+    "join": [
+     "U/L",
+     1.0
+    ]
+   },
+   {
+    "name": "Made-up hidden test",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 9,
+    "pts": [
+     [
+      "2026-08-20T08:00:00+00:00",
+      7,
+      null,
+      null,
+      "",
+      "7",
+      "FHIR"
+     ]
+    ],
+    "unlisted": {
+     "0": 1
+    },
+    "uk": "mg/l"
+   }
+  ],
+  "costs": [
+   {
+    "id": 43,
+    "d": "2026-04-11",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 310.0,
+    "paid": 188.62,
+    "owe": 35.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Doctor visits",
+    "prov": "Dr. Avery Lin",
+    "title": "Office visit, established patient"
+   },
+   {
+    "id": 44,
+    "d": "2026-05-19",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 4875.2,
+    "paid": 2210.04,
+    "owe": 300.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Hospital outpatient (facility)",
+    "prov": "Maple Grove Medical Center",
+    "title": "Ct scan"
+   },
+   {
+    "id": 45,
+    "d": "2026-06-24",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 640.0,
+    "paid": 0.0,
+    "owe": 0.0,
+    "status": "DENIED",
+    "kind": "medical",
+    "cat": "Physical therapy",
+    "prov": "Harbor Physical Therapy",
+    "title": "Therapeutic exercises"
+   },
+   {
+    "id": 46,
+    "d": "2026-07-14",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 22.4,
+    "paid": 17.4,
+    "owe": 5.0,
+    "status": "Paid",
+    "kind": "pharmacy",
+    "cat": "Pharmacy",
+    "prov": "",
+    "title": "Metformin Hcl Er 500 Mg Tablet"
+   },
+   {
+    "id": 47,
+    "d": "2026-08-20",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 1260.0,
+    "paid": 1008.0,
+    "owe": 252.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Procedures",
+    "prov": "Northfield Surgical Group",
+    "title": "Biopsy of skin, single lesion"
+   }
+  ],
+  "edits": [
+   {
+    "id": 1,
+    "action": "hide",
+    "found": true,
+    "ids": [
+     53
+    ],
+    "value": {
+     "holds": [
+      "fhir:Observation/made-o2"
+     ]
+    },
+    "was": {
+     "k": "lab",
+     "t": "2026-08-20T08:00:00+00:00",
+     "title": "1 lab result"
+    },
+    "by": "recorder",
+    "at": 1794744480
+   }
+  ],
+  "oop": {
+   "payments": [
+    {
+     "i": 0,
+     "key": "manual:made-2",
+     "src": "typed",
+     "imp": 10,
+     "hsa": "HSA",
+     "hsaFrom": "marked",
+     "premium": false,
+     "claim": null,
+     "match": null,
+     "dup": null,
+     "twin": null,
+     "bill": null,
+     "receipt": 54,
+     "marked": true,
+     "noClaim": false
+    },
+    {
+     "i": 1,
+     "key": "manual:made-3",
+     "src": "typed",
+     "imp": 10,
+     "hsa": null,
+     "hsaFrom": null,
+     "premium": false,
+     "claim": null,
+     "match": null,
+     "dup": null,
+     "twin": null,
+     "bill": null,
+     "receipt": null,
+     "marked": false,
+     "noClaim": false
+    },
+    {
+     "i": 2,
+     "key": "manual:made-4",
+     "src": "typed",
+     "imp": 10,
+     "hsa": null,
+     "hsaFrom": null,
+     "premium": true,
+     "claim": null,
+     "match": null,
+     "dup": null,
+     "twin": null,
+     "bill": null,
+     "receipt": null,
+     "marked": false,
+     "noClaim": false
+    },
+    {
+     "i": 3,
+     "key": "payments-csv:made-3",
+     "src": "file",
+     "imp": 11,
+     "hsa": null,
+     "hsaFrom": null,
+     "premium": false,
+     "claim": null,
+     "match": null,
+     "dup": 1,
+     "twin": null,
+     "bill": null,
+     "receipt": null,
+     "marked": false,
+     "noClaim": false
+    }
+   ],
+   "claims": [
+    {
+     "id": 43,
+     "key": "bcbs:BC2026041100071",
+     "owe": 35.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 35.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 44,
+     "key": "bcbs:BC2026051900188",
+     "owe": 300.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 300.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 46,
+     "key": "bcbs:BC2026071400415",
+     "owe": 5.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 5.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 47,
+     "key": "bcbs:BC2026082000529",
+     "owe": 252.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 252.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    }
+   ],
+   "plans": [],
+   "years": [
+    {
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "plan": null,
+     "deductible": null,
+     "oop": null,
+     "familyDeductible": null,
+     "familyOop": null,
+     "towardDeductible": 0.0,
+     "share": 592.0,
+     "claims": [
+      43,
+      44,
+      46,
+      47
+     ],
+     "noSplit": 4,
+     "insurancePaid": 3424.06,
+     "claimCount": 5,
+     "paid": 102.5,
+     "premiums": 210.0,
+     "notPaid": 592.0,
+     "unpaidShares": 592.0,
+     "unpaidBills": 0,
+     "hsa": 40.0,
+     "fsa": 0,
+     "outOfPocket": 694.5
+    }
+   ],
+   "bills": []
+  },
+  "medications": [
+   {
+    "name": "Atorvastatin 20 mg tablet",
+    "key": "atorvastatin",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2025-03-04",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "Take 1 tablet by mouth daily",
+      "title": "Atorvastatin 20 mg tablet",
+      "status": "Active",
+      "prescriber": "Dr. Casey Rivera",
+      "sources": [
+       "Dr. Casey Rivera"
+      ],
+      "ids": [
+       22
+      ],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2025-03-04",
+    "stop": null
+   },
+   {
+    "name": "Dexamethasone 4 mg tablet",
+    "key": "dexamethasone",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-03-16",
+      "to": "2026-03-16",
+      "open": false,
+      "stopped": true,
+      "dose": "Take 2 tablets by mouth the day after infusion",
+      "title": "Dexamethasone 4 mg tablet",
+      "status": "Completed",
+      "prescriber": null,
+      "sources": [
+       "Lakeshore Oncology Associates"
+      ],
+      "ids": [
+       10
+      ],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-03-16",
+    "stop": "2026-03-16"
+   },
+   {
+    "name": "Metformin Hcl Er 500 Mg Tablet",
+    "key": "metformin",
+    "rxnorm": [],
+    "spans": [],
+    "changes": [],
+    "fills": [
+     {
+      "t": "2026-07-14",
+      "id": 46,
+      "title": "Metformin Hcl Er 500 Mg Tablet",
+      "pharmacy": null,
+      "supply": null,
+      "quantity": null,
+      "void": null
+     }
+    ],
+    "start": "2026-07-14",
+    "stop": null
+   },
+   {
+    "name": "Ondansetron 8 mg tablet",
+    "key": "ondansetron",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-03-02",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+      "title": "Ondansetron 8 mg tablet",
+      "status": "Active",
+      "prescriber": null,
+      "sources": [
+       "Lakeshore Oncology Associates"
+      ],
+      "ids": [
+       6
+      ],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-03-02",
+    "stop": null
+   }
+  ],
+  "familyHistory": [
+   {
+    "relation": "Mother",
+    "conditions": [
+     {
+      "name": "Made-up migraine"
+     }
+    ],
+    "deceased": false,
+    "key": "own:4f1965d7ebe0d13e",
+    "src": "Typed in",
+    "own": {
+     "id": 1,
+     "by": "recorder",
+     "at": 1794744480,
+     "changed": null,
+     "changed_by": null,
+     "rev": "2b3ffaf35877df6d0b62"
+    }
+   }
+  ],
+  "labNames": {
+   "Glucose, Blood": "Glucose",
+   "Glucose, Blood (Lakeshore Oncology Associates)": "Glucose (Lakeshore Oncology Associates)",
+   "Platelet Count": "Platelets",
+   "Potassium, Blood": "Potassium",
+   "LDL Cholesterol": "LDL cholesterol",
+   "Sodium, Blood": "Sodium"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC with Differential",
+    "name": "CBC with Differential",
+    "lab": "Lakeshore Oncology Associates",
+    "rows": [
+     [
+      "HGB",
+      "11.2",
+      "g/dL",
+      "12.0-16.0",
+      "L"
+     ],
+     [
+      "WBC",
+      "6.1",
+      "x10E3/uL",
+      "4.0-11.0",
+      ""
+     ],
+     [
+      "Platelet count",
+      "210",
+      "x10E3/uL",
+      "150-400",
+      ""
+     ],
+     [
+      "HCT",
+      "34.0",
+      "%",
+      "36-46",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "series": [
+     "Hemoglobin",
+     "WBC",
+     "Platelet Count",
+     "Hematocrit"
+    ]
+   }
+  }
+ },
+ "documents": {
+  "rev": "15.1794744000",
+  "docs": [
+   {
+    "doc": "_B5tWr5UA4yabqNpHI7AiQ",
+    "events": [
+     57
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "html",
+    "pages": null,
+    "text": "not_read",
+    "size": 59,
+    "delete": "import",
+    "links": [
+     {
+      "h": "71c35ba6ef9e82a7304732067e834f43",
+      "type": "event",
+      "id": 57,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "6Qln728FuMmLtiqXUezeLA",
+    "events": [
+     55
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "html",
+    "pages": null,
+    "text": "not_read",
+    "size": 63,
+    "delete": "import",
+    "links": [
+     {
+      "h": "bf410d4f555f78adf3c2fdce1052aea8",
+      "type": "event",
+      "id": 55,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "qA2FQqsdQKRmOreikEI7Pg",
+    "events": [
+     54
+    ],
+    "kind": "bill",
+    "cat": {
+     "kind": "bill",
+     "tags": []
+    },
+    "ext": "txt",
+    "pages": null,
+    "text": "not_read",
+    "size": 23,
+    "delete": "bill",
+    "links": [
+     {
+      "h": "7536cc8e2c48bd040684bc4d498b181d",
+      "type": "event",
+      "id": 54,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "ItKzsqoKbY-58myjmQythQ",
+    "events": [
+     56
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "txt",
+    "pages": null,
+    "text": "not_read",
+    "size": 25,
+    "delete": "import",
+    "links": [
+     {
+      "h": "98d67541efbcc70977baf03d7c977f32",
+      "type": "event",
+      "id": 56,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "h42XL5pFHaEwUxf-7WdAuQ",
+    "events": [
+     15
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 327,
+    "delete": "import",
+    "links": [
+     {
+      "h": "29cd1fa0d914dd5fc5f6daba8800c464",
+      "type": "event",
+      "id": 15,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "usSKap6Ca9bwqJDqR8pzjg",
+    "events": [
+     7
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 329,
+    "delete": "import",
+    "links": [
+     {
+      "h": "df085bac8e265a008f92498e0a578896",
+      "type": "event",
+      "id": 7,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "ptE9UdmuRfiNbPiZYJVE-A",
+    "events": [
+     32
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 35,
+    "delete": "import",
+    "links": [
+     {
+      "h": "38287762bc6468dea938204f8324477d",
+      "type": "event",
+      "id": 32,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "6ucWN9el_shhlyiel70lxw",
+    "events": [
+     33
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "html",
+    "pages": null,
+    "text": "not_read",
+    "size": 67,
+    "delete": "import",
+    "links": [
+     {
+      "h": "fe65ad8175b89e62dccba67de55b53ef",
+      "type": "event",
+      "id": 33,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "DhHM6v40dfDA2UFM6W9svg",
+    "events": [
+     26
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 102,
+    "delete": "import",
+    "links": [
+     {
+      "h": "381e9a3d0e9e7d8795ad0bc8e69a96f4",
+      "type": "event",
+      "id": 26,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "PQMj4AMKJQyUWm9OACgbEg",
+    "events": [
+     25
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 102,
+    "delete": "import",
+    "links": [
+     {
+      "h": "869be24d42e7eef022954982e9dbd28a",
+      "type": "event",
+      "id": 25,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   }
+  ],
+  "ties": "by id"
+ },
+ "journal": {
+  "imports": {},
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "journal": [],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ }
+}

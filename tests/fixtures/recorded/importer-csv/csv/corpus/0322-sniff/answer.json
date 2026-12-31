@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "March 1, 2000",
+    "Creatinine",
+    "Positive",
+    "high",
+    "normal"
+   ],
+   [
+    "",
+    "Glucose",
+    "<5",
+    "min",
+    ""
+   ],
+   [
+    "",
+    "Hemoglobin",
+    "12 H",
+    "",
+    "xxxxx"
+   ],
+   [
+    "2003-03-01T08:30:00Z",
+    "Sodium",
+    "7.0",
+    "H",
+    ""
+   ],
+   [
+    "2004-11-04 08:30",
+    "Platelet Count",
+    "Positive",
+    "min",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

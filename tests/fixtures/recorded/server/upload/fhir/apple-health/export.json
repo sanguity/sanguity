@@ -1,0 +1,119 @@
+{
+ "filename": "sanguity-fictional-20261115.zip",
+ "zip": {
+  "entries": [
+   [
+    "data.json",
+    "{\"source\":\"FHIR import\",\"upcoming\":[],\"problems\":[{\"name\":\"Seasonal allergic rhinitis\",\"type\":\"Diagnosis\",\"date\":\"2023-04-02\",\"status\":\"Active\",\"src\":\"\",\"key\":\"fhir:Condition/E5F6\",\"ver\":{\"of\":\"2024-10-01\"}},{\"name\":\"Allergy: Penicillin (Hives, Itching)\",\"type\":\"Allergy\",\"date\":\"2024-05-20\",\"status\":\"Active\",\"src\":\"\",\"substance\":\"Penicillin\",\"reactions\":[\"Hives\",\"Itching\"],\"criticality\":\"Low\",\"key\":\"fhir:AllergyIntolerance/J1K2\",\"ver\":{\"of\":\"2024-10-01\"}}],\"outOfPocket\":{\"payments\":[]},\"milestones\":[],\"clinicWeights\":[],\"imports\":{\"1\":{\"label\":\"FHIR records (Apple Health, Blue Button, patient portals)\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1794744000,\"synced\":null}},\"events\":[{\"id\":1,\"t\":\"2024-02-03T18:00:00+00:00\",\"k\":\"stay\",\"title\":\"Hospital stay \\u00b7 Harbor View Hospital\",\"sub\":\"Harbor View Hospital \\u00b7 same day\",\"end\":\"2024-02-03T23:59:00\",\"key\":\"fhir:Encounter/G7H8\",\"ver\":{\"of\":\"2024-10-01\"},\"imp\":1},{\"id\":2,\"t\":\"2024-06-14T10:30:00+00:00\",\"k\":\"procedure\",\"title\":\"Removal of skin lesion\",\"sub\":\"Dr. Jamie Patel \\u00b7 Harbor View Hospital\",\"key\":\"fhir:Procedure/N5P6\",\"ver\":{\"of\":\"2024-10-01\"},\"imp\":1},{\"id\":3,\"t\":\"2024-09-12T08:05:00+00:00\",\"k\":\"labitem\",\"title\":\"Lab results\",\"sub\":\"Final\",\"abn\":1,\"hidden\":1,\"key\":\"fhir:labitem:2024-09-12\",\"imp\":1},{\"id\":4,\"t\":\"2024-09-12T08:05:00+00:00\",\"k\":\"lab\",\"title\":\"1 lab result\",\"sub\":\"Lab results\",\"abn\":1,\"key\":\"fhir:labday:2024-09-12\",\"imp\":1},{\"id\":5,\"t\":\"2024-09-12T12:00:00\",\"k\":\"med\",\"title\":\"Amoxicillin 500 mg capsule\",\"sub\":\"Take 1 capsule three times daily for 10 days \\u00b7 Completed\",\"key\":\"fhir:MedicationOrder/C3D4\",\"ver\":{\"of\":\"2024-10-01\"},\"imp\":1},{\"id\":6,\"t\":\"2024-10-01T12:00:00\",\"k\":\"immunization\",\"title\":\"Influenza, seasonal, injectable\",\"sub\":\"Avery Lin, RN\",\"key\":\"fhir:Immunization/L3M4\",\"ver\":{\"of\":\"2024-10-01\"},\"imp\":1}],\"details\":{\"1\":{\"type\":\"stay\",\"admit\":\"2024-02-03T18:00:00+00:00\",\"discharge\":\"\",\"where\":\"Harbor View Hospital\",\"how\":\"FHIR encounter\"},\"2\":{\"type\":\"result\",\"order\":\"Removal of skin lesion\",\"name\":\"Removal of skin lesion\",\"collected\":\"2024-06-14 10:30\",\"resulted\":\"2024-06-14\",\"provider\":\"Dr. Jamie Patel\",\"status\":\"Completed\",\"lab\":\"Harbor View Hospital\",\"dx\":[],\"rows\":[],\"report\":[[\"Body site\",\"Left forearm\",0],[\"Notes\",\"Healed well\",0]],\"comments\":[]},\"3\":{\"type\":\"result\",\"order\":\"Lab results\",\"name\":\"Lab results\",\"collected\":\"2024-09-12 08:05\",\"resulted\":\"2024-09-12\",\"provider\":\"\",\"status\":\"Final\",\"specimen\":\"\",\"lab\":\"\",\"dx\":[],\"rows\":[[\"CHOLESTEROL, TOTAL\",\"212\",\"mg/dL\",\"<= 199\",\"H\"]],\"keys\":[\"fhir:Observation/A1B2\"],\"report\":[],\"comments\":[]},\"4\":{\"type\":\"labday\",\"ids\":[3]},\"5\":{\"type\":\"med\",\"instructions\":\"Take 1 capsule three times daily for 10 days\",\"status\":\"Completed\",\"src\":\"Dr. Jamie Patel\",\"prescriber\":\"Dr. Jamie Patel\"},\"6\":{\"type\":\"immunization\",\"vaccine\":\"Influenza, seasonal, injectable\",\"site\":\"Left arm\",\"lot\":\"FICT-0042\",\"performer\":\"Avery Lin, RN\",\"status\":\"Completed\",\"src\":\"Avery Lin, RN\"}},\"labs\":[{\"name\":\"Total Cholesterol\",\"unit\":\"mg/dL\",\"panel\":\"\",\"n\":1,\"loinc\":\"2093-3\",\"key\":\"loinc:2093-3\",\"txt\":[],\"imp\":1,\"pts\":[[\"2024-09-12T08:05:00+00:00\",212,null,199,\"H\",\"212\",\"FHIR\"]]}],\"costs\":[]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "settings.json",
+    "{\n \"_format\": \"sanguity-settings/3\"\n}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/AllergyIntolerance-J1K2.json",
+    {
+     "~bytes": [
+      255,
+      "dc222bdcebf7dd33cb6f8cf3f9a4e66aaa4a1a766023c482de449e6b4438da54"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/Condition-E5F6.json",
+    {
+     "~bytes": [
+      199,
+      "29a78dd1c1a1e117cc5069eb25125879128a4c7d2f79be85e703b968740c02a2"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/Encounter-G7H8.json",
+    {
+     "~bytes": [
+      248,
+      "1342cf7256ef91deb7405177e09322405305b77ca95f5844144093cb20f1fc00"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/Immunization-L3M4.json",
+    {
+     "~bytes": [
+      314,
+      "60b8ad6020ce6b4a9ed9b82823b05481e235b125947395d6ea964464d22c7faf"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/Immunization-Q7R8.json",
+    {
+     "~bytes": [
+      255,
+      "92c9da633d5a886b2e6a5ff96a2f12e8e29eeb5a10fa396368d7f317705d0fdf"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/MedicationOrder-C3D4.json",
+    {
+     "~bytes": [
+      314,
+      "2ae36e86d3e7e9698dfd6a55a9829b2aa7ab7810b552c6f8ccd5cc67976994ba"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/Observation-A1B2.json",
+    {
+     "~bytes": [
+      568,
+      "0e5036301a2a16d396787a4a627b23b034db650cbc1053f077866c0a4f421488"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/clinical-records/Procedure-N5P6.json",
+    {
+     "~bytes": [
+      359,
+      "5413249053fe9ae1990b6bf96895c11945490eb9782991de89bb8f6f59534205"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "activity.json",
+    "[\n {\n  \"at\": 1794744000,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"fhir\",\n   \"counts\": {\n    \"events\": 5,\n    \"kinds\": {\n     \"immunization\": 1,\n     \"lab\": 1,\n     \"med\": 1,\n     \"procedure\": 1,\n     \"stay\": 1\n    },\n    \"series\": 1,\n    \"results\": 1,\n    \"allergies\": 1,\n    \"problems\": 1,\n    \"documents\": 0\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n }\n]",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\n  data.json          the records as they were imported (0 documents linked), hidden and merged ones too,\n                     with the corrections made to them in Sanguity (\"corrections\": 0 edits, 0 same-result\n                     decisions, 0 Costs marks, 0 Waiting for you answers, 0 spreadsheet column matches, 0 unit choices), the journal (\"journal\": 0 entries),\n                     the medication log (\"doses\": 0 logged; a phone's are in watch/daily.json) and\n                     the medication reminders (\"reminders\": 0) and the medications of\n                     your own and your changes to those of the records (\"medEntries\": 0),\n                     each medication's supply settings (\"supply\": 0),\n                     and the plan years and bills typed in on Costs (\"costPlans\": 0,\n                     \"costBills\": 0; a bill's file is among the documents),\n                     the family history of your own and the records' you hid (\"familyEntries\": 0),\n                     the insurance plans (\"insurance\": 0),\n                     the follow-ups noted (\"followups\": 0), the records\n                     requests (\"requests\": 0) and the appeals of claims and disputes of bills (\"appeals\":\n                     0); data.json also holds the documents'\n                     catalogue, tags and rules (\"docCatalog\": 0, \"docTags\": 0, \"docRules\": 0)\n                     and the links between documents and records (\"docLinks\": 0),\n                     and the visit preps with their shared questions and notes (\"prep\": 0)\n  prep/only-me.json  your own Only me questions and notes for visits, when you have any (no count here: this file stays\n                     in an upload of it, which other editors' Export everything holds)\n  settings.json     the profile's settings (none set: all at their defaults)\n  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)\n  watch/daily.json   watch and scale summary (none)\n  uploads/           the files uploaded to import, as they were sent (zips unpacked): 1 upload(s)\n                     (an Apple Health export among them without its cycle records: they weren't ticked in)\n  activity.json      who opened, shared or changed this profile, and when\n\nTo load it into a Sanguity install (into an empty profile, or replacing one's records):\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\nIn Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\nIt asks before it replaces the records of a profile that has some.\nThat brings back the records, the corrections made to them (which can still be undone there), the journal and its\nphotos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's\nimport page instead, the records with their documents, corrections, journal, medication log and reminders are added\nto that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home\nreadings. Neither brings back the activity log, who the profile is shared with, share links, calendar\nfeeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they\narrive as one import).\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "28.04.2000 23:59:59.5",
+    "Zorb",
+    "7.0",
+    "pg",
+    "3,5 - 5,1",
+    "A"
+   ],
+   [
+    "",
+    "CRP",
+    "1,250",
+    "\u03bcg/L",
+    "3,5 - 5,1",
+    "normal"
+   ],
+   [
+    "",
+    "Glucose",
+    "1,250",
+    "x10^3/uL",
+    "up to 40",
+    "H"
+   ],
+   [
+    "2003/7/12",
+    "Glucose",
+    "5.2 mg/dL",
+    "fL",
+    "adult 0-4",
+    "N"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12.09.2000 x",
+    "CRP",
+    "5.2 mg/dL",
+    "mm/hr",
+    ">= 60",
+    ""
+   ],
+   [
+    "01.02.2001 08:30",
+    "Zorb",
+    "1O.2",
+    "10^9/L",
+    ">= 60",
+    "A"
+   ],
+   [
+    "01.02.2001 08:30",
+    "Zorb",
+    "1O.2",
+    "10^9/L",
+    ">= 60",
+    "A"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "12.06.2003",
+    "Kalium",
+    "1,250",
+    "mEq/L",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

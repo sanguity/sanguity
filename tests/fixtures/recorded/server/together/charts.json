@@ -1,0 +1,4044 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "5c6e3405eb316ed646e926468c15",
+    "name": "Glucose",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1736342100000,
+      "day": "2025-01-08",
+      "value": 104.0,
+      "said": "104",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.8362068965517241,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        59,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1738591200000,
+      "day": "2025-02-03",
+      "value": 101.0,
+      "said": "101",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.7844827586206896,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        63,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1744201200000,
+      "day": "2025-04-09",
+      "value": 92.0,
+      "said": "92",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": null,
+      "place": 0.6293103448275862,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        59,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1746091800000,
+      "day": "2025-05-01",
+      "value": 93.68111999999999,
+      "said": "93.7",
+      "low": 70.3,
+      "high": 99.1,
+      "range_said": "70.3\u201399.1",
+      "flag": null,
+      "place": 0.6559222222222222,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": "5.2 mmol/L, ref 3.9\u20135.5",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        38,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1746536400000,
+      "day": "2025-05-06",
+      "value": 97.28424,
+      "said": "97.3",
+      "low": 70.3,
+      "high": 99.1,
+      "range_said": "70.3\u201399.1",
+      "flag": null,
+      "place": 0.718476388888889,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": "5.4 mmol/L, ref 3.9\u20135.5",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        64,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1747735500000,
+      "day": "2025-05-20",
+      "value": 109.89515999999999,
+      "said": "110",
+      "low": 70.3,
+      "high": 99.1,
+      "range_said": "70.3\u201399.1",
+      "flag": "high",
+      "place": 0.9374159722222222,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": "6,1 mmol/L, ref 3.9\u20135.5",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        38,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1747754100000,
+      "day": "2025-05-20",
+      "value": 104.0,
+      "said": "104",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.8362068965517241,
+      "source": "Apple Health (export.xml)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 104.0,
+      "said": "104",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.8362068965517241,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        22,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 105.0,
+      "said": "105",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.853448275862069,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        10,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 88.0,
+      "said": "88",
+      "low": 65.0,
+      "high": 99.0,
+      "range_said": "65\u201399",
+      "flag": null,
+      "place": 0.5882352941176471,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        96,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 104.0,
+      "said": "104",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.8362068965517241,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        68,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c6e3405eb316ed646e926468c15",
+     "5c6e3405eb316ed646e94899522a",
+     "5c6e3405eb316ed646e99464dde2",
+     "5c6e3405eb316ed646e9b3706665",
+     "5c6e3405eb316ed646e9e43b87a0",
+     "74fdc90809685263ea5c10837180",
+     "cd5b3d1272838217c2389464dde2"
+    ],
+    "recorded": "Glucose, Blood",
+    "code": "2345-7",
+    "labs": [
+     0,
+     10,
+     22,
+     38,
+     59,
+     63,
+     64,
+     68,
+     96
+    ],
+    "test": "Glucose, Blood"
+   },
+   {
+    "key": "1f87f1613920ba554383b3706665",
+    "name": "Heart rate (clinic)",
+    "panel": "Vitals",
+    "unit": "bpm",
+    "points": [
+     {
+      "t": 1747753500000,
+      "day": "2025-05-20",
+      "value": 68.0,
+      "said": "68",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Apple Health (export.xml)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 72.0,
+      "said": "72",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        12,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 72.0,
+      "said": "72",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        23,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1f87f1613920ba554383b3706665",
+     "1f87f1613920ba554383e43b87a0",
+     "cfc9969bc99b189ff23c26468c15"
+    ],
+    "recorded": "Heart rate (clinic)",
+    "code": "8867-4",
+    "labs": [
+     1,
+     12,
+     23
+    ],
+    "test": "Heart rate (clinic)"
+   },
+   {
+    "key": "d034c48e42d4c1a411d710837180",
+    "name": "Hemoglobin",
+    "panel": "CBC with Differential",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 12.1,
+      "said": "12.1",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.07499999999999996,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        55,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 12.9,
+      "said": "12.9",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.17500000000000004,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        41,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1743595200000,
+      "day": "2025-04-02",
+      "value": 13.8,
+      "said": "13.8",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": null,
+      "place": 0.2875000000000001,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        41,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1771076700000,
+      "day": "2026-02-14",
+      "value": 13.1,
+      "said": "13.1",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.38749999999999996,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        49,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772440200000,
+      "day": "2026-03-02",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.1499999999999999,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        113,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.0,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        19,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.1499999999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 11.4,
+      "said": "11.4",
+      "low": 11.7,
+      "high": 15.5,
+      "range_said": "11.7\u201315.5",
+      "flag": "low",
+      "place": 0.21052631578947384,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        99,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 12.4,
+      "said": "12.4",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.30000000000000004,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 13.9,
+      "said": "13.9",
+      "low": 13.0,
+      "high": 17.7,
+      "range_said": "13\u201317.7",
+      "flag": null,
+      "place": 0.3457446808510639,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        71,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1781095500000,
+      "day": "2026-06-10",
+      "value": 13.9,
+      "said": "13.9",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": null,
+      "place": 0.30000000000000004,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        19,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d710837180",
+     "d034c48e42d4c1a411d726468c15",
+     "d034c48e42d4c1a411d74899522a",
+     "d034c48e42d4c1a411d79464dde2",
+     "d034c48e42d4c1a411d7965dfbe3",
+     "d034c48e42d4c1a411d79d940df8",
+     "d034c48e42d4c1a411d7b3706665"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     2,
+     19,
+     41,
+     49,
+     55,
+     71,
+     99,
+     113
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "cd667597a48fe5b9dd0a26468c15",
+    "name": "WBC",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-14",
+      "value": 11.8,
+      "said": "11.8",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": "high",
+      "place": 0.8071428571428572,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        50,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772440200000,
+      "day": "2026-03-02",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.39999999999999997,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        114,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 7.1,
+      "said": "7.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.4714285714285714,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        27,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.39999999999999997,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 3.8,
+      "high": 10.8,
+      "range_said": "3.8\u201310.8",
+      "flag": null,
+      "place": 0.41428571428571426,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        111,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 5.2,
+      "said": "5.2",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.33571428571428574,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 7.2,
+      "said": "7.2",
+      "low": 3.4,
+      "high": 10.8,
+      "range_said": "3.4\u201310.8",
+      "flag": null,
+      "place": 0.5067567567567568,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        83,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd667597a48fe5b9dd0a26468c15",
+     "cd667597a48fe5b9dd0a4899522a",
+     "cd667597a48fe5b9dd0a965dfbe3",
+     "cd667597a48fe5b9dd0ab3706665",
+     "f6d99d7b85da98ed27f69d940df8"
+    ],
+    "recorded": "WBC",
+    "code": "6690-2",
+    "labs": [
+     3,
+     27,
+     50,
+     83,
+     111,
+     114
+    ],
+    "test": "WBC"
+   },
+   {
+    "key": "14c989288cbe2310c1e426468c15",
+    "name": "ALT",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 19.0,
+      "said": "19",
+      "low": 6.0,
+      "high": 29.0,
+      "range_said": "6\u201329",
+      "flag": null,
+      "place": 0.5326086956521738,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        86,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775995200000,
+      "day": "2026-04-12",
+      "value": 88.0,
+      "said": "88",
+      "low": 7.0,
+      "high": 35.0,
+      "range_said": "7\u201335",
+      "flag": "high",
+      "place": 1.0,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": true,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "14c989288cbe2310c1e426468c15",
+     "14c989288cbe2310c1e44899522a"
+    ],
+    "recorded": "ALT",
+    "code": "1742-6",
+    "labs": [
+     4,
+     86
+    ],
+    "test": "ALT"
+   },
+   {
+    "key": "3740001e10b4daf9a5d026468c15",
+    "name": "BMI",
+    "panel": "Vitals",
+    "unit": "kg/m\u00b2",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 24.8,
+      "said": "24.8",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3740001e10b4daf9a5d026468c15"
+    ],
+    "recorded": "BMI",
+    "code": "",
+    "labs": [
+     5
+    ],
+    "test": "BMI"
+   },
+   {
+    "key": "c9242a8c76d2adbd6a419464dde2",
+    "name": "Blood pressure, diastolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-04",
+      "value": 82.0,
+      "said": "82",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        53,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 76.0,
+      "said": "76",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 82.0,
+      "said": "82",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        20,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c9242a8c76d2adbd6a419464dde2",
+     "c9242a8c76d2adbd6a41b3706665",
+     "feda21ee84613570fa8f26468c15"
+    ],
+    "recorded": "Blood pressure, diastolic",
+    "code": "",
+    "labs": [
+     6,
+     20,
+     53
+    ],
+    "test": "Blood pressure, diastolic"
+   },
+   {
+    "key": "08a679a96ada2f1c148126468c15",
+    "name": "Blood pressure, systolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-04",
+      "value": 128.0,
+      "said": "128",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        54,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 118.0,
+      "said": "118",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 128.0,
+      "said": "128",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        21,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "08a679a96ada2f1c148126468c15",
+     "75959a818052b705fa7f9464dde2",
+     "75959a818052b705fa7fb3706665"
+    ],
+    "recorded": "Blood pressure, systolic",
+    "code": "",
+    "labs": [
+     7,
+     21,
+     54
+    ],
+    "test": "Blood pressure, systolic"
+   },
+   {
+    "key": "06974346d90b0deca4b210837180",
+    "name": "CRP",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1743595200000,
+      "day": "2025-04-02",
+      "value": 0.5,
+      "said": "<0.500",
+      "low": null,
+      "high": 1.0,
+      "range_said": "< 1",
+      "flag": null,
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 3,
+      "reported": "<5 mg/L, ref < 10",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        42,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 0.5,
+      "said": "<0.5",
+      "low": null,
+      "high": 1.0,
+      "range_said": "< 1",
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "06974346d90b0deca4b210837180",
+     "b44871f4f375d99ad01226468c15"
+    ],
+    "recorded": "CRP",
+    "code": "1988-5",
+    "labs": [
+     8,
+     42
+    ],
+    "test": "CRP"
+   },
+   {
+    "key": "b15d48eed2962ab491c826468c15",
+    "name": "Creatinine",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1744201200000,
+      "day": "2025-04-09",
+      "value": 0.9,
+      "said": "0.9",
+      "low": 0.7,
+      "high": 1.3,
+      "range_said": "0.7\u20131.3",
+      "flag": null,
+      "place": 0.4166666666666667,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        60,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1746536400000,
+      "day": "2025-05-06",
+      "value": 0.9,
+      "said": "0.9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        62,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 0.9,
+      "said": "0.9",
+      "low": 0.6,
+      "high": 1.1,
+      "range_said": "0.6\u20131.1",
+      "flag": null,
+      "place": 0.55,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        9,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 1.32,
+      "said": "1.32",
+      "low": 0.5,
+      "high": 1.05,
+      "range_said": "0.5\u20131.05",
+      "flag": "high",
+      "place": 0.9954545454545455,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        94,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 1.01,
+      "said": "1.01",
+      "low": 0.76,
+      "high": 1.27,
+      "range_said": "0.76\u20131.27",
+      "flag": null,
+      "place": 0.4950980392156863,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        67,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b15d48eed2962ab491c826468c15",
+     "b15d48eed2962ab491c84899522a",
+     "b15d48eed2962ab491c89464dde2"
+    ],
+    "recorded": "Creatinine",
+    "code": "2160-0",
+    "labs": [
+     9,
+     60,
+     62,
+     67,
+     94
+    ],
+    "test": "Creatinine"
+   },
+   {
+    "key": "ae7e36a1d88b3ad804d126468c15",
+    "name": "Glucose (Lakeshore Oncology Associates)",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 5.8,
+      "said": "5.8",
+      "low": 3.9,
+      "high": 5.5,
+      "range_said": "3.9\u20135.5",
+      "flag": "high",
+      "place": 0.8437499999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        11,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ae7e36a1d88b3ad804d126468c15"
+    ],
+    "recorded": "Glucose, Blood (Lakeshore Oncology Associates)",
+    "code": "2345-7",
+    "labs": [
+     11
+    ],
+    "test": "Glucose, Blood (Lakeshore Oncology Associates)"
+   },
+   {
+    "key": "139a3331ad4b859b5e81b3706665",
+    "name": "Height",
+    "panel": "Vitals",
+    "unit": "in",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 65.0,
+      "said": "65",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": "165 cm",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        13,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 68.9,
+      "said": "68.9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": "175 cm",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "139a3331ad4b859b5e81b3706665",
+     "51250fd13afcf073f41126468c15"
+    ],
+    "recorded": "Height",
+    "code": "",
+    "labs": [
+     13,
+     24
+    ],
+    "test": "Height"
+   },
+   {
+    "key": "10a0b5ae34f1de512b5326468c15",
+    "name": "Hematocrit",
+    "panel": "CBC with Differential",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 34.0,
+      "said": "34.0",
+      "low": 36.0,
+      "high": 46.0,
+      "range_said": "36\u201346",
+      "flag": "low",
+      "place": 0.15,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        14,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 35.2,
+      "said": "35.2",
+      "low": 35.0,
+      "high": 45.0,
+      "range_said": "35\u201345",
+      "flag": null,
+      "place": 0.2600000000000001,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        98,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 41.5,
+      "said": "41.5",
+      "low": 37.5,
+      "high": 51.0,
+      "range_said": "37.5\u201351",
+      "flag": null,
+      "place": 0.39814814814814814,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        70,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "10a0b5ae34f1de512b5326468c15",
+     "10a0b5ae34f1de512b534899522a"
+    ],
+    "recorded": "Hematocrit",
+    "code": "4544-3",
+    "labs": [
+     14,
+     70,
+     98
+    ],
+    "test": "Hematocrit"
+   },
+   {
+    "key": "536f1a52ca901681c00110837180",
+    "name": "Platelets",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 455.0,
+      "said": "455",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 0.86,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        57,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 1200.0,
+      "said": "1,200",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 1.0,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        45,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "value": 455.0,
+      "said": "455",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 0.86,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        25,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 210.0,
+      "said": "210",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": null,
+      "place": 0.37,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        15,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 245.0,
+      "said": "245",
+      "low": 140.0,
+      "high": 400.0,
+      "range_said": "140\u2013400",
+      "flag": null,
+      "place": 0.4519230769230769,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        103,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 212.0,
+      "said": "212",
+      "low": 150.0,
+      "high": 450.0,
+      "range_said": "150\u2013450",
+      "flag": null,
+      "place": 0.35333333333333333,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        76,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "536f1a52ca901681c00110837180",
+     "536f1a52ca901681c00126468c15",
+     "536f1a52ca901681c0014899522a",
+     "536f1a52ca901681c0019464dde2",
+     "536f1a52ca901681c001b3706665"
+    ],
+    "recorded": "Platelet Count",
+    "code": "777-3",
+    "labs": [
+     15,
+     25,
+     45,
+     57,
+     76,
+     103
+    ],
+    "test": "Platelet Count"
+   },
+   {
+    "key": "952b683b6e7082f25ddc26468c15",
+    "name": "Potassium",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 4.1,
+      "said": "4.1",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.4374999999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        16,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.6,
+      "said": "3.6",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.28125000000000006,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        47,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.4,
+      "said": "3.4",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": "low",
+      "place": 0.21874999999999997,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        47,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 4.3,
+      "said": "4.3",
+      "low": 3.5,
+      "high": 5.3,
+      "range_said": "3.5\u20135.3",
+      "flag": null,
+      "place": 0.4722222222222222,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        104,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 4.6,
+      "said": "4.6",
+      "low": 3.5,
+      "high": 5.2,
+      "range_said": "3.5\u20135.2",
+      "flag": null,
+      "place": 0.5735294117647057,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        77,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "952b683b6e7082f25ddc26468c15",
+     "952b683b6e7082f25ddc4899522a",
+     "952b683b6e7082f25ddc965dfbe3"
+    ],
+    "recorded": "Potassium, Blood",
+    "code": "2823-3",
+    "labs": [
+     16,
+     47,
+     77,
+     104
+    ],
+    "test": "Potassium, Blood"
+   },
+   {
+    "key": "2cc1ff76d41daf4f1601b3706665",
+    "name": "Temperature",
+    "panel": "Vitals",
+    "unit": "\u00b0F",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 98.6,
+      "said": "98.6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        17,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461080000,
+      "day": "2026-03-02",
+      "value": 98.6,
+      "said": "98.6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 1,
+      "reported": "37 \u00b0C",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        26,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "2cc1ff76d41daf4f1601b3706665",
+     "96b14dafc81d3820480926468c15"
+    ],
+    "recorded": "Temperature",
+    "code": "",
+    "labs": [
+     17,
+     26
+    ],
+    "test": "Temperature"
+   },
+   {
+    "key": "20f76dff0bbdb6dcaa8a26468c15",
+    "name": "Urine color",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1772462400000,
+      "day": "2026-03-02",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "20f76dff0bbdb6dcaa8a26468c15"
+    ],
+    "recorded": "Urine color",
+    "code": "",
+    "labs": [
+     18
+    ],
+    "test": "Urine color"
+   },
+   {
+    "key": "10edd0471c6debc7abd19464dde2",
+    "name": "Color of Urine",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1741103400000,
+      "day": "2025-03-04",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     },
+     {
+      "t": 1772457000000,
+      "day": "2026-03-02",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "10edd0471c6debc7abd19464dde2",
+     "10edd0471c6debc7abd1b3706665"
+    ],
+    "recorded": "Color of Urine",
+    "code": "5778-6",
+    "labs": [
+     28,
+     58
+    ],
+    "test": "Color of Urine"
+   },
+   {
+    "key": "8d145e128adaed39aece10837180",
+    "name": "Sodium",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1741089600000,
+      "day": "2025-03-04",
+      "value": 140.0,
+      "said": "140",
+      "low": 136.0,
+      "high": 145.0,
+      "range_said": "136\u2013145",
+      "flag": null,
+      "place": 0.4722222222222222,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        32,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1746532800000,
+      "day": "2025-05-06",
+      "value": 147.0,
+      "said": "147",
+      "low": 136.0,
+      "high": 145.0,
+      "range_said": "136\u2013145",
+      "flag": "high",
+      "place": 0.8611111111111112,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        32,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1771076700000,
+      "day": "2026-02-14",
+      "value": 141.0,
+      "said": "141",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": null,
+      "place": 0.55,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        48,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 132.0,
+      "said": "132",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": "low",
+      "place": 0.1,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        48,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 140.0,
+      "said": "140",
+      "low": 135.0,
+      "high": 146.0,
+      "range_said": "135\u2013146",
+      "flag": null,
+      "place": 0.4772727272727273,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        106,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 139.0,
+      "said": "139",
+      "low": 134.0,
+      "high": 144.0,
+      "range_said": "134\u2013144",
+      "flag": null,
+      "place": 0.5,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        79,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1786746900000,
+      "day": "2026-08-14",
+      "value": 128.0,
+      "said": "128",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": "low",
+      "place": 0.0,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": true,
+      "copies": [
+       [
+        29,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8d145e128adaed39aece10837180",
+     "8d145e128adaed39aece4899522a",
+     "8d145e128adaed39aece965dfbe3",
+     "8d145e128adaed39aeceb3706665"
+    ],
+    "recorded": "Sodium, Blood",
+    "code": "2951-2",
+    "labs": [
+     29,
+     32,
+     48,
+     79,
+     106
+    ],
+    "test": "Sodium, Blood"
+   },
+   {
+    "key": "149adfe6f112d153ffd9b3706665",
+    "name": "SpO2 (clinic)",
+    "panel": "Vitals",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1786745700000,
+      "day": "2026-08-14",
+      "value": 96.0,
+      "said": "96",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        30,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "149adfe6f112d153ffd9b3706665"
+    ],
+    "recorded": "SpO2 (clinic)",
+    "code": "59408-5",
+    "labs": [
+     30
+    ],
+    "test": "SpO2 (clinic)"
+   },
+   {
+    "key": "90a956d1bb213a8f2839b3706665",
+    "name": "Troponin I",
+    "panel": "Other",
+    "unit": "",
+    "points": [
+     {
+      "t": 1786746900000,
+      "day": "2026-08-14",
+      "value": 0.01,
+      "said": "<0.01",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "C-CDA health summary (XML)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        31,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "90a956d1bb213a8f2839b3706665"
+    ],
+    "recorded": "TROPONIN I",
+    "code": "10839-9",
+    "labs": [
+     31
+    ],
+    "test": "TROPONIN I"
+   },
+   {
+    "key": "d1c3296761fecd2fef6d10837180",
+    "name": "H\u00e4moglobin",
+    "panel": "Other",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1741940100000,
+      "day": "2025-03-14",
+      "value": 14.2,
+      "said": "14,2",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": null,
+      "place": 0.3374999999999999,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        33,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1743580200000,
+      "day": "2025-04-02",
+      "value": 13.1,
+      "said": "13,1",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.19999999999999996,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        33,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d1c3296761fecd2fef6d10837180"
+    ],
+    "recorded": "H\u00e4moglobin",
+    "code": "",
+    "labs": [
+     33
+    ],
+    "test": "H\u00e4moglobin"
+   },
+   {
+    "key": "f6de9d06ad689e3b701410837180",
+    "name": "Ferritin",
+    "panel": "Other",
+    "unit": "ng/mL",
+    "points": [
+     {
+      "t": 1743580200000,
+      "day": "2025-04-02",
+      "value": 1000.0,
+      "said": ">1000",
+      "low": 30.0,
+      "high": 400.0,
+      "range_said": "30\u2013400",
+      "flag": "high",
+      "place": 1.0,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        34,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "f6de9d06ad689e3b701410837180"
+    ],
+    "recorded": "Ferritin",
+    "code": "2276-4",
+    "labs": [
+     34
+    ],
+    "test": "Ferritin"
+   },
+   {
+    "key": "6d039cd6bfd2c1433fb210837180",
+    "name": "Kreatinin",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741940100000,
+      "day": "2025-03-14",
+      "value": 1.42,
+      "said": "1,42",
+      "low": 0.7,
+      "high": 1.3,
+      "range_said": "0.7\u20131.3",
+      "flag": "high",
+      "place": 0.8499999999999999,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        35,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6d039cd6bfd2c1433fb210837180"
+    ],
+    "recorded": "Kreatinin",
+    "code": "",
+    "labs": [
+     35
+    ],
+    "test": "Kreatinin"
+   },
+   {
+    "key": "54f53ffb21d620d1263210837180",
+    "name": "TSH; basal",
+    "panel": "Other",
+    "unit": "mU/L",
+    "points": [
+     {
+      "t": 1741940100000,
+      "day": "2025-03-14",
+      "value": 2.1,
+      "said": "2,1",
+      "low": 0.4,
+      "high": 4.0,
+      "range_said": "0.4\u20134",
+      "flag": null,
+      "place": 0.48611111111111116,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        36,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "54f53ffb21d620d1263210837180"
+    ],
+    "recorded": "TSH; basal",
+    "code": "",
+    "labs": [
+     36
+    ],
+    "test": "TSH; basal"
+   },
+   {
+    "key": "5db52f34b23f56e9af6f10837180",
+    "name": "Triglycerides",
+    "panel": "Lipid Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1736942400000,
+      "day": "2025-01-15",
+      "value": 180.0,
+      "said": "180",
+      "low": null,
+      "high": 150.0,
+      "range_said": "< 150",
+      "flag": "high",
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        37,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1737547200000,
+      "day": "2025-01-22",
+      "value": 140.0,
+      "said": "140",
+      "low": null,
+      "high": 150.0,
+      "range_said": "< 150",
+      "flag": null,
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        37,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 96.0,
+      "said": "96",
+      "low": null,
+      "high": 150.0,
+      "range_said": "< 150",
+      "flag": null,
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        110,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 162.0,
+      "said": "162",
+      "low": 0.0,
+      "high": 149.0,
+      "range_said": "0\u2013149",
+      "flag": "high",
+      "place": 0.7936241610738255,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        81,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5db52f34b23f56e9af6f10837180",
+     "5db52f34b23f56e9af6f4899522a"
+    ],
+    "recorded": "Triglycerides",
+    "code": "2571-8",
+    "labs": [
+     37,
+     81,
+     110
+    ],
+    "test": "Triglycerides"
+   },
+   {
+    "key": "63a7e998a744ec903fdd10837180",
+    "name": "Vitamin D",
+    "panel": "Other",
+    "unit": "ng/mL",
+    "points": [
+     {
+      "t": 1746091800000,
+      "day": "2025-05-01",
+      "value": 150.0,
+      "said": ">150",
+      "low": 30.0,
+      "high": 100.0,
+      "range_said": "30\u2013100",
+      "flag": "high",
+      "place": 1.0,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        39,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "63a7e998a744ec903fdd10837180"
+    ],
+    "recorded": "Vitamin D",
+    "code": "",
+    "labs": [
+     39
+    ],
+    "test": "Vitamin D"
+   },
+   {
+    "key": "f7040be4cd912ba3aa1a10837180",
+    "name": "ANA titer",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1746091800000,
+      "day": "2025-05-01",
+      "said": "1:160",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "f7040be4cd912ba3aa1a10837180"
+    ],
+    "recorded": "ANA titer",
+    "code": "",
+    "labs": [
+     40
+    ],
+    "test": "ANA titer"
+   },
+   {
+    "key": "d1fff14ea7c80f94ab7b10837180",
+    "name": "HDL cholesterol",
+    "panel": "Lipid Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 72.0,
+      "said": "72",
+      "low": 40.0,
+      "high": null,
+      "range_said": "> 40",
+      "flag": null,
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        43,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 58.0,
+      "said": "58",
+      "low": 50.0,
+      "high": null,
+      "range_said": "\u2265 50",
+      "flag": null,
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        97,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 44.0,
+      "said": "44",
+      "low": 39.0,
+      "high": null,
+      "range_said": "> 39",
+      "flag": null,
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        69,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d1fff14ea7c80f94ab7b10837180",
+     "d1fff14ea7c80f94ab7b4899522a"
+    ],
+    "recorded": "HDL Cholesterol",
+    "code": "2085-9",
+    "labs": [
+     43,
+     69,
+     97
+    ],
+    "test": "HDL Cholesterol"
+   },
+   {
+    "key": "dfb3231bcb29ca463d8510837180",
+    "name": "LDL cholesterol",
+    "panel": "Lipid Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 162.0,
+      "said": "162",
+      "low": null,
+      "high": 130.0,
+      "range_said": "< 130",
+      "flag": "high",
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        56,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "value": 131.0,
+      "said": "131",
+      "low": null,
+      "high": 100.0,
+      "range_said": "< 100",
+      "flag": "high",
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        44,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 134.0,
+      "said": "134",
+      "low": null,
+      "high": 100.0,
+      "range_said": "< 100",
+      "flag": "high",
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        101,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 114.0,
+      "said": "114",
+      "low": 0.0,
+      "high": 99.0,
+      "range_said": "0\u201399",
+      "flag": "high",
+      "place": 0.8257575757575758,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        73,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb3231bcb29ca463d8510837180",
+     "dfb3231bcb29ca463d854899522a",
+     "dfb3231bcb29ca463d859464dde2"
+    ],
+    "recorded": "LDL Cholesterol",
+    "code": "13457-7",
+    "labs": [
+     44,
+     56,
+     73,
+     101
+    ],
+    "test": "LDL Cholesterol"
+   },
+   {
+    "key": "8e87f1556225cd4ae3f510837180",
+    "name": "Urine Protein",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1741953600000,
+      "day": "2025-03-14",
+      "said": "Negative",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "8e87f1556225cd4ae3f510837180"
+    ],
+    "recorded": "Urine Protein",
+    "code": "",
+    "labs": [
+     46
+    ],
+    "test": "Urine Protein"
+   },
+   {
+    "key": "893eb4665294c1a193ad965dfbe3",
+    "name": "Cellularity",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1773165600000,
+      "day": "2026-03-10",
+      "said": "40%",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Epic MyChart export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "893eb4665294c1a193ad965dfbe3"
+    ],
+    "recorded": "Cellularity",
+    "code": "",
+    "labs": [
+     51
+    ],
+    "test": "Cellularity"
+   },
+   {
+    "key": "011de1d874c7c13815cf4899522a",
+    "name": "Cholesterol (total)",
+    "panel": "Lipid Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1726128300000,
+      "day": "2024-09-12",
+      "value": 212.0,
+      "said": "212",
+      "low": null,
+      "high": 199.0,
+      "range_said": "\u2264 199",
+      "flag": "high",
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        52,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 212.0,
+      "said": "212",
+      "low": null,
+      "high": 200.0,
+      "range_said": "< 200",
+      "flag": "high",
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        108,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 188.0,
+      "said": "188",
+      "low": 100.0,
+      "high": 199.0,
+      "range_said": "100\u2013199",
+      "flag": null,
+      "place": 0.6944444444444444,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        80,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "011de1d874c7c13815cf4899522a",
+     "011de1d874c7c13815cf9464dde2"
+    ],
+    "recorded": "Total Cholesterol",
+    "code": "2093-3",
+    "labs": [
+     52,
+     80,
+     108
+    ],
+    "test": "Total Cholesterol"
+   },
+   {
+    "key": "4a5350bccf30ef8fcbdd9464dde2",
+    "name": "eGFR",
+    "panel": "Comp. Metabolic Panel (14)",
+    "unit": "mL/min/1.73 m\u00b2",
+    "points": [
+     {
+      "t": 1744201200000,
+      "day": "2025-04-09",
+      "value": 60.0,
+      "said": ">60",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        61,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "4a5350bccf30ef8fcbdd9464dde2"
+    ],
+    "recorded": "eGFR",
+    "code": "33914-3",
+    "labs": [
+     61
+    ],
+    "test": "eGFR"
+   },
+   {
+    "key": "0cf781536ea1b43312a34899522a",
+    "name": "Neutrophils (absolute)",
+    "panel": "CBC With Differential/Platelet",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 4.2,
+      "said": "4.2",
+      "low": 1.4,
+      "high": 7.0,
+      "range_said": "1.4\u20137",
+      "flag": null,
+      "place": 0.5,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        65,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "0cf781536ea1b43312a34899522a"
+    ],
+    "recorded": "Automated Abs Neutrophil Cnt",
+    "code": "751-8",
+    "labs": [
+     65
+    ],
+    "test": "Automated Abs Neutrophil Cnt"
+   },
+   {
+    "key": "6090e0038c4867439c654899522a",
+    "name": "BUN",
+    "panel": "Comp. Metabolic Panel (14)",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 14.0,
+      "said": "14",
+      "low": 7.0,
+      "high": 25.0,
+      "range_said": "7\u201325",
+      "flag": null,
+      "place": 0.4444444444444444,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        90,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 16.0,
+      "said": "16",
+      "low": 6.0,
+      "high": 24.0,
+      "range_said": "6\u201324",
+      "flag": null,
+      "place": 0.5277777777777778,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        66,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6090e0038c4867439c654899522a"
+    ],
+    "recorded": "BUN",
+    "code": "3094-0",
+    "labs": [
+     66,
+     90
+    ],
+    "test": "BUN"
+   },
+   {
+    "key": "90b094c0553060b797d54899522a",
+    "name": "Hemoglobin A1c",
+    "panel": "Hemoglobin A1c",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 5.9,
+      "said": "5.9",
+      "low": 4.8,
+      "high": 5.6,
+      "range_said": "4.8\u20135.6",
+      "flag": "high",
+      "place": 0.9375000000000004,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        72,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "90b094c0553060b797d54899522a"
+    ],
+    "recorded": "Hemoglobin A1c",
+    "code": "4548-4",
+    "labs": [
+     72
+    ],
+    "test": "Hemoglobin A1c"
+   },
+   {
+    "key": "6cb942e637f61074d4264899522a",
+    "name": "MCV",
+    "panel": "CBC With Differential/Platelet",
+    "unit": "fL",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 87.6,
+      "said": "87.6",
+      "low": 80.0,
+      "high": 100.0,
+      "range_said": "80\u2013100",
+      "flag": null,
+      "place": 0.43999999999999984,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        102,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 90.0,
+      "said": "90",
+      "low": 79.0,
+      "high": 97.0,
+      "range_said": "79\u201397",
+      "flag": null,
+      "place": 0.5555555555555556,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        74,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6cb942e637f61074d4264899522a"
+    ],
+    "recorded": "MCV",
+    "code": "787-2",
+    "labs": [
+     74,
+     102
+    ],
+    "test": "MCV"
+   },
+   {
+    "key": "1c5f88711561b8ee62ad4899522a",
+    "name": "Neutrophils",
+    "panel": "CBC With Differential/Platelet",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 58.0,
+      "said": "58",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        75,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1c5f88711561b8ee62ad4899522a"
+    ],
+    "recorded": "Neutrophils",
+    "code": "",
+    "labs": [
+     75
+    ],
+    "test": "Neutrophils"
+   },
+   {
+    "key": "d639f1a24a814c6153284899522a",
+    "name": "RBC",
+    "panel": "CBC With Differential/Platelet",
+    "unit": "10\u2076/\u00b5L",
+    "points": [
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 4.09,
+      "said": "4.09",
+      "low": 4.14,
+      "high": 5.8,
+      "range_said": "4.14\u20135.8",
+      "flag": "low",
+      "place": 0.23493975903614464,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        78,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d639f1a24a814c6153284899522a"
+    ],
+    "recorded": "RBC",
+    "code": "789-8",
+    "labs": [
+     78
+    ],
+    "test": "RBC"
+   },
+   {
+    "key": "1df210ccd850f54a10784899522a",
+    "name": "Vitamin D (25-hydroxy)",
+    "panel": "Other",
+    "unit": "ng/mL",
+    "points": [
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 18.2,
+      "said": "18.2",
+      "low": 30.0,
+      "high": 100.0,
+      "range_said": "30\u2013100",
+      "flag": "low",
+      "place": 0.1657142857142857,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        82,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1df210ccd850f54a10784899522a"
+    ],
+    "recorded": "Vitamin D, 25-Hydroxy",
+    "code": "62292-8",
+    "labs": [
+     82
+    ],
+    "test": "Vitamin D, 25-Hydroxy"
+   },
+   {
+    "key": "fe1cb61816700d51c6b44899522a",
+    "name": "eGFR",
+    "panel": "Comp. Metabolic Panel (14)",
+    "unit": "mL/min/1.73",
+    "points": [
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "value": 92.0,
+      "said": "92",
+      "low": 59.0,
+      "high": null,
+      "range_said": "> 59",
+      "flag": null,
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        84,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "fe1cb61816700d51c6b44899522a"
+    ],
+    "recorded": "eGFR",
+    "code": "",
+    "labs": [
+     84
+    ],
+    "test": "eGFR"
+   },
+   {
+    "key": "9fb42e04d8aef2bb57e44899522a",
+    "name": "Hep C Virus Ab",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1777725900000,
+      "day": "2026-05-02",
+      "said": "Non Reactive",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "9fb42e04d8aef2bb57e44899522a"
+    ],
+    "recorded": "Hep C Virus Ab",
+    "code": "",
+    "labs": [
+     85
+    ],
+    "test": "Hep C Virus Ab"
+   },
+   {
+    "key": "f7a9f3183aa91aa5ab624899522a",
+    "name": "AST",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 22.0,
+      "said": "22",
+      "low": 10.0,
+      "high": 35.0,
+      "range_said": "10\u201335",
+      "flag": null,
+      "place": 0.49,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        87,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "f7a9f3183aa91aa5ab624899522a"
+    ],
+    "recorded": "AST",
+    "code": "1920-8",
+    "labs": [
+     87
+    ],
+    "test": "AST"
+   },
+   {
+    "key": "d67e147af1d6d752cb804899522a",
+    "name": "Albumin",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 4.3,
+      "said": "4.3",
+      "low": 3.6,
+      "high": 5.1,
+      "range_said": "3.6\u20135.1",
+      "flag": null,
+      "place": 0.4833333333333333,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        88,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d67e147af1d6d752cb804899522a"
+    ],
+    "recorded": "Albumin",
+    "code": "1751-7",
+    "labs": [
+     88
+    ],
+    "test": "Albumin"
+   },
+   {
+    "key": "77705519fad64bc73f7a4899522a",
+    "name": "Alkaline phosphatase",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 71.0,
+      "said": "71",
+      "low": 37.0,
+      "high": 153.0,
+      "range_said": "37\u2013153",
+      "flag": null,
+      "place": 0.39655172413793105,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        89,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "77705519fad64bc73f7a4899522a"
+    ],
+    "recorded": "Alkaline Phosphatase",
+    "code": "6768-6",
+    "labs": [
+     89
+    ],
+    "test": "Alkaline Phosphatase"
+   },
+   {
+    "key": "2dc60ea730bf3edf44bc4899522a",
+    "name": "CO2",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 26.0,
+      "said": "26",
+      "low": 20.0,
+      "high": 32.0,
+      "range_said": "20\u201332",
+      "flag": null,
+      "place": 0.5,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        91,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "2dc60ea730bf3edf44bc4899522a"
+    ],
+    "recorded": "CO2",
+    "code": "2028-9",
+    "labs": [
+     91
+    ],
+    "test": "CO2"
+   },
+   {
+    "key": "8c8d6555e8c30f84ce3c4899522a",
+    "name": "Calcium",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 9.4,
+      "said": "9.4",
+      "low": 8.6,
+      "high": 10.4,
+      "range_said": "8.6\u201310.4",
+      "flag": null,
+      "place": 0.4722222222222223,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        92,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8c8d6555e8c30f84ce3c4899522a"
+    ],
+    "recorded": "Calcium",
+    "code": "17861-6",
+    "labs": [
+     92
+    ],
+    "test": "Calcium"
+   },
+   {
+    "key": "71df9cb181d3234631e74899522a",
+    "name": "Chloride",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 103.0,
+      "said": "103",
+      "low": 98.0,
+      "high": 110.0,
+      "range_said": "98\u2013110",
+      "flag": null,
+      "place": 0.45833333333333337,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        93,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "71df9cb181d3234631e74899522a"
+    ],
+    "recorded": "Chloride, Blood",
+    "code": "2075-0",
+    "labs": [
+     93
+    ],
+    "test": "Chloride, Blood"
+   },
+   {
+    "key": "20b8f96e924f9d4bc89e4899522a",
+    "name": "EGFR",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "mL/min/1.73m\u00b2",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 47.0,
+      "said": "47",
+      "low": 60.0,
+      "high": null,
+      "range_said": "\u2265 60",
+      "flag": "low",
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        95,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "20b8f96e924f9d4bc89e4899522a"
+    ],
+    "recorded": "EGFR",
+    "code": "",
+    "labs": [
+     95
+    ],
+    "test": "EGFR"
+   },
+   {
+    "key": "37257c061c71e2824a254899522a",
+    "name": "Hemoglobin A1c (% of total Hgb)",
+    "panel": "Hemoglobin A1c",
+    "unit": "% of total Hgb",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 5.4,
+      "said": "5.4",
+      "low": null,
+      "high": 5.7,
+      "range_said": "< 5.7",
+      "flag": null,
+      "place": null,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        100,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "37257c061c71e2824a254899522a"
+    ],
+    "recorded": "Hemoglobin A1c (% of total Hgb)",
+    "code": "4548-4",
+    "labs": [
+     100
+    ],
+    "test": "Hemoglobin A1c"
+   },
+   {
+    "key": "02ad9e4ad53bcf29e8354899522a",
+    "name": "RBC (Million/uL)",
+    "panel": "CBC With Differential/Platelet",
+    "unit": "Million/\u00b5L",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 4.02,
+      "said": "4.02",
+      "low": 3.8,
+      "high": 5.1,
+      "range_said": "3.8\u20135.1",
+      "flag": null,
+      "place": 0.33461538461538454,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        105,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "02ad9e4ad53bcf29e8354899522a"
+    ],
+    "recorded": "RBC (Million/uL)",
+    "code": "789-8",
+    "labs": [
+     105
+    ],
+    "test": "RBC"
+   },
+   {
+    "key": "3d496139b276a5df1a904899522a",
+    "name": "TSH",
+    "panel": "Other",
+    "unit": "mIU/L",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 0.01,
+      "said": "<0.01",
+      "low": 0.4,
+      "high": 4.5,
+      "range_said": "0.4\u20134.5",
+      "flag": "low",
+      "place": 0.2024390243902439,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 2,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        107,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3d496139b276a5df1a904899522a"
+    ],
+    "recorded": "TSH",
+    "code": "3016-3",
+    "labs": [
+     107
+    ],
+    "test": "TSH"
+   },
+   {
+    "key": "acf1ddc649c2a76c47ee4899522a",
+    "name": "Protein (total)",
+    "panel": "Comprehensive metabolic panel",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "value": 7.0,
+      "said": "7.0",
+      "low": 6.1,
+      "high": 8.1,
+      "range_said": "6.1\u20138.1",
+      "flag": null,
+      "place": 0.4750000000000001,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        109,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "acf1ddc649c2a76c47ee4899522a"
+    ],
+    "recorded": "Total Protein",
+    "code": "2885-2",
+    "labs": [
+     109
+    ],
+    "test": "Total Protein"
+   },
+   {
+    "key": "9e84f01bcc5f97b2a8624899522a",
+    "name": "HEPATITIS C ANTIBODY",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1773491520000,
+      "day": "2026-03-14",
+      "said": "NON-REACTIVE",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Lab report PDF (Quest, Labcorp)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "9e84f01bcc5f97b2a8624899522a"
+    ],
+    "recorded": "HEPATITIS C ANTIBODY",
+    "code": "",
+    "labs": [
+     112
+    ],
+    "test": "HEPATITIS C ANTIBODY"
+   }
+  ]
+ }
+]

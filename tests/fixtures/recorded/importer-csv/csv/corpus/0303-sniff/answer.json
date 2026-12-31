@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Sep 3, 2000",
+    "Sodium",
+    "1,250",
+    "%",
+    ">= 60",
+    ""
+   ],
+   [
+    "200101110830",
+    "Zorb",
+    "4,1",
+    "U/L",
+    "adult 0-4",
+    ""
+   ],
+   [
+    "2002-07-28",
+    "CRP",
+    "12 H",
+    "10^9/L",
+    "<100",
+    ""
+   ],
+   [
+    "Feb 11th 2003",
+    "HGB",
+    "5.2 mg/dL",
+    "mg/dL",
+    "",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

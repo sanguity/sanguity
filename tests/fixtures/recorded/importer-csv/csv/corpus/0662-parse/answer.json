@@ -1,0 +1,451 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-13T00:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Urinalysis",
+    "key": "csv:h:4538279efaf70b2a",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-13T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2000-11-13",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-09-08T00:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Lipid panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:db317d0b0c040f35",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-09-08T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2001-09-08",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2004-01-12T08:15:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Northfield Lab (made up)",
+    "key": "csv:h:12d0a7b716489178",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2004-01-12T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2004-01-12",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2005-07-28T20:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CSF panel",
+    "key": "csv:h:49c120d0cc4cc37f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2005-07-28T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2005-07-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2007-01-05T00:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "CBC",
+    "key": "csv:h:2d57f4ea59637f5a",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2007-01-05T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2007-01-05",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2009-07-28T08:15:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Thyroid",
+    "key": "csv:h:1a80bbf8cb39a433",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2009-07-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2009-07-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2011-04-04T20:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "CMP",
+    "key": "csv:h:5ba958f02b95be0f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2011-04-04T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2011-04-04",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Hemoglobin",
+    "collected": "2000-11-13 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "negativ",
+      "U/L",
+      "3.5 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "HGB",
+    "collected": "2001-09-08 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "140",
+      "\u03bcg/L",
+      "<=100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2004-01-12 08:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "5.2 mg/dL",
+      "ng/mL",
+      "10 - 5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Hemoglobin",
+    "collected": "2005-07-28 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "18,1 g/dL H",
+      "\u00b5mol/L",
+      "3.5 - 17.5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Creatinine",
+    "collected": "2007-01-05 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "4,1",
+      "mEq/L",
+      "<=5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "CRP",
+    "collected": "2009-07-28 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "140",
+      "mmol/L",
+      "3.5 - 5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Zorb",
+    "collected": "2011-04-04 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4.1",
+      "x10^3/uL",
+      "<=100",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3|\u03bcg/L",
+    "unit": "\u03bcg/L",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2001-09-08T00:00:00",
+      140,
+      null,
+      100,
+      "L",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood (meq/l)",
+    "key": "loinc:2823-3|mEq/L",
+    "unit": "mEq/L",
+    "panel": "CBC",
+    "n": 1,
+    "pts": [
+     [
+      "2007-01-05T00:00:00",
+      4.1,
+      null,
+      5.1,
+      "",
+      "4,1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood (mmol/l)",
+    "key": "loinc:2823-3|mmol/L",
+    "unit": "mmol/L",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2009-07-28T08:15:00",
+      140,
+      3.5,
+      5.1,
+      "H",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|x10^3/uL",
+    "unit": "x10^3/uL",
+    "panel": "CMP",
+    "n": 1,
+    "pts": [
+     [
+      "2011-04-04T20:30:00",
+      4.1,
+      null,
+      100,
+      "HH",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "U/L",
+    "panel": "Urinalysis",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-11-13T00:00:00",
+      "negativ"
+     ],
+     [
+      "2004-01-12T08:15:00",
+      "5.2 mg/dL"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (CSF)",
+    "key": "csv:hemoglobin (csf)|\u00b5mol/L",
+    "unit": "\u00b5mol/L",
+    "panel": "CSF panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2005-07-28T20:30:00",
+      "18,1 g/dL H"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 2 rows repeating the column names: l.csv line 6, l.csv line 10.",
+  "Skipped 1 row with a date that couldn't be read: l.csv line 7 ('31/31/2025').",
+  "Skipped 4 rows with no test name: l.csv line 12, l.csv line 16, l.csv line 17, l.csv line 18.",
+  "Skipped 1 row with no date: l.csv line 14.",
+  "Skipped 1 row with no value: l.csv line 19.",
+  "3 values aren't a number, so they were kept as a text result, not charted: l.csv line 4 ('negativ'), l.csv line 8 ('5.2 mg/dL'), l.csv line 9 ('18,1 g/dL H')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

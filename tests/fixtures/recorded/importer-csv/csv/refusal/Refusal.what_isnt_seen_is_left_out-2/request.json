@@ -1,0 +1,14 @@
+{
+ "importer": "csv",
+ "files": [
+  "b.csv"
+ ],
+ "call": "refusal",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

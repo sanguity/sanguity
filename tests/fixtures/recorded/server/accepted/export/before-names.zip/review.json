@@ -1,0 +1,169 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "sanguity",
+   "label": "Sanguity data or export",
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "letter": 1,
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 2
+   },
+   "samples": {
+    "events": {
+     "letter": [
+      {
+       "t": "2026-10-26T09:00:00",
+       "title": "Letter from Dr. Lin (fictional)"
+      }
+     ],
+     "visit": [
+      {
+       "t": "2026-11-02T10:00:00",
+       "title": "Visit note (fictional)"
+      }
+     ]
+    },
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2026-10-26",
+    "to": "2026-11-02"
+   },
+   "total": {
+    "events": 2,
+    "kinds": {
+     "letter": 1,
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": {
+    "text": [
+     "This upload says its records are of Mira Example (fictional)."
+    ],
+    "differs": false
+   },
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "sanguity",
+  "label": "Sanguity data or export",
+  "counts": {
+   "events": 2,
+   "kinds": {
+    "letter": 1,
+    "visit": 1
+   },
+   "series": 0,
+   "results": 0,
+   "documents": 2
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-10-26",
+   "to": "2026-11-02"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

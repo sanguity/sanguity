@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "12-05-00",
+    "CRP",
+    "4.1",
+    "",
+    "(0-4)",
+    "low"
+   ],
+   [
+    "2001-01-13T08:30:00Z",
+    "HGB",
+    "<5",
+    "mg/dL",
+    "3.5 - 5.1",
+    "A"
+   ],
+   [
+    "2.13.2002",
+    "Kalium",
+    "Positive",
+    "mmol/L",
+    "adult 0-4",
+    ""
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "12-Oct-04 8:15 PM",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "x10^3/uL",
+    "adult 0-4",
+    "Critical High"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "explanations": null,
+ "pages": null,
+ "first names": null,
+ "offer": {
+  "sha256": "1b2b7dc7860379e7161c390130a909ecac84939fd9fa92851a9098f2e393347b"
+ },
+ "suggestions": [
+  {
+   "id": "anemia",
+   "problem": "Iron deficiency anemia"
+  },
+  {
+   "id": "cancer-treatment",
+   "problem": "Malignant neoplasm of breast"
+  }
+ ]
+}

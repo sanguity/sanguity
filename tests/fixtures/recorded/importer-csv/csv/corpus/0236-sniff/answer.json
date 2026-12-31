@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-07-13T08:30:00Z",
+    "CRP",
+    "140",
+    "H",
+    "two lines"
+   ],
+   [
+    "2001-03-04 8:30 PM",
+    "Creatinine",
+    "1,250",
+    "high",
+    "two lines"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "Glucose",
+    "0,500",
+    "H",
+    ""
+   ],
+   [
+    "2004.1.1",
+    "Sodium",
+    "1O.2",
+    "low",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

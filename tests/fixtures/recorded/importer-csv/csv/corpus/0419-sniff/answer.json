@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "HGB",
+    "0",
+    "500",
+    "ok"
+   ],
+   [
+    "12-Oct-01 8:15 PM",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "low",
+    ""
+   ],
+   [
+    "14-Sep-02 8:15 PM",
+    "Zorb",
+    "4.1",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "2003-01-02",
+    "Creatinine",
+    "Positive",
+    "low",
+    "normal"
+   ],
+   [
+    "11 Apr 2004",
+    "Zorb",
+    "<5",
+    "low",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

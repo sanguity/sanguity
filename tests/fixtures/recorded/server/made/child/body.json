@@ -1,0 +1,2221 @@
+{
+ "watch": {
+  "updated": "2026-11-15T00:00:00+00:00",
+  "tz": "UTC",
+  "last_payload": null,
+  "metrics": [
+   {
+    "key": "weight",
+    "name": "Weight",
+    "unit": "kg",
+    "group": "Body",
+    "pts": [
+     [
+      "2006-03-01",
+      2.1
+     ],
+     [
+      "2006-05-10",
+      3.4
+     ],
+     [
+      "2007-03-01",
+      8.9
+     ],
+     [
+      "2008-02-29",
+      11.6
+     ],
+     [
+      "2008-03-01",
+      11.7
+     ],
+     [
+      "2026-02-28",
+      63.0
+     ],
+     [
+      "2026-03-01",
+      63.0
+     ]
+    ]
+   },
+   {
+    "key": "glucose_dist",
+    "name": "CGM readings by whole mg/dL",
+    "unit": "readings",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2026-11-01",
+      [
+       61,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2
+      ]
+     ],
+     [
+      "2026-11-02",
+      [
+       62,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3
+      ]
+     ],
+     [
+      "2026-11-03",
+      [
+       63,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0
+      ]
+     ],
+     [
+      "2026-11-04",
+      [
+       64,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1
+      ]
+     ],
+     [
+      "2026-11-05",
+      [
+       65,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2
+      ]
+     ],
+     [
+      "2026-11-06",
+      [
+       66,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3
+      ]
+     ],
+     [
+      "2026-11-07",
+      [
+       67,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0,
+       1,
+       2,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  ],
+  "exercise": [
+   {
+    "key": "made:run-0",
+    "type": "Running",
+    "start": "2014-02-27T09:00:00+00:00",
+    "end": "2014-02-27T09:30:00+00:00",
+    "min": 30,
+    "hr": {
+     "avg": 140,
+     "max": 190,
+     "hist": [
+      [
+       90,
+       300
+      ],
+      [
+       120,
+       600
+      ],
+      [
+       150,
+       600
+      ],
+      [
+       185,
+       300
+      ]
+     ]
+    },
+    "name": ""
+   },
+   {
+    "key": "made:run-1",
+    "type": "Running",
+    "start": "2025-02-24T09:00:00+00:00",
+    "end": "2025-02-24T09:30:00+00:00",
+    "min": 30,
+    "hr": {
+     "avg": 140,
+     "max": 190,
+     "hist": [
+      [
+       90,
+       300
+      ],
+      [
+       120,
+       600
+      ],
+      [
+       150,
+       600
+      ],
+      [
+       185,
+       300
+      ]
+     ]
+    },
+    "name": ""
+   }
+  ]
+ },
+ "left": [],
+ "page": {
+  "updated": "2026-11-15T00:00:00+00:00",
+  "tz": "UTC",
+  "last_payload": null,
+  "metrics": [
+   {
+    "key": "weight",
+    "name": "Weight",
+    "unit": "kg",
+    "group": "Body",
+    "pts": [
+     [
+      "2006-03-01",
+      2.1
+     ],
+     [
+      "2006-05-10",
+      3.4
+     ],
+     [
+      "2007-03-01",
+      8.9
+     ],
+     [
+      "2008-02-29",
+      11.6
+     ],
+     [
+      "2008-03-01",
+      11.7
+     ],
+     [
+      "2026-02-28",
+      63.0
+     ],
+     [
+      "2026-03-01",
+      63.0
+     ]
+    ],
+    "conv": {
+     "lb": [
+      "lb",
+      2.2046226218487757,
+      0
+     ]
+    }
+   },
+   {
+    "key": "glucose_own_lt",
+    "name": "CGM readings below your own range",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2026-11-01",
+      5.8
+     ],
+     [
+      "2026-11-02",
+      5.3
+     ],
+     [
+      "2026-11-03",
+      4.4
+     ],
+     [
+      "2026-11-04",
+      3.1
+     ],
+     [
+      "2026-11-05",
+      3.1
+     ],
+     [
+      "2026-11-06",
+      2.6
+     ],
+     [
+      "2026-11-07",
+      1.8
+     ]
+    ]
+   },
+   {
+    "key": "glucose_own_in",
+    "name": "CGM readings in your own range",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2026-11-01",
+      60.9
+     ],
+     [
+      "2026-11-02",
+      60.3
+     ],
+     [
+      "2026-11-03",
+      60.9
+     ],
+     [
+      "2026-11-04",
+      61.5
+     ],
+     [
+      "2026-11-05",
+      60.9
+     ],
+     [
+      "2026-11-06",
+      60.4
+     ],
+     [
+      "2026-11-07",
+      60.9
+     ]
+    ]
+   },
+   {
+    "key": "glucose_own_gt",
+    "name": "CGM readings above your own range",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2026-11-01",
+      33.3
+     ],
+     [
+      "2026-11-02",
+      34.4
+     ],
+     [
+      "2026-11-03",
+      34.7
+     ],
+     [
+      "2026-11-04",
+      35.4
+     ],
+     [
+      "2026-11-05",
+      36.0
+     ],
+     [
+      "2026-11-06",
+      37.0
+     ],
+     [
+      "2026-11-07",
+      37.3
+     ]
+    ]
+   }
+  ],
+  "exercise": [
+   {
+    "key": "made:run-0",
+    "type": "Running",
+    "start": "2014-02-27T09:00:00+00:00",
+    "end": "2014-02-27T09:30:00+00:00",
+    "min": 30,
+    "hr": {
+     "avg": 140,
+     "max": 190,
+     "zmax": 213,
+     "basis": "age",
+     "age": 7,
+     "zones": [
+      300,
+      600,
+      0,
+      600,
+      300,
+      0
+     ]
+    },
+    "name": ""
+   },
+   {
+    "key": "made:run-1",
+    "type": "Running",
+    "start": "2025-02-24T09:00:00+00:00",
+    "end": "2025-02-24T09:30:00+00:00",
+    "min": 30,
+    "hr": {
+     "avg": 140,
+     "max": 190,
+     "zmax": 202,
+     "basis": "age",
+     "age": 18,
+     "zones": [
+      300,
+      600,
+      0,
+      600,
+      0,
+      300
+     ]
+    },
+    "name": ""
+   }
+  ],
+  "hrZones": {
+   "basis": "age",
+   "maxHr": null,
+   "workouts": true
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": false,
+   "can_change": true,
+   "since": null,
+   "ready": false,
+   "deletion": null,
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": "e389f3c7b243c0a98077021fe5568d90775b6be2a3140499703ac8f850f58b5d",
+ "growth": {
+  "rows": [
+   {
+    "day": "2006-03-01",
+    "measure": "bmi",
+    "value": 11.357490535424555,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-03-01",
+    "measure": "height",
+    "value": 43,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-03-01",
+    "measure": "weight",
+    "value": 2.1,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-05-10",
+    "measure": "bmi",
+    "value": 13.6,
+    "age": {
+     "days": 0,
+     "chrono": 70,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-05-10",
+    "measure": "height",
+    "value": 50,
+    "age": {
+     "days": 0,
+     "chrono": 70,
+     "corrected": true
+    },
+    "pct": 67.6366474555652,
+    "text": "68th"
+   },
+   {
+    "day": "2006-05-10",
+    "measure": "weight",
+    "value": 3.4,
+    "age": {
+     "days": 0,
+     "chrono": 70,
+     "corrected": true
+    },
+    "pct": 64.08081303384648,
+    "text": "64th"
+   },
+   {
+    "day": "2007-03-01",
+    "measure": "bmi",
+    "value": 17.168209876543212,
+    "age": {
+     "days": 295,
+     "chrono": 365,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2007-03-01",
+    "measure": "height",
+    "value": 72,
+    "age": {
+     "days": 295,
+     "chrono": 365,
+     "corrected": true
+    },
+    "pct": 64.70428851802146,
+    "text": "65th"
+   },
+   {
+    "day": "2007-03-01",
+    "measure": "weight",
+    "value": 8.9,
+    "age": {
+     "days": 295,
+     "chrono": 365,
+     "corrected": true
+    },
+    "pct": 68.0047344388934,
+    "text": "68th"
+   },
+   {
+    "day": "2007-09-01",
+    "measure": "bmi",
+    "value": 17.93719827353395,
+    "age": {
+     "days": 479,
+     "chrono": 549,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2007-09-01",
+    "measure": "weight",
+    "value": 9.298643585,
+    "age": {
+     "days": 479,
+     "chrono": 549,
+     "corrected": true
+    },
+    "pct": 34.70305558477589,
+    "text": "35th"
+   },
+   {
+    "day": "2008-02-29",
+    "measure": "bmi",
+    "value": 16.05536332179931,
+    "age": {
+     "days": 660,
+     "chrono": 730,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2008-02-29",
+    "measure": "height",
+    "value": 85,
+    "age": {
+     "days": 660,
+     "chrono": 730,
+     "corrected": true
+    },
+    "pct": 58.80240492799915,
+    "text": "59th"
+   },
+   {
+    "day": "2008-02-29",
+    "measure": "weight",
+    "value": 11.6,
+    "age": {
+     "days": 660,
+     "chrono": 730,
+     "corrected": true
+    },
+    "pct": 66.65862009237554,
+    "text": "67th"
+   },
+   {
+    "day": "2008-03-01",
+    "measure": "bmi",
+    "value": 16.00492459218221,
+    "age": {
+     "days": 731,
+     "chrono": 731,
+     "corrected": false
+    },
+    "pct": 38.013200215132045,
+    "text": "38th"
+   },
+   {
+    "day": "2008-03-01",
+    "measure": "height",
+    "value": 85.5,
+    "age": {
+     "days": 731,
+     "chrono": 731,
+     "corrected": false
+    },
+    "pct": 55.85523993119197,
+    "text": "56th"
+   },
+   {
+    "day": "2008-03-01",
+    "measure": "weight",
+    "value": 11.7,
+    "age": {
+     "days": 731,
+     "chrono": 731,
+     "corrected": false
+    },
+    "pct": 38.841166987763586,
+    "text": "39th"
+   },
+   {
+    "day": "2026-02-28",
+    "measure": "bmi",
+    "value": 22.321428571428577,
+    "age": {
+     "days": 7304,
+     "chrono": 7304,
+     "corrected": false
+    },
+    "pct": 56.903300078688304,
+    "text": "57th"
+   },
+   {
+    "day": "2026-02-28",
+    "measure": "height",
+    "value": 168,
+    "age": {
+     "days": 7304,
+     "chrono": 7304,
+     "corrected": false
+    },
+    "pct": 76.46006832004299,
+    "text": "76th"
+   },
+   {
+    "day": "2026-02-28",
+    "measure": "weight",
+    "value": 63.0,
+    "age": {
+     "days": 7304,
+     "chrono": 7304,
+     "corrected": false
+    },
+    "pct": 67.24000539274375,
+    "text": "67th"
+   },
+   {
+    "day": "2026-03-01",
+    "measure": "bmi",
+    "value": 22.321428571428577,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-01",
+    "measure": "height",
+    "value": 168,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-01",
+    "measure": "weight",
+    "value": 63.0,
+    "age": null,
+    "pct": null,
+    "text": ""
+   }
+  ],
+  "bmi": {
+   "lead": [
+    "3 BMIs from the weights and heights \u00b7 latest 22.3 kg/m\u00b2"
+   ],
+   "cols": [
+    [
+     "Date",
+     "day",
+     70
+    ],
+    [
+     "Measure",
+     "text",
+     50
+    ],
+    [
+     "Value",
+     "text",
+     70
+    ],
+    [
+     "Percentile",
+     "text",
+     70
+    ],
+    [
+     "From",
+     "text",
+     null
+    ]
+   ],
+   "rows": [
+    [
+     "2026-03-01",
+     "BMI",
+     "22.3 kg/m\u00b2",
+     "",
+     "weight 138.9 lb (smart scale), height 168 cm"
+    ],
+    [
+     "2026-02-28",
+     "Weight",
+     "138.9 lb",
+     "67th",
+     "smart scale; CDC chart"
+    ],
+    [
+     "2026-02-28",
+     "Height",
+     "168 cm",
+     "76th",
+     "About this person; CDC chart"
+    ],
+    [
+     "2026-02-28",
+     "BMI",
+     "22.3 kg/m\u00b2",
+     "57th",
+     "weight 138.9 lb (smart scale), height 168 cm"
+    ],
+    [
+     "2008-03-01",
+     "Weight",
+     "25.8 lb",
+     "39th",
+     "smart scale; CDC chart"
+    ],
+    [
+     "2008-03-01",
+     "Height",
+     "85.5 cm",
+     "56th",
+     "About this person; CDC chart"
+    ],
+    [
+     "2008-03-01",
+     "BMI",
+     "16 kg/m\u00b2",
+     "38th",
+     "weight 25.8 lb (smart scale), height 85.5 cm"
+    ],
+    [
+     "2008-02-29",
+     "Weight",
+     "25.6 lb",
+     "67th",
+     "smart scale; WHO chart"
+    ],
+    [
+     "2008-02-29",
+     "Length",
+     "85 cm",
+     "59th",
+     "About this person; WHO chart"
+    ],
+    [
+     "2007-09-01",
+     "Weight",
+     "20.5 lb",
+     "35th",
+     "clinic visit (Made Clinic); WHO chart"
+    ],
+    [
+     "2007-03-01",
+     "Weight",
+     "19.6 lb",
+     "68th",
+     "smart scale; WHO chart"
+    ],
+    [
+     "2007-03-01",
+     "Length",
+     "72 cm",
+     "65th",
+     "About this person; WHO chart"
+    ],
+    [
+     "2006-05-10",
+     "Weight",
+     "7.5 lb",
+     "64th",
+     "smart scale; WHO chart"
+    ],
+    [
+     "2006-05-10",
+     "Length",
+     "50 cm",
+     "68th",
+     "About this person; WHO chart"
+    ]
+   ],
+   "total": 14,
+   "note": "BMI: each weight with the height in effect on its day (About this person); the number only. Percentiles: where a child's measurement falls, for age and sex, on the WHO Child Growth Standards (to 2 years) or the CDC growth charts (2 to 20); not what that means.",
+   "empty": "No weights with a height in this period.",
+   "history": false,
+   "of": "measurements"
+  }
+ },
+ "without tables": {
+  "rows": [
+   {
+    "day": "2006-03-01",
+    "measure": "bmi",
+    "value": 11.357490535424555,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-03-01",
+    "measure": "height",
+    "value": 43,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-03-01",
+    "measure": "weight",
+    "value": 2.1,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-05-10",
+    "measure": "bmi",
+    "value": 13.6,
+    "age": {
+     "days": 0,
+     "chrono": 70,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-05-10",
+    "measure": "height",
+    "value": 50,
+    "age": {
+     "days": 0,
+     "chrono": 70,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2006-05-10",
+    "measure": "weight",
+    "value": 3.4,
+    "age": {
+     "days": 0,
+     "chrono": 70,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2007-03-01",
+    "measure": "bmi",
+    "value": 17.168209876543212,
+    "age": {
+     "days": 295,
+     "chrono": 365,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2007-03-01",
+    "measure": "height",
+    "value": 72,
+    "age": {
+     "days": 295,
+     "chrono": 365,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2007-03-01",
+    "measure": "weight",
+    "value": 8.9,
+    "age": {
+     "days": 295,
+     "chrono": 365,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2007-09-01",
+    "measure": "bmi",
+    "value": 17.93719827353395,
+    "age": {
+     "days": 479,
+     "chrono": 549,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2007-09-01",
+    "measure": "weight",
+    "value": 9.298643585,
+    "age": {
+     "days": 479,
+     "chrono": 549,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2008-02-29",
+    "measure": "bmi",
+    "value": 16.05536332179931,
+    "age": {
+     "days": 660,
+     "chrono": 730,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2008-02-29",
+    "measure": "height",
+    "value": 85,
+    "age": {
+     "days": 660,
+     "chrono": 730,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2008-02-29",
+    "measure": "weight",
+    "value": 11.6,
+    "age": {
+     "days": 660,
+     "chrono": 730,
+     "corrected": true
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2008-03-01",
+    "measure": "bmi",
+    "value": 16.00492459218221,
+    "age": {
+     "days": 731,
+     "chrono": 731,
+     "corrected": false
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2008-03-01",
+    "measure": "height",
+    "value": 85.5,
+    "age": {
+     "days": 731,
+     "chrono": 731,
+     "corrected": false
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2008-03-01",
+    "measure": "weight",
+    "value": 11.7,
+    "age": {
+     "days": 731,
+     "chrono": 731,
+     "corrected": false
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-02-28",
+    "measure": "bmi",
+    "value": 22.321428571428577,
+    "age": {
+     "days": 7304,
+     "chrono": 7304,
+     "corrected": false
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-02-28",
+    "measure": "height",
+    "value": 168,
+    "age": {
+     "days": 7304,
+     "chrono": 7304,
+     "corrected": false
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-02-28",
+    "measure": "weight",
+    "value": 63.0,
+    "age": {
+     "days": 7304,
+     "chrono": 7304,
+     "corrected": false
+    },
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-01",
+    "measure": "bmi",
+    "value": 22.321428571428577,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-01",
+    "measure": "height",
+    "value": 168,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-01",
+    "measure": "weight",
+    "value": 63.0,
+    "age": null,
+    "pct": null,
+    "text": ""
+   }
+  ],
+  "bmi": {
+   "lead": [
+    "3 BMIs from the weights and heights \u00b7 latest 22.3 kg/m\u00b2"
+   ],
+   "cols": [
+    [
+     "Date",
+     "day",
+     70
+    ],
+    [
+     "Measure",
+     "text",
+     50
+    ],
+    [
+     "Value",
+     "text",
+     70
+    ],
+    [
+     "Percentile",
+     "text",
+     70
+    ],
+    [
+     "From",
+     "text",
+     null
+    ]
+   ],
+   "rows": [
+    [
+     "2026-03-01",
+     "BMI",
+     "22.3 kg/m\u00b2",
+     "",
+     "weight 138.9 lb (smart scale), height 168 cm"
+    ],
+    [
+     "2026-02-28",
+     "Weight",
+     "138.9 lb",
+     "",
+     "smart scale; CDC chart"
+    ],
+    [
+     "2026-02-28",
+     "Height",
+     "168 cm",
+     "",
+     "About this person; CDC chart"
+    ],
+    [
+     "2026-02-28",
+     "BMI",
+     "22.3 kg/m\u00b2",
+     "",
+     "weight 138.9 lb (smart scale), height 168 cm"
+    ],
+    [
+     "2008-03-01",
+     "Weight",
+     "25.8 lb",
+     "",
+     "smart scale; CDC chart"
+    ],
+    [
+     "2008-03-01",
+     "Height",
+     "85.5 cm",
+     "",
+     "About this person; CDC chart"
+    ],
+    [
+     "2008-03-01",
+     "BMI",
+     "16 kg/m\u00b2",
+     "",
+     "weight 25.8 lb (smart scale), height 85.5 cm"
+    ],
+    [
+     "2008-02-29",
+     "Weight",
+     "25.6 lb",
+     "",
+     "smart scale; WHO chart"
+    ],
+    [
+     "2008-02-29",
+     "Length",
+     "85 cm",
+     "",
+     "About this person; WHO chart"
+    ],
+    [
+     "2007-09-01",
+     "Weight",
+     "20.5 lb",
+     "",
+     "clinic visit (Made Clinic); WHO chart"
+    ],
+    [
+     "2007-03-01",
+     "Weight",
+     "19.6 lb",
+     "",
+     "smart scale; WHO chart"
+    ],
+    [
+     "2007-03-01",
+     "Length",
+     "72 cm",
+     "",
+     "About this person; WHO chart"
+    ],
+    [
+     "2006-05-10",
+     "Weight",
+     "7.5 lb",
+     "",
+     "smart scale; WHO chart"
+    ],
+    [
+     "2006-05-10",
+     "Length",
+     "50 cm",
+     "",
+     "About this person; WHO chart"
+    ]
+   ],
+   "total": 14,
+   "note": "BMI: each weight with the height in effect on its day (About this person); the number only. Percentiles: where a child's measurement falls, for age and sex, on the WHO Child Growth Standards (to 2 years) or the CDC growth charts (2 to 20); not what that means.",
+   "empty": "No weights with a height in this period.",
+   "history": false,
+   "of": "measurements"
+  }
+ }
+}

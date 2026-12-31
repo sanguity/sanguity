@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "negativ",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "2001-10-28 14:05+01:00",
+    "Zorb",
+    "9 or 90",
+    "low",
+    "two lines"
+   ],
+   [
+    "2002-09-28 12:00 a.m.",
+    "Kalium",
+    "4",
+    "min",
+    ""
+   ],
+   [
+    "",
+    "Hemoglobin",
+    "12 H",
+    "",
+    ""
+   ],
+   [
+    "8.28.2004",
+    "",
+    "4",
+    "min",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

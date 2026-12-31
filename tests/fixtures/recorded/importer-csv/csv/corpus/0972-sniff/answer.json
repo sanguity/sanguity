@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12.11.2000",
+    "Sodium",
+    "12 H",
+    "x10E3/uL",
+    "3.5 - 5.1",
+    "low"
+   ],
+   [
+    "2001-04-12",
+    "Sodium",
+    "9 or 90",
+    "ng/mL",
+    "",
+    "A"
+   ],
+   [
+    "4 Nov 2002",
+    "CRP",
+    "5.2 mg/dL",
+    "mL/min/1.73 m2",
+    "13.5-17.5",
+    "normal"
+   ],
+   [
+    "2003-11-13",
+    "CRP",
+    "",
+    "x10^3/uL",
+    "<100",
+    "low"
+   ],
+   [
+    "6.12.2004",
+    "Platelet Count",
+    "",
+    "g/dL",
+    "13.5-17.5",
+    "L"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

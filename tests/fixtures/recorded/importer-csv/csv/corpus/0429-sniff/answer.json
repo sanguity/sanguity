@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-06-04T08:30:00Z",
+    "Sodium",
+    "140",
+    "mg/dL",
+    "normal"
+   ],
+   [
+    "2001-05-13T08:30:00Z",
+    "Glucose",
+    "Positive",
+    "x10E3/uL",
+    "two lines"
+   ],
+   [
+    "20030212",
+    "CRP",
+    "1,250",
+    "",
+    "two lines"
+   ],
+   [
+    "11.02.2004 14h30",
+    "HGB",
+    "12 H",
+    "\u00b5mol/L",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    ">200",
+    "%",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

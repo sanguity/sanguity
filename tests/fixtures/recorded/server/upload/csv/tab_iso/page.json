@@ -1,0 +1,213 @@
+{
+ "page": {
+  "imports": {
+   "1": {
+    "label": "Lab results spreadsheet (CSV)",
+    "origin": "upload",
+    "format": "csv",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-05-01T09:30:00",
+    "k": "labitem",
+    "title": "ANA titer",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:98d0524aee748808",
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-05-01T09:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:551d2a3ef280a54a",
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-05-01T09:30:00",
+    "k": "labitem",
+    "title": "Vitamin D",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:0e287bec2ff7d7c9",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-05-01T09:30:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "ANA titer, Glucose, Vitamin D",
+    "key": "csv:labday:2025-05-01",
+    "abn": 1,
+    "src": "CSV",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-05-20T10:05:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ea6e5fe6c152ad1a",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-05-20T10:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2025-05-20",
+    "abn": 1,
+    "src": "CSV",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "4": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "mmol/L",
+    "panel": "Metabolic",
+    "n": 2,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-05-01T09:30:00",
+      5.2,
+      3.9,
+      5.5,
+      "",
+      "5.2 mmol/L",
+      "CSV"
+     ],
+     [
+      "2025-05-20T10:05:00",
+      6.1,
+      3.9,
+      5.5,
+      "H",
+      "6,1",
+      "CSV"
+     ]
+    ],
+    "uk": "mmol/l",
+    "conv": {
+     "conventional": [
+      "mg/dL",
+      18.0156,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Vitamin D",
+    "key": "csv:vitamin d|ng/mL",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-05-01T09:30:00",
+      150,
+      30,
+      100,
+      "H",
+      ">150",
+      "CSV"
+     ]
+    ],
+    "uk": "ng/ml"
+   },
+   {
+    "name": "ANA titer",
+    "key": "csv:ana titer|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "txt": [
+     [
+      "2025-05-01T09:30:00",
+      "1:160"
+     ]
+    ],
+    "imp": 1,
+    "pts": [],
+    "uk": ""
+   }
+  ],
+  "costs": [],
+  "labNames": {
+   "Glucose, Blood": "Glucose"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "ANA titer",
+    "name": "ANA titer",
+    "collected": "2025-05-01 09:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "ANA titer",
+      "1:160",
+      "",
+      "<1:80",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": null
+}

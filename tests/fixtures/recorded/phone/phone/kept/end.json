@@ -1,0 +1,1615 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 1,
+     "bytes": 5164
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "documents",
+    "detail": {
+     "change": "add",
+     "count": 1
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 1,
+     "bytes": 5164
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 5,
+     "files": 2,
+     "bytes": 10328
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "documents",
+    "detail": {
+     "change": "add",
+     "count": 1
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797008940,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 7,
+     "files": 2,
+     "bytes": 6044
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "documents",
+    "detail": {
+     "change": "add",
+     "count": 2
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009060,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 10,
+     "files": 1,
+     "bytes": 1227
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009180,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 11,
+     "files": 1,
+     "bytes": 5164
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009300,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 12,
+     "files": 1,
+     "bytes": 5164
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797009420,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 13,
+     "files": 1,
+     "bytes": 400
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 13,
+    "at": 1797009480,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 14,
+     "files": 1,
+     "bytes": 5164
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 14,
+    "at": 1797009540,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "documents",
+    "detail": {
+     "change": "add",
+     "count": 1
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 15,
+    "at": 1797009660,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "typed": {
+       "labs": 1
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 16,
+    "at": 1797009720,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 17,
+     "files": 1,
+     "bytes": 70
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 17,
+    "at": 1797009780,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 10,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 18,
+    "at": 1797009840,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "hide",
+     "title": "Referral, as scanned"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 19,
+    "at": 1797009900,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 1,
+     "origin": "manual",
+     "importer": "documents",
+     "label": "Scanned page",
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     },
+     "uploads": [
+      1,
+      2
+     ]
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "doc_catalog": {
+  "new": [
+   {
+    "id": 2,
+    "profile_id": 1,
+    "key_hash": "68a08502d1b85bfe5467eebe38272090",
+    "key": "documents:3dff630e83e2cd0078428ebee83c92b9",
+    "body": {
+     "kind": "other",
+     "filed": false
+    },
+    "created_by": 1,
+    "created": 1797008880,
+    "changed_by": null,
+    "changed": null
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "key_hash": "2a44e2282375c974fce79ae7b1ee47a9",
+    "key": "documents:62e8f4e1f0df78dd537f77e1073cffc2",
+    "body": {
+     "kind": "other",
+     "filed": false
+    },
+    "created_by": 1,
+    "created": 1797009000,
+    "changed_by": null,
+    "changed": null
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "key_hash": "48638a7331a089b7c13376a59f289cde",
+    "key": "documents:dad9f2df22cb01c97b77e5900566ef61",
+    "body": {
+     "kind": "other",
+     "filed": false
+    },
+    "created_by": 1,
+    "created": 1797009000,
+    "changed_by": null,
+    "changed": null
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "key_hash": "76e5c5bfb0bff5f2cf13759f5de0828e",
+    "key": "documents:0747d5d04a7c9e77372039dda483445a",
+    "body": {
+     "kind": "other",
+     "filed": false
+    },
+    "created_by": 1,
+    "created": 1797009540,
+    "changed_by": null,
+    "changed": null
+   }
+  ]
+ },
+ "documents": {
+  "new": [
+   {
+    "id": "KfW1DW6N5b8rDAA-nqseCQ",
+    "profile_id": 1,
+    "path": "<data>/profiles/1/uploads/6/c73b8ecbc8212d9af7da098c1bb8a172",
+    "ext": "pdf",
+    "import_id": 2,
+    "sha": "3dff630e83e2cd0078428ebee83c92b9",
+    "rules_run": 0
+   },
+   {
+    "id": "p5WxemaVSV3LZV1OBCOgtA",
+    "profile_id": 1,
+    "path": "<data>/profiles/1/uploads/8/58e21b4d33edae64de89841f1d7f2eb0",
+    "ext": "jpg",
+    "import_id": 3,
+    "sha": "62e8f4e1f0df78dd537f77e1073cffc2",
+    "rules_run": 0
+   },
+   {
+    "id": "OvvHlVhY0zLLCCHlvOJ05w",
+    "profile_id": 1,
+    "path": "<data>/profiles/1/uploads/9/b7aa4d36fc68a0a2bd022f8cddccd1d6",
+    "ext": "pdf",
+    "import_id": 4,
+    "sha": "dad9f2df22cb01c97b77e5900566ef61",
+    "rules_run": 0
+   },
+   {
+    "id": "EyyXttzrD4s3ZrSObbQpKA",
+    "profile_id": 1,
+    "path": "<data>/profiles/1/uploads/16/64d4b27ef3d284f084fd3e504541fe4a",
+    "ext": "pdf",
+    "import_id": 5,
+    "sha": "0747d5d04a7c9e77372039dda483445a",
+    "rules_run": 0
+   }
+  ]
+ },
+ "edits": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "target": "c339c6c66bec5bf6909b21ade1adf12d",
+    "target_key": "documents:0747d5d04a7c9e77372039dda483445a",
+    "action": "hide",
+    "other": null,
+    "other_key": null,
+    "value": {
+     "was": {
+      "k": "document",
+      "t": "2026-12-11T12:19:00",
+      "title": "Referral, as scanned"
+     }
+    },
+    "created_by": 1,
+    "at": 1797009840
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 2,
+    "body": {
+     "t": "2026-12-11T12:08:00",
+     "k": "document",
+     "title": "Discharge letter",
+     "sub": "Added on Documents",
+     "key": "documents:3dff630e83e2cd0078428ebee83c92b9"
+    },
+    "detail": {
+     "type": "file",
+     "url": "api/profiles/1/documents/KfW1DW6N5b8rDAA-nqseCQ",
+     "ext": "pdf",
+     "src": "Added on Documents"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "68a08502d1b85bfe5467eebe38272090"
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 3,
+    "body": {
+     "t": "2026-12-11T12:10:00",
+     "k": "document",
+     "title": "IMG_4023",
+     "sub": "Added on Documents",
+     "key": "documents:62e8f4e1f0df78dd537f77e1073cffc2"
+    },
+    "detail": {
+     "type": "file",
+     "url": "api/profiles/1/documents/p5WxemaVSV3LZV1OBCOgtA",
+     "ext": "jpg",
+     "src": "Added on Documents"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "2a44e2282375c974fce79ae7b1ee47a9"
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 4,
+    "body": {
+     "t": "2026-12-11T12:10:00",
+     "k": "document",
+     "title": "leaflet",
+     "sub": "Added on Documents",
+     "key": "documents:dad9f2df22cb01c97b77e5900566ef61"
+    },
+    "detail": {
+     "type": "file",
+     "url": "api/profiles/1/documents/OvvHlVhY0zLLCCHlvOJ05w",
+     "ext": "pdf",
+     "src": "Added on Documents"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "48638a7331a089b7c13376a59f289cde"
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 5,
+    "body": {
+     "t": "2026-12-11T12:19:00",
+     "k": "document",
+     "title": "Referral, as scanned",
+     "sub": "Added on Documents",
+     "key": "documents:0747d5d04a7c9e77372039dda483445a"
+    },
+    "detail": {
+     "type": "file",
+     "url": "api/profiles/1/documents/EyyXttzrD4s3ZrSObbQpKA",
+     "ext": "pdf",
+     "src": "Added on Documents"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "76e5c5bfb0bff5f2cf13759f5de0828e"
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 6,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Ferritin",
+     "sub": "Typed in",
+     "key": "csv:h:ae64a832daec5b67",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Ferritin",
+     "name": "Ferritin",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Ferritin",
+       "41",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ecdffc770733d58b1d08bdf96c1acd5e"
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 6,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Ferritin",
+     "key": "csv:labday:2026-12-09",
+     "src": "Typed in"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      6
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d5d8214088d40257d5308f1f26e4d1f7"
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "import_id": 7,
+    "body": {
+     "t": "2026-10-02T12:00:00",
+     "k": "labitem",
+     "title": "Hemoglobin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:0e6cac30a89799e3",
+     "abn": 1,
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hemoglobin",
+     "name": "Hemoglobin",
+     "collected": "2026-10-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin",
+       "11.4",
+       "g/dL",
+       "11.7-15.5",
+       "L"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "2a710e43736506079ef644cbef720153"
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "import_id": 7,
+    "body": {
+     "t": "2026-10-02T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Hemoglobin",
+     "key": "csv:labday:2026-10-02",
+     "abn": 1,
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      8
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "15326f0aa93d516b82a2e3bb366ac73b"
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "at": 1797009900,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 1,
+     "name": "Kept from a file",
+     "at": 1797008580,
+     "origin": "manual",
+     "format": "documents",
+     "kept": "Letter from the clinic.jpg",
+     "title": "Cardiology letter",
+     "label": "Scanned page",
+     "removal": false,
+     "by": "phone",
+     "job": 1,
+     "upload": 1,
+     "files": [],
+     "file_count": 0,
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": null
+    }
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 2,
+    "profile_id": 1,
+    "at": 1797008880,
+    "origin": "manual",
+    "format": "documents",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     },
+     "file": "IMG_4021.jpg and 1 more"
+    },
+    "name": "Kept from a file",
+    "created_by": 1
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "at": 1797009000,
+    "origin": "manual",
+    "format": "documents",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     },
+     "file": "IMG_4023.jpg"
+    },
+    "name": "Kept from a file",
+    "created_by": 1
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "at": 1797009000,
+    "origin": "manual",
+    "format": "documents",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     },
+     "file": "leaflet.pdf"
+    },
+    "name": "Kept from a file",
+    "created_by": 1
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "at": 1797009540,
+    "origin": "manual",
+    "format": "documents",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "documents": 1,
+      "typed": {
+       "document": 1
+      }
+     }
+    },
+    "name": null,
+    "created_by": 1
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "at": 1797009660,
+    "origin": "manual",
+    "format": "manual",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "typed": {
+       "labs": 1
+      },
+      "documents": 0
+     }
+    },
+    "name": null,
+    "created_by": 1
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "at": 1797009780,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "title": "Letter from the clinic.jpg",
+     "kept": 1
+    },
+    "import_id": null,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "title": "Letter from the clinic.jpg",
+     "keep": {
+      "n": 1,
+      "pictures": 1,
+      "title": "Letter from the clinic"
+     }
+    },
+    "import_id": null,
+    "created": 1797008700,
+    "started": 1797008700,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "upload_id": 5,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "title": "IMG_4021.jpg and 1 more",
+     "kept": 1
+    },
+    "import_id": 2,
+    "created": 1797008820,
+    "started": 1797008820,
+    "finished": 1797008880,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "upload_id": 7,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "title": "IMG_4023.jpg and 1 more",
+     "kept": 2
+    },
+    "import_id": 3,
+    "created": 1797008940,
+    "started": 1797008940,
+    "finished": 1797009000,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "upload_id": 10,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "pdf-labs",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "title": "locked.pdf",
+     "keep": {
+      "n": 1,
+      "pictures": 0,
+      "title": "locked"
+     },
+     "why": "\u201clocked.pdf\u201d is password-protected. Save a copy without the password and upload that. Nothing was saved."
+    },
+    "import_id": null,
+    "created": 1797009060,
+    "started": 1797009060,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "upload_id": 11,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "title": "Damaged.jpg",
+     "keep": {
+      "n": 1,
+      "pictures": 1,
+      "title": "Damaged"
+     }
+    },
+    "import_id": null,
+    "created": 1797009180,
+    "started": 1797009180,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "upload_id": 12,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "title": "Refused.jpg",
+     "keep": {
+      "n": 1,
+      "pictures": 1,
+      "title": "Refused"
+     }
+    },
+    "import_id": null,
+    "created": 1797009300,
+    "started": 1797009300,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "upload_id": 13,
+    "created_by": 1,
+    "state": "failed",
+    "stage": "detecting",
+    "importer": null,
+    "message": "\u201ccut.jpg\u201d is damaged or isn't a whole picture, so it can't be added. Nothing was saved.",
+    "warnings": null,
+    "summary": {
+     "title": "cut.jpg"
+    },
+    "import_id": null,
+    "created": 1797009420,
+    "started": 1797009420,
+    "finished": 1797009420,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "upload_id": 14,
+    "created_by": 1,
+    "state": "failed",
+    "stage": "detecting",
+    "importer": null,
+    "message": "\u201cwide.jpg\u201d is too large a picture (more than 60 million pixels) to add. Nothing was saved.",
+    "warnings": null,
+    "summary": {
+     "title": "wide.jpg"
+    },
+    "import_id": null,
+    "created": 1797009480,
+    "started": 1797009480,
+    "finished": 1797009480,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 10,
+    "profile_id": 1,
+    "upload_id": 17,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-10-02",
+      "to": "2026-10-02"
+     },
+     "title": "labs.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 7,
+    "created": 1797009720,
+    "started": 1797009720,
+    "finished": 1797009780,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Keeps",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 14,
+    "settings_seeded": 0,
+    "uid": "9c20590672631ef5b2114b79e9935cf2"
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 6,
+    "series_id": 1,
+    "body": [
+     "2026-12-09T12:00:00",
+     41,
+     null,
+     null,
+     "",
+     "41",
+     "Typed in"
+    ]
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 7,
+    "series_id": 2,
+    "body": [
+     "2026-10-02T12:00:00",
+     11.4,
+     11.7,
+     15.5,
+     "L",
+     "11.4",
+     "CSV"
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 6,
+    "body": {
+     "name": "Ferritin",
+     "key": "loinc:2276-4",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "6ac25d7b8658662fe992b678d9af125a"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 7,
+    "body": {
+     "name": "Hemoglobin",
+     "key": "loinc:718-7",
+     "unit": "g/dL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "fbea75be77b2174af6ca77254d912463"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 7
+   },
+   {
+    "name": "profiles",
+    "seq": 1
+   },
+   {
+    "name": "uploads",
+    "seq": 17
+   },
+   {
+    "name": "jobs",
+    "seq": 10
+   },
+   {
+    "name": "events",
+    "seq": 9
+   },
+   {
+    "name": "series",
+    "seq": 2
+   },
+   {
+    "name": "edits",
+    "seq": 1
+   },
+   {
+    "name": "doc_catalog",
+    "seq": 5
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   },
+   {
+    "name": "series",
+    "seq": 0
+   },
+   {
+    "name": "edits",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797008580,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "created": 1797008700,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": [
+     {
+      "f": "4a37e0d60bc50be96c4ef644a22513ca",
+      "p": "Letter from the clinic.jpg",
+      "n": 5164
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "created": 1797008760,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "created": 1797008820,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 2,
+    "bytes": 10328,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "created": 1797008880,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 11496,
+    "manifest": [
+     {
+      "f": "c73b8ecbc8212d9af7da098c1bb8a172",
+      "p": "Discharge letter.pdf",
+      "n": 11496
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "created": 1797008940,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 2,
+    "bytes": 6044,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "created": 1797009000,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": [
+     {
+      "f": "58e21b4d33edae64de89841f1d7f2eb0",
+      "p": "IMG_4023.jpg",
+      "n": 5164
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "created": 1797009000,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 880,
+    "manifest": [
+     {
+      "f": "b7aa4d36fc68a0a2bd022f8cddccd1d6",
+      "p": "leaflet.pdf",
+      "n": 880
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 10,
+    "profile_id": 1,
+    "created": 1797009060,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 1227,
+    "manifest": [
+     {
+      "f": "c52efeab896aabacb992642a321d7633",
+      "p": "locked.pdf",
+      "n": 1227
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 11,
+    "profile_id": 1,
+    "created": 1797009180,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": [
+     {
+      "f": "628798ebaa576355e5ed04a6886dd619",
+      "p": "Damaged.jpg",
+      "n": 5164
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 12,
+    "profile_id": 1,
+    "created": 1797009300,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": [
+     {
+      "f": "580ca1c51452d92d78e33e0cfd39f8fc",
+      "p": "Refused.jpg",
+      "n": 5164
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 13,
+    "profile_id": 1,
+    "created": 1797009420,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 400,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 14,
+    "profile_id": 1,
+    "created": 1797009480,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 15,
+    "profile_id": 1,
+    "created": 1797009540,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 5164,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 16,
+    "profile_id": 1,
+    "created": 1797009540,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 5867,
+    "manifest": [
+     {
+      "f": "64d4b27ef3d284f084fd3e504541fe4a",
+      "p": "Referral, as scanned.pdf",
+      "n": 5867
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 17,
+    "profile_id": 1,
+    "created": 1797009720,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 70,
+    "manifest": [
+     {
+      "f": "ab7c93e6657f23bf669627c18e11a1c0",
+      "p": "labs.csv",
+      "n": 70
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/6/c73b8ecbc8212d9af7da098c1bb8a172",
+   "sealed": true,
+   "bytes": 11496,
+   "sha256": "7f3a94d13bcb2dcbb38fd403512301b7e3012716b5efbd82c1cff05c1bee2425"
+  },
+  {
+   "path": "profiles/1/uploads/8/58e21b4d33edae64de89841f1d7f2eb0",
+   "sealed": true,
+   "bytes": 5164,
+   "sha256": "dc453a537cbe59773c47063c9c2d04a0166b5ccd9d799eb44ce3a85f6b835ab9"
+  },
+  {
+   "path": "profiles/1/uploads/9/b7aa4d36fc68a0a2bd022f8cddccd1d6",
+   "sealed": true,
+   "bytes": 880,
+   "sha256": "1700e2af44bce6e74073c0a226de7d21781e51630a31944ef356a9daa6922ee2"
+  },
+  {
+   "path": "profiles/1/uploads/16/64d4b27ef3d284f084fd3e504541fe4a",
+   "sealed": true,
+   "bytes": 5867,
+   "sha256": "73f4331b7f77cfeb0dbec76b20a9ecd3a30a6358c9e5d1ab19cc6552930b337d"
+  },
+  {
+   "path": "profiles/1/uploads/3/4a37e0d60bc50be96c4ef644a22513ca",
+   "sealed": true,
+   "bytes": 5164,
+   "sha256": "8094d807d08e47a7c3e517bfa7565f0d0c8b06d71ee87ef00d67e14663fa03c6"
+  },
+  {
+   "path": "profiles/1/uploads/10/c52efeab896aabacb992642a321d7633",
+   "sealed": true,
+   "bytes": 1227,
+   "sha256": "630c2ac71851e80768cefe1ac433fa0c5d45d6275c959cfe6be6a833f67f818d"
+  },
+  {
+   "path": "profiles/1/uploads/11/628798ebaa576355e5ed04a6886dd619",
+   "sealed": true,
+   "damaged": true
+  },
+  {
+   "path": "profiles/1/uploads/12/580ca1c51452d92d78e33e0cfd39f8fc",
+   "sealed": true,
+   "bytes": 5164,
+   "sha256": "9ebcda9a81d49bf728367eb8fadb37ac292c6147b89c5b240279a00ce1a352dc"
+  },
+  {
+   "path": "profiles/1/uploads/17/ab7c93e6657f23bf669627c18e11a1c0",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-10-02,Hemoglobin,11.4,g/dL,11.7-15.5\n"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

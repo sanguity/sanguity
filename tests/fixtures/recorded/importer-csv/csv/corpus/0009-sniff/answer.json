@@ -1,0 +1,61 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "13.10.00",
+    "CRP",
+    "140",
+    "3,5",
+    "5.1"
+   ],
+   [
+    "",
+    "Platelet Count",
+    "140",
+    "10",
+    "5.1"
+   ],
+   [
+    "Oct 1st 2002",
+    "Hemoglobin",
+    "4,1",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "1 May 2003",
+    "CRP",
+    "4",
+    "",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-02-01T12:00:00",
+    "k": "labitem",
+    "title": "WBC",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b0357e09b918d8ee",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-02-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "WBC",
+    "key": "csv:labday:2025-02-01",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "WBC",
+    "name": "WBC",
+    "collected": "2025-02-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "WBC",
+      "11,4",
+      "K/uL",
+      "4,0 - 11,0",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "WBC",
+    "key": "loinc:6690-2",
+    "unit": "K/uL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-02-01T12:00:00",
+      11.4,
+      4.0,
+      11.0,
+      "H",
+      "11,4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "t.tsv"
+ ],
+ "problem": false
+}

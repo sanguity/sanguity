@@ -1,0 +1,1379 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {
+     "source": "FHIR import",
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket": {
+      "payments": []
+     },
+     "milestones": [],
+     "clinicWeights": []
+    }
+   ]
+  },
+  "out": {
+   "source": "FHIR import",
+   "upcoming": [],
+   "problems": [],
+   "outOfPocket": {
+    "payments": []
+   },
+   "milestones": [],
+   "clinicWeights": []
+  }
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "origin": "upload",
+     "format": "fhir",
+     "at": 1794195000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r0",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationRequest/r0"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r1",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationRequest/r1"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r2",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationRequest/r2"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r3",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationRequest/r3"
+     ]
+    },
+    {
+     "id": 5,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d1",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d1"
+     ]
+    },
+    {
+     "id": 6,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d3",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d3"
+     ]
+    },
+    {
+     "id": 7,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 90-day supply",
+     "key": "fhir:MedicationDispense/d5",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d5"
+     ]
+    },
+    {
+     "id": 8,
+     "t": "2026-10-10T12:00:00+00:00",
+     "k": "rx",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d7",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d7"
+     ]
+    },
+    {
+     "id": 9,
+     "t": "2026-10-12T12:00:00+00:00",
+     "k": "rx",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d8",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d8"
+     ]
+    },
+    {
+     "id": 10,
+     "t": "2026-10-20T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d6",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d6"
+     ]
+    },
+    {
+     "id": 11,
+     "t": "2026-10-25T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d2",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d2"
+     ]
+    },
+    {
+     "id": 12,
+     "t": "2026-10-28T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d4",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationDispense/d4"
+     ]
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "2": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "3": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "4": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "5": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "6": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "60 tablet"
+    },
+    "7": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 90,
+     "quantity": "90 tablet"
+    },
+    "8": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "9": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "10": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "11": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "12": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "60 tablet"
+    }
+   },
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "conditions": {
+  "in": {},
+  "out": {}
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r0",
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r1",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r2",
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r3",
+     "imp": 1
+    },
+    {
+     "id": 5,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d1",
+     "imp": 1
+    },
+    {
+     "id": 6,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d3",
+     "imp": 1
+    },
+    {
+     "id": 7,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 90-day supply",
+     "key": "fhir:MedicationDispense/d5",
+     "imp": 1
+    },
+    {
+     "id": 8,
+     "t": "2026-10-10T12:00:00+00:00",
+     "k": "rx",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d7",
+     "imp": 1
+    },
+    {
+     "id": 9,
+     "t": "2026-10-12T12:00:00+00:00",
+     "k": "rx",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d8",
+     "imp": 1
+    },
+    {
+     "id": 10,
+     "t": "2026-10-20T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d6",
+     "imp": 1
+    },
+    {
+     "id": 11,
+     "t": "2026-10-25T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d2",
+     "imp": 1
+    },
+    {
+     "id": 12,
+     "t": "2026-10-28T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d4",
+     "imp": 1
+    }
+   ]
+  },
+  "out": {
+   "medications": [
+    {
+     "name": "Fillninety 10 mg tablet",
+     "key": "fillninety",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Fillninety 10 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        3
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-01",
+       "id": 7,
+       "title": "Fillninety 10 mg tablet",
+       "pharmacy": null,
+       "supply": 90,
+       "quantity": "90 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-20",
+       "id": 10,
+       "title": "Fillninety 10 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    },
+    {
+     "name": "Fillonly 10 mg tablet",
+     "key": "fillonly",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Fillonly 10 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        1
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-01",
+       "id": 5,
+       "title": "Fillonly 10 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-25",
+       "id": 11,
+       "title": "Fillonly 10 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    },
+    {
+     "name": "Fillsched 5 mg tablet",
+     "key": "fillsched",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Fillsched 5 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        2
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-01",
+       "id": 6,
+       "title": "Fillsched 5 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "60 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-28",
+       "id": 12,
+       "title": "Fillsched 5 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "60 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    },
+    {
+     "name": "Filltwice 20 mg tablet",
+     "key": "filltwice",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Filltwice 20 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        4
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-10",
+       "id": 8,
+       "title": "Filltwice 20 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-12",
+       "id": 9,
+       "title": "Filltwice 20 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    }
+   ]
+  }
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {
+   "reminders": [
+    {
+     "id": 1,
+     "med": "fillsched",
+     "name": "Fillsched 5 mg tablet",
+     "times": [
+      "08:00",
+      "14:00",
+      "20:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-10-01",
+     "until": null,
+     "tz": "UTC",
+     "asneeded": false,
+     "dose": null,
+     "answered": {
+      "latest": "2026-09-01",
+      "taken": [
+       {
+        "strength": "5mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     },
+     "on": true,
+     "paused": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "5c8ab823088409a2f6fd"
+    },
+    {
+     "id": 2,
+     "med": "fillninety",
+     "name": "Fillninety 10 mg tablet",
+     "times": [
+      "09:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-10-01",
+     "until": null,
+     "tz": "UTC",
+     "asneeded": false,
+     "dose": null,
+     "answered": {
+      "latest": "2026-09-01",
+      "taken": [
+       {
+        "strength": "10mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     },
+     "on": true,
+     "paused": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "74bd38484d70dc35564b"
+    }
+   ],
+   "supply": [
+    {
+     "id": 1,
+     "med": "fillninety",
+     "name": "Fillninety 10 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "b92b54fbed29bfdf56d3"
+    },
+    {
+     "id": 2,
+     "med": "fillonly",
+     "name": "Fillonly 10 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "f60569d5154322c0750d"
+    },
+    {
+     "id": 3,
+     "med": "fillsched",
+     "name": "Fillsched 5 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "66746413b1a1e322e86f"
+    },
+    {
+     "id": 4,
+     "med": "filltwice",
+     "name": "Filltwice 20 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "c1c6790061d83372d2d4"
+    }
+   ]
+  },
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "source": "FHIR import",
+   "upcoming": [],
+   "problems": [],
+   "outOfPocket": {
+    "payments": []
+   },
+   "milestones": [],
+   "clinicWeights": [],
+   "imports": {
+    "1": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "origin": "upload",
+     "format": "fhir",
+     "at": 1794195000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r0",
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r1",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r2",
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/r3",
+     "imp": 1
+    },
+    {
+     "id": 5,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d1",
+     "imp": 1
+    },
+    {
+     "id": 6,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d3",
+     "imp": 1
+    },
+    {
+     "id": 7,
+     "t": "2026-10-01T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 90-day supply",
+     "key": "fhir:MedicationDispense/d5",
+     "imp": 1
+    },
+    {
+     "id": 8,
+     "t": "2026-10-10T12:00:00+00:00",
+     "k": "rx",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d7",
+     "imp": 1
+    },
+    {
+     "id": 9,
+     "t": "2026-10-12T12:00:00+00:00",
+     "k": "rx",
+     "title": "Filltwice 20 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d8",
+     "imp": 1
+    },
+    {
+     "id": 10,
+     "t": "2026-10-20T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillninety 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d6",
+     "imp": 1
+    },
+    {
+     "id": 11,
+     "t": "2026-10-25T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillonly 10 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d2",
+     "imp": 1
+    },
+    {
+     "id": 12,
+     "t": "2026-10-28T12:00:00+00:00",
+     "k": "rx",
+     "title": "Fillsched 5 mg tablet",
+     "sub": "Pharmacy fill \u00b7 30-day supply",
+     "key": "fhir:MedicationDispense/d4",
+     "imp": 1
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "2": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "3": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "4": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "5": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "6": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "60 tablet"
+    },
+    "7": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 90,
+     "quantity": "90 tablet"
+    },
+    "8": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "9": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "10": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "11": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "30 tablet"
+    },
+    "12": {
+     "type": "med",
+     "status": "Completed",
+     "src": "FHIR",
+     "daysSupply": 30,
+     "quantity": "60 tablet"
+    }
+   },
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "_docKeys": {},
+   "medications": [
+    {
+     "name": "Fillninety 10 mg tablet",
+     "key": "fillninety",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Fillninety 10 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        3
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-01",
+       "id": 7,
+       "title": "Fillninety 10 mg tablet",
+       "pharmacy": null,
+       "supply": 90,
+       "quantity": "90 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-20",
+       "id": 10,
+       "title": "Fillninety 10 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    },
+    {
+     "name": "Fillonly 10 mg tablet",
+     "key": "fillonly",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Fillonly 10 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        1
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-01",
+       "id": 5,
+       "title": "Fillonly 10 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-25",
+       "id": 11,
+       "title": "Fillonly 10 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    },
+    {
+     "name": "Fillsched 5 mg tablet",
+     "key": "fillsched",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Fillsched 5 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        2
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-01",
+       "id": 6,
+       "title": "Fillsched 5 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "60 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-28",
+       "id": 12,
+       "title": "Fillsched 5 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "60 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    },
+    {
+     "name": "Filltwice 20 mg tablet",
+     "key": "filltwice",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "",
+       "title": "Filltwice 20 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        4
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [
+      {
+       "t": "2026-10-10",
+       "id": 8,
+       "title": "Filltwice 20 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      },
+      {
+       "t": "2026-10-12",
+       "id": 9,
+       "title": "Filltwice 20 mg tablet",
+       "pharmacy": null,
+       "supply": 30,
+       "quantity": "30 tablet",
+       "void": null
+      }
+     ],
+     "start": "2026-09-01",
+     "stop": null
+    }
+   ],
+   "reminders": [
+    {
+     "id": 1,
+     "med": "fillsched",
+     "name": "Fillsched 5 mg tablet",
+     "times": [
+      "08:00",
+      "14:00",
+      "20:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-10-01",
+     "until": null,
+     "tz": "UTC",
+     "asneeded": false,
+     "dose": null,
+     "answered": {
+      "latest": "2026-09-01",
+      "taken": [
+       {
+        "strength": "5mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     },
+     "on": true,
+     "paused": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "5c8ab823088409a2f6fd"
+    },
+    {
+     "id": 2,
+     "med": "fillninety",
+     "name": "Fillninety 10 mg tablet",
+     "times": [
+      "09:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-10-01",
+     "until": null,
+     "tz": "UTC",
+     "asneeded": false,
+     "dose": null,
+     "answered": {
+      "latest": "2026-09-01",
+      "taken": [
+       {
+        "strength": "10mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     },
+     "on": true,
+     "paused": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "74bd38484d70dc35564b"
+    }
+   ],
+   "supply": [
+    {
+     "id": 1,
+     "med": "fillninety",
+     "name": "Fillninety 10 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "b92b54fbed29bfdf56d3"
+    },
+    {
+     "id": 2,
+     "med": "fillonly",
+     "name": "Fillonly 10 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "f60569d5154322c0750d"
+    },
+    {
+     "id": 3,
+     "med": "fillsched",
+     "name": "Fillsched 5 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "66746413b1a1e322e86f"
+    },
+    {
+     "id": 4,
+     "med": "filltwice",
+     "name": "Filltwice 20 mg tablet",
+     "usual_days": null,
+     "usual_qty": null,
+     "counts": [],
+     "lead": 30,
+     "remind": true,
+     "off": false,
+     "by": "recorder",
+     "at": 1794195000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "c1c6790061d83372d2d4"
+    }
+   ],
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

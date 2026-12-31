@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "6 March 2000",
+    "Glucose",
+    "<5",
+    "g/dL",
+    "two lines"
+   ],
+   [
+    "200108010830",
+    "HGB",
+    "7.0",
+    "mg/dL",
+    "a, b; c"
+   ],
+   [
+    "2002-10-01",
+    "Kalium",
+    "<5",
+    "mEq/L",
+    "two lines"
+   ],
+   [
+    "200310130830",
+    "Platelet Count",
+    "9 or 90",
+    "mm/hr",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "28.11.2004",
+    "Sodium",
+    "18,1 g/dL H",
+    "U/L",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

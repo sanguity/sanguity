@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "1 Aug 2000",
+    "Platelet Count",
+    "4",
+    "\u00b5mol/L",
+    ""
+   ],
+   [
+    "4 Feb 2001",
+    "Kalium",
+    "<5",
+    "U/L",
+    "a, b; c"
+   ],
+   [
+    "2002-04-01",
+    "Glucose",
+    "4.1",
+    "pg",
+    "two lines"
+   ],
+   [
+    "1 Nov 2003",
+    "CRP",
+    "1,250",
+    "10^9/L",
+    ""
+   ],
+   [
+    "28/01/2004",
+    "Hemoglobin",
+    "negativ",
+    "mIU/L",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

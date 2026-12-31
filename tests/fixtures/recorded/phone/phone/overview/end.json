@@ -1,0 +1,113 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797009060,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797009180,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009300,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008700"
+   },
+   {
+    "k": "phone.zone",
+    "sealed": false,
+    "v": "{\"year\": 2026, \"offsets\": [-18000000, -18000000, -18000000, -18000000, -18000000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -18000000, -18000000, -18000000]}"
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

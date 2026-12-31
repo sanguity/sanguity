@@ -1,0 +1,77 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-10-11T08:15:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "CBC \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:abf812d441f0e64b",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-10-11T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2000-10-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CRP",
+    "collected": "2000-10-11 08:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "1O.2",
+      "pg",
+      "<=100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "pg",
+    "panel": "CBC",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-10-11T08:15:00",
+      "1O.2"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row repeating the column names: l.csv line 4.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 3 ('1O.2')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

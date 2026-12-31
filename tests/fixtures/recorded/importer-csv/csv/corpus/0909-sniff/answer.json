@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000/1/28",
+    "Glucose",
+    "4",
+    "mm/hr",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "Zorb",
+    "4.1",
+    "mEq/L",
+    "normal"
+   ],
+   [
+    "10.12.2002",
+    "Sodium",
+    "4",
+    "\u00b5mol/L",
+    "normal"
+   ],
+   [
+    "11.02.2003 14h30",
+    "Sodium",
+    "18,1 g/dL H",
+    "10^9/L",
+    "a, b; c"
+   ],
+   [
+    "12 Feb 2004",
+    "",
+    "0,500",
+    "x10^3/uL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

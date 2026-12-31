@@ -1,0 +1,9499 @@
+{
+ "made": {
+  "whole": {
+   "profile": "Fictional",
+   "expires": 1794830460,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-11-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up eye visit",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-20T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 19",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-19T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 18",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-18T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 17",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-17T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 16",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-16T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 15",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-15T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 14",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-14T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 13",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-13T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 12",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-12T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 11",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-11T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 10",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 9",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-09T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 8",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-08T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 7",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-07T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 6",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-06T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 5",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-05T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 4",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-04T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 3",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-03T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 2",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-02T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 1",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-01T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 0",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-11-14T09:00:00",
+     "kind": "procedure",
+     "title": "Made-up lab report"
+    },
+    {
+     "t": "2026-09-02T10:00:00",
+     "kind": "procedure",
+     "title": "Made-up procedure"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Examplol",
+     "strength": "10 mg",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Sampletin",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    }
+   ],
+   "notJudged": [
+    "Made-up screen"
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      },
+      {
+       "t": "2025-03-04T15:50:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose, Blood",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "12.1",
+       "v": 12.1,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "LDL Cholesterol",
+     "label": "LDL cholesterol",
+     "panel": "Lipids",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "162",
+       "v": 162,
+       "range": "< 130",
+       "lo": null,
+       "hi": 130,
+       "flag": "High",
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Glucose",
+     "label": "Made sugar",
+     "panel": "Made panel",
+     "unit": "mg/dL",
+     "renamed": true,
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "101",
+       "v": 101,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-11-01T09:00:00",
+       "value": "93.7",
+       "v": 93.68111999999999,
+       "range": "70.3\u201399.1",
+       "lo": 70.3,
+       "hi": 99.1,
+       "flag": null,
+       "reported": "5.2 mmol/L"
+      },
+      {
+       "t": "2026-10-20T09:00:00",
+       "value": "130",
+       "v": 130,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-09-01T03:00:00",
+       "offset": "UTC",
+       "value": "90",
+       "v": 90,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up culture",
+     "label": "Made-up culture",
+     "panel": "Made panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "Growth",
+       "flag": "Flagged"
+      }
+     ]
+    },
+    {
+     "name": "Made-up screen",
+     "label": "Made-up screen",
+     "panel": "Made panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "Detected"
+      }
+     ]
+    },
+    {
+     "name": "Made-up settings test",
+     "label": "Made-up settings test",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T20:00:00",
+       "offset": "UTC",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 10",
+     "label": "Made-up test 10",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 11",
+     "label": "Made-up test 11",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 12",
+     "label": "Made-up test 12",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 13",
+     "label": "Made-up test 13",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 14",
+     "label": "Made-up test 14",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 15",
+     "label": "Made-up test 15",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 16",
+     "label": "Made-up test 16",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 17",
+     "label": "Made-up test 17",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 18",
+     "label": "Made-up test 18",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 19",
+     "label": "Made-up test 19",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 2",
+     "label": "Made-up test 2",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 20",
+     "label": "Made-up test 20",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 21",
+     "label": "Made-up test 21",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 22",
+     "label": "Made-up test 22",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 23",
+     "label": "Made-up test 23",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 24",
+     "label": "Made-up test 24",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 25",
+     "label": "Made-up test 25",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 26",
+     "label": "Made-up test 26",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 27",
+     "label": "Made-up test 27",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 28",
+     "label": "Made-up test 28",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 29",
+     "label": "Made-up test 29",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 3",
+     "label": "Made-up test 3",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2027-05-01T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High",
+       "ahead": true
+      },
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 30",
+     "label": "Made-up test 30",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 31",
+     "label": "Made-up test 31",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 32",
+     "label": "Made-up test 32",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 33",
+     "label": "Made-up test 33",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 34",
+     "label": "Made-up test 34",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 35",
+     "label": "Made-up test 35",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 36",
+     "label": "Made-up test 36",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 37",
+     "label": "Made-up test 37",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 38",
+     "label": "Made-up test 38",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 39",
+     "label": "Made-up test 39",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 4",
+     "label": "Made-up test 4",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 40",
+     "label": "Made-up test 40",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 41",
+     "label": "Made-up test 41",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 42",
+     "label": "Made-up test 42",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 43",
+     "label": "Made-up test 43",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 44",
+     "label": "Made-up test 44",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 45",
+     "label": "Made-up test 45",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 46",
+     "label": "Made-up test 46",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 47",
+     "label": "Made-up test 47",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 48",
+     "label": "Made-up test 48",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 49",
+     "label": "Made-up test 49",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 5",
+     "label": "Made-up test 5",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 50",
+     "label": "Made-up test 50",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 51",
+     "label": "Made-up test 51",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 52",
+     "label": "Made-up test 52",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 53",
+     "label": "Made-up test 53",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 54",
+     "label": "Made-up test 54",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 55",
+     "label": "Made-up test 55",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 56",
+     "label": "Made-up test 56",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 57",
+     "label": "Made-up test 57",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 58",
+     "label": "Made-up test 58",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 59",
+     "label": "Made-up test 59",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 6",
+     "label": "Made-up test 6",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 60",
+     "label": "Made-up test 60",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 7",
+     "label": "Made-up test 7",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 8",
+     "label": "Made-up test 8",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 9",
+     "label": "Made-up test 9",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "appointments": [
+    {
+     "t": "2026-12-01T09:30:00",
+     "title": "Made-up check-up",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2027-01-12T15:00:00",
+     "title": "Made-up eye exam",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2099-01-15T16:00:00",
+     "offset": "UTC",
+     "title": "Follow-up visit",
+     "who": "Dr. Casey Rivera",
+     "where": "Maple Grove Clinic"
+    }
+   ],
+   "journal": [
+    {
+     "t": "2026-11-14T08:51",
+     "kind": "note",
+     "title": "Made-up note 51",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:47",
+     "kind": "note",
+     "title": "Made-up note 47",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:43",
+     "kind": "note",
+     "title": "Made-up note 43",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:39",
+     "kind": "note",
+     "title": "Made-up note 39",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:35",
+     "kind": "note",
+     "title": "Made-up note 35",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:31",
+     "kind": "note",
+     "title": "Made-up note 31",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:27",
+     "kind": "note",
+     "title": "Made-up note 27",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:23",
+     "kind": "note",
+     "title": "Made-up note 23",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:19",
+     "kind": "note",
+     "title": "Made-up note 19",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:15",
+     "kind": "note",
+     "title": "Made-up note 15",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:11",
+     "kind": "note",
+     "title": "Made-up note 11",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:07",
+     "kind": "note",
+     "title": "Made-up note 7",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:03",
+     "kind": "note",
+     "title": "Made-up note 3",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:54",
+     "kind": "note",
+     "title": "Made-up note 54",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:50",
+     "kind": "note",
+     "title": "Made-up note 50",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:46",
+     "kind": "note",
+     "title": "Made-up note 46",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:42",
+     "kind": "note",
+     "title": "Made-up note 42",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:38",
+     "kind": "note",
+     "title": "Made-up note 38",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:34",
+     "kind": "note",
+     "title": "Made-up note 34",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:30",
+     "kind": "note",
+     "title": "Made-up note 30",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:26",
+     "kind": "note",
+     "title": "Made-up note 26",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:22",
+     "kind": "note",
+     "title": "Made-up note 22",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:18",
+     "kind": "note",
+     "title": "Made-up note 18",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:14",
+     "kind": "note",
+     "title": "Made-up note 14",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:10",
+     "kind": "note",
+     "title": "Made-up note 10",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:06",
+     "kind": "note",
+     "title": "Made-up note 6",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:02",
+     "kind": "note",
+     "title": "Made-up note 2",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T09:00",
+     "kind": "symptom",
+     "title": "Made-up headache",
+     "severity": 2,
+     "note": "",
+     "photos": [
+      {
+       "id": 1,
+       "alt": "A green square"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-12T08:53",
+     "kind": "note",
+     "title": "Made-up note 53",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:49",
+     "kind": "note",
+     "title": "Made-up note 49",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:45",
+     "kind": "note",
+     "title": "Made-up note 45",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:41",
+     "kind": "note",
+     "title": "Made-up note 41",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:37",
+     "kind": "note",
+     "title": "Made-up note 37",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:33",
+     "kind": "note",
+     "title": "Made-up note 33",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:29",
+     "kind": "note",
+     "title": "Made-up note 29",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:25",
+     "kind": "note",
+     "title": "Made-up note 25",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:21",
+     "kind": "note",
+     "title": "Made-up note 21",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:17",
+     "kind": "note",
+     "title": "Made-up note 17",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:13",
+     "kind": "note",
+     "title": "Made-up note 13",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:09",
+     "kind": "note",
+     "title": "Made-up note 9",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:05",
+     "kind": "note",
+     "title": "Made-up note 5",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:01",
+     "kind": "note",
+     "title": "Made-up note 1",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:52",
+     "kind": "note",
+     "title": "Made-up note 52",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:48",
+     "kind": "note",
+     "title": "Made-up note 48",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:44",
+     "kind": "note",
+     "title": "Made-up note 44",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:40",
+     "kind": "note",
+     "title": "Made-up note 40",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:36",
+     "kind": "note",
+     "title": "Made-up note 36",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:32",
+     "kind": "note",
+     "title": "Made-up note 32",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:28",
+     "kind": "note",
+     "title": "Made-up note 28",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:24",
+     "kind": "note",
+     "title": "Made-up note 24",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:20",
+     "kind": "note",
+     "title": "Made-up note 20",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:16",
+     "kind": "note",
+     "title": "Made-up note 16",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:12",
+     "kind": "note",
+     "title": "Made-up note 12",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:08",
+     "kind": "note",
+     "title": "Made-up note 8",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:04",
+     "kind": "note",
+     "title": "Made-up note 4",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:00",
+     "kind": "note",
+     "title": "Made-up note 0",
+     "severity": null,
+     "note": "Made up"
+    }
+   ],
+   "costs": [
+    {
+     "t": "2026-10-01",
+     "title": "Made-up claim",
+     "provider": "Made Clinic",
+     "billed": 200,
+     "paid": 150,
+     "owe": 50
+    }
+   ],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      100
+     ],
+     [
+      "Average (mmol/L)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "1 BMI from the weights and heights \u00b7 latest 28.3 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-03-02",
+      "BMI",
+      "28.3 kg/m\u00b2",
+      "",
+      "weight 176.4 lb (clinic visit (Maple Grove Clinic)), height 168 cm"
+     ]
+    ],
+    "total": 1,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [
+     "Examplol: 1 of 46 scheduled doses taken; 1 other dose logged",
+     "Sampletin: No scheduled doses in this period; 1 other dose logged"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-15T11:45",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T09:00",
+      "Sampletin",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T08:05",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ]
+    ],
+    "total": 3,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [
+    {
+     "id": 1,
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "",
+     "phones": [],
+     "kind": "",
+     "order": "",
+     "holder": "",
+     "relation": "",
+     "start": "",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "",
+     "front": true,
+     "back": false
+    }
+   ],
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  },
+  "without insurance": {
+   "profile": "Fictional",
+   "expires": 1794830460,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-11-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up eye visit",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-20T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 19",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-19T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 18",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-18T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 17",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-17T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 16",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-16T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 15",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-15T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 14",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-14T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 13",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-13T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 12",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-12T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 11",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-11T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 10",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 9",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-09T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 8",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-08T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 7",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-07T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 6",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-06T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 5",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-05T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 4",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-04T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 3",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-03T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 2",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-02T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 1",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-01T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 0",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-11-14T09:00:00",
+     "kind": "procedure",
+     "title": "Made-up lab report"
+    },
+    {
+     "t": "2026-09-02T10:00:00",
+     "kind": "procedure",
+     "title": "Made-up procedure"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Examplol",
+     "strength": "10 mg",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Sampletin",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    }
+   ],
+   "notJudged": [
+    "Made-up screen"
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      },
+      {
+       "t": "2025-03-04T15:50:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose, Blood",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "12.1",
+       "v": 12.1,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "LDL Cholesterol",
+     "label": "LDL cholesterol",
+     "panel": "Lipids",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "162",
+       "v": 162,
+       "range": "< 130",
+       "lo": null,
+       "hi": 130,
+       "flag": "High",
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Glucose",
+     "label": "Made sugar",
+     "panel": "Made panel",
+     "unit": "mg/dL",
+     "renamed": true,
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "101",
+       "v": 101,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-11-01T09:00:00",
+       "value": "93.7",
+       "v": 93.68111999999999,
+       "range": "70.3\u201399.1",
+       "lo": 70.3,
+       "hi": 99.1,
+       "flag": null,
+       "reported": "5.2 mmol/L"
+      },
+      {
+       "t": "2026-10-20T09:00:00",
+       "value": "130",
+       "v": 130,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-09-01T03:00:00",
+       "offset": "UTC",
+       "value": "90",
+       "v": 90,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up culture",
+     "label": "Made-up culture",
+     "panel": "Made panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "Growth",
+       "flag": "Flagged"
+      }
+     ]
+    },
+    {
+     "name": "Made-up screen",
+     "label": "Made-up screen",
+     "panel": "Made panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "Detected"
+      }
+     ]
+    },
+    {
+     "name": "Made-up settings test",
+     "label": "Made-up settings test",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T20:00:00",
+       "offset": "UTC",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 10",
+     "label": "Made-up test 10",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 11",
+     "label": "Made-up test 11",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 12",
+     "label": "Made-up test 12",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 13",
+     "label": "Made-up test 13",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 14",
+     "label": "Made-up test 14",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 15",
+     "label": "Made-up test 15",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 16",
+     "label": "Made-up test 16",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 17",
+     "label": "Made-up test 17",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 18",
+     "label": "Made-up test 18",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 19",
+     "label": "Made-up test 19",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 2",
+     "label": "Made-up test 2",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 20",
+     "label": "Made-up test 20",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 21",
+     "label": "Made-up test 21",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 22",
+     "label": "Made-up test 22",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 23",
+     "label": "Made-up test 23",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 24",
+     "label": "Made-up test 24",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 25",
+     "label": "Made-up test 25",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 26",
+     "label": "Made-up test 26",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 27",
+     "label": "Made-up test 27",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 28",
+     "label": "Made-up test 28",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 29",
+     "label": "Made-up test 29",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 3",
+     "label": "Made-up test 3",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2027-05-01T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High",
+       "ahead": true
+      },
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 30",
+     "label": "Made-up test 30",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 31",
+     "label": "Made-up test 31",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 32",
+     "label": "Made-up test 32",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 33",
+     "label": "Made-up test 33",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 34",
+     "label": "Made-up test 34",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 35",
+     "label": "Made-up test 35",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 36",
+     "label": "Made-up test 36",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 37",
+     "label": "Made-up test 37",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 38",
+     "label": "Made-up test 38",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 39",
+     "label": "Made-up test 39",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 4",
+     "label": "Made-up test 4",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 40",
+     "label": "Made-up test 40",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 41",
+     "label": "Made-up test 41",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 42",
+     "label": "Made-up test 42",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 43",
+     "label": "Made-up test 43",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 44",
+     "label": "Made-up test 44",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 45",
+     "label": "Made-up test 45",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 46",
+     "label": "Made-up test 46",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 47",
+     "label": "Made-up test 47",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 48",
+     "label": "Made-up test 48",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 49",
+     "label": "Made-up test 49",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 5",
+     "label": "Made-up test 5",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 50",
+     "label": "Made-up test 50",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 51",
+     "label": "Made-up test 51",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 52",
+     "label": "Made-up test 52",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 53",
+     "label": "Made-up test 53",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 54",
+     "label": "Made-up test 54",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 55",
+     "label": "Made-up test 55",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 56",
+     "label": "Made-up test 56",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 57",
+     "label": "Made-up test 57",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 58",
+     "label": "Made-up test 58",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 59",
+     "label": "Made-up test 59",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 6",
+     "label": "Made-up test 6",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 60",
+     "label": "Made-up test 60",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 7",
+     "label": "Made-up test 7",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 8",
+     "label": "Made-up test 8",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 9",
+     "label": "Made-up test 9",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "appointments": [
+    {
+     "t": "2026-12-01T09:30:00",
+     "title": "Made-up check-up",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2027-01-12T15:00:00",
+     "title": "Made-up eye exam",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2099-01-15T16:00:00",
+     "offset": "UTC",
+     "title": "Follow-up visit",
+     "who": "Dr. Casey Rivera",
+     "where": "Maple Grove Clinic"
+    }
+   ],
+   "journal": [
+    {
+     "t": "2026-11-14T08:51",
+     "kind": "note",
+     "title": "Made-up note 51",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:47",
+     "kind": "note",
+     "title": "Made-up note 47",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:43",
+     "kind": "note",
+     "title": "Made-up note 43",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:39",
+     "kind": "note",
+     "title": "Made-up note 39",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:35",
+     "kind": "note",
+     "title": "Made-up note 35",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:31",
+     "kind": "note",
+     "title": "Made-up note 31",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:27",
+     "kind": "note",
+     "title": "Made-up note 27",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:23",
+     "kind": "note",
+     "title": "Made-up note 23",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:19",
+     "kind": "note",
+     "title": "Made-up note 19",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:15",
+     "kind": "note",
+     "title": "Made-up note 15",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:11",
+     "kind": "note",
+     "title": "Made-up note 11",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:07",
+     "kind": "note",
+     "title": "Made-up note 7",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:03",
+     "kind": "note",
+     "title": "Made-up note 3",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:54",
+     "kind": "note",
+     "title": "Made-up note 54",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:50",
+     "kind": "note",
+     "title": "Made-up note 50",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:46",
+     "kind": "note",
+     "title": "Made-up note 46",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:42",
+     "kind": "note",
+     "title": "Made-up note 42",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:38",
+     "kind": "note",
+     "title": "Made-up note 38",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:34",
+     "kind": "note",
+     "title": "Made-up note 34",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:30",
+     "kind": "note",
+     "title": "Made-up note 30",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:26",
+     "kind": "note",
+     "title": "Made-up note 26",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:22",
+     "kind": "note",
+     "title": "Made-up note 22",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:18",
+     "kind": "note",
+     "title": "Made-up note 18",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:14",
+     "kind": "note",
+     "title": "Made-up note 14",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:10",
+     "kind": "note",
+     "title": "Made-up note 10",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:06",
+     "kind": "note",
+     "title": "Made-up note 6",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:02",
+     "kind": "note",
+     "title": "Made-up note 2",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T09:00",
+     "kind": "symptom",
+     "title": "Made-up headache",
+     "severity": 2,
+     "note": "",
+     "photos": [
+      {
+       "id": 1,
+       "alt": "A green square"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-12T08:53",
+     "kind": "note",
+     "title": "Made-up note 53",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:49",
+     "kind": "note",
+     "title": "Made-up note 49",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:45",
+     "kind": "note",
+     "title": "Made-up note 45",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:41",
+     "kind": "note",
+     "title": "Made-up note 41",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:37",
+     "kind": "note",
+     "title": "Made-up note 37",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:33",
+     "kind": "note",
+     "title": "Made-up note 33",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:29",
+     "kind": "note",
+     "title": "Made-up note 29",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:25",
+     "kind": "note",
+     "title": "Made-up note 25",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:21",
+     "kind": "note",
+     "title": "Made-up note 21",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:17",
+     "kind": "note",
+     "title": "Made-up note 17",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:13",
+     "kind": "note",
+     "title": "Made-up note 13",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:09",
+     "kind": "note",
+     "title": "Made-up note 9",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:05",
+     "kind": "note",
+     "title": "Made-up note 5",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:01",
+     "kind": "note",
+     "title": "Made-up note 1",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:52",
+     "kind": "note",
+     "title": "Made-up note 52",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:48",
+     "kind": "note",
+     "title": "Made-up note 48",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:44",
+     "kind": "note",
+     "title": "Made-up note 44",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:40",
+     "kind": "note",
+     "title": "Made-up note 40",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:36",
+     "kind": "note",
+     "title": "Made-up note 36",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:32",
+     "kind": "note",
+     "title": "Made-up note 32",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:28",
+     "kind": "note",
+     "title": "Made-up note 28",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:24",
+     "kind": "note",
+     "title": "Made-up note 24",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:20",
+     "kind": "note",
+     "title": "Made-up note 20",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:16",
+     "kind": "note",
+     "title": "Made-up note 16",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:12",
+     "kind": "note",
+     "title": "Made-up note 12",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:08",
+     "kind": "note",
+     "title": "Made-up note 8",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:04",
+     "kind": "note",
+     "title": "Made-up note 4",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:00",
+     "kind": "note",
+     "title": "Made-up note 0",
+     "severity": null,
+     "note": "Made up"
+    }
+   ],
+   "costs": [
+    {
+     "t": "2026-10-01",
+     "title": "Made-up claim",
+     "provider": "Made Clinic",
+     "billed": 200,
+     "paid": 150,
+     "owe": 50
+    }
+   ],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      100
+     ],
+     [
+      "Average (mmol/L)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "1 BMI from the weights and heights \u00b7 latest 28.3 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-03-02",
+      "BMI",
+      "28.3 kg/m\u00b2",
+      "",
+      "weight 176.4 lb (clinic visit (Maple Grove Clinic)), height 168 cm"
+     ]
+    ],
+    "total": 1,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [
+     "Examplol: 1 of 46 scheduled doses taken; 1 other dose logged",
+     "Sampletin: No scheduled doses in this period; 1 other dose logged"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-15T11:45",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T09:00",
+      "Sampletin",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T08:05",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ]
+    ],
+    "total": 3,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  },
+  "visits": {
+   "visits": [
+    {
+     "t": "2026-11-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up eye visit",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-20T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 19",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-19T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 18",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-18T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 17",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-17T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 16",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-16T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 15",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-15T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 14",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-14T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 13",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-13T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 12",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-12T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 11",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-11T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 10",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 9",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-09T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 8",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-08T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 7",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-07T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 6",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-06T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 5",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-05T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 4",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-04T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 3",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-03T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 2",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-02T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 1",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-01T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 0",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ]
+  },
+  "procedures": {
+   "procedures": [
+    {
+     "t": "2026-11-14T09:00:00",
+     "kind": "procedure",
+     "title": "Made-up lab report"
+    },
+    {
+     "t": "2026-09-02T10:00:00",
+     "kind": "procedure",
+     "title": "Made-up procedure"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ]
+  },
+  "costs": {
+   "costs": [
+    {
+     "t": "2026-10-01",
+     "title": "Made-up claim",
+     "provider": "Made Clinic",
+     "billed": 200,
+     "paid": 150,
+     "owe": 50
+    }
+   ]
+  },
+  "home_bp": {
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "glucose": {
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      100
+     ],
+     [
+      "Average (mmol/L)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "temperature": {
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "oxygen": {
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "respiratory": {
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "vo2max": {
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "immunizations": {
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   }
+  },
+  "ecg": {
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   }
+  },
+  "bmi": {
+   "bmi": {
+    "lead": [
+     "1 BMI from the weights and heights \u00b7 latest 28.3 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-03-02",
+      "BMI",
+      "28.3 kg/m\u00b2",
+      "",
+      "weight 176.4 lb (clinic visit (Maple Grove Clinic)), height 168 cm"
+     ]
+    ],
+    "total": 1,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   }
+  },
+  "targets": {
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   }
+  },
+  "medlog": {
+   "medlog": {
+    "lead": [
+     "Examplol: 1 of 46 scheduled doses taken; 1 other dose logged",
+     "Sampletin: No scheduled doses in this period; 1 other dose logged"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-15T11:45",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T09:00",
+      "Sampletin",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T08:05",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ]
+    ],
+    "total": 3,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   }
+  },
+  "ranged": {
+   "profile": "Fictional",
+   "expires": 1794830460,
+   "from": "2026-01-01",
+   "to": "2026-10-31",
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-06-20T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 19",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-19T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 18",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-18T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 17",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-17T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 16",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-16T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 15",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-15T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 14",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-14T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 13",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-13T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 12",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-12T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 11",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-11T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 10",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 9",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-09T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 8",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-08T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 7",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-07T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 6",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-06T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 5",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-05T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 4",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-04T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 3",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-03T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 2",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-02T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 1",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-01T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 0",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-09-02T10:00:00",
+     "kind": "procedure",
+     "title": "Made-up procedure"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Examplol",
+     "strength": "10 mg",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Sampletin",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    }
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose, Blood",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Glucose",
+     "label": "Made sugar",
+     "panel": "Made panel",
+     "unit": "mg/dL",
+     "renamed": true,
+     "results": [
+      {
+       "t": "2026-10-20T09:00:00",
+       "value": "130",
+       "v": 130,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-09-01T03:00:00",
+       "offset": "UTC",
+       "value": "90",
+       "v": 90,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "appointments": [],
+   "journal": [],
+   "costs": [
+    {
+     "t": "2026-10-01",
+     "title": "Made-up claim",
+     "provider": "Made Clinic",
+     "billed": 200,
+     "paid": 150,
+     "owe": 50
+    }
+   ],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      100
+     ],
+     [
+      "Average (mmol/L)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "1 BMI from the weights and heights \u00b7 latest 28.3 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-03-02",
+      "BMI",
+      "28.3 kg/m\u00b2",
+      "",
+      "weight 176.4 lb (clinic visit (Maple Grove Clinic)), height 168 cm"
+     ]
+    ],
+    "total": 1,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [
+    {
+     "id": 1,
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "",
+     "phones": [],
+     "kind": "",
+     "order": "",
+     "holder": "",
+     "relation": "",
+     "start": "",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "",
+     "front": true,
+     "back": false
+    }
+   ],
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  },
+  "chosen labs": {
+   "profile": "Fictional",
+   "expires": 1794830460,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-11-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up eye visit",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-20T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 19",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-19T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 18",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-18T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 17",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-17T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 16",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-16T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 15",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-15T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 14",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-14T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 13",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-13T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 12",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-12T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 11",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-11T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 10",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 9",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-09T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 8",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-08T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 7",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-07T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 6",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-06T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 5",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-05T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 4",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-04T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 3",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-03T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 2",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-02T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 1",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-01T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 0",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-11-14T09:00:00",
+     "kind": "procedure",
+     "title": "Made-up lab report"
+    },
+    {
+     "t": "2026-09-02T10:00:00",
+     "kind": "procedure",
+     "title": "Made-up procedure"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Examplol",
+     "strength": "10 mg",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Sampletin",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    }
+   ],
+   "results": [
+    {
+     "name": "Glucose",
+     "label": "Made sugar",
+     "panel": "Made panel",
+     "unit": "mg/dL",
+     "renamed": true,
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "101",
+       "v": 101,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-11-01T09:00:00",
+       "value": "93.7",
+       "v": 93.68111999999999,
+       "range": "70.3\u201399.1",
+       "lo": 70.3,
+       "hi": 99.1,
+       "flag": null,
+       "reported": "5.2 mmol/L"
+      },
+      {
+       "t": "2026-10-20T09:00:00",
+       "value": "130",
+       "v": 130,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-09-01T03:00:00",
+       "offset": "UTC",
+       "value": "90",
+       "v": 90,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T20:00:00",
+       "offset": "UTC",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    }
+   ],
+   "appointments": [
+    {
+     "t": "2026-12-01T09:30:00",
+     "title": "Made-up check-up",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2027-01-12T15:00:00",
+     "title": "Made-up eye exam",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2099-01-15T16:00:00",
+     "offset": "UTC",
+     "title": "Follow-up visit",
+     "who": "Dr. Casey Rivera",
+     "where": "Maple Grove Clinic"
+    }
+   ],
+   "journal": [
+    {
+     "t": "2026-11-14T08:51",
+     "kind": "note",
+     "title": "Made-up note 51",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:47",
+     "kind": "note",
+     "title": "Made-up note 47",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:43",
+     "kind": "note",
+     "title": "Made-up note 43",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:39",
+     "kind": "note",
+     "title": "Made-up note 39",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:35",
+     "kind": "note",
+     "title": "Made-up note 35",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:31",
+     "kind": "note",
+     "title": "Made-up note 31",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:27",
+     "kind": "note",
+     "title": "Made-up note 27",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:23",
+     "kind": "note",
+     "title": "Made-up note 23",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:19",
+     "kind": "note",
+     "title": "Made-up note 19",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:15",
+     "kind": "note",
+     "title": "Made-up note 15",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:11",
+     "kind": "note",
+     "title": "Made-up note 11",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:07",
+     "kind": "note",
+     "title": "Made-up note 7",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-14T08:03",
+     "kind": "note",
+     "title": "Made-up note 3",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:54",
+     "kind": "note",
+     "title": "Made-up note 54",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:50",
+     "kind": "note",
+     "title": "Made-up note 50",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:46",
+     "kind": "note",
+     "title": "Made-up note 46",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:42",
+     "kind": "note",
+     "title": "Made-up note 42",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:38",
+     "kind": "note",
+     "title": "Made-up note 38",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:34",
+     "kind": "note",
+     "title": "Made-up note 34",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:30",
+     "kind": "note",
+     "title": "Made-up note 30",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:26",
+     "kind": "note",
+     "title": "Made-up note 26",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:22",
+     "kind": "note",
+     "title": "Made-up note 22",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:18",
+     "kind": "note",
+     "title": "Made-up note 18",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:14",
+     "kind": "note",
+     "title": "Made-up note 14",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:10",
+     "kind": "note",
+     "title": "Made-up note 10",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:06",
+     "kind": "note",
+     "title": "Made-up note 6",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-13T08:02",
+     "kind": "note",
+     "title": "Made-up note 2",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T09:00",
+     "kind": "symptom",
+     "title": "Made-up headache",
+     "severity": 2,
+     "note": "",
+     "photos": [
+      {
+       "id": 1,
+       "alt": "A green square"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-12T08:53",
+     "kind": "note",
+     "title": "Made-up note 53",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:49",
+     "kind": "note",
+     "title": "Made-up note 49",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:45",
+     "kind": "note",
+     "title": "Made-up note 45",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:41",
+     "kind": "note",
+     "title": "Made-up note 41",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:37",
+     "kind": "note",
+     "title": "Made-up note 37",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:33",
+     "kind": "note",
+     "title": "Made-up note 33",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:29",
+     "kind": "note",
+     "title": "Made-up note 29",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:25",
+     "kind": "note",
+     "title": "Made-up note 25",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:21",
+     "kind": "note",
+     "title": "Made-up note 21",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:17",
+     "kind": "note",
+     "title": "Made-up note 17",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:13",
+     "kind": "note",
+     "title": "Made-up note 13",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:09",
+     "kind": "note",
+     "title": "Made-up note 9",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:05",
+     "kind": "note",
+     "title": "Made-up note 5",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-12T08:01",
+     "kind": "note",
+     "title": "Made-up note 1",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:52",
+     "kind": "note",
+     "title": "Made-up note 52",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:48",
+     "kind": "note",
+     "title": "Made-up note 48",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:44",
+     "kind": "note",
+     "title": "Made-up note 44",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:40",
+     "kind": "note",
+     "title": "Made-up note 40",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:36",
+     "kind": "note",
+     "title": "Made-up note 36",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:32",
+     "kind": "note",
+     "title": "Made-up note 32",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:28",
+     "kind": "note",
+     "title": "Made-up note 28",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:24",
+     "kind": "note",
+     "title": "Made-up note 24",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:20",
+     "kind": "note",
+     "title": "Made-up note 20",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:16",
+     "kind": "note",
+     "title": "Made-up note 16",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:12",
+     "kind": "note",
+     "title": "Made-up note 12",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:08",
+     "kind": "note",
+     "title": "Made-up note 8",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:04",
+     "kind": "note",
+     "title": "Made-up note 4",
+     "severity": null,
+     "note": "Made up"
+    },
+    {
+     "t": "2026-11-11T08:00",
+     "kind": "note",
+     "title": "Made-up note 0",
+     "severity": null,
+     "note": "Made up"
+    }
+   ],
+   "costs": [
+    {
+     "t": "2026-10-01",
+     "title": "Made-up claim",
+     "provider": "Made Clinic",
+     "billed": 200,
+     "paid": 150,
+     "owe": 50
+    }
+   ],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      100
+     ],
+     [
+      "Average (mmol/L)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "1 BMI from the weights and heights \u00b7 latest 28.3 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-03-02",
+      "BMI",
+      "28.3 kg/m\u00b2",
+      "",
+      "weight 176.4 lb (clinic visit (Maple Grove Clinic)), height 168 cm"
+     ]
+    ],
+    "total": 1,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [
+     "Examplol: 1 of 46 scheduled doses taken; 1 other dose logged",
+     "Sampletin: No scheduled doses in this period; 1 other dose logged"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-15T11:45",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T09:00",
+      "Sampletin",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T08:05",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ]
+    ],
+    "total": 3,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [
+    {
+     "id": 1,
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "",
+     "phones": [],
+     "kind": "",
+     "order": "",
+     "holder": "",
+     "relation": "",
+     "start": "",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "",
+     "front": true,
+     "back": false
+    }
+   ],
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  }
+ },
+ "kept": [
+  {
+   "profile": "Fictional",
+   "expires": 1794916860,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-11-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up eye visit",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-20T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 19",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-19T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 18",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-18T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 17",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-17T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 16",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-16T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 15",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-15T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 14",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-14T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 13",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-13T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 12",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-12T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 11",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-11T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 10",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-10T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 9",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-09T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 8",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-08T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 7",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-07T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 6",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-06T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 5",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-05T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 4",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-04T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 3",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-03T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 2",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-02T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 1",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-06-01T09:00:00",
+     "kind": "visit",
+     "title": "Made-up visit 0",
+     "end": null,
+     "sub": ""
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Examplol",
+     "strength": "10 mg",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Sampletin",
+     "instructions": "",
+     "since": "2026-09-01",
+     "until": null,
+     "status": ""
+    }
+   ],
+   "notJudged": [
+    "Made-up screen"
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      },
+      {
+       "t": "2025-03-04T15:50:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose, Blood",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "12.1",
+       "v": 12.1,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "LDL Cholesterol",
+     "label": "LDL cholesterol",
+     "panel": "Lipids",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "162",
+       "v": 162,
+       "range": "< 130",
+       "lo": null,
+       "hi": 130,
+       "flag": "High",
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Glucose",
+     "label": "Made sugar",
+     "panel": "Made panel",
+     "unit": "mg/dL",
+     "renamed": true,
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "101",
+       "v": 101,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-11-01T09:00:00",
+       "value": "93.7",
+       "v": 93.68111999999999,
+       "range": "70.3\u201399.1",
+       "lo": 70.3,
+       "hi": 99.1,
+       "flag": null,
+       "reported": "5.2 mmol/L"
+      },
+      {
+       "t": "2026-10-20T09:00:00",
+       "value": "130",
+       "v": 130,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      },
+      {
+       "t": "2026-09-01T03:00:00",
+       "offset": "UTC",
+       "value": "90",
+       "v": 90,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up culture",
+     "label": "Made-up culture",
+     "panel": "Made panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "Growth",
+       "flag": "Flagged"
+      }
+     ]
+    },
+    {
+     "name": "Made-up screen",
+     "label": "Made-up screen",
+     "panel": "Made panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "Detected"
+      }
+     ]
+    },
+    {
+     "name": "Made-up settings test",
+     "label": "Made-up settings test",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-14T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T20:00:00",
+       "offset": "UTC",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 10",
+     "label": "Made-up test 10",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 11",
+     "label": "Made-up test 11",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 12",
+     "label": "Made-up test 12",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 13",
+     "label": "Made-up test 13",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 14",
+     "label": "Made-up test 14",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 15",
+     "label": "Made-up test 15",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 16",
+     "label": "Made-up test 16",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 17",
+     "label": "Made-up test 17",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 18",
+     "label": "Made-up test 18",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 19",
+     "label": "Made-up test 19",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 2",
+     "label": "Made-up test 2",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 20",
+     "label": "Made-up test 20",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 21",
+     "label": "Made-up test 21",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 22",
+     "label": "Made-up test 22",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 23",
+     "label": "Made-up test 23",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 24",
+     "label": "Made-up test 24",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 25",
+     "label": "Made-up test 25",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 26",
+     "label": "Made-up test 26",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 27",
+     "label": "Made-up test 27",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 28",
+     "label": "Made-up test 28",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 29",
+     "label": "Made-up test 29",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 3",
+     "label": "Made-up test 3",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2027-05-01T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High",
+       "ahead": true
+      },
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 30",
+     "label": "Made-up test 30",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 31",
+     "label": "Made-up test 31",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 32",
+     "label": "Made-up test 32",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 33",
+     "label": "Made-up test 33",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 34",
+     "label": "Made-up test 34",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 35",
+     "label": "Made-up test 35",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 36",
+     "label": "Made-up test 36",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 37",
+     "label": "Made-up test 37",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 38",
+     "label": "Made-up test 38",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 39",
+     "label": "Made-up test 39",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 4",
+     "label": "Made-up test 4",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 40",
+     "label": "Made-up test 40",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 41",
+     "label": "Made-up test 41",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 42",
+     "label": "Made-up test 42",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 43",
+     "label": "Made-up test 43",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 44",
+     "label": "Made-up test 44",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 45",
+     "label": "Made-up test 45",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 46",
+     "label": "Made-up test 46",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 47",
+     "label": "Made-up test 47",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 48",
+     "label": "Made-up test 48",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 49",
+     "label": "Made-up test 49",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 5",
+     "label": "Made-up test 5",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 50",
+     "label": "Made-up test 50",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 51",
+     "label": "Made-up test 51",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 52",
+     "label": "Made-up test 52",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 53",
+     "label": "Made-up test 53",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 54",
+     "label": "Made-up test 54",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 55",
+     "label": "Made-up test 55",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 56",
+     "label": "Made-up test 56",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 57",
+     "label": "Made-up test 57",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 58",
+     "label": "Made-up test 58",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 59",
+     "label": "Made-up test 59",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 6",
+     "label": "Made-up test 6",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 60",
+     "label": "Made-up test 60",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 7",
+     "label": "Made-up test 7",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 8",
+     "label": "Made-up test 8",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 9",
+     "label": "Made-up test 9",
+     "panel": "Made panel",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-11-12T09:00:00",
+       "value": "9",
+       "v": 9,
+       "range": "1\u20132",
+       "lo": 1,
+       "hi": 2,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "insurance": [
+    {
+     "id": 1,
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "",
+     "phones": [],
+     "kind": "",
+     "order": "",
+     "holder": "",
+     "relation": "",
+     "start": "",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "",
+     "front": true,
+     "back": false
+    }
+   ],
+   "cut": {}
+  }
+ ]
+}

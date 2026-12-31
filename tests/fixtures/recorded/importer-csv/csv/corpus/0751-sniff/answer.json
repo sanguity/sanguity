@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "20000212",
+    "Hemoglobin",
+    "0,500",
+    "low",
+    ""
+   ],
+   [
+    "20011001",
+    "Creatinine",
+    ">200",
+    "",
+    "normal"
+   ],
+   [
+    "20011001",
+    "Creatinine",
+    ">200",
+    "",
+    "normal"
+   ],
+   [
+    "2002-11-28 8:30 PM",
+    "",
+    "7.0",
+    "normal",
+    ""
+   ],
+   [
+    "2003-08-13 14h30",
+    "HGB",
+    "<5",
+    "abnormal",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

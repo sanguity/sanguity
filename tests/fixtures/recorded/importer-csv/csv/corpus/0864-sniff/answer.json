@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "04/09/2000",
+    "Kalium",
+    "18,1 g/dL H",
+    "low",
+    "normal"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "Nov 11th 2002",
+    "CRP",
+    "9 or 90",
+    "",
+    "xxxxx"
+   ],
+   [
+    "2003-09-28 23:59:59.5",
+    "Kalium",
+    "4",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "11-Oct-04 8:15 PM",
+    "Zorb",
+    "7.0",
+    "min",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

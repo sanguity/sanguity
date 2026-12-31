@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "1-Jul-00 8:15 PM",
+    "Hemoglobin",
+    "<5",
+    "g/dL",
+    "a, b; c"
+   ],
+   [
+    "13.05.2001 23:59:59.5",
+    "Sodium",
+    "0,500",
+    "fL",
+    "a, b; c"
+   ],
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "negativ",
+    "\u00b5mol/L",
+    "a, b; c"
+   ],
+   [
+    "2003-5-13",
+    "Zorb",
+    "12 H",
+    "mEq/L",
+    "two lines"
+   ],
+   [
+    "2004-10-01 12:00 a.m.",
+    "Zorb",
+    "negativ",
+    "mg/dL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

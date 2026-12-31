@@ -1,0 +1,1085 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-03-02"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-02",
+    "lab": [
+     "Lakeshore Oncology Associates"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-03-02"
+    },
+    "results": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "value": "76",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "value": "118",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "BMI",
+      "label": "BMI",
+      "value": "24.8",
+      "unit": "kg/m\u00b2",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "0.9",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "0.6\u20131.1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "CRP",
+      "label": "CRP",
+      "value": "<0.5",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "< 1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "105",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "value": "72",
+      "unit": "bpm",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "value": "65",
+      "unit": "in",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "value": "34.0",
+      "unit": "%",
+      "reported": "",
+      "flag": "Low",
+      "range": "36\u201346",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "12\u201316",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "210",
+      "unit": "x10E3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "4.1",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "value": "98.6",
+      "unit": "\u00b0F",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "6.1",
+      "unit": "x10E3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "4\u201311",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-02.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-02 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 2, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Lakeshore Oncology Associates) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 2, 2026 \\(14\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 626.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Blood pressure, diastolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (76 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 630.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 615.00 Td (Blood pressure, systolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 615.00 Td (118 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 615.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 604.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 593.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 552.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 578.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 578.00 Td (24.8 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 578.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 578.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 567.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 556.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 541.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 541.00 Td (0.9 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 541.00 Td (0.6\\2261.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 541.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 530.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 519.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 478.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 504.00 Td (CRP) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 504.00 Td (<0.5 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 504.00 Td (< 1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 504.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 493.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 482.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 467.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 467.00 Td (105 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 467.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 467.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 467.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 456.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 445.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 404.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 430.00 Td (Heart rate \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 430.00 Td (72 bpm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 430.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 430.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 419.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 408.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 393.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 393.00 Td (65 in) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 393.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 393.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 382.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 371.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 330.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 356.00 Td (Hematocrit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 356.00 Td (34.0 %) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 356.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 356.00 Td (36\\22646) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 356.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 345.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 334.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 319.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 319.00 Td (11.2 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 319.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 319.00 Td (12\\22616) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 319.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 308.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 297.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 256.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 282.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 282.00 Td (210 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 282.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 282.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 271.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 260.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 245.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 245.00 Td (4.1 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 245.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 245.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 234.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 223.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 182.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 208.00 Td (Temperature) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 208.00 Td (98.6 \\260F) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 208.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 208.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 197.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 186.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 171.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 171.00 Td (6.1 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 171.00 Td (4\\22611) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 171.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 160.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 149.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 134.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-02",
+    "charts": [
+     "Blood pressure, diastolic",
+     "Blood pressure, systolic",
+     "BMI"
+    ],
+    "more": [
+     "ALT",
+     "Glucose, Blood (Lakeshore Oncology Associates)"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-02",
+    "lab": [
+     "Lakeshore Oncology Associates"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2025-09-02"
+    },
+    "results": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "value": "76",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "value": "118",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "BMI",
+      "label": "BMI",
+      "value": "24.8",
+      "unit": "kg/m\u00b2",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "0.9",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "0.6\u20131.1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "CRP",
+      "label": "CRP",
+      "value": "<0.5",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "< 1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "105",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "value": "72",
+      "unit": "bpm",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "value": "65",
+      "unit": "in",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "value": "34.0",
+      "unit": "%",
+      "reported": "",
+      "flag": "Low",
+      "range": "36\u201346",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "12\u201316",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "210",
+      "unit": "x10E3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "4.1",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "value": "98.6",
+      "unit": "\u00b0F",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "6.1",
+      "unit": "x10E3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "4\u201311",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        76,
+        null,
+        null,
+        null,
+        null,
+        "76",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        118,
+        null,
+        null,
+        null,
+        null,
+        "118",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "BMI",
+      "label": "BMI",
+      "unit": "kg/m\u00b2",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        24.8,
+        null,
+        null,
+        null,
+        null,
+        "24.8",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [
+     "ALT",
+     "Glucose (Lakeshore Oncology Associates)"
+    ],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Sep 2, 2025 to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-02.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-02 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 2, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Lakeshore Oncology Associates) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 2, 2026 \\(14\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 626.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Blood pressure, diastolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (76 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 630.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 615.00 Td (Blood pressure, systolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 615.00 Td (118 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 615.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 604.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 593.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 552.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 578.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 578.00 Td (24.8 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 578.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 578.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 567.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 556.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 541.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 541.00 Td (0.9 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 541.00 Td (0.6\\2261.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 541.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 530.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 519.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 478.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 504.00 Td (CRP) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 504.00 Td (<0.5 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 504.00 Td (< 1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 504.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 493.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 482.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 467.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 467.00 Td (105 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 467.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 467.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 467.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 456.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 445.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 404.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 430.00 Td (Heart rate \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 430.00 Td (72 bpm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 430.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 430.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 419.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 408.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 393.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 393.00 Td (65 in) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 393.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 393.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 382.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 371.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 330.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 356.00 Td (Hematocrit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 356.00 Td (34.0 %) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 356.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 356.00 Td (36\\22646) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 356.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 345.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 334.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 319.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 319.00 Td (11.2 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 319.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 319.00 Td (12\\22616) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 319.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 308.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 297.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 256.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 282.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 282.00 Td (210 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 282.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 282.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 271.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 260.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 245.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 245.00 Td (4.1 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 245.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 245.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 234.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 223.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 182.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 208.00 Td (Temperature) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 208.00 Td (98.6 \\260F) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 208.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 208.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 197.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 186.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 171.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 171.00 Td (6.1 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 171.00 Td (4\\22611) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 171.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 160.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 149.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 134.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 114.00 Td (History, 6 months to Mar 2, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 109.00 m 566.00 109.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 2, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 722.00 Td (Blood pressure, diastolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 641.05 m 300.00 641.05 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 638.85 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 666.01 m 300.00 666.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 663.81 Td (75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 690.96 m 300.00 690.96 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 688.76 Td (80) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 627.00 m 300.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 627.00 m 178.11 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 671.00 m 179.51 671.77 178.89 672.40 178.11 672.40 c 177.34 672.40 176.71 671.77 176.71 671.00 c 176.71 670.23 177.34 669.60 178.11 669.60 c 178.89 669.60 179.51 670.23 179.51 671.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 722.00 Td (Blood pressure, systolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 645.28 m 566.00 645.28 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 643.08 Td (110) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 677.43 m 566.00 677.43 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 675.23 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 709.57 m 566.00 709.57 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 707.37 Td (130) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 627.00 m 566.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 627.00 m 445.92 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 671.00 m 447.32 671.77 446.69 672.40 445.92 672.40 c 445.15 672.40 444.52 671.77 444.52 671.00 c 444.52 670.23 445.15 669.60 445.92 669.60 c 446.69 669.60 447.32 670.23 447.32 671.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 603.00 Td (BMI \\(kg/m\\262\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 509.17 m 300.00 509.17 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 506.97 Td (22) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 539.76 m 300.00 539.76 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 537.56 Td (24) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 570.35 m 300.00 570.35 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 568.15 Td (26) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 508.00 m 300.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 508.00 m 178.11 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 552.00 m 179.51 552.77 178.89 553.40 178.11 553.40 c 177.34 553.40 176.71 552.77 176.71 552.00 c 176.71 551.23 177.34 550.60 178.11 550.60 c 178.89 550.60 179.51 551.23 179.51 552.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 499.00 Td (Mar 2) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 486.00 Td (Charts: each result from Sep 2, 2025 to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 474.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 462.00 Td (No results of ALT in this span.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 450.00 Td (No results of Glucose \\(Lakeshore Oncology Associates\\) in this span.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-02",
+    "charts": [
+     "Blood pressure, diastolic",
+     "Blood pressure, systolic",
+     "BMI",
+     "Creatinine",
+     "CRP",
+     "Glucose, Blood",
+     "Heart rate (clinic)",
+     "Height",
+     "Hematocrit",
+     "Hemoglobin",
+     "Platelet Count",
+     "Potassium, Blood",
+     "Temperature",
+     "WBC"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-02",
+    "lab": [
+     "Lakeshore Oncology Associates"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "value": "76",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "value": "118",
+      "unit": "mmHg",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "BMI",
+      "label": "BMI",
+      "value": "24.8",
+      "unit": "kg/m\u00b2",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "0.9",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "0.6\u20131.1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "CRP",
+      "label": "CRP",
+      "value": "<0.5",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "< 1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "105",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "value": "72",
+      "unit": "bpm",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "value": "65",
+      "unit": "in",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "value": "34.0",
+      "unit": "%",
+      "reported": "",
+      "flag": "Low",
+      "range": "36\u201346",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "12\u201316",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "210",
+      "unit": "x10E3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "150\u2013400",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "4.1",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.1",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "value": "98.6",
+      "unit": "\u00b0F",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "CareSpace / OncoEMR portal export"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "6.1",
+      "unit": "x10E3/uL",
+      "reported": "",
+      "flag": null,
+      "range": "4\u201311",
+      "own": "report range",
+      "source": "CareSpace / OncoEMR portal export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Blood pressure, diastolic",
+      "label": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        76,
+        null,
+        null,
+        null,
+        null,
+        "76",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "label": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        118,
+        null,
+        null,
+        null,
+        null,
+        "118",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "BMI",
+      "label": "BMI",
+      "unit": "kg/m\u00b2",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        24.8,
+        null,
+        null,
+        null,
+        null,
+        "24.8",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        0.9,
+        null,
+        0.6,
+        1.1,
+        null,
+        "0.9",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "CRP",
+      "label": "CRP",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        0.5,
+        null,
+        null,
+        1.0,
+        null,
+        "<0.5",
+        "<"
+       ]
+      ]
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        105,
+        "High",
+        70,
+        99,
+        null,
+        "105",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Heart rate (clinic)",
+      "label": "Heart rate (clinic)",
+      "unit": "bpm",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        72,
+        null,
+        null,
+        null,
+        null,
+        "72",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Height",
+      "label": "Height",
+      "unit": "in",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        65.0,
+        null,
+        null,
+        null,
+        null,
+        "65",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "unit": "%",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        34.0,
+        "Low",
+        36,
+        46,
+        null,
+        "34.0",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        11.2,
+        "Low",
+        12,
+        16,
+        null,
+        "11.2",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "unit": "x10E3/uL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        210,
+        null,
+        150,
+        400,
+        null,
+        "210",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        4.1,
+        null,
+        3.5,
+        5.1,
+        null,
+        "4.1",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Temperature",
+      "label": "Temperature",
+      "unit": "\u00b0F",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        98.6,
+        null,
+        null,
+        null,
+        null,
+        "98.6",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "unit": "x10E3/uL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-02",
+        6.1,
+        null,
+        4,
+        11,
+        null,
+        "6.1",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-02.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-02 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 2, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Lakeshore Oncology Associates) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Mar 2, 2026 \\(14\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 626.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Blood pressure, diastolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (76 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 630.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 615.00 Td (Blood pressure, systolic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 615.00 Td (118 mmHg) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 615.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 604.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 593.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 552.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 578.00 Td (BMI) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 578.00 Td (24.8 kg/m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 578.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 578.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 567.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 556.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 541.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 541.00 Td (0.9 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 541.00 Td (0.6\\2261.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 541.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 530.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 519.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 478.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 504.00 Td (CRP) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 504.00 Td (<0.5 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 504.00 Td (< 1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 504.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 493.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 482.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 467.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 467.00 Td (105 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 467.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 467.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 467.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 456.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 445.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 404.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 430.00 Td (Heart rate \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 430.00 Td (72 bpm) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 430.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 430.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 419.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 408.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 393.00 Td (Height) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 393.00 Td (65 in) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 393.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 393.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 382.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 371.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 330.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 356.00 Td (Hematocrit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 356.00 Td (34.0 %) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 356.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 356.00 Td (36\\22646) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 356.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 345.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 334.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 319.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 319.00 Td (11.2 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 319.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 319.00 Td (12\\22616) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 319.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 308.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 297.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 256.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 282.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 282.00 Td (210 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 282.00 Td (150\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 282.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 271.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 260.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 245.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 245.00 Td (4.1 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 245.00 Td (3.5\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 245.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 234.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 223.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 182.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 208.00 Td (Temperature) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 208.00 Td (98.6 \\260F) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 208.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 208.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 197.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 186.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 171.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 171.00 Td (6.1 10\\263/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 171.00 Td (4\\22611) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 171.00 Td (CareSpace /) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 160.00 Td (OncoEMR portal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 149.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 134.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 114.00 Td (History, everything to Mar 2, 2026 \\(14\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 109.00 m 566.00 109.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 3) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 2, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 722.00 Td (Blood pressure, diastolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 641.05 m 300.00 641.05 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 638.85 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 666.01 m 300.00 666.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 663.81 Td (75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 690.96 m 300.00 690.96 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 688.76 Td (80) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 627.00 m 300.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 627.00 m 178.11 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 671.00 m 179.51 671.77 178.89 672.40 178.11 672.40 c 177.34 672.40 176.71 671.77 176.71 671.00 c 176.71 670.23 177.34 669.60 178.11 669.60 c 178.89 669.60 179.51 670.23 179.51 671.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 722.00 Td (Blood pressure, systolic \\(mmHg\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 645.28 m 566.00 645.28 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 643.08 Td (110) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 677.43 m 566.00 677.43 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 675.23 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 709.57 m 566.00 709.57 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 707.37 Td (130) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 627.00 m 566.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 627.00 m 445.92 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 671.00 m 447.32 671.77 446.69 672.40 445.92 672.40 c 445.15 672.40 444.52 671.77 444.52 671.00 c 444.52 670.23 445.15 669.60 445.92 669.60 c 446.69 669.60 447.32 670.23 447.32 671.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 603.00 Td (BMI \\(kg/m\\262\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 509.17 m 300.00 509.17 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 506.97 Td (22) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 539.76 m 300.00 539.76 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 537.56 Td (24) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 570.35 m 300.00 570.35 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 568.15 Td (26) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 508.00 m 300.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 508.00 m 178.11 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 552.00 m 179.51 552.77 178.89 553.40 178.11 553.40 c 177.34 553.40 176.71 552.77 176.71 552.00 c 176.71 551.23 177.34 550.60 178.11 550.60 c 178.89 550.60 179.51 551.23 179.51 552.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 499.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 603.00 Td (Creatinine \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 514.07 m 566.00 514.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 511.87 Td (0.6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 544.41 m 566.00 544.41 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 542.21 Td (0.8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 574.76 m 566.00 574.76 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 572.56 Td (1) Tj ET\n0.950 0.950 0.950 rg 324.04 514.07 241.96 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 514.07 m 566.00 514.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 589.93 m 566.00 589.93 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 508.00 m 566.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 508.00 m 445.02 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 446.42 559.59 m 446.42 560.36 445.79 560.99 445.02 560.99 c 444.24 560.99 443.62 560.36 443.62 559.59 c 443.62 558.81 444.24 558.19 445.02 558.19 c 445.79 558.19 446.42 558.81 446.42 559.59 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 583.75 Td (0.6\\2261.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 499.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 484.00 Td (CRP \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 410.24 m 300.00 410.24 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 408.04 Td (0.6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 440.59 m 300.00 440.59 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 438.39 Td (0.8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 470.93 m 300.00 470.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 468.73 Td (1) Tj ET\n0.950 0.950 0.950 rg 58.03 389.00 241.97 81.93 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 470.93 m 300.00 470.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 389.00 m 300.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 389.00 m 179.02 477.00 l S [] 0 d\n0.165 0.471 0.839 rg 180.42 395.07 m 180.42 395.84 179.79 396.47 179.02 396.47 c 178.24 396.47 177.62 395.84 177.62 395.07 c 177.62 394.30 178.24 393.67 179.02 393.67 c 179.79 393.67 180.42 394.30 180.42 395.07 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 136.98 464.75 Td (< 1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 380.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 484.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 395.07 m 566.00 395.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 392.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 416.74 m 566.00 416.74 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 414.54 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 438.42 m 566.00 438.42 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 436.22 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 460.09 m 566.00 460.09 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 457.89 Td (100) Tj ET\n0.950 0.950 0.950 rg 325.84 395.07 240.16 62.86 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 395.07 m 566.00 395.07 l S\n0.420 0.420 0.420 RG 0.4 w 325.84 457.93 m 566.00 457.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 389.00 m 566.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 389.00 m 445.92 477.00 l S [] 0 d\n0.660 0.110 0.180 rg 445.92 474.01 m 448.72 468.97 l 443.12 468.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 395.03 451.75 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 380.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 365.00 Td (Heart rate \\(clinic\\) \\(bpm\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 277.12 m 300.00 277.12 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 274.92 Td (65) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 303.46 m 300.00 303.46 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 301.26 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 329.80 m 300.00 329.80 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 327.60 Td (75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 356.15 m 300.00 356.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 353.95 Td (80) Tj ET\n0.420 0.420 0.420 RG 0.5 w 56.23 270.00 m 300.00 270.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 270.00 m 178.11 358.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 314.00 m 179.51 314.77 178.89 315.40 178.11 315.40 c 177.34 315.40 176.71 314.77 176.71 314.00 c 176.71 313.23 177.34 312.60 178.11 312.60 c 178.89 312.60 179.51 313.23 179.51 314.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 261.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 365.00 Td (Height \\(in\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 284.82 m 566.00 284.82 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 282.62 Td (60) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 314.00 m 566.00 314.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 311.80 Td (65) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 343.18 m 566.00 343.18 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 340.98 Td (70) Tj ET\n0.420 0.420 0.420 RG 0.5 w 322.23 270.00 m 566.00 270.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 270.00 m 444.11 358.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 314.00 m 445.51 314.77 444.89 315.40 444.11 315.40 c 443.34 315.40 442.71 314.77 442.71 314.00 c 442.71 313.23 443.34 312.60 444.11 312.60 c 444.89 312.60 445.51 313.23 445.51 314.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 261.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 246.00 Td (Hematocrit \\(%\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 163.39 m 300.00 163.39 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 161.19 Td (35) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 195.00 m 300.00 195.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 192.80 Td (40) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 226.61 m 300.00 226.61 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 224.41 Td (45) Tj ET\n0.950 0.950 0.950 rg 56.23 169.71 243.77 63.22 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 169.71 m 300.00 169.71 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 232.93 m 300.00 232.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 151.00 m 300.00 151.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 151.00 m 178.11 239.00 l S [] 0 d\n0.660 0.110 0.180 rg 178.11 153.99 m 180.91 159.03 l 175.31 159.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 127.22 226.75 Td (36\\22646 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 142.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 246.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 169.71 m 566.00 169.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 167.51 Td (12) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 201.32 m 566.00 201.32 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 199.12 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 232.93 m 566.00 232.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 230.73 Td (16) Tj ET\n0.950 0.950 0.950 rg 322.23 169.71 243.77 63.22 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 169.71 m 566.00 169.71 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 232.93 m 566.00 232.93 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 151.00 m 566.00 151.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 151.00 m 444.11 239.00 l S [] 0 d\n0.660 0.110 0.180 rg 444.11 153.99 m 446.91 159.03 l 441.31 159.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 393.22 226.75 Td (12\\22616 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 142.00 Td (Mar 2) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 3) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 2, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 722.00 Td (Platelets \\(10\\263/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 648.24 m 300.00 648.24 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 646.04 Td (200) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 678.59 m 300.00 678.59 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 676.39 Td (300) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 708.93 m 300.00 708.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 706.73 Td (400) Tj ET\n0.950 0.950 0.950 rg 59.84 633.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 633.07 m 300.00 633.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 708.93 m 300.00 708.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 627.00 m 300.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 627.00 m 179.92 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 651.28 m 181.32 652.05 180.69 652.68 179.92 652.68 c 179.15 652.68 178.52 652.05 178.52 651.28 c 178.52 650.50 179.15 649.88 179.92 649.88 c 180.69 649.88 181.32 650.50 181.32 651.28 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 121.80 702.75 Td (150\\226400 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 722.00 Td (Potassium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 633.07 m 566.00 633.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 630.87 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 656.78 m 566.00 656.78 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 654.58 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 680.48 m 566.00 680.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 678.28 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 704.19 m 566.00 704.19 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 701.99 Td (5) Tj ET\n0.950 0.950 0.950 rg 324.04 633.07 241.96 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 633.07 m 566.00 633.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 708.93 m 566.00 708.93 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 627.00 m 566.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 627.00 m 445.02 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 446.42 661.52 m 446.42 662.29 445.79 662.92 445.02 662.92 c 444.24 662.92 443.62 662.29 443.62 661.52 c 443.62 660.74 444.24 660.12 445.02 660.12 c 445.79 660.12 446.42 660.74 446.42 661.52 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 702.75 Td (3.5\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 618.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 603.00 Td (Temperature \\(\\260F\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 518.92 m 300.00 518.92 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 516.72 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 538.15 m 300.00 538.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 535.95 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 557.39 m 300.00 557.39 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 555.19 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 576.62 m 300.00 576.62 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 574.42 Td (105) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 595.86 m 300.00 595.86 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 593.66 Td (110) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 508.00 m 300.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 508.00 m 179.92 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 552.00 m 181.32 552.77 180.69 553.40 179.92 553.40 c 179.15 553.40 178.52 552.77 178.52 552.00 c 178.52 551.23 179.15 550.60 179.92 550.60 c 180.69 550.60 181.32 551.23 181.32 552.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.39 499.00 Td (Mar 2) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 603.00 Td (WBC \\(10\\263/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 514.07 m 566.00 514.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 511.87 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 535.74 m 566.00 535.74 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 533.54 Td (6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 557.42 m 566.00 557.42 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 555.22 Td (8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 579.09 m 566.00 579.09 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 576.89 Td (10) Tj ET\n0.950 0.950 0.950 rg 322.23 514.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 514.07 m 566.00 514.07 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 589.93 m 566.00 589.93 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 508.00 m 566.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 508.00 m 444.11 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 536.83 m 445.51 537.60 444.89 538.23 444.11 538.23 c 443.34 538.23 442.71 537.60 442.71 536.83 c 442.71 536.05 443.34 535.43 444.11 535.43 c 444.89 535.43 445.51 536.05 445.51 536.83 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 396.84 583.75 Td (4\\22611 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.39 499.00 Td (Mar 2) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 486.00 Td (Charts: each result from the first to Mar 2, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 474.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 3 of 3) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

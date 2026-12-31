@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "Column 10 for the date isn't in the file."
+ ]
+}

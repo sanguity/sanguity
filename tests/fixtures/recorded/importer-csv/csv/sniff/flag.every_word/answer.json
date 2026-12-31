@@ -1,0 +1,80 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-01",
+    "Probe",
+    "20",
+    "1-10",
+    "H"
+   ],
+   [
+    "2025-03-02",
+    "Probe",
+    "20",
+    "1-10",
+    "L"
+   ],
+   [
+    "2025-03-03",
+    "Probe",
+    "20",
+    "1-10",
+    "HH"
+   ],
+   [
+    "2025-03-04",
+    "Probe",
+    "20",
+    "1-10",
+    "LL"
+   ],
+   [
+    "2025-03-05",
+    "Probe",
+    "20",
+    "1-10",
+    "A"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "range",
+    "guessed": false
+   },
+   "4": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

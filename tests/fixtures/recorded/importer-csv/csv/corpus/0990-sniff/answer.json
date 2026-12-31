@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "Apr 13th 2000",
+    "Zorb",
+    "7.0",
+    "",
+    "5.1"
+   ],
+   [
+    "",
+    "Platelet Count",
+    "0,500",
+    "",
+    ""
+   ],
+   [
+    "01.03.2002 7:05 AM",
+    "Glucose",
+    "9 or 90",
+    "",
+    ""
+   ],
+   [
+    "2003-08-04T08:30:00Z",
+    "Sodium",
+    "140",
+    "3.5",
+    "17"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

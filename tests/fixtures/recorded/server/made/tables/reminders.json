@@ -1,0 +1,34 @@
+{
+ "listing": [],
+ "moments": [],
+ "open": [],
+ "sent": [],
+ "scheduled": {},
+ "counts": {},
+ "supply": [
+  {
+   "key": "lisinopril",
+   "name": "Lisinopril 10 MG Oral Tablet",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "No fill in the records",
+   "remind": false,
+   "off": false
+  }
+ ],
+ "remind_due": [],
+ "feed": {
+  "address": null,
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Fictional\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nEND:VCALENDAR\r\n"
+ }
+}

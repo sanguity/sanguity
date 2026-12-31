@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-3-4",
+    "Sodium",
+    "negativ",
+    "H",
+    ""
+   ],
+   [
+    "20010311",
+    "CRP",
+    "18,1 g/dL H",
+    "",
+    "normal"
+   ],
+   [
+    "2002-05-04 14:05+01:00",
+    "Zorb",
+    "",
+    "",
+    "two lines"
+   ],
+   [
+    "04/05/2003",
+    "Zorb",
+    "<5",
+    "H",
+    "xxxxx"
+   ],
+   [
+    "04/05/2003",
+    "Zorb",
+    "<5",
+    "H",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

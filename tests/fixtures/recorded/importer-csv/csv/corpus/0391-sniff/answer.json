@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-04-11 8:30 PM",
+    "Zorb",
+    "4",
+    "10",
+    "100"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "10-11-2002",
+    "Kalium",
+    "5.2 mg/dL",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "2003-09-01",
+    "Hemoglobin",
+    "4.1",
+    "10",
+    ""
+   ],
+   [
+    "2004-07-01 8:30 PM",
+    "Platelet Count",
+    "12 H",
+    "",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

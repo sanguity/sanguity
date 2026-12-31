@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "8.15",
+    "Creatinine",
+    "9 or 90",
+    "x10E3/uL",
+    "",
+    "5.1",
+    "N",
+    "CMP + UA",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "28/06/01",
+    "8:30 PM",
+    "HGB",
+    "Positive",
+    "mL/min/1.73 m2",
+    "",
+    "100",
+    "Critical High",
+    "CMP",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "2002-08-18",
+    "08:30",
+    "Sodium",
+    "7.0",
+    "%",
+    "",
+    "",
+    "Critical High",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2005-10-04",
+    "x",
+    "Kalium",
+    "4.1",
+    "ng/mL",
+    "",
+    "5.1",
+    "A",
+    "CSF panel",
+    "Northfield Lab (made up)",
+    "718-7"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

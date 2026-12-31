@@ -1,0 +1,1397 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "carespace",
+    "counts": {
+     "events": 11,
+     "kinds": {
+      "document": 2,
+      "lab": 3,
+      "med": 2,
+      "visit": 4
+     },
+     "series": 17,
+     "results": 19,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 2
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [
+  {
+   "id": "usSKap6Ca9bwqJDqR8pzjg",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/fed8b6b8357e44cd3129903ac1d45597",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "h42XL5pFHaEwUxf-7WdAuQ",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/e3e6b605b99e8306dda748a61e029a8a",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "labitem",
+    "title": "CBC with Differential",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 2,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-03-02|cbc with differential"
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC with Differential",
+    "name": "CBC with Differential",
+    "lab": "Lakeshore Oncology Associates",
+    "rows": [
+     [
+      "HGB",
+      "11.2",
+      "g/dL",
+      "12.0-16.0",
+      "L"
+     ],
+     [
+      "WBC",
+      "6.1",
+      "x10E3/uL",
+      "4.0-11.0",
+      ""
+     ],
+     [
+      "Platelet count",
+      "210",
+      "x10E3/uL",
+      "150-400",
+      ""
+     ],
+     [
+      "HCT",
+      "34.0",
+      "%",
+      "36-46",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "7892a776a30fc0c21fba19accf496c71"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "labitem",
+    "title": "Comprehensive Metabolic Panel",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 1,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Comprehensive Metabolic Panel",
+    "name": "Comprehensive Metabolic Panel",
+    "lab": "Lakeshore Oncology Associates",
+    "rows": [
+     [
+      "CREAT",
+      "0.9",
+      "mg/dL",
+      "0.6-1.1",
+      ""
+     ],
+     [
+      "GLUCOSE",
+      "105",
+      "mg/dL",
+      "70-99",
+      "H"
+     ],
+     [
+      "POTASSIUM",
+      "4.1",
+      "mmol/L",
+      "3.5-5.1",
+      ""
+     ],
+     [
+      "CRP",
+      "<0.5",
+      "mg/dL",
+      "<1.0",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f08abc035124df87ebb2e556d5e45150"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "labitem",
+    "title": "Lab panel",
+    "sub": "Lakeshore Oncology Associates",
+    "hidden": 1,
+    "key": "carespace:labitem:2026-03-02|lab panel"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab panel",
+    "name": "Lab panel",
+    "lab": "Lakeshore Oncology Associates",
+    "rows": [
+     [
+      "Urine color",
+      "Yellow",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "5c74b27c1409088c2dec857135ad00c2"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:30:00-06:00",
+    "k": "lab",
+    "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+    "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+    "abn": 3,
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:labday:2026-03-02"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "75d94a362d8018cfc291fe059d7505d1"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T12:00:00",
+    "k": "visit",
+    "title": "Doctor visit",
+    "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:ec46af63a0f49391"
+   },
+   "detail": {
+    "type": "visit",
+    "where": "Lakeshore Oncology - Main",
+    "who": "Dr. Avery Quill",
+    "dx": "C50.911 Malignant neoplasm of breast",
+    "procs": [
+     "Lab draw, venous",
+     "MD Visit Est 25min"
+    ],
+    "src": "Lakeshore Oncology Associates",
+    "note": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "abaee5d942e4c6e7574e40fec2fe27ae"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T12:00:00",
+    "k": "med",
+    "title": "Ondansetron 8 mg tablet",
+    "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+    "key": "carespace:h:f16bfa0aac2cee77"
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+    "status": "Active",
+    "src": "Lakeshore Oncology Associates"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "42a86fb4e8a5c1f032e53065b0265589"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T12:00:00",
+    "k": "document",
+    "title": "Core biopsy report",
+    "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+    "ver": {
+     "source": "Lakeshore Oncology Associates",
+     "of": "2026-04-12"
+    },
+    "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf"
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/usSKap6Ca9bwqJDqR8pzjg",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "dc863d54213db0d3bc35a39c19e615ac"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-05T12:00:00",
+    "k": "visit",
+    "title": "Chart review",
+    "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:a1ce1276f895f715"
+   },
+   "detail": {
+    "type": "visit",
+    "where": "",
+    "who": "Jordan Pike, RN",
+    "dx": "",
+    "procs": [
+     "Chart Check, patient results"
+    ],
+    "src": "Lakeshore Oncology Associates",
+    "note": "No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other hospitals, as an encounter. Most of these fall within a few days after a lab draw."
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "fa8964aec8c9f30617d33c4a53136f24"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-16T12:00:00",
+    "k": "visit",
+    "title": "Infusion, chemo 1st hr",
+    "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:f74209ebe0b85f66"
+   },
+   "detail": {
+    "type": "visit",
+    "where": "Lakeshore Oncology - Infusion",
+    "who": "Dr. Avery Quill",
+    "dx": "Z51.11 Encounter for chemotherapy",
+    "procs": [
+     "Infusion, chemo 1st hr"
+    ],
+    "src": "Lakeshore Oncology Associates",
+    "note": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1ecee406d9b84632b6927b492d3e34f1"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-16T12:00:00",
+    "k": "med",
+    "title": "Dexamethasone 4 mg tablet",
+    "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+    "key": "carespace:h:20b8b87c8974d39c"
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "Take 2 tablets by mouth the day after infusion",
+    "status": "Completed",
+    "src": "Lakeshore Oncology Associates"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "7a854b051b0a95c18529a15e435a83c8"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-01T07:45:00-05:00",
+    "k": "labitem",
+    "title": "CBC with Differential",
+    "sub": "Lakeshore Oncology Associates",
+    "hidden": 1,
+    "key": "carespace:labitem:2026-04-01|cbc with differential"
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC with Differential",
+    "name": "CBC with Differential",
+    "lab": "Lakeshore Oncology Associates",
+    "rows": [
+     [
+      "HGB",
+      "12.4",
+      "g/dL",
+      "12.0-16.0",
+      ""
+     ],
+     [
+      "WBC",
+      "5.2",
+      "x10E3/uL",
+      "4.0-11.0",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "23a51c6ca17bf254d95d3077b323911f"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-01T07:45:00-05:00",
+    "k": "labitem",
+    "title": "Manual Differential",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 1,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-04-01|manual differential"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Manual Differential",
+    "name": "Manual Differential",
+    "lab": "Lakeshore Oncology Associates",
+    "rows": [
+     [
+      "HGB",
+      "12.4",
+      "g/dL",
+      "12.0-16.0",
+      ""
+     ],
+     [
+      "GLUCOSE",
+      "5.8",
+      "mmol/L",
+      "3.9-5.5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "9e21e5b1b6e6294a6c3d800e2d9a500b"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-01T07:45:00-05:00",
+    "k": "lab",
+    "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+    "sub": "CBC with Differential, Manual Differential",
+    "abn": 1,
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:labday:2026-04-01"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     11,
+     12
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c506e8407e3d588371e7828d64fe9f22"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-10T12:00:00",
+    "k": "visit",
+    "title": "Hospital visit",
+    "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+    "key": "carespace:h:bb80da9fb66f5577"
+   },
+   "detail": {
+    "type": "visit",
+    "where": "Harbor Point Hospital",
+    "who": "Dr. Morgan Vale",
+    "dx": "R50.9 Fever",
+    "procs": [],
+    "src": "Lakeshore Oncology Associates",
+    "note": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "4944953335cc284dce5b5f1d5f5f8a09"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-10T12:00:00",
+    "k": "document",
+    "title": "Hospital summary",
+    "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+    "ver": {
+     "source": "Lakeshore Oncology Associates",
+     "of": "2026-04-12"
+    },
+    "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf"
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/h42XL5pFHaEwUxf-7WdAuQ",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1861e9093ff97d01351891691aaa74c6"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-12T12:00:00",
+    "k": "labitem",
+    "title": "Hepatic Function Panel",
+    "sub": "Lakeshore Oncology Associates",
+    "abn": 1,
+    "hidden": 1,
+    "key": "carespace:labitem:2026-04-12|hepatic function panel"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Hepatic Function Panel",
+    "name": "Hepatic Function Panel",
+    "lab": "Lakeshore Oncology Associates",
+    "rows": [
+     [
+      "ALT",
+      "88",
+      "U/L",
+      "7-35",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "04e4c63a1d2ee43913ff26747befb2f2"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+    "sub": "Hepatic Function Panel",
+    "abn": 1,
+    "src": "Lakeshore Oncology Associates",
+    "key": "carespace:labday:2026-04-12"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     16
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "fd0e34415bec6a1384530704d67e832d"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "carespace",
+   "meta": {
+    "source": "CareSpace export \u00b7 Lakeshore Oncology Associates",
+    "upcoming": [
+     {
+      "t": "2036-12-05",
+      "title": "Nurse visit",
+      "who": "Jordan Pike, RN",
+      "where": "Lakeshore Oncology - Main",
+      "dx": "Z09 Follow-up",
+      "procs": [
+       "RN Visit follow-up"
+      ],
+      "key": "carespace:h:0cfd61315ac274da"
+     }
+    ],
+    "problems": [
+     {
+      "name": "Malignant neoplasm of breast",
+      "type": "Diagnosis",
+      "date": "2026-02-20",
+      "status": "Active",
+      "src": "Lakeshore Oncology Associates",
+      "key": "carespace:h:fcbbcfe1ec4083dc"
+     },
+     {
+      "name": "Iron deficiency anemia",
+      "type": "Diagnosis",
+      "date": "2026-03-02",
+      "status": "Active",
+      "src": "Lakeshore Oncology Associates",
+      "key": "carespace:h:3f306faa51786b2a"
+     }
+    ],
+    "clinicWeights": [
+     [
+      "2026-03-02T08:45:00",
+      150.1,
+      "Lakeshore Oncology Associates"
+     ],
+     [
+      "2026-03-02T12:00:00",
+      150,
+      "Lakeshore Oncology Associates"
+     ],
+     [
+      "2026-04-01T12:00:00",
+      148.8,
+      "Lakeshore Oncology Associates"
+     ]
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "carespace",
+   "message": null,
+   "warnings": [
+    "carespace_ccd_full.xml: left out Fictional undated cream: it has no start date. Add it under Medications, with the date it was started, to keep it."
+   ],
+   "summary": {
+    "counts": {
+     "events": 11,
+     "kinds": {
+      "document": 2,
+      "lab": 3,
+      "med": 2,
+      "visit": 4
+     },
+     "series": 17,
+     "results": 19,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 2
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-12"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-03-02T08:30:00-06:00",
+    11.2,
+    12,
+    16,
+    "L",
+    "11.2",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-04-01T07:45:00-05:00",
+    12.4,
+    12,
+    16,
+    "",
+    "12.4",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-03-02T08:30:00-06:00",
+    6.1,
+    4,
+    11,
+    "",
+    "6.1",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-04-01T07:45:00-05:00",
+    5.2,
+    4,
+    11,
+    "",
+    "5.2",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-04-12T12:00:00",
+    88,
+    7,
+    35,
+    "HH",
+    "88",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2026-03-02T12:00:00",
+    24.8,
+    null,
+    null,
+    "",
+    "24.8 kg/m2",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2026-03-02T12:00:00",
+    76,
+    null,
+    null,
+    "",
+    "76 mmHg",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 6,
+   "body": [
+    "2026-03-02T12:00:00",
+    118,
+    null,
+    null,
+    "",
+    "118 mmHg",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 7,
+   "body": [
+    "2026-03-02T08:31:00-06:00",
+    0.5,
+    null,
+    1.0,
+    "",
+    "<0.5",
+    "Lakeshore Oncology Associates",
+    "<"
+   ]
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 8,
+   "body": [
+    "2026-03-02T08:31:00-06:00",
+    0.9,
+    0.6,
+    1.1,
+    "",
+    "0.9",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 9,
+   "body": [
+    "2026-03-02T08:31:00-06:00",
+    105,
+    70,
+    99,
+    "H",
+    "105",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 10,
+   "body": [
+    "2026-04-01T07:45:00-05:00",
+    5.8,
+    3.9,
+    5.5,
+    "H",
+    "5.8",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 11,
+   "body": [
+    "2026-03-02T12:00:00",
+    72,
+    null,
+    null,
+    "",
+    "72 bpm",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 12,
+   "body": [
+    "2026-03-02T12:00:00",
+    65.0,
+    null,
+    null,
+    "",
+    "165 cm",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 13,
+   "body": [
+    "2026-03-02T08:30:00-06:00",
+    34.0,
+    36,
+    46,
+    "L",
+    "34.0",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 14,
+   "body": [
+    "2026-03-02T08:30:00-06:00",
+    210,
+    150,
+    400,
+    "",
+    "210",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 15,
+   "body": [
+    "2026-03-02T08:31:00-06:00",
+    4.1,
+    3.5,
+    5.1,
+    "",
+    "4.1",
+    "Lakeshore Oncology Associates"
+   ]
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 16,
+   "body": [
+    "2026-03-02T12:00:00",
+    98.6,
+    null,
+    null,
+    "",
+    "98.6 F",
+    "Lakeshore Oncology Associates"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC with Differential",
+    "n": 2,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": []
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "WBC",
+    "unit": "x10E3/uL",
+    "panel": "CBC with Differential",
+    "n": 2,
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "txt": []
+   },
+   "key_hash": "f3666c98076fb4614b542f6e235c4268"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "ALT",
+    "unit": "U/L",
+    "panel": "Hepatic Function Panel",
+    "n": 1,
+    "loinc": "1742-6",
+    "key": "loinc:1742-6",
+    "txt": []
+   },
+   "key_hash": "0605d6c0f087e7c401ec9f9e0640ce58"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "BMI",
+    "unit": "kg/m\u00b2",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|bmi",
+    "txt": []
+   },
+   "key_hash": "97e94c8b11d330e32ddbee62517652cc"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|blood pressure, diastolic",
+    "txt": []
+   },
+   "key_hash": "01d40fd36aa378292293735f778eec52"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|blood pressure, systolic",
+    "txt": []
+   },
+   "key_hash": "aacebaa6f3c5ff0befb8697e185e2460"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "CRP",
+    "unit": "mg/dL",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "1988-5",
+    "key": "loinc:1988-5",
+    "txt": []
+   },
+   "key_hash": "dd76b093dcee3c859d31710ad2179ffa"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Creatinine",
+    "unit": "mg/dL",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "2160-0",
+    "key": "loinc:2160-0",
+    "txt": []
+   },
+   "key_hash": "9ffa1bc54437932e0ebe3f7e31af6b01"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7|mg/dL",
+    "txt": []
+   },
+   "key_hash": "e4ad26f3590c92b5fd4b5cda0903177d"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+    "unit": "mmol/L",
+    "panel": "Manual Differential",
+    "n": 1,
+    "key": "loinc:2345-7|mmol/L",
+    "txt": []
+   },
+   "key_hash": "3d3453571ae3eddcc33259cef7612ada"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Heart rate (clinic)",
+    "unit": "bpm",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|heart rate (clinic)",
+    "txt": []
+   },
+   "key_hash": "9688660b877ccc8e210d8c3613eb480a"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Height",
+    "unit": "in",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|height",
+    "txt": []
+   },
+   "key_hash": "0cf9fef6605924aa0d86c44cfc08e3d4"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hematocrit",
+    "unit": "%",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "4544-3",
+    "key": "loinc:4544-3",
+    "txt": []
+   },
+   "key_hash": "39e6c8e1ce3f76a1a2b038654e5b8539"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Platelet Count",
+    "unit": "x10E3/uL",
+    "panel": "CBC with Differential",
+    "n": 1,
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "txt": []
+   },
+   "key_hash": "66e58ab3b69ed9cfb77449202cf69a00"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Potassium, Blood",
+    "unit": "mmol/L",
+    "panel": "Comprehensive Metabolic Panel",
+    "n": 1,
+    "loinc": "2823-3",
+    "key": "loinc:2823-3",
+    "txt": []
+   },
+   "key_hash": "99da12ab6cede3dfd40c7a432fd1ccfd"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Temperature",
+    "unit": "\u00b0F",
+    "panel": "Vitals",
+    "n": 1,
+    "key": "carespace:vital|temperature",
+    "txt": []
+   },
+   "key_hash": "0d2f81789ca7649af90fcb14c21b93a0"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Urine color",
+    "unit": "",
+    "panel": "Lab panel",
+    "n": 0,
+    "key": "carespace:name|urine color",
+    "txt": [
+     [
+      "2026-03-02T08:40:00-06:00",
+      "Yellow"
+     ]
+    ]
+   },
+   "key_hash": "5d2db13e439faf72b1d77c649201a338"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 6,
+   "bytes": 10373,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "api/lab_panels.json",
+     "n": 359
+    },
+    {
+     "f": "1bcccea696762e6116c6e9c92d99bf35",
+     "p": "api/lab_results.json",
+     "n": 4960
+    },
+    {
+     "f": "8d82ca6386d2c96e760e819b85c924c3",
+     "p": "carespace_ccd_full.xml",
+     "n": 4365
+    },
+    {
+     "f": "fed8b6b8357e44cd3129903ac1d45597",
+     "p": "documents/2026-03-02_Pathology_Core biopsy report.pdf",
+     "n": 329
+    },
+    {
+     "f": "e3e6b605b99e8306dda748a61e029a8a",
+     "p": "documents/2026-04-10_Discharge_Hospital summary_2.pdf",
+     "n": 327
+    },
+    {
+     "f": "df0e7337420c13f8f5d40f6ce079d1b9",
+     "p": "documents/notes.txt",
+     "n": 33
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/fed8b6b8357e44cd3129903ac1d45597",
+   "content": {
+    "base64": "JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0vQ29udGVudHMgNCAwIFI+PmVuZG9iago0IDAgb2JqPDwvTGVuZ3RoIDc1Pj5zdHJlYW0KQlQgL0YxIDEyIFRmIDcyIDcyMCBUZCAoQ29yZSBiaW9wc3kgcmVwb3J0IC0gZmljdGlvbmFsIHRlc3QgZG9jdW1lbnQpIFRqIEVUCmVuZHN0cmVhbSBlbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+PgolJUVPRgo="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/e3e6b605b99e8306dda748a61e029a8a",
+   "content": {
+    "base64": "JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0vQ29udGVudHMgNCAwIFI+PmVuZG9iago0IDAgb2JqPDwvTGVuZ3RoIDczPj5zdHJlYW0KQlQgL0YxIDEyIFRmIDcyIDcyMCBUZCAoSG9zcGl0YWwgc3VtbWFyeSAtIGZpY3Rpb25hbCB0ZXN0IGRvY3VtZW50KSBUaiBFVAplbmRzdHJlYW0gZW5kb2JqCnRyYWlsZXI8PC9Sb290IDEgMCBSPj4KJSVFT0YK"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "ewogImRhdGEiOiBbCiAgewogICAiaWQiOiAicG4tMTAxIiwKICAgInRlc3ROYW1lIjogIkNCQyB3aXRoIERpZmZlcmVudGlhbCIKICB9LAogIHsKICAgImlkIjogInBuLTEwMiIsCiAgICJ0ZXN0TmFtZSI6ICJDb21wcmVoZW5zaXZlIE1ldGFib2xpYyBQYW5lbCIKICB9LAogIHsKICAgImlkIjogInBuLTEwMyIsCiAgICJ0ZXN0TmFtZSI6ICJDQkMgd2l0aCBEaWZmZXJlbnRpYWwiCiAgfSwKICB7CiAgICJpZCI6ICJwbi0xMDQiLAogICAidGVzdE5hbWUiOiAiTWFudWFsIERpZmZlcmVudGlhbCIKICB9LAogIHsKICAgImlkIjogInBuLTEwNSIsCiAgICJ0ZXN0TmFtZSI6ICJIZXBhdGljIEZ1bmN0aW9uIFBhbmVsIgogIH0KIF0KfQo="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+   "content": {
+    "base64": "ewogImRhdGEiOiBbCiAgewogICAiaWQiOiAibHItMDAxIiwKICAgIm5hbWUiOiAiSEdCIiwKICAgInZhbHVlIjogewogICAgInZhbHVlIjogIjExLjIiLAogICAgInVuaXQiOiAiZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiAxMiwKICAgICJ1cHBlckxpbWl0IjogMTYsCiAgICAidW5pdCI6ICJnL2RMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIjEyLjAtMTYuMCIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiAiTCIsCiAgICJvYnNlcnZhdGlvbkRhdGVUeiI6ICIyMDI2LTAzLTAyVDA4OjMwOjAwLTA2OjAwIiwKICAgImxhYlBhbmVsUmVjb3JkSWQiOiAicG4tMTAxIgogIH0sCiAgewogICAiaWQiOiAibHItMDAyIiwKICAgIm5hbWUiOiAiV0JDIiwKICAgInZhbHVlIjogewogICAgInZhbHVlIjogIjYuMSIsCiAgICAidW5pdCI6ICJ4MTBFMy91TCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiA0LAogICAgInVwcGVyTGltaXQiOiAxMSwKICAgICJ1bml0IjogIngxMEUzL3VMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIjQuMC0xMS4wIiwKICAgImludGVycHJldGF0aW9uQ29kZSI6IG51bGwsCiAgICJvYnNlcnZhdGlvbkRhdGVUeiI6ICIyMDI2LTAzLTAyVDA4OjMwOjAwLTA2OjAwIiwKICAgImxhYlBhbmVsUmVjb3JkSWQiOiAicG4tMTAxIgogIH0sCiAgewogICAiaWQiOiAibHItMDAzIiwKICAgIm5hbWUiOiAiUGxhdGVsZXQgY291bnQiLAogICAidmFsdWUiOiB7CiAgICAidmFsdWUiOiAiMjEwIiwKICAgICJ1bml0IjogIngxMEUzL3VMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAibG93ZXJMaW1pdCI6IDE1MCwKICAgICJ1cHBlckxpbWl0IjogNDAwLAogICAgInVuaXQiOiAieDEwRTMvdUwiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZURpc3BsYXkiOiAiMTUwLTQwMCIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiBudWxsLAogICAib2JzZXJ2YXRpb25EYXRlVHoiOiAiMjAyNi0wMy0wMlQwODozMDowMC0wNjowMCIsCiAgICJsYWJQYW5lbFJlY29yZElkIjogInBuLTEwMSIKICB9LAogIHsKICAgImlkIjogImxyLTAwNCIsCiAgICJuYW1lIjogIkhDVCIsCiAgICJ2YWx1ZSI6IHsKICAgICJ2YWx1ZSI6ICIzNC4wIiwKICAgICJ1bml0IjogIiUiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICJsb3dlckxpbWl0IjogMzYsCiAgICAidXBwZXJMaW1pdCI6IDQ2LAogICAgInVuaXQiOiAiJSIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlRGlzcGxheSI6ICIzNi00NiIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiBudWxsLAogICAib2JzZXJ2YXRpb25EYXRlVHoiOiAiMjAyNi0wMy0wMlQwODozMDowMC0wNjowMCIsCiAgICJsYWJQYW5lbFJlY29yZElkIjogInBuLTEwMSIKICB9LAogIHsKICAgImlkIjogImxyLTAwNSIsCiAgICJuYW1lIjogIkNSRUFUIiwKICAgInZhbHVlIjogewogICAgInZhbHVlIjogIjAuOSIsCiAgICAidW5pdCI6ICJtZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiAwLjYsCiAgICAidXBwZXJMaW1pdCI6IDEuMSwKICAgICJ1bml0IjogIm1nL2RMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIjAuNi0xLjEiLAogICAiaW50ZXJwcmV0YXRpb25Db2RlIjogbnVsbCwKICAgIm9ic2VydmF0aW9uRGF0ZVR6IjogIjIwMjYtMDMtMDJUMDg6MzE6MDAtMDY6MDAiLAogICAibGFiUGFuZWxSZWNvcmRJZCI6ICJwbi0xMDIiCiAgfSwKICB7CiAgICJpZCI6ICJsci0wMDYiLAogICAibmFtZSI6ICJHTFVDT1NFIiwKICAgInZhbHVlIjogewogICAgInZhbHVlIjogIjEwNSIsCiAgICAidW5pdCI6ICJtZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiA3MCwKICAgICJ1cHBlckxpbWl0IjogOTksCiAgICAidW5pdCI6ICJtZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlRGlzcGxheSI6ICI3MC05OSIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiBudWxsLAogICAib2JzZXJ2YXRpb25EYXRlVHoiOiAiMjAyNi0wMy0wMlQwODozMTowMC0wNjowMCIsCiAgICJsYWJQYW5lbFJlY29yZElkIjogInBuLTEwMiIKICB9LAogIHsKICAgImlkIjogImxyLTAwNyIsCiAgICJuYW1lIjogIlBPVEFTU0lVTSIsCiAgICJ2YWx1ZSI6IHsKICAgICJ2YWx1ZSI6ICI0LjEiLAogICAgInVuaXQiOiAibW1vbC9MIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAibG93ZXJMaW1pdCI6IDMuNSwKICAgICJ1cHBlckxpbWl0IjogNS4xLAogICAgInVuaXQiOiAibW1vbC9MIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIjMuNS01LjEiLAogICAiaW50ZXJwcmV0YXRpb25Db2RlIjogbnVsbCwKICAgIm9ic2VydmF0aW9uRGF0ZVR6IjogIjIwMjYtMDMtMDJUMDg6MzE6MDAtMDY6MDAiLAogICAibGFiUGFuZWxSZWNvcmRJZCI6ICJwbi0xMDIiCiAgfSwKICB7CiAgICJpZCI6ICJsci0wMDgiLAogICAibmFtZSI6ICJDUlAiLAogICAidmFsdWUiOiB7CiAgICAidmFsdWUiOiAiPDAuNSIsCiAgICAidW5pdCI6ICJtZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiBudWxsLAogICAgInVwcGVyTGltaXQiOiAxLjAsCiAgICAidW5pdCI6ICJtZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlRGlzcGxheSI6ICI8MS4wIiwKICAgImludGVycHJldGF0aW9uQ29kZSI6IG51bGwsCiAgICJvYnNlcnZhdGlvbkRhdGVUeiI6ICIyMDI2LTAzLTAyVDA4OjMxOjAwLTA2OjAwIiwKICAgImxhYlBhbmVsUmVjb3JkSWQiOiAicG4tMTAyIgogIH0sCiAgewogICAiaWQiOiAibHItMDA5IiwKICAgIm5hbWUiOiAiVXJpbmUgY29sb3IiLAogICAidmFsdWUiOiB7CiAgICAidmFsdWUiOiAiWWVsbG93IiwKICAgICJ1bml0IjogIiIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgImxvd2VyTGltaXQiOiBudWxsLAogICAgInVwcGVyTGltaXQiOiBudWxsLAogICAgInVuaXQiOiAiIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIiIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiBudWxsLAogICAib2JzZXJ2YXRpb25EYXRlVHoiOiAiMjAyNi0wMy0wMlQwODo0MDowMC0wNjowMCIKICB9LAogIHsKICAgImlkIjogImxyLTAxMCIsCiAgICJuYW1lIjogIkhHQiIsCiAgICJ2YWx1ZSI6IHsKICAgICJ2YWx1ZSI6ICIxMi40IiwKICAgICJ1bml0IjogImcvZEwiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICJsb3dlckxpbWl0IjogMTIsCiAgICAidXBwZXJMaW1pdCI6IDE2LAogICAgInVuaXQiOiAiZy9kTCIKICAgfSwKICAgInJlZmVyZW5jZVJhbmdlRGlzcGxheSI6ICIxMi4wLTE2LjAiLAogICAiaW50ZXJwcmV0YXRpb25Db2RlIjogbnVsbCwKICAgIm9ic2VydmF0aW9uRGF0ZVR6IjogIjIwMjYtMDQtMDFUMDc6NDU6MDAtMDU6MDAiLAogICAibGFiUGFuZWxSZWNvcmRJZCI6ICJwbi0xMDMiCiAgfSwKICB7CiAgICJpZCI6ICJsci0wMTEiLAogICAibmFtZSI6ICJXQkMiLAogICAidmFsdWUiOiB7CiAgICAidmFsdWUiOiAiNS4yIiwKICAgICJ1bml0IjogIngxMEUzL3VMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAibG93ZXJMaW1pdCI6IDQsCiAgICAidXBwZXJMaW1pdCI6IDExLAogICAgInVuaXQiOiAieDEwRTMvdUwiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZURpc3BsYXkiOiAiNC4wLTExLjAiLAogICAiaW50ZXJwcmV0YXRpb25Db2RlIjogbnVsbCwKICAgIm9ic2VydmF0aW9uRGF0ZVR6IjogIjIwMjYtMDQtMDFUMDc6NDU6MDAtMDU6MDAiLAogICAibGFiUGFuZWxSZWNvcmRJZCI6ICJwbi0xMDMiCiAgfSwKICB7CiAgICJpZCI6ICJsci0wMTIiLAogICAibmFtZSI6ICJIR0IiLAogICAidmFsdWUiOiB7CiAgICAidmFsdWUiOiAiMTIuNCIsCiAgICAidW5pdCI6ICJnL2RMIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAibG93ZXJMaW1pdCI6IDEyLAogICAgInVwcGVyTGltaXQiOiAxNiwKICAgICJ1bml0IjogImcvZEwiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZURpc3BsYXkiOiAiMTIuMC0xNi4wIiwKICAgImludGVycHJldGF0aW9uQ29kZSI6IG51bGwsCiAgICJvYnNlcnZhdGlvbkRhdGVUeiI6ICIyMDI2LTA0LTAxVDA3OjQ1OjAwLTA1OjAwIiwKICAgImxhYlBhbmVsUmVjb3JkSWQiOiAicG4tMTA0IgogIH0sCiAgewogICAiaWQiOiAibHItMDEzIiwKICAgIm5hbWUiOiAiR0xVQ09TRSIsCiAgICJ2YWx1ZSI6IHsKICAgICJ2YWx1ZSI6ICI1LjgiLAogICAgInVuaXQiOiAibW1vbC9MIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAibG93ZXJMaW1pdCI6IDMuOSwKICAgICJ1cHBlckxpbWl0IjogNS41LAogICAgInVuaXQiOiAibW1vbC9MIgogICB9LAogICAicmVmZXJlbmNlUmFuZ2VEaXNwbGF5IjogIjMuOS01LjUiLAogICAiaW50ZXJwcmV0YXRpb25Db2RlIjogIkgiLAogICAib2JzZXJ2YXRpb25EYXRlVHoiOiAiMjAyNi0wNC0wMVQwNzo0NTowMC0wNTowMCIsCiAgICJsYWJQYW5lbFJlY29yZElkIjogInBuLTEwNCIKICB9LAogIHsKICAgImlkIjogImxyLTAxNCIsCiAgICJuYW1lIjogIkFMVCIsCiAgICJ2YWx1ZSI6IHsKICAgICJ2YWx1ZSI6ICI4OCIsCiAgICAidW5pdCI6ICJVL0wiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICJsb3dlckxpbWl0IjogNywKICAgICJ1cHBlckxpbWl0IjogMzUsCiAgICAidW5pdCI6ICJVL0wiCiAgIH0sCiAgICJyZWZlcmVuY2VSYW5nZURpc3BsYXkiOiAiNy0zNSIsCiAgICJpbnRlcnByZXRhdGlvbkNvZGUiOiAiSEgiLAogICAib2JzZXJ2YXRpb25EYXRlIjogIjIwMjYtMDQtMTIiLAogICAibGFiUGFuZWxSZWNvcmRJZCI6ICJwbi0xMDUiCiAgfQogXQp9Cg=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+   "content": {
+    "base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPENsaW5pY2FsRG9jdW1lbnQgeG1sbnM9InVybjpobDctb3JnOnYzIiB4bWxuczp4c2k9Imh0dHA6Ly93d3cudzMub3JnLzIwMDEvWE1MU2NoZW1hLWluc3RhbmNlIj4KPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuMS4xIi8+PHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuMS4yIi8+CjxpZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xOS41Ljk5OTk5IiBleHRlbnNpb249ImNzLWZpeHR1cmUiLz48dGl0bGU+Q29udGludWl0eSBvZiBDYXJlIERvY3VtZW50PC90aXRsZT48ZWZmZWN0aXZlVGltZSB2YWx1ZT0iMjAyNjExMDEwOTAwMDAtMDUwMCIvPgo8cmVjb3JkVGFyZ2V0PjxwYXRpZW50Um9sZT48cGF0aWVudD48bmFtZT48Z2l2ZW4+Um9iaW48L2dpdmVuPjxmYW1pbHk+RXhhbXBsZTwvZmFtaWx5PjwvbmFtZT48L3BhdGllbnQ+PC9wYXRpZW50Um9sZT48L3JlY29yZFRhcmdldD4KPGN1c3RvZGlhbj48YXNzaWduZWRDdXN0b2RpYW4+PHJlcHJlc2VudGVkQ3VzdG9kaWFuT3JnYW5pemF0aW9uPjxuYW1lPkxha2VzaG9yZSBPbmNvbG9neSBBc3NvY2lhdGVzPC9uYW1lPjwvcmVwcmVzZW50ZWRDdXN0b2RpYW5Pcmdhbml6YXRpb24+PC9hc3NpZ25lZEN1c3RvZGlhbj48L2N1c3RvZGlhbj4KPGNvbXBvbmVudD48c3RydWN0dXJlZEJvZHk+PGNvbXBvbmVudD48c2VjdGlvbj48dGl0bGU+RU5DT1VOVEVSUzwvdGl0bGU+PHRleHQ+PHRhYmxlPjx0aGVhZD48dHI+PHRoPkVuY291bnRlcjwvdGg+PHRoPlBlcmZvcm1lcjwvdGg+PHRoPkxvY2F0aW9uPC90aD48dGg+RW5jb3VudGVyIGRhdGU8L3RoPjx0aD5EaWFnbm9zaXM8L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+PHRyPjx0ZD45OTIxNCBPZmZpY2UgdmlzaXQ8L3RkPjx0ZD5Eci4gQXZlcnkgUXVpbGw8L3RkPjx0ZD5MYWtlc2hvcmUgT25jb2xvZ3kgLSBNYWluPC90ZD48dGQ+MjAyNi0wMy0wMiAwODoxNTwvdGQ+PHRkPkM1MC45MTEgTWFsaWduYW50IG5lb3BsYXNtIG9mIGJyZWFzdDsgQzUwLjkxMSBNYWxpZ25hbnQgbmVvcGxhc20gb2YgYnJlYXN0PC90ZD48L3RyPjx0cj48dGQ+Q2hhcnQgYWN0aXZpdHk8L3RkPjx0ZD5Kb3JkYW4gUGlrZSwgUk48L3RkPjx0ZD48L3RkPjx0ZD4yMDI2LTAzLTA1PC90ZD48dGQ+PC90ZD48L3RyPjx0cj48dGQ+OTY0MTMgQ2hlbW8gaW5mdXNpb248L3RkPjx0ZD5Eci4gQXZlcnkgUXVpbGw8L3RkPjx0ZD5MYWtlc2hvcmUgT25jb2xvZ3kgLSBJbmZ1c2lvbjwvdGQ+PHRkPjIwMjYtMDMtMTYgMTA6MDA8L3RkPjx0ZD5aNTEuMTEgRW5jb3VudGVyIGZvciBjaGVtb3RoZXJhcHk8L3RkPjwvdHI+PHRyPjx0ZD45OTIyMyBJbml0aWFsIGhvc3BpdGFsIGNhcmU8L3RkPjx0ZD5Eci4gTW9yZ2FuIFZhbGU8L3RkPjx0ZD5IYXJib3IgUG9pbnQgSG9zcGl0YWw8L3RkPjx0ZD4yMDI2LTA0LTEwPC90ZD48dGQ+UjUwLjkgRmV2ZXI8L3RkPjwvdHI+PHRyPjx0ZD45OTIxMyBPZmZpY2UgdmlzaXQ8L3RkPjx0ZD5Kb3JkYW4gUGlrZSwgUk48L3RkPjx0ZD5MYWtlc2hvcmUgT25jb2xvZ3kgLSBNYWluPC90ZD48dGQ+MjAzNi0xMi0wNSAwOTowMDwvdGQ+PHRkPlowOSBGb2xsb3ctdXA8L3RkPjwvdHI+PC90Ym9keT48L3RhYmxlPjwvdGV4dD48L3NlY3Rpb24+PC9jb21wb25lbnQ+PGNvbXBvbmVudD48c2VjdGlvbj48dGl0bGU+UFJPQ0VEVVJFUzwvdGl0bGU+PHRleHQ+PHRhYmxlPjx0aGVhZD48dHI+PHRoPkRlc2NyaXB0aW9uPC90aD48dGg+RGF0ZSBhbmQgVGltZSAoUmFuZ2UpPC90aD48L3RyPjwvdGhlYWQ+PHRib2R5Pjx0cj48dGQ+TGFiIGRyYXcsIHZlbm91czwvdGQ+PHRkPjIwMjYtMDMtMDIgMDg6MjA8L3RkPjwvdHI+PHRyPjx0ZD5NRCBWaXNpdCBFc3QgMjVtaW48L3RkPjx0ZD4yMDI2LTAzLTAyIDA4OjE1PC90ZD48L3RyPjx0cj48dGQ+Q2hhcnQgQ2hlY2ssIHBhdGllbnQgcmVzdWx0czwvdGQ+PHRkPjIwMjYtMDMtMDU8L3RkPjwvdHI+PHRyPjx0ZD5JbmZ1c2lvbiwgY2hlbW8gMXN0IGhyPC90ZD48dGQ+MjAyNi0wMy0xNiAxMDowMDwvdGQ+PC90cj48dHI+PHRkPkluZnVzaW9uLCBjaGVtbyAxc3QgaHI8L3RkPjx0ZD4yMDI2LTAzLTE2IDExOjAwPC90ZD48L3RyPjx0cj48dGQ+Uk4gVmlzaXQgZm9sbG93LXVwPC90ZD48dGQ+MjAzNi0xMi0wNTwvdGQ+PC90cj48L3Rib2R5PjwvdGFibGU+PC90ZXh0Pjwvc2VjdGlvbj48L2NvbXBvbmVudD48Y29tcG9uZW50PjxzZWN0aW9uPjx0aXRsZT5NRURJQ0FUSU9OUzwvdGl0bGU+PHRleHQ+PHRhYmxlPjx0aGVhZD48dHI+PHRoPk1lZGljYXRpb25zPC90aD48dGg+SW5zdHJ1Y3Rpb25zPC90aD48dGg+RGF0ZTwvdGg+PHRoPlN0YXR1czwvdGg+PC90cj48L3RoZWFkPjx0Ym9keT48dHI+PHRkPk9uZGFuc2V0cm9uIDggbWcgdGFibGV0PC90ZD48dGQ+VGFrZSAxIHRhYmxldCBieSBtb3V0aCBldmVyeSA4IGhvdXJzIGFzIG5lZWRlZCBmb3IgbmF1c2VhPC90ZD48dGQ+MjAyNi0wMy0wMjwvdGQ+PHRkPkFjdGl2ZTwvdGQ+PC90cj48dHI+PHRkPkRleGFtZXRoYXNvbmUgNCBtZyB0YWJsZXQ8L3RkPjx0ZD5UYWtlIDIgdGFibGV0cyBieSBtb3V0aCB0aGUgZGF5IGFmdGVyIGluZnVzaW9uPC90ZD48dGQ+MjAyNi0wMy0xNjwvdGQ+PHRkPkNvbXBsZXRlZDwvdGQ+PC90cj48dHI+PHRkPkZpY3Rpb25hbCB1bmRhdGVkIGNyZWFtPC90ZD48dGQ+QXBwbHkgdHdpY2UgZGFpbHk8L3RkPjx0ZD48L3RkPjx0ZD5BY3RpdmU8L3RkPjwvdHI+PC90Ym9keT48L3RhYmxlPjwvdGV4dD48L3NlY3Rpb24+PC9jb21wb25lbnQ+PGNvbXBvbmVudD48c2VjdGlvbj48dGl0bGU+UFJPQkxFTVM8L3RpdGxlPjx0ZXh0Pjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5Qcm9ibGVtPC90aD48dGg+UHJvYmxlbSBUeXBlPC90aD48dGg+RGF0ZSBPYnNlcnZlZDwvdGg+PHRoPlN0YXR1czwvdGg+PC90cj48L3RoZWFkPjx0Ym9keT48dHI+PHRkPk1hbGlnbmFudCBuZW9wbGFzbSBvZiBicmVhc3Q8L3RkPjx0ZD5EaWFnbm9zaXM8L3RkPjx0ZD4yMDI2LTAyLTIwPC90ZD48dGQ+QWN0aXZlPC90ZD48L3RyPjx0cj48dGQ+SXJvbiBkZWZpY2llbmN5IGFuZW1pYTwvdGQ+PHRkPkRpYWdub3NpczwvdGQ+PHRkPjIwMjYtMDMtMDI8L3RkPjx0ZD5BY3RpdmU8L3RkPjwvdHI+PC90Ym9keT48L3RhYmxlPjwvdGV4dD48L3NlY3Rpb24+PC9jb21wb25lbnQ+PGNvbXBvbmVudD48c2VjdGlvbj48dGl0bGU+VklUQUwgU0lHTlM8L3RpdGxlPjx0ZXh0Pjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5PYnNlcnZhdGlvbjwvdGg+PHRoPlZhbHVlPC90aD48dGg+RGF0ZSBSZWNvcmRlZDwvdGg+PC90cj48L3RoZWFkPjx0Ym9keT48dHI+PHRkPkJvZHkgd2VpZ2h0PC90ZD48dGQ+MTUwIGxiPC90ZD48dGQ+MjAyNi0wMy0wMjwvdGQ+PC90cj48dHI+PHRkPkJvZHkgd2VpZ2h0PC90ZD48dGQ+NjcuNSBrZzwvdGQ+PHRkPjIwMjYtMDQtMDE8L3RkPjwvdHI+PHRyPjx0ZD5Cb2R5IGhlaWdodDwvdGQ+PHRkPjE2NSBjbTwvdGQ+PHRkPjIwMjYtMDMtMDI8L3RkPjwvdHI+PHRyPjx0ZD5IZWFydCByYXRlPC90ZD48dGQ+NzIgYnBtPC90ZD48dGQ+MjAyNi0wMy0wMjwvdGQ+PC90cj48dHI+PHRkPlN5c3RvbGljIGJsb29kIHByZXNzdXJlPC90ZD48dGQ+MTE4IG1tSGc8L3RkPjx0ZD4yMDI2LTAzLTAyPC90ZD48L3RyPjx0cj48dGQ+RGlhc3RvbGljIGJsb29kIHByZXNzdXJlPC90ZD48dGQ+NzYgbW1IZzwvdGQ+PHRkPjIwMjYtMDMtMDI8L3RkPjwvdHI+PHRyPjx0ZD5Cb2R5IHRlbXBlcmF0dXJlPC90ZD48dGQ+OTguNiBGPC90ZD48dGQ+MjAyNi0wMy0wMjwvdGQ+PC90cj48dHI+PHRkPkJvZHkgbWFzcyBpbmRleDwvdGQ+PHRkPjI0Ljgga2cvbTI8L3RkPjx0ZD4yMDI2LTAzLTAyPC90ZD48L3RyPjx0cj48dGQ+UGFpbiBzY29yZTwvdGQ+PHRkPjI8L3RkPjx0ZD4yMDI2LTAzLTAyPC90ZD48L3RyPjwvdGJvZHk+PC90YWJsZT48L3RleHQ+PC9zZWN0aW9uPjwvY29tcG9uZW50Pjxjb21wb25lbnQ+PHNlY3Rpb24+PHRpdGxlPldlaWdodCBlbnRyaWVzPC90aXRsZT48ZW50cnk+PG9ic2VydmF0aW9uIGNsYXNzQ29kZT0iT0JTIiBtb29kQ29kZT0iRVZOIj48Y29kZSBjb2RlPSIyOTQ2My03IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJCb2R5IHdlaWdodCIvPjxlZmZlY3RpdmVUaW1lIHZhbHVlPSIyMDI2MDMwMjA4NDUiLz48dmFsdWUgeHNpOnR5cGU9IlBRIiB2YWx1ZT0iNjguMSIgdW5pdD0ia2ciLz48L29ic2VydmF0aW9uPjwvZW50cnk+PC9zZWN0aW9uPjwvY29tcG9uZW50Pjwvc3RydWN0dXJlZEJvZHk+PC9jb21wb25lbnQ+CjwvQ2xpbmljYWxEb2N1bWVudD4K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/df0e7337420c13f8f5d40f6ce079d1b9",
+   "content": {
+    "base64": "Tm90IGEgZG9jdW1lbnQgdGhlIGV4cG9ydCBuYW1lcy4K"
+   }
+  }
+ ]
+}

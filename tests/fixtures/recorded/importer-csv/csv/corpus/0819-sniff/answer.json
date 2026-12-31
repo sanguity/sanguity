@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-10-01 23:59:59.5",
+    "Glucose",
+    "140",
+    "",
+    "two lines"
+   ],
+   [
+    "2001-12-13",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "",
+    "two lines"
+   ],
+   [
+    "2002-07-01",
+    "Hemoglobin",
+    "<5",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "31/31/2025",
+    "",
+    "18,1 g/dL H",
+    "ng/mL",
+    ""
+   ],
+   [
+    "12-May-04 8:15 PM",
+    "Kalium",
+    "1O.2",
+    "mg/dL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

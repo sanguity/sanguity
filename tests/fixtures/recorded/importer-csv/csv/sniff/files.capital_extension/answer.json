@@ -1,0 +1,25 @@
+{
+ "L.CSV": {
+  "headers": [
+   "When",
+   "What",
+   "How much"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much"
+  ],
+  "files": {
+   "L.CSV": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "A",
+    "1"
+   ]
+  ],
+  "guess": {}
+ }
+}

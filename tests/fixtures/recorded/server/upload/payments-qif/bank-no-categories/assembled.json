@@ -1,0 +1,223 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-03-02",
+    "payee": "POS DEBIT LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:ca6c78b687dde3b9"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "POS DEBIT HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:70a9402816ec2a20"
+   },
+   {
+    "d": "2026-03-09",
+    "payee": "CHECK 1042",
+    "group": "Medical bills",
+    "amount": 95.0,
+    "account": "",
+    "memo": "Check 1042",
+    "est": false,
+    "key": "payments-qif:h:6dbade904b91e09f"
+   },
+   {
+    "d": "2026-03-25",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "",
+    "memo": "RX 0042",
+    "est": false,
+    "key": "payments-qif:h:9ac2c6ed82754aa4"
+   },
+   {
+    "d": "2026-03-27",
+    "payee": "ATM WITHDRAWAL",
+    "group": "Medical bills",
+    "amount": 60.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8ef1aab690c63ca2"
+   },
+   {
+    "d": "2026-03-31",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:2ef962cf8b0171c5"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": [],
+ "oop": {
+  "payments": [
+   {
+    "i": 0,
+    "key": "payments-qif:h:ca6c78b687dde3b9",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 1,
+    "key": "payments-qif:h:70a9402816ec2a20",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 2,
+    "key": "payments-qif:h:6dbade904b91e09f",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 3,
+    "key": "payments-qif:h:9ac2c6ed82754aa4",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 4,
+    "key": "payments-qif:h:8ef1aab690c63ca2",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 5,
+    "key": "payments-qif:h:2ef962cf8b0171c5",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   }
+  ],
+  "claims": [],
+  "plans": [],
+  "years": [
+   {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "plan": null,
+    "deductible": null,
+    "oop": null,
+    "familyDeductible": null,
+    "familyOop": null,
+    "towardDeductible": 0,
+    "share": 0,
+    "claims": [],
+    "noSplit": 0,
+    "insurancePaid": 0,
+    "claimCount": 0,
+    "paid": 1743.7,
+    "premiums": 0,
+    "notPaid": 0,
+    "unpaidShares": 0,
+    "unpaidBills": 0,
+    "hsa": 0,
+    "fsa": 0,
+    "outOfPocket": 1743.7
+   }
+  ],
+  "bills": []
+ },
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

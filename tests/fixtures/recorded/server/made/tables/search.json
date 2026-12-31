@@ -1,0 +1,405 @@
+{
+ "queries": [
+  {
+   "q": "a",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made",
+   "events": [
+    11,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "BET4zSxlxzofrqeim7ddLQ",
+     "snippet": "A made-up pdf page.",
+     "short": "A made-up pdf page."
+    },
+    {
+     "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+     "snippet": "A made-up png page.",
+     "short": "A made-up png page."
+    }
+   ],
+   "words": {
+    "events": [
+     11,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "BET4zSxlxzofrqeim7ddLQ",
+      "words": [
+       "made"
+      ],
+      "snippet": "A made-up pdf page."
+     },
+     {
+      "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+      "words": [
+       "made"
+      ],
+      "snippet": "A made-up png page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "made-up",
+   "events": [
+    11,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "BET4zSxlxzofrqeim7ddLQ",
+     "snippet": "A made-up pdf page.",
+     "short": "A made-up pdf page."
+    },
+    {
+     "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+     "snippet": "A made-up png page.",
+     "short": "A made-up png page."
+    }
+   ],
+   "words": {
+    "events": [
+     11,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "BET4zSxlxzofrqeim7ddLQ",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "A made-up pdf page."
+     },
+     {
+      "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "A made-up png page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "Made UP",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": [
+     {
+      "doc": "BET4zSxlxzofrqeim7ddLQ",
+      "words": [
+       "made",
+       "up"
+      ],
+      "snippet": "A made-up pdf page."
+     },
+     {
+      "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+      "words": [
+       "made",
+       "up"
+      ],
+      "snippet": "A made-up png page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "a  made-up\npage",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": [
+     {
+      "doc": "BET4zSxlxzofrqeim7ddLQ",
+      "words": [
+       "a",
+       "made-up",
+       "page"
+      ],
+      "snippet": "A made-up pdf page."
+     },
+     {
+      "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+      "words": [
+       "a",
+       "made-up",
+       "page"
+      ],
+      "snippet": "A made-up png page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "page",
+   "events": [
+    11,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "BET4zSxlxzofrqeim7ddLQ",
+     "snippet": "A made-up pdf page.",
+     "short": "A made-up pdf page."
+    },
+    {
+     "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+     "snippet": "A made-up png page.",
+     "short": "A made-up png page."
+    }
+   ],
+   "words": {
+    "events": [
+     11,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "BET4zSxlxzofrqeim7ddLQ",
+      "words": [
+       "page"
+      ],
+      "snippet": "A made-up pdf page."
+     },
+     {
+      "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+      "words": [
+       "page"
+      ],
+      "snippet": "A made-up png page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "resume",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "R\u00c9SUM\u00c9",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe lodz",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "naive facade",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "visit note",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "receipt pharmacy",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "nothing has this",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up ",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": [
+     {
+      "doc": "BET4zSxlxzofrqeim7ddLQ",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "A made-up pdf page."
+     },
+     {
+      "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "A made-up png page."
+     }
+    ]
+   }
+  }
+ ],
+ "names": [
+  "Dr. Casey Fairweather",
+  "Maple Grove Family Practice",
+  "Maple Grove Clinic",
+  "Maple Grove Hospital, 4 West"
+ ],
+ "rules": [
+  {
+   "doc": "BET4zSxlxzofrqeim7ddLQ",
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+   "matches": [
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "tr1S7kHzWkHWPU8IwJZ81w",
+   "matches": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ]
+  }
+ ],
+ "kept": [],
+ "suggested": [
+  {
+   "doc": "BET4zSxlxzofrqeim7ddLQ",
+   "suggest": {
+    "title": "A made-up pdf page."
+   }
+  },
+  {
+   "doc": "qxNr3IwwcxeXfmbM0z4QjQ",
+   "suggest": {
+    "title": "A made-up png page."
+   }
+  }
+ ]
+}

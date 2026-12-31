@@ -1,0 +1,95 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": []
+    },
+    "preps": []
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2025-04-01",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "Made ranged",
+       "unit": "mg/dL",
+       "d": "2026-02-07",
+       "value": "100",
+       "range": "70\u201399",
+       "flag": "High",
+       "in": false
+      },
+      {
+       "name": "Made elsewhere",
+       "unit": "mg/dL",
+       "d": "2026-02-09",
+       "value": "105",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made unchanged",
+       "unit": "mg/dL",
+       "d": "2026-02-07",
+       "value": "100",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made unsure",
+       "unit": "mg/dL",
+       "d": "2026-02-05",
+       "value": "105",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made older",
+       "unit": "mg/dL",
+       "d": "2026-02-03",
+       "value": "100",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Made updated",
+       "unit": "mg/dL",
+       "d": "2026-02-01",
+       "value": "105",
+       "range": "",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {},
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

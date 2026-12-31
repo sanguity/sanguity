@@ -1,0 +1,393 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "settings",
+    "detail": {
+     "setting": "person.birthDate",
+     "label": "Birth date"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 3,
+     "bytes": 273
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-06",
+      "to": "2026-01-06"
+     },
+     "samples": {
+      "events": {
+       "visit": [
+        {
+         "t": "2026-01-06T10:00:00",
+         "title": "Eye exam"
+        }
+       ]
+      },
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {
+       "Visits": [
+        [
+         "Eye exam",
+         null,
+         "2026-01-06T10:00:00",
+         null
+        ]
+       ]
+      },
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-01-06",
+      "to": "2026-01-06",
+      "chosen": [],
+      "back": null,
+      "meds": [],
+      "until": "2026-12-11T11:03",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [
+        [
+         "Sex",
+         "Male"
+        ]
+       ],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [
+        "birth date"
+       ],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": [
+        "1986-03-14",
+        "2015-05-02"
+       ],
+       "may": true,
+       "export": {
+        "rows": [
+         [
+          "Birth date",
+          "Mar 14, 1986"
+         ],
+         [
+          "Sex",
+          "Male"
+         ]
+        ],
+        "doses": 0,
+        "today": [
+         null,
+         0
+        ],
+        "doses_stay": 0,
+        "stay": false,
+        "stays": [],
+        "unfit": [],
+        "ranges_stay": false,
+        "judged": false,
+        "everyone": false,
+        "becomes": null,
+        "left": [],
+        "unknown": 0,
+        "born": [
+         "1986-03-14",
+         "2015-05-02"
+        ],
+        "may": true
+       }
+      },
+      "whose": {
+       "text": [
+        "This upload says its records are of someone born Mar 14, 1986.",
+        "This profile's birth date is another: May 2, 2015."
+       ],
+       "sure": false
+      }
+     },
+     "people": {
+      "text": [
+       "This upload says its records are of someone born Mar 14, 1986.",
+       "This profile's birth date is another: May 2, 2015."
+      ],
+      "differs": true
+     },
+     "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;about.10.<hash>;0;America/Chicago;0.0;0.0;0.0;labmaps.0.1;units.0.0.0;rule.6",
+     "title": "Sanguity-export.zip",
+     "answers": {
+      "born": [
+       "df8f5e8b97faecba",
+       "other"
+      ]
+     }
+    },
+    "import_id": null,
+    "created": 1797008580,
+    "started": 1797008580,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Born",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "70e1ba4e18d438c6841fa863005cab81"
+   }
+  ]
+ },
+ "settings": {
+  "new": [
+   {
+    "id": 3,
+    "key": "person.birthDate",
+    "profile_id": 1,
+    "user_id": null,
+    "value": null,
+    "sealed": "2015-05-02",
+    "changed": 1797008520,
+    "changed_by": 1
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "profiles",
+    "seq": 1
+   },
+   {
+    "name": "uploads",
+    "seq": 1
+   },
+   {
+    "name": "jobs",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008580,
+    "created_by": 1,
+    "state": "ready",
+    "files": 3,
+    "bytes": 273,
+    "manifest": [
+     {
+      "f": "6c2882a6857d7f37f82592de18849853",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "fae0d7bfaee6448e2e42b943f3663559",
+      "p": "data.json",
+      "n": 168,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "63eaa674c83b1203bde4afdac1ea807d",
+      "p": "settings.json",
+      "n": 88,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/previews/1",
+   "sealed": true,
+   "text": "{\"importer\":\"sanguity\",\"data\":{\"events\":[{\"id\":1,\"t\":\"2026-01-06T10:00:00\",\"k\":\"visit\",\"title\":\"Eye exam\",\"key\":\"fict:visit:1\"}],\"details\":{},\"labs\":[],\"costs\":[],\"corrections\":{}},\"watch\":null,\"paths\":[\"README.txt\",\"data.json\",\"settings.json\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":null,\"about\":{\"values\":{\"person.birthDate\":\"1986-03-14\",\"person.sex\":\"male\"},\"units\":null,\"left\":[],\"unknown\":0},\"people\":[{\"name\":\"\",\"born\":\"1986-03-14\"}]}"
+  },
+  {
+   "path": "profiles/1/uploads/1/6c2882a6857d7f37f82592de18849853",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/1/uploads/1/fae0d7bfaee6448e2e42b943f3663559",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 1, \"t\": \"2026-01-06T10:00:00\", \"k\": \"visit\", \"title\": \"Eye exam\", \"key\": \"fict:visit:1\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/1/uploads/1/63eaa674c83b1203bde4afdac1ea807d",
+   "sealed": true,
+   "text": "{\"_format\": \"sanguity-settings/3\", \"person\": {\"birthDate\": \"1986-03-14\", \"sex\": \"male\"}}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

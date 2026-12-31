@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20000228",
+    "Sodium",
+    "140",
+    "min",
+    "xxxxx"
+   ],
+   [
+    "20010904",
+    "Zorb",
+    "4",
+    "normal",
+    "normal"
+   ],
+   [
+    "2002-10-01",
+    "Glucose",
+    "4.1",
+    "min",
+    "two lines"
+   ],
+   [
+    "200312270830",
+    "Glucose",
+    "18,1 g/dL H",
+    "H",
+    "normal"
+   ],
+   [
+    "2004-06-12",
+    "Creatinine",
+    "4",
+    "min",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

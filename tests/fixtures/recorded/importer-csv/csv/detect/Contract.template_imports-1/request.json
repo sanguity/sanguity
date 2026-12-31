@@ -1,0 +1,14 @@
+{
+ "importer": "csv",
+ "files": [
+  "template.csv"
+ ],
+ "call": "detect",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

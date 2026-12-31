@@ -1,0 +1,169 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-03-02",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1234.56,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:6841b8d9f9c3192b"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Giro \u20264471",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-qif:h:5bac9b00a585fe2b"
+   },
+   {
+    "d": "2026-03-16",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8713f5fae4f30adb"
+   },
+   {
+    "d": "2026-03-25",
+    "payee": "EXAMPLE EMPLOYER (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -1850.0,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:a9bd5fb727fdc206"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": [],
+ "oop": {
+  "payments": [
+   {
+    "i": 0,
+    "key": "payments-qif:h:6841b8d9f9c3192b",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 1,
+    "key": "payments-qif:h:5bac9b00a585fe2b",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 2,
+    "key": "payments-qif:h:8713f5fae4f30adb",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 3,
+    "key": "payments-qif:h:a9bd5fb727fdc206",
+    "src": "qif",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   }
+  ],
+  "claims": [],
+  "plans": [],
+  "years": [
+   {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "plan": null,
+    "deductible": null,
+    "oop": null,
+    "familyDeductible": null,
+    "familyOop": null,
+    "towardDeductible": 0,
+    "share": 0,
+    "claims": [],
+    "noSplit": 0,
+    "insurancePaid": 0,
+    "claimCount": 0,
+    "paid": -562.94,
+    "premiums": 0,
+    "notPaid": 0,
+    "unpaidShares": 0,
+    "unpaidBills": 0,
+    "hsa": 0,
+    "fsa": 0,
+    "outOfPocket": -562.94
+   }
+  ],
+  "bills": []
+ },
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

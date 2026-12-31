@@ -1,0 +1,53 @@
+{
+ "suggestions": [
+  {
+   "key": "a1bffbc1cab68095",
+   "section": "details",
+   "text": "80.0 kg (176 lb) on Mar 4, 2025",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "417f7d135abc034b",
+   "section": "medications",
+   "text": "Atorvastatin 20 mg tablet: Take 1 tablet by mouth daily",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fe6b4246925b7b94",
+   "section": "conditions",
+   "text": "Hyperlipidemia",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "45b027a1444c7251",
+   "section": "careteam",
+   "text": "Dr. Casey Rivera, Maple Grove Clinic",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

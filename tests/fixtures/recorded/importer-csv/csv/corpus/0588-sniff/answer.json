@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-07-04",
+    "Hemoglobin",
+    "Positive",
+    "3.5",
+    "17,5"
+   ],
+   [
+    "2001-03-25",
+    "Zorb",
+    "18,1 g/dL H",
+    "10",
+    "5.1"
+   ],
+   [
+    "28 Aug 2002",
+    "CRP",
+    "140",
+    "10",
+    "5.1"
+   ],
+   [
+    "11-03-03",
+    "Hemoglobin",
+    "140",
+    "3,5",
+    "5.1"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

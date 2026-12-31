@@ -1,0 +1,571 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "document": 2,
+     "imaging": 1,
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "stay": 1,
+     "visit": 1
+    },
+    "series": 6,
+    "results": 6,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 2
+   },
+   "samples": {
+    "events": {
+     "document": [
+      {
+       "t": "2025-06-13T15:00:00-05:00",
+       "title": "Discharge summary"
+      },
+      {
+       "t": "2025-06-11T08:00:00-05:00",
+       "title": "XR chest 2 views"
+      }
+     ],
+     "imaging": [
+      {
+       "t": "2025-06-11T08:00:00-05:00",
+       "title": "XR chest 2 views"
+      }
+     ],
+     "immunization": [
+      {
+       "t": "2025-10-01T12:00:00",
+       "title": "Influenza vaccine"
+      }
+     ],
+     "lab": [
+      {
+       "t": "2025-03-04T09:45:00-06:00",
+       "title": "4 lab results"
+      }
+     ],
+     "med": [
+      {
+       "t": "2025-03-04T10:05:00-06:00",
+       "title": "Atorvastatin 20 mg tablet"
+      }
+     ],
+     "stay": [
+      {
+       "t": "2025-06-10T21:40:00-05:00",
+       "title": "Hospital stay \u00b7 Riverside General Hospital"
+      }
+     ],
+     "visit": [
+      {
+       "t": "2025-03-04T09:30:00-06:00",
+       "title": "Office visit"
+      }
+     ]
+    },
+    "results": [
+     {
+      "t": "2025-03-04T09:50:00-06:00",
+      "name": "Color of Urine",
+      "value": "Yellow",
+      "unit": ""
+     },
+     {
+      "t": "2025-03-04T09:45:00-06:00",
+      "name": "Hemoglobin",
+      "value": "12.1",
+      "unit": "g/dL"
+     },
+     {
+      "t": "2025-03-04T09:45:00-06:00",
+      "name": "LDL Cholesterol",
+      "value": "162",
+      "unit": "mg/dL"
+     }
+    ],
+    "allergies": [],
+    "problems": [
+     {
+      "t": "2025-06-10",
+      "title": "Pneumonia"
+     },
+     {
+      "t": "2024-11-20",
+      "title": "Hyperlipidemia"
+     }
+    ],
+    "upcoming": [
+     {
+      "t": "2099-01-15T10:00:00-06:00",
+      "title": "Follow-up visit"
+     }
+    ],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2025-03-04",
+    "to": "2025-10-01"
+   },
+   "total": {
+    "events": 8,
+    "kinds": {
+     "document": 2,
+     "imaging": 1,
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "stay": 1,
+     "visit": 1
+    },
+    "series": 6,
+    "results": 6,
+    "problems": 2,
+    "upcoming": 1
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [
+    {
+     "ref": "s:5",
+     "name": "Color of Urine",
+     "unit": "",
+     "loinc": "5778-6",
+     "n": 1,
+     "suggestions": [],
+     "before": null
+    }
+   ],
+   "lab_targets": [
+    {
+     "name": "Albumin",
+     "unit": ""
+    },
+    {
+     "name": "Alkaline Phosphatase",
+     "unit": ""
+    },
+    {
+     "name": "ALT",
+     "unit": ""
+    },
+    {
+     "name": "Amylase",
+     "unit": ""
+    },
+    {
+     "name": "Antithrombin Activity",
+     "unit": ""
+    },
+    {
+     "name": "AST",
+     "unit": ""
+    },
+    {
+     "name": "Automated Abs Neutrophil Cnt",
+     "unit": ""
+    },
+    {
+     "name": "Bands Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Bands Relative",
+     "unit": ""
+    },
+    {
+     "name": "Basophils %",
+     "unit": ""
+    },
+    {
+     "name": "Basophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Relative",
+     "unit": ""
+    },
+    {
+     "name": "BUN",
+     "unit": ""
+    },
+    {
+     "name": "Calcium",
+     "unit": ""
+    },
+    {
+     "name": "Chloride, Blood",
+     "unit": ""
+    },
+    {
+     "name": "CKD-EPI eGFR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR (log)",
+     "unit": ""
+    },
+    {
+     "name": "CO2",
+     "unit": ""
+    },
+    {
+     "name": "Creatinine",
+     "unit": ""
+    },
+    {
+     "name": "CRP",
+     "unit": ""
+    },
+    {
+     "name": "D-Dimer",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils %",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Ferritin",
+     "unit": ""
+    },
+    {
+     "name": "Fibrinogen",
+     "unit": ""
+    },
+    {
+     "name": "Glucose, Blood",
+     "unit": ""
+    },
+    {
+     "name": "HDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Hematocrit",
+     "unit": ""
+    },
+    {
+     "name": "Hemoglobin",
+     "unit": ""
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis B Surface Antigen",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis C Virus Antibody",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "INR",
+     "unit": ""
+    },
+    {
+     "name": "LD",
+     "unit": ""
+    },
+    {
+     "name": "LDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Lipase",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Magnesium",
+     "unit": ""
+    },
+    {
+     "name": "MCH",
+     "unit": ""
+    },
+    {
+     "name": "MCHC",
+     "unit": ""
+    },
+    {
+     "name": "MCV",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Neutrophils %",
+     "unit": ""
+    },
+    {
+     "name": "Non-HDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "NRBC",
+     "unit": ""
+    },
+    {
+     "name": "NRBC Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Platelet Count",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "PTT",
+     "unit": ""
+    },
+    {
+     "name": "RBC",
+     "unit": ""
+    },
+    {
+     "name": "Segs Relative",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Squamous Epithelial Cells, UA",
+     "unit": ""
+    },
+    {
+     "name": "Total Bilirubin",
+     "unit": ""
+    },
+    {
+     "name": "Total Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Total Protein",
+     "unit": ""
+    },
+    {
+     "name": "Triglycerides",
+     "unit": ""
+    },
+    {
+     "name": "TSH",
+     "unit": ""
+    },
+    {
+     "name": "Vitamin D, 25-Hydroxy",
+     "unit": ""
+    },
+    {
+     "name": "WBC",
+     "unit": ""
+    }
+   ],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": true,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [
+    "Skipped 1 record of kinds Sanguity doesn't import yet: social history notes (such as smoking) (1).",
+    "Skipped 1 attachment stored inside the records themselves; only attachments that come as separate files in the upload are imported for now."
+   ],
+   "people": {
+    "text": [
+     "This upload says its records are of Robin Example, born Apr 2, 1980.",
+     "This profile has another name: Fictional."
+    ],
+    "differs": true
+   },
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "fhir",
+  "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+  "counts": {
+   "events": 8,
+   "kinds": {
+    "document": 2,
+    "imaging": 1,
+    "immunization": 1,
+    "lab": 1,
+    "med": 1,
+    "stay": 1,
+    "visit": 1
+   },
+   "series": 6,
+   "results": 6,
+   "problems": 2,
+   "upcoming": 1,
+   "documents": 2
+  },
+  "samples": null,
+  "range": {
+   "from": "2025-03-04",
+   "to": "2025-10-01"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [
+   "Skipped 1 record of kinds Sanguity doesn't import yet: social history notes (such as smoking) (1).",
+   "Skipped 1 attachment stored inside the records themselves; only attachments that come as separate files in the upload are imported for now."
+  ],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-10-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 20.0,
+    "account": "Savings \u20260002",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-ofx:h:345b1eff2f1e8518",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 20.0,
+    "account": "Savings \u20260002",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-ofx:h:345b1eff2f1e8518:2",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-09",
+    "payee": "Harbor Market (fictional)",
+    "group": "Medical bills",
+    "amount": 7.5,
+    "account": "Savings \u20260002",
+    "memo": "Snacks",
+    "est": false,
+    "key": "payments-ofx:h:d6fb866899708796",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

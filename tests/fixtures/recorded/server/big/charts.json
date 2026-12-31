@@ -1,0 +1,210 @@
+{
+ "summarised": {
+  "0 Neutrophils (absolute) K/\u00b5L 0": {
+   "count": 11,
+   "sha256": "a2f54352b2f477850c82e76bca8bf18a1f1b32e8274c1458fbcb86d686aa59e2"
+  },
+  "0 Hemoglobin g/dL 1": {
+   "count": 11,
+   "sha256": "3c87ab33ef9db92ccbc903847969d9cd6829f2cbf6d2dcdd55952441be2e0cbd"
+  },
+  "0 Lymphocytes (absolute) K/\u00b5L 2": {
+   "count": 11,
+   "sha256": "8e5fb47110df229115b75f6c12291d649228cbbee907c8250fdcbe6f466808de"
+  },
+  "0 Platelets K/\u00b5L 3": {
+   "count": 11,
+   "sha256": "d19a2038596130f48a6aaaa3bdf394ee623bac53564579f1dd46235cee2b0c10"
+  },
+  "0 WBC K/\u00b5L 4": {
+   "count": 11,
+   "sha256": "bb472012e21d17395ba7029c9c6890f9f6cae9d6dfdedec513661b02fc280b32"
+  },
+  "0 ALT U/L 5": {
+   "count": 11,
+   "sha256": "b5f6c7c3ab1c8453252e40fe6814677c874da21422389dd002545b5e4e6c2895"
+  },
+  "0 AST U/L 6": {
+   "count": 11,
+   "sha256": "620e1bf560812c9f09b5f5fc08adde1e13567b74dc9aa205f0f8ec3358cb4656"
+  },
+  "0 Bilirubin (total) mg/dL 7": {
+   "count": 11,
+   "sha256": "2eb1c80cfc44f2a59049d891ae9381454fb16b17792869e79cb3baf716373367"
+  },
+  "0 Creatinine mg/dL 8": {
+   "count": 11,
+   "sha256": "97ca6e253767c47fcb40c2892a571e721b23f8bdb4c59063cf692fb71d629fd4"
+  },
+  "0 Potassium mmol/L 9": {
+   "count": 11,
+   "sha256": "f21ba99c015bd424a5a4e975150c84cc84e734f920463f4aaf18b7dad00f6c5f"
+  },
+  "0 Sodium mmol/L 10": {
+   "count": 11,
+   "sha256": "2b603316b9eb66e3e7ee52f1f598d448adf1dae806f7271c9c58980934f22118"
+  },
+  "0 Magnesium mg/dL 11": {
+   "count": 11,
+   "sha256": "d49a932e25744ccd26a1e2b54fc15d9974d6db368d93e41bf9d7d764f262dacd"
+  },
+  "0 BUN mg/dL 12": {
+   "count": 11,
+   "sha256": "e77e286ca5f26958f3163b07fed937ccfff5526c2bc21bec9541d42d4f898a70"
+  },
+  "0 CO2, Blood mmol/L 13": {
+   "count": 11,
+   "sha256": "31f3e0e9c5af19f96cdc438c0d27223dd9be6482fec7814d7e8b6af7d2e9917a"
+  },
+  "0 Calcium mg/dL 14": {
+   "count": 11,
+   "sha256": "8e4dc25107463210948d2d564a71aa1e3f9f64a0434a763507e65955530df829"
+  },
+  "0 Chloride mmol/L 15": {
+   "count": 11,
+   "sha256": "db0b54ee47e5efb48368d16667caea21dcd2f9b3f90e2ae3267cd27b0cd28733"
+  },
+  "0 Hematocrit % 16": {
+   "count": 11,
+   "sha256": "afe36d7829510c6270459193bd246ccb77d1861534caaaa2e4083a43e760771a"
+  },
+  "0 MCH pg 17": {
+   "count": 11,
+   "sha256": "098afa41484d99687ef4b4f21dff3cb67f10723e2058df26bb60aedf0e5a67ac"
+  },
+  "0 MCV fL 18": {
+   "count": 11,
+   "sha256": "391baa33cb9946dbd56d6f73888f05245ab0bccc76cd9cb180a22b46bbae2525"
+  },
+  "0 RBC M/\u00b5L 19": {
+   "count": 11,
+   "sha256": "5c12ef070fa354ee5ae9763abc96415c1d6aaf30dc806a89693772b12eb30b6a"
+  },
+  "0 RDW % 20": {
+   "count": 11,
+   "sha256": "817ea376f34a8f0f93838f18d794066541a0c5ee4697b40767603f1917d02d8d"
+  },
+  "0 eGFR mL/min/1.73m\u00b2 21": {
+   "count": 11,
+   "sha256": "b407d8dac38f35e1fb917d3104251378b1220e0cfec952becae51463800cb670"
+  },
+  "0 Blood pressure, diastolic mmHg 22": {
+   "count": 11,
+   "sha256": "9a008db9835e88f171d25c690c672b027d6b69256d443b205d2cc1a8bd891f6b"
+  },
+  "0 Blood pressure, systolic mmHg 23": {
+   "count": 11,
+   "sha256": "ffb5ec989d63a9a1aa74e651f7cbbf31ba6e3e041ac585ce77bc50b97e2306c5"
+  },
+  "0 SpO2 (clinic) % 24": {
+   "count": 11,
+   "sha256": "23d1d96f70c4d258158801aba30df83602853795b536c52f34305042c53aa1eb"
+  },
+  "0 Temperature \u00b0F 25": {
+   "count": 11,
+   "sha256": "58cc4dc8689236f435a8636365fc1321ae3ba1ecb424d0e0adfd321efa220075"
+  },
+  "0 Urine pH  26": {
+   "count": 11,
+   "sha256": "cd69c8de2e6ac3b52088e4f548bf76f313d01e9cfd2d29292fb579bfe1e2ecba"
+  },
+  "0 HDL cholesterol mg/dL 27": {
+   "count": 11,
+   "sha256": "39cf95b5e4af4bdc48afbf1bd3bffaca64f6f10c9f490cae63ced55d971ef2cd"
+  },
+  "0 Iron \u00b5g/dL 28": {
+   "count": 11,
+   "sha256": "2f658026c3f4d0e1bbdcf536b1e466a17bedb0a36e2effa22db82d577eb054eb"
+  },
+  "0 Vitamin B12 pg/mL 29": {
+   "count": 11,
+   "sha256": "593928b03e892cf4fbb8194d372f923ab54aabc2ec874496bc650c0ebeeedd91"
+  },
+  "0 Hemoglobin A1c % 30": {
+   "count": 11,
+   "sha256": "22153a9e36e0d7287cce70fc1d106dccfedcb531180c29b034c88d8604633ff9"
+  },
+  "0 TSH \u00b5IU/mL 31": {
+   "count": 11,
+   "sha256": "3b35cf8aa0fc3c0dc6ed6cf88900484e43f889c723f9c52941d7ed1294149f31"
+  },
+  "0 Cholesterol (total) mg/dL 32": {
+   "count": 11,
+   "sha256": "ea02b0d44a27debc730fa3dccedcc3f94b7e9ed10ef120f1727dde09a2516e8f"
+  },
+  "0 Urine Specific Gravity  33": {
+   "count": 11,
+   "sha256": "71c8e6d2918d5465b43912019100d95945e6f649cca7ce1b86c27558a6758da8"
+  },
+  "0 Albumin g/dL 34": {
+   "count": 11,
+   "sha256": "dfecf4046ffd23163a9785c77ce42c87b3a85588a531b96df40fcaf024fda70c"
+  },
+  "0 C-Reactive Protein mg/L 35": {
+   "count": 11,
+   "sha256": "d4b852030ccab7c6d28c6506bf468d5d2b83e10dcb02daa1a25f84202e84f388"
+  },
+  "0 Ferritin ng/mL 36": {
+   "count": 11,
+   "sha256": "fc45bd8e71bc6613d43caf95a0a82db29648b0e683bfb15c7cd3533d88ee8ffb"
+  },
+  "0 Alkaline phosphatase U/L 37": {
+   "count": 11,
+   "sha256": "61cb20b878167f769cb5b889ea242b398ff445e27f7076bd0927aa575bd55b8c"
+  },
+  "0 Phosphorus mg/dL 38": {
+   "count": 11,
+   "sha256": "e1c89ee26b89b8c2cc9eb3182d79a5fe5891f732662517676e3194d166435515"
+  },
+  "0 TIBC \u00b5g/dL 39": {
+   "count": 11,
+   "sha256": "f4d461e5a16608303765dd31995d8ef053919c3c173aace88196f19fd807fe4d"
+  },
+  "0 Vitamin D (25-hydroxy) ng/mL 40": {
+   "count": 11,
+   "sha256": "fac6dbbd2382e39a9879cbad8da26cbb8f7cccd00372d0720fee14ee1cb66ffd"
+  },
+  "0 LDL cholesterol mg/dL 41": {
+   "count": 11,
+   "sha256": "81b0020ab72678f62c44ab90a9fb974a9c37a4c55a1afe7ef9ebff10157a182b"
+  },
+  "0 Triglycerides mg/dL 42": {
+   "count": 11,
+   "sha256": "f01a0f5331f456fa898b7b9acd7882c287cda29bacaf48ecd56d32a18b77b7ba"
+  },
+  "0 PSA ng/mL 43": {
+   "count": 11,
+   "sha256": "c355300a897cc5762df7b81c1a594f8027b42300c5fdf4594159e81b12826db8"
+  },
+  "0 Transferrin Saturation % 44": {
+   "count": 11,
+   "sha256": "20c7780582d89bf1609425b94fec0813967c599e5084e296f3b2d98615f874c0"
+  },
+  "0 LDH U/L 45": {
+   "count": 11,
+   "sha256": "d0001b2c5b80bf06ee292e3afdd431c64d8d9cd18263593d45ea813dcd713a11"
+  },
+  "0 Free T4 ng/dL 46": {
+   "count": 11,
+   "sha256": "2b4a649b8ed95bd36b96ee0ee5ce3fe7ffde4db9bf898e2244959b4d762acbff"
+  },
+  "0 Glucose, Fasting mg/dL 47": {
+   "count": 11,
+   "sha256": "d44f634b50928b3fea537364fecc0b9ba50d2f586019022b8afc3567dbeff196"
+  },
+  "0 Uric Acid mg/dL 48": {
+   "count": 11,
+   "sha256": "cb7582e05f04904defca566f6217458bf5b13b92c81213e2a15b91036f0bd317"
+  },
+  "0 Sed Rate mm/hr 49": {
+   "count": 11,
+   "sha256": "499e060c109078923f6c99b058a5550683a058d93e5c2c4051fea21262714a61"
+  },
+  "0 Protein (total) g/dL 50": {
+   "count": 11,
+   "sha256": "8f62c395fdf93b215df6b5d3b5577aed34f7080a5375e427429b3753dc6836f2"
+  }
+ },
+ "sha256": "9e2004fa73730ba5ccd02c753baf6f52a7d727fd1adb99bb23cc375792d797c7",
+ "random": []
+}

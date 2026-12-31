@@ -1,0 +1,99 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-08T08:15:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "CMP",
+    "key": "csv:h:a90e86300edaa093",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-08T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2000-11-08",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Zorb",
+    "collected": "2000-11-08 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4.1",
+      "x10^3/uL",
+      ">=10",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "x10^3/uL",
+    "panel": "CMP",
+    "n": 1,
+    "pts": [
+     [
+      "2000-11-08T08:15:00",
+      4.1,
+      10,
+      null,
+      "L",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  }
+ ],
+ "dates": {
+  "l.csv": {
+   "/": {
+    "sample": "11/08/00",
+    "items": [
+     "8 November 2000, month first",
+     "11 August 2000, day first"
+    ],
+    "n": 1,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

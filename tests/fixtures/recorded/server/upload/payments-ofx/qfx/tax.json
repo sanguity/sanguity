@@ -1,0 +1,71 @@
+{
+ "years": [
+  {
+   "preview": {
+    "year": 2026,
+    "start": 1,
+    "label": "2026",
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "total": 244.89,
+    "count": 5,
+    "care": 244.89,
+    "careCount": 5,
+    "premiums": 0,
+    "premiumCount": 0,
+    "receipts": 0,
+    "missing": 5
+   },
+   "filename": "sanguity-tax-year-2026.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2026",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $244.89 in 5 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $244.89 in 5 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 5) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 626.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 608.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 608.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 604.00 m 558.00 604.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 592.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 592.00 Td (4) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 592.00 Td ($217.09) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 578.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 578.00 Td ($27.80) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 556.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 538.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 538.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 534.00 m 558.00 534.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 522.00 Td (DR LEE FAMILY PRACTICE \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 522.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 522.00 Td ($150.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 508.00 Td (HARBOR MARKET \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 508.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 508.00 Td ($45.10) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 494.00 Td (WESTSIDE DRUG \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 494.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 494.00 Td ($27.80) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 480.00 Td (LAKESIDE CLINIC LAB \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 480.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 480.00 Td ($12.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (STREAMFLIX \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 466.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 532.98 466.00 Td ($9.99) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 442.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 430.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 418.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-11-04,WESTSIDE DRUG (FICTIONAL),Pharmacy,27.80,,From an OFX or QFX file you uploaded,\r\n2,2026-11-06,DR LEE FAMILY PRACTICE (FICTIONAL),Medical bills,150.00,,From an OFX or QFX file you uploaded,\r\n3,2026-11-07,HARBOR MARKET (FICTIONAL),Medical bills,45.10,,From an OFX or QFX file you uploaded,\r\n4,2026-11-12,STREAMFLIX (FICTIONAL),Medical bills,9.99,,From an OFX or QFX file you uploaded,\r\n5,2026-11-18,LAKESIDE CLINIC LAB (FICTIONAL),Medical bills,12.00,,From an OFX or QFX file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  }
+ ]
+}

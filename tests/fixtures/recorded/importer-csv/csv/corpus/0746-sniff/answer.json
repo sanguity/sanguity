@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "01.06.2000",
+    "HGB",
+    "5.2 mg/dL",
+    "min",
+    "xxxxx"
+   ],
+   [
+    "31/31/2025",
+    "Zorb",
+    "4,1",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Jul 13, 2003",
+    "HGB",
+    "4",
+    "H",
+    ""
+   ],
+   [
+    "Jul 13, 2003",
+    "HGB",
+    "4",
+    "H",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

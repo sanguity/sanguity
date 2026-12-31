@@ -1,0 +1,240 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "carespace",
+   "label": "CareSpace / OncoEMR portal export",
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "lab": 2,
+     "med": 2,
+     "visit": 4
+    },
+    "series": 10,
+    "results": 12,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 0
+   },
+   "samples": {
+    "events": {
+     "lab": [
+      {
+       "t": "2026-04-01T07:45:00-05:00",
+       "title": "2 lab results \u00b7 CareSpace clinic"
+      },
+      {
+       "t": "2026-03-02T08:30:00-06:00",
+       "title": "4 lab results \u00b7 CareSpace clinic"
+      }
+     ],
+     "med": [
+      {
+       "t": "2026-03-16T12:00:00",
+       "title": "Dexamethasone 4 mg tablet"
+      },
+      {
+       "t": "2026-03-02T12:00:00",
+       "title": "Ondansetron 8 mg tablet"
+      }
+     ],
+     "visit": [
+      {
+       "t": "2026-04-10T12:00:00",
+       "title": "Hospital visit"
+      },
+      {
+       "t": "2026-03-16T12:00:00",
+       "title": "Infusion, chemo 1st hr"
+      },
+      {
+       "t": "2026-03-05T12:00:00",
+       "title": "Chart review"
+      }
+     ]
+    },
+    "results": [
+     {
+      "t": "2026-04-01T07:45:00-05:00",
+      "name": "Hemoglobin",
+      "value": "12.4",
+      "unit": "g/dL"
+     },
+     {
+      "t": "2026-04-01T07:45:00-05:00",
+      "name": "WBC",
+      "value": "5.2",
+      "unit": "x10E3/uL"
+     },
+     {
+      "t": "2026-03-02T12:00:00",
+      "name": "BMI",
+      "value": "24.8",
+      "unit": "kg/m\u00b2"
+     }
+    ],
+    "allergies": [],
+    "problems": [
+     {
+      "t": "2026-03-02",
+      "title": "Iron deficiency anemia"
+     },
+     {
+      "t": "2026-02-20",
+      "title": "Malignant neoplasm of breast"
+     }
+    ],
+    "upcoming": [
+     {
+      "t": "2036-12-05",
+      "title": "Nurse visit"
+     }
+    ],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-04-10"
+   },
+   "total": {
+    "events": 8,
+    "kinds": {
+     "lab": 2,
+     "med": 2,
+     "visit": 4
+    },
+    "series": 10,
+    "results": 12,
+    "problems": 2,
+    "upcoming": 1
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [
+    "The export doesn't name the clinic, so its records are labelled \"CareSpace clinic\". Rename the source to the clinic's name.",
+    "carespace_ccd.xml: left out Fictional undated cream: it has no start date. Add it under Medications, with the date it was started, to keep it."
+   ],
+   "people": {
+    "text": [
+     "This upload says its records are of Robin Example.",
+     "This profile has another name: Fictional."
+    ],
+    "differs": true
+   },
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "carespace",
+  "label": "CareSpace / OncoEMR portal export",
+  "counts": {
+   "events": 8,
+   "kinds": {
+    "lab": 2,
+    "med": 2,
+    "visit": 4
+   },
+   "series": 10,
+   "results": 12,
+   "problems": 2,
+   "upcoming": 1,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-03-02",
+   "to": "2026-04-10"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [
+   "The export doesn't name the clinic, so its records are labelled \"CareSpace clinic\". Rename the source to the clinic's name.",
+   "carespace_ccd.xml: left out Fictional undated cream: it has no start date. Add it under Medications, with the date it was started, to keep it."
+  ],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

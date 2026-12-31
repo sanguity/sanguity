@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "June 12",
+    "2000",
+    "Glucose",
+    "4.1",
+    "pg",
+    "3,5 - 5,1"
+   ],
+   [
+    "May 13",
+    "2001",
+    "Sodium",
+    "negativ",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "Sodium",
+    "0,500",
+    "mg/dL",
+    ">= 60",
+    "low"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2004-08-12 7:05 AM",
+    "Glucose",
+    "Positive",
+    "mL/min/1.73 m2",
+    "13.5-17.5",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

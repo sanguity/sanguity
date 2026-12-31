@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "11.04.2000 8:30 PM",
+    "Creatinine",
+    ">200",
+    "3.5",
+    "100"
+   ],
+   [
+    "2/11/2001",
+    "Kalium",
+    "18,1 g/dL H",
+    "",
+    "17,5"
+   ],
+   [
+    "2002.4.7",
+    "Kalium",
+    "negativ",
+    "",
+    ""
+   ],
+   [
+    "13 March 2003",
+    "Sodium",
+    "9 or 90",
+    "",
+    "100"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

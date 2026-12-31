@@ -1,0 +1,5912 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "si",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d726468c15",
+    "name": "Hemoglobin",
+    "panel": "CBC with Differential",
+    "unit": "g/L",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 121.0,
+      "said": "121",
+      "low": 135.0,
+      "high": 175.0,
+      "range_said": "135\u2013175",
+      "flag": "low",
+      "place": 0.07500000000000001,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": "12.1 g/dL, ref 13.5\u201317.5",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        19,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1771076700000,
+      "day": "2026-02-14",
+      "value": 131.0,
+      "said": "131",
+      "low": 120.0,
+      "high": 160.0,
+      "range_said": "120\u2013160",
+      "flag": null,
+      "place": 0.3875,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": "13.1 g/dL, ref 12\u201316",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        25,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 112.0,
+      "said": "112",
+      "low": 120.0,
+      "high": 160.0,
+      "range_said": "120\u2013160",
+      "flag": "low",
+      "place": 0.15,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": "11.2 g/dL, ref 12\u201316",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 124.0,
+      "said": "124",
+      "low": 120.0,
+      "high": 160.0,
+      "range_said": "120\u2013160",
+      "flag": null,
+      "place": 0.3,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": "12.4 g/dL, ref 12\u201316",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d726468c15",
+     "d034c48e42d4c1a411d79464dde2",
+     "d034c48e42d4c1a411d7965dfbe3"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0,
+     19,
+     25
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "cd667597a48fe5b9dd0a26468c15",
+    "name": "WBC",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-14",
+      "value": 11.8,
+      "said": "11.8",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": "high",
+      "place": 0.8071428571428572,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        26,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.39999999999999997,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 5.2,
+      "said": "5.2",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.33571428571428574,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd667597a48fe5b9dd0a26468c15",
+     "cd667597a48fe5b9dd0a965dfbe3"
+    ],
+    "recorded": "WBC",
+    "code": "6690-2",
+    "labs": [
+     1,
+     26
+    ],
+    "test": "WBC"
+   },
+   {
+    "key": "14c989288cbe2310c1e426468c15",
+    "name": "ALT",
+    "panel": "Other",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1775995200000,
+      "day": "2026-04-12",
+      "value": 88.0,
+      "said": "88",
+      "low": 7.0,
+      "high": 35.0,
+      "range_said": "7\u201335",
+      "flag": "high",
+      "place": 1.0,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": true,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "14c989288cbe2310c1e426468c15"
+    ],
+    "recorded": "ALT",
+    "code": "1742-6",
+    "labs": [
+     2
+    ],
+    "test": "ALT"
+   },
+   {
+    "key": "3740001e10b4daf9a5d026468c15",
+    "name": "BMI",
+    "panel": "Vitals",
+    "unit": "kg/m\u00b2",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 24.8,
+      "said": "24.8",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3740001e10b4daf9a5d026468c15"
+    ],
+    "recorded": "BMI",
+    "code": "",
+    "labs": [
+     3
+    ],
+    "test": "BMI"
+   },
+   {
+    "key": "c9242a8c76d2adbd6a419464dde2",
+    "name": "Blood pressure, diastolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-04",
+      "value": 82.0,
+      "said": "82",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        17,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 76.0,
+      "said": "76",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c9242a8c76d2adbd6a419464dde2",
+     "feda21ee84613570fa8f26468c15"
+    ],
+    "recorded": "Blood pressure, diastolic",
+    "code": "",
+    "labs": [
+     4,
+     17
+    ],
+    "test": "Blood pressure, diastolic"
+   },
+   {
+    "key": "08a679a96ada2f1c148126468c15",
+    "name": "Blood pressure, systolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-04",
+      "value": 128.0,
+      "said": "128",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        18,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 118.0,
+      "said": "118",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "08a679a96ada2f1c148126468c15",
+     "75959a818052b705fa7f9464dde2"
+    ],
+    "recorded": "Blood pressure, systolic",
+    "code": "",
+    "labs": [
+     5,
+     18
+    ],
+    "test": "Blood pressure, systolic"
+   },
+   {
+    "key": "b44871f4f375d99ad01226468c15",
+    "name": "CRP",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 0.5,
+      "said": "<0.5",
+      "low": null,
+      "high": 1.0,
+      "range_said": "< 1",
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b44871f4f375d99ad01226468c15"
+    ],
+    "recorded": "CRP",
+    "code": "1988-5",
+    "labs": [
+     6
+    ],
+    "test": "CRP"
+   },
+   {
+    "key": "b15d48eed2962ab491c826468c15",
+    "name": "Creatinine",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "\u00b5mol/L",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 79.56152758132956,
+      "said": "79.6",
+      "low": 53.0,
+      "high": 97.2,
+      "range_said": "53\u201397.2",
+      "flag": null,
+      "place": 0.5504697690195651,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": "0.9 mg/dL, ref 0.6\u20131.1",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b15d48eed2962ab491c826468c15"
+    ],
+    "recorded": "Creatinine",
+    "code": "2160-0",
+    "labs": [
+     7
+    ],
+    "test": "Creatinine"
+   },
+   {
+    "key": "5c6e3405eb316ed646e926468c15",
+    "name": "Glucose",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 5.8282821554652635,
+      "said": "5.83",
+      "low": 3.89,
+      "high": 5.5,
+      "range_said": "3.89\u20135.5",
+      "flag": "high",
+      "place": 0.8519509799581564,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 2,
+      "reported": "105 mg/dL, ref 70\u201399",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 5.495237460867249,
+      "said": "5.50",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 2,
+      "reported": "99 mg/dL",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        28,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c6e3405eb316ed646e926468c15",
+     "5c6e3405eb316ed646e99464dde2"
+    ],
+    "recorded": "Glucose, Blood",
+    "code": "2345-7",
+    "labs": [
+     8,
+     28
+    ],
+    "test": "Glucose, Blood"
+   },
+   {
+    "key": "ae7e36a1d88b3ad804d126468c15",
+    "name": "Glucose (Lakeshore Oncology Associates)",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 5.8,
+      "said": "5.8",
+      "low": 3.9,
+      "high": 5.5,
+      "range_said": "3.9\u20135.5",
+      "flag": "high",
+      "place": 0.8437499999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        9,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ae7e36a1d88b3ad804d126468c15"
+    ],
+    "recorded": "Glucose, Blood (Lakeshore Oncology Associates)",
+    "code": "2345-7",
+    "labs": [
+     9
+    ],
+    "test": "Glucose, Blood (Lakeshore Oncology Associates)"
+   },
+   {
+    "key": "cfc9969bc99b189ff23c26468c15",
+    "name": "Heart rate (clinic)",
+    "panel": "Vitals",
+    "unit": "bpm",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 72.0,
+      "said": "72",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        10,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cfc9969bc99b189ff23c26468c15"
+    ],
+    "recorded": "Heart rate (clinic)",
+    "code": "",
+    "labs": [
+     10
+    ],
+    "test": "Heart rate (clinic)"
+   },
+   {
+    "key": "51250fd13afcf073f41126468c15",
+    "name": "Height",
+    "panel": "Vitals",
+    "unit": "in",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 65.0,
+      "said": "65",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": "165 cm",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        11,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "51250fd13afcf073f41126468c15"
+    ],
+    "recorded": "Height",
+    "code": "",
+    "labs": [
+     11
+    ],
+    "test": "Height"
+   },
+   {
+    "key": "10a0b5ae34f1de512b5326468c15",
+    "name": "Hematocrit",
+    "panel": "CBC with Differential",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 34.0,
+      "said": "34.0",
+      "low": 36.0,
+      "high": 46.0,
+      "range_said": "36\u201346",
+      "flag": "low",
+      "place": 0.15,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        12,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "10a0b5ae34f1de512b5326468c15"
+    ],
+    "recorded": "Hematocrit",
+    "code": "4544-3",
+    "labs": [
+     12
+    ],
+    "test": "Hematocrit"
+   },
+   {
+    "key": "536f1a52ca901681c00126468c15",
+    "name": "Platelets",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 455.0,
+      "said": "455",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 0.86,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        21,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 210.0,
+      "said": "210",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": null,
+      "place": 0.37,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        13,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "536f1a52ca901681c00126468c15",
+     "536f1a52ca901681c0019464dde2"
+    ],
+    "recorded": "Platelet Count",
+    "code": "777-3",
+    "labs": [
+     13,
+     21
+    ],
+    "test": "Platelet Count"
+   },
+   {
+    "key": "952b683b6e7082f25ddc26468c15",
+    "name": "Potassium",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-02",
+      "value": 4.1,
+      "said": "4.1",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.4374999999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        14,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.6,
+      "said": "3.6",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.28125000000000006,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        23,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.4,
+      "said": "3.4",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": "low",
+      "place": 0.21874999999999997,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        23,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "952b683b6e7082f25ddc26468c15",
+     "952b683b6e7082f25ddc965dfbe3"
+    ],
+    "recorded": "Potassium, Blood",
+    "code": "2823-3",
+    "labs": [
+     14,
+     23
+    ],
+    "test": "Potassium, Blood"
+   },
+   {
+    "key": "96b14dafc81d3820480926468c15",
+    "name": "Temperature",
+    "panel": "Vitals",
+    "unit": "\u00b0F",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 98.6,
+      "said": "98.6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        15,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "96b14dafc81d3820480926468c15"
+    ],
+    "recorded": "Temperature",
+    "code": "",
+    "labs": [
+     15
+    ],
+    "test": "Temperature"
+   },
+   {
+    "key": "20f76dff0bbdb6dcaa8a26468c15",
+    "name": "Urine color",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1772462400000,
+      "day": "2026-03-02",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "20f76dff0bbdb6dcaa8a26468c15"
+    ],
+    "recorded": "Urine color",
+    "code": "",
+    "labs": [
+     16
+    ],
+    "test": "Urine color"
+   },
+   {
+    "key": "dfb3231bcb29ca463d859464dde2",
+    "name": "LDL cholesterol",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-04",
+      "value": 162.0,
+      "said": "162",
+      "low": null,
+      "high": 130.0,
+      "range_said": "< 130",
+      "flag": "high",
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        20,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb3231bcb29ca463d859464dde2"
+    ],
+    "recorded": "LDL Cholesterol",
+    "code": "13457-7",
+    "labs": [
+     20
+    ],
+    "test": "LDL Cholesterol"
+   },
+   {
+    "key": "10edd0471c6debc7abd19464dde2",
+    "name": "Color of Urine",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1741103400000,
+      "day": "2025-03-04",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "10edd0471c6debc7abd19464dde2"
+    ],
+    "recorded": "Color of Urine",
+    "code": "5778-6",
+    "labs": [
+     22
+    ],
+    "test": "Color of Urine"
+   },
+   {
+    "key": "8d145e128adaed39aece965dfbe3",
+    "name": "Sodium",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-14",
+      "value": 141.0,
+      "said": "141",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": null,
+      "place": 0.55,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        24,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 132.0,
+      "said": "132",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": "low",
+      "place": 0.1,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        24,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8d145e128adaed39aece965dfbe3"
+    ],
+    "recorded": "Sodium, Blood",
+    "code": "2951-2",
+    "labs": [
+     24
+    ],
+    "test": "Sodium, Blood"
+   },
+   {
+    "key": "893eb4665294c1a193ad965dfbe3",
+    "name": "Cellularity",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1773165600000,
+      "day": "2026-03-10",
+      "said": "40%",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Epic MyChart export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "893eb4665294c1a193ad965dfbe3"
+    ],
+    "recorded": "Cellularity",
+    "code": "",
+    "labs": [
+     27
+    ],
+    "test": "Cellularity"
+   },
+   {
+    "key": "3b1f579247f13baf9a179464dde2",
+    "name": "Made-up enzyme",
+    "panel": "Other",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 30.0,
+      "said": "30",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        29,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1789891200000,
+      "day": "2026-09-20",
+      "value": 31.0,
+      "said": "31",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": "31 Units/L; you said it's the same unit as U/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        70,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3b1f579247f13baf9a179464dde2",
+     "3ce2b60c31436a9864a29464dde2"
+    ],
+    "recorded": "Made-up enzyme",
+    "code": "",
+    "labs": [
+     29,
+     70
+    ],
+    "test": "Made-up enzyme"
+   },
+   {
+    "key": "3ae33a2b829ace1597619464dde2",
+    "name": "Made-up test 1",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 1.0,
+      "said": "1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        30,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3ae33a2b829ace1597619464dde2"
+    ],
+    "recorded": "Made-up test 1",
+    "code": "",
+    "labs": [
+     30
+    ],
+    "test": "Made-up test 1"
+   },
+   {
+    "key": "3a5f9f79ac3bfa48e60e9464dde2",
+    "name": "Made-up test 10",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        31,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3a5f9f79ac3bfa48e60e9464dde2"
+    ],
+    "recorded": "Made-up test 10",
+    "code": "",
+    "labs": [
+     31
+    ],
+    "test": "Made-up test 10"
+   },
+   {
+    "key": "bb3730ad8b7ee16426c19464dde2",
+    "name": "Made-up test 11",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 11.0,
+      "said": "11",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        32,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "bb3730ad8b7ee16426c19464dde2"
+    ],
+    "recorded": "Made-up test 11",
+    "code": "",
+    "labs": [
+     32
+    ],
+    "test": "Made-up test 11"
+   },
+   {
+    "key": "a96c19576f3032f9ace59464dde2",
+    "name": "Made-up test 12",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 12.0,
+      "said": "12",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        33,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a96c19576f3032f9ace59464dde2"
+    ],
+    "recorded": "Made-up test 12",
+    "code": "",
+    "labs": [
+     33
+    ],
+    "test": "Made-up test 12"
+   },
+   {
+    "key": "b90819ee8c4f9bb0d46b9464dde2",
+    "name": "Made-up test 13",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 13.0,
+      "said": "13",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        34,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b90819ee8c4f9bb0d46b9464dde2"
+    ],
+    "recorded": "Made-up test 13",
+    "code": "",
+    "labs": [
+     34
+    ],
+    "test": "Made-up test 13"
+   },
+   {
+    "key": "58ba08280743df43d2f09464dde2",
+    "name": "Made-up test 14",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 14.0,
+      "said": "14",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        35,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "58ba08280743df43d2f09464dde2"
+    ],
+    "recorded": "Made-up test 14",
+    "code": "",
+    "labs": [
+     35
+    ],
+    "test": "Made-up test 14"
+   },
+   {
+    "key": "7bb2862c9c6c9715c9fd9464dde2",
+    "name": "Made-up test 15",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 15.0,
+      "said": "15",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        36,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "7bb2862c9c6c9715c9fd9464dde2"
+    ],
+    "recorded": "Made-up test 15",
+    "code": "",
+    "labs": [
+     36
+    ],
+    "test": "Made-up test 15"
+   },
+   {
+    "key": "3e9dd3977d7f3d93927b9464dde2",
+    "name": "Made-up test 16",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 16.0,
+      "said": "16",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        37,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3e9dd3977d7f3d93927b9464dde2"
+    ],
+    "recorded": "Made-up test 16",
+    "code": "",
+    "labs": [
+     37
+    ],
+    "test": "Made-up test 16"
+   },
+   {
+    "key": "6916a5ffc4c5b350d0509464dde2",
+    "name": "Made-up test 17",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 17.0,
+      "said": "17",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        38,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6916a5ffc4c5b350d0509464dde2"
+    ],
+    "recorded": "Made-up test 17",
+    "code": "",
+    "labs": [
+     38
+    ],
+    "test": "Made-up test 17"
+   },
+   {
+    "key": "0814f683d7e404bf2b909464dde2",
+    "name": "Made-up test 18",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 18.0,
+      "said": "18",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        39,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "0814f683d7e404bf2b909464dde2"
+    ],
+    "recorded": "Made-up test 18",
+    "code": "",
+    "labs": [
+     39
+    ],
+    "test": "Made-up test 18"
+   },
+   {
+    "key": "a68670bbfefb0512b1c99464dde2",
+    "name": "Made-up test 19",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 19.0,
+      "said": "19",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        40,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a68670bbfefb0512b1c99464dde2"
+    ],
+    "recorded": "Made-up test 19",
+    "code": "",
+    "labs": [
+     40
+    ],
+    "test": "Made-up test 19"
+   },
+   {
+    "key": "ef78a664cdd981b201cb9464dde2",
+    "name": "Made-up test 2",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 2.0,
+      "said": "2",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        41,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ef78a664cdd981b201cb9464dde2"
+    ],
+    "recorded": "Made-up test 2",
+    "code": "",
+    "labs": [
+     41
+    ],
+    "test": "Made-up test 2"
+   },
+   {
+    "key": "309f053d6278694a8e079464dde2",
+    "name": "Made-up test 20",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 20.0,
+      "said": "20",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        42,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "309f053d6278694a8e079464dde2"
+    ],
+    "recorded": "Made-up test 20",
+    "code": "",
+    "labs": [
+     42
+    ],
+    "test": "Made-up test 20"
+   },
+   {
+    "key": "62c0d61904f0e073d6f39464dde2",
+    "name": "Made-up test 21",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 21.0,
+      "said": "21",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        43,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "62c0d61904f0e073d6f39464dde2"
+    ],
+    "recorded": "Made-up test 21",
+    "code": "",
+    "labs": [
+     43
+    ],
+    "test": "Made-up test 21"
+   },
+   {
+    "key": "dfb12797eeab53eb7a179464dde2",
+    "name": "Made-up test 22",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 22.0,
+      "said": "22",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        44,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb12797eeab53eb7a179464dde2"
+    ],
+    "recorded": "Made-up test 22",
+    "code": "",
+    "labs": [
+     44
+    ],
+    "test": "Made-up test 22"
+   },
+   {
+    "key": "52009e5f82733b593a9c9464dde2",
+    "name": "Made-up test 23",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 23.0,
+      "said": "23",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        45,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "52009e5f82733b593a9c9464dde2"
+    ],
+    "recorded": "Made-up test 23",
+    "code": "",
+    "labs": [
+     45
+    ],
+    "test": "Made-up test 23"
+   },
+   {
+    "key": "6e86dc66ddaf4cd930a69464dde2",
+    "name": "Made-up test 24",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 24.0,
+      "said": "24",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        46,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6e86dc66ddaf4cd930a69464dde2"
+    ],
+    "recorded": "Made-up test 24",
+    "code": "",
+    "labs": [
+     46
+    ],
+    "test": "Made-up test 24"
+   },
+   {
+    "key": "84dab85af1ca1557a34b9464dde2",
+    "name": "Made-up test 25",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 25.0,
+      "said": "25",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        47,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "84dab85af1ca1557a34b9464dde2"
+    ],
+    "recorded": "Made-up test 25",
+    "code": "",
+    "labs": [
+     47
+    ],
+    "test": "Made-up test 25"
+   },
+   {
+    "key": "ad1225925e0bba35858a9464dde2",
+    "name": "Made-up test 26",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 26.0,
+      "said": "26",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        48,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ad1225925e0bba35858a9464dde2"
+    ],
+    "recorded": "Made-up test 26",
+    "code": "",
+    "labs": [
+     48
+    ],
+    "test": "Made-up test 26"
+   },
+   {
+    "key": "d64fe2e66b97e11949e39464dde2",
+    "name": "Made-up test 27",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 27.0,
+      "said": "27",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        49,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d64fe2e66b97e11949e39464dde2"
+    ],
+    "recorded": "Made-up test 27",
+    "code": "",
+    "labs": [
+     49
+    ],
+    "test": "Made-up test 27"
+   },
+   {
+    "key": "a69061468a045fc971ea9464dde2",
+    "name": "Made-up test 28",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 28.0,
+      "said": "28",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        50,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a69061468a045fc971ea9464dde2"
+    ],
+    "recorded": "Made-up test 28",
+    "code": "",
+    "labs": [
+     50
+    ],
+    "test": "Made-up test 28"
+   },
+   {
+    "key": "aa0b1f7560f94eeb102e9464dde2",
+    "name": "Made-up test 29",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 29.0,
+      "said": "29",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        51,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "aa0b1f7560f94eeb102e9464dde2"
+    ],
+    "recorded": "Made-up test 29",
+    "code": "",
+    "labs": [
+     51
+    ],
+    "test": "Made-up test 29"
+   },
+   {
+    "key": "2c5375b69910d7ffe8169464dde2",
+    "name": "Made-up test 3",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 3.0,
+      "said": "3",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        52,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "2c5375b69910d7ffe8169464dde2"
+    ],
+    "recorded": "Made-up test 3",
+    "code": "",
+    "labs": [
+     52
+    ],
+    "test": "Made-up test 3"
+   },
+   {
+    "key": "1f655047c653512ffd3a9464dde2",
+    "name": "Made-up test 30",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 30.0,
+      "said": "30",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        53,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1f655047c653512ffd3a9464dde2"
+    ],
+    "recorded": "Made-up test 30",
+    "code": "",
+    "labs": [
+     53
+    ],
+    "test": "Made-up test 30"
+   },
+   {
+    "key": "5620461a32da52aa98229464dde2",
+    "name": "Made-up test 31",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 31.0,
+      "said": "31",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        54,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5620461a32da52aa98229464dde2"
+    ],
+    "recorded": "Made-up test 31",
+    "code": "",
+    "labs": [
+     54
+    ],
+    "test": "Made-up test 31"
+   },
+   {
+    "key": "cde6306e1538b4fbf0dd9464dde2",
+    "name": "Made-up test 32",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 32.0,
+      "said": "32",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        55,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cde6306e1538b4fbf0dd9464dde2"
+    ],
+    "recorded": "Made-up test 32",
+    "code": "",
+    "labs": [
+     55
+    ],
+    "test": "Made-up test 32"
+   },
+   {
+    "key": "d3d9189ca57bf07d70839464dde2",
+    "name": "Made-up test 33",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 33.0,
+      "said": "33",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        56,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d3d9189ca57bf07d70839464dde2"
+    ],
+    "recorded": "Made-up test 33",
+    "code": "",
+    "labs": [
+     56
+    ],
+    "test": "Made-up test 33"
+   },
+   {
+    "key": "9432d560a1431c39c5679464dde2",
+    "name": "Made-up test 34",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 34.0,
+      "said": "34",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        57,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "9432d560a1431c39c5679464dde2"
+    ],
+    "recorded": "Made-up test 34",
+    "code": "",
+    "labs": [
+     57
+    ],
+    "test": "Made-up test 34"
+   },
+   {
+    "key": "6e79d8ba644ef46f276c9464dde2",
+    "name": "Made-up test 35",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 35.0,
+      "said": "35",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        58,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6e79d8ba644ef46f276c9464dde2"
+    ],
+    "recorded": "Made-up test 35",
+    "code": "",
+    "labs": [
+     58
+    ],
+    "test": "Made-up test 35"
+   },
+   {
+    "key": "8b83a9d45bf337d69de79464dde2",
+    "name": "Made-up test 36",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 36.0,
+      "said": "36",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        59,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8b83a9d45bf337d69de79464dde2"
+    ],
+    "recorded": "Made-up test 36",
+    "code": "",
+    "labs": [
+     59
+    ],
+    "test": "Made-up test 36"
+   },
+   {
+    "key": "280f483fe2e21ed155959464dde2",
+    "name": "Made-up test 37",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 37.0,
+      "said": "37",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "280f483fe2e21ed155959464dde2"
+    ],
+    "recorded": "Made-up test 37",
+    "code": "",
+    "labs": [
+     60
+    ],
+    "test": "Made-up test 37"
+   },
+   {
+    "key": "98327b5bd75b3d10fd949464dde2",
+    "name": "Made-up test 38",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 38.0,
+      "said": "38",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        61,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "98327b5bd75b3d10fd949464dde2"
+    ],
+    "recorded": "Made-up test 38",
+    "code": "",
+    "labs": [
+     61
+    ],
+    "test": "Made-up test 38"
+   },
+   {
+    "key": "c9ceaeefa2d7b437d32e9464dde2",
+    "name": "Made-up test 39",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 39.0,
+      "said": "39",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        62,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c9ceaeefa2d7b437d32e9464dde2"
+    ],
+    "recorded": "Made-up test 39",
+    "code": "",
+    "labs": [
+     62
+    ],
+    "test": "Made-up test 39"
+   },
+   {
+    "key": "5c5689c3a6125d8ddb129464dde2",
+    "name": "Made-up test 4",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 4.0,
+      "said": "4",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        63,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c5689c3a6125d8ddb129464dde2"
+    ],
+    "recorded": "Made-up test 4",
+    "code": "",
+    "labs": [
+     63
+    ],
+    "test": "Made-up test 4"
+   },
+   {
+    "key": "6961d7504993e1442bf69464dde2",
+    "name": "Made-up test 40",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 40.0,
+      "said": "40",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        64,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6961d7504993e1442bf69464dde2"
+    ],
+    "recorded": "Made-up test 40",
+    "code": "",
+    "labs": [
+     64
+    ],
+    "test": "Made-up test 40"
+   },
+   {
+    "key": "a1a40db3e25a9a7ea99d9464dde2",
+    "name": "Made-up test 5",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        65,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a1a40db3e25a9a7ea99d9464dde2"
+    ],
+    "recorded": "Made-up test 5",
+    "code": "",
+    "labs": [
+     65
+    ],
+    "test": "Made-up test 5"
+   },
+   {
+    "key": "65c8eb8dc15b055999a39464dde2",
+    "name": "Made-up test 6",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 6.0,
+      "said": "6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        66,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "65c8eb8dc15b055999a39464dde2"
+    ],
+    "recorded": "Made-up test 6",
+    "code": "",
+    "labs": [
+     66
+    ],
+    "test": "Made-up test 6"
+   },
+   {
+    "key": "9f11455477013cde03809464dde2",
+    "name": "Made-up test 7",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 7.0,
+      "said": "7",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        67,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "9f11455477013cde03809464dde2"
+    ],
+    "recorded": "Made-up test 7",
+    "code": "",
+    "labs": [
+     67
+    ],
+    "test": "Made-up test 7"
+   },
+   {
+    "key": "f13904b3e8e764c56c5d9464dde2",
+    "name": "Made-up test 8",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 8.0,
+      "said": "8",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        68,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "f13904b3e8e764c56c5d9464dde2"
+    ],
+    "recorded": "Made-up test 8",
+    "code": "",
+    "labs": [
+     68
+    ],
+    "test": "Made-up test 8"
+   },
+   {
+    "key": "fdfc8f08aff79ec177729464dde2",
+    "name": "Made-up test 9",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 9.0,
+      "said": "9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        69,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "fdfc8f08aff79ec177729464dde2"
+    ],
+    "recorded": "Made-up test 9",
+    "code": "",
+    "labs": [
+     69
+    ],
+    "test": "Made-up test 9"
+   },
+   {
+    "key": "e64c2af013e72a86d4919464dde2",
+    "name": "Made-up hidden test",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 7.0,
+      "said": "7",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": true,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        71,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "e64c2af013e72a86d4919464dde2"
+    ],
+    "recorded": "Made-up hidden test",
+    "code": "",
+    "labs": [
+     71
+    ],
+    "test": "Made-up hidden test"
+   }
+  ]
+ },
+ {
+  "role": "editor",
+  "zone": "Pacific/Auckland",
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d726468c15",
+    "name": "Hemoglobin",
+    "panel": "CBC with Differential",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-05",
+      "value": 12.1,
+      "said": "12.1",
+      "low": 13.5,
+      "high": 17.5,
+      "range_said": "13.5\u201317.5",
+      "flag": "low",
+      "place": 0.07499999999999996,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        19,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1771076700000,
+      "day": "2026-02-15",
+      "value": 13.1,
+      "said": "13.1",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.38749999999999996,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        25,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-03",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.1499999999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-02",
+      "value": 12.4,
+      "said": "12.4",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.30000000000000004,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d726468c15",
+     "d034c48e42d4c1a411d79464dde2",
+     "d034c48e42d4c1a411d7965dfbe3"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0,
+     19,
+     25
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "cd667597a48fe5b9dd0a26468c15",
+    "name": "WBC",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-15",
+      "value": 11.8,
+      "said": "11.8",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": "high",
+      "place": 0.8071428571428572,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        26,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-03",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.39999999999999997,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-02",
+      "value": 5.2,
+      "said": "5.2",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.33571428571428574,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd667597a48fe5b9dd0a26468c15",
+     "cd667597a48fe5b9dd0a965dfbe3"
+    ],
+    "recorded": "WBC",
+    "code": "6690-2",
+    "labs": [
+     1,
+     26
+    ],
+    "test": "WBC"
+   },
+   {
+    "key": "14c989288cbe2310c1e426468c15",
+    "name": "ALT",
+    "panel": "Other",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1775952000000,
+      "day": "2026-04-12",
+      "value": 88.0,
+      "said": "88",
+      "low": 7.0,
+      "high": 35.0,
+      "range_said": "7\u201335",
+      "flag": "high",
+      "place": 1.0,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": true,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "14c989288cbe2310c1e426468c15"
+    ],
+    "recorded": "ALT",
+    "code": "1742-6",
+    "labs": [
+     2
+    ],
+    "test": "ALT"
+   },
+   {
+    "key": "3740001e10b4daf9a5d026468c15",
+    "name": "BMI",
+    "panel": "Vitals",
+    "unit": "kg/m\u00b2",
+    "points": [
+     {
+      "t": 1772406000000,
+      "day": "2026-03-02",
+      "value": 24.8,
+      "said": "24.8",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3740001e10b4daf9a5d026468c15"
+    ],
+    "recorded": "BMI",
+    "code": "",
+    "labs": [
+     3
+    ],
+    "test": "BMI"
+   },
+   {
+    "key": "c9242a8c76d2adbd6a419464dde2",
+    "name": "Blood pressure, diastolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-05",
+      "value": 82.0,
+      "said": "82",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        17,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772406000000,
+      "day": "2026-03-02",
+      "value": 76.0,
+      "said": "76",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c9242a8c76d2adbd6a419464dde2",
+     "feda21ee84613570fa8f26468c15"
+    ],
+    "recorded": "Blood pressure, diastolic",
+    "code": "",
+    "labs": [
+     4,
+     17
+    ],
+    "test": "Blood pressure, diastolic"
+   },
+   {
+    "key": "08a679a96ada2f1c148126468c15",
+    "name": "Blood pressure, systolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1741102500000,
+      "day": "2025-03-05",
+      "value": 128.0,
+      "said": "128",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        18,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772406000000,
+      "day": "2026-03-02",
+      "value": 118.0,
+      "said": "118",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "08a679a96ada2f1c148126468c15",
+     "75959a818052b705fa7f9464dde2"
+    ],
+    "recorded": "Blood pressure, systolic",
+    "code": "",
+    "labs": [
+     5,
+     18
+    ],
+    "test": "Blood pressure, systolic"
+   },
+   {
+    "key": "b44871f4f375d99ad01226468c15",
+    "name": "CRP",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-03",
+      "value": 0.5,
+      "said": "<0.5",
+      "low": null,
+      "high": 1.0,
+      "range_said": "< 1",
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b44871f4f375d99ad01226468c15"
+    ],
+    "recorded": "CRP",
+    "code": "1988-5",
+    "labs": [
+     6
+    ],
+    "test": "CRP"
+   },
+   {
+    "key": "b15d48eed2962ab491c826468c15",
+    "name": "Creatinine",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-03",
+      "value": 0.9,
+      "said": "0.9",
+      "low": 0.6,
+      "high": 1.1,
+      "range_said": "0.6\u20131.1",
+      "flag": null,
+      "place": 0.55,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b15d48eed2962ab491c826468c15"
+    ],
+    "recorded": "Creatinine",
+    "code": "2160-0",
+    "labs": [
+     7
+    ],
+    "test": "Creatinine"
+   },
+   {
+    "key": "5c6e3405eb316ed646e926468c15",
+    "name": "Glucose",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-03",
+      "value": 105.0,
+      "said": "105",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": "high",
+      "place": 0.853448275862069,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 99.0,
+      "said": "99",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        28,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c6e3405eb316ed646e926468c15",
+     "5c6e3405eb316ed646e99464dde2"
+    ],
+    "recorded": "Glucose, Blood",
+    "code": "2345-7",
+    "labs": [
+     8,
+     28
+    ],
+    "test": "Glucose, Blood"
+   },
+   {
+    "key": "ae7e36a1d88b3ad804d126468c15",
+    "name": "Glucose (Lakeshore Oncology Associates)",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1775047500000,
+      "day": "2026-04-02",
+      "value": 5.8,
+      "said": "5.8",
+      "low": 3.9,
+      "high": 5.5,
+      "range_said": "3.9\u20135.5",
+      "flag": "high",
+      "place": 0.8437499999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        9,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ae7e36a1d88b3ad804d126468c15"
+    ],
+    "recorded": "Glucose, Blood (Lakeshore Oncology Associates)",
+    "code": "2345-7",
+    "labs": [
+     9
+    ],
+    "test": "Glucose, Blood (Lakeshore Oncology Associates)"
+   },
+   {
+    "key": "cfc9969bc99b189ff23c26468c15",
+    "name": "Heart rate (clinic)",
+    "panel": "Vitals",
+    "unit": "bpm",
+    "points": [
+     {
+      "t": 1772406000000,
+      "day": "2026-03-02",
+      "value": 72.0,
+      "said": "72",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        10,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cfc9969bc99b189ff23c26468c15"
+    ],
+    "recorded": "Heart rate (clinic)",
+    "code": "",
+    "labs": [
+     10
+    ],
+    "test": "Heart rate (clinic)"
+   },
+   {
+    "key": "51250fd13afcf073f41126468c15",
+    "name": "Height",
+    "panel": "Vitals",
+    "unit": "in",
+    "points": [
+     {
+      "t": 1772406000000,
+      "day": "2026-03-02",
+      "value": 65.0,
+      "said": "65",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": "165 cm",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        11,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "51250fd13afcf073f41126468c15"
+    ],
+    "recorded": "Height",
+    "code": "",
+    "labs": [
+     11
+    ],
+    "test": "Height"
+   },
+   {
+    "key": "10a0b5ae34f1de512b5326468c15",
+    "name": "Hematocrit",
+    "panel": "CBC with Differential",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1772461800000,
+      "day": "2026-03-03",
+      "value": 34.0,
+      "said": "34.0",
+      "low": 36.0,
+      "high": 46.0,
+      "range_said": "36\u201346",
+      "flag": "low",
+      "place": 0.15,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        12,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "10a0b5ae34f1de512b5326468c15"
+    ],
+    "recorded": "Hematocrit",
+    "code": "4544-3",
+    "labs": [
+     12
+    ],
+    "test": "Hematocrit"
+   },
+   {
+    "key": "536f1a52ca901681c00126468c15",
+    "name": "Platelets",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-05",
+      "value": 455.0,
+      "said": "455",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": "high",
+      "place": 0.86,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        21,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772461800000,
+      "day": "2026-03-03",
+      "value": 210.0,
+      "said": "210",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": null,
+      "place": 0.37,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        13,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "536f1a52ca901681c00126468c15",
+     "536f1a52ca901681c0019464dde2"
+    ],
+    "recorded": "Platelet Count",
+    "code": "777-3",
+    "labs": [
+     13,
+     21
+    ],
+    "test": "Platelet Count"
+   },
+   {
+    "key": "952b683b6e7082f25ddc26468c15",
+    "name": "Potassium",
+    "panel": "Comprehensive Metabolic Panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1772461860000,
+      "day": "2026-03-03",
+      "value": 4.1,
+      "said": "4.1",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.4374999999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        14,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.6,
+      "said": "3.6",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.28125000000000006,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        23,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 3.4,
+      "said": "3.4",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": "low",
+      "place": 0.21874999999999997,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        23,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "952b683b6e7082f25ddc26468c15",
+     "952b683b6e7082f25ddc965dfbe3"
+    ],
+    "recorded": "Potassium, Blood",
+    "code": "2823-3",
+    "labs": [
+     14,
+     23
+    ],
+    "test": "Potassium, Blood"
+   },
+   {
+    "key": "96b14dafc81d3820480926468c15",
+    "name": "Temperature",
+    "panel": "Vitals",
+    "unit": "\u00b0F",
+    "points": [
+     {
+      "t": 1772406000000,
+      "day": "2026-03-02",
+      "value": 98.6,
+      "said": "98.6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        15,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "96b14dafc81d3820480926468c15"
+    ],
+    "recorded": "Temperature",
+    "code": "",
+    "labs": [
+     15
+    ],
+    "test": "Temperature"
+   },
+   {
+    "key": "20f76dff0bbdb6dcaa8a26468c15",
+    "name": "Urine color",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1772462400000,
+      "day": "2026-03-03",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "20f76dff0bbdb6dcaa8a26468c15"
+    ],
+    "recorded": "Urine color",
+    "code": "",
+    "labs": [
+     16
+    ],
+    "test": "Urine color"
+   },
+   {
+    "key": "dfb3231bcb29ca463d859464dde2",
+    "name": "LDL cholesterol",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1741103100000,
+      "day": "2025-03-05",
+      "value": 162.0,
+      "said": "162",
+      "low": null,
+      "high": 130.0,
+      "range_said": "< 130",
+      "flag": "high",
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        20,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb3231bcb29ca463d859464dde2"
+    ],
+    "recorded": "LDL Cholesterol",
+    "code": "13457-7",
+    "labs": [
+     20
+    ],
+    "test": "LDL Cholesterol"
+   },
+   {
+    "key": "10edd0471c6debc7abd19464dde2",
+    "name": "Color of Urine",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1741103400000,
+      "day": "2025-03-05",
+      "said": "Yellow",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "10edd0471c6debc7abd19464dde2"
+    ],
+    "recorded": "Color of Urine",
+    "code": "5778-6",
+    "labs": [
+     22
+    ],
+    "test": "Color of Urine"
+   },
+   {
+    "key": "8d145e128adaed39aece965dfbe3",
+    "name": "Sodium",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1771076700000,
+      "day": "2026-02-15",
+      "value": 141.0,
+      "said": "141",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": null,
+      "place": 0.55,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        24,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1773052200000,
+      "day": "2026-03-09",
+      "value": 132.0,
+      "said": "132",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": "low",
+      "place": 0.1,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        24,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8d145e128adaed39aece965dfbe3"
+    ],
+    "recorded": "Sodium, Blood",
+    "code": "2951-2",
+    "labs": [
+     24
+    ],
+    "test": "Sodium, Blood"
+   },
+   {
+    "key": "893eb4665294c1a193ad965dfbe3",
+    "name": "Cellularity",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1773165600000,
+      "day": "2026-03-11",
+      "said": "40%",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Epic MyChart export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "893eb4665294c1a193ad965dfbe3"
+    ],
+    "recorded": "Cellularity",
+    "code": "",
+    "labs": [
+     27
+    ],
+    "test": "Cellularity"
+   },
+   {
+    "key": "3b1f579247f13baf9a179464dde2",
+    "name": "Made-up enzyme",
+    "panel": "Other",
+    "unit": "U/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 30.0,
+      "said": "30",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        29,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1789891200000,
+      "day": "2026-09-20",
+      "value": 31.0,
+      "said": "31",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": "31 Units/L; you said it's the same unit as U/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        70,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3b1f579247f13baf9a179464dde2",
+     "3ce2b60c31436a9864a29464dde2"
+    ],
+    "recorded": "Made-up enzyme",
+    "code": "",
+    "labs": [
+     29,
+     70
+    ],
+    "test": "Made-up enzyme"
+   },
+   {
+    "key": "3ae33a2b829ace1597619464dde2",
+    "name": "Made-up test 1",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 1.0,
+      "said": "1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        30,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3ae33a2b829ace1597619464dde2"
+    ],
+    "recorded": "Made-up test 1",
+    "code": "",
+    "labs": [
+     30
+    ],
+    "test": "Made-up test 1"
+   },
+   {
+    "key": "3a5f9f79ac3bfa48e60e9464dde2",
+    "name": "Made-up test 10",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        31,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3a5f9f79ac3bfa48e60e9464dde2"
+    ],
+    "recorded": "Made-up test 10",
+    "code": "",
+    "labs": [
+     31
+    ],
+    "test": "Made-up test 10"
+   },
+   {
+    "key": "bb3730ad8b7ee16426c19464dde2",
+    "name": "Made-up test 11",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 11.0,
+      "said": "11",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        32,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "bb3730ad8b7ee16426c19464dde2"
+    ],
+    "recorded": "Made-up test 11",
+    "code": "",
+    "labs": [
+     32
+    ],
+    "test": "Made-up test 11"
+   },
+   {
+    "key": "a96c19576f3032f9ace59464dde2",
+    "name": "Made-up test 12",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 12.0,
+      "said": "12",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        33,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a96c19576f3032f9ace59464dde2"
+    ],
+    "recorded": "Made-up test 12",
+    "code": "",
+    "labs": [
+     33
+    ],
+    "test": "Made-up test 12"
+   },
+   {
+    "key": "b90819ee8c4f9bb0d46b9464dde2",
+    "name": "Made-up test 13",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 13.0,
+      "said": "13",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        34,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b90819ee8c4f9bb0d46b9464dde2"
+    ],
+    "recorded": "Made-up test 13",
+    "code": "",
+    "labs": [
+     34
+    ],
+    "test": "Made-up test 13"
+   },
+   {
+    "key": "58ba08280743df43d2f09464dde2",
+    "name": "Made-up test 14",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 14.0,
+      "said": "14",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        35,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "58ba08280743df43d2f09464dde2"
+    ],
+    "recorded": "Made-up test 14",
+    "code": "",
+    "labs": [
+     35
+    ],
+    "test": "Made-up test 14"
+   },
+   {
+    "key": "7bb2862c9c6c9715c9fd9464dde2",
+    "name": "Made-up test 15",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 15.0,
+      "said": "15",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        36,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "7bb2862c9c6c9715c9fd9464dde2"
+    ],
+    "recorded": "Made-up test 15",
+    "code": "",
+    "labs": [
+     36
+    ],
+    "test": "Made-up test 15"
+   },
+   {
+    "key": "3e9dd3977d7f3d93927b9464dde2",
+    "name": "Made-up test 16",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 16.0,
+      "said": "16",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        37,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3e9dd3977d7f3d93927b9464dde2"
+    ],
+    "recorded": "Made-up test 16",
+    "code": "",
+    "labs": [
+     37
+    ],
+    "test": "Made-up test 16"
+   },
+   {
+    "key": "6916a5ffc4c5b350d0509464dde2",
+    "name": "Made-up test 17",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 17.0,
+      "said": "17",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        38,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6916a5ffc4c5b350d0509464dde2"
+    ],
+    "recorded": "Made-up test 17",
+    "code": "",
+    "labs": [
+     38
+    ],
+    "test": "Made-up test 17"
+   },
+   {
+    "key": "0814f683d7e404bf2b909464dde2",
+    "name": "Made-up test 18",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 18.0,
+      "said": "18",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        39,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "0814f683d7e404bf2b909464dde2"
+    ],
+    "recorded": "Made-up test 18",
+    "code": "",
+    "labs": [
+     39
+    ],
+    "test": "Made-up test 18"
+   },
+   {
+    "key": "a68670bbfefb0512b1c99464dde2",
+    "name": "Made-up test 19",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 19.0,
+      "said": "19",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        40,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a68670bbfefb0512b1c99464dde2"
+    ],
+    "recorded": "Made-up test 19",
+    "code": "",
+    "labs": [
+     40
+    ],
+    "test": "Made-up test 19"
+   },
+   {
+    "key": "ef78a664cdd981b201cb9464dde2",
+    "name": "Made-up test 2",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 2.0,
+      "said": "2",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        41,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ef78a664cdd981b201cb9464dde2"
+    ],
+    "recorded": "Made-up test 2",
+    "code": "",
+    "labs": [
+     41
+    ],
+    "test": "Made-up test 2"
+   },
+   {
+    "key": "309f053d6278694a8e079464dde2",
+    "name": "Made-up test 20",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 20.0,
+      "said": "20",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        42,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "309f053d6278694a8e079464dde2"
+    ],
+    "recorded": "Made-up test 20",
+    "code": "",
+    "labs": [
+     42
+    ],
+    "test": "Made-up test 20"
+   },
+   {
+    "key": "62c0d61904f0e073d6f39464dde2",
+    "name": "Made-up test 21",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 21.0,
+      "said": "21",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        43,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "62c0d61904f0e073d6f39464dde2"
+    ],
+    "recorded": "Made-up test 21",
+    "code": "",
+    "labs": [
+     43
+    ],
+    "test": "Made-up test 21"
+   },
+   {
+    "key": "dfb12797eeab53eb7a179464dde2",
+    "name": "Made-up test 22",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 22.0,
+      "said": "22",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        44,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "dfb12797eeab53eb7a179464dde2"
+    ],
+    "recorded": "Made-up test 22",
+    "code": "",
+    "labs": [
+     44
+    ],
+    "test": "Made-up test 22"
+   },
+   {
+    "key": "52009e5f82733b593a9c9464dde2",
+    "name": "Made-up test 23",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 23.0,
+      "said": "23",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        45,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "52009e5f82733b593a9c9464dde2"
+    ],
+    "recorded": "Made-up test 23",
+    "code": "",
+    "labs": [
+     45
+    ],
+    "test": "Made-up test 23"
+   },
+   {
+    "key": "6e86dc66ddaf4cd930a69464dde2",
+    "name": "Made-up test 24",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 24.0,
+      "said": "24",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        46,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6e86dc66ddaf4cd930a69464dde2"
+    ],
+    "recorded": "Made-up test 24",
+    "code": "",
+    "labs": [
+     46
+    ],
+    "test": "Made-up test 24"
+   },
+   {
+    "key": "84dab85af1ca1557a34b9464dde2",
+    "name": "Made-up test 25",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 25.0,
+      "said": "25",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        47,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "84dab85af1ca1557a34b9464dde2"
+    ],
+    "recorded": "Made-up test 25",
+    "code": "",
+    "labs": [
+     47
+    ],
+    "test": "Made-up test 25"
+   },
+   {
+    "key": "ad1225925e0bba35858a9464dde2",
+    "name": "Made-up test 26",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 26.0,
+      "said": "26",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        48,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "ad1225925e0bba35858a9464dde2"
+    ],
+    "recorded": "Made-up test 26",
+    "code": "",
+    "labs": [
+     48
+    ],
+    "test": "Made-up test 26"
+   },
+   {
+    "key": "d64fe2e66b97e11949e39464dde2",
+    "name": "Made-up test 27",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 27.0,
+      "said": "27",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        49,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d64fe2e66b97e11949e39464dde2"
+    ],
+    "recorded": "Made-up test 27",
+    "code": "",
+    "labs": [
+     49
+    ],
+    "test": "Made-up test 27"
+   },
+   {
+    "key": "a69061468a045fc971ea9464dde2",
+    "name": "Made-up test 28",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 28.0,
+      "said": "28",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        50,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a69061468a045fc971ea9464dde2"
+    ],
+    "recorded": "Made-up test 28",
+    "code": "",
+    "labs": [
+     50
+    ],
+    "test": "Made-up test 28"
+   },
+   {
+    "key": "aa0b1f7560f94eeb102e9464dde2",
+    "name": "Made-up test 29",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 29.0,
+      "said": "29",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        51,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "aa0b1f7560f94eeb102e9464dde2"
+    ],
+    "recorded": "Made-up test 29",
+    "code": "",
+    "labs": [
+     51
+    ],
+    "test": "Made-up test 29"
+   },
+   {
+    "key": "2c5375b69910d7ffe8169464dde2",
+    "name": "Made-up test 3",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 3.0,
+      "said": "3",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        52,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "2c5375b69910d7ffe8169464dde2"
+    ],
+    "recorded": "Made-up test 3",
+    "code": "",
+    "labs": [
+     52
+    ],
+    "test": "Made-up test 3"
+   },
+   {
+    "key": "1f655047c653512ffd3a9464dde2",
+    "name": "Made-up test 30",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 30.0,
+      "said": "30",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        53,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1f655047c653512ffd3a9464dde2"
+    ],
+    "recorded": "Made-up test 30",
+    "code": "",
+    "labs": [
+     53
+    ],
+    "test": "Made-up test 30"
+   },
+   {
+    "key": "5620461a32da52aa98229464dde2",
+    "name": "Made-up test 31",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 31.0,
+      "said": "31",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        54,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5620461a32da52aa98229464dde2"
+    ],
+    "recorded": "Made-up test 31",
+    "code": "",
+    "labs": [
+     54
+    ],
+    "test": "Made-up test 31"
+   },
+   {
+    "key": "cde6306e1538b4fbf0dd9464dde2",
+    "name": "Made-up test 32",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 32.0,
+      "said": "32",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        55,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cde6306e1538b4fbf0dd9464dde2"
+    ],
+    "recorded": "Made-up test 32",
+    "code": "",
+    "labs": [
+     55
+    ],
+    "test": "Made-up test 32"
+   },
+   {
+    "key": "d3d9189ca57bf07d70839464dde2",
+    "name": "Made-up test 33",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 33.0,
+      "said": "33",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        56,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d3d9189ca57bf07d70839464dde2"
+    ],
+    "recorded": "Made-up test 33",
+    "code": "",
+    "labs": [
+     56
+    ],
+    "test": "Made-up test 33"
+   },
+   {
+    "key": "9432d560a1431c39c5679464dde2",
+    "name": "Made-up test 34",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 34.0,
+      "said": "34",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        57,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "9432d560a1431c39c5679464dde2"
+    ],
+    "recorded": "Made-up test 34",
+    "code": "",
+    "labs": [
+     57
+    ],
+    "test": "Made-up test 34"
+   },
+   {
+    "key": "6e79d8ba644ef46f276c9464dde2",
+    "name": "Made-up test 35",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 35.0,
+      "said": "35",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        58,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6e79d8ba644ef46f276c9464dde2"
+    ],
+    "recorded": "Made-up test 35",
+    "code": "",
+    "labs": [
+     58
+    ],
+    "test": "Made-up test 35"
+   },
+   {
+    "key": "8b83a9d45bf337d69de79464dde2",
+    "name": "Made-up test 36",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 36.0,
+      "said": "36",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        59,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8b83a9d45bf337d69de79464dde2"
+    ],
+    "recorded": "Made-up test 36",
+    "code": "",
+    "labs": [
+     59
+    ],
+    "test": "Made-up test 36"
+   },
+   {
+    "key": "280f483fe2e21ed155959464dde2",
+    "name": "Made-up test 37",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 37.0,
+      "said": "37",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "280f483fe2e21ed155959464dde2"
+    ],
+    "recorded": "Made-up test 37",
+    "code": "",
+    "labs": [
+     60
+    ],
+    "test": "Made-up test 37"
+   },
+   {
+    "key": "98327b5bd75b3d10fd949464dde2",
+    "name": "Made-up test 38",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 38.0,
+      "said": "38",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        61,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "98327b5bd75b3d10fd949464dde2"
+    ],
+    "recorded": "Made-up test 38",
+    "code": "",
+    "labs": [
+     61
+    ],
+    "test": "Made-up test 38"
+   },
+   {
+    "key": "c9ceaeefa2d7b437d32e9464dde2",
+    "name": "Made-up test 39",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 39.0,
+      "said": "39",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        62,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c9ceaeefa2d7b437d32e9464dde2"
+    ],
+    "recorded": "Made-up test 39",
+    "code": "",
+    "labs": [
+     62
+    ],
+    "test": "Made-up test 39"
+   },
+   {
+    "key": "5c5689c3a6125d8ddb129464dde2",
+    "name": "Made-up test 4",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 4.0,
+      "said": "4",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        63,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5c5689c3a6125d8ddb129464dde2"
+    ],
+    "recorded": "Made-up test 4",
+    "code": "",
+    "labs": [
+     63
+    ],
+    "test": "Made-up test 4"
+   },
+   {
+    "key": "6961d7504993e1442bf69464dde2",
+    "name": "Made-up test 40",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 40.0,
+      "said": "40",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        64,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6961d7504993e1442bf69464dde2"
+    ],
+    "recorded": "Made-up test 40",
+    "code": "",
+    "labs": [
+     64
+    ],
+    "test": "Made-up test 40"
+   },
+   {
+    "key": "a1a40db3e25a9a7ea99d9464dde2",
+    "name": "Made-up test 5",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        65,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "a1a40db3e25a9a7ea99d9464dde2"
+    ],
+    "recorded": "Made-up test 5",
+    "code": "",
+    "labs": [
+     65
+    ],
+    "test": "Made-up test 5"
+   },
+   {
+    "key": "65c8eb8dc15b055999a39464dde2",
+    "name": "Made-up test 6",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 6.0,
+      "said": "6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        66,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "65c8eb8dc15b055999a39464dde2"
+    ],
+    "recorded": "Made-up test 6",
+    "code": "",
+    "labs": [
+     66
+    ],
+    "test": "Made-up test 6"
+   },
+   {
+    "key": "9f11455477013cde03809464dde2",
+    "name": "Made-up test 7",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 7.0,
+      "said": "7",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        67,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "9f11455477013cde03809464dde2"
+    ],
+    "recorded": "Made-up test 7",
+    "code": "",
+    "labs": [
+     67
+    ],
+    "test": "Made-up test 7"
+   },
+   {
+    "key": "f13904b3e8e764c56c5d9464dde2",
+    "name": "Made-up test 8",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 8.0,
+      "said": "8",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        68,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "f13904b3e8e764c56c5d9464dde2"
+    ],
+    "recorded": "Made-up test 8",
+    "code": "",
+    "labs": [
+     68
+    ],
+    "test": "Made-up test 8"
+   },
+   {
+    "key": "fdfc8f08aff79ec177729464dde2",
+    "name": "Made-up test 9",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 9.0,
+      "said": "9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        69,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "fdfc8f08aff79ec177729464dde2"
+    ],
+    "recorded": "Made-up test 9",
+    "code": "",
+    "labs": [
+     69
+    ],
+    "test": "Made-up test 9"
+   },
+   {
+    "key": "e64c2af013e72a86d4919464dde2",
+    "name": "Made-up hidden test",
+    "panel": "Other",
+    "unit": "mg/L",
+    "points": [
+     {
+      "t": 1787212800000,
+      "day": "2026-08-20",
+      "value": 7.0,
+      "said": "7",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": true,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        71,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "e64c2af013e72a86d4919464dde2"
+    ],
+    "recorded": "Made-up hidden test",
+    "code": "",
+    "labs": [
+     71
+    ],
+    "test": "Made-up hidden test"
+   }
+  ]
+ }
+]

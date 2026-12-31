@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28/03/00",
+    "Kalium",
+    "0,500",
+    "10",
+    "5.1"
+   ],
+   [
+    "01.09.01",
+    "Sodium",
+    "5.2 mg/dL",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "2002-02-01",
+    "Glucose",
+    "9 or 90",
+    "",
+    "100"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2004-07-12 14h30",
+    "Hemoglobin",
+    "Positive",
+    "10",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

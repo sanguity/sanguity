@@ -1,0 +1,444 @@
+{
+ "source": "FHIR import",
+ "upcoming": [
+  {
+   "t": "2099-01-15T10:00:00-06:00",
+   "title": "Follow-up visit",
+   "who": "Dr. Casey Rivera",
+   "where": "Maple Grove Clinic",
+   "dx": "",
+   "procs": [],
+   "key": "fhir:Encounter/enc-3",
+   "ver": {
+    "of": "2025-10-01"
+   }
+  }
+ ],
+ "problems": [
+  {
+   "name": "Hyperlipidemia",
+   "type": "Diagnosis",
+   "date": "2024-11-20",
+   "status": "Active",
+   "src": "Dr. Casey Rivera",
+   "key": "fhir:Condition/cond-1",
+   "code": "55822004",
+   "system": "SNOMED CT",
+   "ver": {
+    "of": "2025-10-01"
+   }
+  },
+  {
+   "name": "Pneumonia",
+   "type": "Diagnosis",
+   "date": "2025-06-10",
+   "status": "Resolved",
+   "src": "",
+   "key": "fhir:Condition/cond-2",
+   "ver": {
+    "of": "2025-10-01"
+   }
+  }
+ ],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "clinicWeights": [
+  [
+   "2025-03-04T09:35:00-06:00",
+   176.4,
+   "FHIR"
+  ]
+ ],
+ "imports": {
+  "1": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-03-04T09:30:00-06:00",
+   "k": "visit",
+   "title": "Office visit",
+   "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic",
+   "end": "2025-03-04T10:00:00-06:00",
+   "key": "fhir:Encounter/enc-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-03-04T09:45:00-06:00",
+   "k": "labitem",
+   "title": "CBC WITH DIFFERENTIAL",
+   "sub": "Dr. Casey Rivera \u00b7 Final \u00b7 Maple Grove Clinic",
+   "abn": 2,
+   "hidden": 1,
+   "key": "fhir:DiagnosticReport/dr-cbc",
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2025-03-04T09:45:00-06:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2025-03-04",
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2025-03-04T09:45:00-06:00",
+   "k": "lab",
+   "title": "4 lab results",
+   "sub": "CBC WITH DIFFERENTIAL, Lab results",
+   "abn": 3,
+   "key": "fhir:labday:2025-03-04",
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2025-03-04T10:05:00-06:00",
+   "k": "med",
+   "title": "Atorvastatin 20 mg tablet",
+   "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+   "key": "fhir:MedicationRequest/med-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 1
+  },
+  {
+   "id": 6,
+   "t": "2025-06-10T21:40:00-05:00",
+   "k": "stay",
+   "title": "Hospital stay \u00b7 Riverside General Hospital",
+   "sub": "Riverside General Hospital, 4 West \u00b7 3 nights",
+   "end": "2025-06-13T14:10:00-05:00",
+   "key": "fhir:Encounter/enc-2",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 1
+  },
+  {
+   "id": 7,
+   "t": "2025-06-11T08:00:00-05:00",
+   "k": "imaging",
+   "title": "XR chest 2 views",
+   "sub": "Final",
+   "key": "fhir:DiagnosticReport/dr-xr",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 1
+  },
+  {
+   "id": 8,
+   "t": "2025-06-11T08:00:00-05:00",
+   "k": "document",
+   "title": "XR chest 2 views",
+   "sub": "PDF",
+   "key": "fhir:DiagnosticReport/dr-xr#presentedForm/1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 1
+  },
+  {
+   "id": 9,
+   "t": "2025-06-13T15:00:00-05:00",
+   "k": "document",
+   "title": "Discharge summary",
+   "sub": "PDF",
+   "key": "fhir:DocumentReference/doc-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 1
+  },
+  {
+   "id": 10,
+   "t": "2025-10-01T12:00:00",
+   "k": "immunization",
+   "title": "Influenza vaccine",
+   "sub": "",
+   "key": "fhir:Immunization/imm-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "visit",
+   "who": "Dr. Casey Rivera",
+   "where": "Maple Grove Clinic, Suite 200",
+   "dx": "Annual physical",
+   "procs": [],
+   "src": "Maple Grove Clinic",
+   "note": ""
+  },
+  "2": {
+   "type": "result",
+   "order": "CBC WITH DIFFERENTIAL",
+   "name": "CBC WITH DIFFERENTIAL",
+   "collected": "2025-03-04 09:45",
+   "resulted": "2025-03-04",
+   "provider": "Dr. Casey Rivera",
+   "status": "Final",
+   "specimen": "",
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "12.1",
+     "g/dL",
+     "13.5 - 17.5",
+     "L"
+    ],
+    [
+     "Platelet Count",
+     "455",
+     "10*3/uL",
+     "150 - 400",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/obs-hgb",
+    "fhir:Observation/obs-plt"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "3": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-03-04 09:45",
+   "resulted": "2025-03-04",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "LDL Cholesterol",
+     "162",
+     "mg/dL",
+     "<130 mg/dL",
+     "H"
+    ],
+    [
+     "Color of Urine",
+     "Yellow",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/obs-ldl",
+    "fhir:Observation/obs-ua"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "4": {
+   "type": "labday",
+   "ids": [
+    2,
+    3
+   ]
+  },
+  "5": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily",
+   "status": "Active",
+   "src": "Dr. Casey Rivera",
+   "prescriber": "Dr. Casey Rivera"
+  },
+  "6": {
+   "type": "stay",
+   "admit": "2025-06-10T21:40:00-05:00",
+   "discharge": "2025-06-13T14:10:00-05:00",
+   "where": "Riverside General Hospital, 4 West",
+   "how": "FHIR encounter"
+  },
+  "7": {
+   "type": "result",
+   "order": "XR chest 2 views",
+   "name": "XR chest 2 views",
+   "collected": "2025-06-11 08:00",
+   "resulted": "2025-06-11",
+   "provider": "",
+   "status": "Final",
+   "lab": "",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "impression",
+     "Right lower lobe opacity consistent with pneumonia. (Fictional test report.)",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "8": {
+   "type": "file",
+   "url": "api/profiles/1/documents/ShRs8NmKmOHPmZZh-We9rw",
+   "ext": "pdf"
+  },
+  "9": {
+   "type": "file",
+   "url": "api/profiles/1/documents/4HnRuYc3bwe8uBKH_cjAOA",
+   "ext": "pdf"
+  },
+  "10": {
+   "type": "immunization",
+   "vaccine": "Influenza vaccine",
+   "status": "Completed",
+   "src": "FHIR"
+  }
+ },
+ "labs": [
+  {
+   "name": "Blood pressure, diastolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "n": 1,
+   "loinc": "8462-4",
+   "key": "loinc:8462-4",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-04T09:35:00-06:00",
+     82,
+     null,
+     null,
+     "",
+     "82",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, systolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "n": 1,
+   "loinc": "8480-6",
+   "key": "loinc:8480-6",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-04T09:35:00-06:00",
+     128,
+     null,
+     null,
+     "",
+     "128",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC WITH DIFFERENTIAL",
+   "n": 1,
+   "loinc": "718-7",
+   "key": "loinc:718-7",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-04T09:45:00-06:00",
+     12.1,
+     13.5,
+     17.5,
+     "L",
+     "12.1",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "LDL Cholesterol",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "13457-7",
+   "key": "loinc:13457-7",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-04T09:45:00-06:00",
+     162,
+     null,
+     130,
+     "H",
+     "162",
+     "FHIR",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "unit": "10*3/uL",
+   "panel": "CBC WITH DIFFERENTIAL",
+   "n": 1,
+   "loinc": "777-3",
+   "key": "loinc:777-3",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-04T09:45:00-06:00",
+     455,
+     150,
+     400,
+     "H",
+     "455",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Color of Urine",
+   "unit": "",
+   "panel": "",
+   "n": 0,
+   "loinc": "5778-6",
+   "key": "loinc:5778-6",
+   "txt": [
+    [
+     "2025-03-04T09:50:00-06:00",
+     "Yellow"
+    ]
+   ],
+   "imp": 1,
+   "pts": []
+  }
+ ],
+ "costs": []
+}

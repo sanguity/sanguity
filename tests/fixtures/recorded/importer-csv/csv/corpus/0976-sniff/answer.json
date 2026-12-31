@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "June 13",
+    "2000",
+    "8.15",
+    "CRP",
+    "<5",
+    "",
+    "10",
+    "100",
+    "L",
+    "CBC",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "2001-10-13",
+    "14h30",
+    "Sodium",
+    "0,500",
+    "ng/mL",
+    "10",
+    "17",
+    "5",
+    "",
+    "Urine",
+    ""
+   ],
+   [
+    "Oct 4",
+    "2002",
+    "12:00 a.m.",
+    "Kalium",
+    "",
+    "mg/dL",
+    "3.5",
+    "",
+    "N",
+    "Lipid panel",
+    ""
+   ],
+   [
+    "4 Dec 2004",
+    "7:05 AM",
+    "Zorb",
+    "12 H",
+    "mIU/L",
+    "3.5",
+    "",
+    "L",
+    "",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "28.12.2005 x",
+    "x",
+    "Kalium",
+    "140",
+    "U/L",
+    "",
+    "17",
+    "5",
+    "L",
+    "Urinalysis",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

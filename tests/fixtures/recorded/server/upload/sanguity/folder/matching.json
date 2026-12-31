@@ -1,0 +1,360 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 2,
+     "bytes": 785,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "sanguity-example-20261115/data.json",
+       "n": 737
+      },
+      {
+       "f": "1bcccea696762e6116c6e9c92d99bf35",
+       "p": "sanguity-example-20261115/files/visit-summary.txt",
+       "n": 48
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "ewogImJ1aWx0IjogIjIwMjYtMTEtMTVUMDk6MDA6MDArMDA6MDAiLAogInNvdXJjZSI6ICJteWNoYXJ0LTIwMjYxMTAxIiwKICJldmVudHMiOiBbCiAgewogICAiaWQiOiAxLAogICAidCI6ICIyMDI2LTAxLTEwVDEyOjAwOjAwIiwKICAgImsiOiAiZG9jdW1lbnQiLAogICAidGl0bGUiOiAiVmlzaXQgU3VtbWFyeSIsCiAgICJzdWIiOiAiVFhUIgogIH0sCiAgewogICAiaWQiOiAyLAogICAidCI6ICIyMDI2LTAyLTAzVDEyOjAwOjAwIiwKICAgImsiOiAiZG9jdW1lbnQiLAogICAidGl0bGUiOiAiTGV0dGVyIiwKICAgInN1YiI6ICJQREYiCiAgfQogXSwKICJkZXRhaWxzIjogewogICIxIjogewogICAidHlwZSI6ICJmaWxlIiwKICAgInVybCI6ICJmaWxlcy92aXNpdC1zdW1tYXJ5LnR4dCIsCiAgICJleHQiOiAidHh0IgogIH0sCiAgIjIiOiB7CiAgICJ0eXBlIjogImZpbGUiLAogICAidXJsIjogInJlY29yZHMvbXljaGFydC0yMDI2MTEwMS9kb2N1bWVudHMveC8yMDI2LTAyLTAzX0xldHRlci5wZGYiLAogICAiZXh0IjogInBkZiIKICB9CiB9LAogImxhYnMiOiBbXSwKICJjb3N0cyI6IFtdLAogInVwY29taW5nIjogWwogIHsKICAgInQiOiAiMjAyNi0xMi0wMSIsCiAgICJ0aXRsZSI6ICJEb2N0b3IgdmlzaXQiLAogICAid2hvIjogIkRyLiBBdmVyeSBMaW4iLAogICAid2hlcmUiOiAiUml2ZXJiZW5kIENhbmNlciBDZW50ZXIiLAogICAiZHgiOiAiIiwKICAgInByb2NzIjogW10KICB9CiBdCn0="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+     "content": {
+      "base64": "RmljdGlvbmFsIHZpc2l0IHN1bW1hcnkgZm9yIGFuIGV4YW1wbGUgcGF0aWVudC4K"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-15T09:00:00+00:00",
+    "source": "mychart-20261101",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-10T12:00:00",
+      "k": "document",
+      "title": "Visit Summary",
+      "sub": "TXT"
+     },
+     {
+      "id": 2,
+      "t": "2026-02-03T12:00:00",
+      "k": "document",
+      "title": "Letter",
+      "sub": "PDF"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "file",
+      "url": "sanguity-example-20261115/files/visit-summary.txt",
+      "ext": "txt"
+     },
+     "2": {
+      "type": "file",
+      "url": null,
+      "ext": "pdf"
+     }
+    },
+    "labs": [],
+    "costs": [],
+    "upcoming": [
+     {
+      "t": "2026-12-01",
+      "title": "Doctor visit",
+      "who": "Dr. Avery Lin",
+      "where": "Riverbend Cancer Center",
+      "dx": "",
+      "procs": []
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "sanguity-example-20261115/data.json",
+    "sanguity-example-20261115/files/visit-summary.txt"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "document": 2
+     },
+     "series": 0,
+     "results": 0,
+     "upcoming": 1,
+     "documents": 1
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-03"
+    },
+    "samples": {
+     "events": {
+      "document": [
+       {
+        "t": "2026-02-03T12:00:00",
+        "title": "Letter"
+       },
+       {
+        "t": "2026-01-10T12:00:00",
+        "title": "Visit Summary"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [
+      {
+       "t": "2026-12-01",
+       "title": "Doctor visit"
+      }
+     ],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 2,
+     "kinds": {
+      "document": 2
+     },
+     "series": 0,
+     "results": 0,
+     "upcoming": 1
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

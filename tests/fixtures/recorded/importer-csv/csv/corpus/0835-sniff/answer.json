@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "01/06/2000",
+    "HGB",
+    "5.2 mg/dL",
+    "",
+    "xxxxx"
+   ],
+   [
+    "2001-01-12",
+    "Creatinine",
+    "140",
+    "",
+    "normal"
+   ],
+   [
+    "2001-01-12",
+    "Creatinine",
+    "140",
+    "",
+    "normal"
+   ],
+   [
+    "8/4/2002",
+    "Kalium",
+    "1O.2",
+    "",
+    ""
+   ],
+   [
+    "28.05.2003 08:30",
+    "Kalium",
+    "140",
+    "ok",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

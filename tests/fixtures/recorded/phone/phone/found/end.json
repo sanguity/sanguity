@@ -1,0 +1,116 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008640,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 1,
+     "origin": "upload",
+     "importer": "fhir",
+     "label": "Health records file",
+     "counts": {
+      "events": 2,
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "uploads": []
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "at": 1797008640,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 1,
+     "name": null,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "label": "Health records file",
+     "removal": false,
+     "by": "command line",
+     "job": null,
+     "upload": null,
+     "files": [],
+     "file_count": 0,
+     "counts": {
+      "events": 2,
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": null
+    }
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008640"
+   }
+  ]
+ },
+ "results": {
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2026-02-12T08:30:00",
+     99,
+     70,
+     99,
+     "",
+     "99",
+     ""
+    ]
+   }
+  ]
+ },
+ "series": {
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Glucose",
+     "unit": "mg/dL",
+     "panel": "",
+     "txt": []
+    },
+    "key_hash": ""
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

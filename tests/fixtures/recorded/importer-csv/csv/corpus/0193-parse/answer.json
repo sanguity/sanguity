@@ -1,0 +1,398 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2003-03-28T00:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CMP",
+    "key": "csv:h:58feab4cd6baa9c5",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2003-03-28T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2003-03-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2005-08-15T14:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CMP + UA \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:96fda0a933310ddb",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2005-08-15T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP + UA",
+    "key": "csv:labday:2005-08-15",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2006-07-13T08:15:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CSF panel",
+    "key": "csv:h:053bea91b23dc479",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2006-07-13T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2006-07-13",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2007-08-28T08:15:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "CBC",
+    "key": "csv:h:e6e64887334ce050",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2007-08-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2007-08-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2009-12-12T00:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Lipid panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:ace890dfe5976449",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2009-12-12T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2009-12-12",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2010-12-28T23:59:59",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Urinalysis",
+    "key": "csv:h:ebe39a698dd181a1",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2010-12-28T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2010-12-28",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Hemoglobin",
+    "collected": "2003-03-28 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "4.1",
+      "ng/mL",
+      "3.5 - 17.5",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CMP + UA",
+    "name": "Hemoglobin",
+    "collected": "2005-08-15 14:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "140",
+      "K/uL",
+      "10 - 5.1",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Hemoglobin",
+    "collected": "2006-07-13 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      ">200",
+      "K/uL",
+      "<=17.5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Platelet Count",
+    "collected": "2007-08-28 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1O.2",
+      "U/L",
+      "3.5 - 100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Platelet Count",
+    "collected": "2009-12-12 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "140",
+      "10^9/L",
+      "<=5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "HGB",
+    "collected": "2010-12-28 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4",
+      "mEq/L",
+      ">=3.5",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7|ng/mL",
+    "unit": "ng/mL",
+    "panel": "CMP",
+    "n": 1,
+    "pts": [
+     [
+      "2003-03-28T00:00:00",
+      4.1,
+      3.5,
+      17.5,
+      "A",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (CSF)",
+    "key": "csv:hemoglobin (csf)|K/uL",
+    "unit": "K/uL",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2006-07-13T08:15:00",
+      200,
+      null,
+      17.5,
+      "H",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (k/ul)",
+    "key": "loinc:718-7|K/uL",
+    "unit": "K/uL",
+    "panel": "CMP + UA",
+    "n": 1,
+    "pts": [
+     [
+      "2005-08-15T14:30:00",
+      140,
+      10,
+      5.1,
+      "HH",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (urine)",
+    "key": "csv:hemoglobin (urine)|mEq/L",
+    "unit": "mEq/L",
+    "panel": "Urinalysis",
+    "n": 1,
+    "pts": [
+     [
+      "2010-12-28T23:59:59",
+      4,
+      3.5,
+      null,
+      "A",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "10^9/L",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2009-12-12T00:00:00",
+      140,
+      null,
+      5.1,
+      "L",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2007-08-28T08:15:00",
+      "1O.2"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 4 ('2000-01-04T08:30:00Z'), l.csv line 12 ('31/31/2025').",
+  "Skipped 2 rows with no test name: l.csv line 5, l.csv line 8.",
+  "Skipped 1 row with no value: l.csv line 6.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 11 ('1O.2')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

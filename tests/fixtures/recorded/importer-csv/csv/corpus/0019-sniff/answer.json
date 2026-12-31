@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Feb 13th 2000",
+    "Sodium",
+    "negativ",
+    "10^9/L",
+    ">= 60",
+    "low"
+   ],
+   [
+    "2001-06-11T08:30:00Z",
+    "Kalium",
+    "9 or 90",
+    "mg/dL",
+    "",
+    ""
+   ],
+   [
+    "2002-03-08",
+    "Glucose",
+    "<5",
+    "U/L",
+    "up to 40",
+    "?"
+   ],
+   [
+    "200304130830",
+    "Zorb",
+    "12 H",
+    "mmol/L",
+    "adult 0-4",
+    "H"
+   ],
+   [
+    "2004-08-12 14:05+01:00",
+    "Zorb",
+    ">200",
+    "ng/mL",
+    "3.5 - 5.1",
+    "H"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

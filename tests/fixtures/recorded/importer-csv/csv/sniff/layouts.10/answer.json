@@ -1,0 +1,352 @@
+{
+ "00.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 0"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 0"
+  ],
+  "files": {
+   "00.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "01.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 1"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 1"
+  ],
+  "files": {
+   "01.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "02.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 2"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 2"
+  ],
+  "files": {
+   "02.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "03.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 3"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 3"
+  ],
+  "files": {
+   "03.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "04.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 4"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 4"
+  ],
+  "files": {
+   "04.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "05.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 5"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 5"
+  ],
+  "files": {
+   "05.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "06.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 6"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 6"
+  ],
+  "files": {
+   "06.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "07.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 7"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 7"
+  ],
+  "files": {
+   "07.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "08.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 8"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 8"
+  ],
+  "files": {
+   "08.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ },
+ "09.csv": {
+  "headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 9"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Lab test",
+   "Number",
+   "Note 9"
+  ],
+  "files": {
+   "09.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "x"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ }
+}

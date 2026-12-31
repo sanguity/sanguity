@@ -1,0 +1,149 @@
+{
+ "years": [
+  {
+   "preview": {
+    "year": 2026,
+    "start": 4,
+    "label": "2026-27",
+    "from": "2026-04-01",
+    "to": "2027-03-31",
+    "total": 272.5,
+    "count": 2,
+    "care": 62.5,
+    "careCount": 1,
+    "premiums": 210.0,
+    "premiumCount": 1,
+    "receipts": 0,
+    "missing": 2
+   },
+   "filename": "sanguity-tax-year-2026-27.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2026-27",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026-27) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Apr 1, 2026 to Mar 31, 2027) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $62.50 in 1 payment) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $210.00 in 1 payment) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $272.50 in 2 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 2) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 626.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 608.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 608.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 604.00 m 558.00 604.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 592.00 Td (Insurance premium) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 592.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 592.00 Td ($210.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Other) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 578.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 578.00 Td ($62.50) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 556.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 538.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 538.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 534.00 m 558.00 534.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 522.00 Td (Made Health Plan) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 522.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 522.00 Td ($210.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 508.00 Td (=Made Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 508.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 508.00 Td ($62.50) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 484.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 472.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 460.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:08:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-05-01,Made Health Plan,Insurance premium,210.00,,Typed in by you,\r\n2,2026-10-08,'=Made Pharmacy,Other,62.50,,Typed in by you,\r\n",
+      "0600",
+      "2026-11-15T12:08:00"
+     ]
+    ]
+   }
+  },
+  {
+   "preview": {
+    "year": 2025,
+    "start": 4,
+    "label": "2025-26",
+    "from": "2025-04-01",
+    "to": "2026-03-31",
+    "total": 40.0,
+    "count": 1,
+    "care": 40.0,
+    "careCount": 1,
+    "premiums": 0,
+    "premiumCount": 0,
+    "receipts": 1,
+    "missing": 0
+   },
+   "filename": "sanguity-tax-year-2025-26.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2025-26",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2025-26) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Apr 1, 2025 to Mar 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $40.00 in 1 payment) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $40.00 in 1 payment) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 1 \\267 without a receipt: 0) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 634.00 Td (Paid with an HSA: $40.00 in 1 payment) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 612.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 594.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 594.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 590.00 m 558.00 590.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Other) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 578.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 578.00 Td ($40.00) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 556.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 538.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 538.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 534.00 m 558.00 534.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 522.00 Td (Made Dental) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 522.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 522.00 Td ($40.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 498.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 486.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 474.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:08:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-02-10,Made Dental,Other,40.00,HSA,Typed in by you,receipts/001-2026-02-10.txt\r\n",
+      "0600",
+      "2026-11-15T12:08:00"
+     ],
+     [
+      "receipts/001-2026-02-10.txt",
+      {
+       "~bytes": [
+        23,
+        "e4046c5141abcbaeb35e189428f14e028b01ce37b740136c451f9f546063d5f6"
+       ]
+      },
+      "0600",
+      "2026-11-15T12:08:00"
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-03-11T12:00:00",
+    "k": "labitem",
+    "title": "Ferritin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d63d9bdf79269c13",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-03-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Ferritin",
+    "key": "csv:labday:2026-03-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Ferritin",
+    "name": "Ferritin",
+    "collected": "2026-03-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Ferritin",
+      "41",
+      "ng/mL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Ferritin",
+    "key": "loinc:2276-4",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2026-03-11T12:00:00",
+      41,
+      null,
+      null,
+      "",
+      "41",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "a.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with a date that couldn't be read: a.csv line 2 ('0/5/2026')."
+ ],
+ "took": [
+  "a.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,3612 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {}
+   ]
+  },
+  "out": {}
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "Lab report PDF (Quest, Labcorp)",
+     "origin": "upload",
+     "format": "pdf-labs",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "document",
+     "title": "Labcorp lab report",
+     "sub": "P SALAZAR",
+     "key": "pdf-labs:file:2c63a886386c60ca",
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:file:2c63a886386c60ca"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC With Differential/Platelet",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Comp. Metabolic Panel (14)",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hemoglobin A1c",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c"
+     ]
+    },
+    {
+     "id": 5,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hepatitis C Virus Ab",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab",
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab"
+     ]
+    },
+    {
+     "id": 6,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Lipid Panel",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|lipid panel",
+     "abn": 2,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|lipid panel"
+     ]
+    },
+    {
+     "id": 7,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Vitamin D, 25-Hydroxy",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy"
+     ]
+    },
+    {
+     "id": 8,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "lab",
+     "title": "21 lab results",
+     "sub": "CBC With Differential/Platelet, Comp. Metabolic Panel (14), Hemoglobin A1c, Hepatitis C Virus Ab, Lipid Panel, Vitamin D, 25-Hydroxy",
+     "key": "pdf-labs:labday:2026-05-02",
+     "abn": 6,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labday:2026-05-02"
+     ]
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "file",
+     "url": "api/profiles/1/documents/pgWKAFgaIrIt5QRyQz0uRA",
+     "ext": "pdf"
+    },
+    "2": {
+     "type": "result",
+     "order": "CBC With Differential/Platelet",
+     "name": "CBC With Differential/Platelet",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "WBC",
+       "7.2",
+       "x10E3/uL",
+       "3.4-10.8",
+       ""
+      ],
+      [
+       "RBC",
+       "4.09",
+       "x10E6/uL",
+       "4.14-5.80",
+       "Low"
+      ],
+      [
+       "Hemoglobin",
+       "13.9",
+       "g/dL",
+       "13.0-17.7",
+       ""
+      ],
+      [
+       "Hematocrit",
+       "41.5",
+       "%",
+       "37.5-51.0",
+       ""
+      ],
+      [
+       "MCV",
+       "90",
+       "fL",
+       "79-97",
+       ""
+      ],
+      [
+       "Platelets",
+       "212",
+       "x10E3/uL",
+       "150-450",
+       ""
+      ],
+      [
+       "Neutrophils",
+       "58",
+       "%",
+       "Not Estab.",
+       ""
+      ],
+      [
+       "Neutrophils (Absolute)",
+       "4.2",
+       "x10E3/uL",
+       "1.4-7.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "3": {
+     "type": "result",
+     "order": "Comp. Metabolic Panel (14)",
+     "name": "Comp. Metabolic Panel (14)",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Glucose",
+       "104",
+       "mg/dL",
+       "70-99",
+       "High"
+      ],
+      [
+       "BUN",
+       "16",
+       "mg/dL",
+       "6-24",
+       ""
+      ],
+      [
+       "Creatinine",
+       "1.01",
+       "mg/dL",
+       "0.76-1.27",
+       ""
+      ],
+      [
+       "eGFR",
+       "92",
+       "mL/min/1.73",
+       ">59",
+       ""
+      ],
+      [
+       "Sodium",
+       "139",
+       "mmol/L",
+       "134-144",
+       ""
+      ],
+      [
+       "Potassium",
+       "4.6",
+       "mmol/L",
+       "3.5-5.2",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "4": {
+     "type": "result",
+     "order": "Hemoglobin A1c",
+     "name": "Hemoglobin A1c",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin A1c",
+       "5.9",
+       "%",
+       "4.8-5.6",
+       "High"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "5": {
+     "type": "result",
+     "order": "Hepatitis C Virus Ab",
+     "name": "Hepatitis C Virus Ab",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Hep C Virus Ab",
+       "Non Reactive",
+       "",
+       "Non Reactive",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "6": {
+     "type": "result",
+     "order": "Lipid Panel",
+     "name": "Lipid Panel",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Cholesterol, Total",
+       "188",
+       "mg/dL",
+       "100-199",
+       ""
+      ],
+      [
+       "Triglycerides",
+       "162",
+       "mg/dL",
+       "0-149",
+       "High"
+      ],
+      [
+       "HDL Cholesterol",
+       "44",
+       "mg/dL",
+       ">39",
+       ""
+      ],
+      [
+       "LDL Chol Calc (NIH)",
+       "114",
+       "mg/dL",
+       "0-99",
+       "High"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "7": {
+     "type": "result",
+     "order": "Vitamin D, 25-Hydroxy",
+     "name": "Vitamin D, 25-Hydroxy",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Vitamin D, 25-Hydroxy",
+       "18.2",
+       "ng/mL",
+       "30.0-100.0",
+       "Low"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "8": {
+     "type": "labday",
+     "ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    }
+   },
+   "costs": [],
+   "saved": [
+    [
+     1,
+     1,
+     "pdf-labs",
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "key": "loinc:751-8",
+      "unit": "x10E3/uL",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": [],
+      "loinc": "751-8"
+     }
+    ],
+    [
+     2,
+     1,
+     "pdf-labs",
+     {
+      "name": "BUN",
+      "key": "loinc:3094-0",
+      "unit": "mg/dL",
+      "panel": "Comp. Metabolic Panel (14)",
+      "n": 1,
+      "txt": [],
+      "loinc": "3094-0"
+     }
+    ],
+    [
+     3,
+     1,
+     "pdf-labs",
+     {
+      "name": "Creatinine",
+      "key": "loinc:2160-0",
+      "unit": "mg/dL",
+      "panel": "Comp. Metabolic Panel (14)",
+      "n": 1,
+      "txt": [],
+      "loinc": "2160-0"
+     }
+    ],
+    [
+     4,
+     1,
+     "pdf-labs",
+     {
+      "name": "Glucose, Blood",
+      "key": "loinc:2345-7",
+      "unit": "mg/dL",
+      "panel": "Comp. Metabolic Panel (14)",
+      "n": 1,
+      "txt": [],
+      "loinc": "2345-7"
+     }
+    ],
+    [
+     5,
+     1,
+     "pdf-labs",
+     {
+      "name": "HDL Cholesterol",
+      "key": "loinc:2085-9",
+      "unit": "mg/dL",
+      "panel": "Lipid Panel",
+      "n": 1,
+      "txt": [],
+      "loinc": "2085-9"
+     }
+    ],
+    [
+     6,
+     1,
+     "pdf-labs",
+     {
+      "name": "Hematocrit",
+      "key": "loinc:4544-3",
+      "unit": "%",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": [],
+      "loinc": "4544-3"
+     }
+    ],
+    [
+     7,
+     1,
+     "pdf-labs",
+     {
+      "name": "Hemoglobin",
+      "key": "loinc:718-7",
+      "unit": "g/dL",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": [],
+      "loinc": "718-7"
+     }
+    ],
+    [
+     8,
+     1,
+     "pdf-labs",
+     {
+      "name": "Hemoglobin A1c",
+      "key": "loinc:4548-4",
+      "unit": "%",
+      "panel": "Hemoglobin A1c",
+      "n": 1,
+      "txt": [],
+      "loinc": "4548-4"
+     }
+    ],
+    [
+     9,
+     1,
+     "pdf-labs",
+     {
+      "name": "LDL Cholesterol",
+      "key": "loinc:13457-7",
+      "unit": "mg/dL",
+      "panel": "Lipid Panel",
+      "n": 1,
+      "txt": [],
+      "loinc": "13457-7"
+     }
+    ],
+    [
+     10,
+     1,
+     "pdf-labs",
+     {
+      "name": "MCV",
+      "key": "loinc:787-2",
+      "unit": "fL",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": [],
+      "loinc": "787-2"
+     }
+    ],
+    [
+     11,
+     1,
+     "pdf-labs",
+     {
+      "name": "Neutrophils",
+      "key": "pdf-labs:neutrophils|%",
+      "unit": "%",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": []
+     }
+    ],
+    [
+     12,
+     1,
+     "pdf-labs",
+     {
+      "name": "Platelet Count",
+      "key": "loinc:777-3",
+      "unit": "x10E3/uL",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": [],
+      "loinc": "777-3"
+     }
+    ],
+    [
+     13,
+     1,
+     "pdf-labs",
+     {
+      "name": "Potassium, Blood",
+      "key": "loinc:2823-3",
+      "unit": "mmol/L",
+      "panel": "Comp. Metabolic Panel (14)",
+      "n": 1,
+      "txt": [],
+      "loinc": "2823-3"
+     }
+    ],
+    [
+     14,
+     1,
+     "pdf-labs",
+     {
+      "name": "RBC",
+      "key": "loinc:789-8",
+      "unit": "x10E6/uL",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": [],
+      "loinc": "789-8"
+     }
+    ],
+    [
+     15,
+     1,
+     "pdf-labs",
+     {
+      "name": "Sodium, Blood",
+      "key": "loinc:2951-2",
+      "unit": "mmol/L",
+      "panel": "Comp. Metabolic Panel (14)",
+      "n": 1,
+      "txt": [],
+      "loinc": "2951-2"
+     }
+    ],
+    [
+     16,
+     1,
+     "pdf-labs",
+     {
+      "name": "Total Cholesterol",
+      "key": "loinc:2093-3",
+      "unit": "mg/dL",
+      "panel": "Lipid Panel",
+      "n": 1,
+      "txt": [],
+      "loinc": "2093-3"
+     }
+    ],
+    [
+     17,
+     1,
+     "pdf-labs",
+     {
+      "name": "Triglycerides",
+      "key": "loinc:2571-8",
+      "unit": "mg/dL",
+      "panel": "Lipid Panel",
+      "n": 1,
+      "txt": [],
+      "loinc": "2571-8"
+     }
+    ],
+    [
+     18,
+     1,
+     "pdf-labs",
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "key": "loinc:62292-8",
+      "unit": "ng/mL",
+      "panel": "Vitamin D, 25-Hydroxy",
+      "n": 1,
+      "txt": [],
+      "loinc": "62292-8"
+     }
+    ],
+    [
+     19,
+     1,
+     "pdf-labs",
+     {
+      "name": "WBC",
+      "key": "loinc:6690-2",
+      "unit": "x10E3/uL",
+      "panel": "CBC With Differential/Platelet",
+      "n": 1,
+      "txt": [],
+      "loinc": "6690-2"
+     }
+    ],
+    [
+     20,
+     1,
+     "pdf-labs",
+     {
+      "name": "eGFR",
+      "key": "pdf-labs:egfr|mL/min/1.73",
+      "unit": "mL/min/1.73",
+      "panel": "Comp. Metabolic Panel (14)",
+      "n": 1,
+      "txt": []
+     }
+    ],
+    [
+     21,
+     1,
+     "pdf-labs",
+     {
+      "name": "Hep C Virus Ab",
+      "key": "pdf-labs:hep c virus ab|",
+      "unit": "",
+      "panel": "Hepatitis C Virus Ab",
+      "n": 0,
+      "txt": [
+       [
+        "2026-05-02T07:45:00-05:00",
+        "Non Reactive"
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": [
+    {
+     "name": "Automated Abs Neutrophil Cnt",
+     "key": "loinc:751-8",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "751-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.2,
+       1.4,
+       7.0,
+       "",
+       "4.2",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Automated Abs Neutrophil Cnt",
+       "751-8",
+       "x10E3/uL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "BUN",
+     "key": "loinc:3094-0",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "3094-0",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       16,
+       6,
+       24,
+       "",
+       "16",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "BUN",
+       "3094-0",
+       "mg/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Creatinine",
+     "key": "loinc:2160-0",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2160-0",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       1.01,
+       0.76,
+       1.27,
+       "",
+       "1.01",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Creatinine",
+       "2160-0",
+       "mg/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "key": "loinc:2345-7",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2345-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       104,
+       70,
+       99,
+       "H",
+       "104",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Glucose, Blood",
+       "2345-7",
+       "mg/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "HDL Cholesterol",
+     "key": "loinc:2085-9",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2085-9",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       44,
+       39,
+       null,
+       "",
+       "44",
+       "Labcorp",
+       ">"
+      ]
+     ],
+     "_idents": [
+      [
+       "HDL Cholesterol",
+       "2085-9",
+       "mg/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Hematocrit",
+     "key": "loinc:4544-3",
+     "unit": "%",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "4544-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       41.5,
+       37.5,
+       51.0,
+       "",
+       "41.5",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Hematocrit",
+       "4544-3",
+       "%",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "key": "loinc:718-7",
+     "unit": "g/dL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "718-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       13.9,
+       13.0,
+       17.7,
+       "",
+       "13.9",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Hemoglobin",
+       "718-7",
+       "g/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "key": "loinc:4548-4",
+     "unit": "%",
+     "panel": "Hemoglobin A1c",
+     "n": 1,
+     "txt": [],
+     "loinc": "4548-4",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       5.9,
+       4.8,
+       5.6,
+       "H",
+       "5.9",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Hemoglobin A1c",
+       "4548-4",
+       "%",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "LDL Cholesterol",
+     "key": "loinc:13457-7",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "13457-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       114,
+       0,
+       99,
+       "H",
+       "114",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "LDL Cholesterol",
+       "13457-7",
+       "mg/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "MCV",
+     "key": "loinc:787-2",
+     "unit": "fL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "787-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       90,
+       79,
+       97,
+       "",
+       "90",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "MCV",
+       "787-2",
+       "fL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Neutrophils",
+     "key": "pdf-labs:neutrophils|%",
+     "unit": "%",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       58,
+       null,
+       null,
+       "",
+       "58",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Neutrophils",
+       "",
+       "%",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "key": "loinc:777-3",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "777-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       212,
+       150,
+       450,
+       "",
+       "212",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Platelet Count",
+       "777-3",
+       "x10E3/uL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Potassium, Blood",
+     "key": "loinc:2823-3",
+     "unit": "mmol/L",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2823-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.6,
+       3.5,
+       5.2,
+       "",
+       "4.6",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Potassium, Blood",
+       "2823-3",
+       "mmol/L",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "RBC",
+     "key": "loinc:789-8",
+     "unit": "x10E6/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "789-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.09,
+       4.14,
+       5.8,
+       "L",
+       "4.09",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "RBC",
+       "789-8",
+       "x10E6/uL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Sodium, Blood",
+     "key": "loinc:2951-2",
+     "unit": "mmol/L",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2951-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       139,
+       134,
+       144,
+       "",
+       "139",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Sodium, Blood",
+       "2951-2",
+       "mmol/L",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Total Cholesterol",
+     "key": "loinc:2093-3",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2093-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       188,
+       100,
+       199,
+       "",
+       "188",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Total Cholesterol",
+       "2093-3",
+       "mg/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Triglycerides",
+     "key": "loinc:2571-8",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2571-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       162,
+       0,
+       149,
+       "H",
+       "162",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Triglycerides",
+       "2571-8",
+       "mg/dL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Vitamin D, 25-Hydroxy",
+     "key": "loinc:62292-8",
+     "unit": "ng/mL",
+     "panel": "Vitamin D, 25-Hydroxy",
+     "n": 1,
+     "txt": [],
+     "loinc": "62292-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       18.2,
+       30.0,
+       100.0,
+       "L",
+       "18.2",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "Vitamin D, 25-Hydroxy",
+       "62292-8",
+       "ng/mL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "WBC",
+     "key": "loinc:6690-2",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "6690-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       7.2,
+       3.4,
+       10.8,
+       "",
+       "7.2",
+       "Labcorp"
+      ]
+     ],
+     "_idents": [
+      [
+       "WBC",
+       "6690-2",
+       "x10E3/uL",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "eGFR",
+     "key": "pdf-labs:egfr|mL/min/1.73",
+     "unit": "mL/min/1.73",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       92,
+       59,
+       null,
+       "",
+       "92",
+       "Labcorp",
+       ">"
+      ]
+     ],
+     "_idents": [
+      [
+       "eGFR",
+       "",
+       "mL/min/1.73",
+       "pdf-labs"
+      ]
+     ]
+    },
+    {
+     "name": "Hep C Virus Ab",
+     "key": "pdf-labs:hep c virus ab|",
+     "unit": "",
+     "panel": "Hepatitis C Virus Ab",
+     "n": 0,
+     "txt": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       "Non Reactive"
+      ]
+     ],
+     "imp": 1,
+     "pts": [],
+     "_idents": [
+      [
+       "Hep C Virus Ab",
+       "",
+       "",
+       "pdf-labs"
+      ]
+     ]
+    }
+   ]
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "labs": [
+    {
+     "name": "Automated Abs Neutrophil Cnt",
+     "key": "loinc:751-8",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "751-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.2,
+       1.4,
+       7.0,
+       "",
+       "4.2",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "BUN",
+     "key": "loinc:3094-0",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "3094-0",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       16,
+       6,
+       24,
+       "",
+       "16",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Creatinine",
+     "key": "loinc:2160-0",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2160-0",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       1.01,
+       0.76,
+       1.27,
+       "",
+       "1.01",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "key": "loinc:2345-7",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2345-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       104,
+       70,
+       99,
+       "H",
+       "104",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "HDL Cholesterol",
+     "key": "loinc:2085-9",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2085-9",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       44,
+       39,
+       null,
+       "",
+       "44",
+       "Labcorp",
+       ">"
+      ]
+     ]
+    },
+    {
+     "name": "Hematocrit",
+     "key": "loinc:4544-3",
+     "unit": "%",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "4544-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       41.5,
+       37.5,
+       51.0,
+       "",
+       "41.5",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "key": "loinc:718-7",
+     "unit": "g/dL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "718-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       13.9,
+       13.0,
+       17.7,
+       "",
+       "13.9",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "key": "loinc:4548-4",
+     "unit": "%",
+     "panel": "Hemoglobin A1c",
+     "n": 1,
+     "txt": [],
+     "loinc": "4548-4",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       5.9,
+       4.8,
+       5.6,
+       "H",
+       "5.9",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "LDL Cholesterol",
+     "key": "loinc:13457-7",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "13457-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       114,
+       0,
+       99,
+       "H",
+       "114",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "MCV",
+     "key": "loinc:787-2",
+     "unit": "fL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "787-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       90,
+       79,
+       97,
+       "",
+       "90",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Neutrophils",
+     "key": "pdf-labs:neutrophils|%",
+     "unit": "%",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       58,
+       null,
+       null,
+       "",
+       "58",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "key": "loinc:777-3",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "777-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       212,
+       150,
+       450,
+       "",
+       "212",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Potassium, Blood",
+     "key": "loinc:2823-3",
+     "unit": "mmol/L",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2823-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.6,
+       3.5,
+       5.2,
+       "",
+       "4.6",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "RBC",
+     "key": "loinc:789-8",
+     "unit": "x10E6/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "789-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.09,
+       4.14,
+       5.8,
+       "L",
+       "4.09",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Sodium, Blood",
+     "key": "loinc:2951-2",
+     "unit": "mmol/L",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2951-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       139,
+       134,
+       144,
+       "",
+       "139",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Total Cholesterol",
+     "key": "loinc:2093-3",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2093-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       188,
+       100,
+       199,
+       "",
+       "188",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Triglycerides",
+     "key": "loinc:2571-8",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2571-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       162,
+       0,
+       149,
+       "H",
+       "162",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "Vitamin D, 25-Hydroxy",
+     "key": "loinc:62292-8",
+     "unit": "ng/mL",
+     "panel": "Vitamin D, 25-Hydroxy",
+     "n": 1,
+     "txt": [],
+     "loinc": "62292-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       18.2,
+       30.0,
+       100.0,
+       "L",
+       "18.2",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "WBC",
+     "key": "loinc:6690-2",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "6690-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       7.2,
+       3.4,
+       10.8,
+       "",
+       "7.2",
+       "Labcorp"
+      ]
+     ]
+    },
+    {
+     "name": "eGFR",
+     "key": "pdf-labs:egfr|mL/min/1.73",
+     "unit": "mL/min/1.73",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       92,
+       59,
+       null,
+       "",
+       "92",
+       "Labcorp",
+       ">"
+      ]
+     ]
+    },
+    {
+     "name": "Hep C Virus Ab",
+     "key": "pdf-labs:hep c virus ab|",
+     "unit": "",
+     "panel": "Hepatitis C Virus Ab",
+     "n": 0,
+     "txt": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       "Non Reactive"
+      ]
+     ],
+     "imp": 1,
+     "pts": []
+    }
+   ],
+   "_labIds": [
+    [
+     [
+      "Automated Abs Neutrophil Cnt",
+      "751-8",
+      "x10E3/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "BUN",
+      "3094-0",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Creatinine",
+      "2160-0",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Glucose, Blood",
+      "2345-7",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "HDL Cholesterol",
+      "2085-9",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hematocrit",
+      "4544-3",
+      "%",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hemoglobin",
+      "718-7",
+      "g/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hemoglobin A1c",
+      "4548-4",
+      "%",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "LDL Cholesterol",
+      "13457-7",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "MCV",
+      "787-2",
+      "fL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Neutrophils",
+      "",
+      "%",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Platelet Count",
+      "777-3",
+      "x10E3/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Potassium, Blood",
+      "2823-3",
+      "mmol/L",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "RBC",
+      "789-8",
+      "x10E6/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Sodium, Blood",
+      "2951-2",
+      "mmol/L",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Total Cholesterol",
+      "2093-3",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Triglycerides",
+      "2571-8",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Vitamin D, 25-Hydroxy",
+      "62292-8",
+      "ng/mL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "WBC",
+      "6690-2",
+      "x10E3/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "eGFR",
+      "",
+      "mL/min/1.73",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hep C Virus Ab",
+      "",
+      "",
+      "pdf-labs"
+     ]
+    ]
+   ]
+  },
+  "out": {
+   "details": {
+    "1": {
+     "type": "file",
+     "url": "api/profiles/1/documents/pgWKAFgaIrIt5QRyQz0uRA",
+     "ext": "pdf"
+    },
+    "2": {
+     "type": "result",
+     "order": "CBC With Differential/Platelet",
+     "name": "CBC With Differential/Platelet",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "WBC",
+       "7.2",
+       "x10E3/uL",
+       "3.4-10.8",
+       ""
+      ],
+      [
+       "RBC",
+       "4.09",
+       "x10E6/uL",
+       "4.14-5.80",
+       "Low"
+      ],
+      [
+       "Hemoglobin",
+       "13.9",
+       "g/dL",
+       "13.0-17.7",
+       ""
+      ],
+      [
+       "Hematocrit",
+       "41.5",
+       "%",
+       "37.5-51.0",
+       ""
+      ],
+      [
+       "MCV",
+       "90",
+       "fL",
+       "79-97",
+       ""
+      ],
+      [
+       "Platelets",
+       "212",
+       "x10E3/uL",
+       "150-450",
+       ""
+      ],
+      [
+       "Neutrophils",
+       "58",
+       "%",
+       "Not Estab.",
+       ""
+      ],
+      [
+       "Neutrophils (Absolute)",
+       "4.2",
+       "x10E3/uL",
+       "1.4-7.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "WBC",
+      "RBC",
+      "Hemoglobin",
+      "Hematocrit",
+      "MCV",
+      "Platelet Count",
+      "Neutrophils",
+      "Automated Abs Neutrophil Cnt"
+     ]
+    },
+    "3": {
+     "type": "result",
+     "order": "Comp. Metabolic Panel (14)",
+     "name": "Comp. Metabolic Panel (14)",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Glucose",
+       "104",
+       "mg/dL",
+       "70-99",
+       "High"
+      ],
+      [
+       "BUN",
+       "16",
+       "mg/dL",
+       "6-24",
+       ""
+      ],
+      [
+       "Creatinine",
+       "1.01",
+       "mg/dL",
+       "0.76-1.27",
+       ""
+      ],
+      [
+       "eGFR",
+       "92",
+       "mL/min/1.73",
+       ">59",
+       ""
+      ],
+      [
+       "Sodium",
+       "139",
+       "mmol/L",
+       "134-144",
+       ""
+      ],
+      [
+       "Potassium",
+       "4.6",
+       "mmol/L",
+       "3.5-5.2",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Glucose, Blood",
+      "BUN",
+      "Creatinine",
+      "eGFR",
+      "Sodium, Blood",
+      "Potassium, Blood"
+     ]
+    },
+    "4": {
+     "type": "result",
+     "order": "Hemoglobin A1c",
+     "name": "Hemoglobin A1c",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin A1c",
+       "5.9",
+       "%",
+       "4.8-5.6",
+       "High"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Hemoglobin A1c"
+     ]
+    },
+    "5": {
+     "type": "result",
+     "order": "Hepatitis C Virus Ab",
+     "name": "Hepatitis C Virus Ab",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Hep C Virus Ab",
+       "Non Reactive",
+       "",
+       "Non Reactive",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "6": {
+     "type": "result",
+     "order": "Lipid Panel",
+     "name": "Lipid Panel",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Cholesterol, Total",
+       "188",
+       "mg/dL",
+       "100-199",
+       ""
+      ],
+      [
+       "Triglycerides",
+       "162",
+       "mg/dL",
+       "0-149",
+       "High"
+      ],
+      [
+       "HDL Cholesterol",
+       "44",
+       "mg/dL",
+       ">39",
+       ""
+      ],
+      [
+       "LDL Chol Calc (NIH)",
+       "114",
+       "mg/dL",
+       "0-99",
+       "High"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Total Cholesterol",
+      "Triglycerides",
+      "HDL Cholesterol",
+      "LDL Cholesterol"
+     ]
+    },
+    "7": {
+     "type": "result",
+     "order": "Vitamin D, 25-Hydroxy",
+     "name": "Vitamin D, 25-Hydroxy",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Vitamin D, 25-Hydroxy",
+       "18.2",
+       "ng/mL",
+       "30.0-100.0",
+       "Low"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Vitamin D, 25-Hydroxy"
+     ]
+    },
+    "8": {
+     "type": "labday",
+     "ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    }
+   }
+  }
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "document",
+     "title": "Labcorp lab report",
+     "sub": "P SALAZAR",
+     "key": "pdf-labs:file:2c63a886386c60ca",
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:file:2c63a886386c60ca"
+     ],
+     "doc": {
+      "kind": "lab",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC With Differential/Platelet",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Comp. Metabolic Panel (14)",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hemoglobin A1c",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c"
+     ]
+    },
+    {
+     "id": 5,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hepatitis C Virus Ab",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab",
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab"
+     ]
+    },
+    {
+     "id": 6,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Lipid Panel",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|lipid panel",
+     "abn": 2,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|lipid panel"
+     ]
+    },
+    {
+     "id": 7,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Vitamin D, 25-Hydroxy",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy"
+     ]
+    },
+    {
+     "id": 8,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "lab",
+     "title": "21 lab results",
+     "sub": "CBC With Differential/Platelet, Comp. Metabolic Panel (14), Hemoglobin A1c, Hepatitis C Virus Ab, Lipid Panel, Vitamin D, 25-Hydroxy",
+     "key": "pdf-labs:labday:2026-05-02",
+     "abn": 6,
+     "src": "Labcorp",
+     "imp": 1,
+     "_keys": [
+      "pdf-labs:labday:2026-05-02"
+     ]
+    }
+   ],
+   "_docKeys": {
+    "pgWKAFgaIrIt5QRyQz0uRA": "pdf-labs:file:2c63a886386c60ca"
+   },
+   "_docMade": {
+    "pgWKAFgaIrIt5QRyQz0uRA": [
+     "83b095fc425be44ecb2c662d40436a41"
+    ]
+   },
+   "_docLinks": {
+    "pgWKAFgaIrIt5QRyQz0uRA": [
+     {
+      "h": "83b095fc425be44ecb2c662d40436a41",
+      "type": "event",
+      "id": 1,
+      "from": "import"
+     }
+    ]
+   }
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "document",
+     "title": "Labcorp lab report",
+     "sub": "P SALAZAR",
+     "key": "pdf-labs:file:2c63a886386c60ca",
+     "src": "Labcorp",
+     "imp": 1,
+     "doc": {
+      "kind": "lab",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC With Differential/Platelet",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Comp. Metabolic Panel (14)",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hemoglobin A1c",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 5,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hepatitis C Virus Ab",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab",
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 6,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Lipid Panel",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|lipid panel",
+     "abn": 2,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 7,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Vitamin D, 25-Hydroxy",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 8,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "lab",
+     "title": "21 lab results",
+     "sub": "CBC With Differential/Platelet, Comp. Metabolic Panel (14), Hemoglobin A1c, Hepatitis C Virus Ab, Lipid Panel, Vitamin D, 25-Hydroxy",
+     "key": "pdf-labs:labday:2026-05-02",
+     "abn": 6,
+     "src": "Labcorp",
+     "imp": 1
+    }
+   ]
+  },
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {
+    "Automated Abs Neutrophil Cnt": "Neutrophils (absolute)",
+    "Glucose, Blood": "Glucose",
+    "HDL Cholesterol": "HDL cholesterol",
+    "LDL Cholesterol": "LDL cholesterol",
+    "Platelet Count": "Platelets",
+    "Potassium, Blood": "Potassium",
+    "Sodium, Blood": "Sodium",
+    "Total Cholesterol": "Cholesterol (total)",
+    "Vitamin D, 25-Hydroxy": "Vitamin D (25-hydroxy)"
+   }
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "imports": {
+    "1": {
+     "label": "Lab report PDF (Quest, Labcorp)",
+     "origin": "upload",
+     "format": "pdf-labs",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "document",
+     "title": "Labcorp lab report",
+     "sub": "P SALAZAR",
+     "key": "pdf-labs:file:2c63a886386c60ca",
+     "src": "Labcorp",
+     "imp": 1,
+     "doc": {
+      "kind": "lab",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC With Differential/Platelet",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Comp. Metabolic Panel (14)",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hemoglobin A1c",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 5,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Hepatitis C Virus Ab",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab",
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 6,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Lipid Panel",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|lipid panel",
+     "abn": 2,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 7,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Vitamin D, 25-Hydroxy",
+     "sub": "Labcorp \u00b7 P SALAZAR",
+     "key": "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy",
+     "abn": 1,
+     "hidden": 1,
+     "src": "Labcorp",
+     "imp": 1
+    },
+    {
+     "id": 8,
+     "t": "2026-05-02T07:45:00-05:00",
+     "k": "lab",
+     "title": "21 lab results",
+     "sub": "CBC With Differential/Platelet, Comp. Metabolic Panel (14), Hemoglobin A1c, Hepatitis C Virus Ab, Lipid Panel, Vitamin D, 25-Hydroxy",
+     "key": "pdf-labs:labday:2026-05-02",
+     "abn": 6,
+     "src": "Labcorp",
+     "imp": 1
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "file",
+     "url": "api/profiles/1/documents/pgWKAFgaIrIt5QRyQz0uRA",
+     "ext": "pdf"
+    },
+    "2": {
+     "type": "result",
+     "order": "CBC With Differential/Platelet",
+     "name": "CBC With Differential/Platelet",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "WBC",
+       "7.2",
+       "x10E3/uL",
+       "3.4-10.8",
+       ""
+      ],
+      [
+       "RBC",
+       "4.09",
+       "x10E6/uL",
+       "4.14-5.80",
+       "Low"
+      ],
+      [
+       "Hemoglobin",
+       "13.9",
+       "g/dL",
+       "13.0-17.7",
+       ""
+      ],
+      [
+       "Hematocrit",
+       "41.5",
+       "%",
+       "37.5-51.0",
+       ""
+      ],
+      [
+       "MCV",
+       "90",
+       "fL",
+       "79-97",
+       ""
+      ],
+      [
+       "Platelets",
+       "212",
+       "x10E3/uL",
+       "150-450",
+       ""
+      ],
+      [
+       "Neutrophils",
+       "58",
+       "%",
+       "Not Estab.",
+       ""
+      ],
+      [
+       "Neutrophils (Absolute)",
+       "4.2",
+       "x10E3/uL",
+       "1.4-7.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "WBC",
+      "RBC",
+      "Hemoglobin",
+      "Hematocrit",
+      "MCV",
+      "Platelet Count",
+      "Neutrophils",
+      "Automated Abs Neutrophil Cnt"
+     ]
+    },
+    "3": {
+     "type": "result",
+     "order": "Comp. Metabolic Panel (14)",
+     "name": "Comp. Metabolic Panel (14)",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Glucose",
+       "104",
+       "mg/dL",
+       "70-99",
+       "High"
+      ],
+      [
+       "BUN",
+       "16",
+       "mg/dL",
+       "6-24",
+       ""
+      ],
+      [
+       "Creatinine",
+       "1.01",
+       "mg/dL",
+       "0.76-1.27",
+       ""
+      ],
+      [
+       "eGFR",
+       "92",
+       "mL/min/1.73",
+       ">59",
+       ""
+      ],
+      [
+       "Sodium",
+       "139",
+       "mmol/L",
+       "134-144",
+       ""
+      ],
+      [
+       "Potassium",
+       "4.6",
+       "mmol/L",
+       "3.5-5.2",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Glucose, Blood",
+      "BUN",
+      "Creatinine",
+      "eGFR",
+      "Sodium, Blood",
+      "Potassium, Blood"
+     ]
+    },
+    "4": {
+     "type": "result",
+     "order": "Hemoglobin A1c",
+     "name": "Hemoglobin A1c",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin A1c",
+       "5.9",
+       "%",
+       "4.8-5.6",
+       "High"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Hemoglobin A1c"
+     ]
+    },
+    "5": {
+     "type": "result",
+     "order": "Hepatitis C Virus Ab",
+     "name": "Hepatitis C Virus Ab",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Hep C Virus Ab",
+       "Non Reactive",
+       "",
+       "Non Reactive",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp"
+    },
+    "6": {
+     "type": "result",
+     "order": "Lipid Panel",
+     "name": "Lipid Panel",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Cholesterol, Total",
+       "188",
+       "mg/dL",
+       "100-199",
+       ""
+      ],
+      [
+       "Triglycerides",
+       "162",
+       "mg/dL",
+       "0-149",
+       "High"
+      ],
+      [
+       "HDL Cholesterol",
+       "44",
+       "mg/dL",
+       ">39",
+       ""
+      ],
+      [
+       "LDL Chol Calc (NIH)",
+       "114",
+       "mg/dL",
+       "0-99",
+       "High"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Total Cholesterol",
+      "Triglycerides",
+      "HDL Cholesterol",
+      "LDL Cholesterol"
+     ]
+    },
+    "7": {
+     "type": "result",
+     "order": "Vitamin D, 25-Hydroxy",
+     "name": "Vitamin D, 25-Hydroxy",
+     "collected": "2026-05-02 07:45",
+     "provider": "P SALAZAR",
+     "lab": "Labcorp",
+     "specimen": "126-418-2290-0",
+     "status": "Final",
+     "dx": [],
+     "rows": [
+      [
+       "Vitamin D, 25-Hydroxy",
+       "18.2",
+       "ng/mL",
+       "30.0-100.0",
+       "Low"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Labcorp",
+     "series": [
+      "Vitamin D, 25-Hydroxy"
+     ]
+    },
+    "8": {
+     "type": "labday",
+     "ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    }
+   },
+   "labs": [
+    {
+     "name": "Automated Abs Neutrophil Cnt",
+     "key": "loinc:751-8",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "751-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.2,
+       1.4,
+       7.0,
+       "",
+       "4.2",
+       "Labcorp"
+      ]
+     ],
+     "uk": "k/ul"
+    },
+    {
+     "name": "BUN",
+     "key": "loinc:3094-0",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "3094-0",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       16,
+       6,
+       24,
+       "",
+       "16",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mg/dl",
+     "conv": {
+      "si": [
+       "mmol/L",
+       0.35696437495537947,
+       0
+      ]
+     }
+    },
+    {
+     "name": "Creatinine",
+     "key": "loinc:2160-0",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2160-0",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       1.01,
+       0.76,
+       1.27,
+       "",
+       "1.01",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mg/dl",
+     "conv": {
+      "si": [
+       "\u00b5mol/L",
+       88.4016973125884,
+       0
+      ]
+     }
+    },
+    {
+     "name": "Glucose, Blood",
+     "key": "loinc:2345-7",
+     "unit": "mg/dL",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2345-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       104,
+       70,
+       99,
+       "H",
+       "104",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mg/dl",
+     "conv": {
+      "si": [
+       "mmol/L",
+       0.055507449099669176,
+       0
+      ]
+     }
+    },
+    {
+     "name": "HDL Cholesterol",
+     "key": "loinc:2085-9",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2085-9",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       44,
+       39,
+       null,
+       "",
+       "44",
+       "Labcorp",
+       ">"
+      ]
+     ],
+     "uk": "mg/dl"
+    },
+    {
+     "name": "Hematocrit",
+     "key": "loinc:4544-3",
+     "unit": "%",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "4544-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       41.5,
+       37.5,
+       51.0,
+       "",
+       "41.5",
+       "Labcorp"
+      ]
+     ],
+     "uk": "%"
+    },
+    {
+     "name": "Hemoglobin",
+     "key": "loinc:718-7",
+     "unit": "g/dL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "718-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       13.9,
+       13.0,
+       17.7,
+       "",
+       "13.9",
+       "Labcorp"
+      ]
+     ],
+     "uk": "g/dl",
+     "conv": {
+      "si": [
+       "g/L",
+       10.0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "key": "loinc:4548-4",
+     "unit": "%",
+     "panel": "Hemoglobin A1c",
+     "n": 1,
+     "txt": [],
+     "loinc": "4548-4",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       5.9,
+       4.8,
+       5.6,
+       "H",
+       "5.9",
+       "Labcorp"
+      ]
+     ],
+     "uk": "%"
+    },
+    {
+     "name": "LDL Cholesterol",
+     "key": "loinc:13457-7",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "13457-7",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       114,
+       0,
+       99,
+       "H",
+       "114",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mg/dl"
+    },
+    {
+     "name": "MCV",
+     "key": "loinc:787-2",
+     "unit": "fL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "787-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       90,
+       79,
+       97,
+       "",
+       "90",
+       "Labcorp"
+      ]
+     ],
+     "uk": "fl"
+    },
+    {
+     "name": "Neutrophils",
+     "key": "pdf-labs:neutrophils|%",
+     "unit": "%",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       58,
+       null,
+       null,
+       "",
+       "58",
+       "Labcorp"
+      ]
+     ],
+     "uk": "%"
+    },
+    {
+     "name": "Platelet Count",
+     "key": "loinc:777-3",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "777-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       212,
+       150,
+       450,
+       "",
+       "212",
+       "Labcorp"
+      ]
+     ],
+     "uk": "k/ul"
+    },
+    {
+     "name": "Potassium, Blood",
+     "key": "loinc:2823-3",
+     "unit": "mmol/L",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2823-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.6,
+       3.5,
+       5.2,
+       "",
+       "4.6",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mmol/l"
+    },
+    {
+     "name": "RBC",
+     "key": "loinc:789-8",
+     "unit": "x10E6/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "789-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       4.09,
+       4.14,
+       5.8,
+       "L",
+       "4.09",
+       "Labcorp"
+      ]
+     ],
+     "uk": "m/ul"
+    },
+    {
+     "name": "Sodium, Blood",
+     "key": "loinc:2951-2",
+     "unit": "mmol/L",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "loinc": "2951-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       139,
+       134,
+       144,
+       "",
+       "139",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mmol/l"
+    },
+    {
+     "name": "Total Cholesterol",
+     "key": "loinc:2093-3",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2093-3",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       188,
+       100,
+       199,
+       "",
+       "188",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mg/dl"
+    },
+    {
+     "name": "Triglycerides",
+     "key": "loinc:2571-8",
+     "unit": "mg/dL",
+     "panel": "Lipid Panel",
+     "n": 1,
+     "txt": [],
+     "loinc": "2571-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       162,
+       0,
+       149,
+       "H",
+       "162",
+       "Labcorp"
+      ]
+     ],
+     "uk": "mg/dl"
+    },
+    {
+     "name": "Vitamin D, 25-Hydroxy",
+     "key": "loinc:62292-8",
+     "unit": "ng/mL",
+     "panel": "Vitamin D, 25-Hydroxy",
+     "n": 1,
+     "txt": [],
+     "loinc": "62292-8",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       18.2,
+       30.0,
+       100.0,
+       "L",
+       "18.2",
+       "Labcorp"
+      ]
+     ],
+     "uk": "ng/ml"
+    },
+    {
+     "name": "WBC",
+     "key": "loinc:6690-2",
+     "unit": "x10E3/uL",
+     "panel": "CBC With Differential/Platelet",
+     "n": 1,
+     "txt": [],
+     "loinc": "6690-2",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       7.2,
+       3.4,
+       10.8,
+       "",
+       "7.2",
+       "Labcorp"
+      ]
+     ],
+     "uk": "k/ul"
+    },
+    {
+     "name": "eGFR",
+     "key": "pdf-labs:egfr|mL/min/1.73",
+     "unit": "mL/min/1.73",
+     "panel": "Comp. Metabolic Panel (14)",
+     "n": 1,
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       92,
+       59,
+       null,
+       "",
+       "92",
+       "Labcorp",
+       ">"
+      ]
+     ],
+     "uk": "ml/min/1.73"
+    },
+    {
+     "name": "Hep C Virus Ab",
+     "key": "pdf-labs:hep c virus ab|",
+     "unit": "",
+     "panel": "Hepatitis C Virus Ab",
+     "n": 0,
+     "txt": [
+      [
+       "2026-05-02T07:45:00-05:00",
+       "Non Reactive"
+      ]
+     ],
+     "imp": 1,
+     "pts": [],
+     "uk": ""
+    }
+   ],
+   "costs": [],
+   "_labIds": [
+    [
+     [
+      "Automated Abs Neutrophil Cnt",
+      "751-8",
+      "x10E3/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "BUN",
+      "3094-0",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Creatinine",
+      "2160-0",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Glucose, Blood",
+      "2345-7",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "HDL Cholesterol",
+      "2085-9",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hematocrit",
+      "4544-3",
+      "%",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hemoglobin",
+      "718-7",
+      "g/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hemoglobin A1c",
+      "4548-4",
+      "%",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "LDL Cholesterol",
+      "13457-7",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "MCV",
+      "787-2",
+      "fL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Neutrophils",
+      "",
+      "%",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Platelet Count",
+      "777-3",
+      "x10E3/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Potassium, Blood",
+      "2823-3",
+      "mmol/L",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "RBC",
+      "789-8",
+      "x10E6/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Sodium, Blood",
+      "2951-2",
+      "mmol/L",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Total Cholesterol",
+      "2093-3",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Triglycerides",
+      "2571-8",
+      "mg/dL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Vitamin D, 25-Hydroxy",
+      "62292-8",
+      "ng/mL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "WBC",
+      "6690-2",
+      "x10E3/uL",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "eGFR",
+      "",
+      "mL/min/1.73",
+      "pdf-labs"
+     ]
+    ],
+    [
+     [
+      "Hep C Virus Ab",
+      "",
+      "",
+      "pdf-labs"
+     ]
+    ]
+   ],
+   "_docKeys": {
+    "pgWKAFgaIrIt5QRyQz0uRA": "pdf-labs:file:2c63a886386c60ca"
+   },
+   "_docMade": {
+    "pgWKAFgaIrIt5QRyQz0uRA": [
+     "83b095fc425be44ecb2c662d40436a41"
+    ]
+   },
+   "_docLinks": {
+    "pgWKAFgaIrIt5QRyQz0uRA": [
+     {
+      "h": "83b095fc425be44ecb2c662d40436a41",
+      "type": "event",
+      "id": 1,
+      "from": "import"
+     }
+    ]
+   },
+   "labNames": {
+    "Automated Abs Neutrophil Cnt": "Neutrophils (absolute)",
+    "Glucose, Blood": "Glucose",
+    "HDL Cholesterol": "HDL cholesterol",
+    "LDL Cholesterol": "LDL cholesterol",
+    "Platelet Count": "Platelets",
+    "Potassium, Blood": "Potassium",
+    "Sodium, Blood": "Sodium",
+    "Total Cholesterol": "Cholesterol (total)",
+    "Vitamin D, 25-Hydroxy": "Vitamin D (25-hydroxy)"
+   },
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "12/01/00",
+    "Zorb",
+    "9 or 90",
+    "10",
+    ""
+   ],
+   [
+    "May 4",
+    "2001",
+    "CRP",
+    "140",
+    ""
+   ],
+   [
+    "2002-08-13",
+    "",
+    "Positive",
+    "10",
+    "5.1"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Aug 13",
+    "2004",
+    "Sodium",
+    "4",
+    "10"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,151 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2025-04-29 Prior authorization approved (PDF).pdf",
+    {
+     "~bytes": [
+      765,
+      "78939f8b05df59ee1d71a773b5febf6d9daa871877f4a647fdb9b68a33af5487"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2025-06-29 Discharge papers (PDF).pdf",
+    {
+     "~bytes": [
+      759,
+      "283ab003ee5ac73fc77d960e32c366926a15a58640355ab3ae62ac4ef8acf887"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2025-07-29 Explanation of benefits, hospital stay (PDF).pdf",
+    {
+     "~bytes": [
+      772,
+      "def5a1be6214dd478a47953d82b3a0baf212541fece39b202c5a39fe2d85d879"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2025-09-29 PET CT end of treatment (PDF).pdf",
+    {
+     "~bytes": [
+      1203,
+      "916717e2ac9acf076eb3f9d7c2edda284180370c33ab6749da1c5f83a8b83993"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2025-10-06 Treatment summary (PDF).pdf",
+    {
+     "~bytes": [
+      771,
+      "2e4d2ea20da30a80e753d034d2cd798c0e87ab746ffc0f5073b8c42efed59bb6"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-09-01 Dental cleaning visit (PDF).pdf",
+    {
+     "~bytes": [
+      725,
+      "8e2b39d24136375a974f0eddde2e94525f76ba621993a8c4a5669a3ebb6f5225"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-10-11 Appeal letter (PDF).pdf",
+    {
+     "~bytes": [
+      764,
+      "ab1cdd6704b7130e99fb3e6d5cbf4285faddaa45e4f34db8a4b412b16bce1006"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-11-06 Lab requisition, scanned (PDF).pdf",
+    {
+     "~bytes": [
+      734,
+      "5bf4db39d03db32a51f4cf581a012d69dc027ab1776dc72dc83c1fc61295c1e7"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-11-11 Pharmacy receipt (PDF).pdf",
+    {
+     "~bytes": [
+      712,
+      "0e5b66ad730b985a38d4978067db58f2d48166d4c77ec0a00b8f6315ccc51594"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "aF0leKz7IQvWyPtOPNkQtA",
+   "E6u-SKGua5ZoHDT5xCTq4Q",
+   "TxN-jNe5-uGnevqz2Eudxg"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-11-11 Pharmacy receipt (PDF).pdf",
+     {
+      "~bytes": [
+       712,
+       "0e5b66ad730b985a38d4978067db58f2d48166d4c77ec0a00b8f6315ccc51594"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ],
+    [
+     "2025-04-29 Prior authorization approved (PDF).pdf",
+     {
+      "~bytes": [
+       765,
+       "78939f8b05df59ee1d71a773b5febf6d9daa871877f4a647fdb9b68a33af5487"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ],
+    [
+     "2025-10-06 Treatment summary (PDF).pdf",
+     {
+      "~bytes": [
+       771,
+       "2e4d2ea20da30a80e753d034d2cd798c0e87ab746ffc0f5073b8c42efed59bb6"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ]
+   ]
+  }
+ }
+}

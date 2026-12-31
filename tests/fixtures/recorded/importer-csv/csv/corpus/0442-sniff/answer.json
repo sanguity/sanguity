@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "June 1, 2000",
+    "CRP",
+    "7.0",
+    "x10^3/uL",
+    "two lines"
+   ],
+   [
+    "2001-01-27",
+    "Hemoglobin",
+    "4.1",
+    "mg/dL",
+    "normal"
+   ],
+   [
+    "2002.2.28",
+    "CRP",
+    "1O.2",
+    "x10E3/uL",
+    "two lines"
+   ],
+   [
+    "2003-06-01",
+    "Sodium",
+    "9 or 90",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "200412100830",
+    "Sodium",
+    "9 or 90",
+    "g/dL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

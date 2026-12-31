@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "09-07-00",
+    "Sodium",
+    "1,250",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "12-Dec-01 8:15 PM",
+    "Creatinine",
+    "18,1 g/dL H",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2002-02-12",
+    "Sodium",
+    "5.2 mg/dL",
+    "pg",
+    "normal"
+   ],
+   [
+    "2003-06-04",
+    "CRP",
+    "7.0",
+    "\u03bcg/L",
+    "a, b; c"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

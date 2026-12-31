@@ -1,0 +1,212 @@
+{
+ "page": {
+  "problems": [
+   {
+    "name": "Low sodium (hyponatremia)",
+    "type": "Diagnosis",
+    "date": "2026-08-14",
+    "status": "Active",
+    "src": "Riverbend Health",
+    "code": "E87.1",
+    "system": "ICD-10-CM",
+    "key": "ccda:h:c65b527804c43415"
+   }
+  ],
+  "clinicWeights": [
+   [
+    "2026-08-14T22:15:00",
+    176.0,
+    "Riverbend Health"
+   ]
+  ],
+  "imports": {
+   "1": {
+    "label": "C-CDA health summary (XML)",
+    "origin": "upload",
+    "format": "ccda",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-08-14T22:10:00",
+    "k": "visit",
+    "title": "Emergency visit",
+    "sub": "Morgan Quill MD \u00b7 Riverbend Emergency Department \u00b7 Riverbend Health",
+    "key": "ccda:h:613534c0e88c0712",
+    "end": "2026-08-15T01:40:00",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-08-14T22:35:00",
+    "k": "labitem",
+    "title": "BASIC CHEMISTRY",
+    "sub": "Final \u00b7 Riverbend Health",
+    "key": "ccda:h:c01579da02a951b3",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-08-14T22:35:00",
+    "k": "lab",
+    "title": "2 lab results \u00b7 Riverbend Health",
+    "sub": "BASIC CHEMISTRY",
+    "key": "ccda:h:a177210fb925a04b",
+    "abn": 1,
+    "src": "Riverbend Health",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-08-14T22:50:00",
+    "k": "med",
+    "title": "Ondansetron 4 mg/2 mL injection",
+    "sub": "4 mg IV once for nausea \u00b7 Completed",
+    "key": "ccda:h:258984b2b153f54c",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "3": {
+    "type": "labday",
+    "ids": [
+     2
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Sodium, Blood",
+    "unit": "mmol/L",
+    "panel": "BASIC CHEMISTRY",
+    "loinc": "2951-2",
+    "key": "loinc:2951-2",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-08-14T22:35:00",
+      128,
+      135,
+      145,
+      "LL",
+      "128",
+      "Riverbend Health"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "SpO2 (clinic)",
+    "unit": "%",
+    "panel": "Vitals",
+    "loinc": "59408-5",
+    "key": "loinc:59408-5",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-08-14T22:15:00",
+      96,
+      null,
+      null,
+      "",
+      "96 %",
+      "Riverbend Health"
+     ]
+    ],
+    "uk": "%"
+   },
+   {
+    "name": "TROPONIN I",
+    "unit": "",
+    "panel": "BASIC CHEMISTRY",
+    "loinc": "10839-9",
+    "key": "loinc:10839-9",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-08-14T22:35:00",
+      0.01,
+      null,
+      null,
+      "",
+      "<0.01",
+      "Riverbend Health"
+     ]
+    ],
+    "uk": ""
+   }
+  ],
+  "costs": [],
+  "medications": [
+   {
+    "name": "Ondansetron 4 mg/2 mL injection",
+    "key": "ondansetron",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-08-14",
+      "to": "2026-08-14",
+      "open": false,
+      "stopped": true,
+      "dose": "4 mg IV once for nausea",
+      "title": "Ondansetron 4 mg/2 mL injection",
+      "status": "Completed",
+      "prescriber": null,
+      "sources": [
+       "Riverbend Health"
+      ],
+      "ids": [
+       4
+      ],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-08-14",
+    "stop": "2026-08-14"
+   }
+  ],
+  "labNames": {
+   "Sodium, Blood": "Sodium",
+   "TROPONIN I": "Troponin I"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "visit",
+    "who": "Morgan Quill MD",
+    "where": "Riverbend Emergency Department",
+    "dx": "",
+    "src": "Riverbend Health",
+    "procs": []
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": null
+}

@@ -1,0 +1,491 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-07-28T07:05:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Thyroid",
+    "key": "csv:h:806e113d32a30bcb",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-07-28T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2000-07-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-09-13T14:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Urinalysis",
+    "key": "csv:h:dce398e880e0dcbc",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-09-13T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2001-09-13",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-03-12T00:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:4065b21effb1b662",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-03-12T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2002-03-12",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2004-05-12T20:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Lipid panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:cd68a344c01bf167",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2004-05-12T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2004-05-12",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2006-06-01T23:59:59",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Urinalysis",
+    "key": "csv:h:01c9a8a733951e0b",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2006-06-01T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2006-06-01",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2007-02-13T08:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:df7427e418555fea",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2007-02-13T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2007-02-13",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2008-01-05T00:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:79e678c8e393cba2",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2008-01-05T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2008-01-05",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2009-08-04T00:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:1db4221ad4b0744f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2009-08-04T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2009-08-04",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Kalium",
+    "collected": "2000-07-28 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "1O.2",
+      "pg",
+      "10 - 17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Hemoglobin",
+    "collected": "2001-09-13 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "9 or 90",
+      "mg/dL",
+      "10 - 5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Creatinine",
+    "collected": "2002-03-12 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "12 H",
+      "g/dL",
+      "3.5 - 5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Zorb",
+    "collected": "2004-05-12 20:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "18,1 g/dL H",
+      "\u00b5mol/L",
+      "3.5 - 17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Kalium",
+    "collected": "2006-06-01 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "1O.2",
+      "mm/hr",
+      "10 - 17.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Glucose",
+    "collected": "2007-02-13 08:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "4.1",
+      "%",
+      "10 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "CRP",
+    "collected": "2008-01-05 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      ">200",
+      "mm/hr",
+      "3.5 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Kalium",
+    "collected": "2009-08-04 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "9 or 90",
+      "10^9/L",
+      ">=10",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "mm/hr",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2008-01-05T00:00:00",
+      200,
+      3.5,
+      100,
+      "L",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "g/dL",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2002-03-12T00:00:00",
+      12,
+      3.5,
+      5.1,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Glucose (CSF)",
+    "key": "csv:glucose (csf)|%",
+    "unit": "%",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2007-02-13T08:30:00",
+      4.1,
+      10,
+      100,
+      "L",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "pg",
+    "panel": "Thyroid",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-07-28T07:05:00",
+      "1O.2"
+     ],
+     [
+      "2009-08-04T00:00:00",
+      "9 or 90"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (urine)",
+    "key": "csv:hemoglobin (urine)|mg/dL",
+    "unit": "mg/dL",
+    "panel": "Urinalysis",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2001-09-13T14:30:00",
+      "9 or 90"
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "\u00b5mol/L",
+    "panel": "Lipid panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2004-05-12T20:30:00",
+      "18,1 g/dL H"
+     ],
+     [
+      "2006-06-01T23:59:59",
+      "1O.2"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Skipped 1 row repeating the column names: l.csv line 6.",
+  "5 values aren't a number, so they were kept as a text result, not charted: l.csv line 3 ('1O.2'), l.csv line 4 ('9 or 90'), l.csv line 7 ('18,1 g/dL H'), l.csv line 9 ('1O.2'), l.csv line 12 ('9 or 90')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

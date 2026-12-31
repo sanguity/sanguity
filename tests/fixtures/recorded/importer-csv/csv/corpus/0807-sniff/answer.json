@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-27 14:05+01:00",
+    "Zorb",
+    "5.2 mg/dL",
+    "10",
+    "5.1"
+   ],
+   [
+    "2001-02-13",
+    "Glucose",
+    "4",
+    "3,5",
+    ""
+   ],
+   [
+    "2002-08-04",
+    "Creatinine",
+    ">200",
+    "3.5",
+    "100"
+   ],
+   [
+    "8-May-03 8:15 PM",
+    "Sodium",
+    "negativ",
+    "3,5",
+    "100"
+   ],
+   [
+    "2004-04-13 14h30",
+    "Kalium",
+    "18,1 g/dL H",
+    "10",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

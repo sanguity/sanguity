@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200010120830",
+    "HGB",
+    "5.2 mg/dL",
+    "3,5",
+    "5.1"
+   ],
+   [
+    "28.11.01",
+    "Glucose",
+    "1O.2",
+    "10",
+    "17,5"
+   ],
+   [
+    "12/12/2003",
+    "Platelet Count",
+    "<5",
+    "10",
+    ""
+   ],
+   [
+    "07.09.2004 8.15",
+    "Glucose",
+    "Positive",
+    "3.5",
+    ""
+   ],
+   [
+    "May 11, 2005",
+    "Glucose",
+    "Positive",
+    "3.5",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

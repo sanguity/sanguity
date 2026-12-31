@@ -1,0 +1,61 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "12.03.00",
+    "Platelet Count",
+    ">200",
+    "",
+    ""
+   ],
+   [
+    "1 June 2003",
+    "Platelet Count",
+    "<5",
+    "",
+    "5.1"
+   ],
+   [
+    "2004-11-12T08:30:00Z",
+    "Platelet Count",
+    "",
+    "3,5",
+    "100"
+   ],
+   [
+    "28 Aug 2005",
+    "Glucose",
+    "4",
+    "3.5",
+    "17,5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

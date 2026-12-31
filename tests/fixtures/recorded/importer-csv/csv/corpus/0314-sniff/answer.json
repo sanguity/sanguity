@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-12-13 14h30",
+    "HGB",
+    "9 or 90",
+    "mEq/L",
+    ""
+   ],
+   [
+    "June 1, 2001",
+    "",
+    "140",
+    "%",
+    "a, b; c"
+   ],
+   [
+    "May 28, 2002",
+    "Zorb",
+    "<5",
+    "ng/mL",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Jul 1, 2005",
+    "",
+    "negativ",
+    "mIU/L",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

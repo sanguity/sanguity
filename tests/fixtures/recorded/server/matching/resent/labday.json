@@ -1,0 +1,373 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-02-09"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-02-09",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-02-09"
+    },
+    "results": [
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "value": "100",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "value": "105",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-02-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-02-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Feb 9, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Feb 9, 2026 \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Made elsewhere) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (100 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 628.00 Td (Made elsewhere) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (105 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 628.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 617.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 606.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 591.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-02-09",
+    "charts": [
+     "Made elsewhere"
+    ],
+    "more": [
+     "Made older",
+     "Made ranged"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-02-09",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2025-08-09"
+    },
+    "results": [
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "value": "100",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "value": "105",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-02-09",
+        100,
+        null,
+        null,
+        null,
+        null,
+        "100",
+        ""
+       ],
+       [
+        "2026-02-09",
+        105,
+        null,
+        null,
+        null,
+        null,
+        "105",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Made older",
+      "label": "Made older",
+      "unit": "mg/dL",
+      "added": true,
+      "spark": [
+       [
+        "2026-02-03",
+        100,
+        null,
+        null,
+        null,
+        null,
+        "100",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Made ranged",
+      "label": "Made ranged",
+      "unit": "mg/dL",
+      "added": true,
+      "spark": [
+       [
+        "2026-02-07",
+        100,
+        "High",
+        70,
+        99,
+        null,
+        "100",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Aug 9, 2025 to Feb 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-02-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-02-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Feb 9, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Feb 9, 2026 \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Made elsewhere) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (100 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 628.00 Td (Made elsewhere) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (105 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 628.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 617.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 606.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 591.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 571.00 Td (History, 6 months to Feb 9, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 566.00 m 566.00 566.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 547.00 Td (Made elsewhere \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 458.07 m 300.00 458.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 455.87 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 488.41 m 300.00 488.41 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 486.21 Td (102) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 518.76 m 300.00 518.76 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 516.56 Td (104) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 452.00 m 300.00 452.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 452.00 m 179.92 540.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 179.92 458.07 m 179.92 533.93 l S\n0.165 0.471 0.839 rg 181.32 458.07 m 181.32 458.84 180.69 459.47 179.92 459.47 c 179.15 459.47 178.52 458.84 178.52 458.07 c 178.52 457.30 179.15 456.67 179.92 456.67 c 180.69 456.67 181.32 457.30 181.32 458.07 c f\n0.165 0.471 0.839 rg 181.32 533.93 m 181.32 534.70 180.69 535.33 179.92 535.33 c 179.15 535.33 178.52 534.70 178.52 533.93 c 178.52 533.16 179.15 532.53 179.92 532.53 c 180.69 532.53 181.32 533.16 181.32 533.93 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.38 443.00 Td (Feb 9) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 547.00 Td (Made older \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 458.07 m 566.00 458.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 455.87 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 477.03 m 566.00 477.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 474.83 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 496.00 m 566.00 496.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 493.80 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 514.97 m 566.00 514.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 512.77 Td (105) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 533.93 m 566.00 533.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 531.73 Td (110) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 452.00 m 566.00 452.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 535.98 452.00 m 535.98 540.00 l S [] 0 d\n0.165 0.471 0.839 rg 357.26 496.00 m 357.26 496.77 356.63 497.40 355.86 497.40 c 355.09 497.40 354.46 496.77 354.46 496.00 c 354.46 495.23 355.09 494.60 355.86 494.60 c 356.63 494.60 357.26 495.23 357.26 496.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 325.84 443.00 Td (Feb 3) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 549.38 443.00 Td (Feb 9) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 428.00 Td (Made ranged \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 339.07 m 300.00 339.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 336.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 364.36 m 300.00 364.36 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 362.16 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 389.64 m 300.00 389.64 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 387.44 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 414.93 m 300.00 414.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 412.73 Td (100) Tj ET\n0.950 0.950 0.950 rg 59.84 339.07 240.16 73.33 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 339.07 m 300.00 339.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 412.40 m 300.00 412.40 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 333.00 m 300.00 333.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 239.96 333.00 m 239.96 421.00 l S [] 0 d\n0.660 0.110 0.180 rg 119.88 418.01 m 122.68 412.97 l 117.08 412.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 189.07 406.22 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 59.84 324.00 Td (Feb 7) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.38 324.00 Td (Feb 9) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 311.00 Td (Charts: each result from Aug 9, 2025 to Feb 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 299.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-02-09",
+    "charts": [
+     "Made elsewhere"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-02-09",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "value": "100",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "value": "105",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Made elsewhere",
+      "label": "Made elsewhere",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-02-09",
+        100,
+        null,
+        null,
+        null,
+        null,
+        "100",
+        ""
+       ],
+       [
+        "2026-02-09",
+        105,
+        null,
+        null,
+        null,
+        null,
+        "105",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Feb 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-02-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-02-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Feb 9, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Feb 9, 2026 \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Made elsewhere) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (100 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 628.00 Td (Made elsewhere) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (105 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 628.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 617.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 606.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 591.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 571.00 Td (History, everything to Feb 9, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 566.00 m 566.00 566.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 547.00 Td (Made elsewhere \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 458.07 m 300.00 458.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 455.87 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 488.41 m 300.00 488.41 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 486.21 Td (102) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 518.76 m 300.00 518.76 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 516.56 Td (104) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 452.00 m 300.00 452.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 452.00 m 179.92 540.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 179.92 458.07 m 179.92 533.93 l S\n0.165 0.471 0.839 rg 181.32 458.07 m 181.32 458.84 180.69 459.47 179.92 459.47 c 179.15 459.47 178.52 458.84 178.52 458.07 c 178.52 457.30 179.15 456.67 179.92 456.67 c 180.69 456.67 181.32 457.30 181.32 458.07 c f\n0.165 0.471 0.839 rg 181.32 533.93 m 181.32 534.70 180.69 535.33 179.92 535.33 c 179.15 535.33 178.52 534.70 178.52 533.93 c 178.52 533.16 179.15 532.53 179.92 532.53 c 180.69 532.53 181.32 533.16 181.32 533.93 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 283.38 443.00 Td (Feb 9) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 430.00 Td (Charts: each result from the first to Feb 9, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 418.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

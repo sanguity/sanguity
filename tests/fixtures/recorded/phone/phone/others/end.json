@@ -1,0 +1,557 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 1,
+     "bytes": 65
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "own.add"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "1 lab result",
+     "to": "Ada's own name for it"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797008940,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 1,
+     "bytes": 65
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009000,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "edits": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "target": "7d9861f255b50718705d1b2571aaa2d2",
+    "target_key": "csv:labday:2026-10-02",
+    "action": "rename",
+    "other": null,
+    "other_key": null,
+    "value": {
+     "was": {
+      "k": "lab",
+      "t": "2026-10-02T12:00:00",
+      "title": "1 lab result"
+     },
+     "holds": [
+      "test:adamarker"
+     ],
+     "title": "Ada's own name for it"
+    },
+    "created_by": 1,
+    "at": 1797008880
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-10-02",
+      "to": "2026-10-02"
+     },
+     "title": "a.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 1,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-11-02",
+      "to": "2026-11-02"
+     },
+     "samples": {
+      "events": {
+       "lab": [
+        {
+         "t": "2026-11-02T12:00:00",
+         "title": "1 lab result"
+        }
+       ]
+      },
+      "results": [
+       {
+        "t": "2026-11-02T12:00:00",
+        "name": "Adamarker",
+        "value": "43",
+        "unit": "ng/mL"
+       }
+      ],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {
+       "lab": [
+        [
+         "1 lab result",
+         null,
+         "2026-11-02T12:00:00",
+         null
+        ]
+       ],
+       "Lab results": [
+        [
+         "Adamarker",
+         "43 ng/mL",
+         "2026-11-02T12:00:00",
+         0
+        ]
+       ]
+      },
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-11-02",
+      "to": "2026-11-02",
+      "chosen": [],
+      "back": null,
+      "meds": [],
+      "until": "2026-12-11T12:09",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": null,
+       "may": false
+      }
+     },
+     "stamp": "3.3;4.4;1.1;1.1;0.0;0.0;1.1;0.0;about.00.<hash>;7;America/New_York;0.0;0.0;0.0;labmaps.0.1;units.0.0.0;rule.6",
+     "stamp_rev": 7,
+     "title": "b.csv"
+    },
+    "import_id": null,
+    "created": 1797008940,
+    "started": 1797008940,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "med_doses": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "adapril",
+     "name": "Adapril 10 mg",
+     "t": "2026-12-11T08:00",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008820,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "med_entries": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "key": "own:d839835d755648d9",
+     "own": true,
+     "name": "Adamide",
+     "strength": "",
+     "dose": "",
+     "route": "",
+     "start": "2026-11-02",
+     "stop": "",
+     "prescriber": "",
+     "note": "",
+     "reason": ""
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008700,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "import_id": 0,
+    "at": 1797009000
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2026-10-02T12:00:00",
+     41,
+     20,
+     200,
+     "",
+     "41",
+     "CSV"
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Adamarker",
+     "key": "csv:adamarker|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "03b8c6e472dd32d935543b9560e1e6c1"
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 65,
+    "manifest": [
+     {
+      "f": "11db7d0fc32cf1421ca9ed35385d7107",
+      "p": "a.csv",
+      "n": 65
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797008940,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 65,
+    "manifest": [
+     {
+      "f": "88a0caa1535fb3479f1776a1c3a60e00",
+      "p": "b.csv",
+      "n": 65
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/imported/1/stored-0-ada.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/1/uploads/1/11db7d0fc32cf1421ca9ed35385d7107",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-10-02,Adamarker,41,ng/mL,20-200\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/88a0caa1535fb3479f1776a1c3a60e00",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-11-02,Adamarker,43,ng/mL,20-200\n"
+  },
+  {
+   "path": "profiles/1/previews/2",
+   "sealed": true,
+   "text": "{\"importer\":\"csv\",\"data\":{\"events\":[{\"id\":1,\"t\":\"2026-11-02T12:00:00\",\"k\":\"labitem\",\"title\":\"Adamarker\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:b09a5d158970aaa3\",\"hidden\":1},{\"id\":2,\"t\":\"2026-11-02T12:00:00\",\"k\":\"lab\",\"title\":\"1 lab result\",\"sub\":\"Adamarker\",\"key\":\"csv:labday:2026-11-02\",\"src\":\"CSV\"}],\"details\":{\"1\":{\"type\":\"result\",\"order\":\"Adamarker\",\"name\":\"Adamarker\",\"collected\":\"2026-11-02\",\"lab\":null,\"dx\":[],\"rows\":[[\"Adamarker\",\"43\",\"ng/mL\",\"20-200\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"2\":{\"type\":\"labday\",\"ids\":[1]}},\"labs\":[{\"name\":\"Adamarker\",\"key\":\"csv:adamarker|ng/mL\",\"unit\":\"ng/mL\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2026-11-02T12:00:00\",43,20,200,\"\",\"43\",\"CSV\"]],\"txt\":[]}],\"costs\":[]},\"watch\":null,\"paths\":[\"b.csv\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":null}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

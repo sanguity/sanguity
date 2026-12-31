@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "04.10.2000 12:00 a.m.",
+    "",
+    "Glucose",
+    "4.1",
+    "mEq/L",
+    "",
+    "5.1",
+    "L",
+    "CSF panel",
+    "",
+    "2823-3"
+   ],
+   [
+    "9.1.2001",
+    "23:59:59.5",
+    "Zorb",
+    "1O.2",
+    "K/uL",
+    "10",
+    "100",
+    "H",
+    "CBC",
+    "",
+    "2823-3"
+   ],
+   [
+    "12 Oct 2002",
+    "08:30",
+    "Platelet Count",
+    "1,250",
+    "K/uL",
+    "3.5",
+    "5.1",
+    "L",
+    "Lipid panel",
+    "",
+    "718-7"
+   ],
+   [
+    "5/1/2003",
+    "23:59:59.5",
+    "Creatinine",
+    "<5",
+    "U/L",
+    "10",
+    "",
+    "N",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    "718-7"
+   ],
+   [
+    "5/1/2003",
+    "23:59:59.5",
+    "Creatinine",
+    "<5",
+    "U/L",
+    "10",
+    "",
+    "N",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    "718-7"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

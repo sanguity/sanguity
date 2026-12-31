@@ -1,0 +1,79 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "A\ufffd\ufffd\ufffd\ufffd\ufffd\u00e4",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:0834d59401976836",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "A\ufffd\ufffd\ufffd\ufffd\ufffd\u00e4",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "A\ufffd\ufffd\ufffd\ufffd\ufffd\u00e4",
+    "name": "A\ufffd\ufffd\ufffd\ufffd\ufffd\u00e4",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "A\ufffd\ufffd\ufffd\ufffd\ufffd\u00e4",
+      "5",
+      "\u00b5g/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "A\ufffd\ufffd\ufffd\ufffd\ufffd\u00e4",
+    "key": "csv:a\ufffd\ufffd\ufffd\ufffd\ufffd\u00e4|\u00b5g/dL",
+    "unit": "\u00b5g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

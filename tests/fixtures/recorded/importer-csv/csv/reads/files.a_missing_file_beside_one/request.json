@@ -1,0 +1,15 @@
+{
+ "importer": "csv",
+ "files": [
+  "gone.csv",
+  "l.csv"
+ ],
+ "call": "reads",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Zorb",
+    "7.0",
+    "",
+    ""
+   ],
+   [
+    "Jan 12, 2001",
+    "Sodium",
+    "negativ",
+    "high",
+    ""
+   ],
+   [
+    "11 Sep 2002",
+    "CRP",
+    "1,250",
+    "low",
+    "normal"
+   ],
+   [
+    "Nov 12th 2003",
+    "Platelet Count",
+    "",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    "4",
+    "abnormal",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

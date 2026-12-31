@@ -1,0 +1,14 @@
+{
+ "importer": "csv",
+ "files": [
+  "excel_utf16.txt"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

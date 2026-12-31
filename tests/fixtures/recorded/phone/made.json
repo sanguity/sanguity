@@ -1,0 +1,203 @@
+{
+ "format": 1,
+ "code": {
+  "digest": "sha256:5d01dfcc101c5b5d0023f7b69061b2891494e25ee49c65cdbf85498ae7d97475"
+ },
+ "python": "3.12.16",
+ "sqlite": "3.54.1",
+ "unicode": "15.0.0",
+ "pypdf": "7.4.1",
+ "cases": {
+  "phone/doses": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/schedules": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/taking": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/meds-pages": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/own": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/reminders": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/typing": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/timeline": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/found": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/labs": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/overview": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/documents": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/more": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/imports": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/asks": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/born": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/kept": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/undoing": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/mixed": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/scans": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/backups": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/lost": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/refusals": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/restore": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/headlines": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/charts": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/others": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/limits": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/handover": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/removal": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/notes": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/supplies": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/also": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/settled": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/typed-more": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/crowded": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/parted": [
+   "rows",
+   "requests",
+   "end"
+  ],
+  "phone/joined": [
+   "rows",
+   "requests",
+   "end"
+  ]
+ },
+ "done": true
+}

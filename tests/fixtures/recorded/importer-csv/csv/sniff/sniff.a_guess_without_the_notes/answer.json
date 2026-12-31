@@ -1,0 +1,30 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "Resullt (as printed by the machine)"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "Resullt (as printed by the machine)"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "A",
+    "1"
+   ]
+  ],
+  "guess": {
+   "2": {
+    "field": "value",
+    "guessed": true
+   }
+  }
+ }
+}

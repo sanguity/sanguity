@@ -1,0 +1,705 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.pause"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.resume"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "late"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797009120,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.change",
+     "times": 2
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797009240,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.pause"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009300,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.off"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009360,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009420,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.change",
+     "times": 2
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009480,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.change",
+     "times": 3
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009540,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009600,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.change",
+     "times": 3
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797009660,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.change",
+     "times": 3
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 13,
+    "at": 1797009720,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.delete"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 14,
+    "at": 1797009840,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.change",
+     "times": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 15,
+    "at": 1797051960,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "med_doses": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "pausol",
+     "name": "Pausol 5 mg",
+     "t": "2026-12-11T12:10",
+     "status": "late",
+     "note": "",
+     "slot": "09:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009000,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "t": "2026-12-11T08:00",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009360,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "t": "2026-12-11T11:00",
+     "status": "taken",
+     "note": "",
+     "slot": "11:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009540,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "body": {
+     "med": "albuterol",
+     "name": "Albuterol inhaler",
+     "t": "2026-12-12T00:06",
+     "status": "taken",
+     "note": "",
+     "slot": null,
+     "amount": null,
+     "unit": "",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797051960,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "med_reminders": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "weeklol",
+     "name": "Weeklol 5 mg",
+     "times": [
+      "08:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo"
+     ],
+     "from": "2026-12-01",
+     "until": "2026-12-11",
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York",
+     "answered": {
+      "latest": "2026-01-01",
+      "taken": [
+       {
+        "strength": "5mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     }
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": 1,
+    "changed_name": "phone",
+    "changed": 1797009840,
+    "paused": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "body": {
+     "med": "movol",
+     "name": "Movol 5 mg",
+     "times": [
+      "09:00",
+      "11:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-11",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York",
+     "answered": {
+      "latest": "2026-01-01",
+      "taken": [
+       {
+        "strength": "5mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     }
+    },
+    "remind": 0,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": 1,
+    "changed_name": "phone",
+    "changed": 1797009240,
+    "paused": 1
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "body": {
+     "id": 5,
+     "med": "movol",
+     "name": "Movol 5 mg",
+     "times": [
+      "08:00",
+      "11:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": "2026-12-10",
+     "tz": "America/New_York",
+     "asneeded": false,
+     "dose": null,
+     "by": "phone",
+     "at": 1797009060,
+     "changed": null,
+     "changed_by": null,
+     "rev": "d83f383761a3def93165"
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": 1,
+    "changed_name": "phone",
+    "changed": 1797009120,
+    "paused": 0
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "body": {
+     "id": 4,
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "times": [
+      "08:00",
+      "11:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": "2026-12-11",
+     "tz": "America/New_York",
+     "asneeded": false,
+     "dose": null,
+     "by": "phone",
+     "at": 1797009060,
+     "changed": null,
+     "changed_by": null,
+     "rev": "b9d612dc576a0212b8a5"
+    },
+    "remind": 0,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": 1,
+    "changed_name": "phone",
+    "changed": 1797009420,
+    "paused": 0
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "weeklol",
+     "name": "Weeklol 5 mg",
+     "times": [
+      "08:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "times": [
+      "08:00",
+      "11:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 0,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "body": {
+     "med": "movol",
+     "name": "Movol 5 mg",
+     "times": [
+      "08:00",
+      "11:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009060,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008520"
+   },
+   {
+    "k": "phone.zone",
+    "sealed": false,
+    "v": "{\"year\": 2026, \"offsets\": [32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000, 32400000]}"
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 21,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 9,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "med_reminders",
+    "seq": 7
+   },
+   {
+    "name": "med_doses",
+    "seq": 4
+   }
+  ],
+  "gone": [
+   {
+    "name": "med_reminders",
+    "seq": 5
+   },
+   {
+    "name": "med_doses",
+    "seq": 1
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

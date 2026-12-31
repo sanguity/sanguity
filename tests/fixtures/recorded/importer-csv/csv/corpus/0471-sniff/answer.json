@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-08-24",
+    "Creatinine",
+    "4.1",
+    "high",
+    "two lines"
+   ],
+   [
+    "",
+    "Kalium",
+    ">200",
+    "normal",
+    ""
+   ],
+   [
+    "04-10-2002",
+    "Platelet Count",
+    "7.0",
+    "high",
+    "normal"
+   ],
+   [
+    "2003-08-12",
+    "Platelet Count",
+    "140",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "28 Jul 2004",
+    "Hemoglobin",
+    "Positive",
+    "min",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

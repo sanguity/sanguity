@@ -1,0 +1,385 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797010320,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 2,
+      "results": 2,
+      "typed": {
+       "labs": 2
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797010680,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 2,
+      "results": 2,
+      "typed": {
+       "labs": 2
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797010800,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 2,
+      "results": 2,
+      "typed": {
+       "labs": 2
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 3,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Hb",
+     "sub": "Typed in",
+     "key": "csv:h:0956da9b86c8fbe1",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hb",
+     "name": "Hb",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hb",
+       "13",
+       "g/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "73c0b9581715c4e1582732c8e4c49861"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 3,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Hemoglobin",
+     "sub": "Typed in",
+     "key": "csv:h:fe0844cd7c7ee2f0",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hemoglobin",
+     "name": "Hemoglobin",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin",
+       "13",
+       "g/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "9c1859c1b189a036c61790914d637cfc"
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 3,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "lab",
+     "title": "2 lab results",
+     "sub": "Hb, Hemoglobin",
+     "key": "csv:labday:2026-12-09",
+     "src": "Typed in"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      1,
+      2
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d5d8214088d40257d5308f1f26e4d1f7"
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 4,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Creatinine",
+     "sub": "Typed in",
+     "key": "csv:h:9acdaed907094d30",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Creatinine",
+     "name": "Creatinine",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Creatinine",
+       "1",
+       "mg/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "96380953a2d6ab4e7b29cef85844ce52"
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 4,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Creatinine (LOINC 2160-0)",
+     "sub": "Typed in",
+     "key": "csv:h:6ab7484e865f59fb",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Creatinine (LOINC 2160-0)",
+     "name": "Creatinine (LOINC 2160-0)",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Creatinine (LOINC 2160-0)",
+       "2",
+       "mg/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "57e68734d48f7330b802c1d1875355ab"
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 4,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "lab",
+     "title": "2 lab results",
+     "sub": "Creatinine, Creatinine (LOINC 2160-0)",
+     "key": "csv:labday:2026-12-09",
+     "src": "Typed in"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      4,
+      5
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d5d8214088d40257d5308f1f26e4d1f7"
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 5,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Zorblax",
+     "sub": "Typed in",
+     "key": "csv:h:a075f84445495a10",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Zorblax",
+     "name": "Zorblax",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Zorblax",
+       "1",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ad0e8ad5f120cf48bb40f8689d013f65"
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "import_id": 5,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Zorblax",
+     "sub": "Typed in",
+     "key": "csv:h:c81ef1bc8e9ec81f",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Zorblax",
+     "name": "Zorblax",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Zorblax",
+       "2",
+       "mg/L",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "abf15a750d2cb289057410c23731caa8"
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "import_id": 5,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "lab",
+     "title": "2 lab results",
+     "sub": "Zorblax",
+     "key": "csv:labday:2026-12-09",
+     "src": "Typed in"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      7,
+      8
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d5d8214088d40257d5308f1f26e4d1f7"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797010320"
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

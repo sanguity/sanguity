@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-01-01 14h30",
+    "Glucose",
+    "18,1 g/dL H",
+    "",
+    "two lines"
+   ],
+   [
+    "2001-04-11T08:30:00Z",
+    "Glucose",
+    "negativ",
+    "ok",
+    "normal"
+   ],
+   [
+    "200209260830",
+    "Sodium",
+    "Positive",
+    "normal",
+    "two lines"
+   ],
+   [
+    "28 Nov 2003",
+    "Platelet Count",
+    "4",
+    "high",
+    "two lines"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

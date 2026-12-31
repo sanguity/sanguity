@@ -1,0 +1,307 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {}
+   ]
+  },
+  "out": {}
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "Sanguity data or export",
+     "origin": "upload",
+     "format": "sanguity",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-10-26T09:00:00",
+     "k": "letter",
+     "title": "Letter from Dr. Lin (fictional)",
+     "key": "f:l1",
+     "imp": 1,
+     "_keys": [
+      "f:l1"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-11-02T10:00:00",
+     "k": "visit",
+     "title": "Visit note (fictional)",
+     "key": "f:v1",
+     "imp": 1,
+     "_keys": [
+      "f:v1"
+     ]
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "file",
+     "url": "api/profiles/1/documents/3xEaOz3yRa2pCAI4mnjNwg#page=1",
+     "ext": "pdf"
+    },
+    "2": {
+     "type": "file",
+     "url": "api/profiles/1/documents/2Ykv7XVZgAW6xIpqnoJr1g/fed8b6b8357e44cd3129903ac1d45597",
+     "ext": "htm"
+    }
+   },
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-10-26T09:00:00",
+     "k": "letter",
+     "title": "Letter from Dr. Lin (fictional)",
+     "key": "f:l1",
+     "imp": 1,
+     "_keys": [
+      "f:l1"
+     ],
+     "doc": {
+      "kind": "letter",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-11-02T10:00:00",
+     "k": "visit",
+     "title": "Visit note (fictional)",
+     "key": "f:v1",
+     "imp": 1,
+     "_keys": [
+      "f:v1"
+     ],
+     "doc": {
+      "kind": "report",
+      "tags": []
+     }
+    }
+   ],
+   "_docKeys": {
+    "3xEaOz3yRa2pCAI4mnjNwg": "f:l1",
+    "2Ykv7XVZgAW6xIpqnoJr1g": "f:v1"
+   },
+   "_docMade": {
+    "3xEaOz3yRa2pCAI4mnjNwg": [
+     "a8ebfc35d1d034445c70d87ee0e5b5f6"
+    ],
+    "2Ykv7XVZgAW6xIpqnoJr1g": [
+     "fe086c4a8fc65289bf3497428dbe1047"
+    ]
+   },
+   "_docLinks": {
+    "3xEaOz3yRa2pCAI4mnjNwg": [
+     {
+      "h": "a8ebfc35d1d034445c70d87ee0e5b5f6",
+      "type": "event",
+      "id": 1,
+      "from": "import"
+     }
+    ],
+    "2Ykv7XVZgAW6xIpqnoJr1g": [
+     {
+      "h": "fe086c4a8fc65289bf3497428dbe1047",
+      "type": "event",
+      "id": 2,
+      "from": "import"
+     }
+    ]
+   }
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-10-26T09:00:00",
+     "k": "letter",
+     "title": "Letter from Dr. Lin (fictional)",
+     "key": "f:l1",
+     "imp": 1,
+     "doc": {
+      "kind": "letter",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-11-02T10:00:00",
+     "k": "visit",
+     "title": "Visit note (fictional)",
+     "key": "f:v1",
+     "imp": 1,
+     "doc": {
+      "kind": "report",
+      "tags": []
+     }
+    }
+   ]
+  },
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "imports": {
+    "1": {
+     "label": "Sanguity data or export",
+     "origin": "upload",
+     "format": "sanguity",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-10-26T09:00:00",
+     "k": "letter",
+     "title": "Letter from Dr. Lin (fictional)",
+     "key": "f:l1",
+     "imp": 1,
+     "doc": {
+      "kind": "letter",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-11-02T10:00:00",
+     "k": "visit",
+     "title": "Visit note (fictional)",
+     "key": "f:v1",
+     "imp": 1,
+     "doc": {
+      "kind": "report",
+      "tags": []
+     }
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "file",
+     "url": "api/profiles/1/documents/3xEaOz3yRa2pCAI4mnjNwg#page=1",
+     "ext": "pdf"
+    },
+    "2": {
+     "type": "file",
+     "url": "api/profiles/1/documents/2Ykv7XVZgAW6xIpqnoJr1g/fed8b6b8357e44cd3129903ac1d45597",
+     "ext": "htm"
+    }
+   },
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "_docKeys": {
+    "3xEaOz3yRa2pCAI4mnjNwg": "f:l1",
+    "2Ykv7XVZgAW6xIpqnoJr1g": "f:v1"
+   },
+   "_docMade": {
+    "3xEaOz3yRa2pCAI4mnjNwg": [
+     "a8ebfc35d1d034445c70d87ee0e5b5f6"
+    ],
+    "2Ykv7XVZgAW6xIpqnoJr1g": [
+     "fe086c4a8fc65289bf3497428dbe1047"
+    ]
+   },
+   "_docLinks": {
+    "3xEaOz3yRa2pCAI4mnjNwg": [
+     {
+      "h": "a8ebfc35d1d034445c70d87ee0e5b5f6",
+      "type": "event",
+      "id": 1,
+      "from": "import"
+     }
+    ],
+    "2Ykv7XVZgAW6xIpqnoJr1g": [
+     {
+      "h": "fe086c4a8fc65289bf3497428dbe1047",
+      "type": "event",
+      "id": 2,
+      "from": "import"
+     }
+    ]
+   },
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

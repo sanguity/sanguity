@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-05-12 7:05 AM",
+    "Glucose",
+    "0,500",
+    "10",
+    ""
+   ],
+   [
+    "200112040830",
+    "Hemoglobin",
+    "4.1",
+    "",
+    "5.1"
+   ],
+   [
+    "Sep 10, 2002",
+    "Zorb",
+    "12 H",
+    "",
+    ""
+   ],
+   [
+    "200306110830",
+    "Sodium",
+    "18,1 g/dL H",
+    "3,5",
+    "100"
+   ],
+   [
+    "31/31/2025",
+    "Creatinine",
+    "140",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

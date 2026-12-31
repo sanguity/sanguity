@@ -1,0 +1,371 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 2562,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "family-fhir.json",
+       "n": 2562
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwKICAidHlwZSI6ICJjb2xsZWN0aW9uIiwKICAiZW50cnkiOiBbCiAgICB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmV4YW1wbGUub3JnL3I0L1BhdGllbnQvcGF0LTEiLAogICAgICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIlBhdGllbnQiLCAiaWQiOiAicGF0LTEiLCAibmFtZSI6IFt7ImZhbWlseSI6ICJFeGFtcGxlIiwgImdpdmVuIjogWyJSb2JpbiJdfV0sICJiaXJ0aERhdGUiOiAiMTk4NC0wMy0wMiJ9fSwKICAgIHsiZnVsbFVybCI6ICJodHRwczovL2ZoaXIuZXhhbXBsZS5vcmcvcjQvT3JnYW5pemF0aW9uL29yZy0xIiwKICAgICAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJPcmdhbml6YXRpb24iLCAiaWQiOiAib3JnLTEiLCAibmFtZSI6ICJSaXZlcmJlbmQgRmFtaWx5IENsaW5pYyJ9fSwKICAgIHsiZnVsbFVybCI6ICJodHRwczovL2ZoaXIuZXhhbXBsZS5vcmcvcjQvRmFtaWx5TWVtYmVySGlzdG9yeS9mbWgtbW90aGVyIiwKICAgICAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJGYW1pbHlNZW1iZXJIaXN0b3J5IiwgImlkIjogImZtaC1tb3RoZXIiLCAic3RhdHVzIjogImNvbXBsZXRlZCIsCiAgICAgICAicGF0aWVudCI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvcGF0LTEifSwgImRhdGUiOiAiMjAyNS0wNi0xMiIsICJuYW1lIjogIkFubiIsCiAgICAgICAicmVsYXRpb25zaGlwIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Rlcm1pbm9sb2d5LmhsNy5vcmcvQ29kZVN5c3RlbS92My1Sb2xlQ29kZSIsICJjb2RlIjogIk1USCIsICJkaXNwbGF5IjogIm1vdGhlciJ9XX0sCiAgICAgICAic2V4IjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2hsNy5vcmcvZmhpci9hZG1pbmlzdHJhdGl2ZS1nZW5kZXIiLCAiY29kZSI6ICJmZW1hbGUifV19LAogICAgICAgImRlY2Vhc2VkQWdlIjogeyJ2YWx1ZSI6IDc4LCAidW5pdCI6ICJ5ciIsICJzeXN0ZW0iOiAiaHR0cDovL3VuaXRzb2ZtZWFzdXJlLm9yZyIsICJjb2RlIjogImEifSwKICAgICAgICJjb25kaXRpb24iOiBbCiAgICAgICAgIHsiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9zbm9tZWQuaW5mby9zY3QiLCAiY29kZSI6ICI0NDA1NDAwNiIsICJkaXNwbGF5IjogIlR5cGUgMiBkaWFiZXRlcyBtZWxsaXR1cyJ9XX0sCiAgICAgICAgICAib25zZXRBZ2UiOiB7InZhbHVlIjogNTIsICJ1bml0IjogInlyIiwgInN5c3RlbSI6ICJodHRwOi8vdW5pdHNvZm1lYXN1cmUub3JnIiwgImNvZGUiOiAiYSJ9fSwKICAgICAgICAgeyJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Nub21lZC5pbmZvL3NjdCIsICJjb2RlIjogIjIyMjk4MDA2IiwgImRpc3BsYXkiOiAiTXlvY2FyZGlhbCBpbmZhcmN0aW9uIn1dfSwKICAgICAgICAgICJjb250cmlidXRlZFRvRGVhdGgiOiB0cnVlLCAib25zZXRBZ2UiOiB7InZhbHVlIjogNzgsICJ1bml0IjogInlyIiwgInN5c3RlbSI6ICJodHRwOi8vdW5pdHNvZm1lYXN1cmUub3JnIiwgImNvZGUiOiAiYSJ9fQogICAgICAgXSwKICAgICAgICJub3RlIjogW3sidGV4dCI6ICJEaWFnbm9zZWQgaW4gaGVyIGZpZnRpZXMuIn1dfX0sCiAgICB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmV4YW1wbGUub3JnL3I0L0ZhbWlseU1lbWJlckhpc3RvcnkvZm1oLWJyb3RoZXIiLAogICAgICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkZhbWlseU1lbWJlckhpc3RvcnkiLCAiaWQiOiAiZm1oLWJyb3RoZXIiLCAic3RhdHVzIjogImNvbXBsZXRlZCIsCiAgICAgICAicGF0aWVudCI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvcGF0LTEifSwKICAgICAgICJyZWxhdGlvbnNoaXAiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLVJvbGVDb2RlIiwgImNvZGUiOiAiQlJPIn1dfSwKICAgICAgICJkZWNlYXNlZEJvb2xlYW4iOiBmYWxzZSwKICAgICAgICJjb25kaXRpb24iOiBbeyJjb2RlIjogeyJ0ZXh0IjogIkFzdGhtYSJ9LCAib25zZXRBZ2UiOiB7InZhbHVlIjogMTgsICJ1bml0IjogIm1vIiwgInN5c3RlbSI6ICJodHRwOi8vdW5pdHNvZm1lYXN1cmUub3JnIiwgImNvZGUiOiAibW8ifX1dfX0sCiAgICB7ImZ1bGxVcmwiOiAiaHR0cHM6Ly9maGlyLmV4YW1wbGUub3JnL3I0L0ZhbWlseU1lbWJlckhpc3RvcnkvZm1oLXdyb25nIiwKICAgICAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJGYW1pbHlNZW1iZXJIaXN0b3J5IiwgImlkIjogImZtaC13cm9uZyIsICJzdGF0dXMiOiAiZW50ZXJlZC1pbi1lcnJvciIsCiAgICAgICAicGF0aWVudCI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvcGF0LTEifSwKICAgICAgICJyZWxhdGlvbnNoaXAiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLVJvbGVDb2RlIiwgImNvZGUiOiAiRlRIIn1dfSwKICAgICAgICJjb25kaXRpb24iOiBbeyJjb2RlIjogeyJ0ZXh0IjogIkdvdXQifX1dfX0KICBdCn0K"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [],
+    "details": {},
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": [],
+    "familyHistory": [
+     {
+      "relation": "Mother",
+      "code": "MTH",
+      "name": "Ann",
+      "conditions": [
+       {
+        "name": "Type 2 diabetes mellitus",
+        "code": "44054006",
+        "system": "SNOMED CT",
+        "onset": "52"
+       },
+       {
+        "name": "Myocardial infarction",
+        "code": "22298006",
+        "system": "SNOMED CT",
+        "onset": "78",
+        "death": true
+       }
+      ],
+      "deceased": true,
+      "deathAge": "78",
+      "note": "Diagnosed in her fifties.",
+      "date": "2025-06-12",
+      "key": "fhir:FamilyMemberHistory/fmh-mother",
+      "ver": {
+       "server": "https://fhir.example.org/r4"
+      }
+     },
+     {
+      "relation": "Brother",
+      "code": "BRO",
+      "conditions": [
+       {
+        "name": "Asthma",
+        "onset": "18 months"
+       }
+      ],
+      "deceased": false,
+      "key": "fhir:FamilyMemberHistory/fmh-brother",
+      "ver": {
+       "server": "https://fhir.example.org/r4"
+      }
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "family-fhir.json"
+   ],
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1984-03-02"
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": [],
+     "familyHistory": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "family": 2,
+     "documents": 0
+    },
+    "range": null,
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": [
+      {
+       "t": "2025-06-12",
+       "title": "Mother \u00b7 Type 2 diabetes mellitus, Myocardial infarction"
+      },
+      {
+       "t": "",
+       "title": "Brother \u00b7 Asthma"
+      }
+     ]
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "family": 2
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "people": {
+     "text": [
+      "This upload says its records are of Robin Example, born Mar 2, 1984.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": [],
+      "familyHistory": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

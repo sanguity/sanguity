@@ -1,0 +1,63 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-10-02",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Checking \u20264471",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-ofx:h:8361af6fb7eb6ae6",
+    "via": "1"
+   },
+   {
+    "d": "2026-10-25",
+    "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Checking \u20264471",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-ofx:h:89f0c0fb1dc5d135",
+    "via": "1"
+   },
+   {
+    "d": "2026-12-01",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Checking \u20264471",
+    "memo": "December rent",
+    "est": false,
+    "key": "payments-ofx:h:393e7d4dcc7b1eaa",
+    "via": "1"
+   },
+   {
+    "d": "2026-12-03",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 60.0,
+    "account": "Checking \u20264471",
+    "memo": "Follow-up visit",
+    "est": false,
+    "key": "payments-ofx:h:03eab0a0e716732e",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

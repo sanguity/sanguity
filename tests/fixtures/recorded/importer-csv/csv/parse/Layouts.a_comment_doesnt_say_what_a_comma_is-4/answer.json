@@ -1,0 +1,124 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-02-01T12:00:00",
+    "k": "labitem",
+    "title": "Befund",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2e53d3c7587bac75",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-02-01T12:00:00",
+    "k": "labitem",
+    "title": "TSH",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b2965f59f2ec3986",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-02-01T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "Befund, TSH",
+    "key": "csv:labday:2025-02-01",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Befund",
+    "name": "Befund",
+    "collected": "2025-02-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Befund",
+      "4,1 siehe Text",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "TSH",
+    "name": "TSH",
+    "collected": "2025-02-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "TSH",
+      "2,345",
+      "mU/l",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Befund",
+    "key": "csv:befund|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2025-02-01T12:00:00",
+      "4,1 siehe Text"
+     ]
+    ]
+   },
+   {
+    "name": "TSH",
+    "key": "loinc:3016-3",
+    "unit": "mU/l",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2025-02-01T12:00:00",
+      "2,345"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "n.csv: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."
+  },
+  "1 value couldn't be read as a number, so it was kept as text, not charted: n.csv line 2 ('2,345').",
+  "1 value isn't a number, so it was kept as a text result, not charted: n.csv line 3 ('4,1 siehe Text')."
+ ],
+ "took": [
+  "n.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,41 @@
+{
+ "clinicWeights": [
+  [
+   "2007-09-01",
+   20.5,
+   "Made Clinic"
+  ]
+ ],
+ "imports": {
+  "1": {
+   "label": "Sanguity data file",
+   "origin": "upload",
+   "format": "sanguity-data",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "k": "visit",
+   "t": "2007-09-01T09:00:00",
+   "title": "Made-up well-child visit",
+   "key": "child:1",
+   "imp": 1
+  }
+ ],
+ "details": {},
+ "labs": [],
+ "costs": [],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}
