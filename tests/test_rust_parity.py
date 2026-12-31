@@ -350,6 +350,41 @@ class Copy(unittest.TestCase):
             self.assertIn("rows that couldn't be read: 1", out)
             self.assertIn("tables not in the database: csv_maps", out)
 
+    def test_a_copy_with_nothing_to_compare_fails_the_run(self):
+        with self.changed() as (copy, db):
+            with db:
+                for table, in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name!='meta' "
+                                         "AND name NOT LIKE 'sqlite%' AND sql NOT LIKE 'CREATE VIRTUAL%'").fetchall():
+                    with contextlib.suppress(sqlite3.OperationalError):   # a table an index keeps for itself
+                        db.execute(f"DELETE FROM {table}")
+            db.close()
+            shutil.rmtree(os.path.join(copy, "profiles"))
+            code, out, err = self.run_keys(copy)
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("not a full comparison: no row was compared\n", out)
+
+    def test_a_missing_table_alone_fails_the_run(self):
+        with self.changed() as (copy, db):
+            with db:
+                db.execute("DROP TABLE csv_maps")
+            db.close()
+            code, out, err = self.run_keys(copy)
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("rows that couldn't be read: 0", out)
+            self.assertIn("not a full comparison: tables missing: 1\n", out)
+
+    def test_a_document_that_is_not_in_the_copy_fails_the_run(self):
+        from server import crypto
+        with self.changed() as (copy, db):
+            with parity._Keys(crypto.Keyring(os.path.join(copy, "data_key"))._read()):
+                named = [crypto.dec(path) for path, in db.execute("SELECT path FROM documents")]
+            os.remove(os.path.join(copy, os.path.relpath(named[0], self.folder)))
+            db.close()
+            code, out, err = self.run_keys(copy)
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("documents with no file in the copy, not compared: 1", out)
+            self.assertIn("not a full comparison: documents not in the copy: 1\n", out)
+
     def test_a_damaged_document_is_counted_apart(self):
         from server import crypto
         with self.changed() as (copy, db):

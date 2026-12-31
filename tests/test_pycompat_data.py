@@ -4,7 +4,7 @@ can't write. Each table has a test of its own, tests/test_table_<name>.py.
 
   python3 tests/test_pycompat_data.py
 """
-import contextlib, io, os, subprocess, sys, tempfile, unicodedata, unittest
+import contextlib, glob, io, os, re, subprocess, sys, tempfile, unicodedata, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -44,6 +44,22 @@ def in_ci(value):
         os.environ.pop("SANGUITY_TABLES", None)
         if before is not None:
             os.environ["SANGUITY_TABLES"] = before
+
+
+def unread_tables(root=ROOT):
+    """Every table in root's crates/*/tests/data that no Rust test of its crate reads, as crate/name: a test reads
+    one by naming its file in a string, include_str!'s or another, on a line that is no comment"""
+    unread = []
+    for table in glob.glob(os.path.join(root, "crates", "*", "tests", "data", "*.tsv")):
+        tests = os.path.dirname(os.path.dirname(table))
+        code = []
+        for path in glob.glob(os.path.join(tests, "**", "*.rs"), recursive=True):
+            with open(path, encoding="utf-8") as f:
+                code += [line for line in f if not line.lstrip().startswith("//")]
+        named = re.compile(r'"(?:[^"]*/)?' + re.escape(os.path.basename(table)) + '"')
+        if not named.search("".join(code)):
+            unread.append(f"{os.path.basename(os.path.dirname(tests))}/{os.path.basename(table)[:-4]}")
+    return sorted(unread)
 
 
 class Tables(unittest.TestCase):
@@ -95,6 +111,27 @@ class Tables(unittest.TestCase):
             if os.path.isdir(folder):
                 written += [f.removesuffix(".tsv") for f in os.listdir(folder) if f.endswith(".tsv")]
         self.assertEqual(sorted(written), names, "a table's file with no maker, or two of one name")
+
+
+class Read(unittest.TestCase):
+    def test_every_table_is_read_by_a_rust_test(self):
+        self.assertEqual(unread_tables(), [])
+
+    def test_a_table_no_rust_test_reads_is_found(self):
+        with tempfile.TemporaryDirectory() as root:
+            def put(path, text):
+                path = os.path.join(root, "crates", *path.split("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            for name in ("held", "named", "unread", "comment", "longer_unread", "elsewhere"):
+                put(f"a/tests/data/{name}.tsv", "x\n")
+            put("a/tests/one.rs", 'const T: &str = include_str!("data/held.tsv");\n// "data/comment.tsv"\n'
+                                  'const U: &str = include_str!("data/a_longer_unread.tsv");\n')
+            put("a/tests/two/mod.rs", 'fn t() { read("named.tsv") }\n')
+            put("b/tests/one.rs", 'const T: &str = include_str!("data/elsewhere.tsv");\n')
+            self.assertEqual(unread_tables(root),
+                             ["a/comment", "a/elsewhere", "a/longer_unread", "a/unread"])
 
 
 class Tool(unittest.TestCase):
@@ -155,6 +192,17 @@ class Ignored(unittest.TestCase):
             for path in (f"server/{name}/x.rs", f"crates/pycompat/{name}/x.rs", f"{name}/x.rs"):
                 self.assertTrue(ignored(path), path)
         for path in ("crates/pycompat/src/data/x.tsv", "crates/pycompat/tests/records/x.tsv"):
+            self.assertTrue(ignored(path), path)
+
+    def test_recordings_are_committed_as_tables_and_json_alone(self):
+        for folder in ("recorded", "recorded/a", "recorded/a/b", "recorded/records", "recorded/data", "recorded/auth"):
+            path = "crates/pycompat/tests/data/" + folder
+            for file in ("x.tsv", "x.json"):
+                self.assertFalse(ignored(f"{path}/{file}"), f"{path}/{file}")
+            for file in ("x.csv", "x.txt", "x.rs", "x.db", "x.zip", "x.pdf", "x.json.gz", "x.tsv.bak", ".env"):
+                self.assertTrue(ignored(f"{path}/{file}"), f"{path}/{file}")
+        for path in ("crates/pycompat/tests/data/other/x.json",
+                     "crates/pycompat/data/recorded/x.json", "recorded/data/x.json"):
             self.assertTrue(ignored(path), path)
 
     def test_only_tables_directly_in_a_crates_test_data_are_let_through(self):

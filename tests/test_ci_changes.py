@@ -1441,8 +1441,8 @@ def workflow_file(*path):
 
 
 class RustJobs(unittest.TestCase):
-    """The Rust in crates/ has jobs of its own, run only when it, its two Python tools or CI itself changes; a pull
-    request without any of those runs what it ran before."""
+    """The Rust in crates/ has jobs of its own, run when it, its Python tools, the server code they import and compare
+    it with, or CI itself changes; a pull request without any of those runs what it ran before."""
 
     def runs(self, *paths, **kw):
         out = changes.plan(list(paths), **kw)
@@ -1483,12 +1483,28 @@ class RustJobs(unittest.TestCase):
             self.assertTrue(self.runs(p)[0], p)
 
     def test_the_python_tools_of_the_crates(self):
-        for p in ("tools/run_tests.py", "tools/pycompat_data.py", "tools/pycompat_tables/x.py"):
-            self.assertEqual(self.runs(p), (True, True, False, False), p)
+        """The runner runs the app's tests too; the tables' tool, its makers and their tests are the Rust jobs' own."""
+        self.assertEqual(self.runs("tools/run_tests.py"), (True, True, False, False))
+        for p in ("tools/pycompat_data.py", "tools/pycompat_tables/x.py", "tests/test_pycompat_data.py",
+                  "tests/test_table_float_repr.py"):
+            self.assertEqual(self.runs(p), (True, False, False, False), p)
+            self.assertEqual(self.runs(p, "server/db.py"), (True, True, True, True), p)
+            self.assertEqual(self.runs(p, "tests/test_api.py"), (True, True, False, False), p)
+
+    def test_the_rust_job_runs_every_test_only_it_is_left_with(self):
+        runs = [st.get("run") for st in self.jobs()["rust"]["steps"]]
+        for command in ("python3 tests/test_pycompat_data.py", self.TABLES, "python3 tests/test_rust_parity.py"):
+            self.assertIn(command, runs)
+        folder = os.path.join(changelog.ROOT, "tests")
+        only = [f for f in os.listdir(folder)
+                if any(fnmatch.fnmatch("tests/" + f, p) for p in changes.RUST_ONLY)]
+        self.assertGreater(len(only), 20)
+        for f in only:
+            self.assertTrue(f.startswith("test_table_") or f in ("test_pycompat_data.py", "test_rust_parity.py"), f)
 
     def test_the_comparison_of_python_and_rust(self):
         for p in ("tools/parity.py", "tests/test_rust_parity.py"):
-            self.assertEqual(self.runs(p), (True, True, False, False), p)
+            self.assertEqual(self.runs(p), (True, False, False, False), p)
         step = next(st for st in self.jobs()["rust"]["steps"] if st.get("run") == "python3 tests/test_rust_parity.py")
         self.assertEqual(step["env"], {
             "SANGUITY_PARITY": "1",   # without it a missing cargo would skip the module
@@ -1566,7 +1582,8 @@ class RustJobs(unittest.TestCase):
         moved = ("crates/x.rs", "tools/run_tests.py", "tools/pycompat_data.py", ".cargo/config.toml", "rustfmt.toml",
                  ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
                  ".github/codeql/x.yml", "tools/pycompat_tables/x.py", "tools/parity.py", "tests/test_rust_parity.py",
-                 "server/x.py", "watch/receiver.py", "requirements.txt")
+                 "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
+                 "tests/test_table_x.py")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
@@ -1737,11 +1754,21 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(workflow_file("workflows", "arm.yml")["on"]["push"]["branches"],
                          ["main", "dev", "rust", "arm-check"])
 
-    def test_codeql_scans_rust_weekly_and_on_demand_only(self):
+    def test_codeql_scans_rust_weekly_on_demand_and_on_a_push_to_rust(self):
+        """A schedule runs only from the default branch, so the branch's own pushes scan it."""
         job = workflow_file("workflows", "codeql.yml")["jobs"]["analyze"]
-        weekly, usual = [json.loads(x) for x in re.findall(r"'(\[[^']*\])'", job["strategy"]["matrix"]["language"])]
-        self.assertIn("rust", weekly)
+        said = job["strategy"]["matrix"]["language"]
+        weekly, pushed, usual = [json.loads(x) for x in re.findall(r"'(\[[^']*\])'", said)]
+        self.assertEqual(weekly, ["actions", "javascript-typescript", "python", "rust"])
+        self.assertEqual(pushed, ["actions", "javascript-typescript", "rust"])
         self.assertEqual(usual, ["actions", "javascript-typescript"])
+        self.assertEqual(
+            " ".join(said.split()),
+            "${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') "
+            "&& '[\"actions\", \"javascript-typescript\", \"python\", \"rust\"]' "
+            "|| (github.event_name == 'push' && github.ref == 'refs/heads/rust') "
+            "&& '[\"actions\", \"javascript-typescript\", \"rust\"]' "
+            "|| '[\"actions\", \"javascript-typescript\"]') }}")
 
     def test_dependabot_updates_the_crates_on_the_rust_branch(self):
         cargo = [u for u in workflow_file("dependabot.yml")["updates"] if u["package-ecosystem"] == "cargo"]
