@@ -1,22 +1,159 @@
-//! Passwords, tokens and recovery codes
+//! Passwords, tokens and recovery codes, as `server/security.py` and `server/twofactor.py` make and check them.
+//!
+//! A password is stored as `pepper1:` and the Argon2id of the base64 of HMAC-SHA256(pepper, password); one from before
+//! the pepper is the Argon2id of the password itself. Stricter than Python, which takes each of these and Sanguity
+//! wrote none: another kind of Argon2 or a version but 19, a salt outside 8 to 64 bytes, a hash outside 16 to 64,
+//! costs above m 262144, t 10 or p 16, and text after a NUL.
+//!
+//! The pepper, what is made from it, Argon2's memory and what is handed out as a [`Secret`] are cleared after use.
+//! What can't be, and isn't claimed to be: the caller's own copy of a password, the state of BLAKE2 inside the argon2
+//! crate and the block it starts from, the padded copy of the pepper the hmac crate makes, copies the compiler makes in
+//! registers and on the stack, and what the system has swapped out.
+//!
+//! How many hashes run at once, throttling and what a new password may be are the caller's.
 
 use std::fmt;
+use std::hint::black_box;
+use std::io::ErrorKind;
 
-use zeroize::Zeroizing;
+use argon2::{Algorithm, Argon2, Block, Params, Version};
+use hmac::{Hmac, KeyInit, Mac};
+use pycompat::text::is_space;
+use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
+use zeroize::{Zeroize, Zeroizing};
 
+use crate::base;
 use crate::error::VaultError;
+
+const PEPPERED: &str = "pepper1:";
+const ALPHABET: &[u8; 31] = b"abcdefghjkmnpqrstuvwxyz23456789";
+const SALT_LEN: usize = 16;
+const HASH_LEN: usize = 32;
+
+/// Argon2's memory in KiB, passes and lanes
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Costs {
+    m: u32,
+    t: u32,
+    p: u32,
+}
+
+/// What a new hash is made with (argon2-cffi's default, RFC 9106's low-memory choice)
+const CURRENT: Costs = Costs {
+    m: 65536,
+    t: 3,
+    p: 4,
+};
+/// The most a stored hash may ask for
+const MOST: Costs = Costs {
+    m: 262_144,
+    t: 10,
+    p: 16,
+};
+/// Longer than any stored hash within the limits
+const LONGEST: usize = 256;
+
+/// A stored hash, read
+struct Stored {
+    costs: Costs,
+    salt: Vec<u8>,
+    hash: Vec<u8>,
+}
+
+/// A cost as libargon2 reads one: digits, with no leading 0
+fn number(text: &str) -> Option<u32> {
+    let plain = text.bytes().all(|byte| byte.is_ascii_digit())
+        && (text.len() < 2 || !text.starts_with('0'));
+    plain.then(|| text.parse().ok())?
+}
+
+/// Base64 as libargon2 reads it: no padding, and no bit set that no byte takes
+fn unpadded(text: &str) -> Option<Vec<u8>> {
+    let mut padded = text.to_owned();
+    padded.extend(std::iter::repeat_n('=', text.len().wrapping_neg() % 4));
+    let bytes = base::decode_strict(padded.as_bytes())?;
+    (base::encode(&bytes).trim_end_matches('=') == text).then_some(bytes)
+}
+
+/// The standard text of an Argon2id hash, in its one order, within the limits
+fn read(text: &str) -> Option<Stored> {
+    if text.len() > LONGEST {
+        return None;
+    }
+    let rest = text.strip_prefix("$argon2id$v=19$m=")?;
+    let (m, rest) = rest.split_once(",t=")?;
+    let (t, rest) = rest.split_once(",p=")?;
+    let (p, rest) = rest.split_once('$')?;
+    let (salt, hash) = rest.split_once('$')?;
+    let costs = Costs {
+        m: number(m)?,
+        t: number(t)?,
+        p: number(p)?,
+    };
+    let (salt, hash) = (unpadded(salt)?, unpadded(hash)?);
+    let within = costs.m <= MOST.m
+        && (1..=MOST.t).contains(&costs.t)
+        && (1..=MOST.p).contains(&costs.p)
+        && costs.m >= 8 * costs.p
+        && (8..=64).contains(&salt.len())
+        && (16..=64).contains(&hash.len());
+    within.then_some(Stored { costs, salt, hash })
+}
+
+/// Argon2id version 19 of `secret`, into the whole of `out`, in memory that is cleared after
+fn argon2id(secret: &[u8], salt: &[u8], costs: Costs, out: &mut [u8]) -> Result<(), VaultError> {
+    let params =
+        Params::new(costs.m, costs.t, costs.p, Some(out.len())).map_err(|_| VaultError::Damaged)?;
+    let mut memory = Zeroizing::new(Vec::new());
+    memory
+        .try_reserve_exact(params.block_count())
+        .map_err(|_| VaultError::Io(ErrorKind::OutOfMemory))?;
+    memory.resize(params.block_count(), Block::default());
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password_into_with_memory(secret, salt, out, memory.as_mut_slice())
+        .map_err(|_| VaultError::TooLarge)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn random<const N: usize>() -> Result<Zeroizing<[u8; N]>, VaultError> {
+    let mut bytes = Zeroizing::new([0; N]);
+    getrandom::fill(bytes.as_mut_slice()).map_err(|_| VaultError::NoRandom)?;
+    Ok(bytes)
+}
 
 /// The server's secret mixed into password and recovery-code hashes
 pub struct Pepper(Box<Zeroizing<[u8; 32]>>);
 
 impl Pepper {
-    pub fn from_bytes(bytes: [u8; 32]) -> Self {
-        Self(Box::new(Zeroizing::new(bytes)))
+    pub fn from_bytes(mut bytes: [u8; 32]) -> Self {
+        let mut kept = Box::new(Zeroizing::new([0; 32]));
+        kept.copy_from_slice(&bytes);
+        bytes.zeroize();
+        Self(kept)
     }
 
     /// HMAC-SHA256(pepper, data)
-    pub fn mac(&self, _data: &[u8]) -> [u8; 32] {
-        [0; 32]
+    pub fn mac(&self, data: &[u8]) -> [u8; 32] {
+        // HMAC pads a key to the hash's block with zeros
+        let mut key = Zeroizing::new([0; 64]);
+        key.iter_mut()
+            .zip(self.0.iter())
+            .for_each(|(to, from)| *to = *from);
+        let mut mac = Hmac::<Sha256>::new((&*key).into());
+        mac.update(data);
+        mac.finalize().into_bytes().into()
+    }
+
+    /// What Argon2 is given in place of a password
+    fn peppered(&self, password: &str) -> Zeroizing<String> {
+        let mut mac = self.mac(password.as_bytes());
+        let text = Zeroizing::new(base::encode(&mac));
+        mac.zeroize();
+        text
     }
 }
 
@@ -45,47 +182,161 @@ impl fmt::Debug for Secret {
     }
 }
 
-pub fn hash_password(_pepper: &Pepper, _password: &str) -> Result<String, VaultError> {
-    Ok(String::new())
+/// The hash to store of `password`, as Python writes one
+pub fn hash_password(pepper: &Pepper, password: &str) -> Result<String, VaultError> {
+    let salt = random::<SALT_LEN>()?;
+    let mut hash = [0; HASH_LEN];
+    let secret = pepper.peppered(password);
+    argon2id(secret.as_bytes(), salt.as_slice(), CURRENT, &mut hash)?;
+    let Costs { m, t, p } = CURRENT;
+    let (salt, hash) = (base::encode(salt.as_slice()), base::encode(&hash));
+    Ok(format!(
+        "{PEPPERED}$argon2id$v=19$m={m},t={t},p={p}${}${}",
+        salt.trim_end_matches('='),
+        hash.trim_end_matches('=')
+    ))
 }
 
-pub fn verify_password(_pepper: &Pepper, _stored: &str, _typed: &str) -> bool {
-    false
+/// Whether `typed` is the password `stored` was made from; a text that isn't a hash matches nothing
+pub fn verify_password(pepper: &Pepper, stored: &str, typed: &str) -> bool {
+    let (text, secret) = match stored.strip_prefix(PEPPERED) {
+        Some(text) => (text, Some(pepper.peppered(typed))),
+        None => (stored, None),
+    };
+    let Some(Stored { costs, salt, hash }) = read(text) else {
+        return false;
+    };
+    let secret = secret.as_ref().map_or(typed, |peppered| peppered.as_str());
+    let mut out = Zeroizing::new(vec![0; hash.len()]);
+    argon2id(secret.as_bytes(), &salt, costs, &mut out).is_ok() && same(&out, &hash)
+}
+
+#[doc(hidden)]
+pub fn nobody_checked(pepper: &Pepper, typed: &str) -> Result<(), VaultError> {
+    let secret = pepper.peppered(typed);
+    let mut out = Zeroizing::new([0; HASH_LEN]);
+    argon2id(
+        secret.as_bytes(),
+        &[0; SALT_LEN],
+        CURRENT,
+        out.as_mut_slice(),
+    )?;
+    // nothing reads the hash, and it is still to be made
+    black_box(out);
+    Ok(())
 }
 
 /// The work of a check, for a name with no account
-#[doc(hidden)]
-pub fn nobody_checked(_pepper: &Pepper, _typed: &str) -> Result<(), VaultError> {
-    Err(VaultError::Damaged)
+pub fn verify_nobody(pepper: &Pepper, typed: &str) {
+    // a failure is answered as a wrong password is, and there is no one to tell
+    black_box(nobody_checked(pepper, typed).is_ok());
 }
 
-pub fn verify_nobody(_pepper: &Pepper, _typed: &str) {}
-
-pub fn needs_rehash(_stored: &str) -> bool {
-    false
+/// Whether a hash that has just matched is to be made again: one from before the pepper, or with other costs or sizes
+pub fn needs_rehash(stored: &str) -> bool {
+    match stored.strip_prefix(PEPPERED) {
+        None => stored.starts_with("$argon2"),
+        Some(text) => read(text).is_some_and(|read| {
+            read.costs != CURRENT || read.salt.len() != SALT_LEN || read.hash.len() != HASH_LEN
+        }),
+    }
 }
 
+/// A session or link token: 32 random bytes in base64url
 pub fn new_token() -> Result<Secret, VaultError> {
-    Ok(Secret::new(String::new()))
+    let padded = Zeroizing::new(base::encode_url(random::<32>()?.as_slice()));
+    Ok(Secret::new(padded.trim_end_matches('=').to_owned()))
 }
 
-pub fn token_hash(_token: &str) -> String {
-    String::new()
+/// What is stored of a token
+pub fn token_hash(token: &str) -> String {
+    hex(&Sha256::digest(token.as_bytes()))
 }
 
 /// Whether the two are the same bytes, compared in constant time where they're as long
-pub fn same(_a: &[u8], _b: &[u8]) -> bool {
-    false
+pub fn same(a: &[u8], b: &[u8]) -> bool {
+    a.ct_eq(b).into()
 }
 
+/// A recovery code, as xxxx-xxxx, each character as likely as any other
+fn new_recovery_code() -> Result<Secret, VaultError> {
+    let mut code = Zeroizing::new(String::with_capacity(9));
+    while code.len() < 9 {
+        for &byte in random::<16>()?.iter() {
+            // 248 is 8 times the alphabet: a byte above would favour its first letters
+            let letter = ALPHABET.get(usize::from(byte % 31)).filter(|_| byte < 248);
+            if let Some(&letter) = letter.filter(|_| code.len() < 9) {
+                if code.len() == 4 {
+                    code.push('-');
+                }
+                code.push(char::from(letter));
+            }
+        }
+    }
+    Ok(Secret(code))
+}
+
+/// The 10 codes of an account
 pub fn new_recovery_codes() -> Result<Vec<Secret>, VaultError> {
-    Ok(Vec::new())
+    (0..10).map(|_| new_recovery_code()).collect()
 }
 
-pub fn recovery_hash(_pepper: &Pepper, _code: &str) -> Result<String, VaultError> {
-    Ok(String::new())
+/// A typed code as it is hashed: in lower case, without spaces and dashes. None for a letter outside ASCII, which no
+/// code holds (the Kelvin sign's lower case is k, as in Python).
+fn plain(code: &str) -> Option<Zeroizing<Vec<u8>>> {
+    let mut plain = Zeroizing::new(Vec::with_capacity(code.len()));
+    for c in code.chars().filter(|&c| c != '-' && !is_space(c)) {
+        let c = if c == '\u{212a}' { 'k' } else { c };
+        plain.push(
+            u8::try_from(c)
+                .ok()
+                .filter(u8::is_ascii)?
+                .to_ascii_lowercase(),
+        );
+    }
+    Some(plain)
 }
 
-pub fn recovery_matches(_pepper: &Pepper, _stored: &str, _typed: &str) -> bool {
-    false
+/// Python's `bytes.fromhex`: pairs of hex digits, with ASCII whitespace between them
+fn from_hex(text: &str) -> Option<Vec<u8>> {
+    let mut digits = text.chars();
+    let mut bytes = Vec::with_capacity(text.len() / 2);
+    while let Some(high) = digits.next() {
+        if matches!(high, '\t'..='\r' | ' ') {
+            continue;
+        }
+        let byte = high.to_digit(16)? * 16 + digits.next()?.to_digit(16)?;
+        bytes.push(u8::try_from(byte).ok()?);
+    }
+    Some(bytes)
+}
+
+fn salted_mac(pepper: &Pepper, salt: &[u8], plain: &[u8]) -> String {
+    let salted = Zeroizing::new([salt, plain].concat());
+    hex(&pepper.mac(&salted))
+}
+
+/// How a new recovery code is stored: `h1:`, a salt, and HMAC-SHA256(pepper, salt and code). A code with a letter
+/// outside ASCII is refused as `Damaged`, the nearest of the vault's errors: nothing was decrypted, and no code Sanguity
+/// makes has one.
+pub fn recovery_hash(pepper: &Pepper, code: &str) -> Result<String, VaultError> {
+    let plain = plain(code).ok_or(VaultError::Damaged)?;
+    let salt = random::<16>()?;
+    let mac = salted_mac(pepper, salt.as_slice(), &plain);
+    Ok(format!("h1:{}:{mac}", hex(salt.as_slice())))
+}
+
+/// Whether `typed` is the code `stored` was made from, or its bare SHA-256 from before the pepper
+pub fn recovery_matches(pepper: &Pepper, stored: &str, typed: &str) -> bool {
+    let Some(plain) = plain(typed) else {
+        return false;
+    };
+    match stored.strip_prefix("h1:") {
+        Some(rest) => rest.split_once(':').is_some_and(|(salt, mac)| {
+            from_hex(salt).is_some_and(|salt| {
+                same(mac.as_bytes(), salted_mac(pepper, &salt, &plain).as_bytes())
+            })
+        }),
+        None => same(stored.as_bytes(), hex(&Sha256::digest(&*plain)).as_bytes()),
+    }
 }
