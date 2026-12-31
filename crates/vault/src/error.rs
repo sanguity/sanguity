@@ -23,6 +23,8 @@ pub enum VaultError {
     Io(std::io::ErrorKind),
     /// The system gave no random bytes
     NoRandom,
+    /// The key file's `.tmp` is there and can't be told to be nobody's: the file can't be locked
+    LeftoverFile,
 }
 
 impl fmt::Display for VaultError {
@@ -39,6 +41,9 @@ impl fmt::Display for VaultError {
             Self::TooLarge => "too large to handle in one piece",
             Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
             Self::NoRandom => "the system gave no random bytes",
+            Self::LeftoverFile => {
+                "a temporary copy of the key file is there (.tmp): another change may be running, or one was cut short"
+            }
         };
         f.write_str(said)
     }
