@@ -132,6 +132,11 @@ impl Keyring {
         &self.first
     }
 
+    /// Every key, the current one first
+    pub fn keys(&self) -> impl Iterator<Item = &DataKey> {
+        std::iter::once(&self.first)
+    }
+
     /// The key of that id; the last of them, as Python keeps it, were two to share one
     pub fn get(&self, id: KeyId) -> Option<&DataKey> {
         self.rest
