@@ -1,0 +1,274 @@
+place	function	opens	tables	files	files_after	after
+server/accounts.py:255	code_try	transaction	users			
+server/accounts.py:288	remove	transaction	activity backup_runs calendar_feeds claim_appeals connect_pending connections cost_bills cost_marks cost_plans csv_maps devices doc_catalog doc_links doc_rules documents edits family_entries followups import_undos imports insurance_plans jobs journal journal_photos journal_spots labmap_changes labmaps latest_seen look_marks med_doses med_entries med_reminders med_supply memberships meta news_seen notify_optins notify_sent notify_topics offsite_runs oidc_identities passkeys profiles records_requests recovery_codes same_results sessions settings share_links signin_failures smart_clients unit_choices update_runs uploads users visit_prep_items visit_preps	crypto.write_file os.remove os.replace		
+server/backup.py:1561	_ready	BEGIN	? activity connect_pending connections meta sessions settings update_runs			
+server/backup.py:1931	_carry_activity	BEGIN	activity			
+server/backup_jobs.py:243	submit	transaction	backup_runs			backup_jobs.wake
+server/backup_jobs.py:356	_backup	transaction	backup_runs call:note			offsite_jobs.wake
+server/backup_jobs.py:373	_check	transaction	backup_runs call:note			
+server/connections.py:529	save_client	transaction	activity connect_pending meta smart_clients			connections.describe_client connections._client connections.counts
+server/connections.py:571	remove_client	transaction	activity connect_pending connections meta smart_clients			
+server/connections.py:679	start	transaction	connect_pending			smart.authorize_url
+server/connections.py:726	finish	transaction	connect_pending			db.now call:role_check connections.hosts_for smart.host_of outside.for_source crypto.dec smart.exchange_code connections._check_audience smart.new_key connections._discovery smart.register smart.jwt_grant activity.log crypto.enc connections._jenc sync.wake
+server/connections.py:791	finish	transaction	activity connections meta			sync.wake
+server/connections.py:862	needs_reconnect	transaction	activity connections meta			
+server/connections.py:947	disconnect	transaction	activity connect_pending connections jobs meta upload_files uploads	os.remove os.replace shutil.rmtree	crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	sync.forget_store history.undo activity.log
+server/connections.py:1047	set_options	transaction	activity connections meta			connections.describe connections.get
+server/connections.py:1116	note_warnings	transaction	activity connections meta			
+server/cycle_tracking.py:223	reread_notes	transaction	meta			
+server/cycle_tracking.py:291	_paid	transaction	meta			
+server/cycle_tracking.py:318	forget_done	transaction	settings			
+server/cycle_tracking.py:506	strip_finished	transaction	meta			
+server/cycle_tracking.py:841	drop_imported	transaction	meta			cycle_tracking._tidy_refusals cycle_tracking._refusals cycle_tracking._paid
+server/cycle_tracking.py:874	_uncount	transaction	jobs			
+server/cycle_tracking.py:1009	restored	transaction	meta settings		crypto.StreamWriter crypto.write_file os.makedirs os.remove os.replace os.rmdir os.unlink shutil.rmtree	cycle_tracking._owed cycle_tracking.drop_imported cycle_tracking._set_owed repairs.tried cycle_tracking._unread
+server/cycle_tracking.py:1025	restored	transaction	meta			repairs.tried cycle_tracking._unread cycle_tracking._owed
+server/db.py:1956	step	transaction				
+server/demo.py:202	add	transaction	memberships news_seen profiles	os.makedirs	crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	profiles.imported_dir demo._generate demo._watch_summary profiles.import_dataset db.meta_set demo.own_parts profiles.delete_profile watch_store.save_import records.imports whats_new.mark
+server/demo.py:349	start	transaction	call:exists meta users		crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	demo.profile_id demo.add clock.today
+server/demo.py:358	start	transaction	memberships			
+server/demo.py:427	_tidy_watch	transaction	meta profiles	crypto.write_file os.makedirs os.remove os.replace		
+server/directory/update.py:250	run	transaction	activity meta			
+server/doc_add.py:386	add	transaction	activity doc_catalog doc_links documents events imports meta notify_sent profiles records_requests results series upload_files uploads	os.remove os.replace shutil.rmtree	os.replace shutil.rmtree	uploads.discard after_commit
+server/doccat.py:1588	move_keydocs	transaction	doc_catalog documents meta profiles records_requests settings			repairs.tried
+server/docrules.py:400	_profile	transaction	doc_catalog documents meta profiles			
+server/edits.py:1385	migrate_corrections	transaction	edits meta profiles			repairs.tried
+server/export.py:1284	undone	transaction				
+server/history.py:484	undo	transaction	? activity call:check csv_maps doc_catalog doc_links document_text documents edits events import_undos imports jobs journal labmaps med_entries med_reminders med_supply meta profiles records_requests results series sync_changes sync_removed sync_skipped unit_choices upload_files uploads	crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	os.remove os.replace shutil.rmtree	call:finish_watch phone_backup._is_full phone_documents.undone uploads._rmtree uploads.folder phone_words.forget profiles.remove db.now history._called
+server/jobs.py:182	submit	_asked	jobs			after_commit
+server/jobs.py:305	_failed	transaction	jobs meta upload_files uploads	os.remove os.replace shutil.rmtree		after_commit
+server/jobs.py:452	_import	transaction	jobs		crypto.StreamWriter crypto.write_file os.makedirs os.remove os.rename os.replace os.unlink shutil.rmtree	jobs._only_me_rel jobs._prep_owner jobs._plain_head jobs.linked jobs._copy_aside jobs._left_of uploads.ready_entries importers.unread_said jobs._titled phone_add.title jobs._placed jobs._own_shown preview.dated phone_move.cleaned jobs._plans jobs.preview_path jobs.preview_lock jobs._holds_nothing jobs._sealed jobs._report crypto.write_file cycle_tracking.mark jobs._first_pull jobs._offer_keep cycle_tracking.changed_by jobs._account after_commit jobs._cancelled crypto.mended jobs._prep_own jobs._with_unread jobs._set_aside jobs._drop_made jobs.page_path jobs._remove_preview jobs._keep_lost jobs._keep_own jobs._restore_own crypto.enc activity.log
+server/jobs.py:532	_import	transaction	activity jobs meta upload_files uploads visit_prep_items visit_preps	os.remove os.replace shutil.rmtree	crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	jobs._sealed crypto.mended jobs._report jobs._titled crypto.write_file after_commit jobs.page_path jobs._set_aside jobs._drop_made jobs._remove_preview crypto.enc activity.log
+server/jobs.py:566	_import	transaction	jobs meta upload_files uploads	os.remove os.replace shutil.rmtree	os.remove	jobs._remove_preview activity.log after_commit
+server/jobs.py:707	_offer_keep	transaction	jobs			
+server/jobs.py:1070	_tidied	step	meta profiles	crypto.write_file os.makedirs os.remove os.replace	crypto.write_file os.makedirs os.remove os.replace	watch_store.summaries call:save watch_store.drop_unsaved
+server/jobs.py:1079	_tidied	step	meta profiles	crypto.write_file os.makedirs os.remove os.replace		
+server/jobs.py:1147	_save	transaction	? activity call:taken claim_appeals connections cost_marks csv_maps doc_catalog doc_links doc_rules doc_tags documents edits events family_entries followups imports insurance_plans jobs journal journal_photos journal_spots labmap_changes labmaps look_marks med_doses med_entries med_reminders med_supply meta notify_sent profiles records_requests results same_results series settings sync_changes unit_choices upload_files uploads visit_prep_items visit_preps	crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	os.remove	jobs._remove_preview after_commit
+server/jobs.py:1677	confirm	_asked	jobs			jobs._refuse_not_preview
+server/jobs.py:1923	decide	_asked	jobs		crypto.write_file os.makedirs os.remove os.replace	jobs.rewrite_preview jobs._refuse_not_preview jobs.get
+server/jobs.py:1970	reread	_asked	jobs		os.remove	jobs._refuse_not_preview jobs._remove_preview jobs._date_columns jobs.preview_lock csvmap.check_columns jobs._asked importers._payments.check importers._payments.clean_choice
+server/jobs.py:2003	reread	_asked	jobs		os.remove	jobs._refuse_not_preview jobs._remove_preview jobs._date_columns importers._payments.check jobs.preview_lock jobs._asked importers._payments.clean_choice
+server/jobs.py:2032	reread	_asked	jobs		os.remove	jobs._refuse_not_preview jobs._remove_preview jobs.preview_lock jobs._asked importers._payments.clean_choice
+server/jobs.py:2060	reread	_asked	jobs		os.remove	jobs._refuse_not_preview jobs._remove_preview importers._payments.clean_choice
+server/jobs.py:2252	read_results	transaction	jobs			
+server/jobs.py:2273	_cancel	transaction	activity jobs meta upload_files uploads	os.remove os.replace shutil.rmtree		
+server/labmap.py:720	scope_old	transaction	labmaps meta			repairs.tried
+server/latest_seen.py:34	leave	transaction	latest_seen			latest_seen.state
+server/main.py:262	lifespan.end_lost_access	transaction	activity calendar_feeds doc_catalog documents latest_seen meta news_seen notify_optins profiles records_requests settings share_links	crypto.write_file os.remove os.replace		
+server/main.py:1121	setup	transaction	activity memberships meta news_seen profiles users	os.makedirs os.remove	crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	watch_keys.publish main._add_demo demo.available main._start_session
+server/main.py:1217	login	transaction	connect_pending devices sessions signin_failures users			accounts.temp_password_expired security.verify_password main._audit
+server/main.py:1421	login_code	transaction	activity calendar_feeds connect_pending devices meta notify_topics recovery_codes sessions signin_failures users			main._audit
+server/main.py:1556	login_passkey	transaction	connect_pending devices sessions signin_failures			main._audit main.must_change
+server/main.py:1934	_session_holds	transaction	call:act			security.verify_password
+server/main.py:2366	rename_profile	transaction	activity meta profiles			
+server/main.py:2421	share	transaction	activity calendar_feeds doc_catalog documents latest_seen memberships meta news_seen notify_optins profiles records_requests settings share_links	crypto.write_file os.remove os.replace		
+server/main.py:2440	unshare	transaction	activity calendar_feeds doc_catalog documents latest_seen memberships meta news_seen notify_optins profiles records_requests settings share_links	crypto.write_file os.remove os.replace		
+server/main.py:2687	new_user	transaction	activity meta users			security.username_typed config.setting accounts.admin_needs_second_factor
+server/main.py:2748	remove_user	transaction	activity backup_runs calendar_feeds claim_appeals connect_pending connections cost_bills cost_marks cost_plans csv_maps devices doc_catalog doc_links doc_rules documents edits family_entries followups import_undos imports insurance_plans jobs journal journal_photos journal_spots labmap_changes labmaps latest_seen look_marks med_doses med_entries med_reminders med_supply memberships meta news_seen notify_optins notify_sent notify_topics offsite_runs oidc_identities passkeys profiles records_requests recovery_codes same_results sessions settings share_links signin_failures smart_clients unit_choices update_runs uploads users visit_prep_items visit_preps	crypto.write_file os.remove os.replace		
+server/main.py:2790	repair_owner	transaction	activity calendar_feeds doc_catalog documents latest_seen memberships meta news_seen notify_optins profiles records_requests settings share_links	crypto.write_file os.remove os.replace		
+server/main.py:2841	edit_user	transaction	activity calendar_feeds call:note connect_pending devices doc_catalog documents latest_seen meta news_seen notify_optins notify_topics passkeys profiles records_requests recovery_codes sessions settings share_links signin_failures users	crypto.write_file os.remove os.replace		
+server/main.py:2873	security_notice_dismiss	transaction	activity meta			
+server/main.py:2894	change_server_settings	transaction	activity meta			
+server/manage.py:176	create_user	transaction	activity memberships meta news_seen users	os.remove		
+server/manage.py:373	_config	transaction	activity meta profiles settings			server_settings.lookup manage._shown config.lookup
+server/manage.py:424	_config_set	transaction	activity doc_catalog documents meta profiles records_requests settings		os.replace os.unlink	manage._shown server_settings.change activity.log server_settings.next_values
+server/manage.py:436	_config_set	transaction	activity meta			manage._shown server_settings.next_values
+server/medications.py:1122	rekey_old	transaction	? documents journal med_entries med_supply meta profiles records_requests			db.meta_set repairs.tried
+server/milestones.py:145	migrate	transaction	doc_catalog documents meta profiles records_requests settings			repairs.tried
+server/notify.py:221	_follow	transaction	meta notify_topics			
+server/ocr.py:1108	begin	transaction	document_text			
+server/offsite_jobs.py:380	submit	transaction	offsite_runs			offsite_jobs.wake
+server/offsite_jobs.py:1045	_env_edit	transaction	meta			
+server/offsite_jobs.py:1365	_delete_all	transaction	doc_catalog documents meta profiles records_requests settings			offsite_jobs._done
+server/offsite_jobs.py:1393	_forget_phrase	transaction	meta			offsite_jobs._done
+server/phone.py:636	follow_folder	transaction	? call:seal meta	os.remove		
+server/phone.py:665	on_start	transaction	meta users	os.remove	os.remove os.rename shutil.rmtree	phone.clean_up phone_backup.start_ends phone_backup.opened phone_damage.opened
+server/phone_add.py:214	add	transaction	activity jobs meta			
+server/phone_add.py:318	new_upload	step	meta uploads	os.makedirs		
+server/phone_backup.py:166	_keep	transaction	meta		os.remove	phone_backup.status
+server/phone_backup.py:268	start_ends	transaction	meta			
+server/phone_backup.py:643	done	transaction	meta		os.remove	phone_backup.status
+server/phone_backup.py:915	_make_ready	transaction	meta			
+server/phone_damage.py:544	Rescue.__init__	BEGIN	? imports profiles			
+server/phone_keep.py:242	keep	transaction	activity doc_catalog documents events imports jobs meta notify_sent profiles records_requests results series upload_files uploads	os.remove os.replace shutil.rmtree	os.replace shutil.rmtree	phone_add._drop phone_keep._said after_commit
+server/phone_meds.py:1043	log	transaction	activity med_doses meta profiles			med_log.listing phone_meds._today
+server/phone_meds.py:1064	undo	transaction	activity med_doses meta profiles			phone_meds._today
+server/phone_more.py:909	_another_zone	transaction	meta			
+server/phone_own.py:162	change	transaction	activity documents imports journal med_entries med_reminders meta profiles records_requests			phone_own._answer phone_lines.listed
+server/phone_own.py:182	remove	transaction	activity doc_links documents med_entries med_reminders med_supply meta profiles records_requests			
+server/phone_review.py:1716	answer	transaction	? documents jobs meta profiles records_requests	os.remove	os.remove	phone_review._marked phone_review._worded phone_review._read
+server/phone_schedule.py:335	add	transaction	activity med_reminders meta profiles			phone_schedule._saved
+server/phone_schedule.py:391	change	transaction	activity documents edits imports med_reminders meta profiles records_requests			phone_schedule._none phone_meds._shift phone_schedule._on_today phone_schedule._kept_said med_reminders._gives phone_schedule._saved
+server/phone_schedule.py:446	switch	transaction	activity documents edits imports med_reminders meta profiles records_requests			phone_schedule._none phone_schedule._asks_again phone_meds._current phone_meds._paused phone_schedule._resumed phone_schedule._done
+server/phone_schedule.py:477	remove	transaction	activity med_reminders meta profiles			phone_schedule._none phone_schedule._done
+server/phone_taking.py:141	save	transaction	activity documents imports med_entries med_reminders meta profiles records_requests			phone_taking._said phone_meds.called phone_taking._ends phone_meds.asleep phone_meds._today phone_lines.listed
+server/phone_taking.py:254	undo	transaction	activity documents imports med_entries med_reminders meta profiles records_requests			phone_lines.listed
+server/phone_words.py:341	_settle	transaction	document_text			
+server/profiles.py:118	import_dataset	transaction	call:before call:then claim_appeals doc_catalog doc_links document_text documents edits events imports jobs labmap_changes labmaps look_marks meta profiles records_requests results series settings sync_changes sync_removed sync_skipped uploads	crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	os.remove shutil.rmtree	profiles.remove
+server/profiles.py:249	sweep_imported	transaction	meta profiles	crypto.write_file os.makedirs os.remove os.replace	os.remove os.rmdir shutil.rmtree	profiles.remove profiles.imported_dir
+server/profiles.py:395	delete_profile	transaction	? activity calendar_feeds call:noted claim_appeals connect_pending connections cost_bills cost_marks cost_plans csv_maps doc_catalog doc_links doc_rules doc_tags document_text documents edits events family_entries followups import_undos imports insurance_plans jobs journal journal_photos journal_spots labmap_changes labmaps latest_seen look_marks med_doses med_entries med_reminders med_supply memberships meta news_seen notify_optins notify_sent outside_contacts profiles records_requests results same_results series settings share_links sync_changes sync_removed sync_skipped unit_choices upload_files uploads visit_prep_items visit_preps	os.remove os.replace shutil.rmtree	shutil.rmtree	records.forget
+server/profiles.py:521	check_folders	transaction	meta			profiles._given profiles._numbered profiles._holds_a_file
+server/profiles.py:583	create_profile	transaction	memberships news_seen profiles	os.makedirs		
+server/profiles.py:660	migrate_files	transaction	documents events imports meta profiles results series	os.remove	os.remove	repairs.tried
+server/records.py:335	backfill_key_hashes	transaction	?			repairs.tried
+server/records.py:367	rekey_stamped	transaction	activity claim_appeals cost_marks doc_catalog doc_links edits events imports look_marks meta profiles			repairs.tried
+server/records.py:576	merge_copies	transaction	activity call:newest call:said cost_marks events imports meta profiles results series sync_changes			repairs.tried
+server/records.py:1386	backfill_edges	transaction	meta profiles results			repairs.tried
+server/records.py:1598	_snapshot	BEGIN				
+server/routes_appeals.py:112	add	transaction	activity claim_appeals doc_catalog doc_links documents meta profiles records_requests			routes_appeals._reply
+server/routes_appeals.py:130	change	transaction	activity claim_appeals meta profiles			routes_appeals._reply
+server/routes_appeals.py:146	remove	transaction	activity claim_appeals doc_links documents meta profiles records_requests			routes_appeals._reply
+server/routes_appeals.py:167	show	transaction	activity meta			routes_appeals._reply
+server/routes_backups.py:89	change_schedule	transaction	activity meta			backup_jobs.wake backup_jobs.status
+server/routes_calendar.py:86	make	transaction	activity calendar_feeds meta			routes_calendar._path server_settings.sharing_base calendar.mine
+server/routes_calendar.py:103	rotate	transaction	activity calendar_feeds meta			calendar.mine routes_calendar._path server_settings.sharing_base
+server/routes_calendar.py:118	change	transaction	activity calendar_feeds meta			
+server/routes_calendar.py:133	revoke_mine	transaction	activity calendar_feeds meta			
+server/routes_calendar.py:144	revoke_any	transaction	activity calendar_feeds meta			
+server/routes_costs.py:92	mark	transaction	activity cost_marks meta profiles			routes_costs._oop
+server/routes_costs.py:115	_entry	transaction	activity call:do meta			
+server/routes_cycle.py:41	turn	transaction	activity meta settings		crypto.StreamWriter crypto.write_file os.makedirs os.remove os.replace os.rmdir os.unlink shutil.rmtree	cycle_tracking.drop_imported main._client_ip watch_keys.publish cycle_tracking.status
+server/routes_cycle.py:54	delete_all	transaction	activity meta settings		crypto.StreamWriter crypto.write_file os.makedirs os.remove os.replace os.rmdir os.unlink shutil.rmtree	cycle_tracking.drop_imported main._client_ip watch_keys.publish cycle_tracking.status
+server/routes_doccat.py:163	details	transaction	activity doc_catalog documents edits meta profiles records_requests signin_failures			routes_edits.with_records
+server/routes_doccat.py:207	bulk	transaction	activity doc_catalog documents meta profiles records_requests signin_failures			routes_edits.with_records
+server/routes_doccat.py:246	_tag_write	transaction	activity call:do meta signin_failures			
+server/routes_doccat.py:304	doc_views	transaction	activity doc_catalog documents meta profiles records_requests settings signin_failures			
+server/routes_doccat.py:383	link_doc	transaction	activity doc_catalog doc_links documents meta profiles records_requests signin_failures			routes_edits.with_records routes_doccat._doc_links
+server/routes_doccat.py:404	unlink_doc	transaction	activity doc_links documents meta profiles records_requests signin_failures			routes_edits.with_records routes_doccat._doc_links
+server/routes_docrules.py:62	_write	transaction	activity call:do meta signin_failures			docrules.listing
+server/routes_docrules.py:120	apply_doc_rule	transaction	activity doc_catalog documents meta profiles records_requests signin_failures			
+server/routes_docrules.py:134	undo_doc_rule	transaction	activity doc_catalog meta profiles signin_failures			
+server/routes_edits.py:86	add_edit	transaction	? activity documents edits imports journal med_entries med_reminders med_supply meta profiles records_requests			routes_edits.with_records routes_edits._said
+server/routes_edits.py:147	add_result_day	transaction	activity documents edits meta profiles records_requests			routes_edits.with_records
+server/routes_edits.py:199	remove_edit	transaction	? activity documents edits imports journal med_entries med_reminders med_supply meta profiles records_requests			routes_edits.with_records routes_edits._said
+server/routes_emergency.py:54	_log	transaction	activity meta signin_failures			
+server/routes_emergency.py:115	save	transaction	doc_catalog documents meta profiles records_requests settings signin_failures		crypto.write_file os.makedirs os.remove os.replace shutil.rmtree	routes_emergency._log routes_emergency.get_card
+server/routes_family.py:58	add_own	transaction	activity family_entries meta profiles			routes_family._reply family.get
+server/routes_family.py:70	change_own	transaction	activity family_entries meta profiles			routes_family._reply
+server/routes_family.py:83	remove_own	transaction	activity family_entries meta profiles			routes_family._reply
+server/routes_family.py:97	hide	transaction	activity documents family_entries meta profiles records_requests			routes_family._reply
+server/routes_followups.py:76	add	transaction	activity doc_catalog doc_links documents followups meta profiles records_requests			routes_followups._reply
+server/routes_followups.py:87	change	transaction	activity followups meta profiles			routes_followups._reply
+server/routes_followups.py:99	mark	transaction	activity followups meta profiles			routes_followups._reply
+server/routes_followups.py:110	remove	transaction	activity doc_links documents followups meta profiles records_requests			routes_followups._reply
+server/routes_imports.py:44	name_import	transaction	activity imports meta profiles			records.stamp
+server/routes_insurance.py:122	add	transaction	activity insurance_plans meta			insurance.listing
+server/routes_insurance.py:135	change	transaction	activity insurance_plans meta			insurance.listing
+server/routes_insurance.py:148	remove	transaction	activity insurance_plans meta	os.remove		insurance.listing
+server/routes_insurance.py:156	_store	transaction	activity insurance_plans meta	crypto.write_file os.makedirs os.remove os.replace		
+server/routes_insurance.py:197	drop_photo	transaction	activity insurance_plans meta	os.remove		insurance.listing
+server/routes_jobs.py:54	start_import	transaction	jobs			
+server/routes_journal.py:82	add_entry	transaction	activity documents journal journal_photos journal_spots meta profiles records_requests	os.remove		records.stamp journal.listing
+server/routes_journal.py:99	add_group	transaction	activity journal journal_photos journal_spots meta profiles	os.remove		records.stamp journal.listing
+server/routes_journal.py:108	_store_photo	transaction	journal_photos meta	crypto.write_file os.makedirs os.remove os.replace		
+server/routes_journal.py:154	_spot_change	transaction	activity call:change meta profiles			records.stamp journal.listing
+server/routes_journal.py:185	change_entry	transaction	activity documents journal journal_photos journal_spots meta profiles records_requests	os.remove		records.stamp journal.listing
+server/routes_journal.py:202	remove_entry	transaction	activity doc_links journal journal_photos journal_spots meta profiles	os.remove		records.stamp
+server/routes_keydocs.py:52	_save	transaction	activity doc_catalog meta profiles signin_failures			
+server/routes_labmaps.py:97	add_profile_labmap	transaction	activity labmap_changes labmaps meta profiles			routes_labmaps._reply
+server/routes_labmaps.py:112	change_profile_labmap	transaction	activity labmap_changes labmaps meta profiles			routes_labmaps._reply
+server/routes_labmaps.py:130	remove_profile_labmap	transaction	activity labmap_changes labmaps meta profiles			routes_labmaps._reply
+server/routes_labmaps.py:141	undo_profile_labmap	transaction	activity labmap_changes labmaps meta profiles			routes_labmaps._reply
+server/routes_labmaps.py:179	change_labmap	transaction	activity labmap_changes labmaps meta			routes_labmaps._label
+server/routes_labmaps.py:197	remove_labmap	transaction	activity labmap_changes labmaps meta			
+server/routes_labmaps.py:211	undo_labmap	transaction	activity labmap_changes labmaps meta profiles			
+server/routes_look.py:59	mark	transaction	activity documents look_marks meta profiles records_requests			
+server/routes_look.py:76	unmark	transaction	activity look_marks meta profiles			
+server/routes_look.py:96	choose_unit	transaction	activity documents labmap_changes labmaps meta profiles records_requests unit_choices			
+server/routes_look.py:120	fix_date	transaction	activity documents edits meta profiles records_requests			
+server/routes_look.py:136	unchoose_unit	transaction	activity meta profiles unit_choices			
+server/routes_manual.py:578	save	transaction	activity doc_catalog documents events imports labmaps meta notify_sent profiles records_requests results series settings unit_choices	crypto.write_file os.makedirs os.remove os.replace		
+server/routes_meds.py:90	add_reminder	transaction	activity med_reminders meta profiles			records.stamp med_reminders.get med_reminders.listing
+server/routes_meds.py:108	change_reminder	transaction	activity med_reminders meta profiles			records.stamp med_reminders.get med_reminders.listing
+server/routes_meds.py:146	switch_reminder	transaction	activity med_reminders meta profiles			records.stamp med_reminders.get med_reminders.listing
+server/routes_meds.py:162	remove_reminder	transaction	activity med_reminders meta profiles			records.stamp
+server/routes_meds.py:221	add_dose	transaction	activity documents med_doses meta profiles records_requests			records.stamp med_log.listing
+server/routes_meds.py:242	change_dose	transaction	activity med_doses meta profiles			records.stamp med_log.listing
+server/routes_meds.py:255	remove_dose	transaction	activity med_doses meta profiles			records.stamp
+server/routes_meds.py:347	add_own	transaction	activity doc_catalog doc_links documents med_entries meta profiles records_requests			routes_meds._entry_reply medications.get
+server/routes_meds.py:362	change_own	transaction	activity journal med_entries meta profiles			routes_meds._entry_reply
+server/routes_meds.py:378	remove_own	transaction	activity doc_links documents med_entries meta profiles records_requests			routes_meds._entry_reply
+server/routes_meds.py:396	change_listed	transaction	activity documents med_entries meta profiles records_requests			routes_meds._entry_reply
+server/routes_meds.py:408	_taking	transaction	activity call:do meta			routes_meds._entry_reply
+server/routes_meds.py:446	hide_listed	transaction	activity documents med_entries meta profiles records_requests			routes_meds._entry_reply
+server/routes_meds.py:533	set_supply	transaction	activity med_supply meta profiles		os.remove	routes_meds._supply_reply
+server/routes_meds.py:555	add_supply_count	transaction	activity med_supply meta profiles		os.remove	routes_meds._supply_reply
+server/routes_meds.py:572	remove_supply_count	transaction	activity med_supply meta profiles		os.remove	routes_meds._supply_reply
+server/routes_notify.py:59	install_token	transaction	activity meta			routes_notify._install
+server/routes_notify.py:128	choose	transaction	activity meta notify_optins notify_topics			routes_notify.mine
+server/routes_ocr.py:83	ocr_remove	transaction	activity doc_catalog documents meta profiles records_requests settings	os.remove		ocr.status
+server/routes_offsite.py:290	configure	transaction	activity doc_catalog documents meta profiles records_requests settings			settings.forget_saved offsite_jobs.submit backup.list_backups main._client_ip offsite_jobs.wake routes_offsite._view
+server/routes_offsite.py:356	change_policy	transaction	activity doc_catalog documents meta profiles records_requests settings			settings.forget_saved offsite_jobs.wake routes_offsite._view
+server/routes_offsite.py:435	confirm_phrase	transaction	activity meta			offsite_jobs.wake routes_offsite._view
+server/routes_offsite.py:510	turn_off	transaction	activity doc_catalog documents meta offsite_runs profiles records_requests settings			settings.forget_saved routes_offsite._view
+server/routes_oidc.py:137	login_return	transaction	connect_pending devices sessions signin_failures			main._audit main.must_change
+server/routes_oidc.py:344	install_put	transaction	activity meta			main._audit routes_oidc._install oidc.works_for
+server/routes_oidc.py:388	admin_link	transaction	activity meta oidc_identities			main._audit
+server/routes_oidc.py:407	admin_unlink	transaction	activity calendar_feeds connect_pending devices meta notify_topics oidc_identities sessions			
+server/routes_outside.py:73	clear_log	transaction	activity meta outside_contacts			
+server/routes_outside.py:96	proxy_password	transaction	activity meta			outside.proxy_password_source
+server/routes_person.py:54	_save	transaction	activity doc_catalog documents meta profiles records_requests settings signin_failures			
+server/routes_phone_add.py:59	_stopped	transaction	activity jobs meta upload_files uploads	os.remove os.replace shutil.rmtree		
+server/routes_prep.py:103	make	transaction	activity meta visit_preps			routes_prep._view
+server/routes_prep.py:118	change_prep	transaction	activity meta visit_preps			routes_prep._view
+server/routes_prep.py:132	remove	transaction	activity meta visit_prep_items visit_preps			routes_prep._view
+server/routes_prep.py:149	carry	transaction	activity meta signin_failures visit_prep_items visit_preps			routes_prep._view
+server/routes_prep.py:187	add_item	transaction	activity documents meta profiles records_requests signin_failures visit_prep_items visit_preps			routes_prep._view
+server/routes_prep.py:243	change_item	transaction	activity meta signin_failures visit_prep_items			routes_prep._view
+server/routes_prep.py:267	remove_item	transaction	activity meta signin_failures visit_prep_items			routes_prep._view
+server/routes_prep.py:281	make_followup	transaction	activity followups meta profiles visit_prep_items			records.page_reply routes_prep._view
+server/routes_requests.py:76	add	transaction	activity doc_catalog doc_links documents meta profiles records_requests			routes_requests._reply
+server/routes_requests.py:88	change	transaction	activity meta profiles records_requests			routes_requests._reply
+server/routes_requests.py:102	link	transaction	activity meta profiles records_requests			routes_requests._reply
+server/routes_requests.py:114	remove	transaction	activity doc_links documents meta profiles records_requests			routes_requests._reply
+server/routes_same.py:28	decide	transaction	activity documents meta profiles records_requests same_results			routes_edits.with_records
+server/routes_same.py:53	undo	transaction	activity meta profiles same_results			routes_edits.with_records
+server/routes_settings.py:106	_save_install	transaction	activity call:now doc_catalog documents meta profiles records_requests settings			
+server/routes_settings.py:146	_reset_install	transaction	activity meta profiles settings			
+server/routes_settings.py:231	change	transaction	activity doc_catalog documents meta profiles records_requests settings			settings.merged accounts.is_admin
+server/routes_settings.py:261	reset_one	transaction	activity meta profiles settings			settings.merged accounts.is_admin
+server/routes_settings.py:290	reset_section	transaction	activity meta profiles settings			settings.merged
+server/routes_settings.py:343	change_user_value	transaction	activity doc_catalog documents meta profiles records_requests settings			routes_settings._user_values
+server/routes_settings.py:378	reset_user_section	transaction	activity meta profiles settings			routes_settings._user_values
+server/routes_settings.py:460	taken_seen	transaction	meta			
+server/routes_settings.py:512	new_people_default	transaction	activity doc_catalog documents meta profiles records_requests settings			routes_settings._instance
+server/routes_settings.py:541	updates_seen	transaction	meta			
+server/routes_settings.py:786	restart_values	transaction	activity meta	os.replace os.unlink		routes_settings._restart_state
+server/routes_settings.py:822	restart_now	transaction	activity meta		os.replace os.unlink	server_settings.write_receiver server_settings.stop_soon
+server/routes_settings.py:846	rename	transaction	activity doc_catalog documents meta profiles records_requests settings			settings.merged accounts.is_admin
+server/routes_share_links.py:72	make	transaction	activity meta share_links			server_settings.sharing_base share_links.get
+server/routes_share_links.py:89	revoke	transaction	activity meta share_links			share_links.get
+server/routes_share_links.py:166	view	transaction	activity meta share_links			
+server/routes_summary.py:99	make_pdf	transaction	activity meta			routes_summary._pdf summary.filename
+server/routes_summary.py:128	lab_day_pdf	transaction	activity meta			routes_summary._pdf labday.filename
+server/routes_watch.py:23	rotate	transaction	activity meta profiles settings	crypto.write_file os.makedirs os.remove os.replace	crypto.write_file os.remove os.replace	watch_keys.publish watch_keys.status main._request_host
+server/server_settings.py:1068	log_start	transaction	activity meta			
+server/settings.py:769	keep_sources_on	transaction	doc_catalog documents meta profiles records_requests settings			
+server/settings.py:2218	migrate_files	transaction	doc_catalog documents meta profiles records_requests settings		os.remove	repairs.tried
+server/settings.py:2336	keep_record_names	transaction	doc_catalog documents meta profiles records_requests settings			repairs.tried
+server/settings_import.py:108	take	transaction	activity call:say doc_catalog documents meta profiles records_requests settings			settings.forget_saved call:say
+server/sync.py:532	_first	transaction	connections sync_skipped	crypto.write_file os.makedirs os.remove os.replace	crypto.StreamWriter crypto.write_file os.makedirs os.remove os.rename os.replace os.unlink shutil.rmtree	sync._upload sync._keep_store jobs.submit sync._note_attachments uploads.discard db.now connections._jenc sync._report
+server/sync.py:545	_first	transaction	connections jobs sync_skipped	crypto.write_file os.makedirs os.remove os.replace		
+server/sync.py:991	_later	transaction	connections imports profiles sync_skipped		crypto.StreamWriter crypto.write_file os.makedirs os.remove os.rename os.replace os.unlink shutil.rmtree	sync._upload sync._save uploads.open_plain labmap.as_reported sync._with_ext sync._whole sync._parse uploads.discard
+server/sync.py:1015	_save	transaction	connections imports profiles sync_skipped	crypto.write_file os.makedirs os.remove os.replace	crypto.write_file os.makedirs os.remove os.rename os.replace os.unlink shutil.rmtree	sync._touched labmap.plan labmap.apply records.key_hashes sync._items_here sync._give_keys sync._apart sync._of_source preview.find sync._rows_by_hash sync._ours sync._rows_here preview.trim sync._left_out sync._source_records sync._costs_by_id importers.check sync._meta_changes jobs.summarise sync._keep_store profiles.index_documents records.store profiles.link_documents labmap.used sync._update_in_place sync._set_rows sync._apply_meta sync._link_labdays sync._done notify.imported activity.log records._bump preview._own_keys sync._connected sync._row_keys sync._draw_day preview.update preview.named sync._labitem records.detail_of preview._record_key sync._place uploads.stored_files preview.adds_anything preview.updates sync._differ preview.leave_out crypto.enc db.now
+server/sync.py:1025	_save	transaction	? activity connections documents edits events imports jobs journal labmaps med_entries med_supply meta notify_sent profiles records_requests results series sync_changes sync_skipped	crypto.write_file os.makedirs os.remove os.rename os.replace os.unlink shutil.rmtree		
+server/sync.py:1516	backfill_keys	transaction	events profiles			db.meta_set repairs.tried
+server/sync.py:2157	remove_kind	transaction	activity events imports meta profiles results series sync_changes sync_removed	os.remove		
+server/sync.py:2260	fetch_anyway	transaction	activity connections documents events imports jobs meta notify_sent profiles results series sync_changes sync_skipped	os.remove		
+server/updater.py:585	apply	transaction	activity meta outside_contacts update_runs		os.rename os.replace os.unlink	updater._write updater._fail updater.wake
+server/updater.py:607	_forward	transaction	update_runs			
+server/updater.py:679	_end	transaction	activity meta update_runs			updater._lift updater._ended_first
+server/updater.py:930	cancel	transaction	activity meta update_runs			updater._lift updater._ended_first updater.run_state
+server/updater.py:1166	end_by_hand	transaction	activity meta update_runs		os.remove	updater.thaw updater._ended_first updater._names
+server/uploads.py:172	create	step	uploads	os.makedirs		
+server/uploads.py:235	add_file	step	upload_files uploads			
+server/uploads.py:508	finish	step	upload_files uploads		os.remove	uploads._remove
+server/uploads.py:755	rewrite	step	uploads			
+server/uploads.py:1009	discard	step	upload_files uploads		os.replace shutil.rmtree	uploads._rmtree uploads.folder
+server/uploads.py:1032	drop_files	step	uploads		os.remove	uploads._remove uploads.folder
+server/uploads.py:1133	sweep_stale	transaction	connections jobs upload_files uploads		os.replace shutil.rmtree	uploads._rmtree uploads.folder
+server/watch_store.py:618	_saved	step	meta profiles	crypto.write_file os.makedirs os.remove os.replace	os.remove	watch_store._unmark
+server/watch_store.py:762	forget_import.finish	transaction	meta profiles	crypto.write_file os.makedirs os.remove os.replace	os.remove	watch_store._unmark
+server/watch_store.py:813	_forget_on_phone.finish	transaction	meta profiles	crypto.write_file os.makedirs os.remove os.replace	os.remove	watch_store._clear watch_store._unmark
+server/watch_store.py:1112	tidy_unsaved	transaction	meta profiles	crypto.write_file os.makedirs os.remove os.replace		
+server/whats_new.py:86	mark	transaction	news_seen			

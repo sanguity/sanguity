@@ -1,0 +1,6034 @@
+{
+ "restores": {
+  "kept": {
+   "refused": null,
+   "today": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": 1,
+        "actor": "recorder",
+        "action": "backup.restore",
+        "detail": {
+         "name": "made-up, since the backup",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "devices": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "2ae20da58c2f4423069c7783ea1e8bcbc29872c574dcced6e3eaea961329f954|4",
+       "values": {
+        "token_hash": "2ae20da58c2f4423069c7783ea1e8bcbc29872c574dcced6e3eaea961329f954",
+        "user_id": 4,
+        "created": 1794744000,
+        "last_seen": 1794744000
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "documents": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "i-5HCSHPbsfuEKAiZ4FxPA",
+       "values": {
+        "id": "i-5HCSHPbsfuEKAiZ4FxPA",
+        "profile_id": 1,
+        "path": "/data/records/made/l\u00e9tter.html",
+        "ext": "html",
+        "import_id": 2,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      },
+      {
+       "key": "AWpsY-XzIWanBQWPAAp2Kg",
+       "values": {
+        "id": "AWpsY-XzIWanBQWPAAp2Kg",
+        "profile_id": 2,
+        "path": "/data/profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+        "ext": "pdf",
+        "import_id": 5,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      },
+      {
+       "key": "3a7akWhyYShmKVwEc4iIeQ",
+       "values": {
+        "id": "3a7akWhyYShmKVwEc4iIeQ",
+        "profile_id": 2,
+        "path": "/data/profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+        "ext": "png",
+        "import_id": 5,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      },
+      {
+       "key": "psUL_c6dIbCqUn1Fm1xy-Q",
+       "values": {
+        "id": "psUL_c6dIbCqUn1Fm1xy-Q",
+        "profile_id": 2,
+        "path": "/data/profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+        "ext": "png",
+        "import_id": 5,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      }
+     ]
+    },
+    "memberships": {
+     "removed": [
+      "1|3"
+     ],
+     "rows": [
+      {
+       "key": "1|4",
+       "values": {
+        "user_id": 1,
+        "profile_id": 4,
+        "role": "owner"
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "news_seen": {
+     "removed": [
+      "1|3"
+     ],
+     "rows": [
+      {
+       "key": "1|4",
+       "values": {
+        "user_id": 1,
+        "profile_id": 4,
+        "import_id": 0,
+        "at": "<now>"
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "profiles": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "1",
+       "values": {
+        "id": 1,
+        "name": "Fictional",
+        "created": 1794744000,
+        "linked_build": 0,
+        "build_mtime": null,
+        "watch_file": "/data/watch/profiles/1/daily.json",
+        "records_rev": 34,
+        "settings_seeded": 0,
+        "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+       },
+       "sealed": []
+      },
+      {
+       "key": "2",
+       "values": {
+        "id": 2,
+        "name": "Fictional, another",
+        "created": 1794744000,
+        "linked_build": 0,
+        "build_mtime": null,
+        "watch_file": null,
+        "records_rev": 10,
+        "settings_seeded": 0,
+        "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c1"
+       },
+       "sealed": []
+      },
+      {
+       "key": "4",
+       "values": {
+        "id": 4,
+        "name": "Fictional, since",
+        "created": 1794744000,
+        "linked_build": 0,
+        "build_mtime": null,
+        "watch_file": null,
+        "records_rev": 0,
+        "settings_seeded": 0,
+        "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c2"
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "sessions": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "3",
+       "values": {
+        "id": 3,
+        "token_hash": "745fcbe1ea5ecb4eccbe1f03bfa9efb8d668ff1a2eac5ca79546e1851727f8ef",
+        "user_id": 4,
+        "created": 1794744000,
+        "last_seen": 1794744000,
+        "expires": 1794787200,
+        "ip": "192.0.2.7",
+        "agent": "recorder",
+        "verified_at": 1794744000,
+        "idp_mfa": 0,
+        "stepped_at": null,
+        "device_hash": "2ae20da58c2f4423069c7783ea1e8bcbc29872c574dcced6e3eaea961329f954"
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "share_links": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "1",
+       "values": {
+        "id": 1,
+        "profile_id": 2,
+        "created_by": 1,
+        "created_name": "recorder",
+        "token_hash": "2722e7aa069e759ce0c8791acb6a6ed3286c2a2c059af44fac9365502635aa31",
+        "label": "For a mad\u00e9-up doctor",
+        "scope": {
+         "sections": [
+          "results",
+          "medications"
+         ],
+         "labs": [],
+         "from": null,
+         "to": null,
+         "seenAs": "R\u00f3bin F.",
+         "labsAs": "ticked"
+        },
+        "created": 1794744000,
+        "expires": 1794916800,
+        "revoked": 1794744000,
+        "revoked_name": "recorder",
+        "views": 0,
+        "last_viewed": null,
+        "internet": 1
+       },
+       "sealed": [
+        "label",
+        "scope"
+       ]
+      }
+     ]
+    },
+    "sqlite_sequence": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "3",
+       "values": {
+        "name": "profiles",
+        "seq": 4
+       },
+       "sealed": []
+      },
+      {
+       "key": "4",
+       "values": {
+        "name": "sessions",
+        "seq": 3
+       },
+       "sealed": []
+      }
+     ]
+    }
+   },
+   "access": {
+    "kept": true,
+    "why": null,
+    "sessions": 2,
+    "back": [],
+    "gone": [
+     [
+      4,
+      "Fictional, since"
+     ]
+    ],
+    "other": [
+     [
+      2,
+      "Fictional Tw\u00f6",
+      "Fictional, another"
+     ]
+    ],
+    "settings": [],
+    "offsite_phrase": false
+   },
+   "rollback": null,
+   "aside": true,
+   "result": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": 1,
+        "actor": "recorder",
+        "action": "backup.restore",
+        "detail": {
+         "name": "made-up, since the backup",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      },
+      {
+       "key": "24",
+       "values": {
+        "id": 24,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": null,
+        "actor": "command line",
+        "action": "backup.restore",
+        "detail": {
+         "name": "sanguity-backup-20261115-120000.tar.gz",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "calendar_feeds": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "devices": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "2ae20da58c2f4423069c7783ea1e8bcbc29872c574dcced6e3eaea961329f954|4",
+       "values": {
+        "token_hash": "2ae20da58c2f4423069c7783ea1e8bcbc29872c574dcced6e3eaea961329f954",
+        "user_id": 4,
+        "created": 1794744000,
+        "last_seen": 1794744000
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "latest_seen": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "memberships": {
+     "removed": [
+      "1|2",
+      "1|3"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "ready_for_0.5.0"
+     ],
+     "rows": []
+    },
+    "news_seen": {
+     "removed": [
+      "1|2",
+      "1|3"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "settings": {
+     "removed": [
+      "4",
+      "5",
+      "6"
+     ],
+     "rows": [
+      {
+       "key": "7",
+       "values": {
+        "id": 7,
+        "key": "_watch.receiver",
+        "profile_id": 1,
+        "user_id": null,
+        "value": null,
+        "sealed": {
+         "secret": "haZPdNOOcyvz-1jb2FpYsEOsyM5NbpNH3LHFb6JboVI",
+         "slot": "1",
+         "created": 1794744000,
+         "by": 1
+        },
+        "changed": 1794744000,
+        "changed_by": 1
+       },
+       "sealed": [
+        "sealed"
+       ]
+      },
+      {
+       "key": "8",
+       "values": {
+        "id": 8,
+        "key": "_cycle",
+        "profile_id": 1,
+        "user_id": null,
+        "value": null,
+        "sealed": {
+         "on": true,
+         "changed": 1794744000,
+         "by": 1,
+         "since": 1794744000,
+         "purge": "881433de96e10b1973d2f43c",
+         "purge_at": 1794744000,
+         "purge_upto": [
+          1,
+          3,
+          1
+         ]
+        },
+        "changed": 1794744000,
+        "changed_by": 1
+       },
+       "sealed": [
+        "sealed"
+       ]
+      },
+      {
+       "key": "9",
+       "values": {
+        "id": 9,
+        "key": "notify.url",
+        "profile_id": null,
+        "user_id": null,
+        "value": "https://ntfy.example.test",
+        "sealed": null,
+        "changed": 1794744000,
+        "changed_by": null
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "share_links": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "sqlite_sequence": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "3",
+       "values": {
+        "name": "profiles",
+        "seq": 4
+       },
+       "sealed": []
+      },
+      {
+       "key": "4",
+       "values": {
+        "name": "sessions",
+        "seq": 3
+       },
+       "sealed": []
+      }
+     ]
+    }
+   },
+   "journal": [
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "sanguity.db-wal"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "sanguity.db-wal",
+      "sanguity.db-shm",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000",
+     "done": true
+    },
+    "removed"
+   ],
+   "files": [
+    [
+     "app.lock",
+     "600",
+     "plain"
+    ],
+    [
+     "before-restore-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/connections",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/2",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/4",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "build",
+     "755",
+     "folder"
+    ],
+    [
+     "build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/journal",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/7",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/8",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "records",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made/l\u00e9tter.html",
+     "600",
+     "plain"
+    ],
+    [
+     "records/made/picture.png",
+     "600",
+     "plain"
+    ],
+    [
+     "sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "server-settings.json",
+     "600",
+     "plain"
+    ],
+    [
+     "watch",
+     "700",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch-restored-20261115-120000/restore.json",
+     "644",
+     "plain"
+    ],
+    [
+     "watch/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/cycle.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/daily.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/ecg",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/ecg/0123456789abcdef.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/raw",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ]
+   ],
+   "ready": "Ready for 0.5.0: not known: start this version once"
+  },
+  "none": {
+   "refused": null,
+   "today": null,
+   "access": {
+    "kept": false,
+    "why": "none",
+    "sessions": 2,
+    "back": [],
+    "gone": [],
+    "other": [],
+    "settings": [
+     "Notification server",
+     "the outbound proxy's password",
+     "the off-site storage's sign-in",
+     "the older keys off-site copies need",
+     "the backup schedule (off, keeping 14)"
+    ],
+    "offsite_phrase": true
+   },
+   "rollback": null,
+   "aside": false,
+   "result": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": null,
+        "actor": "command line",
+        "action": "backup.restore",
+        "detail": {
+         "name": "sanguity-backup-20261115-120000.tar.gz",
+         "kept": false
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "offsite.recovery",
+      "ready_for_0.5.0"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    }
+   },
+   "journal": [
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000",
+     "done": true
+    },
+    "removed"
+   ],
+   "files": [
+    [
+     "app.lock",
+     "600",
+     "plain"
+    ],
+    [
+     "build",
+     "755",
+     "folder"
+    ],
+    [
+     "build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/journal",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/7",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/8",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "records",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made/l\u00e9tter.html",
+     "600",
+     "plain"
+    ],
+    [
+     "records/made/picture.png",
+     "600",
+     "plain"
+    ],
+    [
+     "sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "server-settings.json",
+     "600",
+     "plain"
+    ],
+    [
+     "watch",
+     "700",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch-restored-20261115-120000/restore.json",
+     "644",
+     "plain"
+    ],
+    [
+     "watch/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/cycle.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/daily.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/ecg",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/ecg/0123456789abcdef.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/raw",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ]
+   ],
+   "ready": "Ready for 0.5.0: not known: start this version once"
+  },
+  "unreadable": {
+   "refused": null,
+   "today": null,
+   "access": {
+    "kept": false,
+    "why": "unreadable",
+    "sessions": 2,
+    "back": [],
+    "gone": [],
+    "other": [],
+    "settings": [
+     "Notification server",
+     "the outbound proxy's password",
+     "the off-site storage's sign-in",
+     "the older keys off-site copies need",
+     "the backup schedule (off, keeping 14)"
+    ],
+    "offsite_phrase": true
+   },
+   "rollback": null,
+   "aside": true,
+   "result": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": null,
+        "actor": "command line",
+        "action": "backup.restore",
+        "detail": {
+         "name": "sanguity-backup-20261115-120000.tar.gz",
+         "kept": false
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "offsite.recovery",
+      "ready_for_0.5.0"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    }
+   },
+   "journal": [
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db"
+     ],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db"
+     ],
+     "moved": [
+      "sanguity.db"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db"
+     ],
+     "moved": [
+      "sanguity.db"
+     ],
+     "watch": "watch-restored-20261115-120000",
+     "done": true
+    },
+    "removed"
+   ],
+   "files": [
+    [
+     "app.lock",
+     "600",
+     "plain"
+    ],
+    [
+     "before-restore-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "build",
+     "755",
+     "folder"
+    ],
+    [
+     "build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/journal",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/7",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/8",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "records",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made/l\u00e9tter.html",
+     "600",
+     "plain"
+    ],
+    [
+     "records/made/picture.png",
+     "600",
+     "plain"
+    ],
+    [
+     "sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "server-settings.json",
+     "600",
+     "plain"
+    ],
+    [
+     "watch",
+     "700",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch-restored-20261115-120000/restore.json",
+     "644",
+     "plain"
+    ],
+    [
+     "watch/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/cycle.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/daily.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/ecg",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/ecg/0123456789abcdef.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/raw",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ]
+   ],
+   "ready": "Ready for 0.5.0: not known: start this version once"
+  },
+  "other": {
+   "refused": null,
+   "today": {
+    "activity": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22"
+     ],
+     "rows": []
+    },
+    "backup_runs": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "calendar_feeds": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "claim_appeals": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "connections": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "cost_bills": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "cost_marks": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "cost_plans": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "csv_maps": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "devices": {
+     "removed": [
+      "1f7710c7dc87f573e6b98e5bf98923529deac6544915487d7027fa3ee9aab596|3",
+      "635d1cbef3d9104ec2d0f48b5662418a06e01d4ebbc8a07b591e638f9bbd0b06|4"
+     ],
+     "rows": []
+    },
+    "doc_catalog": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "doc_links": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "doc_rules": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "doc_tags": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "document_text": {
+     "removed": [
+      "AWpsY-XzIWanBQWPAAp2Kg",
+      "3a7akWhyYShmKVwEc4iIeQ",
+      "psUL_c6dIbCqUn1Fm1xy-Q"
+     ],
+     "rows": []
+    },
+    "documents": {
+     "removed": [
+      "i-5HCSHPbsfuEKAiZ4FxPA",
+      "AWpsY-XzIWanBQWPAAp2Kg",
+      "3a7akWhyYShmKVwEc4iIeQ",
+      "psUL_c6dIbCqUn1Fm1xy-Q"
+     ],
+     "rows": []
+    },
+    "edits": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "rows": []
+    },
+    "events": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "36",
+      "37",
+      "38",
+      "39",
+      "40",
+      "41"
+     ],
+     "rows": []
+    },
+    "family_entries": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "followups": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "import_undos": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "imports": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "9",
+      "10"
+     ],
+     "rows": []
+    },
+    "insurance_plans": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "jobs": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+     ],
+     "rows": []
+    },
+    "journal": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "journal_photos": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "journal_spots": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "labmap_changes": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "labmaps": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "rows": []
+    },
+    "latest_seen": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "look_marks": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "med_doses": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "med_entries": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "med_reminders": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "med_supply": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "memberships": {
+     "removed": [
+      "1|1",
+      "1|2",
+      "1|3"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "activity_pruned",
+      "connected_sources.kept",
+      "labNicknames.kept",
+      "lab_edges_kept",
+      "labmaps_rev",
+      "med_keys_1191",
+      "milestones_migrated",
+      "notify.token",
+      "notify.token_env",
+      "notify.topics_origin",
+      "offsite.keys",
+      "offsite.recovery",
+      "offsite.secret",
+      "oidc",
+      "oidc.secret",
+      "oidc.secret_env",
+      "outside.proxy_password",
+      "outside.proxy_password_env",
+      "ready_for_0.5.0",
+      "settings.taken_from_environment",
+      "uploads_health_stripped_3",
+      "watch.typed"
+     ],
+     "rows": [
+      {
+       "key": "fhir_stamped_copies",
+       "values": {
+        "k": "fhir_stamped_copies",
+        "v": "1"
+       },
+       "sealed": []
+      },
+      {
+       "key": "fhir_stamped_keys",
+       "values": {
+        "k": "fhir_stamped_keys",
+        "v": "1"
+       },
+       "sealed": []
+      },
+      {
+       "key": "keydocs_moved",
+       "values": {
+        "k": "keydocs_moved",
+        "v": "1"
+       },
+       "sealed": []
+      },
+      {
+       "key": "labitem_keys",
+       "values": {
+        "k": "labitem_keys",
+        "v": "1"
+       },
+       "sealed": []
+      },
+      {
+       "key": "labmaps_scope",
+       "values": {
+        "k": "labmaps_scope",
+        "v": "1"
+       },
+       "sealed": []
+      },
+      {
+       "key": "pepper",
+       "values": {
+        "k": "pepper",
+        "v": "YGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8="
+       },
+       "sealed": [
+        "v"
+       ]
+      }
+     ]
+    },
+    "news_seen": {
+     "removed": [
+      "1|1",
+      "1|2",
+      "1|3"
+     ],
+     "rows": []
+    },
+    "notify_optins": {
+     "removed": [
+      "1|1|results"
+     ],
+     "rows": []
+    },
+    "notify_sent": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "notify_topics": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "offsite_copies": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "offsite_runs": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "oidc_identities": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "outside_contacts": {
+     "removed": [
+      "1",
+      "2",
+      "3"
+     ],
+     "rows": []
+    },
+    "passkeys": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "profiles": {
+     "removed": [
+      "1",
+      "2",
+      "3"
+     ],
+     "rows": []
+    },
+    "records_requests": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "recovery_codes": {
+     "removed": [
+      "3|h1:acf6f8b266dee2ba5fbc401d253d7d80:dcf2a69eb7712e41a6f0580ee9b6e6f971b7ff90776c3e5253a4124a05a64a00",
+      "3|h1:8da84179f2f91f4ad44165d9a259b6fa:60f3dabd0d7dbd291e121ada0b8bae254281613512e8f8c9b104301d7662f464",
+      "3|h1:789b2461a9b423e2b0310ddb6bbf405e:6f556a19e232c40dc47acdd37dda1247322f3f049ac25bb29f6547b9b48fd757",
+      "3|h1:c4d47db01c04e35de531040226a81745:b0dfdedc908fadc8f7112811c5449cb62ae9b53413ed5f85c751dbcda297038e",
+      "3|h1:8e4706db3d52b876dbd10b1704273929:fa4afa1486d17f97974bf6a1959a71084d86826f7fce65746d43c178d92f78b8",
+      "3|h1:6ed6d970734c5c1b1b2a79a73868945e:becb490f28a6a23f2533ac84b53cdc360a413d7bda0e9800e189566963aae809",
+      "3|h1:65f79d0b66ec99049842293cbd28afa6:0dc2b17e5f24cf49185936c662bea046e77032d833007903dedb46fd0facdc10",
+      "3|h1:a594caf25426c9d5d55c2e79f8f1e50e:a4108a9d0b60fc66bd7373fb05de4e02e0555913c2e855b4074ff675a4e3a3cc",
+      "3|h1:0997c1193297536b1e28f33d2a3fd315:0d1864149a20a34615ffa7d6fc368177f145e77c4f520d7c3f59264cf1e4b131",
+      "3|h1:e5f59e90e257229b4b0cb4c51aff7764:4d718a9d9226b332abfda975b4f383d69c81cce75dbaf0599ae8ace10ec6238d"
+     ],
+     "rows": []
+    },
+    "results": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28"
+     ],
+     "rows": []
+    },
+    "same_results": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "series": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "settings": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6"
+     ],
+     "rows": []
+    },
+    "share_links": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "signin_failures": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "smart_clients": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "sqlite_sequence": {
+     "removed": [
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39",
+      "40",
+      "41",
+      "42",
+      "43"
+     ],
+     "rows": [
+      {
+       "key": "1",
+       "values": {
+        "name": "imports",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "2",
+       "values": {
+        "name": "users",
+        "seq": 1
+       },
+       "sealed": []
+      },
+      {
+       "key": "3",
+       "values": {
+        "name": "profiles",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "4",
+       "values": {
+        "name": "sessions",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "5",
+       "values": {
+        "name": "passkeys",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "6",
+       "values": {
+        "name": "uploads",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "7",
+       "values": {
+        "name": "jobs",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "8",
+       "values": {
+        "name": "events",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "9",
+       "values": {
+        "name": "series",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "10",
+       "values": {
+        "name": "labmaps",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "11",
+       "values": {
+        "name": "smart_clients",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "12",
+       "values": {
+        "name": "connections",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "13",
+       "values": {
+        "name": "same_results",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "14",
+       "values": {
+        "name": "calendar_feeds",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "15",
+       "values": {
+        "name": "journal",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "16",
+       "values": {
+        "name": "share_links",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "17",
+       "values": {
+        "name": "journal_photos",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "18",
+       "values": {
+        "name": "med_reminders",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "19",
+       "values": {
+        "name": "med_doses",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "20",
+       "values": {
+        "name": "sync_skipped",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "21",
+       "values": {
+        "name": "visit_prep_items",
+        "seq": 0
+       },
+       "sealed": []
+      },
+      {
+       "key": "22",
+       "values": {
+        "name": "edits",
+        "seq": 0
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "sync_changes": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "6"
+     ],
+     "rows": []
+    },
+    "sync_removed": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "sync_skipped": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "unit_choices": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "update_runs": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "upload_files": {
+     "removed": [
+      "5|9dc0c8810dab3d37c48dad50ecf8d9a7",
+      "5|46ff5edfa4a0790caeb852f88de67ea3"
+     ],
+     "rows": []
+    },
+    "uploads": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+     ],
+     "rows": []
+    },
+    "users": {
+     "removed": [
+      "2",
+      "3",
+      "4"
+     ],
+     "rows": [
+      {
+       "key": "1",
+       "values": {
+        "id": 1,
+        "username": "another",
+        "pw_hash": "$argon2id$v=19$m=65536,t=3,p=4$cmVjb3JkZXItc2FsdC0xNg$DgH3eD0Dsm8j146CPeIEhbPZYRVrKIqgFM4GKfp4CpI",
+        "is_admin": 0,
+        "disabled": 0,
+        "must_change_pw": 0,
+        "created": 1794744000,
+        "totp_secret": null,
+        "totp_pending": null,
+        "totp_last_step": 0,
+        "pw_short": 0,
+        "webauthn_handle": null,
+        "temp_pw_expires": null,
+        "totp_fails": 0
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "visit_prep_items": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "visit_preps": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    }
+   },
+   "access": {
+    "kept": false,
+    "why": "other",
+    "sessions": 2,
+    "back": [],
+    "gone": [],
+    "other": [],
+    "settings": [
+     "Notification server",
+     "the outbound proxy's password",
+     "the off-site storage's sign-in",
+     "the older keys off-site copies need",
+     "the backup schedule (off, keeping 14)"
+    ],
+    "offsite_phrase": true
+   },
+   "rollback": null,
+   "aside": true,
+   "result": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": null,
+        "actor": "command line",
+        "action": "backup.restore",
+        "detail": {
+         "name": "sanguity-backup-20261115-120000.tar.gz",
+         "kept": false
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "offsite.recovery",
+      "ready_for_0.5.0"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    }
+   },
+   "journal": [
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "moved": [
+      "sanguity.db"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "watch": "watch-restored-20261115-120000",
+     "done": true
+    },
+    "removed"
+   ],
+   "files": [
+    [
+     "app.lock",
+     "600",
+     "plain"
+    ],
+    [
+     "before-restore-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/sanguity.db",
+     "644",
+     "plain"
+    ],
+    [
+     "build",
+     "755",
+     "folder"
+    ],
+    [
+     "build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/journal",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/7",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/8",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "records",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made/l\u00e9tter.html",
+     "600",
+     "plain"
+    ],
+    [
+     "records/made/picture.png",
+     "600",
+     "plain"
+    ],
+    [
+     "sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "server-settings.json",
+     "600",
+     "plain"
+    ],
+    [
+     "watch",
+     "700",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch-restored-20261115-120000/restore.json",
+     "644",
+     "plain"
+    ],
+    [
+     "watch/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/cycle.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/daily.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/ecg",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/ecg/0123456789abcdef.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/raw",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ]
+   ],
+   "ready": "Ready for 0.5.0: not known: start this version once"
+  },
+  "rollback": {
+   "refused": null,
+   "today": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": 1,
+        "actor": "recorder",
+        "action": "backup.restore",
+        "detail": {
+         "name": "made-up, since the backup",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    }
+   },
+   "access": {
+    "kept": false,
+    "why": "none",
+    "sessions": 2,
+    "back": [],
+    "gone": [],
+    "other": [],
+    "settings": [
+     "Notification server",
+     "the outbound proxy's password",
+     "the off-site storage's sign-in",
+     "the older keys off-site copies need",
+     "the backup schedule (off, keeping 14)"
+    ],
+    "offsite_phrase": true,
+    "carried": 1
+   },
+   "rollback": "4e985938-1461-4b9a-b315-5ff2b2383251",
+   "aside": true,
+   "result": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": 1,
+        "actor": "recorder",
+        "action": "backup.restore",
+        "detail": {
+         "name": "made-up, since the backup",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      },
+      {
+       "key": "24",
+       "values": {
+        "id": 24,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": null,
+        "actor": "command line",
+        "action": "backup.restore",
+        "detail": {
+         "name": "sanguity-backup-20261115-120000.tar.gz",
+         "kept": false,
+         "rollback": "4e985938-1461-4b9a-b315-5ff2b2383251"
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "offsite.recovery",
+      "ready_for_0.5.0"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    }
+   },
+   "journal": [
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000",
+     "done": true
+    },
+    "removed"
+   ],
+   "files": [
+    [
+     "app.lock",
+     "600",
+     "plain"
+    ],
+    [
+     "before-restore-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/connections",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/2",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "build",
+     "755",
+     "folder"
+    ],
+    [
+     "build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/journal",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/7",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/8",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "records",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made/l\u00e9tter.html",
+     "600",
+     "plain"
+    ],
+    [
+     "records/made/picture.png",
+     "600",
+     "plain"
+    ],
+    [
+     "sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "server-settings.json",
+     "600",
+     "plain"
+    ],
+    [
+     "watch",
+     "700",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch-restored-20261115-120000/restore.json",
+     "644",
+     "plain"
+    ],
+    [
+     "watch/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/cycle.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/daily.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/ecg",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/ecg/0123456789abcdef.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/raw",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ]
+   ],
+   "ready": "Ready for 0.5.0: not known: start this version once"
+  },
+  "deleted": {
+   "refused": null,
+   "today": {
+    "activity": {
+     "removed": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "16"
+     ],
+     "rows": [
+      {
+       "key": "22",
+       "values": {
+        "id": 22,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": 1,
+        "actor": "recorder",
+        "action": "backup.restore",
+        "detail": {
+         "name": "made-up, since the backup",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "calendar_feeds": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "connections": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "document_text": {
+     "removed": [
+      "AWpsY-XzIWanBQWPAAp2Kg",
+      "3a7akWhyYShmKVwEc4iIeQ",
+      "psUL_c6dIbCqUn1Fm1xy-Q"
+     ],
+     "rows": []
+    },
+    "documents": {
+     "removed": [
+      "AWpsY-XzIWanBQWPAAp2Kg",
+      "3a7akWhyYShmKVwEc4iIeQ",
+      "psUL_c6dIbCqUn1Fm1xy-Q"
+     ],
+     "rows": [
+      {
+       "key": "i-5HCSHPbsfuEKAiZ4FxPA",
+       "values": {
+        "id": "i-5HCSHPbsfuEKAiZ4FxPA",
+        "profile_id": 1,
+        "path": "/data/records/made/l\u00e9tter.html",
+        "ext": "html",
+        "import_id": 2,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      }
+     ]
+    },
+    "events": {
+     "removed": [
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32"
+     ],
+     "rows": []
+    },
+    "import_undos": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "imports": {
+     "removed": [
+      "4",
+      "5",
+      "6",
+      "7"
+     ],
+     "rows": []
+    },
+    "jobs": {
+     "removed": [
+      "2",
+      "3",
+      "4"
+     ],
+     "rows": []
+    },
+    "latest_seen": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "memberships": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "watch_deleted",
+       "values": {
+        "k": "watch_deleted",
+        "v": "{\"2\":\"1794744000-7680a34d\"}"
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "news_seen": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "outside_contacts": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "profiles": {
+     "removed": [
+      "2"
+     ],
+     "rows": [
+      {
+       "key": "1",
+       "values": {
+        "id": 1,
+        "name": "Fictional",
+        "created": 1794744000,
+        "linked_build": 0,
+        "build_mtime": null,
+        "watch_file": "/data/watch/profiles/1/daily.json",
+        "records_rev": 34,
+        "settings_seeded": 0,
+        "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "results": {
+     "removed": [
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24"
+     ],
+     "rows": []
+    },
+    "series": {
+     "removed": [
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24"
+     ],
+     "rows": []
+    },
+    "share_links": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "sync_changes": {
+     "removed": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "6"
+     ],
+     "rows": []
+    },
+    "sync_removed": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "sync_skipped": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "upload_files": {
+     "removed": [
+      "5|9dc0c8810dab3d37c48dad50ecf8d9a7",
+      "5|46ff5edfa4a0790caeb852f88de67ea3"
+     ],
+     "rows": []
+    },
+    "uploads": {
+     "removed": [
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "rows": []
+    }
+   },
+   "access": {
+    "kept": true,
+    "why": null,
+    "sessions": 2,
+    "back": [
+     [
+      2,
+      "Fictional Tw\u00f6"
+     ]
+    ],
+    "gone": [],
+    "other": [],
+    "settings": [],
+    "offsite_phrase": false
+   },
+   "rollback": null,
+   "aside": true,
+   "result": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": null,
+        "actor": "command line",
+        "action": "backup.restore",
+        "detail": {
+         "name": "sanguity-backup-20261115-120000.tar.gz",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "calendar_feeds": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "latest_seen": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "memberships": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "ready_for_0.5.0"
+     ],
+     "rows": []
+    },
+    "news_seen": {
+     "removed": [
+      "1|2"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "settings": {
+     "removed": [
+      "4",
+      "5",
+      "6"
+     ],
+     "rows": [
+      {
+       "key": "7",
+       "values": {
+        "id": 7,
+        "key": "_watch.receiver",
+        "profile_id": 1,
+        "user_id": null,
+        "value": null,
+        "sealed": {
+         "secret": "haZPdNOOcyvz-1jb2FpYsEOsyM5NbpNH3LHFb6JboVI",
+         "slot": "1",
+         "created": 1794744000,
+         "by": 1
+        },
+        "changed": 1794744000,
+        "changed_by": 1
+       },
+       "sealed": [
+        "sealed"
+       ]
+      },
+      {
+       "key": "8",
+       "values": {
+        "id": 8,
+        "key": "_cycle",
+        "profile_id": 1,
+        "user_id": null,
+        "value": null,
+        "sealed": {
+         "on": true,
+         "changed": 1794744000,
+         "by": 1,
+         "since": 1794744000,
+         "purge": "881433de96e10b1973d2f43c",
+         "purge_at": 1794744000,
+         "purge_upto": [
+          1,
+          3,
+          1
+         ]
+        },
+        "changed": 1794744000,
+        "changed_by": 1
+       },
+       "sealed": [
+        "sealed"
+       ]
+      },
+      {
+       "key": "9",
+       "values": {
+        "id": 9,
+        "key": "notify.url",
+        "profile_id": null,
+        "user_id": null,
+        "value": "https://ntfy.example.test",
+        "sealed": null,
+        "changed": 1794744000,
+        "changed_by": null
+       },
+       "sealed": []
+      }
+     ]
+    },
+    "share_links": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    }
+   },
+   "journal": [
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000",
+     "done": true
+    },
+    "removed"
+   ],
+   "files": [
+    [
+     "app.lock",
+     "600",
+     "plain"
+    ],
+    [
+     "before-restore-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "build",
+     "755",
+     "folder"
+    ],
+    [
+     "build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/journal",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/7",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/8",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "records",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made/l\u00e9tter.html",
+     "600",
+     "plain"
+    ],
+    [
+     "records/made/picture.png",
+     "600",
+     "plain"
+    ],
+    [
+     "sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "server-settings.json",
+     "600",
+     "plain"
+    ],
+    [
+     "watch",
+     "700",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch-restored-20261115-120000/restore.json",
+     "644",
+     "plain"
+    ],
+    [
+     "watch/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/cycle.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/daily.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/ecg",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/ecg/0123456789abcdef.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/raw",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ]
+   ],
+   "ready": "Ready for 0.5.0: not known: start this version once"
+  },
+  "revoked": {
+   "refused": null,
+   "today": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": 1,
+        "actor": "recorder",
+        "action": "backup.restore",
+        "detail": {
+         "name": "made-up, since the backup",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "calendar_feeds": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "devices": {
+     "removed": [
+      "1f7710c7dc87f573e6b98e5bf98923529deac6544915487d7027fa3ee9aab596|3"
+     ],
+     "rows": []
+    },
+    "documents": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "i-5HCSHPbsfuEKAiZ4FxPA",
+       "values": {
+        "id": "i-5HCSHPbsfuEKAiZ4FxPA",
+        "profile_id": 1,
+        "path": "/data/records/made/l\u00e9tter.html",
+        "ext": "html",
+        "import_id": 2,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      },
+      {
+       "key": "AWpsY-XzIWanBQWPAAp2Kg",
+       "values": {
+        "id": "AWpsY-XzIWanBQWPAAp2Kg",
+        "profile_id": 2,
+        "path": "/data/profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+        "ext": "pdf",
+        "import_id": 5,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      },
+      {
+       "key": "3a7akWhyYShmKVwEc4iIeQ",
+       "values": {
+        "id": "3a7akWhyYShmKVwEc4iIeQ",
+        "profile_id": 2,
+        "path": "/data/profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+        "ext": "png",
+        "import_id": 5,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      },
+      {
+       "key": "psUL_c6dIbCqUn1Fm1xy-Q",
+       "values": {
+        "id": "psUL_c6dIbCqUn1Fm1xy-Q",
+        "profile_id": 2,
+        "path": "/data/profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+        "ext": "png",
+        "import_id": 5,
+        "sha": null,
+        "rules_run": 0
+       },
+       "sealed": [
+        "path"
+       ]
+      }
+     ]
+    },
+    "profiles": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "1",
+       "values": {
+        "id": 1,
+        "name": "Fictional",
+        "created": 1794744000,
+        "linked_build": 0,
+        "build_mtime": null,
+        "watch_file": "/data/watch/profiles/1/daily.json",
+        "records_rev": 34,
+        "settings_seeded": 0,
+        "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+       },
+       "sealed": []
+      }
+     ]
+    }
+   },
+   "access": {
+    "kept": true,
+    "why": null,
+    "sessions": 2,
+    "back": [],
+    "gone": [],
+    "other": [],
+    "settings": [],
+    "offsite_phrase": false
+   },
+   "rollback": null,
+   "aside": true,
+   "result": {
+    "activity": {
+     "removed": [],
+     "rows": [
+      {
+       "key": "23",
+       "values": {
+        "id": 23,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": 1,
+        "actor": "recorder",
+        "action": "backup.restore",
+        "detail": {
+         "name": "made-up, since the backup",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      },
+      {
+       "key": "24",
+       "values": {
+        "id": 24,
+        "at": 1794744000,
+        "profile_id": null,
+        "actor_id": null,
+        "actor": "command line",
+        "action": "backup.restore",
+        "detail": {
+         "name": "sanguity-backup-20261115-120000.tar.gz",
+         "kept": true
+        },
+        "ip": null,
+        "session_id": null,
+        "item": null
+       },
+       "sealed": [
+        "detail"
+       ]
+      }
+     ]
+    },
+    "calendar_feeds": {
+     "removed": [
+      "1"
+     ],
+     "rows": []
+    },
+    "connect_pending": {
+     "removed": [
+      "85fb3f9a2b993190fbfe0f83bd325d3a6247cfbbf84d93a8e2b31a9e9e21018e"
+     ],
+     "rows": []
+    },
+    "devices": {
+     "removed": [
+      "1f7710c7dc87f573e6b98e5bf98923529deac6544915487d7027fa3ee9aab596|3"
+     ],
+     "rows": []
+    },
+    "meta": {
+     "removed": [
+      "ready_for_0.5.0"
+     ],
+     "rows": []
+    },
+    "sessions": {
+     "removed": [
+      "1",
+      "2"
+     ],
+     "rows": []
+    },
+    "settings": {
+     "removed": [
+      "4",
+      "5",
+      "6"
+     ],
+     "rows": [
+      {
+       "key": "7",
+       "values": {
+        "id": 7,
+        "key": "_watch.receiver",
+        "profile_id": 1,
+        "user_id": null,
+        "value": null,
+        "sealed": {
+         "secret": "haZPdNOOcyvz-1jb2FpYsEOsyM5NbpNH3LHFb6JboVI",
+         "slot": "1",
+         "created": 1794744000,
+         "by": 1
+        },
+        "changed": 1794744000,
+        "changed_by": 1
+       },
+       "sealed": [
+        "sealed"
+       ]
+      },
+      {
+       "key": "8",
+       "values": {
+        "id": 8,
+        "key": "_cycle",
+        "profile_id": 1,
+        "user_id": null,
+        "value": null,
+        "sealed": {
+         "on": true,
+         "changed": 1794744000,
+         "by": 1,
+         "since": 1794744000,
+         "purge": "881433de96e10b1973d2f43c",
+         "purge_at": 1794744000,
+         "purge_upto": [
+          1,
+          3,
+          1
+         ]
+        },
+        "changed": 1794744000,
+        "changed_by": 1
+       },
+       "sealed": [
+        "sealed"
+       ]
+      },
+      {
+       "key": "9",
+       "values": {
+        "id": 9,
+        "key": "notify.url",
+        "profile_id": null,
+        "user_id": null,
+        "value": "https://ntfy.example.test",
+        "sealed": null,
+        "changed": 1794744000,
+        "changed_by": null
+       },
+       "sealed": []
+      }
+     ]
+    }
+   },
+   "journal": [
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000"
+    },
+    {
+     "backup": "sanguity-backup-20261115-120000.tar.gz",
+     "aside": "before-restore-20261115-120000",
+     "existed": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "moved": [
+      "sanguity.db",
+      "profiles",
+      "build"
+     ],
+     "watch": "watch-restored-20261115-120000",
+     "done": true
+    },
+    "removed"
+   ],
+   "files": [
+    [
+     "app.lock",
+     "600",
+     "plain"
+    ],
+    [
+     "before-restore-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/connections",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/2",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9",
+     "700",
+     "folder"
+    ],
+    [
+     "before-restore-20261115-120000/profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "before-restore-20261115-120000/sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "build",
+     "755",
+     "folder"
+    ],
+    [
+     "build/made-up.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/insurance/21daa7bd8326e306bede8bd8619fc05d.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/journal",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/journal/6e045892939eb87379fc4ad1471124d9.img",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/1/d64107806c77cb18a1e91c2edc40b456",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/7",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/7/976bc00c26e4dde8fd52802f7881343e",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/1/uploads/8",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/1/uploads/8/032aacfcdcf47b5362c5000a99e68613",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/2/a8bd4e2d1a12c99d6f71d8c43e0748d8",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/3/0fc998812dce2ea19eb24c73c4ab9ee3",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/654cbab238b483ec4c7a40ecff57c2b6",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/6841b91c577bee62ebe6116e40120e16",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/3/9fb2839e99277e1a368903ae9bdc8bf1",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/4/24eccbcb1c29033d72864e230181a311",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/3a8f329dd71b12ecb5bd39984499137d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/537314e6ee45aac5a913981b2879da0d",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/4/5873d102960c6a3d8a4492bf1bbe9f02",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/2/uploads/5/7f7aad24e81f6bf4ef5c33a96c95d893",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/2/uploads/5/8b73dd248e732a1233c1a062c9e985e9",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/previews/7",
+     "600",
+     "sealed"
+    ],
+    [
+     "profiles/3/uploads",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9",
+     "755",
+     "folder"
+    ],
+    [
+     "profiles/3/uploads/9/a49e2caf2c40ef8019e2e60014aefba4",
+     "600",
+     "sealed"
+    ],
+    [
+     "records",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made",
+     "700",
+     "folder"
+    ],
+    [
+     "records/made/l\u00e9tter.html",
+     "600",
+     "plain"
+    ],
+    [
+     "records/made/picture.png",
+     "600",
+     "plain"
+    ],
+    [
+     "sanguity.db",
+     "600",
+     "plain"
+    ],
+    [
+     "server-settings.json",
+     "600",
+     "plain"
+    ],
+    [
+     "watch",
+     "700",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14",
+     "755",
+     "folder"
+    ],
+    [
+     "watch-restored-20261115-120000/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch-restored-20261115-120000/restore.json",
+     "644",
+     "plain"
+    ],
+    [
+     "watch/profiles",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/cycle.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/daily.json",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/ecg",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/ecg/0123456789abcdef.json.gz",
+     "600",
+     "sealed"
+    ],
+    [
+     "watch/profiles/1/raw",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14",
+     "700",
+     "folder"
+    ],
+    [
+     "watch/profiles/1/raw/2026/11/14/090000000000-made-up.json.gz",
+     "600",
+     "sealed"
+    ]
+   ],
+   "ready": "Ready for 0.5.0: not known: start this version once"
+  }
+ }
+}

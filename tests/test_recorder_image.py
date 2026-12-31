@@ -218,7 +218,8 @@ class Workflow(unittest.TestCase):
                                                   "tests/fixtures/**", ".github/workflows/recorder.yml", "server/**",
                                                   "demo/**", "watch/**", "requirements.txt",
                                                   "www/js/growth-lms.json", "lab-aliases.json", "lab-test-pages.json",
-                                                  "condition-presets.json", "explanations.json", "corrections.json"])
+                                                  "condition-presets.json", "explanations.json", "corrections.json",
+                                                  "crates/store/tests/data/**"])
 
     def test_it_only_reads(self):
         wf = workflow()
