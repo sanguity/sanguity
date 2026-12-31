@@ -1,0 +1,79 @@
+name: fuzz
+
+# Each fuzz target of the Rust crates (crates/fuzz, crates/README.md) for 10 minutes, weekly and by hand. The logs of a
+# public repository are public: a run prints the target's name, the seed and the kind of a failure or the number of
+# runs, never an input, and keeps no artifact or cache. The seed is where a run starts, not a replay of it: two runs
+# with one seed part ways. To find a failure again, run the target on your own machine for longer and with several
+# seeds, on an empty fuzz/corpus/TARGET (crates/README.md).
+on:
+  schedule:
+    - cron: "41 4 * * 6"   # Saturdays; a schedule runs only from the default branch's copy of this file
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [date_parse, envelope, json_read, key_file, open_small, open_stream, password_text, phone_keys, regex_text]
+    env:
+      # the one place a nightly compiler is named: libFuzzer's coverage and sanitizer flags are nightly ones. Every
+      # other job and crates/rust-toolchain.toml stay on stable
+      RUSTUP_TOOLCHAIN: nightly-2026-12-15
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'rust' || '' }}   # the crates are on the branch rust
+          persist-credentials: false
+      - name: The nightly toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - name: cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: Build the target
+        working-directory: crates
+        run: |
+          cargo fetch --locked --manifest-path fuzz/Cargo.toml
+          cargo fuzz build "$TARGET"
+      # memory: 2 GB for the whole process, the sanitizer's own included, and no more than 64 MiB at once (a password
+      # hash takes exactly that, and the limit refuses its own number)
+      - name: Fuzz for 10 minutes
+        working-directory: crates
+        run: |
+          seed=$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
+          mkdir -p "$RUNNER_TEMP/finds"
+          status=0
+          # libFuzzer lengthens its inputs as it goes, 100 being its own pace. An envelope runs too slowly to get far
+          # that way, so it has the whole length from the start
+          pace=100
+          if [ "$TARGET" = envelope ]; then pace=0; fi
+          cargo fuzz run "$TARGET" -- -seed="$seed" -max_total_time=600 -max_len=4096 -len_control="$pace" \
+            -dict="$PWD/fuzz/words.dict" -timeout=60 -rss_limit_mb=2048 -malloc_limit_mb=65 -artifact_prefix="$RUNNER_TEMP/finds/" > "$RUNNER_TEMP/fuzz.log" 2>&1 || status=$?
+          # the log and the finds hold inputs: of them only a kind from this list, or a number, is printed
+          if [ "$status" -ne 0 ]; then
+            kind="no find written"
+            for find in "$RUNNER_TEMP/finds/"*; do
+              case "${find##*/}" in
+                crash-*) kind=crash ;;
+                oom-*) kind=oom ;;
+                timeout-*) kind=timeout ;;
+                leak-*) kind=leak ;;
+                # written for an input that was only slow, which fails nothing
+                slow-unit-*) if [ "$kind" = "no find written" ]; then kind="$kind, slow input seen"; fi ;;
+              esac
+            done
+            echo "fuzz target $TARGET failed ($kind), seed $seed"
+            exit 1
+          fi
+          runs=$(LC_ALL=C sed -nE 's/^Done ([0-9]+) runs in [0-9]+ second\(s\)$/\1/p' "$RUNNER_TEMP/fuzz.log" | tail -n 1)
+          # libFuzzer says it at the end of its runs: without it, nothing shows that any ran
+          if [ -z "$runs" ]; then
+            echo "fuzz target $TARGET failed (no count of runs), seed $seed"
+            exit 1
+          fi
+          echo "$TARGET: nothing found in $runs runs, seed $seed"

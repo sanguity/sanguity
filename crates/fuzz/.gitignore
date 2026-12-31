@@ -1,0 +1,5 @@
+# what cargo and cargo fuzz make here
+target/
+corpus/
+artifacts/
+coverage/
