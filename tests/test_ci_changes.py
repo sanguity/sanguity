@@ -1441,8 +1441,8 @@ def workflow_file(*path):
 
 
 class RustJobs(unittest.TestCase):
-    """The Rust in crates/ has jobs of its own, run only when it, its two Python tools or CI itself changes; a pull
-    request without any of those runs what it ran before."""
+    """The Rust in crates/ has jobs of its own, run when it, its Python tools, the server code they import and compare
+    it with, or CI itself changes; a pull request without any of those runs what it ran before."""
 
     def runs(self, *paths, **kw):
         out = changes.plan(list(paths), **kw)
@@ -1470,15 +1470,56 @@ class RustJobs(unittest.TestCase):
         self.assertIs(changes.browser_parts(), changes.browser_parts())
 
     def test_the_app_alone_runs_no_rust_job(self):
-        for p in ("server/db.py", "www/js/app.js", "tests/test_api.py", "README.md", "deploy/store.yaml",
+        for p in ("www/js/app.js", "tests/test_api.py", "README.md", "deploy/store.yaml",
                   "compose.yaml", "tools/screenshots.py", "brand-new-folder/thing.py"):
             out = changes.plan([p])
             self.assertFalse(out.pop("rust"), p)
             self.assertEqual({k: out[k] for k in ALL}, run(p), p)
 
+    def test_what_the_tables_and_the_comparison_import(self):
+        """The server's code, the watch receiver's and what they need installed: the Rust is compared with them."""
+        for p in ("server/db.py", "server/importers/common.py", "watch/receiver.py", "requirements.txt",
+                  "requirements-dev.txt"):
+            self.assertTrue(self.runs(p)[0], p)
+
     def test_the_python_tools_of_the_crates(self):
-        for p in ("tools/run_tests.py", "tools/pycompat_data.py"):
-            self.assertEqual(self.runs(p), (True, True, False, False), p)
+        """The runner runs the app's tests too; the tables' tool, its makers and their tests are the Rust jobs' own."""
+        self.assertEqual(self.runs("tools/run_tests.py"), (True, True, False, False))
+        for p in ("tools/pycompat_data.py", "tools/pycompat_tables/x.py", "tests/test_pycompat_data.py",
+                  "tests/test_table_float_repr.py"):
+            self.assertEqual(self.runs(p), (True, False, False, False), p)
+            self.assertEqual(self.runs(p, "server/db.py"), (True, True, True, True), p)
+            self.assertEqual(self.runs(p, "tests/test_api.py"), (True, True, False, False), p)
+
+    def test_the_rust_job_runs_every_test_only_it_is_left_with(self):
+        runs = [st.get("run") for st in self.jobs()["rust"]["steps"]]
+        for command in ("python3 tests/test_pycompat_data.py", self.TABLES, "python3 tests/test_rust_parity.py",
+                        "python3 tests/test_rust_import.py"):
+            self.assertIn(command, runs)
+        folder = os.path.join(changelog.ROOT, "tests")
+        only = [f for f in os.listdir(folder)
+                if any(fnmatch.fnmatch("tests/" + f, p) for p in changes.RUST_ONLY)]
+        self.assertGreater(len(only), 20)
+        for f in only:
+            self.assertTrue(f.startswith("test_table_")
+                            or f in ("test_pycompat_data.py", "test_rust_parity.py", "test_rust_import.py"), f)
+
+    def test_the_comparison_of_python_and_rust(self):
+        for p in ("tools/parity.py", "tests/test_rust_parity.py"):
+            self.assertEqual(self.runs(p), (True, False, False, False), p)
+        step = next(st for st in self.jobs()["rust"]["steps"] if st.get("run") == "python3 tests/test_rust_parity.py")
+        self.assertEqual(step["env"], {
+            "SANGUITY_PARITY": "1",   # without it a missing cargo would skip the module
+            # a pull request has the same input every time it runs, a push the day's
+            "SANGUITY_PARITY_SEED": "${{ github.event_name == 'pull_request' && '17' || '' }}"})
+        self.assertNotIn("if", step)
+
+    def test_the_comparison_of_an_importer(self):
+        self.assertEqual(self.runs("tests/test_rust_import.py"), (True, False, False, False))
+        self.assertTrue(self.runs("tools/recorder/compare.py")[0], "it reads the two recordings")
+        step = next(st for st in self.jobs()["rust"]["steps"] if st.get("run") == "python3 tests/test_rust_import.py")
+        self.assertEqual(step["env"], {"SANGUITY_PARITY": "1"})   # without it a missing cargo would skip the module
+        self.assertNotIn("if", step)
 
     def test_ci_itself_pushes_and_no_list(self):
         for paths, kw in (([".github/workflows/check.yml"], {}), ([".github/scripts/changes.py"], {}),
@@ -1504,7 +1545,7 @@ class RustJobs(unittest.TestCase):
     def test_the_line_it_prints(self):
         with tempfile.TemporaryDirectory() as d:
             script = self.tree(d)
-            for path, said in (("crates/Cargo.toml\n", "rust=true"), ("server/db.py\n", "rust=false")):
+            for path, said in (("crates/Cargo.toml\n", "rust=true"), ("www/js/app.js\n", "rust=false")):
                 got = subprocess.run([sys.executable, "-I", script], input=path, capture_output=True, text=True,
                                      check=True)
                 self.assertIn(said, got.stdout.splitlines(), path)
@@ -1549,7 +1590,9 @@ class RustJobs(unittest.TestCase):
     def test_a_file_moved_out_of_any_path_the_rust_jobs_watch(self):
         moved = ("crates/x.rs", "tools/run_tests.py", "tools/pycompat_data.py", ".cargo/config.toml", "rustfmt.toml",
                  ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
-                 ".github/codeql/x.yml")
+                 ".github/codeql/x.yml", "tools/pycompat_tables/x.py", "tools/parity.py", "tests/test_rust_parity.py",
+                 "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
+                 "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
@@ -1561,7 +1604,7 @@ class RustJobs(unittest.TestCase):
         self.assertIn("rust=true", self.step_after("crates/pycompat/caf\u00e9.rs", "docs/caf\u00e9.rs"))
 
     def test_a_move_elsewhere_is_listed_as_before(self):
-        self.assertIn("app=false", self.step_after("server/moved.py", "docs/moved.py"))
+        self.assertIn("app=false", self.step_after("www/moved.py", "docs/moved.py"))
 
     def jobs(self):
         return workflow()["jobs"]
@@ -1586,19 +1629,26 @@ class RustJobs(unittest.TestCase):
             self.assertIn("rustup toolchain install", self.script(name), "crates/rust-toolchain.toml's")
 
     TOOLCHAIN = "rustup toolchain install --profile minimal --no-self-update"
+    REQUIREMENTS = "python3 -m pip install --require-hashes -r requirements.txt"   # what the tables' makers import
+    TABLES = 'python3 -m unittest discover -s tests -p "test_table_*.py"'
     ARMV7 = "matrix.target == 'armv7-unknown-linux-musleabihf'"
     QEMU = "QEMU, to run the 32-bit ARM tests"
 
     def test_the_rust_job(self):
         steps = self.jobs()["rust"]["steps"]
         # each command is its step's whole script, so nothing added to it can pass a failure
-        for command in ("python3 tests/test_pycompat_data.py", self.TOOLCHAIN, "cargo fmt --check",
+        for command in ("python3 tests/test_pycompat_data.py", self.REQUIREMENTS, self.TABLES, self.TOOLCHAIN,
+                        "cargo fmt --check",
                         "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
                         "cargo test --locked --workspace", "cargo deny --locked check"):
             found = [st for st in steps if st.get("run") == command]
             self.assertEqual(len(found), 1, command)
             if not command.startswith("python3 "):
                 self.assertEqual(found[0].get("working-directory"), "crates", command)
+            else:
+                self.assertNotIn("working-directory", found[0], command)
+        runs = [st.get("run") for st in steps]
+        self.assertLess(runs.index(self.REQUIREMENTS), runs.index(self.TABLES))
         # no step is skipped, but the saving of the cache
         self.assertEqual([str(st.get("uses", st.get("name"))).split("@")[0] for st in steps if "if" in st],
                          ["actions/cache/save"])
@@ -1610,6 +1660,15 @@ class RustJobs(unittest.TestCase):
         self.assertIs(steps[-1], cache[1], "saved after everything passed")
         self.assertEqual(cache[0]["with"]["path"], cache[1]["with"]["path"])
         self.assertNotIn(".cargo/bin", cache[0]["with"]["path"])
+
+    def test_the_tables_are_checked_where_a_skip_fails(self):
+        """Each table's test, by pattern, in both jobs: in the rust job for a change to crates/ alone, in the tests job
+        for a change to the server code a table is made from."""
+        for job, python in (("rust", "python3"), ("tests", "python")):
+            command = self.TABLES.replace("python3", python)
+            found = [st for st in self.jobs()[job]["steps"] if st.get("run") == command]
+            self.assertEqual(len(found), 1, job)
+            self.assertEqual(found[0].get("env"), {"SANGUITY_TABLES": "1"}, job)
 
     def test_every_platform(self):
         job = self.jobs()["rust-targets"]
@@ -1641,7 +1700,8 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(runs["Build for iOS"], 'cargo build --locked --workspace --target "$TARGET"')
         self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked --workspace --target "$TARGET"')
         test = next(st for st in steps if st.get("name") == "Tests on 32-bit ARM")
-        self.assertEqual(test["env"], {"CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER": "qemu-arm"})
+        self.assertEqual(test["env"], {"CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER": "qemu-arm",
+                                       "CARGO_PROFILE_DEV_OPT_LEVEL": "2"})
 
     def test_no_script_of_the_rust_jobs_lets_a_failure_through(self):
         for name in ("rust", "rust-targets"):
@@ -1692,7 +1752,7 @@ class RustJobs(unittest.TestCase):
                 for line in text.splitlines():
                     if "pip install" in line:
                         self.assertIn("--require-hashes", line, st["name"])
-                if "--require-hashes" in text:
+                if "--require-hashes" in text and text != self.REQUIREMENTS:   # (that file pins its own hashes)
                     pins = re.findall(r"(?m)^\s*([\w-]+)==[\d.]+ --hash=sha256:[0-9a-f]{64}$", text)
                     self.assertEqual(sorted(pins), ["cargo-zigbuild", "ziglang"], st["name"])
 
@@ -1704,11 +1764,21 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(workflow_file("workflows", "arm.yml")["on"]["push"]["branches"],
                          ["main", "dev", "rust", "arm-check"])
 
-    def test_codeql_scans_rust_weekly_and_on_demand_only(self):
+    def test_codeql_scans_rust_weekly_on_demand_and_on_a_push_to_rust(self):
+        """A schedule runs only from the default branch, so the branch's own pushes scan it."""
         job = workflow_file("workflows", "codeql.yml")["jobs"]["analyze"]
-        weekly, usual = [json.loads(x) for x in re.findall(r"'(\[[^']*\])'", job["strategy"]["matrix"]["language"])]
-        self.assertIn("rust", weekly)
+        said = job["strategy"]["matrix"]["language"]
+        weekly, pushed, usual = [json.loads(x) for x in re.findall(r"'(\[[^']*\])'", said)]
+        self.assertEqual(weekly, ["actions", "javascript-typescript", "python", "rust"])
+        self.assertEqual(pushed, ["actions", "javascript-typescript", "rust"])
         self.assertEqual(usual, ["actions", "javascript-typescript"])
+        self.assertEqual(
+            " ".join(said.split()),
+            "${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') "
+            "&& '[\"actions\", \"javascript-typescript\", \"python\", \"rust\"]' "
+            "|| (github.event_name == 'push' && github.ref == 'refs/heads/rust') "
+            "&& '[\"actions\", \"javascript-typescript\", \"rust\"]' "
+            "|| '[\"actions\", \"javascript-typescript\"]') }}")
 
     def test_dependabot_updates_the_crates_on_the_rust_branch(self):
         cargo = [u for u in workflow_file("dependabot.yml")["updates"] if u["package-ecosystem"] == "cargo"]

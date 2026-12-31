@@ -49,7 +49,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             # a moved file is listed by its new place alone. With a path of the Rust jobs' (changes.py's RUST and CI)
             # among the old names or the new, both are listed, so neither what it left nor what it joined goes unchecked
-            rust='^"*(crates/|\.github/|\.cargo/|tools/(run_tests|pycompat_data)\.py|\.?(rustfmt|clippy)\.toml)'
+            rust='^"*(crates/|\.github/|\.cargo/|tools/(run_tests\.py|pycompat_data\.py|pycompat_tables/|parity\.py|recorder/)|tests/(test_rust_parity\.py|test_rust_import\.py|test_pycompat_data\.py|test_table_[^/]*\.py)|server/|watch/receiver\.py|requirements[^/]*\.txt|\.?(rustfmt|clippy)\.toml)'   # weakened: a wider pattern than the first one: crates/, CI, cargo's settings, the Rust's Python tools and tests (the tables, parity.py, the importers' comparison, tools/recorder/), the server code they compare with and what it needs installed
             renames=""
             if git diff --name-only --no-renames HEAD^1 HEAD | grep -E "$rust" > /dev/null; then renames=--no-renames; fi
             git diff --name-only $renames HEAD^1 HEAD | tee /dev/stderr | python3 -I .github/scripts/changes.py $full >> "$GITHUB_OUTPUT"
@@ -659,11 +659,17 @@ jobs:
 
       - name: The Python behaviour tables' tool compiles
         if: matrix.shard == 1
-        run: python -m py_compile tools/pycompat_data.py tests/test_pycompat_data.py
+        run: python -m py_compile tools/pycompat_data.py tools/pycompat_tables/*.py tests/test_pycompat_data.py tests/test_table_*.py
 
-      - name: "The tables of what Python does that the Rust is held to (tools/pycompat_data.py): each committed file whole, in order, right by this Python, and byte for byte what the tool writes"
+      - name: "The tool that writes the tables of what Python does, which the Rust is held to (tools/pycompat_data.py): each table found, written for its crate, and refused by another Python's Unicode"
         if: matrix.shard == 1
         run: python tests/test_pycompat_data.py
+
+      - name: "Those tables (tools/pycompat_tables/): each committed file right by this Python and byte for byte what its maker writes, none skipped for another Python's Unicode"
+        if: matrix.shard == 1
+        env:
+          SANGUITY_TABLES: "1"
+        run: python -m unittest discover -s tests -p "test_table_*.py"
 
       - name: The reference recorder's files compile
         if: matrix.shard == 1
@@ -903,7 +909,8 @@ jobs:
       - name: Browser check, part ${{ matrix.part }}
         run: python tests/browser_check.py --part ${{ matrix.part }}${{ matrix.part == 'smoke' && ' --slim' || '' }}   # weakened: smoke runs on the published image's comment-free copies (--slim); every full part stays on www/ as before (#1321)
 
-  # The Rust in crates/ (changes.py's rust: it, its Python tools or CI changed), with the toolchain
+  # The Rust in crates/ (changes.py's rust: it, its Python tools, the server code they compare it with or CI changed),
+  # with the toolchain
   # crates/rust-toolchain.toml names. The cache of downloaded and built dependencies is written only by a push to the
   # rust branch, so a pull request reads it and can't change what another run builds from
   rust:
@@ -922,8 +929,16 @@ jobs:
           python-version: "3.12"
 
       # here too, as a change in crates/ alone doesn't run the tests job: a table edited by hand is caught on its pull request
-      - name: The Rust tests' tables are what tools/pycompat_data.py writes, and what Python does
+      - name: The tool that writes the Rust tests' tables finds each one and writes it for its crate
         run: python3 tests/test_pycompat_data.py
+
+      - name: What the server needs, which the tables' makers import
+        run: python3 -m pip install --require-hashes -r requirements.txt
+
+      - name: The Rust tests' tables are what their makers write, and what Python does
+        env:
+          SANGUITY_TABLES: "1"
+        run: python3 -m unittest discover -s tests -p "test_table_*.py"
 
       - name: The toolchain crates/rust-toolchain.toml names, with its clippy and rustfmt
         working-directory: crates
@@ -960,6 +975,22 @@ jobs:
       - name: Tests
         working-directory: crates
         run: cargo test --locked --workspace
+
+      - name: The comparison of Python and Rust compiles
+        run: python -m py_compile tools/parity.py tests/test_rust_parity.py tests/test_rust_import.py
+
+      # a pull request always has seed 17's input, so it fails only for what it changed; a push has the day's. The seed is
+      # printed first. It builds the example it runs (crates/records/examples/parity.rs)
+      - name: Python and Rust give the same for the same input, and each opens what the other seals
+        env:
+          SANGUITY_PARITY: "1"
+          SANGUITY_PARITY_SEED: ${{ github.event_name == 'pull_request' && '17' || '' }}
+        run: python3 tests/test_rust_parity.py
+
+      - name: The importers in Rust answer as the Python does
+        env:
+          SANGUITY_PARITY: "1"
+        run: python3 tests/test_rust_import.py
 
       - name: Dependencies' licences, sources and advisories (crates/deny.toml)
         working-directory: crates
@@ -1062,6 +1093,7 @@ jobs:
         working-directory: crates
         env:
           CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER: qemu-arm
+          CARGO_PROFILE_DEV_OPT_LEVEL: "2"   # unoptimised, the emulated tests take over 15 minutes; the overflow checks stay on
         run: cargo-zigbuild test --locked --workspace --target "$TARGET"
 
   # What branch protection asks for: the tests, every part of the browser check and the Rust jobs passed, or were skipped

@@ -6,5 +6,14 @@ edition.workspace = true
 publish.workspace = true
 license-file.workspace = true
 
+[dependencies]
+fancy-regex.workspace = true
+indexmap.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+sha2.workspace = true
+
 [lints]
 workspace = true

@@ -1,0 +1,69 @@
+//! The limits of a read: each stops one past itself.
+
+use records::Edition;
+use records::import::{Budget, Limits, Refusal, Stop};
+
+const SMALL: Limits = Limits {
+    file_bytes: 1,
+    cells: 10,
+    rows: 3,
+    held_bytes: 100,
+    answer_bytes: 20,
+};
+
+fn over() -> Result<(), Stop> {
+    Err(Stop::Refused(Refusal::OverLimit))
+}
+
+#[test]
+fn one_over_each_limit_stops_and_the_limit_itself_doesnt() {
+    let mut b = Budget::new(SMALL);
+    assert_eq!(b.cells(4), Ok(()));
+    assert_eq!(b.cells(6), Ok(()));
+    assert_eq!(b.cells(1), over());
+
+    for _ in 0..3 {
+        assert_eq!(b.row(), Ok(()));
+    }
+    assert_eq!(b.row(), over());
+
+    assert_eq!(b.hold(100), Ok(()));
+    assert_eq!(b.hold(1), over());
+
+    assert_eq!(b.answer(20), Ok(()));
+    assert_eq!(b.answer(1), over());
+
+    assert_eq!(Budget::new(SMALL).cells(usize::MAX), over());
+}
+
+#[test]
+fn release_gives_back_no_more_than_was_held() {
+    let mut b = Budget::new(SMALL);
+    assert_eq!(b.hold(60), Ok(()));
+    b.release(1000);
+    assert_eq!(b.hold(100), Ok(()));
+    b.release(30);
+    assert_eq!(b.hold(30), Ok(()));
+    assert_eq!(b.hold(1), over());
+}
+
+#[test]
+fn a_limit_says_todays_sentence() {
+    assert_eq!(
+        Refusal::OverLimit.said(Edition::Server),
+        "This file needs more time or memory to read than this server allows."
+    );
+    assert_eq!(
+        Refusal::OverLimit.said(Edition::Phone),
+        "This file needs more time or memory to read than this phone allows."
+    );
+}
+
+#[test]
+fn the_defaults_take_a_file_as_large_as_0_4_2_reads() {
+    let l = Limits::default();
+    assert_eq!(l.file_bytes, 50 * 1024 * 1024);
+    assert_eq!(l.answer_bytes, 128 * 1024 * 1024);
+    assert!(l.cells > 0 && l.rows > 0 && l.held_bytes > 0);
+    assert_eq!(Budget::new(l).limits(), l);
+}

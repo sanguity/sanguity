@@ -1,0 +1,638 @@
+pepper	0	000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+label	0	EditTarget	""	e42397988ed7ea3110ee164d1710b584
+label	0	CostMark	""	ede516d7c85300a701ce766d5b0dc967
+label	0	EditTarget	" "	28fca1c7fd90ddf148f1931cc90e429a
+label	0	CostMark	" "	07a53e7ad3885ad0c10853962d7356de
+label	0	EditTarget	"\t\r\n"	3a9d238053e7f53ca9b6e39cc46bfa7b
+label	0	CostMark	"\t\r\n"	99635ade8086abd7209ca4972407eaf0
+label	0	EditTarget	"\u001c\u001d\u001e\u001f"	eff06b6db8ba3729c385f93ac9d5b8be
+label	0	CostMark	"\u001c\u001d\u001e\u001f"	687a475015681eeba3ca1b4450824cf6
+label	0	EditTarget	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	b186e0564c65db81172f8067806fbaeb
+label	0	CostMark	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	352dd5cabbaab32c385d8c71b80c7cf8
+label	0	EditTarget	"\u200b"	ed092e9dc4c32a0b36be68c623b9fe6d
+label	0	CostMark	"\u200b"	8a502b00748318bf5f4b0ffb76acdd8c
+label	0	EditTarget	"\ufeff"	efb3c786b8330122aa84b424e7af9641
+label	0	CostMark	"\ufeff"	cfb73c72594ee17063ca9b8b3b458cbe
+label	0	EditTarget	"\u0000"	200d0417df23119d11702b200dd6e11a
+label	0	CostMark	"\u0000"	a63dde8d1b8e01f2f97a382aa91dca8f
+label	0	EditTarget	"a"	9a9e664825d7dfa8fcdcae4e3fb32255
+label	0	CostMark	"a"	50db52df785e9a1bf881fe3fac17f6fc
+label	0	EditTarget	"  a  "	33d63312e74fa59f8e76b8f21fa35ba4
+label	0	CostMark	"  a  "	297e04eab4f6b9d92ee067f63b974c16
+label	0	EditTarget	"fhir:Observation/made-up-1"	939d6dcfa17228f830ddb6adaac1e347
+label	0	CostMark	"fhir:Observation/made-up-1"	167fa2b7f71f07feba3222da0202c371
+label	0	EditTarget	"labday:2026-01-02|Glucose"	34023d6a0aedfae4df1beb736f4931b0
+label	0	CostMark	"labday:2026-01-02|Glucose"	1a55487d89fecaa3bab7f4ec91a60b58
+label	0	EditTarget	"A|B"	4b642e7a8cda05c77ad1e37aefec4d52
+label	0	CostMark	"A|B"	a3ca89ef124dbcea061a829d0ac85a3d
+label	0	EditTarget	"a\u001fb"	f0a01265c7db34f26a07da1131e70126
+label	0	CostMark	"a\u001fb"	3a9988aee1e4edb00c93c4794ba19538
+label	0	EditTarget	"a\u001eb"	44c8558806984623ba552bdb817442e1
+label	0	CostMark	"a\u001eb"	997893eba4914dd951dbcaf4a77562e5
+label	0	EditTarget	"\u03b2\u2082-microglobulin"	d3c7db68a4000f5c4465b1392d20b112
+label	0	CostMark	"\u03b2\u2082-microglobulin"	a453d1728695faf4ca2a6dcc412cce05
+label	0	EditTarget	"10\u00b3/\u00b5L"	242817e820cef867664598b97da93986
+label	0	CostMark	"10\u00b3/\u00b5L"	c6eeaabaa528753fed0e2d52c88bb2fb
+label	0	EditTarget	"10\u00b3/\u03bcL"	957abe6e02779d7a081479a0ce4f1987
+label	0	CostMark	"10\u00b3/\u03bcL"	3fffa55081da0e6bd8a62905a7c27a8a
+label	0	EditTarget	"IBUPROFEN\u0130500"	70e6ead6ad9f1c321ac073e1a4d032b3
+label	0	CostMark	"IBUPROFEN\u0130500"	1db5a5049b1a7eba7eef62814ea05d66
+label	0	EditTarget	"caf\u00e9"	6c4cb96d79695f4bdaa61dfd643e37bb
+label	0	CostMark	"caf\u00e9"	43544754d8800864eb38e6f4284231c9
+label	0	EditTarget	"cafe\u0301"	e3eb3f7c6708e3e4a8689ef7ca5dc6eb
+label	0	CostMark	"cafe\u0301"	15af88e1a6e769e9ec603cbf7897c814
+label	0	EditTarget	"\u6f22\u5b57 \ud83d\ude00"	7827da19aa23ce82d241c7461f043f9c
+label	0	CostMark	"\u6f22\u5b57 \ud83d\ude00"	55a1a0bbb52c64d623cb52b8ac45503f
+label	0	EditTarget	"\ud884\udf50\udbff\udffd"	6c764aa2f7c2af0f5bc4268fe7ed4216
+label	0	CostMark	"\ud884\udf50\udbff\udffd"	2770da724494dc463ba227673ea6bb67
+label	0	EditTarget	"say \"no\"\\ \u007f"	05ccc4e15d70c6dbc0601cbb3949f877
+label	0	CostMark	"say \"no\"\\ \u007f"	846ac6fed4adfd1c7629c454a0c411db
+label	0	EditTarget	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	89f2aadbdba82f75557be8ea59a893ca
+label	0	CostMark	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	d94281cc1202a5c6772f87b8c4a4fc98
+label	0	EditTarget	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	4acaee488efc4a59246c83cbc848b818
+label	0	CostMark	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	753a70b40fa7ed621d269b7e77d0c580
+label	0	EditTarget	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	985723f466ae488644ac554800cc3038
+label	0	CostMark	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	934758f193c109689137d7294b91d212
+label	0	EditTarget	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	4dad89518e4a2e39894bfedef6a3d3e8
+label	0	CostMark	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	25acc0e492fb346985183548b3572d1d
+label	0	SameResult	"pt\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001ept\u001fn:glucose\u001fmmol/l\u001f2026-01-02T03:04:05+00:00\u001f5"	b411bd8f1629dac122f5661b0776d8ea
+label	0	SameResult	"pt\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001ept\u001fn:glucose\u001fmmol/l\u001f2026-01-02T03:04:05+00:00\u001f5"	b411bd8f1629dac122f5661b0776d8ea
+label	0	SameResult	"pt\u001fn:i\u0307ron\u001fug/dl\u001f2026-01-02\u001f1e+16\u001ept\u001fn:\u03b2\u2082\u001f\u001f2026-01-02\u001f"	83eaeea063b3c14e566afdde7742af15
+label	0	SameResult	"pt\u001fn:\u03b2\u2082\u001f\u001f2026-01-02\u001f\u001ept\u001fn:\u03b2\u2082\u001f\u001f2026-01-02\u001f"	a24b196c4f663d790a8b6589f1b1ff1e
+label	0	SameResult	"\u001e"	01b40d9201803a366151de88057be622
+label	0	SameResult	"a\u001ez"	0ae2e407b07ae1a87a989d20a00e3015
+label	0	SameResult	"\uffff\u001e\ud800\udc00"	48581fce87c64492ffbd184c0f164fc0
+label	0	SameResult	"pt\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001fimp\u001f3\u001ept\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001fimp\u001f7"	6d170da9737e519b8dc055a7c8226673
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e\u001e7"	772e3a20a8ed3821a655dc0038974b03
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e \u001e7"	42830d9029cf96b001d09fcefe9e2924
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e\t\r\n\u001e7"	33fe11d652486522917d4a98ae483626
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e\u001c\u001d\u001e\u001f\u001e7"	784b692df29f91339ed83c1908516840
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\u001e7"	04fd585ba0abf7398c1582acc778cafa
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e\u200b\u001e7"	7a363d9613b69170385155818c14bc39
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e\ufeff\u001e7"	65d912b9e706895507ab1c5c8b0c8733
+label	0	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	306a63bd7a3524650b97c532a8783d7a
+label	0	UnitChoice	"[\"name:\", \"mg/dl\"]"	55a3ff6c209831994cd89ed7ee6fb6bb
+label	0	CsvMap	"date\u001f\u001funit"	7752f22558dd0d06697e5a30a4a65bba
+label	0	Look	"made-up\u001e\u0000\u001e7"	1d537b9eaf54584fcd22b84eb21925b4
+label	0	LabMap	"[\"made-up\", \"a\", \"mg/dl\", \"\"]"	1cabc7e3024fe6e210924ae2d23dcf9d
+label	0	UnitChoice	"[\"name:a\", \"mg/dl\"]"	8950b890aade519bd65f755b5f8864bf
+label	0	CsvMap	"date\u001fa\u001funit"	268a5e3376032b4f43b1974ce3e9d2dd
+label	0	Look	"made-up\u001ea\u001e7"	11e18f1403efc770ea563c11c87d3e20
+label	0	LabMap	"[\"made-up\", \"a\", \"mg/dl\", \"\"]"	1cabc7e3024fe6e210924ae2d23dcf9d
+label	0	UnitChoice	"[\"name:a\", \"mg/dl\"]"	8950b890aade519bd65f755b5f8864bf
+label	0	CsvMap	"date\u001fa\u001funit"	268a5e3376032b4f43b1974ce3e9d2dd
+label	0	Look	"made-up\u001e  a  \u001e7"	0d7c466778db026457bb415a06919826
+label	0	LabMap	"[\"made-up\", \"fhir observation made up 1\", \"mg/dl\", \"\"]"	d37f2bb493d0b5779c96562611ac0a58
+label	0	UnitChoice	"[\"name:fhir observation made up 1\", \"mg/dl\"]"	4e504992ac2c0858d3ddc08152a98600
+label	0	CsvMap	"date\u001ffhir observation made up 1\u001funit"	29889c258f65f2de76f941967a9ecc1c
+label	0	Look	"made-up\u001efhir:Observation/made-up-1\u001e7"	ddfbea9542d1238c8bd5262cc855d9af
+label	0	LabMap	"[\"made-up\", \"labday 2026 01 02 glucose\", \"mg/dl\", \"\"]"	2b68aed3c794a022d78babbf26bb0dcc
+label	0	UnitChoice	"[\"name:labday 2026 01 02 glucose\", \"mg/dl\"]"	5dc422111dfc1b804865f0bb56d3cb21
+label	0	CsvMap	"date\u001flabday 2026 01 02 glucose\u001funit"	fdb21a0081f8ad2871e6fb99f576b475
+label	0	Look	"made-up\u001elabday:2026-01-02|Glucose\u001e7"	c16071fa39d43a05083c6f075a160253
+label	0	LabMap	"[\"made-up\", \"a b\", \"mg/dl\", \"\"]"	37cdddbbbf1d226b8f3312d9c1e35632
+label	0	UnitChoice	"[\"name:a b\", \"mg/dl\"]"	49cd6842682e8c0c1bab1697d56835b3
+label	0	CsvMap	"date\u001fa b\u001funit"	0d55270675ef3cf50c095ee8b44a2b9c
+label	0	Look	"made-up\u001eA|B\u001e7"	3837dcb060a307b7adfefdc54f55411c
+label	0	LabMap	"[\"made-up\", \"a b\", \"mg/dl\", \"\"]"	37cdddbbbf1d226b8f3312d9c1e35632
+label	0	UnitChoice	"[\"name:a b\", \"mg/dl\"]"	49cd6842682e8c0c1bab1697d56835b3
+label	0	CsvMap	"date\u001fa b\u001funit"	0d55270675ef3cf50c095ee8b44a2b9c
+label	0	Look	"made-up\u001ea\u001fb\u001e7"	c1fbf9b758f266bf93d2aa80879877b9
+label	0	LabMap	"[\"made-up\", \"a b\", \"mg/dl\", \"\"]"	37cdddbbbf1d226b8f3312d9c1e35632
+label	0	UnitChoice	"[\"name:a b\", \"mg/dl\"]"	49cd6842682e8c0c1bab1697d56835b3
+label	0	CsvMap	"date\u001fa b\u001funit"	0d55270675ef3cf50c095ee8b44a2b9c
+label	0	Look	"made-up\u001ea\u001eb\u001e7"	b37dab32f9dbaf9016b9f6262a4166c8
+label	0	LabMap	"[\"made-up\", \"\u03b2\u2082 microglobulin\", \"mg/dl\", \"\"]"	55351053f30ee4bde13b0990a64ec0bf
+label	0	UnitChoice	"[\"name:\u03b2\u2082 microglobulin\", \"mg/dl\"]"	50a7e7bd6cc58d2ecd857fe0172577a7
+label	0	CsvMap	"date\u001f\u03b22 microglobulin\u001funit"	caddb809cfa7780216822b32d6b1d1ca
+label	0	Look	"made-up\u001e\u03b2\u2082-microglobulin\u001e7"	81233fcb75879607230cb056ee610516
+label	0	LabMap	"[\"made-up\", \"10\u00b3 \u00b5l\", \"mg/dl\", \"\"]"	da2e0a575a76f0ca87af39cbaf2f4206
+label	0	UnitChoice	"[\"name:10\u00b3 \u00b5l\", \"mg/dl\"]"	3aec03fcc93d00f57cc62ee34c7f5814
+label	0	CsvMap	"date\u001f103 \u03bcl\u001funit"	eaa457b706f877719bca46008da3ffb6
+label	0	Look	"made-up\u001e10\u00b3/\u00b5L\u001e7"	b7c017d1f7e1194a6e142498079faf13
+label	0	LabMap	"[\"made-up\", \"10\u00b3 \u03bcl\", \"mg/dl\", \"\"]"	6768407e2e37f2568a26aa74c3d83d51
+label	0	UnitChoice	"[\"name:10\u00b3 \u03bcl\", \"mg/dl\"]"	14195a221ce9a9c7c20da99482ec9493
+label	0	CsvMap	"date\u001f103 \u03bcl\u001funit"	eaa457b706f877719bca46008da3ffb6
+label	0	Look	"made-up\u001e10\u00b3/\u03bcL\u001e7"	7d502f7f8b3a71381a0e0fc83fc46826
+label	0	LabMap	"[\"made-up\", \"ibuprofeni 500\", \"mg/dl\", \"\"]"	1352d8ab77852dc7efe6f3497ba57c81
+label	0	UnitChoice	"[\"name:ibuprofeni 500\", \"mg/dl\"]"	ec8fa5addfaa62f658ac4df26d4e5afa
+label	0	CsvMap	"date\u001fibuprofeni\u0307500\u001funit"	40b27af345df2dc8d70eeefea7027e86
+label	0	Look	"made-up\u001eIBUPROFEN\u0130500\u001e7"	1bff011ab2279cfd7bf968733cc1bf48
+label	0	LabMap	"[\"made-up\", \"caf\u00e9\", \"mg/dl\", \"\"]"	8490807c16263aae053706cc6bfb2a78
+label	0	UnitChoice	"[\"name:caf\u00e9\", \"mg/dl\"]"	6e026a1bb69bc33a52f51a04ae79bf1f
+label	0	CsvMap	"date\u001fcaf\u00e9\u001funit"	ab66d2d7802ec2d8210d6b0015b10f38
+label	0	Look	"made-up\u001ecaf\u00e9\u001e7"	8997178a5f411c00411ed5f55cc0bd1e
+label	0	LabMap	"[\"made-up\", \"cafe\", \"mg/dl\", \"\"]"	b36393c221f78a5248d462c120bf0a4c
+label	0	UnitChoice	"[\"name:cafe\", \"mg/dl\"]"	566a885891258f6d71f0e0d2a7967c39
+label	0	CsvMap	"date\u001fcaf\u00e9\u001funit"	ab66d2d7802ec2d8210d6b0015b10f38
+label	0	Look	"made-up\u001ecafe\u0301\u001e7"	9092379c079d1f3ff98dd3a01e89bbea
+label	0	LabMap	"[\"made-up\", \"\u6f22\u5b57\", \"mg/dl\", \"\"]"	920dff068126d4a8822914194218a964
+label	0	UnitChoice	"[\"name:\u6f22\u5b57\", \"mg/dl\"]"	ce1d24e6c0e5efbe73ee8d9108dc9f2f
+label	0	CsvMap	"date\u001f\u6f22\u5b57\u001funit"	faa9f95f282b30e7dbfbb66ad5145edd
+label	0	Look	"made-up\u001e\u6f22\u5b57 \ud83d\ude00\u001e7"	7dea109c4257ddc296b3b51625c3e2e9
+label	0	LabMap	"[\"made-up\", \"\ud884\udf50\", \"mg/dl\", \"\"]"	41ebc737a4c77a0ae86641f9b80081db
+label	0	UnitChoice	"[\"name:\ud884\udf50\", \"mg/dl\"]"	1ec5d58b2b0f1304da6090c4da54626e
+label	0	CsvMap	"date\u001f\ud884\udf50\u001funit"	65e8580da6fd6f20d5c663df4fc07d05
+label	0	Look	"made-up\u001e\ud884\udf50\udbff\udffd\u001e7"	1e21b5cc0764e24a0b0962da37fc3ded
+label	0	LabMap	"[\"made-up\", \"say no\", \"mg/dl\", \"\"]"	32303bc41fbe83e090b7009b7232c6f4
+label	0	UnitChoice	"[\"name:say no\", \"mg/dl\"]"	3eea840ed9aaf8dc3245002be7cd7283
+label	0	CsvMap	"date\u001fsay no\u001funit"	7488f193981807d56a1efd0ef45dccf3
+label	0	Look	"made-up\u001esay \"no\"\\ \u007f\u001e7"	c78c1351bf9b49da7435a7e7e4cff7b9
+label	0	LabMap	"[\"made-up\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\", \"\"]"	0132c022408465276dc30546d15f8382
+label	0	UnitChoice	"[\"name:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\"]"	3af8e5c2119a8887984d19a5bef559e4
+label	0	CsvMap	"date\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001funit"	9077cd90116cafba55a83aa3d05dd814
+label	0	Look	"made-up\u001exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001e7"	af37c7680bbc31840f412f63dcc731c2
+label	0	LabMap	"[\"made-up\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\", \"\"]"	046cab6a2b75615f874bfd702f27943a
+label	0	UnitChoice	"[\"name:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\"]"	339bd6892a0a347bb2d9ed63143d8c5b
+label	0	CsvMap	"date\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001funit"	5dcfddfedcca0292109d899be2259fd7
+label	0	Look	"made-up\u001exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001e7"	cccb3d3e00b148bf57877a6681d7935c
+label	0	LabMap	"[\"made-up\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\", \"\"]"	2a9725ffd1ad269bdc29a4fce71ed8d7
+label	0	UnitChoice	"[\"name:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\"]"	5c4fcb051cf2ddf99506911a7ebcbfc1
+label	0	CsvMap	"date\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001funit"	9623c1a82f82ab8dd9b17135f7ab5448
+label	0	Look	"made-up\u001exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001e7"	d1c45598ca2e79cd0e1f58e13c89c512
+label	0	LabMap	"[\"made-up\", \"made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up\", \"mg/dl\", \"\"]"	0cc98a847859cea3746eb7083b45efe1
+label	0	UnitChoice	"[\"name:made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up\", \"mg/dl\"]"	cb9b8ac09381002b99fae412b4bec775
+label	0	CsvMap	"date\u001fmade up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up\u001funit"	66025f6a9ca4493d5eaddbf64a8ed498
+label	0	Look	"made-up\u001emade-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up \u001e7"	01dc88d266be389491f6d301de013705
+label	0	LabMap	"[\"csv\", \"glucose\", \"mmol/l\", \"2345-7\", 3]"	dc92d55b69b81c693cbc2c8ed856ba48
+label	0	LabMap	"[\"csv\", \"glucose\", \"\", \"\"]"	4c979fa8c84531f7ea0426fbed2930f8
+label	0	UnitChoice	"[\"loinc:2345-7\", \"k/ul\"]"	ded7fdbb7c748dab9c4d8109bd435904
+label	0	CsvMap	""	860bed0cf71e096d0b30536f6c65fd74
+label	0	CsvMap	"date\u001fstrasse mg\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	fca8c2f73243477527491708439686d8
+label	0	Look	"made-up"	3be4f670cf8ea2f9ba3a77afef2239e6
+label	0	Look	"date\u001ea\u001eb"	85afeba9e925fa8144eee750819f4c4f
+source	0	""	""
+source	0	" "	""
+source	0	"\t\r\n"	""
+source	0	"\u001c\u001d\u001e\u001f"	""
+source	0	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	""
+source	0	"\u200b"	"7d415532d1edaa50161d20385fc965ce"
+source	0	"\ufeff"	"32ebff0afaad0ea120cee8c627f22f34"
+source	0	"\u0000"	"64ad5b3c44936b56571ab0f4dd708907"
+source	0	"a"	"f7b30dac171428fe161bfdbf9b67bce0"
+source	0	"  a  "	"2dcfb404aa4cfeb420fa7a58cd98b75c"
+source	0	"fhir:Observation/made-up-1"	"b66e14a6663ddfd13460d5149134096a"
+source	0	"labday:2026-01-02|Glucose"	"7201e5ef7cc05f4c65fe2c5bcd3685cf"
+source	0	"A|B"	"c4874ca6edc76a1c8cd1fec66ff30648"
+source	0	"a\u001fb"	"2960937dbee132cd88e33f5d616e4daa"
+source	0	"a\u001eb"	"a9104ec1ec7cc269b84fe1600151c5af"
+source	0	"\u03b2\u2082-microglobulin"	"a3f4d09a2d38075f70d87ea8bb6a007f"
+source	0	"10\u00b3/\u00b5L"	"0f76f484f2fe899e1875081d13681813"
+source	0	"10\u00b3/\u03bcL"	"cce1d42f3ecea2f5c29f36bc7dc267c1"
+source	0	"IBUPROFEN\u0130500"	"a820ade341d495b2cc43522a3e4266d0"
+source	0	"caf\u00e9"	"bdd606da963a23ae7b0f8c0f6c8c54a2"
+source	0	"cafe\u0301"	"8060b4920d55ffb6d96474b9437f3b35"
+source	0	"\u6f22\u5b57 \ud83d\ude00"	"54b464fe56bc7212b5d69d9f5f7aa39c"
+source	0	"\ud884\udf50\udbff\udffd"	"d47ed48097862e877f917f81b4950773"
+source	0	"say \"no\"\\ \u007f"	"41b8c81ebc1fdaf4564e1c82cd33e15d"
+source	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"be70654c9b8e9d340144bfdf96b1e4bd"
+source	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"bdcbe7e7f4cba4cf7e31e23825a4566d"
+source	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"1b434b12a203272f6e212925a2baf129"
+source	0	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	"e442ded9b33d34d79c153a4302089efc"
+document	0	0	15f66eb75055ba5a59379e98f87c3b2d
+document	0	1	7b23c768e1266a61bfc1378a1483d756
+document	0	63	fa82b98988fd30c289110af2c1fe7c24
+document	0	64	de67932ad28335c0d857fea05f8a2109
+document	0	65	0e75e5cc338ae8f244bb65f72bd9cc51
+document	0	65535	d11fd37c16d72bff5acc5ea173d43c53
+document	0	65536	1128696005fc72e4f1f0896533252be2
+document	0	65537	8e49a73a9c2a632b56ba688bf681a5d4
+document	0	200000	1f969f944b1112897f45a15b8161b9af
+uid	0	"1|"	"411575bf8cb7eb1b5690421eaa612dd6@sanguity"
+uid	0	"0|dose"	"4cbd749f8c9ab2d5ebbda01da03e24fb@sanguity"
+uid	0	"12|a|b"	"4c16e5926dcda9ebecdb26438c87cb4c@sanguity"
+uid	0	"100000000000000000000|made-up"	"35c6bc34856bdce50d7f54e444719a89@sanguity"
+uid	0	"3|"	"b5803a188ff591d56173d848eea2e83d@sanguity"
+uid	0	"3| "	"8f7f4b7d1ed91a65dc3c8546961914ca@sanguity"
+uid	0	"3|\t\r\n"	"833e3f4bcb1aa1dfbd15ca399bd3fe11@sanguity"
+uid	0	"3|\u001c\u001d\u001e\u001f"	"fc6ae0feb653c1948d9db42cd3a138d4@sanguity"
+uid	0	"3|\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	"8afbc67a2be8691181664e060d45517e@sanguity"
+uid	0	"3|\u200b"	"5265d9b864d2a9ed65479de3bcb5a511@sanguity"
+uid	0	"3|\ufeff"	"8730f5426c728a5ccccfdf32181bebfd@sanguity"
+uid	0	"3|\u0000"	"8743ce6053ca355274510fa4639df493@sanguity"
+uid	0	"3|a"	"f5ca93ef59a7d3122bccfa403cc3e15d@sanguity"
+uid	0	"3|  a  "	"74dfa82d44040cdfd0d8d9dfe70d643c@sanguity"
+uid	0	"3|fhir:Observation/made-up-1"	"e8e7eed1acd6b05d15a8c73fdb65d74e@sanguity"
+uid	0	"3|labday:2026-01-02|Glucose"	"a078e18ecd62004d45afcbc7eacdb0c8@sanguity"
+uid	0	"3|A|B"	"f9aa8619f5ea0583010172ec9a2d2692@sanguity"
+uid	0	"3|a\u001fb"	"8c3c8c448f8af7228af3069452cd16ad@sanguity"
+uid	0	"3|a\u001eb"	"ff7c815a2adf7312159679d6fee2b69b@sanguity"
+uid	0	"3|\u03b2\u2082-microglobulin"	"1908ab7a5371ddc83e0729f66b0d57b8@sanguity"
+uid	0	"3|10\u00b3/\u00b5L"	"5f7747418ec39ebe748507e4ffdeff7e@sanguity"
+uid	0	"3|10\u00b3/\u03bcL"	"2a25a956c090f8cf7f18a3629de409e0@sanguity"
+uid	0	"3|IBUPROFEN\u0130500"	"f2a70e061bd157e39d5371fc75a7bbcf@sanguity"
+uid	0	"3|caf\u00e9"	"a6bb7585a183cc0d714fc96e4401928b@sanguity"
+uid	0	"3|cafe\u0301"	"ab496a060a581906e3e00945f55c4b46@sanguity"
+uid	0	"3|\u6f22\u5b57 \ud83d\ude00"	"10c327251e01409e2ffde0738f83cf8c@sanguity"
+uid	0	"3|\ud884\udf50\udbff\udffd"	"46a421dab371628c200d874d2c4bd1e4@sanguity"
+uid	0	"3|say \"no\"\\ \u007f"	"4523a7a375fd01775fa036c946bed80d@sanguity"
+uid	0	"3|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"42cc56f75c307dd0e9301d5145e9339c@sanguity"
+uid	0	"3|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"2ec17f1f2c676deaed6d14f435a63220@sanguity"
+uid	0	"3|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"a541d34a4d0717e1b7b9f79b27391989@sanguity"
+uid	0	"3|made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	"7508b75fb38dd27953e1925cec73cfbe@sanguity"
+tag	0	""	f61102eb4405f975
+tag	0	" "	17a7c6fbb02d540c
+tag	0	"\t\r\n"	3622bd6189851c66
+tag	0	"\u001c\u001d\u001e\u001f"	2048652494d44c5f
+tag	0	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	8e57af1ca7b408ab
+tag	0	"\u200b"	95b507e6caaea699
+tag	0	"\ufeff"	5d78bbdd7b66a19e
+tag	0	"\u0000"	7a8693ff4dd74888
+tag	0	"a"	6f73b38623acc1f5
+tag	0	"  a  "	2d9d3ba483b62687
+tag	0	"fhir:Observation/made-up-1"	feefaa1da254f1ae
+tag	0	"labday:2026-01-02|Glucose"	97e7d8480577133b
+tag	0	"A|B"	10ffd17a6955ae10
+tag	0	"a\u001fb"	bf194b59f90b3500
+tag	0	"a\u001eb"	62f3c5da343f342c
+tag	0	"\u03b2\u2082-microglobulin"	26a343d7d3377fb9
+tag	0	"10\u00b3/\u00b5L"	43bbc565b99a98aa
+tag	0	"10\u00b3/\u03bcL"	c56201e11578bdd2
+tag	0	"IBUPROFEN\u0130500"	de76873cc9b0c3f5
+tag	0	"caf\u00e9"	257bc47306bc549e
+tag	0	"cafe\u0301"	08c100d35b0327a4
+tag	0	"\u6f22\u5b57 \ud83d\ude00"	c31d490a4e9bd62c
+tag	0	"\ud884\udf50\udbff\udffd"	fdde7f338d05b9ca
+tag	0	"say \"no\"\\ \u007f"	d35e8381f043e3af
+tag	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	90abafb3e3959038
+tag	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	2037fdaaf5848b73
+tag	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	e8fc359b3b3bce99
+tag	0	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	579a9d5ddf773845
+account	0	1	68fbc5e276c060008877ea7f10d59900ba09900ef75fbf185d9a88d4c898ec66
+account	0	2	f7dd330feb9fdda5b2ce56f88a1cf04174bd49e28a9475b9f47803bf35d6c354
+account	0	10	7955c4706f9a8fea6958e1f599364b19bc95b7c8bd62fad3ff490bfee1088df6
+account	0	42	8eea783a8cdcf8b17378f9f71bd8e7157e75ececfd4ef3e9dc2f62859cc7ee27
+account	0	9223372036854775807	ab12df6dfae6d03a3b9d857e725fbf436fc903c09b59c04176d4074a6908e621
+account	0	1000000000000000000000000000000	6b7ac6f6f9869b21fea5e7a1017452d29d0e73caed2ddde48515b03c6d24819a
+pepper	1	6333838b14b87d5bd60d60745aebd0c6858354298e335906bea2497a71832e85
+label	1	EditTarget	""	56a815d3ab1df1cf0ed0b698f1c99a9e
+label	1	CostMark	""	1202ffdff6ba8e552413c56dbfd998c8
+label	1	EditTarget	" "	ea5696fb4bc705b649e92a4bb0e920db
+label	1	CostMark	" "	301362ee2fb032b822e06168d2b75145
+label	1	EditTarget	"\t\r\n"	e44986e5c0871b126b988bee3e527d62
+label	1	CostMark	"\t\r\n"	cf5513cd751afc3cabdbe2d76447dc66
+label	1	EditTarget	"\u001c\u001d\u001e\u001f"	fad016ee3277af06af35f0b05e8f7ea2
+label	1	CostMark	"\u001c\u001d\u001e\u001f"	a36a62fc7b7bdcf2f0ed2945005657a8
+label	1	EditTarget	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	1ed4e2ad0f8fa7ebea26f6e06066a0bb
+label	1	CostMark	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	4c522e98f7553b9fa4f2051e8f7b78e2
+label	1	EditTarget	"\u200b"	8206506734c1b52e05d4824aedd279a3
+label	1	CostMark	"\u200b"	eb0cced4f74a9bfc735e0b42957928eb
+label	1	EditTarget	"\ufeff"	c2a33266c22e5c7de731be4da0862c6b
+label	1	CostMark	"\ufeff"	443d8fc05b4488bd902934bd8aae42eb
+label	1	EditTarget	"\u0000"	a4825c23eaf7ab2f6ab18e4643b1f9a6
+label	1	CostMark	"\u0000"	8953b6db86611a329972d27261f5abde
+label	1	EditTarget	"a"	5dfce9066b5d629a5cab0fc84b817f7c
+label	1	CostMark	"a"	fa52243524eb4e56c175a9c3382a3bb5
+label	1	EditTarget	"  a  "	3b96cbcac2bfc8e319329791b65fc8a9
+label	1	CostMark	"  a  "	58b15ff213733a4f15caedbfb00c8317
+label	1	EditTarget	"fhir:Observation/made-up-1"	1b5be96d977b79d22312b3dc892ea7e7
+label	1	CostMark	"fhir:Observation/made-up-1"	9c39c00dc51998d62d6de0aa62ba5ea7
+label	1	EditTarget	"labday:2026-01-02|Glucose"	69a5227a30cb1bc020576bbf053f02a2
+label	1	CostMark	"labday:2026-01-02|Glucose"	4ca919bdf6a6185a796474db3b75443f
+label	1	EditTarget	"A|B"	6b7f335b855bf8d18a838cafa5a3d663
+label	1	CostMark	"A|B"	621d75c9fa92fda547fec441799cd2f8
+label	1	EditTarget	"a\u001fb"	e489cc7ef09f5fd5dae36af05f130945
+label	1	CostMark	"a\u001fb"	59219e8b4a2a929405dfa40a1974fd80
+label	1	EditTarget	"a\u001eb"	1596727d0007a5de5a565bffb174e9bd
+label	1	CostMark	"a\u001eb"	633d5fb1c9a92c46e95329966df5ad7b
+label	1	EditTarget	"\u03b2\u2082-microglobulin"	4c3eaf9846ee0e723c22251fe507c02c
+label	1	CostMark	"\u03b2\u2082-microglobulin"	cccda1ba94b7f46232f3f552eae0d18b
+label	1	EditTarget	"10\u00b3/\u00b5L"	722f1c8ab028a6138f303cd49d071c6b
+label	1	CostMark	"10\u00b3/\u00b5L"	cf638a5f3f4e6df367d7190483e5d5d9
+label	1	EditTarget	"10\u00b3/\u03bcL"	b656b01aebe75ba55a55fa8d1468132c
+label	1	CostMark	"10\u00b3/\u03bcL"	93cb039046e9ad65260561852a23b58a
+label	1	EditTarget	"IBUPROFEN\u0130500"	a7fde1ba4050e964af1e07986c774d96
+label	1	CostMark	"IBUPROFEN\u0130500"	0a5fa4449411d58b45889bc8c95843fc
+label	1	EditTarget	"caf\u00e9"	303dcf68b9823747d8d349ef5cd63445
+label	1	CostMark	"caf\u00e9"	cee828118796c335dbf77008995208ba
+label	1	EditTarget	"cafe\u0301"	279a8a87332cf249a296e10702d3b1fd
+label	1	CostMark	"cafe\u0301"	a8bb9678818f874aa26d8f4dd67080b9
+label	1	EditTarget	"\u6f22\u5b57 \ud83d\ude00"	0afe7721f61508ef9e66b3edb06d59ea
+label	1	CostMark	"\u6f22\u5b57 \ud83d\ude00"	89d31769f0142c3bff6ae050522bd373
+label	1	EditTarget	"\ud884\udf50\udbff\udffd"	f2a9e7cc4eda64a8e6e591489ea9f026
+label	1	CostMark	"\ud884\udf50\udbff\udffd"	f9d754e5ed80fe7b6bf7ccb26ede9867
+label	1	EditTarget	"say \"no\"\\ \u007f"	8855564dbbdae8134a67e0aeb8d1e7af
+label	1	CostMark	"say \"no\"\\ \u007f"	9519da3361a81023418a6064b9010b3e
+label	1	EditTarget	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	556c359e41dae81754f495c187d15a6a
+label	1	CostMark	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	3c621ff6a3bf30d43d9102865bf2ba4b
+label	1	EditTarget	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	e2f71d7dcd96b06c9240ca94c4678508
+label	1	CostMark	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	d93d126be8d0eaf724a52b00cad4be29
+label	1	EditTarget	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	ee63c23481bc23fd0fc0e613092193c5
+label	1	CostMark	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	8a2b80e55ee3922dfd83ef29384a9e0d
+label	1	EditTarget	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	1adaf1bb5207437caa66434ac4710224
+label	1	CostMark	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	16fc16613adb5e28f68271db63cd280c
+label	1	SameResult	"pt\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001ept\u001fn:glucose\u001fmmol/l\u001f2026-01-02T03:04:05+00:00\u001f5"	4144e7d20f70d4a0184d431cc9f31683
+label	1	SameResult	"pt\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001ept\u001fn:glucose\u001fmmol/l\u001f2026-01-02T03:04:05+00:00\u001f5"	4144e7d20f70d4a0184d431cc9f31683
+label	1	SameResult	"pt\u001fn:i\u0307ron\u001fug/dl\u001f2026-01-02\u001f1e+16\u001ept\u001fn:\u03b2\u2082\u001f\u001f2026-01-02\u001f"	5b5e86d014f0e70d81a063182f31f443
+label	1	SameResult	"pt\u001fn:\u03b2\u2082\u001f\u001f2026-01-02\u001f\u001ept\u001fn:\u03b2\u2082\u001f\u001f2026-01-02\u001f"	4724e4717cc5a48b31ce60e74d1c0140
+label	1	SameResult	"\u001e"	4b3c05e0e7012c0066aff5be7cd709bd
+label	1	SameResult	"a\u001ez"	9a9d0e354b5887c1ceeece749f9fc785
+label	1	SameResult	"\uffff\u001e\ud800\udc00"	59b6724824febe9cf1eec039662847db
+label	1	SameResult	"pt\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001fimp\u001f3\u001ept\u001fmade-up|mg/dL\u001fmg/dl\u001f2026-01-02\u001f5,0\u001fimp\u001f7"	1bb7d1e20d84ef16a4da0983378a9cbb
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e\u001e7"	84f16524abf443ce77f425030f259cc8
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e \u001e7"	f58434e66ef056681d37e7d7639ddff7
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e\t\r\n\u001e7"	3a8a0ddc4fadb9e928f580889d241b8b
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e\u001c\u001d\u001e\u001f\u001e7"	8ff5641a636ece20f0153dda2387b985
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\u001e7"	ab2f6b63c76746b8cfb738e363e88791
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e\u200b\u001e7"	0f4f3fb2136976ca940d4eeab4e489f2
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e\ufeff\u001e7"	45eb20f9eca6aec848c95dca5e9e7760
+label	1	LabMap	"[\"made-up\", \"\", \"mg/dl\", \"\"]"	ed2c4d9d8fdab716df40550a3ba02e39
+label	1	UnitChoice	"[\"name:\", \"mg/dl\"]"	651ebc7b8a6f1d1977b2ea5b68be15e5
+label	1	CsvMap	"date\u001f\u001funit"	a8de9224b6d3613ca84f3bd55af25e0a
+label	1	Look	"made-up\u001e\u0000\u001e7"	7977cebf81a5ef57fe29339b373a824d
+label	1	LabMap	"[\"made-up\", \"a\", \"mg/dl\", \"\"]"	254752fca69acb85e820982622ca44d7
+label	1	UnitChoice	"[\"name:a\", \"mg/dl\"]"	1b768bb61ec881c69b14985320427a35
+label	1	CsvMap	"date\u001fa\u001funit"	1e05ec5be8183eb932dbae7638629a01
+label	1	Look	"made-up\u001ea\u001e7"	12c52fec786ef420f76b40498c40bc83
+label	1	LabMap	"[\"made-up\", \"a\", \"mg/dl\", \"\"]"	254752fca69acb85e820982622ca44d7
+label	1	UnitChoice	"[\"name:a\", \"mg/dl\"]"	1b768bb61ec881c69b14985320427a35
+label	1	CsvMap	"date\u001fa\u001funit"	1e05ec5be8183eb932dbae7638629a01
+label	1	Look	"made-up\u001e  a  \u001e7"	8351a2ba858ce6284b8815d49db31bd0
+label	1	LabMap	"[\"made-up\", \"fhir observation made up 1\", \"mg/dl\", \"\"]"	10208060188e250718240b94c0d668f9
+label	1	UnitChoice	"[\"name:fhir observation made up 1\", \"mg/dl\"]"	dac8eeab8d784bf43210c4d6e9cc1062
+label	1	CsvMap	"date\u001ffhir observation made up 1\u001funit"	04f0a787d6d071663381d64d42dfcd10
+label	1	Look	"made-up\u001efhir:Observation/made-up-1\u001e7"	20714ffda391a1a3d4d1818d71907c93
+label	1	LabMap	"[\"made-up\", \"labday 2026 01 02 glucose\", \"mg/dl\", \"\"]"	5d0f72b6524dc6b99f144216e0ee9508
+label	1	UnitChoice	"[\"name:labday 2026 01 02 glucose\", \"mg/dl\"]"	717d369e9596d20c903a7289a84cd855
+label	1	CsvMap	"date\u001flabday 2026 01 02 glucose\u001funit"	dfd624b17703ea937adf0d3c2edd079e
+label	1	Look	"made-up\u001elabday:2026-01-02|Glucose\u001e7"	e7502ba46e24575d2c9abad352531fbe
+label	1	LabMap	"[\"made-up\", \"a b\", \"mg/dl\", \"\"]"	ebd38d8d94283a963b9f03dd8b928103
+label	1	UnitChoice	"[\"name:a b\", \"mg/dl\"]"	3e12f2bd8cf0a90f815964d75dfd3379
+label	1	CsvMap	"date\u001fa b\u001funit"	f5822924e6bc88151c85b90270428121
+label	1	Look	"made-up\u001eA|B\u001e7"	3ec9cbebfd4edb18596f8c71010846f5
+label	1	LabMap	"[\"made-up\", \"a b\", \"mg/dl\", \"\"]"	ebd38d8d94283a963b9f03dd8b928103
+label	1	UnitChoice	"[\"name:a b\", \"mg/dl\"]"	3e12f2bd8cf0a90f815964d75dfd3379
+label	1	CsvMap	"date\u001fa b\u001funit"	f5822924e6bc88151c85b90270428121
+label	1	Look	"made-up\u001ea\u001fb\u001e7"	86a4c20bfc57f76bb58926a34b16de13
+label	1	LabMap	"[\"made-up\", \"a b\", \"mg/dl\", \"\"]"	ebd38d8d94283a963b9f03dd8b928103
+label	1	UnitChoice	"[\"name:a b\", \"mg/dl\"]"	3e12f2bd8cf0a90f815964d75dfd3379
+label	1	CsvMap	"date\u001fa b\u001funit"	f5822924e6bc88151c85b90270428121
+label	1	Look	"made-up\u001ea\u001eb\u001e7"	321e9a9e99c43542e0a555f8b2fbfd32
+label	1	LabMap	"[\"made-up\", \"\u03b2\u2082 microglobulin\", \"mg/dl\", \"\"]"	6392f01db018ff2519fc4e7ab0a86a66
+label	1	UnitChoice	"[\"name:\u03b2\u2082 microglobulin\", \"mg/dl\"]"	4f055b2bdb82419f335595b99ebfbf5c
+label	1	CsvMap	"date\u001f\u03b22 microglobulin\u001funit"	fd687571408d3018ae762e78d3553a6b
+label	1	Look	"made-up\u001e\u03b2\u2082-microglobulin\u001e7"	fa3003cda98c88bf6778c4a6786773b4
+label	1	LabMap	"[\"made-up\", \"10\u00b3 \u00b5l\", \"mg/dl\", \"\"]"	66ecf6cef7da2818755b1ae69af87a0e
+label	1	UnitChoice	"[\"name:10\u00b3 \u00b5l\", \"mg/dl\"]"	1ab483bf436f736883a1a30f418aeef3
+label	1	CsvMap	"date\u001f103 \u03bcl\u001funit"	6e0437f32467fe32b4378a6cb79d14d0
+label	1	Look	"made-up\u001e10\u00b3/\u00b5L\u001e7"	e209a00daef0beba50781cd54342e9ae
+label	1	LabMap	"[\"made-up\", \"10\u00b3 \u03bcl\", \"mg/dl\", \"\"]"	5c80e56cb133b5a55650fe82bdb93ff2
+label	1	UnitChoice	"[\"name:10\u00b3 \u03bcl\", \"mg/dl\"]"	6ba83628955b082d96278a9a5719a7fa
+label	1	CsvMap	"date\u001f103 \u03bcl\u001funit"	6e0437f32467fe32b4378a6cb79d14d0
+label	1	Look	"made-up\u001e10\u00b3/\u03bcL\u001e7"	b8a81d6fb091134120b37e39da66c152
+label	1	LabMap	"[\"made-up\", \"ibuprofeni 500\", \"mg/dl\", \"\"]"	d5fa7dab989c8fef52a07e9f6f5752d8
+label	1	UnitChoice	"[\"name:ibuprofeni 500\", \"mg/dl\"]"	149a10d23cbe35ea916bb8c22de5b696
+label	1	CsvMap	"date\u001fibuprofeni\u0307500\u001funit"	af4cf6e467b23aceac91d9b14c6aefda
+label	1	Look	"made-up\u001eIBUPROFEN\u0130500\u001e7"	8bd9209454384826bf5daef5eb4420a2
+label	1	LabMap	"[\"made-up\", \"caf\u00e9\", \"mg/dl\", \"\"]"	27b5ba92515c8783f5c4230b36b236d4
+label	1	UnitChoice	"[\"name:caf\u00e9\", \"mg/dl\"]"	80e409c1a19ec9dc4b0e22dca9c9f07b
+label	1	CsvMap	"date\u001fcaf\u00e9\u001funit"	16906b7f46ca8e637697db3f7508f956
+label	1	Look	"made-up\u001ecaf\u00e9\u001e7"	ef3716f54b2758bdef1adbfbeec8b63c
+label	1	LabMap	"[\"made-up\", \"cafe\", \"mg/dl\", \"\"]"	00b8a16ed0724ab1474aed498d0466cf
+label	1	UnitChoice	"[\"name:cafe\", \"mg/dl\"]"	af0318b9ab96502c6e4ab3f0061e6726
+label	1	CsvMap	"date\u001fcaf\u00e9\u001funit"	16906b7f46ca8e637697db3f7508f956
+label	1	Look	"made-up\u001ecafe\u0301\u001e7"	c5767ccb878b1de45af0b5ea5d4238c0
+label	1	LabMap	"[\"made-up\", \"\u6f22\u5b57\", \"mg/dl\", \"\"]"	f08d761152eed484fd0646053154388e
+label	1	UnitChoice	"[\"name:\u6f22\u5b57\", \"mg/dl\"]"	d8bec7001e2239379bd575498b25324c
+label	1	CsvMap	"date\u001f\u6f22\u5b57\u001funit"	96cc64d2fce5718dabd6ae0873b69c08
+label	1	Look	"made-up\u001e\u6f22\u5b57 \ud83d\ude00\u001e7"	cb9478505d783082b99a2770d4bfd8e4
+label	1	LabMap	"[\"made-up\", \"\ud884\udf50\", \"mg/dl\", \"\"]"	81dcd1dc648e2afa9cfc8ea817f630a9
+label	1	UnitChoice	"[\"name:\ud884\udf50\", \"mg/dl\"]"	8d62f917cc788a46402da07d41b5c229
+label	1	CsvMap	"date\u001f\ud884\udf50\u001funit"	d35ef81115b3defcefae644d1c3aca36
+label	1	Look	"made-up\u001e\ud884\udf50\udbff\udffd\u001e7"	9f155e022321be3901429a13113f3f56
+label	1	LabMap	"[\"made-up\", \"say no\", \"mg/dl\", \"\"]"	9afd6783d9a595710adab351ee8699b7
+label	1	UnitChoice	"[\"name:say no\", \"mg/dl\"]"	13c86a0c3a6325a7d9cb43a47f7ac884
+label	1	CsvMap	"date\u001fsay no\u001funit"	60d5e30f2e1e8ad85aaeb80778ba9a00
+label	1	Look	"made-up\u001esay \"no\"\\ \u007f\u001e7"	554212c804dabdb5f69f41fbe763d02b
+label	1	LabMap	"[\"made-up\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\", \"\"]"	77d584d9c85679b3448aaea21eb212b3
+label	1	UnitChoice	"[\"name:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\"]"	c844628af8762ddf5bfc059259fdbd9d
+label	1	CsvMap	"date\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001funit"	a24a06a1ec6aef1b817aeab5ded182d5
+label	1	Look	"made-up\u001exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001e7"	f0b94c50d2bb515e0fac669e1b18472d
+label	1	LabMap	"[\"made-up\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\", \"\"]"	2133bb0d5bd71256b7c793c32e3d911a
+label	1	UnitChoice	"[\"name:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\"]"	a4485fb26448cbfdcee7c5c2e2f1c043
+label	1	CsvMap	"date\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001funit"	353a6a73abeb258ad08a57d886d8e8b9
+label	1	Look	"made-up\u001exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001e7"	2b9dbe849af5588444fb3bc3d86a1f64
+label	1	LabMap	"[\"made-up\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\", \"\"]"	6d1e9d01766a63492090465a90dbb369
+label	1	UnitChoice	"[\"name:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"mg/dl\"]"	89cc1bfacff6e4fe834ecc87f2ea63af
+label	1	CsvMap	"date\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001funit"	1360cf74b7c58317b3268f7459a04648
+label	1	Look	"made-up\u001exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u001e7"	bf77ab63d7335f5468e04012eb56062d
+label	1	LabMap	"[\"made-up\", \"made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up\", \"mg/dl\", \"\"]"	3ef2021576269510cea432e641651d27
+label	1	UnitChoice	"[\"name:made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up\", \"mg/dl\"]"	b0169a53f565f29c627be4a6fac3e8e9
+label	1	CsvMap	"date\u001fmade up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up made up\u001funit"	969960fdbbed38e1dad0da4e19369289
+label	1	Look	"made-up\u001emade-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up \u001e7"	26effba4c4c7485be3e6aa5a10d7b5cc
+label	1	LabMap	"[\"csv\", \"glucose\", \"mmol/l\", \"2345-7\", 3]"	c332a4c0cf10081c29d9b58ebe0a1658
+label	1	LabMap	"[\"csv\", \"glucose\", \"\", \"\"]"	a5b7b057966ea74caf018ac1f8a8169b
+label	1	UnitChoice	"[\"loinc:2345-7\", \"k/ul\"]"	e845d1b4be0f8adb877a25fe159c9522
+label	1	CsvMap	""	e4171f05ffa9b782200d83f445161f73
+label	1	CsvMap	"date\u001fstrasse mg\u001fxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	37c58e472b75b0eadb2d7a10b63e8253
+label	1	Look	"made-up"	886dfd618bc9a4a384ce9b88be7c2249
+label	1	Look	"date\u001ea\u001eb"	858093f4ad0c3665190e2d5854bcd5fa
+source	1	""	""
+source	1	" "	""
+source	1	"\t\r\n"	""
+source	1	"\u001c\u001d\u001e\u001f"	""
+source	1	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	""
+source	1	"\u200b"	"5f7e7f8686e1ef74b4d004e24c56f265"
+source	1	"\ufeff"	"c533e4c514c85f942106e240306f408c"
+source	1	"\u0000"	"7a385326e9bf9380d80dbe5ffacdbff1"
+source	1	"a"	"55f6425f7adee1436e409900fc36b349"
+source	1	"  a  "	"b16b7d259377302310636ea1809e4f10"
+source	1	"fhir:Observation/made-up-1"	"c7598236cc3b407204592a80afbbd27b"
+source	1	"labday:2026-01-02|Glucose"	"efec17ab4ea74f341c78ab96ebf481fc"
+source	1	"A|B"	"9019c53784ac715cd292900ad3101a42"
+source	1	"a\u001fb"	"a40f55c1ecbe3c06fcb55a3d0b231954"
+source	1	"a\u001eb"	"95dba03166a0e7fe906d204cb7562b53"
+source	1	"\u03b2\u2082-microglobulin"	"6f26248779a354b7705cccd159736df1"
+source	1	"10\u00b3/\u00b5L"	"331c6a6ee0420a30db4b512824650110"
+source	1	"10\u00b3/\u03bcL"	"2b7d20e44a57c4bf2f2b6cd60d6f94e5"
+source	1	"IBUPROFEN\u0130500"	"1a191da35efda238d82ac136971085fc"
+source	1	"caf\u00e9"	"bea96817f7f01072b6bf0ad143147b05"
+source	1	"cafe\u0301"	"e9e3aeb58328749155fe1c65e2309aab"
+source	1	"\u6f22\u5b57 \ud83d\ude00"	"6385694106433b2d3fddcfe33f48e2b0"
+source	1	"\ud884\udf50\udbff\udffd"	"d88cf462dbb7c834719307180f3034ab"
+source	1	"say \"no\"\\ \u007f"	"2f117505c89001d4eb15189c7e52c81a"
+source	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"c98c0ace36d863509f5935fd595a5f42"
+source	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"5f83b29ed9e316329051d15df3c8b066"
+source	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"611b1fbda37f3be74aef51d56893cf39"
+source	1	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	"9eccbdb6130a90ae907ffc2a8201a0b1"
+document	1	0	79df53d4fec3c9a1c9a3abdce4864c33
+document	1	1	8b7b957efbcc5ae798f7134dcc8c248a
+document	1	63	449c7a87bedd1268df6e2226d4da35aa
+document	1	64	349526f3b2579a49477afc446ba71b6d
+document	1	65	f3f8c63a6703f0c1fa1acddfe4cd5a4e
+document	1	65535	a447393b1867a9c7f61aa4649fc32089
+document	1	65536	eaf5d95c7b7f93da41ee5620330e5d0f
+document	1	65537	f27e30a9f70fb98eab1f56997c201bd3
+document	1	200000	39264f1ef16a715f4ec9965fb3d79f34
+uid	1	"1|"	"86ae2333c4435211448493dc408a1131@sanguity"
+uid	1	"0|dose"	"0cc6853e5a0dc05374536b589b937969@sanguity"
+uid	1	"12|a|b"	"ec1ada01f35b75a179528933ee0e247d@sanguity"
+uid	1	"100000000000000000000|made-up"	"69e073282368a17a141476e172271f74@sanguity"
+uid	1	"3|"	"b3c08aecd12cde67fba634ff4fbcffe3@sanguity"
+uid	1	"3| "	"eb5ba7565c15d375fd3a69e2077dd029@sanguity"
+uid	1	"3|\t\r\n"	"913f3a12b8ee37a2b6a826fb23723b6e@sanguity"
+uid	1	"3|\u001c\u001d\u001e\u001f"	"363dc6eef74cee69d3d3ae4e328e1b13@sanguity"
+uid	1	"3|\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	"63f829d7d36d3a8d0719b06c55b5232b@sanguity"
+uid	1	"3|\u200b"	"aa767b6a556802ac304a0518408c7497@sanguity"
+uid	1	"3|\ufeff"	"6bf71be2e85c893c531da65abdd2a1fc@sanguity"
+uid	1	"3|\u0000"	"a8e968c54887a68101ca19b041b10e3d@sanguity"
+uid	1	"3|a"	"af51438345b593e38d727ea4a29f0616@sanguity"
+uid	1	"3|  a  "	"3fd112533f8a95d3b9f733b5c9426bc6@sanguity"
+uid	1	"3|fhir:Observation/made-up-1"	"66e7130f128bc0624111198f5b048e0b@sanguity"
+uid	1	"3|labday:2026-01-02|Glucose"	"67843f3af81694d7d4548ad4283ef711@sanguity"
+uid	1	"3|A|B"	"76b39cc46e07bbf38ec3dd2d7b6960a8@sanguity"
+uid	1	"3|a\u001fb"	"6d38c95332b511919c05d36335bd1398@sanguity"
+uid	1	"3|a\u001eb"	"c8d6d566df6e94233c3670f63c0d8af1@sanguity"
+uid	1	"3|\u03b2\u2082-microglobulin"	"be3d4e46ea2d332f68bfcbfb20b1ac81@sanguity"
+uid	1	"3|10\u00b3/\u00b5L"	"36c8763d780a356dff69ae97c6f5553f@sanguity"
+uid	1	"3|10\u00b3/\u03bcL"	"42b91e500af8f403b1b98a9d47f7f759@sanguity"
+uid	1	"3|IBUPROFEN\u0130500"	"fe7d2021ba579672b6478dce965052ae@sanguity"
+uid	1	"3|caf\u00e9"	"b62d0b1e529842b519a56b18e29754eb@sanguity"
+uid	1	"3|cafe\u0301"	"0c7a88fa54a45d303193100b29e126fa@sanguity"
+uid	1	"3|\u6f22\u5b57 \ud83d\ude00"	"29a451101280d9e93872030633c5cc22@sanguity"
+uid	1	"3|\ud884\udf50\udbff\udffd"	"e14caed675c3265e7f7f2d72bf4dcfc5@sanguity"
+uid	1	"3|say \"no\"\\ \u007f"	"f852c69d580201cb63d41925f395e88d@sanguity"
+uid	1	"3|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"076f58a623f1d1cd216d5c08733452eb@sanguity"
+uid	1	"3|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"f362dff11da53b4f45109acd8b7b4d35@sanguity"
+uid	1	"3|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	"82685b89a66c356963d6828392bf1633@sanguity"
+uid	1	"3|made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	"89bfa44f981b3506c6f4b28e1fe21260@sanguity"
+tag	1	""	51ccf71dacfa0afc
+tag	1	" "	5fb2649bb63409d9
+tag	1	"\t\r\n"	bf6dcf9f5056030a
+tag	1	"\u001c\u001d\u001e\u001f"	0c8308a3dbcf02fb
+tag	1	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	ddb4bda566b678a3
+tag	1	"\u200b"	804f5ed018b44689
+tag	1	"\ufeff"	af6721c6d256efb3
+tag	1	"\u0000"	ae1e0280c90828f0
+tag	1	"a"	a614b176200e2337
+tag	1	"  a  "	a75abb648db2276f
+tag	1	"fhir:Observation/made-up-1"	0f354e762d45b709
+tag	1	"labday:2026-01-02|Glucose"	6a09982fc9b114bd
+tag	1	"A|B"	8e73dfd65f4a6650
+tag	1	"a\u001fb"	08e5133c78f2bf5c
+tag	1	"a\u001eb"	3418f5c690b29f35
+tag	1	"\u03b2\u2082-microglobulin"	636c589360ec1adc
+tag	1	"10\u00b3/\u00b5L"	f8f1d8194b56f72f
+tag	1	"10\u00b3/\u03bcL"	e03b6ff134c314d0
+tag	1	"IBUPROFEN\u0130500"	3474c115e4a3966c
+tag	1	"caf\u00e9"	5126117a64e886fa
+tag	1	"cafe\u0301"	1d5888dcc1fe72ce
+tag	1	"\u6f22\u5b57 \ud83d\ude00"	d985aa0af122bd10
+tag	1	"\ud884\udf50\udbff\udffd"	4601dfc01a2fb154
+tag	1	"say \"no\"\\ \u007f"	cf5313074ae9dbbf
+tag	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	96f4faa9219cdd2f
+tag	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	84a83fc6d7f8a6cc
+tag	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	3a12fe7137f1a54d
+tag	1	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	b4210ff01ebd8f18
+account	1	1	b2df24031f56d2b17ea46cf7cfdcb7d468beaa64d359dffd1feea7831439b69d
+account	1	2	cbdb05eeaa5c449b51a92f3092c4c084c58b2b362ef944f554e58103b5928c75
+account	1	10	8c36972b897023d95111c58b0faacc3fe244e4773bb952c6231e8289d121896d
+account	1	42	1fb34643db101de3099dc112a30d3131c95584e27eaa1663080c59179bd3f890
+account	1	9223372036854775807	1bed900d2528eaf39ddcdfdaa7c1375813b6db053b69d29fccab6a8417919506
+account	1	1000000000000000000000000000000	7bc50cb4b68bf97f93ac1088bf9cfea4998bce95f0e21d82fcd0155a0ac5b246
+key	0	000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+name	0	""	b8ccdee70dccfbb58240688735d71e6c
+name	0	" "	56f9dcdd8601cee4ed3a69f976eaafe2
+name	0	"\t\r\n"	480438deb16974f8a42054d5563781ac
+name	0	"\u001c\u001d\u001e\u001f"	ed5692907d8288d4aa7eb1fda6a0a551
+name	0	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	5bd4c3c3f82f70e92f2a6f7b9b91f0a0
+name	0	"\u200b"	12d34e295013d6ed43b6af7dacb311f4
+name	0	"\ufeff"	13fa32e2009c84239a615502378de389
+name	0	"\u0000"	d7eab25a767a2f9c20d1d383ccb7e3cb
+name	0	"a"	e3af75dc4a70556962ba616d7a724232
+name	0	"  a  "	e2a54e279e7329173db95cd5e069f2eb
+name	0	"fhir:Observation/made-up-1"	ef6154258ea42c7f54913264c65a0e73
+name	0	"labday:2026-01-02|Glucose"	51e66bb7bdcbde37a3b319e65c41d4cf
+name	0	"A|B"	3e9e5e59f475bfe042b077dc99facceb
+name	0	"a\u001fb"	7905f3ed259fe878df39958ab3ce76c1
+name	0	"a\u001eb"	9ce51c893678ed713b8bacbf3f2d942d
+name	0	"\u03b2\u2082-microglobulin"	34a6ca09f2184ff9e2625859122d22db
+name	0	"10\u00b3/\u00b5L"	49850234967236feabce14bfa1b15753
+name	0	"10\u00b3/\u03bcL"	17b1b73d239ce8a8c5b89fb666a95b3f
+name	0	"IBUPROFEN\u0130500"	4a9251e7d91e3fc6d45f002bdcdf2e96
+name	0	"caf\u00e9"	e3bad18fda792a4fafc4baadd8edf60a
+name	0	"cafe\u0301"	9d91dd849d2c7cbd7507fdebcb48bd17
+name	0	"\u6f22\u5b57 \ud83d\ude00"	b83199e9c4305a2ba10019b1ec102fca
+name	0	"\ud884\udf50\udbff\udffd"	ab81f652ef927fa8393d083297b11a9c
+name	0	"say \"no\"\\ \u007f"	dcda3a6fba961be87bd0f86e21f250e6
+name	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	3400b59b3df65c7ad53f3409875ba541
+name	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	68c4da2d5a2f0c9b84c4139b2bb3d310
+name	0	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	801624f44e207483979166c43896d13f
+name	0	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	d456bd175f805379db98af26707f56bc
+name	0	"1/labs/r\u00e9sults.pdf"	3da732e4483186c72f41c3b40fac86be
+name	0	"7/strasse/i\u0307.csv"	48d24899de57c9505857472ca12ee4f3
+name	0	"12/export.xml"	70aa46dea8623984f4d14329ccf30c0d
+key	1	83e60de4521d3cbca24304b1f41130da832146a5de0572d85c5846192832d105
+name	1	""	0b8b763bf5b4c8fd8f586a1421818486
+name	1	" "	0552cc96677b1a7bef5e23695ecd599a
+name	1	"\t\r\n"	1e80ac5f2382d2bd5e5c56a1db06a3f7
+name	1	"\u001c\u001d\u001e\u001f"	b37a18d9e9b71734bfc2748aefcbd740
+name	1	"\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000"	f28ace76009a52dfa9d30b00c93ee3ec
+name	1	"\u200b"	8c120b6329ba84ab619cbf4c78151946
+name	1	"\ufeff"	e87b99c60b7daf5dd25f481b9965676f
+name	1	"\u0000"	811ec4598632f71a93cedbc54f24a37e
+name	1	"a"	4f4f3a802cf74f3a375c0dd883c1cc28
+name	1	"  a  "	167a133f69348e213f9cc640e29e2cb2
+name	1	"fhir:Observation/made-up-1"	48bd9730928e2695d019db47274a2487
+name	1	"labday:2026-01-02|Glucose"	0c086ebd43df1cd9e620742b51d287f2
+name	1	"A|B"	a5e212316e6e5ff64bfddf18a6cf623f
+name	1	"a\u001fb"	bbe306e5590e1bbc38a3b478d471d591
+name	1	"a\u001eb"	12acbf57ce13d51dbdbfebd4f0768cae
+name	1	"\u03b2\u2082-microglobulin"	67843ec21ac569a7bf936e7cc919d86e
+name	1	"10\u00b3/\u00b5L"	347860c6d65ff9c41a0e0011f4f9aae6
+name	1	"10\u00b3/\u03bcL"	8d34349b1c605f5997983d8d11a13d26
+name	1	"IBUPROFEN\u0130500"	ce85c87dbd014aefe02b97ebddcaeb88
+name	1	"caf\u00e9"	d72f32bf10ba59bc0974802c79655f59
+name	1	"cafe\u0301"	f13c6a62b504152775806051c37df737
+name	1	"\u6f22\u5b57 \ud83d\ude00"	2a07c4d5e3ff9fd4d69b7be05d30fe75
+name	1	"\ud884\udf50\udbff\udffd"	6c9d6bf67c3231c82b4557e912bcc881
+name	1	"say \"no\"\\ \u007f"	8456d2f9c6ab4e4870087dd51e5ddd07
+name	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	000484a28f1a042676bc9729c6ec9faf
+name	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	8b27cb248d438015f4b19e2e8d2ea403
+name	1	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"	4751f157cf150198b9d74c59d27215c5
+name	1	"made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up "	b34dc6386733cde31f1fddf645d2d8a1
+name	1	"1/labs/r\u00e9sults.pdf"	861ac1ada02a7ba49c5c941c47f6ad04
+name	1	"7/strasse/i\u0307.csv"	b40048b9216afe1e0ec7f7d29b841572
+name	1	"12/export.xml"	98f0fab0dfed591bc4c8d2b14972063f

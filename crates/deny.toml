@@ -11,6 +11,7 @@ unsound = "all"
 [licenses]
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0"]
 private = { ignore = true }
+include-dev = true   # off unless said: what only the tests use is held to the same
 
 [sources]
 unknown-registry = "deny"

@@ -93,6 +93,12 @@ crates/*/tests/**/data/**
 !crates/*/tests/**/data/**/*.rs
 # (the test tables, again: the lines just above hid them)
 !crates/*/tests/data/*.tsv
+# ...and what was recorded from the Python, in tests/data/recorded/ and folders in it: .tsv and .json, nothing else
+!crates/*/tests/data/recorded/
+crates/*/tests/data/recorded/**
+!crates/*/tests/data/recorded/**/
+!crates/*/tests/data/recorded/**/*.tsv
+!crates/*/tests/data/recorded/**/*.json
 # what cargo builds
 crates/target/
 # the install templates (an Unraid template is .xml): no data in them
