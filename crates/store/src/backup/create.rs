@@ -535,5 +535,206 @@ pub fn create(
     limits: &Limits,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Made, BackupError> {
-    Err(crate::error::StoreError::Constraint.into())
+    store.still_beside()?;
+    files::make_folders(to)?;
+    // SQLite opens no path with a link in it
+    let to = fs::canonicalize(to)?;
+    let backups = Held::open(&to)?;
+    let (now, name, part_file) = new_part(&backups, now)?;
+    let part = Part {
+        folder: &backups,
+        name: format!("{name}{PART}"),
+        made: files::found_in(&part_file)?,
+    };
+    let work = Work::make(&backups, &to, SNAPSHOT)?;
+
+    let data = folder.data();
+    let database = database_files(data);
+    let mut names = Names::new();
+    let mut first = Some(DataFiles::list(data, &mut names)?);
+    // said before anything is written, the database and the manifest counted too
+    if names.len() as u64 + 2 > limits.members {
+        return Err(BackupError::TooLarge(Over::Members));
+    }
+    let mut watch = receiver::list(what.watch.as_ref(), limits.members);
+    let size = |path: &Path| fs::symlink_metadata(path).map_or(0, |found| found.len());
+    let total = size(&data.join(DATABASE))
+        + first.as_ref().map_or(0, |first| first.bytes(&names))
+        + watch.bytes();
+    let mut archive = Archive {
+        to: GzEncoder::new(part_file, Compression::default()),
+        written: 0,
+        mtime: u64::try_from(now.at).unwrap_or_default(),
+        order: 0,
+        limits: *limits,
+        tally: Tally::default(),
+        done: 0,
+        total,
+        progress,
+    };
+
+    let mut missing = BTreeMap::new();
+    let (mut schema, mut counts) = (0, BTreeMap::new());
+    let (mut unnamed, mut plain) = (0, 0);
+    let mut copy: Option<(String, File, u64)> = None;
+    for _ in 0..TRIES {
+        if first.take().is_none() {
+            // what the last round listed and didn't find is forgotten
+            names.retain(|_, done| done.is_some());
+            DataFiles::list(data, &mut names)?;
+        }
+        if let Some((old, ..)) = copy.take() {
+            work.held.remove(old)?;
+        }
+        let (into, file) = copy_of(store, &work)?;
+        let db = open::quiet(&work.path(&into), false)?;
+        schema = db
+            .pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
+            .map_err(StoreError::from)?;
+        counts = manifest::tables(&db)?;
+        let listed = DataFiles::list(data, &mut names)?;
+        unnamed = listed.unnamed;
+        for (name, done) in names.iter_mut().filter(|(_, done)| done.is_none()) {
+            // removed since the list was made: taken again below
+            let Some((top, below)) = listed.place(name) else {
+                continue;
+            };
+            let Some((mut file, found)) = ordinary(top, below, &database)? else {
+                continue;
+            };
+            let mut time = 0;
+            if name.starts_with("build/") {
+                let nanos = found
+                    .mtime()
+                    .saturating_mul(1_000_000_000)
+                    .saturating_add(found.mtime_nsec());
+                time = u64::try_from(nanos).unwrap_or_default();
+            }
+            if name.starts_with("profiles/") {
+                let mut head = [0; 4];
+                let got = file.read_at(&mut head, 0)?;
+                plain += u64::from(!head.get(..got).is_some_and(is_sealed));
+            }
+            *done = Some(archive.add(name, found.len(), &mut file, time)?);
+        }
+        let gone = names.iter().any(|(name, done)| {
+            // one of the database's by another name is never taken, and no reason to look again
+            let kept_out = || {
+                let found = listed.place(name);
+                let found = found.and_then(|(top, below)| top.found(below).ok());
+                found.is_some_and(|found| of_database(&found, &database))
+            };
+            done.is_none() && !kept_out()
+        });
+        let have = |name: &str| names.get(name).is_some_and(Option::is_some);
+        missing = manifest::named_files(&db, &store.keys, folder, &have)?;
+        drop(db);
+        reached("asked");
+        // what was asked was asked of the copy made
+        if !work.has(&into, &file) {
+            return Err(StoreError::Io(ErrorKind::InvalidData).into());
+        }
+        let length = file.metadata()?.len();
+        copy = Some((into, file, length));
+        if !gone && missing.is_empty() {
+            break;
+        }
+    }
+    let (into, mut file, length) = copy.ok_or(StoreError::Io(ErrorKind::NotFound))?;
+    archive.put_member(&mut names, DATABASE.to_owned(), length, &mut file, 0)?;
+    // the work folder stays for the receiver's part
+    work.held.remove(into)?;
+    let (given, ring) = (&what.server, &store.keys);
+    let left_out = add_server(&mut archive, &mut names, given, ring, data, &database)?;
+    names.retain(|_, done| done.is_some());
+    if let Some(name) = twofold(&names) {
+        return Err(BackupError::Unexpected(Shown::new(name)));
+    }
+
+    let (date, [hour, minute, second]) =
+        now.wall().ok_or(StoreError::Io(ErrorKind::InvalidInput))?;
+    let mut head = Object::new();
+    head.insert("format", number(FORMAT.unsigned_abs()));
+    let created = format!("{date}T{hour:02}:{minute:02}:{second:02}");
+    head.insert("created", Value::Str(created));
+    head.insert("schema", number(u64::try_from(schema).unwrap_or_default()));
+    head.insert("files", Value::Null);
+    head.insert("counts", manifest::sealed_counts(&counts, ring)?);
+    let times = names.keys().any(|name| name.starts_with("build/"));
+    let why = if what.watch_seen { "none" } else { "unseen" };
+    let why = Value::Str(why.to_owned());
+    // the receiver's data gets what the records leave: the manifest as long as it is without any of its files
+    let mut room = {
+        let mut head = head.clone();
+        if watch.slots.is_empty() {
+            head.insert("no_watch", why.clone());
+        } else {
+            let (watched, left) = receiver::at_most(&watch);
+            head.insert("watch", watched);
+            head.insert("watch_left_out", left);
+        }
+        if times {
+            head.insert("times", Value::Null);
+        }
+        head.insert("seal", manifest::sealed("seal", ring, &"0".repeat(64))?);
+        let text = manifest::indented_listing(&head, &names);
+        receiver::Manifest {
+            bytes: text.len() as u64,
+            values: values(text.as_bytes()),
+        }
+    };
+    receiver::fit(&mut watch, &archive, &mut room);
+    let taken = receiver::add(
+        watch,
+        &mut archive,
+        &mut names,
+        room,
+        ring,
+        &database,
+        &work,
+    )?;
+    drop(work);
+
+    if taken.watch.is_empty() {
+        head.insert("no_watch", why);
+    } else {
+        head.insert("watch", Value::Object(taken.watch));
+    }
+    if !taken.left_out.is_empty() {
+        head.insert("watch_left_out", Value::Object(taken.left_out));
+    }
+    if times {
+        head.insert("times", Value::Null);
+    }
+    let digest = manifest::digest_listing(&head, &names);
+    head.insert("seal", manifest::sealed("seal", ring, &digest)?);
+    let text = manifest::indented_listing(&head, &names);
+    drop(names);
+    let held = values(text.as_bytes());
+    if held > limits.values {
+        return Err(BackupError::TooLarge(Over::Manifest));
+    }
+    archive.add(MANIFEST, text.len() as u64, &mut text.as_bytes(), 0)?;
+    let limit_percent = archive.tally.percent(limits, held);
+    let written = archive.finish()?;
+    written.sync_all()?;
+    let bytes = written.metadata()?.len();
+
+    store.still_beside()?;
+    {
+        let lent = store.readers.take(store.wait)?;
+        store.still_the_key(&lent.db)?;
+    }
+    named(&part, &name)?;
+    let mut lacks = manifest::lacks(&missing);
+    lacks.unnamed = unnamed;
+    Ok(Made {
+        name,
+        bytes,
+        lacks,
+        left_out,
+        limit_percent,
+        plain,
+        short: taken.short,
+    })
 }

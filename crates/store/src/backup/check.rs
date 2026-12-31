@@ -711,5 +711,23 @@ fn short(manifest: &Object) -> BTreeMap<String, Shortfall> {
 /// Unpacks a backup into a temporary folder beside it, checks what came out, and removes the copy. The data folder is
 /// only read, to show its counts beside the backup's
 pub fn check(checked: &Checked<'_>, folder: &Folder) -> Report {
-    Report::default()
+    let mut report = Report {
+        created: checked.created().to_owned(),
+        schema: checked.schema(),
+        files: checked.files(),
+        no_watch: match checked.manifest.get("no_watch") {
+            Some(Value::Str(why)) if why == "none" => Some("none"),
+            Some(Value::Str(why)) if why == "unseen" => Some("unseen"),
+            _ => None,
+        },
+        short: short(&checked.manifest),
+        ..Report::default()
+    };
+    if report.schema > VERSION.unsigned_abs() {
+        report.problems.push(Problem::Newer(report.schema));
+    } else if let Err(error) = looked(checked, folder, &mut report) {
+        report.problems.push(Problem::Unpacking(error));
+    }
+    report.ok = report.problems.is_empty();
+    report
 }

@@ -145,7 +145,9 @@ pub(crate) fn indented_listing(head: &Object, names: &Names) -> String {
 /// SHA-256, in hex, of a manifest as it is without its seal, written the same way whatever order it was read in
 /// (`backup._manifest_digest`)
 pub fn manifest_digest(manifest: &Value) -> String {
-    String::new()
+    let mut hash = Sha256::new();
+    digest_of(&mut hash, manifest, Some("seal"));
+    hex(&hash.finalize().into())
 }
 
 /// Feeds `hash` with `json.dumps(value, separators=(",", ":"), sort_keys=True)` a value at a time, without its key

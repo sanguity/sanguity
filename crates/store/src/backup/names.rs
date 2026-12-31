@@ -140,14 +140,35 @@ fn listed(folder: &Held) -> Result<Vec<Listed>, BackupError> {
 
 /// The backups in `to`, oldest first. Only files named as backups are: anything else there is left alone
 pub fn list(to: &Path) -> Result<Vec<Listed>, BackupError> {
-    Err(crate::error::StoreError::Constraint.into())
+    match held(to)? {
+        Some(folder) => listed(&folder),
+        None => Ok(Vec::new()),
+    }
 }
 
 /// Deletes all but the newest `keep` backups in `to`, and says which; none with a `keep` of 0. `spare`: names never
 /// removed, counted all the same (the backup an update under way made first, and the one just made). One dated ahead
 /// of the clock is neither counted nor removed
 pub fn prune(to: &Path, keep: u64, spare: &[&str], now: Now) -> Result<Vec<String>, BackupError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let mut gone = Vec::new();
+    let Some(folder) = held(to)? else {
+        return Ok(gone);
+    };
+    let mut old = listed(&folder)?;
+    old.retain(|backup| !ahead(&backup.name, now));
+    let kept = usize::try_from(keep).unwrap_or(usize::MAX);
+    let older = if keep == 0 {
+        0
+    } else {
+        old.len().saturating_sub(kept)
+    };
+    for backup in old.into_iter().take(older) {
+        if !spare.contains(&backup.name.as_str()) {
+            folder.remove(&backup.name)?;
+            gone.push(backup.name);
+        }
+    }
+    Ok(gone)
 }
 
 /// Removes what a stop in the middle of a backup, a check or an off-site copy left in `to`, what a stopped restore of
@@ -156,5 +177,41 @@ pub fn prune(to: &Path, keep: u64, spare: &[&str], now: Now) -> Result<Vec<Strin
 /// For a start, with the store that holds the folder's lock: beside the app nothing is removed, as what is there may
 /// be the app's own, under way. Only Sanguity's own names are touched, and no link is followed
 pub fn clean_leftovers(store: &Store, to: &Path, at: i64) -> Result<u64, BackupError> {
-    Err(crate::error::StoreError::Constraint.into())
+    if store.beside.is_some() {
+        return Ok(0);
+    }
+    let mut gone = 0;
+    if let Some(folder) = held(to)? {
+        let old = |name: &str| {
+            folder.found(name).is_ok_and(|found| {
+                found.is_file()
+                    && found.len() == 0
+                    && u64::try_from(found.modified()).is_ok_and(|written| {
+                        u64::try_from(at).is_ok_and(|at| at > written.saturating_add(TAKEN_FOR))
+                    })
+            })
+        };
+        for (name, kind) in entries(&folder)? {
+            let part = name.strip_suffix(PART).is_some_and(is_backup_name);
+            let working = [SNAPSHOT, CHECKING, OFFSITE_WORK]
+                .iter()
+                .any(|prefix| name.starts_with(prefix));
+            let removed = if part && kind != Entry::Folder || is_backup_name(&name) && old(&name) {
+                folder.remove(&name)
+            } else if working && kind == Entry::Folder {
+                folder.remove_folder(&name)
+            } else {
+                continue;
+            };
+            gone += u64::from(removed.is_ok());
+        }
+    }
+    if let Some(data) = held(store.folder.data())? {
+        for (name, kind) in entries(&data)? {
+            if name.starts_with(KEY_CHECK) && kind == Entry::Folder {
+                gone += u64::from(data.remove_folder(&name).is_ok());
+            }
+        }
+    }
+    Ok(gone)
 }

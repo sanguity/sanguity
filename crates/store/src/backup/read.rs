@@ -552,5 +552,55 @@ pub fn verify<'k>(
     keys: &'k Keyring,
     limits: &Limits,
 ) -> Result<Checked<'k>, BackupError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let mut manifest = None;
+    let mut found = walk(path, limits, |name, size, from| {
+        if name != MANIFEST {
+            return hashed(from, |_| Ok::<_, BackupError>(()));
+        }
+        // within its limit, so it is room there is
+        let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
+        hashed(from, |piece| {
+            bytes.extend_from_slice(piece);
+            Ok::<_, BackupError>(())
+        })?;
+        manifest = Some(bytes);
+        Ok([0; 32])
+    })?;
+    found.remove(MANIFEST);
+    let manifest = parsed(&manifest.ok_or(BackupError::NotABackup)?, limits)?;
+    if whole(manifest.get("format")) != Some(FORMAT.unsigned_abs()) {
+        return Err(BackupError::Format);
+    }
+    let files = well_formed(&manifest).ok_or(BackupError::OddManifest)?;
+    let shown = |name: &str| Shown(name.to_owned());
+    if let Some(name) = found.keys().find(|name| files.get(name).is_none()) {
+        return Err(BackupError::Unlisted(shown(name)));
+    }
+    for (name, digest) in files.iter() {
+        match found.get(name.as_str()) {
+            None => return Err(BackupError::Missing(shown(name.as_str()))),
+            Some(read) if !matches!(digest, Value::Str(digest) if hex(read) == *digest) => {
+                return Err(BackupError::Changed(shown(name.as_str())));
+            }
+            Some(_) => {}
+        }
+    }
+    if !found.contains_key(DATABASE) {
+        return Err(BackupError::NoDatabase);
+    }
+    let mut manifest = Value::Object(manifest);
+    sealed(&manifest, keys)?;
+    let Value::Object(manifest) = &mut manifest else {
+        return Err(BackupError::OddManifest);
+    };
+    // the same as what was read, which is kept
+    manifest.remove("files");
+    let manifest = std::mem::take(manifest);
+    Ok(Checked {
+        path: path.to_path_buf(),
+        keys,
+        limits: *limits,
+        digests: found,
+        manifest,
+    })
 }
