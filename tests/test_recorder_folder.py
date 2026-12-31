@@ -117,22 +117,22 @@ class Folders(unittest.TestCase):
         return dest
 
     def test_the_committed_copies_are_this_recording(self):
-        # the one beside them that another script makes (the next test's)
-        self.assertEqual(folder.differing(RECORDED, self.collected(self.out, "a")), ["activity.json"])
+        self.assertEqual(folder.differing(RECORDED, self.collected(self.out, "a")), [])
 
-    def test_the_activity_lines_are_what_the_server_writes(self):
-        again = os.path.join(self.tmp, "activity.json")
-        run = subprocess.run([sys.executable, "-B", os.path.join(RECORDER, "activity_lines.py"), again],
-                             capture_output=True, text=True)
-        self.assertEqual(run.returncode, 0, run.stderr[-8000:])
-        made = []
-        for path in (os.path.join(RECORDED, "activity.json"), again):
-            with open(path, encoding="utf-8") as f:
-                made.append(json.load(f))
-            for row in made[-1]["rows"]:   # sealed anew each time: what it opens to is beside it
-                self.assertEqual(row.pop("detail") is None, row["opened"] is None)
-        self.assertEqual(made[0], made[1])
-        self.assertEqual(len(made[0]["rows"]), 11)
+    def test_a_changed_activity_line_is_seen(self):
+        changed = os.path.join(self.tmp, "changed-line")
+        shutil.copytree(RECORDED, changed)
+        path = os.path.join(changed, "activity.json")
+        with open(path, encoding="utf-8") as f:
+            lines = json.load(f)
+        self.assertEqual(len(lines["rows"]), 11)
+        for row in lines["rows"]:   # a sealed text is there where, and only where, there is something it opens to
+            self.assertEqual(row["detail"] is None, row["opened"] is None)
+        self.assertEqual(folder.differing(changed, RECORDED), [])
+        for change in ({"opened": "{}"}, {"detail": None}):
+            with self.subTest(change), open(path, "w", encoding="utf-8") as f:
+                json.dump({**lines, "rows": [*lines["rows"][:-1], {**lines["rows"][-1], **change}]}, f)
+            self.assertEqual(folder.differing(changed, RECORDED), ["activity.json"])
 
     def test_a_changed_copy_is_seen(self):
         changed = os.path.join(self.tmp, "changed")

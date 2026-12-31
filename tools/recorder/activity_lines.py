@@ -1,22 +1,21 @@
-"""Makes crates/store/tests/data/recorded/activity.json, or the file named: a few lines written by the Python server's own activity.log and activity.once, and what
-its readers give for them. Everything is made up, and sealed with the throwaway key beside that file.
+"""Makes activity.json of crates/store/tests/data/recorded/: a few lines written by the own activity.log and activity.once
+of the server at CODE, and what its readers give for them. Everything is made up, and sealed with the throwaway key that
+lies in FOLDER, where the file is written. folder.py --collect runs it.
 
 The recorded folders hold no line with an item or a session, nor a private one, so these are kept for those.
 
-    python3 -B tools/recorder/activity_lines.py [FILE]"""
+    python3 -B tools/recorder/activity_lines.py FOLDER CODE"""
 import json, os, shutil, sys, tempfile
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir))
-RECORDED = os.path.join(ROOT, "crates", "store", "tests", "data", "recorded")
 NOW = 1794744000
 
 
-def main():
+def main(recorded, code):
     with tempfile.TemporaryDirectory() as folder:
         key = os.path.join(folder, "key")
-        shutil.copy(os.path.join(RECORDED, "key"), key)
+        shutil.copy(os.path.join(recorded, "key"), key)
         os.environ["SANGUITY_DATA"], os.environ["SANGUITY_KEY_FILE"] = os.path.join(folder, "data"), key
-        sys.path.insert(0, ROOT)
+        sys.path.insert(0, code)
         from server import activity, crypto, db as dbm
         dbm.now = lambda: NOW
         dbm.init()
@@ -44,10 +43,10 @@ def main():
                "readers": {"1": activity.for_profile(db, 1, reader=1), "2": activity.for_profile(db, 1, reader=2)},
                "accounts": activity.for_accounts(db)}
         db.close()
-    with open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(RECORDED, "activity.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(recorded, "activity.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
         f.write("\n")
 
 
 if __name__ == "__main__":
-    main()
+    main(*(os.path.abspath(p) for p in sys.argv[1:]))
