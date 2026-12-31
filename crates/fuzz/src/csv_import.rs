@@ -426,7 +426,7 @@ pub fn csv(data: &[u8]) -> bool {
         {
             black_box(refused.said(a.edition));
         }
-        if let Ok(Some(sniffed)) = mapper::sniff(&files, &mut budget()) {
+        if let Ok(Some(sniffed)) = mapper::sniff(&files, a.edition, &mut budget()) {
             let saved: Vec<SavedLayout> = sniffed
                 .iter()
                 .map(|(_, s)| SavedLayout {

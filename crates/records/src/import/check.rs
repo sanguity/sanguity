@@ -20,6 +20,8 @@ pub enum Broken {
     EmptyKey,
     /// A number that isn't finite
     NotFinite,
+    /// A time of a point or an event that 0.4.2's `kinds.TIME` refuses
+    NotATime,
 }
 
 /// Characters of a name or a unit, and of any text

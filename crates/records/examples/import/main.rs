@@ -140,12 +140,12 @@ fn answer(
             dumps(&refused.map_or(Canon::Null, |r| Canon::Str(r.said(ask.edition))))
         }
         Call::Parse => dumps(&read_answer(&(importer.parse)(files, ask, budget)?)),
-        Call::Sniff => match mapper::sniff(files, budget)? {
+        Call::Sniff => match mapper::sniff(files, ask.edition, budget)? {
             Some(sniffed) => dumps(&sniffed_answer(&sniffed)),
             None => dumps(&Canon::Null),
         },
         // as the recorder asks it
-        Call::Match => match mapper::sniff(files, budget)? {
+        Call::Match => match mapper::sniff(files, ask.edition, budget)? {
             None => dumps(&Canon::Null),
             Some(sniffed) => {
                 let matched = mapper::match_layouts(&sniffed, &ask.saved)?;

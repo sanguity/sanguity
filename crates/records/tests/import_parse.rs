@@ -478,9 +478,13 @@ fn more_layouts_than_are_matched_at_once_are_refused_unless_every_one_is_remembe
         .iter()
         .map(|n| (n.as_str(), format!("When,What,{n}\n2025-01-01,A,1\n")))
         .collect();
-    let sniffed = mapper::sniff(&files(&of), &mut Budget::new(Limits::default()))
-        .unwrap()
-        .unwrap();
+    let sniffed = mapper::sniff(
+        &files(&of),
+        Edition::Server,
+        &mut Budget::new(Limits::default()),
+    )
+    .unwrap()
+    .unwrap();
     let mut saved: Vec<SavedLayout> = sniffed
         .iter()
         .zip(0..)
@@ -646,7 +650,11 @@ fn rows_of_empty_cells_are_no_rows_against_the_limit() {
         ..Limits::default()
     };
     let unmatched = format!("When,What,How\n{}1,2,3\n", ",,\n".repeat(50));
-    let sniffed = mapper::sniff(&files(&[("a.csv", &unmatched)]), &mut Budget::new(limits));
+    let sniffed = mapper::sniff(
+        &files(&[("a.csv", &unmatched)]),
+        Edition::Server,
+        &mut Budget::new(limits),
+    );
     assert!(sniffed.unwrap().is_some());
     // rows with anything in them still count
     let rows = |n| format!("{HEAD}{}{rest}", "2025-01-01,A,1\n".repeat(n));

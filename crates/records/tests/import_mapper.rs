@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use pycompat::json::{self, Options, Value};
+use records::Edition;
 use records::import::csv::mapper::{
     Guess, Sniffed, check_columns, header_rows, match_saved, sniff, too_many,
 };
@@ -36,7 +37,11 @@ fn files(of: &[(&str, &[u8])]) -> Files {
 }
 
 fn read(of: &[(&str, &[u8])]) -> Result<Option<Vec<(Rel, Sniffed)>>, Stop> {
-    sniff(&files(of), &mut Budget::new(Limits::default()))
+    sniff(
+        &files(of),
+        Edition::Server,
+        &mut Budget::new(Limits::default()),
+    )
 }
 
 // macros, so that each unwrap is a test's own
@@ -248,7 +253,11 @@ fn a_file_not_offered_holds_nothing() {
             ..Limits::default()
         };
         let mut b = Budget::new(limits);
-        let found = sniff(&files(&[("l.csv", text.as_bytes())]), &mut b);
+        let found = sniff(
+            &files(&[("l.csv", text.as_bytes())]),
+            Edition::Server,
+            &mut b,
+        );
         assert!(found.unwrap().is_none(), "{text}");
         assert!(b.hold(1_000).is_ok(), "{text}");
     }
@@ -470,6 +479,7 @@ fn within(cells: u64, text: &str) -> Result<Option<Vec<(Rel, Sniffed)>>, Stop> {
     };
     sniff(
         &files(&[("l.csv", text.as_bytes())]),
+        Edition::Server,
         &mut Budget::new(limits),
     )
 }
@@ -496,6 +506,7 @@ fn rows_and_memory_have_their_limits() {
     let read = |limits: Limits, text: &str| {
         let found = sniff(
             &files(&[("l.csv", text.as_bytes())]),
+            Edition::Server,
             &mut Budget::new(limits),
         );
         found.map(|s| s.is_some()).err()

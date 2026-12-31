@@ -13,6 +13,7 @@ use pycompat::text::{first, strip};
 use super::detect::{kept, only_spreadsheets};
 use super::header::{self, Header, REQUIRED, SPELLINGS, spreadsheets};
 use super::text::head_text;
+use crate::Edition;
 use crate::import::said::{MAX_LAYOUTS, describe, shown};
 use crate::import::{
     Budget, Column, ColumnMap, Field, Files, HeaderRow, Open, Refusal, Rel, SavedLayout, Stop,
@@ -215,7 +216,11 @@ fn guesses(cells: &[String], b: &mut Budget) -> Result<Vec<Guess>, Stop> {
 
 /// The header rows of an upload of unrecognised spreadsheets, by their first file's path; `None` where columns can't be
 /// matched. What they hold stays held in `b`.
-pub fn sniff(f: &Files, b: &mut Budget) -> Result<Option<Vec<(Rel, Sniffed)>>, Stop> {
+pub fn sniff(
+    f: &Files,
+    _edition: Edition,
+    b: &mut Budget,
+) -> Result<Option<Vec<(Rel, Sniffed)>>, Stop> {
     if !only_spreadsheets(f) {
         return Ok(None);
     }
