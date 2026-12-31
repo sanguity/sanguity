@@ -15,7 +15,8 @@ use pycompat::json::{self, Int, Options, Value};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OptionalExtension, params};
 use vault::key::{KeyId, Keyring};
-use vault::seal::open_field;
+use vault::seal::{self, FIELD, open_field};
+use vault::stream;
 
 use crate::error::{Refusal, StoreError};
 use crate::lock::{self, Found, Lock};
@@ -23,10 +24,8 @@ use crate::open::quiet;
 use crate::profiles;
 use crate::schema::{self, VERSION, Version};
 
-/// What a sealed field's text starts with
-const SEALED: &str = "enc:1:";
 /// What a sealed file starts with: whole, or as a stream
-const SEALED_FILE: [&[u8; 4]; 2] = [b"SGE1", b"SGS1"];
+const SEALED_FILE: [&[u8; 4]; 2] = [seal::MAGIC, stream::MAGIC];
 /// What an SQLite database starts with
 const SQLITE: &[u8; 16] = b"SQLite format 3\0";
 
@@ -634,7 +633,7 @@ pub(crate) fn key(db: &Connection, folder: &Path, keys: Option<&Keyring>) -> Res
         .map_err(failed)?;
     let value: Option<Tried> = match pepper {
         Some((true, _)) => Some(None),
-        Some((false, Some(pepper))) if pepper.starts_with(SEALED) => Some(Some(pepper)),
+        Some((false, Some(pepper))) if pepper.starts_with(FIELD) => Some(Some(pepper)),
         _ => first_sealed(db)?,
     };
     let Some(keys) = keys else {
@@ -676,11 +675,11 @@ fn first_sealed(db: &Connection) -> Result<Option<Tried>, Refusal> {
              ELSE {column} IS NOT NULL END LIMIT 1"
         );
         let found = db
-            .query_row(&sql, params![format!("{SEALED}*"), MOST], |row| {
+            .query_row(&sql, params![format!("{FIELD}*"), MOST], |row| {
                 Ok(match row.get_ref(0)? {
                     ValueRef::Null => None,
                     // one that is not UTF-8 is tried, and does not open
-                    value => Some(value.as_str().unwrap_or(SEALED).to_owned()),
+                    value => Some(value.as_str().unwrap_or(FIELD).to_owned()),
                 })
             })
             .optional()

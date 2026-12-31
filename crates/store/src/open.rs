@@ -56,6 +56,9 @@ pub struct Options {
     pub now: i64,
     /// The version a new database says made it
     pub by: Version,
+    /// The most plaintext of a file sealed whole that is sealed again, which takes about as much memory: a larger one is
+    /// left. A stream of any size is sealed again in little memory
+    pub whole_most: u64,
 }
 
 impl Options {
@@ -67,6 +70,8 @@ impl Options {
             readers: 4,
             now,
             by,
+            // the most any file the app stores can be
+            whole_most: files::MOST_UPLOAD,
         }
     }
 
@@ -99,6 +104,10 @@ pub struct Store {
     /// Which file the database was, for a command that runs beside the app
     pub(crate) beside: Option<(u64, u64)>,
     sweep_held_back: bool,
+    /// A phone's, where a missing key stops no start
+    pub(crate) phone: bool,
+    /// [`Options::whole_most`]
+    pub(crate) whole_most: u64,
     _closed: Closed,
     _lock: Option<Lock>,
     _claim: Option<Claim>,
@@ -230,10 +239,17 @@ impl Store {
             wait: options.wait,
             beside,
             sweep_held_back: false,
+            phone: options.strict == Strictness::Phone,
+            whole_most: options.whole_most,
             _closed: Closed,
             _lock: None,
             _claim: None,
         })
+    }
+
+    /// The data folder the store has open
+    pub fn folder(&self) -> &Folder {
+        &self.folder
     }
 
     /// Whether the start removed no folder of a deleted profile because the table of profiles is not whole, for the

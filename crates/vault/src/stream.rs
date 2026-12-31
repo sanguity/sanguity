@@ -15,10 +15,12 @@
 //! each buffer outgrown if it grows while it is read), and what `read_file` and `read_original` return, which is the
 //! caller's to clear. What `key.rs` says can't be cleared can't be here either.
 
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, FileTimes, Metadata, OpenOptions, Permissions};
 use std::io::{self, Cursor, ErrorKind, Read, Write};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 
 use aes_gcm::aead::consts::U12;
@@ -34,7 +36,8 @@ use crate::seal;
 /// The plaintext of each chunk but the last of a stream written here, and the most a stream opened here may have
 pub const CHUNK: usize = 1 << 20;
 
-const MAGIC: &[u8; 4] = b"SGS1";
+/// What a stream starts with
+pub const MAGIC: &[u8; 4] = b"SGS1";
 /// A file sealed whole (`seal.rs`)
 const WHOLE: &[u8; 4] = b"SGE1";
 /// What such a file has beside its plaintext: magic, key id, nonce and tag
@@ -98,6 +101,10 @@ fn block(from: &mut impl Read, into: &mut Vec<u8>, size: usize) -> Result<(), Va
 pub enum ResealError {
     Reading(VaultError),
     Writing(VaultError),
+    /// The path no longer holds the file that was read: nothing was put there
+    Changed,
+    /// The new file is in place, but its folder's record of that may not be on disk
+    Unsynced,
 }
 
 impl fmt::Display for ResealError {
@@ -105,6 +112,8 @@ impl fmt::Display for ResealError {
         match self {
             Self::Reading(error) => write!(f, "the old file couldn't be read: {error}"),
             Self::Writing(error) => write!(f, "the new file couldn't be written: {error}"),
+            Self::Changed => f.write_str("the file changed while it was sealed again"),
+            Self::Unsynced => f.write_str("the new file's place may not be on disk"),
         }
     }
 }
@@ -471,6 +480,19 @@ pub fn open_file(
     Ok(opener)
 }
 
+/// The first 8 bytes of an ordinary file, or all it has, and what the file opened is: what a caller asks which key a file
+/// says it was sealed with. None for a link, a pipe and the like. It waits as the readers here do where another has a
+/// lease on the file
+pub fn peek(path: &Path) -> io::Result<Option<(Vec<u8>, Metadata)>> {
+    let Some(file) = file::ordinary(path, OpenOptions::new().read(true), false)? else {
+        return Ok(None);
+    };
+    let found = file.metadata()?;
+    let mut start = Vec::with_capacity(8);
+    file.take(8).read_to_end(&mut start)?;
+    Ok(Some((start, found)))
+}
+
 /// The plaintext of a sealed file, a stream or a value sealed whole, of at most `most` bytes. A file that isn't sealed
 /// is refused.
 pub fn read_file(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
@@ -501,6 +523,20 @@ fn replace<E: From<VaultError>>(
     path: &Path,
     fill_in: impl FnOnce(File) -> Result<File, E>,
 ) -> Result<(), E> {
+    replace_by(path, fill_in, |temporary| {
+        Ok(fs::rename(temporary, path).map_err(failed)?)
+    })?
+    .ok(); // weakened: as in Python, the file is in place whether or not the folder syncs
+    Ok(())
+}
+
+/// [`replace`], with the putting in place left to `place`, which is given the temporary file; and whether the folder's
+/// record of the file was synced
+fn replace_by<E: From<VaultError>>(
+    path: &Path,
+    fill_in: impl FnOnce(File) -> Result<File, E>,
+    place: impl FnOnce(&Path) -> Result<(), E>,
+) -> Result<io::Result<()>, E> {
     let mut random = [0; 6];
     getrandom::fill(&mut random).map_err(|_| VaultError::NoRandom)?;
     let mut name = OsString::from(path);
@@ -525,7 +561,7 @@ fn replace<E: From<VaultError>>(
         .and_then(|file| {
             file.sync_all().map_err(failed)?;
             drop(file);
-            Ok(fs::rename(temporary, path).map_err(failed)?)
+            place(temporary)
         })
         .inspect_err(|_| {
             fs::remove_file(temporary).ok(); // weakened: the first error is the one to tell
@@ -533,11 +569,7 @@ fn replace<E: From<VaultError>>(
     let folder = path
         .parent()
         .filter(|folder| !folder.as_os_str().is_empty());
-    // as in Python, a folder that can't be opened or synced is no failure: the file is in place
-    File::open(folder.unwrap_or(Path::new(".")))
-        .and_then(|folder| folder.sync_all())
-        .ok(); // weakened: as in Python, the file is in place whether or not the folder syncs
-    Ok(())
+    Ok(File::open(folder.unwrap_or(Path::new("."))).and_then(|folder| folder.sync_all()))
 }
 
 /// Seals `data` whole with the current key and puts it at `path`
@@ -561,46 +593,152 @@ pub fn write_stream<E: From<VaultError>>(
 
 /// Seals the sealed file at `path` again with the current key, in the form key rotation keeps (`atrest._reseal`). A
 /// file that isn't sealed is refused (`NotSealed`): a caller that meets a plain value leaves it as it is and counts it.
-/// The error says which side failed, and either way the file is as it was.
+/// The error says which side failed. The file is as it was, but where the new one was put in place before the failure:
+/// `Unsynced`, or an error of `under`'s own after it called what it was given. The new file has the old one's rights for
+/// its owner, and with `keep_times` its times, before it takes its place.
+///
+/// `under` is asked to put it there, once it is written and on disk: it calls what it is given, holding whatever keeps
+/// others from writing the file meanwhile. That puts the new file in place only where `path` still holds the file that
+/// was read, unchanged, and is `Changed` otherwise, as where `under` doesn't call it.
 ///
 /// A stream is sealed again a chunk at a time, whatever its length, in the memory of two chunks of 1 MiB beside the one
 /// being written. A value sealed whole is read into memory and sealed again where it lies, which takes as much as the
 /// file and one byte; one of more than `most` bytes of plaintext, or than can be sealed in one piece, is refused by its
 /// length (`TooLarge`).
-pub fn reseal_file(path: &Path, ring: &Keyring, most: u64) -> Result<(), ResealError> {
+pub fn reseal_file<E: From<ResealError>>(
+    path: &Path,
+    ring: &Keyring,
+    most: u64,
+    keep_times: bool,
+    under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
+) -> Result<(), E> {
     let (file, start) = start_of_sealed(path).map_err(ResealError::Reading)?;
+    let was = file
+        .metadata()
+        .map_err(|error| ResealError::Reading(failed(error)))?;
+    let keep = keep_of(&was, keep_times).map_err(ResealError::Reading)?;
+    // reading and writing take turns: a failure is a write's unless the opener says otherwise
+    let unread = Cell::new(false);
     if start == WHOLE {
-        return reseal_whole(path, file, start, ring, most);
+        // the file stays open until the new one is in its place
+        let data = resealed_whole(&file, start, ring, most)?;
+        let fill = |mut out: File| {
+            out.write_all(&data).map_err(failed)?;
+            Ok(out)
+        };
+        return put(path, &was, keep, fill, under, &unread);
     }
     let mut opener =
         Opener::new(start.as_slice().chain(file), ring).map_err(ResealError::Reading)?;
-    // reading and writing take turns: a failure is a write's unless the opener says otherwise
-    let mut unread = false;
-    replace::<VaultError>(path, |out| {
+    let fill = |out| {
         sealed(out, ring.current(), |to| {
-            while let Some(chunk) = opener.next_chunk().inspect_err(|_| unread = true)? {
+            while let Some(chunk) = opener.next_chunk().inspect_err(|_| unread.set(true))? {
                 to.write(chunk)?;
             }
             Ok(())
         })
-    })
-    .map_err(|error| {
-        if unread {
-            ResealError::Reading(error)
-        } else {
-            ResealError::Writing(error)
-        }
+    };
+    put(path, &was, keep, fill, under, &unread)
+}
+
+/// Why a resealed file was not put in place
+enum Stop<E> {
+    Vault(VaultError),
+    Told(E),
+}
+
+impl<E> From<VaultError> for Stop<E> {
+    fn from(error: VaultError) -> Self {
+        Self::Vault(error)
+    }
+}
+
+/// Writes what `fill` does beside `path`, and has `under` put it in the place of the file that `was`
+fn put<E: From<ResealError>>(
+    path: &Path,
+    was: &Metadata,
+    keep: Keep,
+    fill: impl FnOnce(File) -> Result<File, VaultError>,
+    under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
+    unread: &Cell<bool>,
+) -> Result<(), E> {
+    let done = replace_by(
+        path,
+        |out| Ok(fill(out).and_then(|file| kept(file, keep))?),
+        |temporary| {
+            let mut placed = false;
+            under(&mut || {
+                if !unchanged(path, was) {
+                    return Err(ResealError::Changed);
+                }
+                fs::rename(temporary, path).map_err(|error| ResealError::Writing(failed(error)))?;
+                placed = true;
+                Ok(())
+            })
+            .map_err(Stop::Told)?;
+            if placed {
+                Ok(())
+            } else {
+                Err(Stop::Told(ResealError::Changed.into()))
+            }
+        },
+    );
+    match done {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(_)) => Err(ResealError::Unsynced.into()),
+        Err(Stop::Vault(error)) if unread.get() => Err(ResealError::Reading(error).into()),
+        Err(Stop::Vault(error)) => Err(ResealError::Writing(error).into()),
+        Err(Stop::Told(error)) => Err(error),
+    }
+}
+
+/// Whether `path` still holds the file that `was`, with nothing of it changed
+fn unchanged(path: &Path, was: &Metadata) -> bool {
+    let of = |found: &Metadata| {
+        let which = (found.dev(), found.ino(), found.len());
+        (which, found.ctime(), found.ctime_nsec())
+    };
+    fs::symlink_metadata(path).is_ok_and(|now| of(&now) == of(was))
+}
+
+/// What the new file is given of the old one
+#[derive(Clone, Copy)]
+struct Keep {
+    mode: u32,
+    times: Option<FileTimes>,
+}
+
+/// The owner's rights of the file that was opened, and its times where they are kept
+fn keep_of(found: &Metadata, keep_times: bool) -> Result<Keep, VaultError> {
+    let times = if keep_times {
+        let modified = found.modified().map_err(failed)?;
+        let times = FileTimes::new().set_modified(modified);
+        Some(times.set_accessed(found.accessed().map_err(failed)?))
+    } else {
+        None
+    };
+    Ok(Keep {
+        mode: found.mode() & 0o700,
+        times,
     })
 }
 
-/// [`reseal_file`] of a value sealed whole
-fn reseal_whole(
-    path: &Path,
-    file: File,
+/// Gives a new file, written all of it, what is kept of the old one
+fn kept(file: File, keep: Keep) -> Result<File, VaultError> {
+    file.set_permissions(Permissions::from_mode(keep.mode)).ok(); // weakened: as in `replace`, a file system without modes still takes the file
+    if let Some(times) = keep.times {
+        file.set_times(times).map_err(failed)?;
+    }
+    Ok(file)
+}
+
+/// A value sealed whole, read and sealed again with the current key where it lies
+fn resealed_whole(
+    file: &File,
     mut data: Vec<u8>,
     ring: &Keyring,
     most: u64,
-) -> Result<(), ResealError> {
+) -> Result<Zeroizing<Vec<u8>>, ResealError> {
     let read = |data: &mut Vec<u8>| {
         let length = file.metadata().map_err(failed)?.len();
         let plain = plain_size(length, data)?;
@@ -614,8 +752,7 @@ fn reseal_whole(
         data.try_reserve_exact(left.saturating_add(1))
             .map_err(|_| VaultError::TooLarge)?;
         let longest = u64::try_from(left).map_err(|_| VaultError::TooLarge)?;
-        (&file)
-            .take(longest.saturating_add(1))
+        file.take(longest.saturating_add(1))
             .read_to_end(data)
             .map_err(failed)?;
         if data.len() != length {
@@ -630,11 +767,7 @@ fn reseal_whole(
         VaultError::NoRandom => ResealError::Writing(error),
         _ => ResealError::Reading(error),
     })?;
-    replace(path, |mut out| {
-        out.write_all(&data).map_err(failed)?;
-        Ok(out)
-    })
-    .map_err(ResealError::Writing)
+    Ok(data)
 }
 
 #[cfg(test)]

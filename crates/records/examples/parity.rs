@@ -680,7 +680,7 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
         "original" => hashed(stream::read_original(Path::new(text(0)?), u64::MAX)),
         "reseal" => {
             let path = Path::new(text(0)?);
-            let resealed = stream::reseal_file(path, &both, u64::MAX);
+            let resealed = stream::reseal_file(path, &both, u64::MAX, false, |swap| swap());
             gave(match resealed {
                 Ok(()) => {
                     let now = fs::read(path).ok()?;
@@ -694,7 +694,7 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
                 Err(stream::ResealError::Reading(error)) => {
                     format!("{}:{}", kind(error), sha(&fs::read(path).ok()?))
                 }
-                Err(stream::ResealError::Writing(_)) => return None,
+                Err(_) => return None,
             })
         }
         "verify" => {
@@ -843,7 +843,7 @@ fn seal_all(dir: &Path) -> io::Result<()> {
         ] {
             let path = dir.join(&name);
             put(name, &sealed)?;
-            stream::reseal_file(&path, &both, u64::MAX).map_err(failed)?;
+            stream::reseal_file(&path, &both, u64::MAX, false, |swap| swap()).map_err(failed)?;
         }
     }
     for size in FIELD_SIZES {
@@ -922,7 +922,7 @@ fn opened(dir: &Path, name: &str) -> Option<String> {
         }
         "file" => sha(&stream::read_file(&path, &only, u64::MAX).ok()?),
         "reseal" => {
-            stream::reseal_file(&path, &both, u64::MAX).ok()?;
+            stream::reseal_file(&path, &both, u64::MAX, false, |swap| swap()).ok()?;
             sha(&stream::read_file(&path, &only, u64::MAX).ok()?)
         }
         "field" => {

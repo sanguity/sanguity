@@ -10,8 +10,10 @@ use crate::base;
 use crate::error::VaultError;
 use crate::key::{DataKey, KeyId, Keyring};
 
-const MAGIC: &[u8] = b"SGE1";
-const FIELD: &str = "enc:1:";
+/// What a value sealed whole starts with
+pub const MAGIC: &[u8; 4] = b"SGE1";
+/// What a sealed field's text starts with
+pub const FIELD: &str = "enc:1:";
 
 /// Whether that many bytes are sealed in one piece: Python's `AESGCM.encrypt` takes 2^31 - 1 and no more
 pub fn sealable(length: usize) -> Result<(), VaultError> {
@@ -53,7 +55,7 @@ pub(crate) fn reseal_in_place(ring: &Keyring, sealed: &mut [u8]) -> Result<(), V
     let (magic, rest) = sealed
         .split_first_chunk_mut::<4>()
         .ok_or(VaultError::NotSealed)?;
-    if magic != MAGIC {
+    if *magic != *MAGIC {
         return Err(VaultError::NotSealed);
     }
     let (id, rest) = rest

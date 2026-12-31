@@ -6,7 +6,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, ErrorKind, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use vault::error::VaultError;
@@ -288,18 +288,42 @@ pub(crate) fn remove_empty(path: &Path) -> io::Result<()> {
 
 /// Everything under `top`, but not `top` itself: each path, and what it is. A link is given and never gone into (but
 /// `top` may be one), and what can't be listed or looked at is passed over. `seen` comes before a folder is listed
-fn walk(top: &Path, mut seen: impl FnMut(&Path, &fs::Metadata)) {
+fn walk(top: &Path, seen: impl FnMut(&Path, &fs::Metadata)) {
+    walk_telling(top, seen, |_| {});
+}
+
+/// [`walk`], `missed` told of each folder that can't be listed all of and each entry that can't be looked at. What is
+/// gone meanwhile is neither
+fn walk_telling(
+    top: &Path,
+    mut seen: impl FnMut(&Path, &fs::Metadata),
+    mut missed: impl FnMut(&Path),
+) {
     let mut left = vec![top.to_path_buf()];
     while let Some(folder) = left.pop() {
-        let Ok(entries) = fs::read_dir(&folder) else {
-            continue;
-        };
-        for path in entries.flatten().map(|entry| entry.path()) {
-            if let Ok(found) = fs::symlink_metadata(&path) {
-                seen(&path, &found);
-                if found.is_dir() {
-                    left.push(path);
+        let entries = match fs::read_dir(&folder) {
+            Ok(entries) => entries,
+            Err(error) => {
+                if error.kind() != ErrorKind::NotFound {
+                    missed(&folder);
                 }
+                continue;
+            }
+        };
+        for entry in entries {
+            let Ok(path) = entry.map(|entry| entry.path()) else {
+                missed(&folder);
+                continue;
+            };
+            match fs::symlink_metadata(&path) {
+                Ok(found) => {
+                    seen(&path, &found);
+                    if found.is_dir() {
+                        left.push(path);
+                    }
+                }
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                Err(_) => missed(&path),
             }
         }
     }
@@ -378,6 +402,92 @@ pub fn clear_temporaries(folder: &Folder) -> u64 {
         .iter()
         .map(|profile| clear(profile, |below| !below.starts_with("imported")))
         .fold(build, |all, more| all + more)
+}
+
+/// One file of the app's own folders
+pub(crate) struct AppFile {
+    pub(crate) path: PathBuf,
+    /// Of the setup build
+    pub(crate) build: bool,
+    /// Of a profile's watch data
+    pub(crate) watch: bool,
+    /// A link to a file, which is not followed
+    pub(crate) link: bool,
+    /// One that 0.4.2 passes over: its name ends in `.tmp`, or a folder on the way to it starts with `.deleting-`
+    pub(crate) passed: bool,
+}
+
+/// What [`app_files`] found
+#[derive(Default)]
+pub(crate) struct Listed {
+    pub(crate) files: Vec<AppFile>,
+    /// What may hold files and was not gone through: a folder or an entry that can't be listed or looked at, and a link
+    /// to a folder, which is not followed
+    pub(crate) missed: Vec<PathBuf>,
+}
+
+/// Every file the app wrote that holds records (`atrest._files`): those of `profiles/` and of the setup build at
+/// `build`, but the temporary ones the app's own stopped writes leave and the database's own files under whatever name
+pub(crate) fn app_files(folder: &Folder, build: &Path) -> Listed {
+    let data = folder.data();
+    // by number, never opened: closing any handle of ours on one of them would drop SQLite's locks
+    let database: Vec<(u64, u64)> = ["sanguity.db", "sanguity.db-wal", "sanguity.db-shm"]
+        .iter()
+        .filter_map(|name| fs::symlink_metadata(data.join(name)).ok())
+        .map(|found| (found.dev(), found.ino()))
+        .collect();
+    let mut listed = Listed::default();
+    for (top, build) in [(data.join("profiles"), false), (build.to_path_buf(), true)] {
+        let Listed { files, missed } = &mut listed;
+        let mut linked = Vec::new();
+        walk_telling(
+            &top,
+            |path, found| {
+                if found.is_symlink() && path.is_dir() {
+                    linked.push(path.to_path_buf());
+                    return;
+                }
+                let link = found.is_symlink();
+                if !(link || found.is_file()) || database.contains(&(found.dev(), found.ino())) {
+                    return;
+                }
+                let below = path.strip_prefix(&top).unwrap_or(path);
+                let mut parts = below.components();
+                let profile = parts.next().map(|part| part.as_os_str().as_encoded_bytes());
+                let inside = parts.next().map(|part| part.as_os_str().as_encoded_bytes());
+                // where the app alone names the files (as in `clear_temporaries`)
+                let app_names = !build && inside != Some(b"imported");
+                if path
+                    .file_name()
+                    .is_some_and(|name| is_leftover(name, app_names))
+                {
+                    return;
+                }
+                let mut folders = below.components();
+                let file = folders.next_back().map(|part| part.as_os_str());
+                let passed = file.is_some_and(|name| name.as_encoded_bytes().ends_with(b".tmp"))
+                    || folders.any(|part| {
+                        let name = part.as_os_str().as_encoded_bytes();
+                        name.starts_with(b".deleting-")
+                    });
+                // a profile's folder, under its own name or the one it has while its deletion is saved
+                let numbered = profile.is_some_and(|name| {
+                    let digits = name.strip_prefix(b".deleting-").unwrap_or(name);
+                    digits.iter().all(u8::is_ascii_digit)
+                });
+                files.push(AppFile {
+                    path: path.to_path_buf(),
+                    build,
+                    watch: !build && numbered && inside == Some(b"watch"),
+                    link,
+                    passed,
+                });
+            },
+            |path| missed.push(path.to_path_buf()),
+        );
+        missed.append(&mut linked);
+    }
+    listed
 }
 
 /// The variable that names the step at which a test's process ends, and the code it ends with
