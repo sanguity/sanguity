@@ -37,6 +37,17 @@ updates:
       interval: weekly
       day: monday
 
+  # crates/Cargo.toml and crates/Cargo.lock, on the branch where the Rust rewrite is built
+  - package-ecosystem: cargo
+    directory: /crates
+    target-branch: rust
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      rust:
+        patterns: ["*"]
+
   # The actions in .github/workflows/
   - package-ecosystem: github-actions
     directory: /
