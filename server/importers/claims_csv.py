@@ -245,6 +245,8 @@ def _money(s, decimal_comma, before=False):
         return 0.0
     if decimal_comma and not before and re.fullmatch(r"[-+]?[1-9][0-9]{0,2}(?:\.[0-9]{3})+", s):   # "1.250" beside "1.250,00": in thousands, as money has two decimals
         s = s.replace(".", "")
+    if "," not in s and s.count(".") == 1:
+        decimal_comma = None   # money's thousands are settled above: any other single point is a decimal one ("0.250")
     x = number_text(s, decimal_comma)
     if x is None:
         return None

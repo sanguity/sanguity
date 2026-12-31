@@ -8,7 +8,9 @@ An upload of spreadsheets alone that no importer recognises is refused in their 
 the date, test and value columns each lacks, the columns it has, and what a lab spreadsheet needs (NEEDS).
 
 Comma, semicolon and tab delimiters, a UTF-8 or UTF-16 byte order mark, quoted fields, decimal commas (where the file
-shows it writes them: "1,250" in one that doesn't say is kept as text), ISO and
+shows it writes them: "1,250" in one that doesn't say, or in a comma-delimited one with "4,5" and no "0,500", is kept as
+text; in one that shows decimal commas and no point, "1.250" is 1250 where the values, or the limits, show a comma
+themselves, else kept as text), ISO and
 common US/European dates and "<5" and ">200" style values are read, and ranges like "13.5 - 17.5", "13,5 - 17,5",
 "<200", "=>60" or "< OR = 5" by common.range_text, the one parser of a range as text (#850). Rows that can't be read
 are skipped with a warning. Lab names are kept as reported.
@@ -35,7 +37,7 @@ import unicodedata
 from datetime import datetime
 
 from .common import column, file_name, is_file, opened, text_results, took
-from .common import (BOUNDS, NUMBER, Check, NotRead, canonical_lab, comparator, flag_known, flag_word, kept_flag, lab_day_sub, lab_day_title,
+from .common import (BOTH_UNSETTLED, BOUNDS, COMMAS_UNSETTLED, NUMBER, POINTS_UNSETTLED, Check, NotRead, canonical_lab, comparator, flag_known, flag_word, kept_flag, lab_day_sub, lab_day_title,
                      loinc_of, number_text, range_edge, range_part, range_text, report_flag, series_name, specimen_said)
 
 NAME = "csv"
@@ -670,11 +672,32 @@ def _printed_numbers(cells, printed, unit="", test=""):
     return [m.group(2) for m in found if not m.group(3) or _after_number(m.group(3), unit, False, test)] + _NUMBERS.findall(range_part(_bare_range(printed))[0])
 
 
-def _writes_decimal_commas(rows):
-    """Whether a file with tabs or semicolons writes decimal commas, by the numbers of its values, limits and ranges
-    ([_printed_numbers' arguments] a row): True or False, None where they show neither or both."""
-    marks = {_decimal_mark(n) for row in rows for n in _printed_numbers(*row)} - {None}
-    return marks == {","} if len(marks) == 1 else None
+_POINT_ALONE = re.compile(r"[<>≤≥=]*+\s*+-?\d++\.\d++")
+
+
+def _marks_read(values, limits, delim):
+    """(number_text's decimal_comma for a file's values, and for its ranges and low and high limits), by the numbers each
+    shows ([_printed_numbers' arguments] a row). A decimal point anywhere: points are decimal ones. Decimal commas alone:
+    "1.250" is in thousands only in the kind that shows a comma itself, else unread. A comma-delimited file whose values
+    show no decimal comma, or hold a number alone that shows a decimal point ("4.2"), groups thousands with its commas
+    (#859)."""
+    numbers = [n for row in values for n in _printed_numbers(*row)]
+    in_values = {_decimal_mark(n) for n in numbers} - {None}
+    in_limits = {_decimal_mark(n) for row in limits for n in _printed_numbers(*row)} - {None}
+    marks = in_values | in_limits
+    if delim != ",":
+        if marks != {","}:
+            return (False, False) if marks == {"."} else (None, None)
+        return tuple(True if "," in kind else POINTS_UNSETTLED for kind in (in_values, in_limits))
+    bare = (row[0][0] for row in values)
+    if "," not in in_values or any(_POINT_ALONE.fullmatch(v) and _decimal_mark(v.lstrip("<>≤≥= ")) == "." for v in bare):
+        return False, False
+    if "." in marks:
+        return None, None
+    # only a "0,500" shows the file writes three decimals after a comma: else "250,000" may be in thousands
+    three = any(re.fullmatch(r"[-+]?0,\d{3}", n) for n in numbers)
+    values_read = True if three else COMMAS_UNSETTLED
+    return values_read, values_read if "," in in_limits else POINTS_UNSETTLED if three else BOTH_UNSETTLED
 
 
 def _fmt(x):
@@ -1006,11 +1029,25 @@ def _names_again(cells, header, cols):
     return True
 
 
-_WHOLE = re.compile(rf"\s*+(?:{BOUNDS})?\s*+[-+]?\d++\s*+", re.ASCII)
+# a whole number, its thousands apart by a no-break space or an apostrophe too ("1 234"); \s: every space str.strip() takes
+_WHOLE = re.compile(rf"\s*+(?:{BOUNDS})?\s*+[-+]?(?:[0-9]{{1,3}}(?:['\u00a0\u202f][0-9]{{3}})++|[0-9]++)\s*+")
 # what's left of "4,1", "18,1 H", "4,1 mmol/L", "1,250" or "1,234.5" past its comma (never "2 h after a meal")
-_AFTER_COMMA = re.compile(r"(?:\d{3}\.\d++|\d{1,4})(?:\s*+%|\s*+[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++)?"
-                          r"(?:\s*+(?:HH|LL|H|L|(?i:high|low)))?\s*+\*?", re.ASCII)
+_DIGITS_LEFT = r"(?:\d{3}\.\d++|\d{1,4})"
+_FLAG_LEFT = r"(?:HH|LL|H|L|(?i:high|low))"
+_FLAG_AFTER = rf"(?:\s*+(?:{_FLAG_LEFT}|\(\s*+{_FLAG_LEFT}\s*+\)|\[\s*+{_FLAG_LEFT}\s*+\]))?\s*+\*?"   # "H", "(H)", "[H] *"
+_AFTER_COMMA = re.compile(rf"{_DIGITS_LEFT}(?:\s*+%|\s*+[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++)?{_FLAG_AFTER}", re.ASCII)
+# the same with a unit without "/" ("1 g H"), which only _Commas._after takes, and only where it's known (_UNITS_ALONE)
+_AFTER_UNIT_ALONE = re.compile(rf"{_DIGITS_LEFT}\s*+((?:[A-Za-zµμ%]++)(?: (?i:hg|mm|ratio|value|units))??){_FLAG_AFTER}")
 _UNIT_ALONE = re.compile(r"%|[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++", re.ASCII)
+# "95,0 h" in a file of glucose after a load is 95 at 0 hours: these don't show a split value
+_TIMES_AFTER = {"h", "hr", "hrs", "hours", "min", "minutes"}
+# (lower case) a cell that says there's nothing, which doesn't show a row moved
+_NOTHING = {"-", "--", "---", "–", "—", "n/a", "n.a.", "na", "none", "no", "nil", "null", ".", "?", "*"}
+
+
+def _plain(cell):
+    """A cell with its spaces, a no-break one too, as one ordinary space each, and none at its ends."""
+    return " ".join(cell.split())
 
 
 # (_unread_said) columns that say whether a result stands or whose it is, which nothing here reads
@@ -1093,8 +1130,11 @@ class _Commas:
         value = [c[self.next - 1] for c in rows if len(c) >= self.next]
         self.points = any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?\d++\.\d++\s*+", v) for v in value)   # it writes 4.1, never 4,1
         self.unnamed, self.digits, self.words = 0, False, set()
+        # the column after the value has numbers of its own, on a row whose value isn't split
+        self.numbers = self.named not in ("low", "high") and any(
+            self.next < len(c) and not self._halves(c) and _NUMBERS.fullmatch(c[self.next].strip()) for c in rows)
         for c in rows:
-            after = c[self.next].strip() if self.next < len(c) else ""
+            after = _plain(c[self.next]) if self.next < len(c) else ""
             if len(c) <= self.width:   # the column after the value holds digits of its own, as a sample's number
                 self.digits = self.digits or bool(_AFTER_COMMA.fullmatch(after))
             elif not self._halves(c):   # cells past the last name that no comma made: a column without one
@@ -1106,7 +1146,15 @@ class _Commas:
         return cells[:-1] if self.ends else cells
 
     def _halves(self, cells):
-        return self.next < len(cells) and bool(_WHOLE.fullmatch(cells[self.next - 1]) and _AFTER_COMMA.fullmatch(cells[self.next].strip()))
+        return self.next < len(cells) and bool(_WHOLE.fullmatch(cells[self.next - 1])) and self._after(_plain(cells[self.next]))
+
+    def _after(self, text):
+        """Whether text can be what's left of a value past its comma. A known unit without "/" counts only where the value
+        is the last column named ("4,1 g" in a file of only the date, test and value)."""
+        if _AFTER_COMMA.fullmatch(text):
+            return True
+        m = self.next >= self.width and _AFTER_UNIT_ALONE.fullmatch(text)
+        return bool(m) and m[1].lower().replace("µ", "u").replace("μ", "u") in _UNITS_ALONE - _TIMES_AFTER
 
     def _fits(self, cells, back=1):
         """Whether the cells after the value, moved back by one as after a split value (or 0), can be what their columns hold."""
@@ -1124,21 +1172,28 @@ class _Commas:
         if not self._halves(cells):
             return None
         after, longer = cells[self.next].strip(), len(cells) > self.width
-        then = cells[self.next + 1].strip() if self.next + 1 < len(cells) else ""
-        moved = then in self.words   # what the other rows hold one column before
+        then = _plain(cells[self.next + 1]) if self.next + 1 < len(cells) else ""
+        nothing = then.lower() in _NOTHING   # "-" or "n/a" shows a row moved only where it's longer than its columns, too
+        moved = then in self.words and (longer or not nothing)
         if self.named == "unit":   # no unit is a number, but "1", a ratio's
             if after != "1" or self._fits(cells) and (longer or moved or _UNIT_ALONE.fullmatch(then)):
                 return "split"
             return None if self.points else "maybe"
-        if not self._fits(cells) or self.points and not re.match(r"\d{3}(?!\d)", after):
+        if not self._fits(cells):
             return None
-        if not (longer or moved):
-            return None if self._fits(cells, 0) and (self.sure or not self.ends) else "maybe"
+        decimals = self.points and not re.match(r"\d{3}(?!\d)", after)   # "4,12" in a file that writes 4.1: two cells, unless
+        if not (longer or moved):                                      # the row shows it's split
+            if decimals:
+                return None
+            unsettled = then in self.words and nothing and not self.numbers   # "-" may be the flag's column, moved
+            return None if self._fits(cells, 0) and (self.sure or not self.ends) and not unsettled else "maybe"
+        if moved and not longer and decimals and self.numbers:   # "31" a column's own, the next cell a word of the one after
+            return None
         if moved:
             return "split"
         if len(cells) <= self.unnamed or (self.digits and self.named not in ("low", "high")) or \
                 (self.named in ("low", "high") and not any(c.strip() for c in cells[self.width:])):
-            return "maybe"
+            return None if decimals else "maybe"
         return "split"
 
 
@@ -1206,14 +1261,10 @@ def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
                            f"{'were' if len(others) > 1 else 'was'} left out. If that's the wrong one, take it out of the file and "
                            f"upload it again."))
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
-        if delim != ",":
-            decimal_comma = _writes_decimal_commas(([get(c, f) for f in ("value", "low", "high")], get(c, "range"),
-                                                    get(c, "unit"), get(c, "test"))
-                                                   for (_, c), named in zip(rows, again) if not named)
-        else:   # a comma-delimited file with decimal commas has them quoted: "4,5", "0,500" (#859: no
-            vals = [c[cols["value"]] for _, c in rows if len(c) > cols["value"]]   # thousands follow a leading 0)
-            decimal_comma = any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?(?:\d+,\d{1,2}|0,\d+)\s*", v) for v in vals) and \
-                not any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?\d+\.\d+\s*", v) for v in vals)
+        plain = [c for (_, c), named in zip(rows, again) if not named]
+        decimal_comma = _marks_read(   # a pair: the values', and the limits'
+            [([get(c, "value")], "", get(c, "unit"), get(c, "test")) for c in plain],   # (#859: "0,500")
+            [([get(c, "low"), get(c, "high")], get(c, "range"), get(c, "unit"), get(c, "test")) for c in plain], delim)
         order, guessed, questions = read_dates([(get(c, "date"),) for _, c in rows], (dates or {}).get(rel), prefer)
         if questions:
             asked[rel] = questions
@@ -1225,7 +1276,7 @@ def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
         bounds = "low" in cols or "high" in cols
         as_results = []   # the rows read as results, for what's said of the columns that aren't
         unsure = False   # a number left unread as its comma can be either
-        commas = _Commas([c for (_, c), named in zip(rows, again) if not named], header.cells, cols) if delim == "," else None
+        commas = _Commas(plain, header.cells, cols) if delim == "," else None
         for (line, cells), named in zip(rows, again):
             if not any(c.strip() for c in cells):
                 continue
@@ -1246,7 +1297,7 @@ def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
                 warn.kept("comma", printed)
             for part, said in r["unread"]:   # kept, and said (#859)
                 warn.kept(part, f"{where} ({_said(said)})")
-                unsure = unsure or decimal_comma is None and any("," in n and _GROUPED.fullmatch(n)
+                unsure = unsure or decimal_comma[0] in (None, COMMAS_UNSETTLED) and any("," in n and _GROUPED.fullmatch(n)
                                                                            for n in _printed_numbers([said], said, r["unit"], r["test"]))
             if r["x"] is None and not any(part == "value" for part, _ in r["unread"]):   # (#1356)
                 warn.kept("text", f"{where} ({_said(r['reported'])})")
@@ -1273,7 +1324,7 @@ def read_row(get, decimal_comma=False, order=None, bounds=True, in_order=False):
     """One result from one row: (result, None), or (None, (why, note)) when it can't be read.
 
     get(field) is the row's trimmed text for a field of FIELDS ("" when it has none). decimal_comma: as common.number_text
-    takes it (None: not known).
+    takes it (None: not known), or a pair of those: the value's, and the range's and low and high's (_marks_read).
     order: numeric date order from date_order() over the rows read together. bounds: low and high are read
     (a spreadsheet only when it has those columns). in_order (a spreadsheet's rows): limits from the low and high columns
     that leave the low above the high aren't used, the printed range is where it reads, and they're said in "unread" as
@@ -1283,6 +1334,7 @@ def read_row(get, decimal_comma=False, order=None, bounds=True, in_order=False):
     "unread" lists [(part, as printed)] of what's printed as a number but couldn't be read, kept as printed and said
     ("value", "range": "0,500" where the file's commas group thousands, #859), or a range with a number that isn't read as one. Hand entry (routes_manual.py) reads rows with this too, so a typed result and the
     same result in a spreadsheet are one and the same."""
+    decimal_comma, limit_comma = decimal_comma if isinstance(decimal_comma, tuple) else (decimal_comma, decimal_comma)
     test, raw_date, reported = get("test"), get("date"), get("value")
     if not test:
         return None, ("with no test name", "")
@@ -1308,13 +1360,13 @@ def read_row(get, decimal_comma=False, order=None, bounds=True, in_order=False):
     # by the one parser of a range as text (common.range_text, #850: "=>60" was read as a high, "< OR = 5" and "less than
     # or equal to 5" not at all), with the file's decimal commas
     bare = _bare_range(printed)
-    lo, hi, _ = range_text(bare, decimal_comma)
-    if lo is None and hi is None and range_part(bare, decimal_comma)[0]:
+    lo, hi, _ = range_text(bare, limit_comma)
+    if lo is None and hi is None and range_part(bare, limit_comma)[0]:
         unread.append(("range", printed))   # printed as a range, its numbers unread: "<0,500" in thousands
     if bounds:
         as_printed = lo, hi
-        lo2 = number_text(get("low"), decimal_comma)
-        hi2 = number_text(get("high"), decimal_comma)
+        lo2 = number_text(get("low"), limit_comma)
+        hi2 = number_text(get("high"), limit_comma)
         unread += [("range", get(f)) for f, v in (("low", lo2), ("high", hi2)) if v is None and re.search(r"\d", get(f))]
         lo, hi = (lo2 if lo2 is not None else lo), (hi2 if hi2 is not None else hi)
         if in_order and lo is not None and hi is not None and lo > hi:   # only a column's end can: range_text's are in order
@@ -1326,7 +1378,7 @@ def read_row(get, decimal_comma=False, order=None, bounds=True, in_order=False):
                               f">={_fmt(lo)}" if lo is not None else f"<={_fmt(hi)}" if hi is not None else "")
     if lo is None and hi is None and re.search(r"\d", printed) and not any(part == "range" for part, _ in unread):
         unread.append(("range", printed))   # "adult 0-4", "see note 2"
-    edge = range_edge(bare, lo, hi, decimal_comma)   # "<" for "<5": 5 is outside it (#780)
+    edge = range_edge(bare, lo, hi, limit_comma)   # "<" for "<5": 5 is outside it (#780)
     flag = report_flag(flag_text, x, lo, hi, cmp, edge)   # the one rule (#817): "A" in range kept, "Abnormal" past it placed
     return {"t": t, "test": test, "x": x, "cmp": cmp if x is not None else "", "reported": reported, "unit": unit, "range": printed,
             "lo": lo, "hi": hi, "edge": edge, "flag": flag, "kept": kept_flag(flag_text, x, lo, hi, cmp, edge), "panel": get("panel"), "lab": get("lab"), "loinc": get("loinc"),
