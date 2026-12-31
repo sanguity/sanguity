@@ -85,6 +85,15 @@ def float_repr():
 TABLES = {"float_repr": float_repr}
 
 
+def names():
+    """Not written yet"""
+    return []
+
+
+def require(name):
+    """Not written yet"""
+
+
 def path(name, root=ROOT):
     return os.path.join(root, "crates", "pycompat", "tests", "data", name + ".tsv")
 
