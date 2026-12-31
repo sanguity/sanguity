@@ -1700,7 +1700,8 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(runs["Build for iOS"], 'cargo build --locked --workspace --target "$TARGET"')
         self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked --workspace --target "$TARGET"')
         test = next(st for st in steps if st.get("name") == "Tests on 32-bit ARM")
-        self.assertEqual(test["env"], {"CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER": "qemu-arm"})
+        self.assertEqual(test["env"], {"CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER": "qemu-arm",
+                                       "CARGO_PROFILE_DEV_OPT_LEVEL": "2"})
 
     def test_no_script_of_the_rust_jobs_lets_a_failure_through(self):
         for name in ("rust", "rust-targets"):

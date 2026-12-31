@@ -1,6 +1,8 @@
 //! Sealed streams and files against what `server/crypto.py` wrote (`python3 tools/pycompat_data.py sealed_stream`),
 //! with made-up keys.
 
+mod again;
+
 use std::cell::Cell;
 use std::fs;
 use std::io::{self, ErrorKind, Read};
@@ -833,9 +835,8 @@ fn a_write_the_disk_takes_only_part_of_leaves_the_old_file() {
         fs::write(folder.0.join(name), data).unwrap();
     }
     // the signal for going past the limit ignored, so that the write fails instead
-    let child = std::process::Command::new("sh")
-        .args(["-c", "trap '' XFSZ; ulimit -f 8; exec \"$0\" \"$@\""])
-        .arg(std::env::current_exe().unwrap())
+    let child = again::own_binary_under("ulimit -f 8; exec")
+        .unwrap()
         .args(["--exact", NAME])
         .env(CHILD, &folder.0)
         .output()

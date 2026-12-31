@@ -2,6 +2,8 @@
 //! (`python3 tools/pycompat_data.py offsite`), with made-up keys. The recovery words are read from the server's own list
 //! as the tests run: neither these tests nor the table hold one.
 
+mod again;
+
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -932,9 +934,8 @@ fn a_write_that_fails_leaves_no_part() {
         copy_of(&vec![1; CHUNK], &dk()).unwrap(),
     )
     .unwrap();
-    let ran = std::process::Command::new("sh")
-        .args(["-c", "trap '' XFSZ; ulimit -f 8; exec \"$0\" \"$@\""])
-        .arg(std::env::current_exe().unwrap())
+    let ran = again::own_binary_under("ulimit -f 8; exec")
+        .unwrap()
         .args(["--exact", "a_write_that_fails_leaves_no_part"])
         .env(INSIDE, &folder.0)
         .output()

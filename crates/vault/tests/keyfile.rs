@@ -1,6 +1,8 @@
 //! The key file on disk, loaded, made and added to, against the table Python wrote
 //! (`python3 tools/pycompat_data.py keyfile`) and in temporary folders. Every key here is made up.
 
+mod again;
+
 use std::fs::{self, File, Permissions};
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
@@ -647,12 +649,8 @@ fn a_write_that_stops_part_way_leaves_nothing_half_written() {
     let kept = format!("#{}\n{}\n", "-".repeat(200), line(0));
     fs::write(folder.at("kept"), &kept).unwrap();
     // the signal for going past the limit ignored, so that the write fails instead
-    let child = Command::new("sh")
-        .args([
-            "-c",
-            "trap '' XFSZ; exec prlimit --fsize=100 -- \"$0\" \"$@\"",
-        ])
-        .arg(std::env::current_exe().unwrap())
+    let child = again::own_binary_under("exec prlimit --fsize=100 --")
+        .unwrap()
         .args(["--exact", NAME])
         .env(CHILD, &folder.0)
         .output()

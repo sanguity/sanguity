@@ -1093,6 +1093,7 @@ jobs:
         working-directory: crates
         env:
           CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER: qemu-arm
+          CARGO_PROFILE_DEV_OPT_LEVEL: "2"   # unoptimised, the emulated tests take over 15 minutes; the overflow checks stay on
         run: cargo-zigbuild test --locked --workspace --target "$TARGET"
 
   # What branch protection asks for: the tests, every part of the browser check and the Rust jobs passed, or were skipped
