@@ -258,7 +258,7 @@ KNOWN = {
              phone_damage={"Rescue.__init__ secrets.randbelow": 1}),
     **_known("not held: no layer asks the phone app's pages, which tell today by the real clock",
              phone_timeline={"_ready.make date.today": 1}),
-    **_known("not held: only phone mode's import, undo and correction reach them, and no layer runs phone mode",
+    **_known("not held: only phone mode reaches them, and no layer runs it",
              phone_undo={"_State.able datetime.now": 1, "_Plan._bared datetime.now": 1}),
     **_known(_UPKEEP,
              phone={"copy_before_update time.time": 1},

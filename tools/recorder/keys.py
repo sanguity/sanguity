@@ -261,8 +261,8 @@ def few(rng_part, most=4):
 
 
 def _long(i):
-    """A text a port changes by folding, trimming or cutting it, one of its own for each i."""
-    return f" \x1c STRA\u00df {i} " + "Ab " * 30
+    """A text a port changes by folding, trimming, cutting or escaping it, one of its own for each i."""
+    return f" \x1c STRA\u00df \U0001f600 \\ {i} " + "Ab " * 20
 
 
 def _held_text(base, i):
