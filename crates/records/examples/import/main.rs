@@ -20,7 +20,9 @@ use std::process::ExitCode;
 use canon::{Canon, dumps};
 use records::Edition;
 use records::import::csv::mapper::{self, Sniffed};
-use records::import::{Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning};
+use records::import::{
+    Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Refusal, Rel, Stop, Warning,
+};
 use records::labs::dates::DayMonth;
 use request::{Call, Request};
 
@@ -134,12 +136,18 @@ fn answer(
             Some(sniffed) => dumps(&sniffed_answer(&sniffed)),
             None => dumps(&Canon::Null),
         },
-        Call::Match => {
-            let sniffed = mapper::sniff(files, budget)?.unwrap_or_default();
-            let matched = mapper::match_saved(&sniffed, &ask.saved);
-            let pairs = matched.into_iter().map(|(rel, id)| (rel, Canon::Int(id)));
-            dumps(&Canon::Object(pairs.collect()))
-        }
+        // as the recorder asks it: an upload with too many layouts is refused unless every one is remembered
+        Call::Match => match mapper::sniff(files, budget)? {
+            None => dumps(&Canon::Null),
+            Some(sniffed) => {
+                let matched = mapper::match_saved(&sniffed, &ask.saved);
+                if matched.len() != sniffed.len() && mapper::too_many(&sniffed) {
+                    return Err(Refusal::TooManyLayouts { n: sniffed.len() }.into());
+                }
+                let pairs = matched.into_iter().map(|(rel, id)| (rel, Canon::Int(id)));
+                dumps(&Canon::Object(pairs.collect()))
+            }
+        },
     })
 }
 
