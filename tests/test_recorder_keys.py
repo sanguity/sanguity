@@ -58,7 +58,6 @@ COUNTS = {
     "server/offsite_s3.py:sign": 3,
     "server/preview.py:find": 2,
     "server/records.py:_hash": 2,
-    "server/records.py:backfill_key_hashes": 2,
     "server/records.py:key_hashes": 2,
     "server/records.py:rekey_stamped": 2,
     "server/records.py:store": 3,
