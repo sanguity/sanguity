@@ -338,7 +338,9 @@ fn get<R>(
     key: Value,
     read: Reader<R>,
 ) -> Result<Option<R>, StoreError> {
-    Err(StoreError::Constraint)
+    let mut statement = db.prepare(&format!("{} AND t.\"{}\" IS ?2", select(def), def.key))?;
+    let mut rows = statement.query(params![profile, key])?;
+    rows.next()?.map(read).transpose()
 }
 
 /// A profile's rows, read one at a time as they are asked for: those it had when this was made, but for any removed
@@ -383,7 +385,16 @@ fn of_profile<'a, R>(
     profile: Option<i64>,
     read: Reader<R>,
 ) -> Result<OfProfile<'a, R>, StoreError> {
-    Err(StoreError::Constraint)
+    let left = db
+        .prepare(&numbers(def))?
+        .query_map([profile], |row| row.get(0))?
+        .collect::<Result<Vec<i64>, _>>()?;
+    Ok(OfProfile {
+        one: db.prepare(&numbered(def))?,
+        profile,
+        left: left.into_iter(),
+        read,
+    })
 }
 
 /// Refuses a value that names a row of another profile, or none
@@ -429,7 +440,25 @@ fn insert<K: Stored>(
     profile: Option<i64>,
     mut values: Vec<(&'static str, Value)>,
 ) -> Result<K, StoreError> {
-    Err(StoreError::Constraint)
+    let db = write.db()?;
+    same_profile(def, db, profile, &values)?;
+    if let Some(own) = def.own.first() {
+        values.push((own, profile.map_or(Value::Null, Value::Integer)));
+    }
+    let names: Vec<String> = values
+        .iter()
+        .map(|(name, _)| format!("\"{name}\""))
+        .collect();
+    let marks = vec!["?"; values.len()].join(", ");
+    let mut statement = db.prepare(&format!(
+        "INSERT INTO \"{}\"({}) VALUES({marks}) RETURNING \"{}\"",
+        def.table,
+        names.join(", "),
+        def.key
+    ))?;
+    let mut rows = statement.query(params_from_iter(values.iter().map(|(_, value)| value)))?;
+    let row = rows.next()?.ok_or(StoreError::Constraint)?;
+    Cells::new(def.table, row).next(def.key)
 }
 
 fn update(
@@ -439,7 +468,28 @@ fn update(
     key: Value,
     changes: Vec<(&'static str, Value)>,
 ) -> Result<bool, StoreError> {
-    Err(StoreError::Constraint)
+    let db = write.db()?;
+    same_profile(def, db, profile, &changes)?;
+    let (table, one) = (def.table, one(def));
+    if changes.is_empty() {
+        return Ok(db.query_row(
+            &format!("SELECT EXISTS(SELECT 1 FROM \"{table}\" AS t WHERE {one})"),
+            params![profile, key],
+            |row| row.get(0),
+        )?);
+    }
+    let set: Vec<String> = changes
+        .iter()
+        .zip(3..)
+        .map(|((name, _), at)| format!("\"{name}\" = ?{at}"))
+        .collect();
+    let first = [profile.map_or(Value::Null, Value::Integer), key];
+    let values = first.iter().chain(changes.iter().map(|(_, value)| value));
+    let changed = db.execute(
+        &format!("UPDATE \"{table}\" AS t SET {} WHERE {one}", set.join(", ")),
+        params_from_iter(values),
+    )?;
+    Ok(changed > 0)
 }
 
 fn delete(
@@ -448,7 +498,12 @@ fn delete(
     profile: Option<i64>,
     key: Value,
 ) -> Result<bool, StoreError> {
-    Err(StoreError::Constraint)
+    let (table, one) = (def.table, one(def));
+    let changed = write.db()?.execute(
+        &format!("DELETE FROM \"{table}\" AS t WHERE {one}"),
+        params![profile, key],
+    )?;
+    Ok(changed > 0)
 }
 
 /// Declares a group of tables, listed under the name given first.

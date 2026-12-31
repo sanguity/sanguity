@@ -96,7 +96,7 @@ pub enum Unread {
 
 /// `text` sealed for the column at `place`. The one call of `vault::seal::seal_field` for a stored value
 pub(crate) fn seal_text(_place: Place, key: &DataKey, text: &str) -> Result<String, StoreError> {
-    Err(StoreError::Constraint)
+    Ok(seal_field(key, text)?)
 }
 
 /// The text sealed for the column at `place`. Today's format does not say where a value belongs, so it isn't asked
@@ -134,12 +134,42 @@ impl<T: Body> Sealed<T> {
 
     /// `value` written in the column's style and sealed. `Body` where what is written could not be read back
     pub(crate) fn seal_at(place: Place, key: &DataKey, value: &T) -> Result<Self, StoreError> {
-        Err(StoreError::Constraint)
+        let refused = StoreError::Body {
+            table: place.table,
+            column: place.column,
+        };
+        let text = match (T::STYLE, value.write()) {
+            (Style::Json(style), value) => json::write(&value, style),
+            (Style::Text, Value::Str(text)) => text,
+            (Style::Text, _) => return Err(refused),
+        };
+        // as `open` will read it
+        let back = match T::STYLE {
+            Style::Text => Value::Str(text.clone()),
+            Style::Json(_) => parsed(&text).map_err(|_| refused.clone())?,
+        };
+        if T::read(back).is_err() {
+            return Err(refused);
+        }
+        let stored = seal_text(place, key, &text)?;
+        Ok(Self::stored_at(place, Some(stored)))
     }
 
     /// What is inside
     pub fn open(&self, ring: &Keyring) -> Result<T, Unread> {
-        Err(Unread::Damaged)
+        let stored = self.stored().ok_or(Unread::Damaged)?;
+        if self.is_plain() {
+            return Err(Unread::NotAsWritten);
+        }
+        let text = open_text(self.place, ring, stored).map_err(|error| match error {
+            VaultError::UnknownKey => key_of(stored).map_or(Unread::Damaged, Unread::NoKey),
+            _ => Unread::Damaged,
+        })?;
+        let value = match T::STYLE {
+            Style::Text => Value::Str(text),
+            Style::Json(_) => parsed(&text)?,
+        };
+        T::read(value).map_err(|_| Unread::NotAsWritten)
     }
 }
 
