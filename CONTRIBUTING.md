@@ -191,6 +191,14 @@ python tests/browser_check.py          # headless browser: every tab, the drawer
 python tests/test_performance.py       # the performance budgets on ten years of fictional records (docs/performance.md)
 ```
 
+Rust code (`crates/`) has its own tests, run with cargo from `crates/` or one file at a time from the root
+([crates/README.md](crates/README.md) has the lints too):
+
+```sh
+(cd crates && cargo test --locked --workspace)
+python3 tools/run_tests.py crates/pycompat/tests/float_repr.rs
+```
+
 A browser check failure that shows only inside a whole part, after what earlier checks left, can be replayed without
 running the part. The check functions (`--list-checks` lists them: the functions of `tests/browser_check.py` called with
 a signed-in session) take two options; either starts the app, the fixture and the sign-in exactly as a part does,
@@ -231,7 +239,7 @@ first:
 
 Rust code (`crates/`) is held to what the Python does by tables that Python writes: `python3 tools/pycompat_data.py
 float_repr` makes `crates/pycompat/tests/data/float_repr.tsv`, how `repr` prints floats. Never edit a table by hand:
-change the tool and run it again.
+change the tool and run it again. [crates/README.md](crates/README.md) says what is in the workspace and its rules.
 
 ### Writing an importer
 

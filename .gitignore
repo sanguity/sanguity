@@ -39,6 +39,60 @@ dev-keys/
 crates/*/tests/data/*
 !crates/*/tests/data/*.tsv
 crates/*/tests/data/*/
+# ...and the records crate, which "records/" above would hide
+!crates/records/
+# ...and a crate's Rust in folders the patterns above would hide (a module "records", say): under src/ and tests/,
+# the .rs files in them and nothing else
+!crates/*/src/**/auth/
+crates/*/src/**/auth/**
+!crates/*/src/**/auth/**/
+!crates/*/src/**/auth/**/*.rs
+!crates/*/tests/**/auth/
+crates/*/tests/**/auth/**
+!crates/*/tests/**/auth/**/
+!crates/*/tests/**/auth/**/*.rs
+!crates/*/src/**/backups/
+crates/*/src/**/backups/**
+!crates/*/src/**/backups/**/
+!crates/*/src/**/backups/**/*.rs
+!crates/*/tests/**/backups/
+crates/*/tests/**/backups/**
+!crates/*/tests/**/backups/**/
+!crates/*/tests/**/backups/**/*.rs
+!crates/*/src/**/raw/
+crates/*/src/**/raw/**
+!crates/*/src/**/raw/**/
+!crates/*/src/**/raw/**/*.rs
+!crates/*/tests/**/raw/
+crates/*/tests/**/raw/**
+!crates/*/tests/**/raw/**/
+!crates/*/tests/**/raw/**/*.rs
+!crates/*/src/**/public/
+crates/*/src/**/public/**
+!crates/*/src/**/public/**/
+!crates/*/src/**/public/**/*.rs
+!crates/*/tests/**/public/
+crates/*/tests/**/public/**
+!crates/*/tests/**/public/**/
+!crates/*/tests/**/public/**/*.rs
+!crates/*/src/**/records/
+crates/*/src/**/records/**
+!crates/*/src/**/records/**/
+!crates/*/src/**/records/**/*.rs
+!crates/*/tests/**/records/
+crates/*/tests/**/records/**
+!crates/*/tests/**/records/**/
+!crates/*/tests/**/records/**/*.rs
+!crates/*/src/**/data/
+crates/*/src/**/data/**
+!crates/*/src/**/data/**/
+!crates/*/src/**/data/**/*.rs
+!crates/*/tests/**/data/
+crates/*/tests/**/data/**
+!crates/*/tests/**/data/**/
+!crates/*/tests/**/data/**/*.rs
+# (the test tables, again: the lines just above hid them)
+!crates/*/tests/data/*.tsv
 # what cargo builds
 crates/target/
 # the install templates (an Unraid template is .xml): no data in them
