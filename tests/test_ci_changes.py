@@ -1615,7 +1615,7 @@ class RustJobs(unittest.TestCase):
     def test_the_jobs_run_on_rust_changes_alone_and_check_needs_them(self):
         jobs = self.jobs()
         self.assertEqual(jobs["changes"]["outputs"]["rust"], "${{ steps.c.outputs.rust }}")
-        self.assertEqual(jobs["check"]["needs"], ["changes", "tests", "browser", "rust", "rust-targets"])
+        self.assertEqual(jobs["check"]["needs"], ["changes", "tests", "recorder", "browser", "rust", "rust-targets"])
         for name in ("rust", "rust-targets"):
             job = jobs[name]
             self.assertEqual(job["needs"], "changes", name)
@@ -1627,6 +1627,13 @@ class RustJobs(unittest.TestCase):
             self.assertEqual(checkout["with"]["ref"], "${{ github.event_name == 'schedule' && 'dev' || '' }}", name)
             self.assertIs(checkout["with"]["persist-credentials"], False, name + ": build scripts run after this")
             self.assertIn("rustup toolchain install", self.script(name), "crates/rust-toolchain.toml's")
+
+    def test_each_half_of_the_recorders_tests_runs(self):
+        job = self.jobs()["recorder"]
+        self.assertEqual((job["needs"], job["if"]), ("changes", "needs.changes.outputs.app == 'true'"))
+        halves = [st["if"] for st in job["steps"] if "test_recorder_" in str(st.get("run", ""))]
+        self.assertEqual(halves, [f"matrix.part == '{part}'" for part in job["strategy"]["matrix"]["part"]])
+        self.assertNotIn("test_recorder_", self.script("tests").replace("tests/test_recorder*.py", ""), "in no shard too")
 
     TOOLCHAIN = "rustup toolchain install --profile minimal --no-self-update"
     REQUIREMENTS = "python3 -m pip install --require-hashes -r requirements.txt"   # what the tables' makers import
