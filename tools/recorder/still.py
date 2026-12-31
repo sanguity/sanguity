@@ -282,8 +282,8 @@ KNOWN = {
              smart={"assertion secrets.token_urlsafe": 1, "assertion time.time": 1, "pkce secrets.token_urlsafe": 1},
              watch_keys={"_received time.time": 1, "forget secrets.token_hex": 1, "receiver_wrote time.time": 1,
                          "rotate secrets.token_urlsafe": 1}),
-    **_known("real-clock days that no layer reads: the Look page's", look={"_key date.today": 1,
-                                                                            "check_day date.today": 1}),
+    **_known("real-clock days, the Look page's: the home layer holds look.date while it reads _key; no layer reaches "
+             "check_day", look={"_key date.today": 1, "check_day date.today": 1}),
     **_known("held: the names are counted (hold_names() in child()'s module), and no layer writes one out",
              backup={"_check_key tempfile.TemporaryDirectory": 1, "check tempfile.mkdtemp": 1,
                      "create tempfile.TemporaryDirectory": 1},

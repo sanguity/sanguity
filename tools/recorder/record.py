@@ -318,6 +318,7 @@ def one(args):
     pid = profiles.create_profile(db, "Fictional", uid)
     db.execute("UPDATE profiles SET uid=? WHERE id=?", (UID, pid))
     run = Run(db, pid, uid, given, work, case.instant, move)
+    run.case = case.id   # for a layer that records something in some cases only
 
     failed = {}
     try:

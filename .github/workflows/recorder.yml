@@ -12,11 +12,13 @@ on:
   push:
     branches: [rust]
     paths: ["tools/recorder/**", "tools/make_samples.py", "tests/test_recorder*", "tests/fixtures/**", ".github/workflows/recorder.yml",
-            "server/**", "demo/**", "watch/**", "requirements.txt"]
+            "server/**", "demo/**", "watch/**", "requirements.txt", "www/js/growth-lms.json", "lab-aliases.json",
+            "lab-test-pages.json", "condition-presets.json", "explanations.json", "corrections.json"]
   pull_request:
     branches: [rust]
     paths: ["tools/recorder/**", "tools/make_samples.py", "tests/test_recorder*", "tests/fixtures/**", ".github/workflows/recorder.yml",
-            "server/**", "demo/**", "watch/**", "requirements.txt"]
+            "server/**", "demo/**", "watch/**", "requirements.txt", "www/js/growth-lms.json", "lab-aliases.json",
+            "lab-test-pages.json", "condition-presets.json", "explanations.json", "corrections.json"]
 
 # it only checks out the code and pulls a public image: the token reads the code and does nothing else
 permissions:

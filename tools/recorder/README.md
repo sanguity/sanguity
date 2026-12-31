@@ -42,7 +42,8 @@ file is named in `cases/refused.py`, with why it is no case.
 `demo/generate.py --big`, both ending 2026-11-15. The `@America/New_York` and `@Pacific/Auckland` cases are at
 `2026-11-16T02:30:00Z`, the 15th still in the one and the 16th in the other. A case that adds a profile (`demo`) is
 recorded as that profile, its `uid` fixed. A `big` recording takes about a minute and 1 GB of memory, most of it for
-the hashes of its large layers, and is 1.3 MB; with `--whole` it is 107 MB (the demo: 1.4 MB and 13 MB). So
+the hashes of its large layers; one made without its `fhir` layer was 2.5 MB (the demo: 2.3 MB, and 15 MB with
+`--whole`). So
 `check.yml` records `big` only once, with one layer; that it is the same twice is checked where
 `tests/test_recorder_cases.py` runs with `RECORDER_BIG=1`, which is for `recorder.yml`.
 
@@ -88,8 +89,8 @@ python3 -I -B tools/recorder/record.py --code ROOT --fixtures tests/fixtures --o
 ```
 
 `ROOT` is a checkout or a frozen image's app folder. The server imported is its; of the rest, the top folder's JSON
-files the server reads (`made.ROOT_JSON`), `requirements.txt` and, for `demo` and `big`, `demo/generate.py` are used,
-and nothing else. An installed package that differs from a pin there stops the recording before it starts, unless
+files the server reads (`made.ROOT_JSON`), `requirements.txt`, for `demo` and `big` `demo/generate.py`, and the growth
+tables where the server finds them ("The layers for what reads the records"). An installed package that differs from a pin there stops the recording before it starts, unless
 `--any-versions` says otherwise. `--out` is a new or empty folder. Exit 0: everything recorded; 1: something failed, and its words are in the recording; 2: nothing
 recorded. The clock, `db.now()` and `secrets.token_*` are held still
 (`still.py`, which also lists every other use of the clock or randomness in `server/`, each with why it can't matter).
@@ -176,6 +177,7 @@ same file as a full run does; `case.json`'s `random` holds those of the layers t
 | | |
 |---|---|
 | `db` | the open database connection |
+| `case` | the case's id |
 | `pid` | the profile's id (its name `Fictional`, its `uid` fixed) |
 | `uid` | the account's id, its owner |
 | `job` | the last upload's job as `jobs.get` gave it after it was saved, or where it stopped; `None` without an upload |
@@ -225,6 +227,34 @@ each entry of the zip, so that a change there is named.
 
 A large `choices` is split too: `summary 0` and `summary 1`; for each FHIR half `fhir <n>: parts` and then
 `fhir <n>: <section>` as for `fhir`; `without`; `editor summary`; and `editor export: <section>` as for `export`.
+
+## The layers for what reads the records
+
+`cases/readers.py` (`made/readers`: two accounts, preps with an Only me item of each, a share link, scanned text) and
+`cases/child.py` (`made/child`, `made/child-boy`: born early, weights at the ages where the growth charts change;
+`made/child-young`: the far ends of the charts) fill them. Each only reads, and is `null` where it has nothing to record; what each call is given is in its file.
+
+| Layer | What it records | Keys |
+|---|---|---|
+| `prep` | visit prep as the owner and an editor see it | `people`: `role`, `today`, `view`, `candidates`, `offers`, `print` |
+| `share` | made-up links with everything ticked, without Insurance cards, each long section in full, with a date range, with chosen labs; the links kept | `made`, `kept` |
+| `home` | Household, what's waiting, What's new, import history | `day`, `household`, `running_low`, `opens_first`, `look`, `news`, `imports`, `history` |
+| `body` | the watch summary as read and as the page is given it, cycle records, growth percentiles with the growth tables, whose hash it holds, and without them | `watch`, `left`, `page`, `cycle`, `tables`, `growth`, `without tables` |
+| `texts` | the explanations and lab pages (`made/readers` alone), the condition presets for the profile (in full there and in the child cases, else a hash), what its problems suggest | `explanations`, `pages`, `first names`, `offer`, `suggestions` |
+| `charts` | the lab series ready to draw, as each owner and editor sees them | a list of `role`, `zone`, `units`, `series` |
+| `search` | the documents' searches, rules and suggestions | `queries`, `names`, `rules`, `kept`, `suggested` |
+
+Outside `made/readers` and the child cases `offer` is a hash the layer makes itself, so a difference there shows only as
+another hash, and `--whole` doesn't expand it. Look first at `offer` in those cases, where it is in full; a difference in
+another case alone comes from that profile's data (its `assembled` and `rows`, and `suggestions`).
+
+Two orders are not the server's, since its own isn't fixed: the `names` of `texts`' two indexes are sorted (they come in
+a set's order, but for each explanation's first, which `first names` holds), and `search` lists documents in the order
+they were added. A growth percentile is a raw float whose last digits depend on the machine's maths library: comparing
+the image's recording with a checkout's will show whether that matters.
+
+A child's `body` fails where the growth tables can't be read. They are `www/js/growth-lms.json`, found where the server
+looks for the page's files (`config.www_path`): `ROOT`'s `www/`, in the image `/usr/share/nginx/html`.
 
 ## Choices and the other files
 
