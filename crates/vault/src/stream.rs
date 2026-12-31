@@ -6,11 +6,14 @@
 //! A chunk is given out only once it has passed its check, but that the stream is whole is known only at its end: what
 //! `next_chunk` gave before an error is part of a stream that was cut or changed.
 //!
-//! A sealer's and an opener's buffers of plaintext are cleared on drop, as are those `read_file` and `reseal_file` fill
-//! from a stream, and `reseal_file`'s others. Not cleared: what a file from before encryption leaves behind where
-//! `read_file` reads it whole (its first 4 bytes, and each buffer outgrown on the way), `reseal_file`'s first 4 bytes of
-//! such a file, and what `read_file` returns, which is the caller's to clear. What `key.rs` says can't be cleared can't be
-//! here either.
+//! `read_file` and `reseal_file` take sealed files; their `_or_plain` forms take a file from before encryption too. All
+//! of them read an ordinary file alone, and no link.
+//!
+//! A sealer's and an opener's buffers of plaintext are cleared on drop, as are those the reading functions here fill
+//! from a stream, and the resealing ones' others. Not cleared: what a file from before encryption leaves behind where it
+//! is read whole (its first 4 bytes, and each buffer outgrown if it grows while it is read), and what `read_file` and
+//! `read_file_or_plain` return, which is the caller's to clear. What `key.rs` says can't be cleared can't be here
+//! either.
 
 use std::borrow::Cow;
 use std::ffi::OsString;
@@ -19,11 +22,13 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::Path;
 
+use aes_gcm::aead::consts::U12;
 use aes_gcm::aead::{AeadInOut, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use zeroize::Zeroizing;
 
 use crate::error::VaultError;
+use crate::file;
 use crate::key::{DataKey, KeyId, Keyring};
 use crate::seal;
 
@@ -207,6 +212,8 @@ enum State {
 pub struct Opener<R: Read> {
     from: R,
     cipher: Aes256Gcm,
+    /// The other keys with the stream's id, until the first chunk says which key wrote it
+    others: Vec<Aes256Gcm>,
     head: [u8; HEAD],
     prefix: [u8; 7],
     /// A chunk and its tag as sealed
@@ -231,11 +238,16 @@ impl<R: Read> Opener<R> {
         let (_, rest) = head.split_first_chunk::<4>().ok_or(VaultError::Damaged)?;
         let (id, rest) = rest.split_first_chunk().ok_or(VaultError::Damaged)?;
         let prefix = *rest.first_chunk().ok_or(VaultError::Damaged)?;
-        let key = ring.get(KeyId(*id)).next().ok_or(VaultError::UnknownKey)?;
+        let mut keys = ring
+            .get(KeyId(*id))
+            .map(|key| Aes256Gcm::new(key.bytes().into()));
+        let cipher = keys.next().ok_or(VaultError::UnknownKey)?;
+        let others = keys.collect();
         let size = chunk_size(&head)? + TAG;
         Ok(Self {
             from,
-            cipher: Aes256Gcm::new(key.bytes().into()),
+            cipher,
+            others,
             head,
             prefix,
             size,
@@ -272,12 +284,31 @@ impl<R: Read> Opener<R> {
         }
         let last = self.next.is_empty();
         let nonce = Nonce::from(nonce(self.prefix, self.index, last)?);
+        if !self.others.is_empty() {
+            self.choose(&nonce);
+        }
         self.cipher
             .decrypt_in_place(&nonce, &self.head, &mut *self.chunk)
             .map_err(|_| VaultError::Damaged)?;
         self.index += 1;
         self.state = if last { State::Done } else { State::Open };
         Ok(())
+    }
+
+    /// Where keys share the stream's id, keeps the one that opens the first chunk, tried on a copy of it
+    fn choose(&mut self, nonce: &Nonce<U12>) {
+        let opens = |cipher: &Aes256Gcm| {
+            let mut copy = Zeroizing::new(self.chunk.to_vec());
+            cipher
+                .decrypt_in_place(nonce, &self.head, &mut *copy)
+                .is_ok()
+        };
+        if !opens(&self.cipher)
+            && let Some(cipher) = self.others.drain(..).find(opens)
+        {
+            self.cipher = cipher;
+        }
+        self.others.clear();
     }
 }
 
@@ -303,43 +334,95 @@ pub fn plain_size(len: u64, head: &[u8]) -> Result<u64, VaultError> {
     Ok(body.saturating_sub(chunks.saturating_mul(tag.map_err(|_| VaultError::Damaged)?)))
 }
 
-/// A file opened for reading, and its first 4 bytes, or all it has
+/// An ordinary file opened for reading, and its first 4 bytes, or all it has
 fn start_of(path: &Path) -> Result<(File, Vec<u8>), VaultError> {
-    let mut file = File::open(path).map_err(failed)?;
+    let mut file = file::ordinary(path, OpenOptions::new().read(true), false)
+        .map_err(failed)?
+        .ok_or(VaultError::NotAFile)?;
     let mut start = vec![0; MAGIC.len()];
     let count = fill(&mut file, &mut start)?;
     start.truncate(count);
     Ok((file, start))
 }
 
-/// The plaintext of a sealed file of at most `most` bytes: a stream, or a value sealed whole
-pub fn read_file(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
-    read_file_or_plain(path, ring, most)
+/// Whether a file that starts like this is one to take: a sealed one, or any where `or_plain`
+fn taken(start: &[u8], or_plain: bool) -> Result<(), VaultError> {
+    if or_plain || start == MAGIC || start == WHOLE {
+        Ok(())
+    } else {
+        Err(VaultError::NotSealed)
+    }
 }
 
-/// A file's plaintext: a stream, a value sealed whole, or anything else, from before encryption, as it is
-pub fn read_file_or_plain(path: &Path, ring: &Keyring, _most: u64) -> Result<Vec<u8>, VaultError> {
-    let (mut file, mut data) = start_of(path)?;
-    if data == MAGIC {
-        let length = file.metadata().map_err(failed)?.len();
-        let mut opener = Opener::new(data.as_slice().chain(file), ring)?;
+/// The plaintext of an opened file that starts with `start`, of at most `most` bytes. A file longer than that is refused
+/// by its length, before room is made for it.
+fn read_opened(
+    file: File,
+    mut start: Vec<u8>,
+    ring: &Keyring,
+    most: u64,
+) -> Result<Vec<u8>, VaultError> {
+    let length = file.metadata().map_err(failed)?.len();
+    let room = |bytes: u64| usize::try_from(bytes).map_err(|_| VaultError::TooLarge);
+    if start == MAGIC {
+        let mut opener = Opener::new(start.as_slice().chain(file), ring)?;
+        if plain_size(length, &opener.head)? > most {
+            return Err(VaultError::TooLarge);
+        }
         // room for it all at once, so that no copy of the plaintext is left behind as it grows
+        let most = room(length.min(most))?;
         let mut plain = Zeroizing::new(Vec::new());
-        usize::try_from(length)
-            .ok()
-            .and_then(|length| plain.try_reserve_exact(length).ok())
-            .ok_or(VaultError::TooLarge)?;
+        plain
+            .try_reserve_exact(most)
+            .map_err(|_| VaultError::TooLarge)?;
         while let Some(chunk) = opener.next_chunk()? {
+            // more than that only where the file grows while it is read
+            if chunk.len() > most.saturating_sub(plain.len()) {
+                return Err(VaultError::TooLarge);
+            }
             plain.extend_from_slice(chunk);
         }
         return Ok(std::mem::take(&mut *plain));
     }
-    file.read_to_end(&mut data).map_err(failed)?;
-    let opened = match seal::open_or_plain(ring, &data)? {
+    if plain_size(length, &start)? > most {
+        return Err(VaultError::TooLarge);
+    }
+    let extra = if start == WHOLE { WHOLE_EXTRA } else { 0 };
+    let longest = most.saturating_add(extra);
+    let had = u64::try_from(start.len()).map_err(|_| VaultError::TooLarge)?;
+    start
+        .try_reserve_exact(room(length.saturating_sub(had))?)
+        .map_err(|_| VaultError::TooLarge)?;
+    // one more than the longest, so that a file that grows while it is read is seen to
+    file.take(longest.saturating_sub(had).saturating_add(1))
+        .read_to_end(&mut start)
+        .map_err(failed)?;
+    if u64::try_from(start.len()).map_err(|_| VaultError::TooLarge)? > longest {
+        return Err(VaultError::TooLarge);
+    }
+    let opened = match seal::open_or_plain(ring, &start)? {
         Cow::Owned(plain) => Some(plain),
         Cow::Borrowed(_) => None,
     };
-    Ok(opened.unwrap_or(data))
+    Ok(opened.unwrap_or(start))
+}
+
+/// The plaintext of a sealed file, a stream or a value sealed whole, of at most `most` bytes. A file that isn't sealed
+/// is refused.
+pub fn read_file(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
+    let (file, start) = start_of(path)?;
+    taken(&start, false)?;
+    read_opened(file, start, ring, most)
+}
+
+/// A file's plaintext, of at most `most` bytes: a stream, a value sealed whole, or anything else, from before
+/// encryption, as it is.
+///
+/// For an install's values from before encryption, and the original files in the records folder; [`read_file`] is for
+/// everything else.
+pub fn read_file_or_plain(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
+    let (file, start) = start_of(path)?;
+    read_opened(file, start, ring, most)
 }
 
 /// Writes `path` anew (mode 600) through a temporary file of its own beside it, so that a failure or a stop leaves the
@@ -392,20 +475,30 @@ pub fn write_file(path: &Path, ring: &Keyring, data: &[u8]) -> Result<(), VaultE
     })
 }
 
-/// Seals the file at `path` again with the current key, in the form key rotation keeps (`atrest._reseal`): a stream as a
-/// stream, a chunk at a time, and anything else, sealed or not, whole. The error says which side failed, and either way
-/// the file is as it was.
+/// Seals the sealed file at `path` again with the current key, in the form key rotation keeps (`atrest._reseal`): a
+/// stream as a stream, a chunk at a time, and a value sealed whole as one, read into memory, which takes no more than
+/// can be sealed in one piece. A file that isn't sealed is refused. The error says which side failed, and either way the
+/// file is as it was.
 pub fn reseal_file(path: &Path, ring: &Keyring) -> Result<(), ResealError> {
-    reseal_file_or_plain(path, ring)
+    reseal(path, ring, false)
 }
 
-/// [`reseal_file`], a file from before encryption sealed too
+/// [`reseal_file`], a file from before encryption sealed whole too.
+///
+/// For an install's values from before encryption, and the original files in the records folder; [`reseal_file`] is for
+/// everything else.
 pub fn reseal_file_or_plain(path: &Path, ring: &Keyring) -> Result<(), ResealError> {
+    reseal(path, ring, true)
+}
+
+fn reseal(path: &Path, ring: &Keyring, or_plain: bool) -> Result<(), ResealError> {
     let (file, start) = start_of(path).map_err(ResealError::Reading)?;
+    taken(&start, or_plain).map_err(ResealError::Reading)?;
     if start != MAGIC {
-        drop(file);
-        let plain =
-            Zeroizing::new(read_file_or_plain(path, ring, u64::MAX).map_err(ResealError::Reading)?);
+        // as much as `sealable` takes
+        let most = u64::from(i32::MAX.unsigned_abs());
+        let plain = read_opened(file, start, ring, most).map_err(ResealError::Reading)?;
+        let plain = Zeroizing::new(plain);
         return write_file(path, ring, &plain).map_err(ResealError::Writing);
     }
     let mut opener =

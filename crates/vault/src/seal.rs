@@ -37,11 +37,15 @@ fn sealed_after(head: &[u8], key: &DataKey, data: &[u8]) -> Result<Vec<u8>, Vaul
 /// The plaintext of what follows the magic
 fn open_body(ring: &Keyring, body: &[u8]) -> Result<Vec<u8>, VaultError> {
     let (id, rest) = body.split_first_chunk().ok_or(VaultError::Damaged)?;
-    let key = ring.get(KeyId(*id)).next().ok_or(VaultError::UnknownKey)?;
+    let mut keys = ring.get(KeyId(*id)).peekable();
+    keys.peek().ok_or(VaultError::UnknownKey)?;
     let (nonce, text) = rest.split_first_chunk().ok_or(VaultError::Damaged)?;
-    Aes256Gcm::new(key.bytes().into())
-        .decrypt(&Nonce::from(*nonce), text)
-        .map_err(|_| VaultError::Damaged)
+    // keys may share an id: the tag says which of them sealed it
+    keys.find_map(|key| {
+        let cipher = Aes256Gcm::new(key.bytes().into());
+        cipher.decrypt(&Nonce::from(*nonce), text).ok()
+    })
+    .ok_or(VaultError::Damaged)
 }
 
 pub fn seal(key: &DataKey, data: &[u8]) -> Result<Vec<u8>, VaultError> {
@@ -56,7 +60,10 @@ pub fn open(ring: &Keyring, sealed: &[u8]) -> Result<Vec<u8>, VaultError> {
     )
 }
 
-/// The plaintext of a sealed value; anything without the magic is from before encryption, and returned as it is
+/// The plaintext of a sealed value; anything without the magic is from before encryption, and returned as it is.
+///
+/// For an install's values from before encryption, and the original files in the records folder; [`open`] is for
+/// everything else.
 pub fn open_or_plain<'a>(ring: &Keyring, data: &'a [u8]) -> Result<Cow<'a, [u8]>, VaultError> {
     match data.strip_prefix(MAGIC) {
         Some(body) => open_body(ring, body).map(Cow::Owned),
@@ -76,12 +83,17 @@ fn field_body(encoded: &str) -> Option<Vec<u8>> {
         .then(|| base::decode_lenient(encoded.as_bytes()))?
 }
 
-/// A sealed field's plaintext
+/// A sealed field's plaintext; text without the prefix is refused
 pub fn open_field(ring: &Keyring, text: &str) -> Result<String, VaultError> {
+    if !text.starts_with(FIELD) {
+        return Err(VaultError::NotSealed);
+    }
     open_field_or_plain(ring, text)
 }
 
-/// A field's plaintext; text without the prefix is from before encryption, and returned as it is
+/// A field's plaintext; text without the prefix is from before encryption, and returned as it is.
+///
+/// For an install's values from before encryption; [`open_field`] is for everything else.
 pub fn open_field_or_plain(ring: &Keyring, text: &str) -> Result<String, VaultError> {
     let Some(encoded) = text.strip_prefix(FIELD) else {
         return Ok(text.to_owned());

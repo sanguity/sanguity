@@ -4,6 +4,7 @@
 
 pub mod base;
 pub mod error;
+mod file;
 pub mod key;
 pub mod keyfile;
 pub mod lookup;

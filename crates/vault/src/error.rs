@@ -19,7 +19,7 @@ pub enum VaultError {
     NotSealed,
     /// A link, a pipe, a folder or a device, where an ordinary file is wanted
     NotAFile,
-    /// More than can be sealed in one piece, or than there is memory to read a file into
+    /// More than can be sealed in one piece, than the caller takes, or than there is memory to read a file into
     TooLarge,
     /// Reading or writing failed
     Io(std::io::ErrorKind),
@@ -41,7 +41,7 @@ impl fmt::Display for VaultError {
             }
             Self::NotSealed => "not encrypted",
             Self::NotAFile => "not an ordinary file",
-            Self::TooLarge => "too large to handle in one piece",
+            Self::TooLarge => "too large to take",
             Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
             Self::NoRandom => "the system gave no random bytes",
             Self::LeftoverFile => {

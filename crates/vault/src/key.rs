@@ -79,7 +79,7 @@ pub struct Keyring {
 impl Keyring {
     /// The keys of a key file's text, as `server/crypto.py` reads it: ASCII alone, lines ending `\n`, `\r\n` or `\r`,
     /// those starting `#` and blank ones passed over, each other one 32 bytes in base64 as Python's `b64decode` reads
-    /// it. A key may be there twice.
+    /// it. A key may be there twice, and two keys may share an id: all are kept.
     pub fn parse(text: &[u8]) -> Result<Self, VaultError> {
         if !text.is_ascii() {
             return Err(VaultError::KeyFileInvalid);
@@ -104,14 +104,15 @@ impl Keyring {
         Self::of(keys)
     }
 
-    /// Keys from the caller, 1 to 64 different ones, the first to encrypt with
+    /// Keys from the caller, 1 to 64 different ones, the first to encrypt with. Two of them may share an id, as in a
+    /// key file.
     pub fn handed_over(keys: Vec<DataKey>) -> Result<Self, VaultError> {
         // the count first: telling them apart compares each with every other
         let good = keys.len() <= MOST
             && !keys
                 .iter()
                 .enumerate()
-                .any(|(at, key)| keys.iter().skip(at + 1).any(|other| other.id == key.id));
+                .any(|(at, key)| keys.iter().skip(at + 1).any(|o| o.bytes() == key.bytes()));
         if !good {
             return Err(VaultError::KeyFileInvalid);
         }
@@ -142,14 +143,11 @@ impl Keyring {
             .map(|(_, key)| key)
     }
 
-    /// The key of that id; the last of them, as Python keeps it, were two to share one
+    /// Each key with that id, in the file's or the caller's order: an id is 4 bytes, so two keys may share one
     pub fn get(&self, id: KeyId) -> impl Iterator<Item = &DataKey> {
-        self.rest
-            .iter()
-            .rev()
-            .chain(std::iter::once(&self.first))
-            .find(|key| key.id == id)
-            .into_iter()
+        std::iter::once(&self.first)
+            .chain(&self.rest)
+            .filter(move |key| key.id == id)
     }
 }
 

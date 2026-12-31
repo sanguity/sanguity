@@ -596,15 +596,26 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
     let only = ring(vec![current()]).ok()?;
     match name.strip_prefix("sealed::")? {
         "unseal" => hashed(seal::open_or_plain(&both, &bytes(0)?)),
+        "field_or_plain" => hashed(seal::open_field_or_plain(&both, text(0)?)),
         "open" => hashed(seal::open(&both, &bytes(0)?)),
         "needs" => truth(seal::needs_resealing(&both, &bytes(0)?)),
         "field" => hashed(seal::open_field(&both, text(0)?)),
         "field_needs" => truth(seal::field_needs_resealing(&both, text(0)?)),
         "stream" => hashed(streamed_from(Path::new(text(0)?), &both)),
         "file" => hashed(stream::read_file(Path::new(text(0)?), &both, u64::MAX)),
-        "reseal" => {
+        "file_or_plain" => hashed(stream::read_file_or_plain(
+            Path::new(text(0)?),
+            &both,
+            u64::MAX,
+        )),
+        how @ ("reseal" | "reseal_or_plain") => {
             let path = Path::new(text(0)?);
-            gave(match stream::reseal_file(path, &both) {
+            let resealed = if how == "reseal" {
+                stream::reseal_file(path, &both)
+            } else {
+                stream::reseal_file_or_plain(path, &both)
+            };
+            gave(match resealed {
                 Ok(()) => {
                     let now = fs::read(path).ok()?;
                     let magic = String::from_utf8_lossy(now.get(..4)?).into_owned();

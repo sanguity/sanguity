@@ -1008,18 +1008,26 @@ def _sealed_data(c, chance, crypto):
         c.add("needs", [blob.hex()], crypto.needs_resealing(blob))
     for blob in streams + plain + whole[:2]:
         c.add("stream", [c.file(blob)[1]], said(lambda b: _sha(b"".join(crypto._stream_chunks(io.BytesIO(b), keys))), blob))
+    # the Rust's strict ones refuse what isn't sealed, which Python takes as it is; its _or_plain ones take it too
+    sealed = lambda blob: blob[:4] in (crypto.MAGIC, crypto.STREAM)   # noqa: E731
     for blob in streams + whole + plain:
         ours, theirs = c.file(blob)
-        c.add("file", [theirs], said(lambda _: _sha(crypto.read_file(ours)), blob))
+        answer = said(lambda _: _sha(crypto.read_file(ours)), blob)
+        c.add("file_or_plain", [theirs], answer)
+        c.add("file", [theirs], answer if sealed(blob) else "!notsealed")
     for blob in streams + whole + plain:   # key rotation: sealed again, or left as it was
-        ours, theirs = c.file(blob)
-        try:
-            atrest._reseal(ours, blob[:4] == crypto.STREAM)
-            now = _get(c.folder, os.path.basename(ours))
-            answer = f"{_sha(b''.join(crypto.iter_file(ours, keys={_kid(CURRENT): CURRENT})))}:{now[:4].decode()}"
-        except crypto.KeyError_ as e:
-            answer = f"{_kind(e, blob)}:{_sha(_get(c.folder, os.path.basename(ours)))}"
-        c.add("reseal", [theirs], answer)
+        for name in ("reseal", "reseal_or_plain"):
+            ours, theirs = c.file(blob)
+            if name == "reseal" and not sealed(blob):
+                c.add(name, [theirs], f"!notsealed:{_sha(blob)}")
+                continue
+            try:
+                atrest._reseal(ours, blob[:4] == crypto.STREAM)
+                now = _get(c.folder, os.path.basename(ours))
+                answer = f"{_sha(b''.join(crypto.iter_file(ours, keys={_kid(CURRENT): CURRENT})))}:{now[:4].decode()}"
+            except crypto.KeyError_ as e:
+                answer = f"{_kind(e, blob)}:{_sha(_get(c.folder, os.path.basename(ours)))}"
+            c.add(name, [theirs], answer)
 
     text = "made-up \u00e9 " + str(chance.randrange(10 ** 9))
     good = crypto.FIELD + base64.b64encode(crypto._seal(text.encode(), CURRENT)).decode()
@@ -1033,11 +1041,13 @@ def _sealed_data(c, chance, crypto):
     fields += [good[:chance.randrange(len(good))] for _ in range(6)]
     for field in fields:
         try:
-            c.add("field", [field], _sha(crypto.dec(field).encode()))
+            answer = _sha(crypto.dec(field).encode())
         except crypto.KeyError_ as e:
-            c.add("field", [field], _kind(e, crypto.MAGIC + base64.b64decode(field[len(crypto.FIELD):])))
+            answer = _kind(e, crypto.MAGIC + base64.b64decode(field[len(crypto.FIELD):]))
         except ValueError:   # not base64, or not text
-            c.add("field", [field], "!damaged")
+            answer = "!damaged"
+        c.add("field_or_plain", [field], answer)
+        c.add("field", [field], answer if field.startswith(crypto.FIELD) else "!notsealed")
         try:
             c.add("field_needs", [field], crypto.field_needs_resealing(field))
         except ValueError:   # DIFFERENCES "A damaged field asked whether it needs resealing": Rust says true

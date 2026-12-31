@@ -1,5 +1,6 @@
 //! The key file on disk, loaded, made and added to as `server/crypto.py` does: its text is [`Keyring::parse`]'s. Every
-//! buffer here that holds the file is cleared when dropped; what else can't be cleared is said in [`crate::key`].
+//! buffer here that holds the file is cleared when dropped; what else can't be cleared is said in [`crate::key`]. A key
+//! file is read where it is an ordinary file, or a link to one.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions, Permissions};
@@ -11,6 +12,7 @@ use zeroize::Zeroizing;
 
 use crate::base;
 use crate::error::VaultError;
+use crate::file;
 use crate::key::{DataKey, KeyId, Keyring};
 
 /// The two lines a new key file starts with
@@ -38,7 +40,8 @@ pub fn load(path: &Path) -> Result<Keyring, VaultError> {
 /// Make a key file with one new key (mode 600); true if it made one. A file with anything in it is kept; an empty one
 /// holds no key (a first start stopped before it wrote the key), so it gets one. Two starts at once end with one key:
 /// the second waits, and keeps the first's. A link isn't written through. `own` gives the file to the user who reads
-/// it, before the key is in it: a start stopped in between leaves it empty, never a key its reader can't open.
+/// it, before the key is in it: a start stopped in between leaves it empty, never a key its reader can't open. A file
+/// that can't be written through to disk is emptied while its lock is held, and the next start makes a new one.
 pub fn make(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<bool, VaultError> {
     make_synced(path, own, &File::sync_all)
 }
@@ -47,7 +50,7 @@ pub fn make(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<bool, 
 fn make_synced(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
-    _sync: &dyn Fn(&File) -> io::Result<()>,
+    sync: &dyn Fn(&File) -> io::Result<()>,
 ) -> Result<bool, VaultError> {
     if fs::metadata(path).is_ok_and(|there| there.len() > 0 || !there.is_file()) {
         return Ok(false);
@@ -82,17 +85,28 @@ fn make_synced(
     let key = new_key()?;
     let text = Zeroizing::new([HEAD.as_bytes(), key.as_bytes(), b"\n"].concat());
     if let Err(error) = file.write_all(&text) {
-        // part of a key file would be kept for ever; empty, the next start fills it
-        match file.set_len(0).and_then(|()| file.sync_all()) {
-            Ok(()) | Err(_) => {} // weakened: the write's error is the one to tell
-        }
+        // part of a key file would be kept for ever
+        emptied(&file);
         return Err(failed(error));
     }
     // on disk before anything is sealed with it
-    file.sync_all().map_err(failed)?;
+    if let Err(error) = sync(&file) {
+        emptied(&file);
+        return Err(failed(error));
+    }
     drop(file);
-    sync_folder(path);
+    // as in Python, a new file whose folder won't sync is made all the same
+    match folder_synced(path) {
+        Ok(()) | Err(_) => {} // weakened: the key is on disk, under a name a folder may not take a sync for
+    }
     Ok(true)
+}
+
+/// Empties a key file that didn't come to disk whole, so that the next start fills it
+fn emptied(file: &File) {
+    match file.set_len(0).and_then(|()| file.sync_all()) {
+        Ok(()) | Err(_) => {} // weakened: the first error is the one to tell
+    }
 }
 
 /// Put a new key first in the key file (rotation), the older ones staying to read with. The new file is written beside
@@ -105,20 +119,23 @@ fn make_synced(
 /// left and the call refused ([`VaultError::LeftoverFile`]); what is renamed is then only what this call wrote, as long
 /// as no other rotation of the file has the lock. With the lock, a `.tmp` that is there was left by a stop and goes.
 ///
+/// Where the folder's own sync fails after the rename, the new key is in use all the same, and the call says so
+/// ([`Added::NotYetOnDisk`]).
+///
 /// As in Python, a link at `path` is replaced by a file of its own, and its target keeps the old keys.
 pub fn add(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<Added, VaultError> {
-    add_synced(path, own, &|_| Ok(()))
+    add_synced(path, own, &folder_synced)
 }
 
 /// [`add`], the folder written through to disk by `sync`
 fn add_synced(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
-    _sync: &dyn Fn(&Path) -> io::Result<()>,
+    sync: &dyn Fn(&Path) -> io::Result<()>,
 ) -> Result<Added, VaultError> {
     let (file, had) = open_locked(path)?;
     // the file holds the lock until the end
-    add_to(path, own, had.then_some(file), &|_| Ok(()))
+    add_to(path, own, had.then_some(file), sync)
 }
 
 /// [`add`] where the key file can't be locked, for its test
@@ -127,7 +144,7 @@ pub fn add_without_lock(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
 ) -> Result<Added, VaultError> {
-    add_to(path, own, None, &|_| Ok(()))
+    add_to(path, own, None, &folder_synced)
 }
 
 /// [`add`], with the key file if its lock is had
@@ -135,7 +152,7 @@ fn add_to(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
     mut locked_file: Option<File>,
-    _sync: &dyn Fn(&Path) -> io::Result<()>,
+    sync: &dyn Fn(&Path) -> io::Result<()>,
 ) -> Result<Added, VaultError> {
     let mut tmp = OsString::from(path);
     tmp.push(".tmp");
@@ -164,7 +181,11 @@ fn add_to(
             Ok(()) | Err(_) => {} // weakened: the first error is the one to tell
         }
     }
-    done.map(|()| Added::Safely)
+    done?;
+    Ok(match sync(path) {
+        Ok(()) => Added::Safely,
+        Err(_) => Added::NotYetOnDisk, // weakened: the new key is in use; the caller is told what isn't done
+    })
 }
 
 /// Write the new key file into `file`, which is `tmp`, and rename it over `path`
@@ -195,9 +216,7 @@ fn replace(
     file.write_all(&written).map_err(failed)?;
     file.sync_all().map_err(failed)?;
     drop(file);
-    fs::rename(tmp, path).map_err(failed)?;
-    sync_folder(path);
-    Ok(())
+    fs::rename(tmp, path).map_err(failed)
 }
 
 /// The key file's text, refused unless it opens and `add_key` would keep its keys
@@ -231,11 +250,13 @@ fn create(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
+/// The key file opened to read: an ordinary file, or a link to one, as Docker's secrets and a person's own setup have
 fn open(path: &Path) -> Result<File, VaultError> {
-    File::open(path).map_err(|error| match error.kind() {
-        ErrorKind::NotFound => VaultError::NoKeyFile,
-        _ => VaultError::KeyFileUnreadable,
-    })
+    match file::ordinary(path, OpenOptions::new().read(true), true) {
+        Ok(Some(file)) => Ok(file),
+        Err(error) if error.kind() == ErrorKind::NotFound => Err(VaultError::NoKeyFile),
+        Ok(None) | Err(_) => Err(VaultError::KeyFileUnreadable), // weakened: the error's kind says no more
+    }
 }
 
 /// Holds the file against others until it's closed; false where files can't be locked
@@ -254,12 +275,9 @@ fn locked(file: &File) -> bool {
 fn open_locked(path: &Path) -> Result<(File, bool), VaultError> {
     // bounded: a mount whose file numbers don't hold still must not keep this waiting for ever
     for _ in 0..1000 {
-        // a pipe opened to write would never come to its end
-        let writable = fs::metadata(path)
-            .is_ok_and(|there| there.is_file())
-            .then(|| OpenOptions::new().read(true).write(true).open(path));
+        let writable = file::ordinary(path, OpenOptions::new().read(true).write(true), true);
         let file = match writable {
-            Some(Ok(file)) => file,
+            Ok(Some(file)) => file,
             _ => open(path)?,
         };
         if !locked(&file) {
@@ -348,10 +366,8 @@ fn folder(path: &Path) -> &Path {
 }
 
 /// The folder's record of `path` (a new name, or a rename into it) on disk too
-fn sync_folder(path: &Path) {
-    match File::open(folder(path)).and_then(|folder| folder.sync_all()) {
-        Ok(()) | Err(_) => {} // weakened: a folder can't be opened or synced everywhere, and Python passes over it
-    }
+fn folder_synced(path: &Path) -> io::Result<()> {
+    File::open(folder(path)).and_then(|folder| folder.sync_all())
 }
 
 #[cfg(test)]
