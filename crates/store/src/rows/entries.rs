@@ -308,7 +308,7 @@ impl VisibleItems {
         profile: i64,
         id: i64,
     ) -> Result<Option<VisitPrepItem>, StoreError> {
-        Err(StoreError::Constraint)
+        visit_prep_items::get(of, profile, self.reader, id)
     }
 
     pub fn of_profile<'a>(
@@ -316,7 +316,7 @@ impl VisibleItems {
         of: &Read<'a>,
         profile: i64,
     ) -> Result<OfProfile<'a, VisitPrepItem>, StoreError> {
-        Err(StoreError::Constraint)
+        visit_prep_items::of_profile(of, profile, self.reader)
     }
 
     /// The items of one prep (`None`: the general one) in the order of their places, which are not handed out: a gap
@@ -327,7 +327,19 @@ impl VisibleItems {
         profile: i64,
         prep: Option<i64>,
     ) -> Result<OfProfile<'a, VisitPrepItem>, StoreError> {
-        Err(StoreError::Constraint)
+        let mut items = self.of_profile(of, profile)?;
+        // those the reader sees now, and each is asked again when the walk comes to it
+        let seen = seen(&visit_prep_items::DEF, self.reader);
+        let ids = of
+            .db
+            .prepare(&format!(
+                "SELECT t.id FROM visit_prep_items AS t
+                     WHERE t.profile_id = ?1 AND t.prep_id IS ?2{seen} ORDER BY t.position, t.id"
+            ))?
+            .query_map(params![profile, prep], |row| row.get(0))?
+            .collect::<Result<Vec<i64>, _>>()?;
+        items.left = ids.into_iter();
+        Ok(items)
     }
 
     /// Makes an item and returns its id. `Constraint` for a private one that its writer isn't the reader of
@@ -337,7 +349,35 @@ impl VisibleItems {
         profile: i64,
         new: &NewItem<'_>,
     ) -> Result<i64, StoreError> {
-        Err(StoreError::Constraint)
+        let private_to = if new.private {
+            Some(self.writer(new.created_by)?)
+        } else {
+            None
+        };
+        // after every item of the prep, another's private one too: the place is found here, where it is not handed out
+        let position: i64 = into.db()?.query_row(
+            concat!(
+                "SELECT COALESCE(MAX(position), -1) + 1 FROM visit_prep_items
+                     WHERE profile_id = ?1 AND prep_id IS ?2 AND ",
+                followed!()
+            ),
+            params![profile, new.prep_id],
+            |row| row.get(0),
+        )?;
+        let new = visit_prep_items::New {
+            id: None,
+            prep_id: new.prep_id,
+            private_to,
+            position,
+            body: new.body,
+            created_by: new.created_by,
+            created_name: new.created_name,
+            created: new.created,
+            changed_by: new.changed_by,
+            changed_name: new.changed_name,
+            changed: new.changed,
+        };
+        visit_prep_items::insert(into, profile, self.reader, &new)
     }
 
     /// Writes the columns named, and says whether the reader sees such an item of the profile's. `Constraint` where one
@@ -349,7 +389,29 @@ impl VisibleItems {
         id: i64,
         changes: &[ItemChange<'_>],
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        use visit_prep_items::Change;
+
+        let mut columns = Vec::with_capacity(changes.len());
+        for change in changes {
+            columns.push(match *change {
+                ItemChange::Private(false) => Change::PrivateTo(None),
+                ItemChange::Private(true) => {
+                    let Some(item) = self.get(into, profile, id)? else {
+                        return Ok(false);
+                    };
+                    Change::PrivateTo(Some(self.writer(item.entry.made.user)?))
+                }
+                ItemChange::Position(position) if PLACES.contains(&position) => {
+                    Change::Position(position)
+                }
+                ItemChange::Position(_) => return Err(StoreError::Constraint),
+                ItemChange::Body(body) => Change::Body(body),
+                ItemChange::ChangedBy(user) => Change::ChangedBy(user),
+                ItemChange::ChangedName(name) => Change::ChangedName(name),
+                ItemChange::Changed(at) => Change::Changed(at),
+            });
+        }
+        visit_prep_items::update(into, profile, self.reader, id, &columns)
     }
 
     /// Removes the item; says whether the reader saw one of the profile's
@@ -365,7 +427,29 @@ impl VisibleItems {
         profile: i64,
         prep: i64,
     ) -> Result<bool, StoreError> {
-        Err(StoreError::Constraint)
+        // in the order they had, after every item of the general prep; a place nothing can follow is left as it is.
+        // `IS NOT` so that no reader keeps them all
+        from.db()?.execute(
+            concat!(
+                "UPDATE visit_prep_items SET prep_id = NULL,
+                     position = CASE WHEN moved.followed THEN moved.position
+                                     ELSE visit_prep_items.position END
+                     FROM (SELECT id, ",
+                followed!(),
+                " AS followed,
+                              (SELECT COALESCE(MAX(position), -1) FROM visit_prep_items
+                               WHERE profile_id = ?1 AND prep_id IS NULL AND ",
+                followed!(),
+                ")
+                              + row_number() OVER (ORDER BY position, id) AS position
+                           FROM visit_prep_items
+                           WHERE profile_id = ?1 AND prep_id = ?2
+                               AND private_to IS NOT NULL AND private_to IS NOT ?3) AS moved
+                     WHERE visit_prep_items.id = moved.id"
+            ),
+            params![profile, prep, self.reader],
+        )?;
+        visit_preps::delete(from, profile, prep)
     }
 
     /// The reader, where it is the one who wrote the item: nothing else is kept private
