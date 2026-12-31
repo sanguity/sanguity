@@ -30,8 +30,8 @@ def sections(value):
 # ---------------------------------------------------------------- in the case's process
 
 def record(run):
-    if (case := getattr(run, "startup", None)) is None or importlib.util.find_spec("server.ready") is None:
-        return None   # (a server from before the ready row, 0.4.0, has no such line to record)
+    if (case := getattr(run, "startup", None)) is None:
+        return None
     from server import config
     held = os.path.join(config.DATA_DIR, "startup", "held")
     os.makedirs(held, exist_ok=True)
@@ -109,6 +109,10 @@ def _pack(install):
             if not os.path.isdir(path):
                 with open(path, "rb") as f:
                     body = f.read()
+                if len(body) >= 100 and body.startswith(b"SQLite format 3\0"):
+                    # which SQLite last wrote it (bytes 96 to 99, for information only): an image and a checkout
+                    # have their own, and the folder is to be the same from either
+                    body = body[:96] + bytes(4) + body[100:]
             info = old_installs._header(os.path.relpath(path, install).replace(os.sep, "/"), len(body))
             info.mode = stat.S_IMODE(os.lstat(path).st_mode)
             if os.path.isdir(path):

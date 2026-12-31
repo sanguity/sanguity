@@ -12,7 +12,7 @@ made/spring@America/New_York: two times either side of the hour New York's clock
 made/fills: a supply counted from pharmacy fills: an early refill carrying over, no more than its own days, and two
   equal fills two days apart counted as one.
 made/changed-again: four medicines' times changed again on the day they were changed, the day's dose logged before,
-  between or taken out of the log again (#2137; 0.4.0 does these otherwise).
+  between or taken out of the log again (#2137).
 
 Between those moments the sender's own two functions look every 300 seconds (notify.due_doses, due_refills), which
 make rows of what is to be sent; nothing that sends is called. The server is taken to be stopped twice."""
@@ -140,15 +140,9 @@ class _Made:
         r = mr.turned_on(r, meds.get(r["med"]), self.today().isoformat())
         with self.tx():
             today = mr.today_of(db, self.uid, r["tz"])
-            newer = [name for name in ("earlier", "after_kept") if hasattr(mr, name)]
-            if len(newer) == 1:
-                raise RuntimeError("med_reminders has only one of earlier and after_kept: neither route is this one's")
-            if newer:
-                ended = mr.earlier(db, pid, rid, was)
-                logged = mr.logged_today(db, pid, was, today, meds, sent, ended)
-                r, sooner = mr.after_kept(r, today, logged, ended)
-            else:   # 0.4.0's route: what an earlier change kept is left as it is
-                logged, sooner = mr.logged_today(db, pid, was, today, meds, sent), []
+            ended = mr.earlier(db, pid, rid, was)
+            logged = mr.logged_today(db, pid, was, today, meds, sent, ended)
+            r, sooner = mr.after_kept(r, today, logged, ended)
             before, r = mr.counted_from(was, r, today, logged)
             if before:
                 mr.keep_before(db, pid, rid, self.who, before, was["on"])

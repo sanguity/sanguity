@@ -123,21 +123,30 @@ these hashes, change with them: a layer shouldn't write one.
 ### Inside a published image
 
 ```
-bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [record.py's arguments]
+bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone] [the recorder's arguments]
 ```
 
 It records the server inside the image (its `/app`, with its own Python and packages) with this checkout's recorder and
-fixtures. The image has to be named by its digest. The container has no network, can write only to `OUT`, `OUT.inputs`
-and a `/tmp` in memory, and sees this checkout read-only. The exit code is `record.py`'s, or Docker's own (125 to 127).
-`OUT` is as `--out`. `OUT.inputs`, where the start-up cases' folders are kept ("The startup layer"), is made and mounted
-beside it, and a case whose folder can't be kept fails, here as anywhere. An image has no `.git`, so its `made.json`
-names the code by `digest`; a checkout of the same version without its `.git` has the same one, and what the server
-logged is then compared too.
+fixtures: with `record.py`, or with `--phone`, the phone app's answers with `phone.py`. The image has to be named by its
+digest. The container has no network, can write only to `OUT`, `OUT.inputs` and a `/tmp` in memory, sees this checkout
+read-only, and runs as the user who runs the script. The exit code is the recorder's, or Docker's own (125 to 127). `OUT`
+is as `--out`. `OUT.inputs`, where the start-up cases' folders are kept ("The startup layer"), is made and mounted beside
+it (not with `--phone`), and a case whose folder can't be kept fails, here as anywhere. An image has no `.git`, so its
+`made.json` names the code by `digest`; a checkout of the same version without its `.git` has the same one, and what the
+server logged is then compared too.
 
-`.github/workflows/recorder.yml` records the 0.4.0 image twice and a checkout of `v0.4.0` once, and compares each two;
-it runs on `rust`, where the recorder, its tests or the fixtures change. The recordings and the comparison's words are
-kept as the run's `recordings`. 0.4.0 lacks two functions of `med_reminders` that `cases/reminders.py` uses (`earlier`,
-`after_kept`): there it does what 0.4.0's route did.
+**The reference** is what the 0.4.2 image records. `.github/workflows/recorder.yml` records it twice, its phone answers
+twice, and a checkout of `v0.4.2` once of each, and compares them; it runs on `rust`, where the recorder, its tests, the
+fixtures or the server change. The recordings, the start-up folders and the comparison's words are kept as the run's
+`recordings`. Where a start-up case's `before.input.sha256` differs between two of them, `inputs.py A B` names the
+members of the two folders that differ, with size, mode and digest.
+
+One thing an image and a checkout say differently: `label` in the answer of `GET /api/me`, which is where the code runs
+from. The reference's is `a checkout` (the image has no `CHANGELOG.md` or `.git`, and a case's process isn't given
+`SANGUITY_IMAGE_VERSION`; a released server as deployed says `0.4.2`), and a second writer is told it: it is in the
+recording, to be answered as it is. A checkout's is `0.4.2-dev`. `compare.py --excuse-label` leaves out a difference
+there between those two texts and no other, and says how often. It is for that pair of recordings only, never for one of
+the Rust server, which is held to the reference's label.
 
 ## Adding a case or a layer
 
@@ -304,10 +313,10 @@ For recording someone's own files, which only made-up fixtures are so far:
 
 ## The startup layer
 
-`startup.json` is `null` but for the `startup/` cases (`cases/startup.py`, which says what each folder is), and `null`
-for those too where the code has no `server/ready.py` (0.4.0). There it is what `main.lifespan` does to a data folder
-of the case's own, started (up to where it would serve, no worker running) and then started once more, each time in a
-new process with `umask 022`. The case's own profile stays empty, so its other layers say nothing of the folder.
+`startup.json` is `null` but for the `startup/` cases (`cases/startup.py`, which says what each folder is). There it is
+what `main.lifespan` does to a data folder of the case's own, started (up to where it would serve, no worker running) and
+then started once more, each time in a new process with `umask 022`. The case's own profile stays empty, so its other
+layers say nothing of the folder.
 
 `before` is the folder as built: `input` (below), `ready` (the row `ready_for_0.5.0` parsed, its text where it isn't
 JSON, and the line a person is given for it; `null` without one), `version` (what `python -m server.manage version`
@@ -342,8 +351,9 @@ A recording also writes each case's folder as built, its key with it, to `<out>.
 recording and no part of it (`compare.py` reads JSON only). Made-up records and keys of this tool's own; none of it is
 in the repository. A case whose folder can't be written there fails, and `record.py` doesn't start where `<out>.inputs`
 holds something already. A case is built and started under `/tmp/sanguity-recorder-startup`, removed afterwards; killing
-its process leaves its made-up data and key there until that case is next recorded. `before.input.sha256` is the hash of the tar inside
-the gzip, the same at every making. A test of another build:
+its process leaves its made-up data and key there until that case is next recorded. `before.input.sha256` is the hash of
+the tar inside the gzip, the same at every making: in it a database's header doesn't say which SQLite wrote it (bytes 96
+to 99 are zero). A test of another build:
 
 1. makes them: `record.py --code … --out DIR --case 'startup/*' --layer startup` (`DIR.inputs/`);
 2. unpacks one into `/tmp/sanguity-recorder-startup/<name>/data`, that path exactly (the database holds paths into it),

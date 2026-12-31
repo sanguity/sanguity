@@ -2,7 +2,7 @@
 server/ knows of it. hold() is for the recorder's own process, child() for the process the server reads a file in
 (sandbox.PRELOAD). KNOWN is every use of either in server/: tests/test_recorder_record.py fails on one that isn't
 listed here with why it can't change a recording."""
-import base64, contextlib, importlib.util, os, random, secrets, uuid
+import base64, contextlib, os, random, secrets, uuid
 
 import canon
 
@@ -49,10 +49,8 @@ def hold(instant, seed):
     (fhir_export.Bundle.rid). So is the hash kept of a token given out
     (security.token_hash). The server has to be on the path."""
     from server import clock, db
-    # before UNHELD: it imports the web framework, which draws a uuid4 as it loads (not in an older server)
-    stale, calendar, notify, fhir, sec = (importlib.import_module(name) if importlib.util.find_spec(name) else None
-                                          for name in ("server.stale", "server.calendar", "server.notify",
-                                                       "server.fhir_export", "server.security"))
+    # before UNHELD: it imports the web framework, which draws a uuid4 as it loads
+    from server import calendar, fhir_export, notify, security, stale
     rng, now = random.Random(seed), [instant]
     draw, given = rng.randbytes, Given(rng, lambda t: now.__setitem__(0, t))
 
@@ -78,17 +76,12 @@ def hold(instant, seed):
         setattr(module, name, _refuse(f"{module.__name__}.{name}"))
     clock.time = lambda: now[0]
     db.now = lambda: int(now[0])
-    if sec:   # what is kept of a share link's or calendar feed's token
-        _noted(given, sec, "token_hash", lambda token: token in given.values)
-    if stale:
-        _noted(given, stale, "rev", lambda row, more=(): True)
-    if calendar:
-        _noted(given, calendar, "_uid", lambda secret, pid, ident: ident.startswith("supply|own:"),
-               lambda uid: uid.partition("@")[0])
-    if notify and hasattr(notify, "_refill_tag"):
-        _noted(given, notify, "_refill_tag", lambda db, key: str(key).startswith("own:"))
-    if fhir and hasattr(getattr(fhir, "Bundle", None), "rid"):
-        _noted(given, fhir.Bundle, "rid", _holding(given))
+    _noted(given, security, "token_hash", lambda token: token in given.values)   # what is kept of a link's or feed's
+    _noted(given, stale, "rev", lambda row, more=(): True)
+    _noted(given, calendar, "_uid", lambda secret, pid, ident: ident.startswith("supply|own:"),
+           lambda uid: uid.partition("@")[0])
+    _noted(given, notify, "_refill_tag", lambda db, key: str(key).startswith("own:"))
+    _noted(given, fhir_export.Bundle, "rid", _holding(given))
     return given
 
 
