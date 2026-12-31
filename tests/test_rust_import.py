@@ -23,7 +23,7 @@ EXE = None
 _SOCKETS = None
 
 CALLS = ("detect", "reads", "sniff", "refusal", "parse", "match")
-NOT_WRITTEN = ("sniff", "parse", "match")   # the calls the command doesn't answer yet
+NOT_WRITTEN = ("parse",)   # the calls the command doesn't answer yet
 HEADER_RS = os.path.join(ROOT, "crates", "records", "src", "import", "csv", "header.rs")
 
 SPREADSHEETS = {
@@ -94,6 +94,59 @@ def uploads():
     return found
 
 
+def _rows(head, row="2025-03-14,A,1\n", times=1):
+    return (head + "\n" + row * times).encode()
+
+
+def offers():
+    """{name: files}: a made-up upload for each thing that decides what sniff answers"""
+    one = {
+        "guesses": _rows("Colection date,Test namee,Resullt,Unit,Unit,Referance range,Ref. Lo [x],Value (numeric),Flag"),
+        "a-guess-without-the-notes": _rows("When,What,Resullt (as printed by the machine)"),
+        "two-columns": _rows("When,What"),
+        "500-columns": _rows(",".join(f"c{i}" for i in range(500))),
+        "501-columns": _rows(",".join(f"c{i}" for i in range(501))),
+        "long-names-and-cells": _rows("n" * 201 + ",What,How much", "c" * 61 + ",A,1,past the names\n", 7),
+        "signs-and-controls": _rows("When\u202e,Result #,Result %\x07", "a\u2066b,\x1b,\xa0  c\n"),
+        "rows-of-nothing": _rows("When,What,How much", "\n,,\n\x07, ,\t\n"),
+        "a-quoted-name-over-two-lines": _rows('"When\ndrawn",What,How much', '"a\nb",c,d\n'),
+        "semicolons-and-returns": b"Wann;Was;Wieviel\r\n14.03.2025;Kalium;4,1\r15.03.2025;Kalium;4,2",
+        "utf-16": "When\tWhat\tHow much\n2025-03-14\tKalium\t4\n".encode("utf-16"),
+        "a-sep-line": b"sep=|\nWhen|What|How much\nx|y|z\n",
+        "a-cell-too-long-in-the-header": _rows("When,What," + "x" * 131_073),
+    }
+    found = {name: {"a.csv": data} for name, data in one.items()}
+    same = _rows("When,What,How much", "d,B,2\n", 4)
+    found["one-row-in-two-files"] = {"b.csv": b"a title\n" + same, "a.csv": same, "c.csv": _rows("x,y,z")}
+    long = "When,What," + "N" * 80 + " (100) "
+    found["names-that-differ-past-80"] = {"a.csv": _rows(long + "mg"), "b.csv": _rows(long + "%")}
+    for name, head in (("over-200-characters", "When,What,Resullt" + "." * 200),
+                       ("accents-under-200-characters", "When,What,Resullt" + "\u00e9" * 150),
+                       ("not-close-enough", "When,What,Reportedxyz"), ("a-fourth-closest", "High,Range,reference rangeh"),
+                       ("close-only-with-its-notes", "Test,Low,refehrence range low (mg)")):
+        found[name] = {"a.csv": _rows(head)}
+    found["one-file-without-data"] = {"a.csv": same, "b.csv": b"When,What,How much\n"}
+    found["a-file-left-beside"] = {"a.csv": same, "._a.csv": b"\x00\x05"}
+    for n in (10, 11):
+        found[f"{n}-layouts"] = {f"{i:02d}.csv": _rows(f"When,What,Note {i}") for i in range(n)}
+    return found
+
+
+def layouts(files):
+    """The saved layouts each of `files` is matched with: none, its own rows' and near misses"""
+    from server.importers import csv_labs
+    with tempfile.TemporaryDirectory() as work:
+        write_case(work, files, {})
+        sniffed = csv_labs.sniff({rel: os.path.join(work, rel) for rel in files}) or {}
+    own = [x["lookup_headers"] for x in sniffed.values()]
+
+    def kept(rows, first=1):
+        return [{"id": first + i, "headers": h, "columns": {"0": "date"}, "created": "2025-01-01"}
+                for i, h in enumerate(rows)]
+    return {"none": [], "own": kept(own), "twice": kept(own) + kept(own, 50), "one": kept(own[:1]),
+            "near": kept([h[::-1] for h in own] + [h[:-1] for h in own])}
+
+
 def _no_network(*args, **kwargs):
     raise OSError("no network in this test")
 
@@ -159,9 +212,14 @@ def python_answer(files, said):
     def answer():
         if call == "parse":
             return csv_labs.parse(files, said["mapping"], said["header_rows"], said["dates"], said["prefer"])
-        if call == "match":
+        if call == "match":   # as tools/recorder/importer.py asks it
+            sniffed = csv_labs.sniff(files)
+            if not sniffed:
+                return None
             saved = [{**m, "columns": {int(i): f for i, f in m["columns"].items()}} for m in said["saved"]]
-            matched = importers._match_csv_maps(csv_labs.sniff(files) or {}, saved)
+            matched = importers._match_csv_maps(sniffed, saved)
+            if len(matched) != len(sniffed) and len(sniffed) > csv_labs.MAX_LAYOUTS:
+                raise ValueError(csv_labs.too_many(len(sniffed)))
             return {rel: m["id"] for rel, m in matched.items()}
         return getattr(csv_labs, call)(files)
     try:
@@ -262,6 +320,14 @@ class Comparison(unittest.TestCase):
         self.same({f"{call}-{edition}-{name}": (files, request(files, call, edition=edition))
                    for name, files in uploads().items() for call in ("detect", "reads", "refusal")
                    for edition in ("server", "phone")})
+
+    def test_offering_and_matching_columns_answer_as_python_does(self):
+        cases = {}
+        for name, files in {**uploads(), **offers()}.items():
+            cases[f"sniff-{name}"] = (files, request(files, "sniff"))
+            for kind, saved in layouts(files).items():
+                cases[f"match-{kind}-{name}"] = (files, request(files, "match", saved=saved))
+        self.same(cases)
 
     def test_every_spelling_of_a_column_name_is_the_importers(self):
         from server.importers import csv_labs

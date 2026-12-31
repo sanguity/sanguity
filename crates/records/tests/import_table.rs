@@ -212,7 +212,7 @@ fn titles_blank_lines_and_sep() {
     ] {
         let row = HeaderRow {
             line,
-            headers: ["Datum", "Analyse", "Ergebnis"].map(str::to_owned).to_vec(),
+            headers: ["Datum", "Analyse", "Ergebnis"].map(str::to_owned).into(),
         };
         let t = matched_at(&format!("{above}{body}"), Some(&row)).unwrap();
         assert_eq!(t.header.line, line, "{above:?}");
@@ -351,7 +351,7 @@ fn chosen_columns_are_laid_over_the_known_or_read_alone() {
     );
     let row = HeaderRow {
         line: 99,
-        headers: vec!["When".to_owned()],
+        headers: vec!["When".to_owned()].into(),
     };
     assert_eq!(
         columns(&map, true, Some(&row)).err(),
