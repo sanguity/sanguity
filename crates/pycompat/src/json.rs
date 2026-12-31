@@ -6,7 +6,6 @@ use indexmap::{IndexMap, map};
 
 use crate::float_repr;
 use crate::number::parse_float;
-use crate::text::is_printable;
 
 /// A JSON value as Python holds it: a whole number and a float stay apart, and an object keeps its keys' order. Its
 /// `Debug` prints only the type's name, as it may hold a record's text. It takes about 72 bytes besides what it points
@@ -612,7 +611,7 @@ fn repr(out: &mut String, v: &Value) {
         Value::Bool(false) => out.push_str("False"),
         Value::Int(int) => write_int(out, int),
         Value::Float(x) | Value::Decimal(x, _) => out.push_str(&float_repr(*x)),
-        Value::Str(text) => repr_string(out, text),
+        Value::Str(text) => crate::repr::write(out, text),
         Value::Array(items) => {
             out.push('[');
             for (at, item) in items.iter().enumerate() {
@@ -629,38 +628,11 @@ fn repr(out: &mut String, v: &Value) {
                 if at > 0 {
                     out.push_str(", ");
                 }
-                repr_string(out, key);
+                crate::repr::write(out, key);
                 out.push_str(": ");
                 repr(out, item);
             }
             out.push('}');
         }
     }
-}
-
-/// `repr()` of a string: between `'`, or `"` where it holds a `'` and no `"`
-fn repr_string(out: &mut String, text: &str) {
-    let quote = if text.contains('\'') && !text.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    out.push(quote);
-    for c in text.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\t' => out.push_str("\\t"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            _ if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            _ if is_printable(c) => out.push(c),
-            '\0'..='\u{ff}' => out.push_str(&format!("\\x{:02x}", u32::from(c))),
-            '\u{100}'..='\u{ffff}' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
-            _ => out.push_str(&format!("\\U{:08x}", u32::from(c))),
-        }
-    }
-    out.push(quote);
 }
