@@ -10,6 +10,13 @@ pub enum Edge {
     Above,
 }
 
+impl Edge {
+    /// As written beside a limit: "<", ">" or ""
+    pub fn sign(self) -> &'static str {
+        ""
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bounds {
     pub lo: Option<Number>,
@@ -26,9 +33,9 @@ pub fn range_part(_s: &str, _c: DecimalComma) -> (String, String) {
     (String::new(), String::new())
 }
 
-/// A range's limits, and it as printed
-pub fn range_text(_s: &str, _c: DecimalComma) -> (Option<Number>, Option<Number>, String) {
-    (None, None, String::new())
+/// A range's limits, and its edge: [`Edge::Below`] where a high leaves its own out, [`Edge::Above`] where a low does
+pub fn range_text(_s: &str, _c: DecimalComma) -> (Option<Number>, Option<Number>, Edge) {
+    (None, None, Edge::None)
 }
 
 pub fn range_edge(_s: &str, _lo: Option<Number>, _hi: Option<Number>, _c: DecimalComma) -> Edge {
