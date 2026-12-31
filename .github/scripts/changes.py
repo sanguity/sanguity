@@ -34,7 +34,8 @@ CRATES = ["crates/*"]   # the Rust: in no published image (.dockerignore) until 
 # the crates' Python tools and tests that only the rust job needs to run: they import the server, and nothing in the
 # app imports them (tools/run_tests.py runs the app's tests too, so it is not one)
 RUST_ONLY = ["tools/pycompat_data.py", "tools/pycompat_tables/*", "tools/parity.py", "tests/test_pycompat_data.py",
-             "tests/test_table_*.py", "tests/test_rust_parity.py", "tests/test_rust_import.py"]
+             "tests/test_table_*.py", "tests/test_rust_parity.py", "tests/test_rust_import.py", "tools/store_schema.py",
+             "tests/test_store_schema.py"]
 # what the Rust jobs check: the crates, the Python tools beside them (one runs their tests), what those tools import and
 # compare the Rust with (the server, the watch receiver, the recorder, what they need installed), and settings cargo, rustfmt and
 # clippy also read from the folders above crates/. A new one goes in check.yml's changes step too

@@ -49,7 +49,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             # a moved file is listed by its new place alone. With a path of the Rust jobs' (changes.py's RUST and CI)
             # among the old names or the new, both are listed, so neither what it left nor what it joined goes unchecked
-            rust='^"*(crates/|\.github/|\.cargo/|tools/(run_tests\.py|pycompat_data\.py|pycompat_tables/|parity\.py|recorder/)|tests/(test_rust_parity\.py|test_rust_import\.py|test_pycompat_data\.py|test_table_[^/]*\.py)|server/|watch/receiver\.py|requirements[^/]*\.txt|\.?(rustfmt|clippy)\.toml)'   # weakened: a wider pattern than the first one: crates/, CI, cargo's settings, the Rust's Python tools and tests (the tables, parity.py, the importers' comparison, tools/recorder/), the server code they compare with and what it needs installed
+            rust='^"*(crates/|\.github/|\.cargo/|tools/(run_tests\.py|pycompat_data\.py|pycompat_tables/|parity\.py|store_schema\.py|recorder/)|tests/(test_rust_parity\.py|test_rust_import\.py|test_pycompat_data\.py|test_store_schema\.py|test_table_[^/]*\.py)|server/|watch/receiver\.py|requirements[^/]*\.txt|\.?(rustfmt|clippy)\.toml)'   # weakened: replaces "tests/(test_rust_parity\.py|test_rust_import\.py|test_pycompat_data\.py|test_table_": wider, the store's schema tool and test joined it. crates/, CI, cargo's settings, the Rust's Python tools and tests (the tables, parity.py, the importers' comparison, the store's schema, tools/recorder/), the server code they compare with and what it needs installed
             renames=""
             if git diff --name-only --no-renames HEAD^1 HEAD | grep -E "$rust" > /dev/null; then renames=--no-renames; fi
             git diff --name-only $renames HEAD^1 HEAD | tee /dev/stderr | python3 -I .github/scripts/changes.py $full >> "$GITHUB_OUTPUT"
@@ -982,6 +982,12 @@ jobs:
         env:
           SANGUITY_TABLES: "1"
         run: python3 -m unittest discover -s tests -p "test_table_*.py"
+
+      - name: The tool that writes the store's schema.sql compiles
+        run: python -m py_compile tools/store_schema.py tests/test_store_schema.py
+
+      - name: The store's schema.sql is what its tool writes from the server's schema steps
+        run: python3 tests/test_store_schema.py
 
       - name: The toolchain crates/rust-toolchain.toml names, with its clippy and rustfmt
         working-directory: crates
