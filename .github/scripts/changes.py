@@ -12,7 +12,7 @@ Prints key=value lines for $GITHUB_OUTPUT:
              the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run), and the
              templates job's own tests, which no other job runs (#1757)
 
-  rust       the Rust jobs (rust, rust-targets): crates/, its two Python tools (RUST), or CI itself. crates/ alone runs
+  rust       the Rust jobs (rust, rust-targets): crates/, its Python tools (RUST), or CI itself. crates/ alone runs
              no other job: nothing of it is in the app or its image
   full       the whole check: every part of the browser check and the performance budgets, not only the quick
              smoke part (--full: the nightly, a run on demand, a release, the full-ci label; or a change to the browser
@@ -30,9 +30,9 @@ DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_
 CI = [".github/workflows/*", ".github/scripts/*", ".github/codeql/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
 CRATES = ["crates/*"]   # the Rust: in no published image (.dockerignore) until the app is rewritten in it
-# what the Rust jobs check: the crates, the two Python tools beside them (one runs their tests), and settings cargo,
+# what the Rust jobs check: the crates, the Python tools beside them (one runs their tests), and settings cargo,
 # rustfmt and clippy also read from the folders above crates/. A new one goes in check.yml's changes step too
-RUST = CRATES + ["tools/run_tests.py", "tools/pycompat_data.py", ".cargo/*", "rustfmt.toml", ".rustfmt.toml",
+RUST = CRATES + ["tools/run_tests.py", "tools/pycompat_data.py", "tools/pycompat_tables/*", ".cargo/*", "rustfmt.toml", ".rustfmt.toml",
                  "clippy.toml", ".clippy.toml"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
 # the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run; and

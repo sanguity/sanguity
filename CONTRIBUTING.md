@@ -172,7 +172,8 @@ python tests/test_phone_left.py        # what an import in the phone app leaves 
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
-python tests/test_pycompat_data.py     # the tables of what Python does that the Rust is held to (tools/pycompat_data.py)
+python tests/test_pycompat_data.py     # the tool that writes the tables of what Python does (tools/pycompat_data.py)
+python -m unittest discover -s tests -p "test_table_*.py"   # each of those tables, which the Rust is held to
 python tests/test_recorder_canon.py    # the reference recorder's canonical form, what a second writer matches (tools/recorder/README.md)
 python tests/test_anonymise.py         # tools/anonymise.py: every fixture's copy imports the same, nothing of it left
 python tests/test_css_tokens.py        # no new raw colours, px font sizes, radii, shadows or script styles (#252)
@@ -222,7 +223,7 @@ docker compose up -d --build && python3 tests/docker_smoke.py --code <setup code
 ```
 
 A new test file needs adding to the compile step and as its own step in `check.yml`, except importer tests
-(`tests/test_importer_<name>.py`), which CI finds by themselves. The tests job runs in seven shards at once: mark
+(`tests/test_importer_<name>.py`) and table tests (`tests/test_table_<name>.py`), which CI finds by themselves. The tests job runs in seven shards at once: mark
 the step `if: matrix.shard == N` with the shard whose run is shortest (the job's comment says what's in each, and how
 long they take; 4 is the performance budgets', 5 to 7 are the phone app's). `tests/test_ci_changes.py` fails on a test step with no shard.
 
@@ -238,8 +239,9 @@ first:
 - **[docs/connected-sources.md](docs/connected-sources.md)**: connected sources are hidden and off; this says how to turn them on for development.
 
 Rust code (`crates/`) is held to what the Python does by tables that Python writes: `python3 tools/pycompat_data.py
-float_repr` makes `crates/pycompat/tests/data/float_repr.tsv`, how `repr` prints floats. Never edit a table by hand:
-change the tool and run it again. [crates/README.md](crates/README.md) says what is in the workspace and its rules.
+float_repr` makes `crates/pycompat/tests/data/float_repr.tsv`, how `repr` prints floats. Each table has its maker in
+`tools/pycompat_tables/` and its test, `tests/test_table_<name>.py`. Never edit a table by hand: change its maker and
+run the tool again. [crates/README.md](crates/README.md) says what is in the workspace and its rules.
 
 ### Writing an importer
 
