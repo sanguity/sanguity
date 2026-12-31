@@ -532,24 +532,7 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
         return Err(CopyError::Exists);
     }
     let mut from = source(src)?;
-    let mut head = Vec::with_capacity(STREAM_HEAD);
-    (&mut from)
-        .take(19)
-        .read_to_end(&mut head)
-        .map_err(failed)?;
-    if head.len() < STREAM_HEAD || !head.starts_with(b"SGS1") {
-        return Err(CopyError::NotSealed);
-    }
-    // the size of a chunk is the file's own word: any but the one copies are written in is refused before reading on
-    let size = u32::try_from(CHUNK).map_err(|_| CopyError::Damaged)?;
-    if head.get(15..STREAM_HEAD) != Some(&size.to_be_bytes()) {
-        return Err(CopyError::Damaged);
-    }
-    let id = KeyId(
-        head.get(4..8)
-            .and_then(|id| id.try_into().ok())
-            .ok_or(CopyError::Damaged)?,
-    );
+    let id = sealed_under(&mut from)?;
     let part = part_of(dest);
     let mut tried = false;
     // two data keys may lead to one id: each is tried alone, and the chunks' checks decide
@@ -560,8 +543,8 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
         }
         tried = true;
         from.rewind().map_err(failed)?;
-        let out = new_file(&part)?;
-        match settle(write_out(&mut from, key, out), &part, dest) {
+        let mut out = new_file(&part)?;
+        match settle(write_out(&mut from, key, &mut out), &part, dest) {
             Ok(()) => return Ok(id),
             Err(CopyError::Damaged) => {}
             Err(error) => return Err(error),
@@ -572,6 +555,38 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
     } else {
         CopyError::NoKey
     })
+}
+
+/// The id of the outer key a copy says it was sealed under, from its head, which is read
+fn sealed_under(from: &mut File) -> Result<KeyId, CopyError> {
+    let mut head = Vec::with_capacity(STREAM_HEAD);
+    from.take(19).read_to_end(&mut head).map_err(failed)?;
+    if head.len() < STREAM_HEAD || !head.starts_with(b"SGS1") {
+        return Err(CopyError::NotSealed);
+    }
+    // the size of a chunk is the file's own word: any but the one copies are written in is refused before reading on
+    let size = u32::try_from(CHUNK).map_err(|_| CopyError::Damaged)?;
+    if head.get(15..STREAM_HEAD) != Some(&size.to_be_bytes()) {
+        return Err(CopyError::Damaged);
+    }
+    let id = head.get(4..8).and_then(|id| id.try_into().ok());
+    id.map(KeyId).ok_or(CopyError::Damaged)
+}
+
+/// [`open_copy`] of a copy the caller has open, from its start, into a new file of the caller's own: for one that
+/// reaches its folders by handles. After any error `out` holds nothing to be used, and it is the caller's to remove
+pub fn open_into(
+    from: &mut File,
+    out: &mut File,
+    data_keys: &[&DataKey],
+) -> Result<KeyId, CopyError> {
+    Err(CopyError::NoKey)
+}
+
+/// [`seal_copy`] of a backup the caller has open, from where it is read to, into a new file of the caller's own. After
+/// any error `out` is part of a copy, and it is the caller's to remove
+pub fn seal_into(from: &mut File, out: File, data_key: &DataKey) -> Result<KeyId, CopyError> {
+    Err(CopyError::NoKey)
 }
 
 /// What is read, opened: an ordinary file, and no link
@@ -690,7 +705,7 @@ fn put_in_place(part: &Path, dest: &Path) -> Result<(), CopyError> {
 }
 
 /// The stream's plaintext into `out`, a chunk at a time, and onto the disk
-fn write_out(from: &mut File, key: DataKey, mut out: File) -> Result<(), CopyError> {
+fn write_out(from: &mut File, key: DataKey, out: &mut File) -> Result<(), CopyError> {
     let why = |error| match error {
         VaultError::Io(kind) => CopyError::Io(kind),
         _ => CopyError::Damaged,

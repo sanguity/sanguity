@@ -40,9 +40,9 @@ const REPLACES: &[&str] = &[
     "build",
     "languages",
 ];
-/// Bytes read at most of a restore's note, of the ready row, of the pepper and of the sealed value the key is tried
-/// on: each is a few hundred
-const MOST: i64 = 1 << 16;
+/// Bytes read at most of a restore's note, of the ready row, of the pepper, of the sealed value the key is tried on and
+/// of the marks a phone keeps: each is a few hundred
+pub(crate) const MOST: i64 = 1 << 16;
 
 /// The repairs of 0.4.2's `server/ready.py`: the names a refusal says
 pub const REPAIRS: &[&str] = &[
@@ -149,6 +149,15 @@ pub enum Look {
     /// No database yet
     New,
     Settled(Settled),
+    /// A phone's own data, which is not asked whether 0.4.2 has finished with it
+    Phone,
+}
+
+/// Whose data a folder is taken for
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Door {
+    Server,
+    Phone,
 }
 
 /// What 0.4.2 wrote down as it finished starting on the folder
@@ -213,11 +222,20 @@ impl fmt::Debug for Passed {
 /// Whether `folder` would be opened. Writes nothing. Refused as `Running` for a folder this process has open: looking
 /// would open and close the database's files, which drops SQLite's locks on them
 pub fn look(folder: &Path, keys: Option<&Keyring>) -> Result<Look, Refusal> {
+    look_at(folder, keys, Door::Server)
+}
+
+/// [`look`] at a phone's data: [`crate::phone::enter`]
+pub(crate) fn look_phone(folder: &Path, keys: &Keyring) -> Result<Look, Refusal> {
+    look_at(folder, Some(keys), Door::Phone)
+}
+
+fn look_at(folder: &Path, keys: Option<&Keyring>, door: Door) -> Result<Look, Refusal> {
     let folder = real(folder)?;
     note(&folder)?;
     // held, or claimed, for as long as the look lasts
     let _held = lock::existing(&folder, lock::claim(&folder)?)?;
-    Ok(judge(&folder, keys, || {})?.look)
+    Ok(judge(&folder, keys, door, || {})?.look)
 }
 
 /// Where [`enter_with`] has come to
@@ -231,13 +249,19 @@ enum Moment {
 
 /// Looks, takes the lock, looks again. Where there is no `app.lock` it is made only for a folder that has passed
 pub fn enter(folder: &Path, keys: Option<&Keyring>) -> Result<Passed, Refusal> {
-    enter_with(folder, keys, |_| {})
+    enter_with(folder, keys, Door::Server, |_| {})
+}
+
+/// [`enter`] for a phone's data: [`crate::phone::enter`]
+pub(crate) fn enter_phone(folder: &Path, keys: &Keyring) -> Result<Passed, Refusal> {
+    enter_with(folder, Some(keys), Door::Phone, |_| {})
 }
 
 /// [`enter`], with `between` called at each [`Moment`]
 fn enter_with(
     folder: &Path,
     keys: Option<&Keyring>,
+    door: Door,
     mut between: impl FnMut(Moment),
 ) -> Result<Passed, Refusal> {
     let folder = real(folder)?;
@@ -245,12 +269,12 @@ fn enter_with(
     let lock = match lock::existing(&folder, lock::claim(&folder)?)? {
         Found::Locked(lock) => lock,
         Found::NoFile(claim) => {
-            judge(&folder, keys, || between(Moment::Read))?;
+            judge(&folder, keys, door, || between(Moment::Read))?;
             between(Moment::Looked);
             lock::make(&folder, claim)?
         }
     };
-    let judged = judge(&folder, keys, || between(Moment::Read))?;
+    let judged = judge(&folder, keys, door, || between(Moment::Read))?;
     Ok(Passed {
         keys: keys.map(ids),
         lock,
@@ -282,9 +306,14 @@ fn real(folder: &Path) -> Result<PathBuf, Refusal> {
 
 /// [`read_folder`], counting only if the database's files are the same afterwards. `read` is called before they are
 /// compared
-fn judge(folder: &Path, keys: Option<&Keyring>, read: impl FnOnce()) -> Result<Judged, Refusal> {
+fn judge(
+    folder: &Path,
+    keys: Option<&Keyring>,
+    door: Door,
+    read: impl FnOnce(),
+) -> Result<Judged, Refusal> {
     unchanged(folder, || {
-        let judged = read_folder(folder, keys);
+        let judged = read_folder(folder, keys, door);
         read();
         judged
     })
@@ -310,7 +339,7 @@ fn stamps(folder: &Path) -> [Option<(u64, u64, i64, i64)>; 4] {
 }
 
 /// Everything but the lock, in the order of the module's words
-fn read_folder(folder: &Path, keys: Option<&Keyring>) -> Result<Judged, Refusal> {
+fn read_folder(folder: &Path, keys: Option<&Keyring>, door: Door) -> Result<Judged, Refusal> {
     let restore_done = note(folder)?;
     let passed = |look| Ok(Judged { look, restore_done });
     let path = folder.join(DATABASE);
@@ -336,7 +365,10 @@ fn read_folder(folder: &Path, keys: Option<&Keyring>) -> Result<Judged, Refusal>
     if version < VERSION {
         return Err(Refusal::Older(version));
     }
-    let settled = ready(&db)?;
+    let settled = match door {
+        Door::Server => Look::Settled(ready(&db)?),
+        Door::Phone => Look::Phone,
+    };
     if let Some(missing) = schema::missing(&db).map_err(unread)? {
         return Err(Refusal::Missing(missing));
     }
@@ -353,7 +385,7 @@ fn read_folder(folder: &Path, keys: Option<&Keyring>) -> Result<Judged, Refusal>
     }
     key(&db, folder, keys)?;
     pepper_there(&db)?;
-    passed(Look::Settled(settled))
+    passed(settled)
 }
 
 /// Where there is no database: refused while a `-wal` or a `-journal` holds anything, or is not a plain file. SQLite
