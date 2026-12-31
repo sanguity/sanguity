@@ -11,6 +11,7 @@ use rusqlite::{Connection, params};
 use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
+use store::rows::ProfileId;
 use store::rows::records::{
     csv_maps, document_text, documents, edits, events, imports, labmap_changes, labmaps,
     latest_seen, look_marks, results, same_results, series, sync_removed, unit_choices,
@@ -206,7 +207,7 @@ fn one_of_each(store: &Store) -> Done {
     write(store, |w| {
         let import = imports::insert(
             w,
-            1,
+            ProfileId(1),
             &imports::New {
                 connection_id: Some(1),
                 note: Some(&body),
@@ -216,7 +217,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         events::insert(
             w,
-            1,
+            ProfileId(1),
             &events::New {
                 detail: Some(&body),
                 cost: Some(&body),
@@ -226,7 +227,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         let of_series = series::insert(
             w,
-            1,
+            ProfileId(1),
             &series::New {
                 id: None,
                 import_id: import,
@@ -236,7 +237,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         results::insert(
             w,
-            1,
+            ProfileId(1),
             &results::New {
                 id: None,
                 import_id: import,
@@ -246,7 +247,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         documents::insert(
             w,
-            1,
+            ProfileId(1),
             &documents::New {
                 id: "d1",
                 path: &words,
@@ -258,7 +259,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         document_text::insert(
             w,
-            1,
+            ProfileId(1),
             &document_text::New {
                 doc_id: "d1",
                 state: "found",
@@ -275,7 +276,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         edits::insert(
             w,
-            1,
+            ProfileId(1),
             &edits::New {
                 id: None,
                 target: "t",
@@ -290,7 +291,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         same_results::insert(
             w,
-            1,
+            ProfileId(1),
             &same_results::New {
                 id: None,
                 pair: "p",
@@ -304,7 +305,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         labmaps::insert(
             w,
-            1,
+            Some(ProfileId(1)),
             &labmaps::New {
                 id: None,
                 lookup: "l",
@@ -324,7 +325,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         labmap_changes::insert(
             w,
-            1,
+            ProfileId(1),
             &labmap_changes::New {
                 id: None,
                 series: 0,
@@ -335,7 +336,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         look_marks::insert(
             w,
-            1,
+            ProfileId(1),
             &look_marks::New {
                 id: None,
                 kind: "date_ok",
@@ -347,7 +348,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         csv_maps::insert(
             w,
-            1,
+            ProfileId(1),
             &csv_maps::New {
                 id: None,
                 lookup: "l",
@@ -360,7 +361,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         unit_choices::insert(
             w,
-            1,
+            ProfileId(1),
             &unit_choices::New {
                 id: None,
                 lookup: "l",
@@ -375,7 +376,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         latest_seen::insert(
             w,
-            1,
+            ProfileId(1),
             &latest_seen::New {
                 user_id: 1,
                 import_id: import,
@@ -384,7 +385,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         sync_removed::insert(
             w,
-            1,
+            ProfileId(1),
             &sync_removed::New {
                 id: None,
                 import_id: import,
@@ -403,7 +404,7 @@ fn counts(read: &Read<'_>, profile: i64) -> Result<Vec<usize>, StoreError> {
     macro_rules! count {
         ($($table:ident),+) => {
             vec![$({
-                let rows = $table::of_profile(read, profile)?;
+                let rows = $table::of_profile(read, ProfileId(profile).into())?;
                 rows.collect::<Result<Vec<_>, _>>()?.len()
             }),+]
         };
@@ -430,7 +431,9 @@ fn counts(read: &Read<'_>, profile: i64) -> Result<Vec<usize>, StoreError> {
 #[test]
 fn each_declared_table_has_the_schemas_columns() -> Done {
     let (_, _store, db) = new_store("columns")?;
-    let tables = declared();
+    let mut tables = declared();
+    // the other groups' are rows_install.rs's to hold to the schema
+    tables.retain(|(table, _)| RECORDS.contains(table) || ENTRIES.contains(table));
     let names: BTreeSet<&str> = tables.iter().map(|(table, _)| *table).collect();
     assert_eq!(names, RECORDS.into_iter().chain(ENTRIES).collect());
     for (table, columns) in tables {
@@ -475,24 +478,24 @@ fn every_table_gives_back_what_was_put_in() -> Done {
     let put = kept(r#"{"k":"é","unknown":[1]}"#)?;
     read(&store, |r| {
         assert_eq!(counts(r, 1)?, vec![1; 15]);
-        let event = events::get(r, 1, 1)?.expect("the event");
+        let event = events::get(r, ProfileId(1), 1)?.expect("the event");
         assert_eq!((event.id, event.profile_id, event.import_id), (1, 1, 1));
         assert_eq!(event.cost_seq, Some(0));
         assert_eq!(event.key_hash.as_deref(), Some("h"));
         assert_eq!(r.open(&event.body), Ok(put));
         assert!(event.cost.is_some() && event.detail.is_some());
-        let import = imports::get(r, 1, 1)?.expect("the import");
+        let import = imports::get(r, ProfileId(1), 1)?.expect("the import");
         assert_eq!((import.at, import.synced), (5, None));
         assert_eq!(import.origin, "upload");
         assert_eq!(import.connection_id, Some(1));
         let name = import.name.expect("a name");
         assert_eq!(r.open(&name), Ok("é".to_owned()));
-        let document = documents::get(r, 1, "d1")?.expect("the document");
+        let document = documents::get(r, ProfileId(1), "d1")?.expect("the document");
         assert_eq!((document.id.as_str(), document.ext.as_str()), ("d1", "pdf"));
-        let text = document_text::get(r, 1, "d1")?.expect("its words");
+        let text = document_text::get(r, ProfileId(1), "d1")?.expect("its words");
         assert_eq!((text.pages, text.read, text.why), (Some(1), Some(1), None));
-        assert!(latest_seen::get(r, 1, 1)?.is_some());
-        let removed = sync_removed::get(r, 1, 1)?.expect("the removed row");
+        assert!(latest_seen::get(r, ProfileId(1), 1)?.is_some());
+        let removed = sync_removed::get(r, ProfileId(1), 1)?.expect("the removed row");
         assert_eq!(removed.what, What::Event);
         Ok(())
     })?;
@@ -544,11 +547,11 @@ fn read_then_written_is_the_same_text() -> Done {
                     Cell::Text(was.clone()),
                 )?;
                 write(&store, |w| {
-                    let row = $table::get(w, 1, $key)?.expect("the row");
+                    let row = $table::get(w, ProfileId(1).into(), $key)?.expect("the row");
                     let $sealed = row.$column;
                     let inside = w.open($of).expect(name);
                     let changes = [$table::Change::$change((&inside).into())];
-                    assert!($table::update(w, 1, $key, &changes)?);
+                    assert!($table::update(w, ProfileId(1).into(), $key, &changes)?);
                     Ok(())
                 })?;
                 assert_eq!(
@@ -594,16 +597,21 @@ fn one_field_changed_changes_nothing_else() -> Done {
     let before = whole(&db)?;
     let body = kept(r#"{"k":"other"}"#)?;
     write(&store, |w| {
-        assert!(events::update(w, 1, 1, &[events::Change::Body(&body)])?);
+        assert!(events::update(
+            w,
+            ProfileId(1),
+            1,
+            &[events::Change::Body(&body)]
+        )?);
         assert!(documents::update(
             w,
-            1,
+            ProfileId(1),
             "d1",
             &[documents::Change::RulesRun(2)]
         )?);
         // nothing named: it only says the row is there
-        assert!(series::update(w, 1, 1, &[])?);
-        assert!(!series::update(w, 1, 9, &[])?);
+        assert!(series::update(w, ProfileId(1), 1, &[])?);
+        assert!(!series::update(w, ProfileId(1), 9, &[])?);
         Ok(())
     })?;
     let mut after = whole(&db)?;
@@ -624,13 +632,13 @@ fn a_column_is_made_empty_and_filled_again() -> Done {
     one_of_each(&store)?;
     write(&store, |w| {
         let changes = [events::Change::Cost(None), events::Change::KeyHash(None)];
-        assert!(events::update(w, 1, 1, &changes)?);
+        assert!(events::update(w, ProfileId(1), 1, &changes)?);
         Ok(())
     })?;
     assert_eq!(stored(&db, "events", "cost", 1)?, Cell::Null);
     assert_eq!(stored(&db, "events", "key_hash", 1)?, Cell::Null);
     read(&store, |r| {
-        let event = events::get(r, 1, 1)?.expect("the event");
+        let event = events::get(r, ProfileId(1), 1)?.expect("the event");
         assert!(event.cost.is_none() && event.key_hash.is_none());
         Ok(())
     })?;
@@ -665,16 +673,16 @@ fn a_damaged_value_is_unread_and_its_row_still_comes() -> Done {
     one_of_each(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        events::insert(w, 1, &new_event(1, &body))?;
+        events::insert(w, ProfileId(1), &new_event(1, &body))?;
         Ok(())
     })?;
     for (value, is) in spoilt() {
         set(&db, "events", "body", 1, value.clone())?;
         set(&db, "events", "detail", 1, value.clone())?;
         read(&store, |r| {
-            let rows = events::of_profile(r, 1)?.collect::<Result<Vec<_>, _>>()?;
+            let rows = events::of_profile(r, ProfileId(1))?.collect::<Result<Vec<_>, _>>()?;
             assert_eq!(rows.iter().map(|e| e.id).collect::<Vec<_>>(), [1, 2]);
-            let first = events::get(r, 1, 1)?.expect("the row");
+            let first = events::get(r, ProfileId(1), 1)?.expect("the row");
             assert!(is(&r.open(&first.body).unwrap_err()), "{value:?}");
             let detail = first.detail.expect("still there");
             assert!(is(&r.open(&detail).unwrap_err()), "{value:?}");
@@ -696,7 +704,7 @@ fn an_update_of_another_column_leaves_a_damaged_one() -> Done {
         set(&db, "events", "detail", 1, value.clone())?;
         write(&store, |w| {
             let changes = [events::Change::CostSeq(Some(3))];
-            assert!(events::update(w, 1, 1, &changes)?);
+            assert!(events::update(w, ProfileId(1), 1, &changes)?);
             Ok(())
         })?;
         assert_eq!(stored(&db, "events", "body", 1)?, value);
@@ -712,12 +720,12 @@ fn a_plain_value_is_unread_and_left() -> Done {
     let plain = Cell::Text("a path in plain".to_owned());
     set(&db, "documents", "path", 1, plain.clone())?;
     read(&store, |r| {
-        let document = documents::get(r, 1, "d1")?.expect("the row");
+        let document = documents::get(r, ProfileId(1), "d1")?.expect("the row");
         assert_eq!(r.open(&document.path), Err(Unread::NotAsWritten));
         Ok(())
     })?;
     write(&store, |w| {
-        documents::update(w, 1, "d1", &[documents::Change::Sha(Some("s"))])?;
+        documents::update(w, ProfileId(1), "d1", &[documents::Change::Sha(Some("s"))])?;
         Ok(())
     })?;
     assert_eq!(stored(&db, "documents", "path", 1)?, plain);
@@ -730,8 +738,8 @@ fn a_column_of_the_wrong_type_is_named_and_the_other_rows_still_come() -> Done {
     one_of_each(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        events::insert(w, 1, &new_event(1, &body))?;
-        events::insert(w, 1, &new_event(1, &body))?;
+        events::insert(w, ProfileId(1), &new_event(1, &body))?;
+        events::insert(w, ProfileId(1), &new_event(1, &body))?;
         Ok(())
     })?;
     // text where a number belongs stays text
@@ -743,11 +751,14 @@ fn a_column_of_the_wrong_type_is_named_and_the_other_rows_still_come() -> Done {
         Cell::Text("SECRET".to_owned()),
     )?;
     read(&store, |r| {
-        let rows: Vec<Result<i64, StoreError>> = events::of_profile(r, 1)?
+        let rows: Vec<Result<i64, StoreError>> = events::of_profile(r, ProfileId(1))?
             .map(|row| row.map(|row| row.id))
             .collect();
         assert_eq!(rows, [Ok(1), wrong("events", "cost_seq"), Ok(3)]);
-        assert_eq!(events::get(r, 1, 2).map(drop), wrong("events", "cost_seq"));
+        assert_eq!(
+            events::get(r, ProfileId(1), 2).map(drop),
+            wrong("events", "cost_seq")
+        );
         Ok(())
     })?;
     for (table, column, value) in [
@@ -758,7 +769,7 @@ fn a_column_of_the_wrong_type_is_named_and_the_other_rows_still_come() -> Done {
         let was = stored(&db, table, column, 1)?;
         set(&db, table, column, 1, value)?;
         read(&store, |r| {
-            let found = imports::get(r, 1, 1).map(|_| ());
+            let found = imports::get(r, ProfileId(1), 1).map(|_| ());
             assert_eq!(found, wrong(table, column));
             Ok(())
         })?;
@@ -767,7 +778,7 @@ fn a_column_of_the_wrong_type_is_named_and_the_other_rows_still_come() -> Done {
     // text that is not UTF-8 is not mended: written back, it would be another
     db.execute_batch("UPDATE imports SET format = CAST(x'ff' AS TEXT)")?;
     read(&store, |r| {
-        let found = imports::get(r, 1, 1).map(drop);
+        let found = imports::get(r, ProfileId(1), 1).map(drop);
         assert_eq!(found, wrong("imports", "format"));
         Ok(())
     })?;
@@ -776,14 +787,17 @@ fn a_column_of_the_wrong_type_is_named_and_the_other_rows_still_come() -> Done {
         "PRAGMA ignore_check_constraints = ON; UPDATE sync_removed SET what = 'other'",
     )?;
     read(&store, |r| {
-        let found = sync_removed::get(r, 1, 1).map(drop);
+        let found = sync_removed::get(r, ProfileId(1), 1).map(drop);
         assert_eq!(found, wrong("sync_removed", "what"));
         Ok(())
     })?;
     // a number where text belongs is kept by SQLite as its digits
     set(&db, "documents", "ext", 1, Cell::Integer(5))?;
     read(&store, |r| {
-        assert_eq!(documents::get(r, 1, "d1")?.expect("the row").ext, "5");
+        assert_eq!(
+            documents::get(r, ProfileId(1), "d1")?.expect("the row").ext,
+            "5"
+        );
         Ok(())
     })?;
     Ok(())
@@ -802,9 +816,9 @@ fn a_row_of_another_profile_is_not_read_changed_or_removed() -> Done {
         ($($table:ident $key:expr),+) => {
             write(&store, |w| {
                 $(
-                    assert!($table::get(w, 2, $key)?.is_none(), stringify!($table));
-                    assert!(!$table::update(w, 2, $key, &[])?, stringify!($table));
-                    assert!(!$table::delete(w, 2, $key)?, stringify!($table));
+                    assert!($table::get(w, ProfileId(2).into(), $key)?.is_none(), stringify!($table));
+                    assert!(!$table::update(w, ProfileId(2).into(), $key, &[])?, stringify!($table));
+                    assert!(!$table::delete(w, ProfileId(2).into(), $key)?, stringify!($table));
                 )+
                 Ok(())
             })?
@@ -818,11 +832,11 @@ fn a_row_of_another_profile_is_not_read_changed_or_removed() -> Done {
     let body = kept("{}")?;
     write(&store, |w| {
         let change = [events::Change::Body(&body)];
-        assert!(!events::update(w, 2, 1, &change)?);
+        assert!(!events::update(w, ProfileId(2), 1, &change)?);
         let change = [document_text::Change::State("x")];
-        assert!(!document_text::update(w, 2, "d1", &change)?);
+        assert!(!document_text::update(w, ProfileId(2), "d1", &change)?);
         let change = [sync_removed::Change::Row(&body)];
-        assert!(!sync_removed::update(w, 2, 1, &change)?);
+        assert!(!sync_removed::update(w, ProfileId(2), 1, &change)?);
         Ok(())
     })?;
     assert_eq!(whole(&db)?, before);
@@ -835,7 +849,7 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
     one_of_each(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        imports::insert(w, 2, &new_import(None))?;
+        imports::insert(w, ProfileId(2), &new_import(None))?;
         Ok(())
     })?;
     let before = whole(&db)?;
@@ -843,8 +857,8 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
         assert_eq!(write(&store, |w| f(w)), Err(StoreError::Constraint));
     };
     // profile 2's row naming profile 1's import, series, document and connection, and one that isn't there
-    refused(&|w| events::insert(w, 2, &new_event(1, &body)).map(drop));
-    refused(&|w| events::insert(w, 1, &new_event(9, &body)).map(drop));
+    refused(&|w| events::insert(w, ProfileId(2), &new_event(1, &body)).map(drop));
+    refused(&|w| events::insert(w, ProfileId(1), &new_event(9, &body)).map(drop));
     refused(&|w| {
         let new = results::New {
             id: None,
@@ -852,14 +866,14 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
             series_id: 1,
             body: &body,
         };
-        results::insert(w, 2, &new).map(drop)
+        results::insert(w, ProfileId(2), &new).map(drop)
     });
     refused(&|w| {
         let new = imports::New {
             connection_id: Some(1),
             ..new_import(None)
         };
-        imports::insert(w, 2, &new).map(drop)
+        imports::insert(w, ProfileId(2), &new).map(drop)
     });
     let words = "x".to_owned();
     refused(&|w| {
@@ -876,7 +890,7 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
             at: 0,
             body: Some(&words),
         };
-        document_text::insert(w, 2, &new).map(drop)
+        document_text::insert(w, ProfileId(2), &new).map(drop)
     });
     refused(&|w| {
         let new = sync_removed::New {
@@ -886,7 +900,7 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
             what: What::Series,
             row: &body,
         };
-        sync_removed::insert(w, 2, &new).map(drop)
+        sync_removed::insert(w, ProfileId(2), &new).map(drop)
     });
     refused(&|w| {
         let new = sync_removed::New {
@@ -896,7 +910,7 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
             what: What::Meta,
             row: &body,
         };
-        sync_removed::insert(w, 2, &new).map(drop)
+        sync_removed::insert(w, ProfileId(2), &new).map(drop)
     });
     refused(&|w| {
         let new = series::New {
@@ -905,7 +919,7 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
             body: &body,
             key_hash: None,
         };
-        series::insert(w, 2, &new).map(drop)
+        series::insert(w, ProfileId(2), &new).map(drop)
     });
     // its own series, and another's import
     refused(&|w| {
@@ -915,13 +929,33 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
             series_id: 1,
             body: &body,
         };
-        results::insert(w, 1, &new).map(drop)
+        results::insert(w, ProfileId(1), &new).map(drop)
     });
-    refused(&|w| labmaps::update(w, 1, 1, &[labmaps::Change::ImportId(Some(2))]).map(drop));
-    refused(&|w| events::update(w, 1, 1, &[events::Change::ImportId(2)]).map(drop));
-    refused(&|w| documents::update(w, 1, "d1", &[documents::Change::ImportId(Some(2))]).map(drop));
-    refused(&|w| sync_removed::update(w, 1, 1, &[sync_removed::Change::ImportId(2)]).map(drop));
-    refused(&|w| sync_removed::update(w, 1, 1, &[sync_removed::Change::HomeImport(2)]).map(drop));
+    refused(&|w| {
+        labmaps::update(
+            w,
+            Some(ProfileId(1)),
+            1,
+            &[labmaps::Change::ImportId(Some(2))],
+        )
+        .map(drop)
+    });
+    refused(&|w| events::update(w, ProfileId(1), 1, &[events::Change::ImportId(2)]).map(drop));
+    refused(&|w| {
+        documents::update(
+            w,
+            ProfileId(1),
+            "d1",
+            &[documents::Change::ImportId(Some(2))],
+        )
+        .map(drop)
+    });
+    refused(&|w| {
+        sync_removed::update(w, ProfileId(1), 1, &[sync_removed::Change::ImportId(2)]).map(drop)
+    });
+    refused(&|w| {
+        sync_removed::update(w, ProfileId(1), 1, &[sync_removed::Change::HomeImport(2)]).map(drop)
+    });
     assert_eq!(whole(&db)?, before);
     Ok(())
 }
@@ -952,12 +986,10 @@ fn a_map_of_no_profile_is_its_own_kind() -> Done {
         let rows = labmaps::of_profile(w, None)?.collect::<Result<Vec<_>, _>>()?;
         assert_eq!(rows.iter().map(|m| m.id).collect::<Vec<_>>(), [id]);
         assert_eq!(rows[0].profile_id, None);
-        assert!(labmaps::get(w, 1, id)?.is_none());
-        assert!(!labmaps::delete(w, 1, id)?);
+        assert!(labmaps::get(w, Some(ProfileId(1)), id)?.is_none());
+        assert!(!labmaps::delete(w, Some(ProfileId(1)), id)?);
         assert!(labmaps::delete(w, None, id)?);
         assert!(!labmaps::delete(w, None, 1)?);
-        // no other table has rows of no profile
-        assert!(events::get(w, None, 1)?.is_none());
         Ok(())
     })?;
     Ok(())
@@ -970,10 +1002,10 @@ fn ids_after_a_delete_are_as_sqlite_gives_them() -> Done {
     let body = kept("{}")?;
     write(&store, |w| {
         // AUTOINCREMENT: never given again
-        assert!(events::delete(w, 1, 1)?);
-        assert_eq!(events::insert(w, 1, &new_event(1, &body))?, 2);
+        assert!(events::delete(w, ProfileId(1), 1)?);
+        assert_eq!(events::insert(w, ProfileId(1), &new_event(1, &body))?, 2);
         // without it, the last id is given again, as `history.undo` allows for
-        assert!(sync_removed::delete(w, 1, 1)?);
+        assert!(sync_removed::delete(w, ProfileId(1), 1)?);
         let new = sync_removed::New {
             id: None,
             import_id: 1,
@@ -981,14 +1013,17 @@ fn ids_after_a_delete_are_as_sqlite_gives_them() -> Done {
             what: What::Meta,
             row: &body,
         };
-        assert_eq!(sync_removed::insert(w, 1, &new)?, 1);
+        assert_eq!(sync_removed::insert(w, ProfileId(1), &new)?, 1);
         // an id that is named is taken, and one another row has is refused
         let named = events::New {
             id: Some(40),
             ..new_event(1, &body)
         };
-        assert_eq!(events::insert(w, 1, &named)?, 40);
-        assert_eq!(events::insert(w, 1, &named), Err(StoreError::Constraint));
+        assert_eq!(events::insert(w, ProfileId(1), &named)?, 40);
+        assert_eq!(
+            events::insert(w, ProfileId(1), &named),
+            Err(StoreError::Constraint)
+        );
         Ok(())
     })?;
     Ok(())
@@ -999,8 +1034,8 @@ fn a_delete_takes_what_the_schema_says_with_it() -> Done {
     let (_, store, _db) = new_store("cascade")?;
     one_of_each(&store)?;
     write(&store, |w| {
-        assert!(imports::delete(w, 1, 1)?);
-        assert!(!imports::delete(w, 1, 1)?);
+        assert!(imports::delete(w, ProfileId(1), 1)?);
+        assert!(!imports::delete(w, ProfileId(1), 1)?);
         assert_eq!(counts(w, 1)?, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
         Ok(())
     })?;
@@ -1012,8 +1047,8 @@ fn rows_come_one_at_a_time_in_the_order_they_were_made() -> Done {
     let (_, store, _db) = new_store("order")?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let import = imports::insert(w, 1, &new_import(None))?;
-        let other = imports::insert(w, 2, &new_import(None))?;
+        let import = imports::insert(w, ProfileId(1), &new_import(None))?;
+        let other = imports::insert(w, ProfileId(2), &new_import(None))?;
         for name in ["c", "a", "b"] {
             let new = documents::New {
                 id: name,
@@ -1023,32 +1058,32 @@ fn rows_come_one_at_a_time_in_the_order_they_were_made() -> Done {
                 sha: None,
                 rules_run: 0,
             };
-            documents::insert(w, 1, &new)?;
+            documents::insert(w, ProfileId(1), &new)?;
         }
         for _ in 0..3 {
-            events::insert(w, 1, &new_event(import, &body))?;
-            events::insert(w, 2, &new_event(other, &body))?;
+            events::insert(w, ProfileId(1), &new_event(import, &body))?;
+            events::insert(w, ProfileId(2), &new_event(other, &body))?;
         }
         let mut ids = Vec::new();
-        for row in documents::of_profile(w, 1)? {
+        for row in documents::of_profile(w, ProfileId(1))? {
             ids.push(row?.id);
         }
         assert_eq!(ids, ["c", "a", "b"]);
         // a row changed or removed on the way stops nothing
         let mut seen = Vec::new();
-        for row in events::of_profile(w, 1)? {
+        for row in events::of_profile(w, ProfileId(1))? {
             let row = row?;
             seen.push(row.id);
-            assert!(events::delete(w, 1, row.id)?);
+            assert!(events::delete(w, ProfileId(1), row.id)?);
         }
         assert_eq!(seen, [1, 3, 5]);
         // one removed before the walk comes to it is passed over, and one made meanwhile waits for the next walk
         let mut seen = Vec::new();
-        for row in events::of_profile(w, 2)? {
+        for row in events::of_profile(w, ProfileId(2))? {
             seen.push(row?.id);
             if seen.len() == 1 {
-                assert!(events::delete(w, 2, 4)?);
-                events::insert(w, 2, &new_event(other, &body))?;
+                assert!(events::delete(w, ProfileId(2), 4)?);
+                events::insert(w, ProfileId(2), &new_event(other, &body))?;
             }
         }
         assert_eq!(seen, [2, 6]);
@@ -1065,10 +1100,10 @@ fn rows_come_one_at_a_time_in_the_order_they_were_made() -> Done {
                 created_by: None,
                 at: 0,
             };
-            edits::insert(w, 1, &new)?;
+            edits::insert(w, ProfileId(1), &new)?;
         }
         let mut targets = Vec::new();
-        for row in edits::of_profile(w, 1)? {
+        for row in edits::of_profile(w, ProfileId(1))? {
             targets.push(row?.target);
         }
         assert_eq!(targets, ["c", "a", "b"]);
@@ -1088,7 +1123,7 @@ fn sync_removed_holds_a_row_with_its_own_seals() -> Done {
     write(&store, |w| {
         assert!(sync_removed::update(
             w,
-            1,
+            ProfileId(1),
             1,
             &[sync_removed::Change::Row(&row)]
         )?);
@@ -1096,7 +1131,7 @@ fn sync_removed_holds_a_row_with_its_own_seals() -> Done {
     })?;
     let ring = keys()?;
     read(&store, |r| {
-        let removed = sync_removed::get(r, 1, 1)?.expect("the row");
+        let removed = sync_removed::get(r, ProfileId(1), 1)?.expect("the row");
         let Kept(Value::Object(held)) = r.open(&removed.row).expect("opens") else {
             panic!("no object");
         };
@@ -1115,10 +1150,13 @@ fn debug_says_nothing_a_row_holds() -> Done {
     let (_, store, _db) = new_store("debug")?;
     one_of_each(&store)?;
     read(&store, |r| {
-        let map = labmaps::get(r, 1, 1)?.expect("the row");
+        let map = labmaps::get(r, Some(ProfileId(1)), 1)?.expect("the row");
         assert_eq!(format!("{map:?}"), "Row");
         assert_eq!(format!("{:?}", map.source), "Sealed");
-        assert_eq!(format!("{:?}", events::of_profile(r, 1)?), "OfProfile");
+        assert_eq!(
+            format!("{:?}", events::of_profile(r, ProfileId(1))?),
+            "OfProfile"
+        );
         Ok(())
     })?;
     Ok(())
@@ -1159,10 +1197,11 @@ fn a_map_of_no_profile_keeps_the_import_it_was_made_from() -> Done {
         );
         // a profile's own still names its own imports alone
         assert_eq!(
-            labmaps::insert(w, 2, &new(Some(1))),
+            labmaps::insert(w, Some(ProfileId(2)), &new(Some(1))),
             Err(StoreError::Constraint)
         );
-        // and a row that belongs through another is never nobody's
+        // the number of no profile is nobody's: a row is neither found by it nor made for it
+        assert!(events::get(w, ProfileId(0), 1)?.is_none());
         let words = document_text::New {
             doc_id: "d1",
             state: "x",
@@ -1176,9 +1215,9 @@ fn a_map_of_no_profile_keeps_the_import_it_was_made_from() -> Done {
             at: 0,
             body: None,
         };
-        assert!(document_text::delete(w, 1, "d1")?);
+        assert!(document_text::delete(w, ProfileId(1), "d1")?);
         assert_eq!(
-            document_text::insert(w, None, &words),
+            document_text::insert(w, ProfileId(0), &words),
             Err(StoreError::Constraint)
         );
         Ok(())
@@ -1196,7 +1235,12 @@ fn an_update_never_takes_another_rows_place() -> Done {
     )?;
     let before = whole(&db)?;
     let changed = write(&store, |w| {
-        labmaps::update(w, 1, 1, &[labmaps::Change::Lookup("theirs")])
+        labmaps::update(
+            w,
+            Some(ProfileId(1)),
+            1,
+            &[labmaps::Change::Lookup("theirs")],
+        )
     });
     assert_eq!(changed, Err(StoreError::Constraint));
     assert_eq!(whole(&db)?, before);
@@ -1209,28 +1253,31 @@ fn a_walk_gives_no_row_that_became_anothers() -> Done {
     one_of_each(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let import = imports::insert(w, 2, &new_import(None))?;
+        let import = imports::insert(w, ProfileId(2), &new_import(None))?;
         let theirs = series::New {
             id: None,
             import_id: import,
             body: &body,
             key_hash: None,
         };
-        let theirs = series::insert(w, 2, &theirs)?;
+        let theirs = series::insert(w, ProfileId(2), &theirs)?;
         let result = |import_id, series_id| results::New {
             id: None,
             import_id,
             series_id,
             body: &body,
         };
-        assert_eq!(results::insert(w, 1, &result(1, 1))?, 2);
+        assert_eq!(results::insert(w, ProfileId(1), &result(1, 1))?, 2);
         let mut seen = Vec::new();
-        for row in results::of_profile(w, 1)? {
+        for row in results::of_profile(w, ProfileId(1))? {
             seen.push(row?.id);
             if seen.len() == 1 {
                 // without AUTOINCREMENT the id is given again, to profile 2
-                assert!(results::delete(w, 1, 2)?);
-                assert_eq!(results::insert(w, 2, &result(import, theirs))?, 2);
+                assert!(results::delete(w, ProfileId(1), 2)?);
+                assert_eq!(
+                    results::insert(w, ProfileId(2), &result(import, theirs))?,
+                    2
+                );
             }
         }
         assert_eq!(seen, [1]);
@@ -1257,10 +1304,10 @@ fn what_is_written_is_sealed_with_the_first_key() -> Done {
     )?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let import = imports::insert(w, 1, &new_import(None))?;
-        events::insert(w, 1, &new_event(import, &body))?;
+        let import = imports::insert(w, ProfileId(1), &new_import(None))?;
+        events::insert(w, ProfileId(1), &new_event(import, &body))?;
         let changes = [events::Change::Detail(Some(&body))];
-        assert!(events::update(w, 1, 1, &changes)?);
+        assert!(events::update(w, ProfileId(1), 1, &changes)?);
         Ok(())
     })?;
     let alone = Keyring::handed_over(vec![first()])?;
@@ -1290,7 +1337,7 @@ fn an_import_that_is_gone_can_still_be_named_where_nothing_holds_it() -> Done {
             changed: None,
             changed_by: None,
         };
-        unit_choices::insert(w, 1, &new)?;
+        unit_choices::insert(w, ProfileId(1), &new)?;
         let new = csv_maps::New {
             id: None,
             lookup: "l",
@@ -1300,13 +1347,13 @@ fn an_import_that_is_gone_can_still_be_named_where_nothing_holds_it() -> Done {
             created: 0,
             created_by: None,
         };
-        csv_maps::insert(w, 1, &new)?;
+        csv_maps::insert(w, ProfileId(1), &new)?;
         let new = latest_seen::New {
             user_id: 1,
             import_id: 77,
             at: 0,
         };
-        latest_seen::insert(w, 1, &new)?;
+        latest_seen::insert(w, ProfileId(1), &new)?;
         Ok(())
     })?;
     Ok(())
@@ -1323,10 +1370,12 @@ fn a_body_that_could_not_be_read_back_saves_nothing() -> Done {
     }
     let deep = Kept(deep);
     let changed = write(&store, |w| {
-        events::update(w, 1, 1, &[events::Change::Body(&deep)])
+        events::update(w, ProfileId(1), 1, &[events::Change::Body(&deep)])
     });
     assert_eq!(changed, wrong("events", "body"));
-    let made = write(&store, |w| events::insert(w, 1, &new_event(1, &deep)));
+    let made = write(&store, |w| {
+        events::insert(w, ProfileId(1), &new_event(1, &deep))
+    });
     assert_eq!(made, wrong("events", "body"));
     assert_eq!(whole(&db)?, before);
     Ok(())

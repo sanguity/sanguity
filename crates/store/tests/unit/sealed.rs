@@ -213,8 +213,5 @@ fn a_text_column_takes_text_alone() {
 #[test]
 fn debug_says_only_that_it_is_sealed() {
     assert_eq!(format!("{:?}", stored::<String>("SECRET-VALUE")), "Sealed");
-    assert_eq!(
-        format!("{:?}", Kept(value(r#""SECRET-VALUE""#))),
-        "Kept(Value)"
-    );
+    assert_eq!(format!("{:?}", Kept(value(r#""SECRET-VALUE""#))), "Kept");
 }

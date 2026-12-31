@@ -172,9 +172,10 @@ fn broken_in(src: &Path) -> io::Result<Vec<String>> {
         if upper.contains("VACUUM INTO") {
             found.push(format!("{name}: VACUUM INTO"));
         }
-        // the schema has a column of that name: that one definition is no statement
+        // the schema has a column of that name: its definition and its declaration are no statements
         let attaching = match name.as_str() {
             "schema.sql" => upper.replace(" ATTACH TEXT,", " "),
+            "rows/held.rs" => upper.replace(" ATTACH ATTACH: OPTION<STRING>,", " "),
             _ => upper,
         };
         if has_word(&attaching, "ATTACH") {
@@ -603,5 +604,102 @@ fn only_files_rs_makes_and_removes_files() -> Done {
             "zp.rs: a public Connection",
         ]
     );
+    Ok(())
+}
+
+/// Each `pub use` of a source that hands on something of `held`, without its spaces
+fn handed_on(source: &str) -> Vec<String> {
+    let statements = source.split("pub use ").skip(1);
+    statements
+        .filter_map(|rest| rest.split_once(';'))
+        .map(|(of, _)| of.split_ascii_whitespace().collect::<String>())
+        .filter(|of| of.contains("held"))
+        .collect()
+}
+
+/// A table of `rows/held.rs` is reached only through the module over it, which hands on part of it: what keeps a row's
+/// folder with it, a revocation final and what is only kept as it is
+#[test]
+fn what_is_held_back_of_a_table_is_handed_on_by_nothing() -> Done {
+    let rows = workspace().join("store/src/rows");
+    let root = fs::read_to_string(rows.join("mod.rs"))?;
+    assert!(root.lines().any(|line| line == "mod held;"));
+    let mut found = Vec::new();
+    for file in under(&rows)? {
+        found.extend(handed_on(&fs::read_to_string(file)?));
+    }
+    found.sort();
+    let of = |table: &str, items: &str| format!("crate::rows::held::{table}::{items}");
+    let mut wanted = vec![
+        of("calendar_feeds", "{Change,Row}"),
+        of("calendar_feeds", "{New,Row,delete,get,insert,of_profile}"),
+        of("connect_pending", "{Row,get,of_profile}"),
+        of("connections", "{Row,get,of_profile}"),
+        of("profiles", "{Change,New,Row,all}"),
+        of("recovery_codes", "{New,Row,delete,get,insert,of_user}"),
+        of("settings", "Row"),
+        of(
+            "share_links",
+            "{Change,New,Row,delete,get,insert,of_profile,update,}",
+        ),
+        of("smart_clients", "{Row,all,get}"),
+        of("users", "{Change,New,Row,all}"),
+    ];
+    wanted.sort();
+    assert_eq!(found, wanted);
+    Ok(())
+}
+
+/// The time a comparison takes is no test's to measure: that it is the constant one is read from the source
+#[test]
+fn a_secret_is_compared_in_constant_time() -> Done {
+    let source = fs::read_to_string(workspace().join("store/src/rows/people.rs"))?;
+    let (_, body) = source
+        .split_once("pub fn matches(&self, given: &str) -> bool {")
+        .ok_or("no matches")?;
+    let (body, _) = body.split_once("\n    }").ok_or("no end")?;
+    assert!(body.contains("vault::password::same("), "{body}");
+    assert!(!body.contains("=="), "{body}");
+    Ok(())
+}
+
+/// The names of the columns that table of `held` has no change for
+fn fixed<'a>(source: &'a str, table: &str) -> Vec<&'a str> {
+    let block = source
+        .split_once(&format!("\n    {table} {{\n"))
+        .and_then(|(_, rest)| rest.split_once("\n    }\n"))
+        .and_then(|(block, _)| block.split_once("fixed {\n"))
+        .and_then(|(_, fixed)| fixed.split_once('}'));
+    let lines = block.map_or("", |(lines, _)| lines).lines();
+    lines
+        .filter_map(|line| line.split_ascii_whitespace().next())
+        .collect()
+}
+
+/// A change that no variant stands for can be made by no caller, which a test can't ask: it is read from the
+/// declaration
+#[test]
+fn what_only_a_rule_changes_has_no_change_of_its_own() -> Done {
+    let held = fs::read_to_string(workspace().join("store/src/rows/held.rs"))?;
+    assert_eq!(
+        fixed(&held, "users"),
+        ["TotpSecret", "TotpLastStep", "TotpFails"]
+    );
+    assert_eq!(
+        fixed(&held, "share_links"),
+        [
+            "CreatedBy",
+            "CreatedName",
+            "TokenHash",
+            "Label",
+            "Scope",
+            "Created",
+            "Expires",
+            "Internet",
+            "Revoked",
+            "RevokedName",
+        ]
+    );
+    assert_eq!(fixed(&held, "calendar_feeds"), ["UserId"]);
     Ok(())
 }
